@@ -17,6 +17,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -43,6 +44,9 @@ import com.alananasss.kittytune.ui.common.SettingsGroup
 import com.alananasss.kittytune.ui.common.SettingsItem
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.launch
+import com.alananasss.kittytune.core.StartupCache
+import com.alananasss.kittytune.core.StartupCacheStage
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 
@@ -273,6 +277,7 @@ internal fun PerformanceGraphicsPage(
 @Composable
 internal fun PerformanceCachesPage() {
     val options = savedPerformanceOptions()
+    StartupCacheSettings()
     SettingsGroup(items = listOf(
         { shape -> CacheLimitChoice(shape, PerformanceSettings.IMAGE_CACHE, options.imageCacheMiB, PerformanceSettings.imageCacheSizes) },
         { shape -> CacheLimitChoice(shape, PerformanceSettings.GPU_CACHE, options.gpuCacheMiB, PerformanceSettings.gpuCacheSizes) },
@@ -280,6 +285,36 @@ internal fun PerformanceCachesPage() {
     ))
     PerformanceNote(str("performance_cache_note"))
     PerformanceRestartNotice(options)
+}
+
+@Composable
+private fun StartupCacheSettings() {
+    val entries by Prefs.flow.collectAsState()
+    val enabled = (entries[StartupCache.ENABLED] as? JsonPrimitive)?.contentOrNull?.toBooleanStrictOrNull() ?: false
+    val stage by StartupCache.status.collectAsState()
+    val scope = rememberCoroutineScope()
+    var available by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { available = withContext(Dispatchers.IO) { StartupCache.available } }
+    SettingsGroup(items = listOf({ shape ->
+        SettingsItem(
+            shape = shape,
+            title = str("performance_startup"),
+            subtitle = str(if (available) "performance_startup_description" else "performance_startup_unavailable"),
+            highlightKey = "performance_startup",
+            enabled = available || enabled,
+            hasSwitch = true,
+            switchState = enabled,
+            onSwitchChange = { value -> scope.launch(Dispatchers.IO) { StartupCache.setEnabled(value) } },
+        )
+    }))
+    if (enabled || stage == StartupCacheStage.FAILED) PerformanceNote(str(if (stage == StartupCacheStage.UNAVAILABLE) "performance_startup_unavailable_status"
+        else "performance_startup_${stage.name.lowercase(java.util.Locale.ROOT)}"))
+    if (stage == StartupCacheStage.FAILED) {
+        SettingsGroup(items = listOf({ shape ->
+            SettingsItem(shape = shape, title = str("performance_startup_retry"),
+                onClick = { scope.launch(Dispatchers.IO) { StartupCache.setEnabled(enabled) } })
+        }))
+    }
 }
 
 @Composable

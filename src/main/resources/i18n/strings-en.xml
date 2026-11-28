@@ -3798,4 +3798,16 @@
     <string name="discord_rpc_browsing_lyrics_state">Synced Lyrics</string>
     <string name="discord_rpc_browsing_home">Browsing...</string>
     <string name="discord_rpc_browsing_home_state">Home</string>
+    <string name="performance_startup">Faster startup</string>
+    <string name="performance_startup_description">Uses about 100 MB of extra storage. Prepares startup data while playback is paused and KittyTune is in the background. Turning this off removes the data.</string>
+    <string name="performance_startup_unavailable">Requires a packaged Java 25 build. Linux also needs Xvfb, dbus-run-session and util-linux.</string>
+    <string name="performance_startup_off">Startup acceleration is off.</string>
+    <string name="performance_startup_waiting">Waiting for playback to stop and KittyTune to be in the background.</string>
+    <string name="performance_startup_recording">Preparing startup data. This may take a few minutes.</string>
+    <string name="performance_startup_assembling">Saving startup data…</string>
+    <string name="performance_startup_verifying">Checking startup data…</string>
+    <string name="performance_startup_ready">Ready. Your next launch will use the prepared data.</string>
+    <string name="performance_startup_failed">Could not update startup data. Ordinary startup still works.</string>
+    <string name="performance_startup_unavailable_status">Startup acceleration is unavailable in this build.</string>
+    <string name="performance_startup_retry">Try again</string>
 </resources>

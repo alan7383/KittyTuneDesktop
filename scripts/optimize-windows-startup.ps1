@@ -12,7 +12,7 @@ $cfg = Join-Path $app 'KittyTune.cfg'
 $java = Join-Path $image 'runtime/bin/java.exe'
 $cache = Join-Path $app 'kittytune-startup.aot'
 $cacheOption = 'java-options=-XX:AOTCache=$APPDIR/kittytune-startup.aot'
-$lines = @(Get-Content -LiteralPath $cfg | Where-Object { $_ -ne $cacheOption })
+$lines = @(Get-Content -LiteralPath $cfg | Where-Object { !$_.StartsWith('java-options=-XX:AOTCache=') -and !$_.StartsWith('java-options=-XX:AOTMode=') })
 $options = @($lines | Where-Object { $_.StartsWith('java-options=') } | ForEach-Object {
     $_.Substring('java-options='.Length).Replace('$APPDIR', $app)
 })
@@ -103,7 +103,7 @@ try {
     ))
 
     $newConfig = Join-Path $work 'KittyTune.cfg'
-    $lines | ForEach-Object { $_; if ($_ -eq '[JavaOptions]') { $cacheOption } } |
+    $lines | ForEach-Object { $_; if ($_ -eq '[JavaOptions]') { 'java-options=-XX:AOTMode=auto'; $cacheOption } } |
         Set-Content -LiteralPath $newConfig -Encoding utf8
     [IO.File]::Move($candidate, $cache, $true)
     [IO.File]::Move($newConfig, $cfg, $true)

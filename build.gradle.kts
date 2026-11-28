@@ -256,6 +256,11 @@ compose.desktop {
         // Gated on the build JDK because the packaged runtime is built from it, and an older
         // one would refuse to start on an option it does not know.
         val buildJdk = if (localJdk21.exists()) 21 else PACKAGING_JDK
+        if (buildJdk >= 25 && (desktopIsWindows || desktopIsLinux)) {
+            val cacheRoot = if (desktopIsWindows) "${'$'}LOCALAPPDATA" else "${'$'}HOME/.cache"
+            jvmArgs += "-XX:AOTMode=auto"
+            jvmArgs += "-XX:AOTCache=$cacheRoot/KittyTuneCache/startup-cache/current.aot"
+        }
         if (buildJdk >= 24) jvmArgs += "--enable-native-access=ALL-UNNAMED"
         // JEP 500's option only exists from JDK 26; a JDK 25 launcher refuses to start on it.
         if (buildJdk >= 26) jvmArgs += "--enable-final-field-mutation=ALL-UNNAMED"
@@ -937,6 +942,23 @@ val enableSegmentHeap = tasks.register<EnableSegmentHeapTask>("enableSegmentHeap
 }
 
 tasks.withType<org.jetbrains.compose.desktop.application.tasks.AbstractJPackageTask>().configureEach {
+    if (name in listOf("createDistributable", "createReleaseDistributable") && (desktopIsWindows || desktopIsLinux)) {
+        doLast {
+            val cfg = destinationDir.get().asFile.walkTopDown().firstOrNull { it.name == "KittyTune.cfg" }
+                ?: throw GradleException("Missing packaged launcher configuration")
+            val lines = cfg.readLines()
+            if (lines.any { it.startsWith("java-options=-XX:AOTCache=") }) {
+                val executable = if (desktopIsWindows) File(cfg.parentFile.parentFile, "KittyTune.exe")
+                    else File(cfg.parentFile.parentFile.parentFile, "bin/KittyTune")
+                val helper = File(executable.parentFile, if (desktopIsWindows) "KittyTuneCache.exe" else "KittyTuneCache")
+                executable.copyTo(helper, overwrite = true)
+                if (!desktopIsWindows) helper.setExecutable(true, false)
+                File(cfg.parentFile, "KittyTuneCache.cfg").writeText(
+                    lines.filterNot { it.startsWith("java-options=-XX:AOT") }.joinToString("\n", postfix = "\n")
+                )
+            }
+        }
+    }
     if (desktopIsWindows && name in listOf("createDistributable", "createReleaseDistributable")) {
         finalizedBy(enableSegmentHeap)
         val packagedVersion = project.version.toString()
@@ -949,10 +971,13 @@ tasks.withType<org.jetbrains.compose.desktop.application.tasks.AbstractJPackageT
 }
 
 tasks.withType<org.jetbrains.compose.desktop.application.tasks.AbstractJPackageTask>().configureEach {
-    if (desktopIsWindows && name in listOf("packageMsi", "packageReleaseMsi")) {
-        val imageName = if (name == "packageReleaseMsi") "createReleaseDistributable" else "createDistributable"
+    if ((desktopIsWindows && name in listOf("packageMsi", "packageReleaseMsi")) ||
+        (desktopIsLinux && name in listOf("packageDeb", "packageReleaseDeb", "packageRpm", "packageReleaseRpm"))) {
+        val release = name.startsWith("packageRelease")
+        val imageName = if (release) "createReleaseDistributable" else "createDistributable"
         val image = tasks.named<org.jetbrains.compose.desktop.application.tasks.AbstractJPackageTask>(imageName)
         dependsOn(image)
+        dependsOn(if (release) stripForeignNativesDistributable else stripForeignNativesDistributableMain)
         appImage.set(image.flatMap { it.destinationDir.dir("KittyTune") })
     }
 }

@@ -3799,4 +3799,16 @@
     <string name="discord_rpc_browsing_lyrics_state">Paroles synchronisées</string>
     <string name="discord_rpc_browsing_home">Navigation...</string>
     <string name="discord_rpc_browsing_home_state">Accueil</string>
+    <string name="performance_startup">Démarrage plus rapide</string>
+    <string name="performance_startup_description">Utilise environ 100 Mo supplémentaires. Prépare les données lorsque la lecture est en pause et KittyTune en arrière-plan. Désactiver cette option supprime les données.</string>
+    <string name="performance_startup_unavailable">Nécessite une version installée avec Java 25. Sous Linux, Xvfb, dbus-run-session et util-linux sont également nécessaires.</string>
+    <string name="performance_startup_off">Accélération du démarrage désactivée.</string>
+    <string name="performance_startup_waiting">En attente de la pause de lecture et du passage de KittyTune en arrière-plan.</string>
+    <string name="performance_startup_recording">Préparation du démarrage. Cela peut prendre quelques minutes.</string>
+    <string name="performance_startup_assembling">Enregistrement des données de démarrage…</string>
+    <string name="performance_startup_verifying">Vérification des données de démarrage…</string>
+    <string name="performance_startup_ready">Prêt. Les données seront utilisées au prochain démarrage.</string>
+    <string name="performance_startup_failed">Impossible de mettre à jour les données. Le démarrage normal reste disponible.</string>
+    <string name="performance_startup_unavailable_status">Accélération indisponible dans cette version.</string>
+    <string name="performance_startup_retry">Réessayer</string>
 </resources>

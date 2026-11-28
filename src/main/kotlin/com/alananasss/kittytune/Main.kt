@@ -925,6 +925,11 @@ fun main(args: Array<String>) {
 
             val windowSeen = com.alananasss.kittytune.core.rememberWindowSeen(window)
             com.alananasss.kittytune.core.TrimMemoryWhileHidden(window)
+            LaunchedEffect(mainWindowDrawn) {
+                if (mainWindowDrawn && !trainStartupCache) kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    com.alananasss.kittytune.core.StartupCache.attach { playerViewModel.uiIsPlaying || playerViewModel.isPlaying || playerViewModel.isLoading }
+                }
+            }
 
             CompositionLocalProvider(
                 LocalDensity provides customDensity,

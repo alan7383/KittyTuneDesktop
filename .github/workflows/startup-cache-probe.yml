@@ -1,0 +1,55 @@
+name: Startup cache feasibility
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: startup-cache-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  linux:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            arch: amd64
+          - runner: ubuntu-24.04-arm
+            arch: arm64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install isolated GUI dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y xvfb dbus-x11 x11-utils libgl1 libegl1 libopengl0 libgtk-3-0 libasound2t64 libpulse0 libxtst6 libxi6 libxrender1 libxrandr2 libxcursor1 libxinerama1
+      - name: Download official release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download v1.8.0 --repo alan7383/KittyTuneDesktop --pattern 'kitty-tune_1.8.0_${{ matrix.arch }}.deb' --dir package
+          sha256sum package/*.deb > release-sha256.txt
+          dpkg-deb -x package/*.deb image
+      - name: Inspect native graphics dependencies
+        run: |
+          find image -type f -name '*skiko*.so' -print -exec ldd {} \; > native-dependencies.txt
+          cat native-dependencies.txt
+      - name: Prepare and validate cache on a private display
+        run: |
+          xvfb-run -a -s '-screen 0 1280x800x24 -nolisten tcp' dbus-run-session -- python3 experiments/startup-cache-option/linux_probe.py --image image/opt/kitty-tune --output probe-results
+      - name: Upload evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: startup-cache-linux-${{ matrix.arch }}
+          path: |
+            probe-results/**/*.log
+            probe-results/**/*.json
+            release-sha256.txt
+            native-dependencies.txt
+          retention-days: 14

@@ -72,6 +72,14 @@ class StartupCacheTest(unittest.TestCase):
         self.assertIn('assembly fixture failure',result.stdout+result.stderr)
         self.assertEqual('previous-cache',cache.read_text())
         self.assertEqual(self.original,self.cfg.read_text())
+    def test_managed_launcher_options_do_not_override_manual_archive(self):
+        managed='java-options=-XX:AOTCache=$LOCALAPPDATA/KittyTuneCache/startup-cache/current.aot\n'
+        self.cfg.write_text(self.original+'java-options=-XX:AOTMode=auto\n'+managed,encoding='utf-8')
+        result,_=self.run_helper()
+        self.assertEqual(0,result.returncode,result.stdout+result.stderr)
+        options=[line for line in self.cfg.read_text().splitlines() if line.startswith('java-options=-XX:AOTCache=')]
+        self.assertEqual(['java-options=-XX:AOTCache=$APPDIR/kittytune-startup.aot'],options)
+        self.assertIn('java-options=-XX:AOTMode=auto',self.cfg.read_text())
     def test_long_arguments_and_unicode_paths_survive(self):
         long_option='-Dfixture.long='+'x'*40000
         self.cfg.write_bytes((self.original+'java-options='+long_option+'\n').encode('utf-8'))

@@ -147,6 +147,11 @@ jobs:
 
       - name: Build Debian & RPM Packages
         run: ./gradlew packageReleaseDeb packageReleaseRpm
+        deb="$(find build/compose/binaries -name '*.deb' -print -quit)"
+        test -n "$deb"
+        dpkg-deb --contents "$deb" > startup-cache-package-contents.txt
+        grep -Fq '/bin/KittyTuneCache' startup-cache-package-contents.txt
+        grep -Fq '/lib/app/KittyTuneCache.cfg' startup-cache-package-contents.txt
 
       - name: Get version from tag or build file
         id: get_version
@@ -308,6 +313,11 @@ jobs:
 
       - name: Build Debian & RPM Packages
         run: ./gradlew packageReleaseDeb packageReleaseRpm
+        deb="$(find build/compose/binaries -name '*.deb' -print -quit)"
+        test -n "$deb"
+        dpkg-deb --contents "$deb" > startup-cache-package-contents.txt
+        grep -Fq '/bin/KittyTuneCache' startup-cache-package-contents.txt
+        grep -Fq '/lib/app/KittyTuneCache.cfg' startup-cache-package-contents.txt
 
       - name: Get version from tag or build file
         id: get_version
