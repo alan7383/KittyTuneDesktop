@@ -2,6 +2,7 @@ package com.alananasss.kittytune.ui.library
 
 import com.alananasss.kittytune.data.playbackSource
 
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -95,9 +96,14 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     private var allFoldersCache = listOf<LibraryFolder>()
     private val _allItemMetas = MutableStateFlow<Map<String, LibraryItemMeta>>(emptyMap())
     val allItemMetas = _allItemMetas.asStateFlow()
+    private var itemMetasState by mutableStateOf<Map<String, LibraryItemMeta>>(emptyMap())
+    private var displayLikedPlaylistIds by mutableStateOf(LikeRepository.likedPlaylists.value)
     private var allItemMetasCache: Map<String, LibraryItemMeta>
-        get() = _allItemMetas.value
-        set(value) { _allItemMetas.value = value }
+        get() = itemMetasState
+        set(value) {
+            itemMetasState = value
+            _allItemMetas.value = value
+        }
 
     private val _allItems = mutableStateListOf<LibraryItem>()
 
@@ -176,100 +182,99 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
-    val displayedItems: List<LibraryItem>
-        get() {
-            val playlistsLabel = str("lib_playlists")
-            val albumsLabel = str("lib_albums")
-            val artistsLabel = str("lib_artists")
-            val stationsLabel = str("lib_stations")
+    val displayedItems: List<LibraryItem> by derivedStateOf {
+        val playlistsLabel = str("lib_playlists")
+        val albumsLabel = str("lib_albums")
+        val artistsLabel = str("lib_artists")
+        val stationsLabel = str("lib_stations")
 
-            val items = _allItems.filter { item ->
-                when (item) {
-                    is LibraryItem.FolderItem -> {
-                        val matchesFolder = if (searchQuery.isNotBlank()) true else item.folder.parentFolderId == currentFolderId
-                        val matchesSearch = if (searchQuery.isBlank()) true else {
-                            item.folder.name.contains(searchQuery, ignoreCase = true)
-                        }
-                        val matchesType = selectedFilter == null || selectedFilter == playlistsLabel
-                        matchesFolder && matchesSearch && matchesType
+        val items = _allItems.filter { item ->
+            when (item) {
+                is LibraryItem.FolderItem -> {
+                    val matchesFolder = if (searchQuery.isNotBlank()) true else item.folder.parentFolderId == currentFolderId
+                    val matchesSearch = if (searchQuery.isBlank()) true else {
+                        item.folder.name.contains(searchQuery, ignoreCase = true)
                     }
-                    is LibraryItem.PlaylistItem -> {
-                        val meta = allItemMetasCache[item.key]
-                        val matchesFolder = if (searchQuery.isNotBlank()) true else meta?.folderId == currentFolderId
-                        val matchesSearch = if (searchQuery.isBlank()) true else {
-                            item.playlist.title?.contains(searchQuery, ignoreCase = true) == true ||
-                                    item.playlist.user?.username?.contains(searchQuery, ignoreCase = true) == true
-                        }
-                        val isAlbum = item.playlist.isRealAlbum
-                        val isStation = item.playlist.permalinkUrl?.let {
-                            it.contains("artist-stations") || it.contains("track-stations")
-                        } == true
-                        val matchesType = when (selectedFilter) {
-                            playlistsLabel -> !isAlbum && !isStation
-                            albumsLabel -> isAlbum && !isStation
-                            stationsLabel -> isStation
-                            null -> !isStation
-                            else -> false
-                        }
-                        val matchesOwnership = if (matchesType && !isStation) {
-                            when (ownershipFilter) {
-                                OwnershipFilter.ALL -> true
-                                OwnershipFilter.CREATED -> item.playlist.user?.id == userProfile?.id || item.playlist.user?.id == 0L || item.playlist.id < 0L
-                                OwnershipFilter.LIKED -> LikeRepository.isPlaylistLiked(item.playlist.id)
-                            }
-                        } else true
-                        matchesFolder && matchesSearch && matchesType && matchesOwnership
+                    val matchesType = selectedFilter == null || selectedFilter == playlistsLabel
+                    matchesFolder && matchesSearch && matchesType
+                }
+                is LibraryItem.PlaylistItem -> {
+                    val meta = allItemMetasCache[item.key]
+                    val matchesFolder = if (searchQuery.isNotBlank()) true else meta?.folderId == currentFolderId
+                    val matchesSearch = if (searchQuery.isBlank()) true else {
+                        item.playlist.title?.contains(searchQuery, ignoreCase = true) == true ||
+                                item.playlist.user?.username?.contains(searchQuery, ignoreCase = true) == true
                     }
-                    is LibraryItem.ArtistItem -> {
-                        val matchesFolder = if (searchQuery.isNotBlank()) true else currentFolderId == null
-                        val matchesSearch = if (searchQuery.isBlank()) true else {
-                            item.artist.username.contains(searchQuery, ignoreCase = true)
-                        }
-                        // Artists are a list of their own, behind the "Artists" filter or a search; one that was pinned
-                        // asked to be on the front, so it is shown in the plain list too.
-                        val matchesType = selectedFilter == artistsLabel ||
-                            (selectedFilter == null && (searchQuery.isNotBlank() || item.isPinned))
-                        matchesFolder && matchesSearch && matchesType
+                    val isAlbum = item.playlist.isRealAlbum
+                    val isStation = item.playlist.permalinkUrl?.let {
+                        it.contains("artist-stations") || it.contains("track-stations")
+                    } == true
+                    val matchesType = when (selectedFilter) {
+                        playlistsLabel -> !isAlbum && !isStation
+                        albumsLabel -> isAlbum && !isStation
+                        stationsLabel -> isStation
+                        null -> !isStation
+                        else -> false
                     }
-                }
-            }
-
-            val sorted = when (sortOption) {
-                LibrarySortOption.RECENTS -> {
-                    if (isSortDescending) items.sortedByDescending { it.timestamp } else items.sortedBy { it.timestamp }
-                }
-                LibrarySortOption.DATE_ADDED -> {
-                    if (isSortDescending) items.sortedByDescending { it.timestamp } else items.sortedBy { it.timestamp }
-                }
-                LibrarySortOption.ALPHABETICAL -> {
-                    items.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { item ->
-                        when (item) {
-                            is LibraryItem.FolderItem -> item.folder.name
-                            is LibraryItem.PlaylistItem -> item.playlist.title.orEmpty()
-                            is LibraryItem.ArtistItem -> item.artist.username
+                    val matchesOwnership = if (matchesType && !isStation) {
+                        when (ownershipFilter) {
+                            OwnershipFilter.ALL -> true
+                            OwnershipFilter.CREATED -> item.playlist.user?.id == userProfile?.id || item.playlist.user?.id == 0L || item.playlist.id < 0L
+                            OwnershipFilter.LIKED -> item.playlist.id in displayLikedPlaylistIds
                         }
-                    })
+                    } else true
+                    matchesFolder && matchesSearch && matchesType && matchesOwnership
                 }
-                LibrarySortOption.CREATOR -> {
-                    items.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { item ->
-                        when (item) {
-                            is LibraryItem.FolderItem -> userProfile?.username.orEmpty()
-                            is LibraryItem.PlaylistItem -> item.playlist.user?.username.orEmpty()
-                            is LibraryItem.ArtistItem -> item.artist.username
-                        }
-                    })
+                is LibraryItem.ArtistItem -> {
+                    val matchesFolder = if (searchQuery.isNotBlank()) true else currentFolderId == null
+                    val matchesSearch = if (searchQuery.isBlank()) true else {
+                        item.artist.username.contains(searchQuery, ignoreCase = true)
+                    }
+                    // Artists are a list of their own, behind the "Artists" filter or a search; one that was pinned
+                    // asked to be on the front, so it is shown in the plain list too.
+                    val matchesType = selectedFilter == artistsLabel ||
+                        (selectedFilter == null && (searchQuery.isNotBlank() || item.isPinned))
+                    matchesFolder && matchesSearch && matchesType
                 }
-            }
-
-            // When at root level, pinned items sort to top!
-            return if (currentFolderId == null) {
-                val pinned = sorted.filter { it.isPinned }
-                val unpinned = sorted.filter { !it.isPinned }
-                pinned + unpinned
-            } else {
-                sorted
             }
         }
+
+        val sorted = when (sortOption) {
+            LibrarySortOption.RECENTS -> {
+                if (isSortDescending) items.sortedByDescending { it.timestamp } else items.sortedBy { it.timestamp }
+            }
+            LibrarySortOption.DATE_ADDED -> {
+                if (isSortDescending) items.sortedByDescending { it.timestamp } else items.sortedBy { it.timestamp }
+            }
+            LibrarySortOption.ALPHABETICAL -> {
+                items.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { item ->
+                    when (item) {
+                        is LibraryItem.FolderItem -> item.folder.name
+                        is LibraryItem.PlaylistItem -> item.playlist.title.orEmpty()
+                        is LibraryItem.ArtistItem -> item.artist.username
+                    }
+                })
+            }
+            LibrarySortOption.CREATOR -> {
+                items.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { item ->
+                    when (item) {
+                        is LibraryItem.FolderItem -> userProfile?.username.orEmpty()
+                        is LibraryItem.PlaylistItem -> item.playlist.user?.username.orEmpty()
+                        is LibraryItem.ArtistItem -> item.artist.username
+                    }
+                })
+            }
+        }
+
+        // When at root level, pinned items sort to top!
+        if (currentFolderId == null) {
+            val pinned = sorted.filter { it.isPinned }
+            val unpinned = sorted.filter { !it.isPinned }
+            pinned + unpinned
+        } else {
+            sorted
+        }
+    }
 
     // --- state variables ---
     var isLoading by mutableStateOf(false)
@@ -605,15 +610,14 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         }
 
         viewModelScope.launch {
-            LikeRepository.likedTracks.collect { tracksFromRepo ->
-                likedTracks.clear()
-                likedTracks.addAll(tracksFromRepo)
-            }
+            LikeRepository.likedPlaylists.collect { displayLikedPlaylistIds = it }
         }
 
         viewModelScope.launch {
-            LikeRepository.likedPlaylists.collect {
-                rebuildAllItems()
+            LikeRepository.likedTracks.collect { tracksFromRepo ->
+                androidx.compose.runtime.snapshots.Snapshot.withMutableSnapshot {
+                    reconcileLibraryList(likedTracks, tracksFromRepo)
+                }
             }
         }
 
@@ -784,14 +788,16 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
             if (item is LibraryItem.PlaylistItem) !deletedIds.contains(item.playlist.id) else true
         }
 
+        val playlistCounts = countLibraryChildren(
+            (filteredOnlineItems.asSequence() + filteredLocalItems.asSequence())
+                .filterIsInstance<LibraryItem.PlaylistItem>()
+                .map { allItemMetasCache[it.key]?.folderId }
+        )
+        val folderCounts = countLibraryChildren(allFoldersCache.asSequence().map { it.parentFolderId })
         // Build folder items with playlist and folder counts
         val folderItems = allFoldersCache.map { folder ->
-            val childPlaylistsCount = (filteredOnlineItems + filteredLocalItems).count { item ->
-                if (item is LibraryItem.PlaylistItem) {
-                    allItemMetasCache[item.key]?.folderId == folder.id
-                } else false
-            }
-            val childFoldersCount = allFoldersCache.count { it.parentFolderId == folder.id }
+            val childPlaylistsCount = playlistCounts[folder.id] ?: 0
+            val childFoldersCount = folderCounts[folder.id] ?: 0
             val isPinned = if (folder.parentFolderId == null) folder.isPinned else false
             LibraryItem.FolderItem(
                 folder = folder,
@@ -812,11 +818,14 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
             } else item
         }
 
-        _allItems.clear()
-        _allItems.addAll(folderItems)
-        _allItems.addAll(filteredOnlineItems)
-        _allItems.addAll(filteredLocalItems)
-        _allItems.addAll(artistItems)
+        val next = ArrayList<LibraryItem>(folderItems.size + filteredOnlineItems.size + filteredLocalItems.size + artistItems.size)
+        next.addAll(folderItems)
+        next.addAll(filteredOnlineItems)
+        next.addAll(filteredLocalItems)
+        next.addAll(artistItems)
+        androidx.compose.runtime.snapshots.Snapshot.withMutableSnapshot {
+            reconcileLibraryList(_allItems, next)
+        }
     }
 
     private var loadJob: Job? = null

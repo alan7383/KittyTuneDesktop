@@ -35,6 +35,7 @@ import java.lang.reflect.Type
  * by nature — playlist ids and the unlike blacklist — and is migrated away on first launch.
  */
 object LikeRepository {
+    private val initialization = com.alananasss.kittytune.core.ProcessInitializer()
     /** Legacy: the whole library as one JSON string, before it moved to the [com.alananasss.kittytune.data.local.LikeDao] table. Kept only to migrate it away. */
     private const val KEY_LIKED_TRACKS = "liked_tracks_full"
     private const val KEY_LIKED_PLAYLISTS = "liked_playlists_ids"
@@ -144,7 +145,7 @@ object LikeRepository {
         }
     }
 
-    fun init() {
+    fun init() = initialization.initialize {
         pruneBlacklist()
         loadFromDb()
 
@@ -733,19 +734,8 @@ object LikeRepository {
 
     /** Applies the loaded list to [_likedTracks], normalising likedAt and filtering the blacklist. */
     private fun populateFromLoaded(loaded: List<Track>) {
-        val now = System.currentTimeMillis()
-        val maxAllowedTime = now + 86_400_000L
-        val migratedList = loaded.mapIndexed { index, track ->
-            val validLikedAt = track.likedAt?.takeIf { it in 1..maxAllowedTime }
-            if (validLikedAt == null) {
-                track.copy(likedAt = now - (index * 1000))
-            } else {
-                track.copy(likedAt = validLikedAt)
-            }
-        }
-
-        val blacklist = getBlacklist()
-        _likedTracks.value = migratedList.filter { !blacklist.contains(it.id) }
+        val restored = prepareStoredLikes(loaded, getBlacklist(), System.currentTimeMillis())
+        _likedTracks.value = restored.tracks
         isReady = true
 
         val savedPlaylistIds = getStringSet(KEY_LIKED_PLAYLISTS).mapNotNull { it.toLongOrNull() }.toSet()

@@ -51,10 +51,12 @@ object DownloadManager {
     private val prefs = PlayerPreferences()
     private val tokenManager = TokenManager
 
+    private val initialization = com.alananasss.kittytune.core.ProcessInitializer()
     private val api: SoundCloudApi by lazy { RetrofitClient.create() }
     // Supervised: one failed launch used to cancel the scope's plain Job, and every download after
     // that silently did nothing for the rest of the session (no error, no queue movement).
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val maintenance = com.alananasss.kittytune.core.CoalescingTask(scope)
     private val client: OkHttpClient
         get() = com.alananasss.kittytune.data.network.ProxyManager.getOkHttpClient()
 
@@ -184,11 +186,17 @@ object DownloadManager {
     }
 
     fun init() {
-        downloadedIds = dao.getAllTracks()
-            .map { list -> list.map { it.id }.toSet() }
-            .stateIn(scope = scope, started = SharingStarted.Eagerly, initialValue = emptySet())
+        initialization.initialize {
+            downloadedIds = dao.getDownloadedTrackIds()
+                .map { ids -> ids.toSet() }
+                .distinctUntilChanged()
+                .stateIn(scope = scope, started = SharingStarted.Eagerly, initialValue = emptySet())
+        }
+        refreshStoredLibrary()
+    }
 
-        scope.launch {
+    private fun refreshStoredLibrary() {
+        maintenance.launch {
             try {
                 dao.fixNegativeIdPlaylistsUserCreated()
 

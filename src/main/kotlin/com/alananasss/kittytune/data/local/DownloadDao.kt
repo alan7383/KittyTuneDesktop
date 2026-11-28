@@ -189,6 +189,11 @@ class DownloadDao(private val db: AppDatabase) {
         db.query("SELECT * FROM downloaded_tracks WHERE localAudioPath != '' ORDER BY downloadedAt DESC", mapper = ::track)
     }
 
+    // ID membership only: same predicate as getAllTracks, with no full-row hydration/sort.
+    fun getDownloadedTrackIds(): Flow<List<Long>> = db.observe {
+        db.query("SELECT id FROM downloaded_tracks WHERE localAudioPath != ''") { rs -> rs.getLong("id") }
+    }
+
     suspend fun getAllTracksList(): List<LocalTrack> =
         db.query("SELECT * FROM downloaded_tracks WHERE localAudioPath != '' ORDER BY downloadedAt DESC", mapper = ::track)
 
