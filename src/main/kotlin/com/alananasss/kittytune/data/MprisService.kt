@@ -626,11 +626,7 @@ class MprisService(
             val album = track.displayAlbumTitle
             if (!album.isNullOrBlank()) meta["xesam:album"] = Variant(album, "s")
             track.permalinkUrl?.takeIf { it.isNotBlank() }?.let { meta["xesam:url"] = Variant(it, "s") }
-            // Local covers must remain literal paths: the SoundCloud size substitution in
-            // fullResArtwork would also rename files/directories containing "large".
-            val artwork = track.artworkUrl?.takeIf { File(it).isAbsolute || it.startsWith("file:") }
-                ?: track.fullResArtwork
-            (artworkUri(artwork) ?: fallbackArtworkUri)?.let { meta["mpris:artUrl"] = Variant(it, "s") }
+            (artworkUri(track.fullResArtwork) ?: fallbackArtworkUri)?.let { meta["mpris:artUrl"] = Variant(it, "s") }
             val effectiveDurationMs = durationMsOverride ?: track.effectiveFullDurationMs ?: track.durationMs
             effectiveDurationMs?.takeIf { it > 0 }?.let { meta["mpris:length"] = Variant(it * 1000L, "x") }
             return meta
