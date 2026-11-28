@@ -15,6 +15,8 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import coil3.PlatformContext
+import coil3.SingletonImageLoader
 import coil3.compose.AsyncImage
 import com.alananasss.kittytune.core.AppDirs
 import com.alananasss.kittytune.data.isUserLocalMedia
@@ -74,7 +76,7 @@ fun StorageCachePage() {
             withContext(Dispatchers.IO) {
                 audioCacheBytes = AudioCache.sizeBytes()
                 analysisCacheBytes = WaveformRepository.cacheSizeBytes()
-                imageCacheBytes = AppDirs.sizeOf(AppDirs.imageCacheDir)
+                imageCacheBytes = SingletonImageLoader.get(PlatformContext.INSTANCE).diskCache?.size ?: 0L
             }
         }
     }
@@ -137,8 +139,7 @@ fun StorageCachePage() {
                 CleanableRow(shape, "storage_cache_images", formatBytes(imageCacheBytes), Icons.Rounded.Image) {
                     scope.launch {
                         withContext(Dispatchers.IO) {
-                            AppDirs.imageCacheDir.listFiles()?.forEach { it.deleteRecursively() }
-                            AppDirs.imageCacheDir.mkdirs()
+                            SingletonImageLoader.get(PlatformContext.INSTANCE).diskCache?.clear()
                         }
                         refreshSizes()
                     }
@@ -328,7 +329,10 @@ private fun DownloadsDialog(tracks: List<LocalTrack>, onDismiss: () -> Unit) {
                             val size = if (file.exists()) formatBytes(file.length()) else "—"
                             Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                                 AsyncImage(
-                                    model = track.artworkUrl.ifBlank { track.localArtworkPath },
+                                    model = remember(track.localArtworkPath, track.artworkUrl) {
+                                        track.localArtworkPath.takeIf { it.isNotBlank() && File(it).isFile }
+                                            ?: track.artworkUrl
+                                    },
                                     contentDescription = null,
                                     contentScale = ContentScale.Crop,
                                     modifier = Modifier.size(44.dp).clip(RoundedCornerShape(8.dp)),

@@ -79,7 +79,7 @@ internal fun discordActivity(
     // Never hand private SoundCloud share links or local artwork paths to the Discord client.
     val publicTrack = !track.sharing.equals("private", ignoreCase = true) && track.secretToken.isNullOrBlank()
     val artwork = if (showCover && publicTrack) {
-        track.fullResArtwork.takeIf { !it.contains("picsum.photos") }.let(::publicUrl)
+        track.catalogArtwork.takeIf { !it.contains("picsum.photos") }.let(::publicUrl)
     } else {
         null
     }

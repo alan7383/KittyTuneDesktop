@@ -24,6 +24,8 @@ object AppDirs {
 
     val lastRecordedAudioFile: File = File(cacheDir, "last_recorded_audio.wav")
 
+    val downloadArtworkDir: File = File(dataDir, "download-artwork").apply { mkdirs() }
+
     val imageCacheDir: File = File(cacheDir, "images").apply { mkdirs() }
     val audioCacheDir: File = File(cacheDir, "audio").apply { mkdirs() }
 
