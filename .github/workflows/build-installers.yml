@@ -13,9 +13,17 @@ on:
   workflow_dispatch:
     inputs:
       macos_only:
-        description: 'Build only the macOS DMGs (arm64 + Intel)'
+        description: 'Build only the macOS DMGs'
         type: boolean
         default: false
+      macos_arch:
+        description: 'macOS architecture to build on manual dispatch'
+        type: choice
+        options:
+          - all
+          - arm64
+          - x64
+        default: 'all'
 
 env:
   GRADLE_OPTS: -Dorg.gradle.jvmargs=-Xmx4g
@@ -79,11 +87,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - arch: arm64
-            runner: macos-latest
-          - arch: x64
-            runner: macos-15-intel
+        include: ${{ fromJson(inputs.macos_arch == 'x64' && '[{"arch":"x64","runner":"macos-15-intel"}]' || inputs.macos_arch == 'arm64' && '[{"arch":"arm64","runner":"macos-latest"}]' || '[{"arch":"arm64","runner":"macos-latest"},{"arch":"x64","runner":"macos-15-intel"}]') }}
     env:
       # Native helpers (Swift, the DSP) target macOS 12+, not the runner's own version
       MACOSX_DEPLOYMENT_TARGET: '12.0'
@@ -111,7 +115,7 @@ jobs:
 
       # The Now Playing helper is compiled and embedded into KittyTune.app by the build (embedMacNowPlayingHelper).
       - name: Build native image and DMG
-        run: ./gradlew packageGraalvmDmg -PdesktopOnly=true --no-configuration-cache
+        run: ./gradlew createGraalvmNativeDistributable packageGraalvmDmg -PdesktopOnly=true --no-configuration-cache
 
       - name: Get version from tag
         id: get_version

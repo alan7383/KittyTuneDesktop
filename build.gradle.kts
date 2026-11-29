@@ -902,6 +902,7 @@ abstract class StripForeignNativesTask : DefaultTask() {
         val targetOnnxSubdir = when {
             isWin -> "ai/onnxruntime/native/win-x64/"
             isMac && isArm64 -> "ai/onnxruntime/native/osx-aarch64/"
+            isMac -> "ai/onnxruntime/native/osx-x64/"
             !isWin && !isMac && isArm64 -> "ai/onnxruntime/native/linux-aarch64/"
             else -> "ai/onnxruntime/native/linux-x64/"
         }
@@ -964,6 +965,7 @@ val embedMacNowPlayingHelper = tasks.register<EmbedMacNowPlayingHelperTask>("emb
     val isMac = System.getProperty("os.name").lowercase().contains("mac")
     enabled = isMac
     if (isMac) dependsOn(compileMacNowPlayingHelper)
+    mustRunAfter(tasks.matching { it.name == "packageGraalvmNative" || it.name == "createGraalvmNativeDistributable" })
     helperAppDirectory.set(layout.buildDirectory.dir("macos-nowplaying/KittyTune-NowPlaying-Helper.app"))
     appBundle.set(graalvmAppDirectory)
 }
