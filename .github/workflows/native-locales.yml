@@ -1,0 +1,33 @@
+name: Native system locale regression
+on:
+  push:
+    branches: [fix/native-locale-data]
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - native/args/native.args.template
+      - native/tests/probe_native_locales.py
+      - .github/workflows/native-locales.yml
+permissions:
+  contents: read
+jobs:
+  locales:
+    runs-on: windows-2022
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: graalvm/setup-graalvm@v1
+        with:
+          distribution: graalvm-community
+          java-version: '25'
+          version: '25.5.5.0.3'
+      - run: python native/tests/probe_native_locales.py
+        env:
+          PYTHONUTF8: '1'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: native-locale-probe
+          path: build/native-locale-probe/result.json

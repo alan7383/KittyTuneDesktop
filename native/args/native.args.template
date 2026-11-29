@@ -5,7 +5,7 @@ out/KittyTune
 -H:ConfigurationFileDirectories=config-trim,config-app,config-jdk,config-libs,config-net,config-jna,config-gson
 -Djava.awt.headless=false
 --enable-native-access=ALL-UNNAMED
--H:IncludeLocales=en,fr,de,hu,pt,ru,tr,vi
+-H:+IncludeAllLocales
 --enable-url-protocols=http,https
 -H:+ReportExceptionStackTraces
 -H:ExcludeResources=((org/bytedeco|org/sqlite)/.*\.(dll|so|dylib|exe))|(fonts/kittytune_flex\.ttf)|(ai/onnxruntime/native/.*)
