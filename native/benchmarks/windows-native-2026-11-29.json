@@ -1,0 +1,252 @@
+{
+  "date": "2026-11-29",
+  "upstream_commit": "a7f7bd925d7d38fe9d1311edc7e72f680014279d",
+  "benchmark_build_commit": "466dbdf142467fb58e49369c5985633c144de1c8",
+  "native_build_url": "https://github.com/ilgiova237/KittyTuneDesktop/actions/runs/46257489988",
+  "hardware": {
+    "cpu": "Intel Core i7-6700HQ",
+    "graphics": "Intel HD Graphics 530, OpenGL",
+    "driver": "26.20.100.7870"
+  },
+  "jvm_runtime": "25.0.5.1",
+  "native_runtime": "GraalVM CE 25.5.5.0.3, JDK 25.0.5.0.3",
+  "conditions": [
+    "warm filesystem",
+    "private returning offline guest",
+    "same source and file-backed font",
+    "OS registration, media controls and Zapret disabled for both",
+    "no playback, account import or protected audio",
+    "below-normal priority, background CPU guard",
+    "120 DPI, 1213x621 client area for every trial",
+    "normal native reporting, portable CPU target"
+  ],
+  "startup_pairs": [
+    {
+      "pair": 0,
+      "jvm_seconds": 6.812202800001614,
+      "native_seconds": 1.331575199999861
+    },
+    {
+      "pair": 1,
+      "jvm_seconds": 6.418468699999721,
+      "native_seconds": 1.5007808999998815
+    },
+    {
+      "pair": 2,
+      "jvm_seconds": 7.211299999999028,
+      "native_seconds": 1.345406099999309
+    },
+    {
+      "pair": 3,
+      "jvm_seconds": 6.834804500000246,
+      "native_seconds": 1.4184694000014133
+    },
+    {
+      "pair": 4,
+      "jvm_seconds": 6.937793500001135,
+      "native_seconds": 1.341901699999653
+    },
+    {
+      "pair": 5,
+      "jvm_seconds": 6.476013800000146,
+      "native_seconds": 1.3927340999998705
+    },
+    {
+      "pair": 6,
+      "jvm_seconds": 7.216429400001289,
+      "native_seconds": 1.3647036999991542
+    },
+    {
+      "pair": 7,
+      "jvm_seconds": 7.417830099999264,
+      "native_seconds": 1.3745527000010043
+    }
+  ],
+  "resource_trials": [
+    {
+      "label": "resource-0-jvm",
+      "mode": "jvm",
+      "hold_seconds": 60,
+      "private_bytes": 252329984.0,
+      "working_set_bytes": 348467200.0,
+      "idle_cpu_cores": 0.2765771050387372
+    },
+    {
+      "label": "resource-0-native",
+      "mode": "native",
+      "hold_seconds": 60,
+      "private_bytes": 304623616.0,
+      "working_set_bytes": 217647104.0,
+      "idle_cpu_cores": 0.21966947039814105
+    },
+    {
+      "label": "resource-1-native",
+      "mode": "native",
+      "hold_seconds": 60,
+      "private_bytes": 304586752.0,
+      "working_set_bytes": 217554944.0,
+      "idle_cpu_cores": 0.21763999531424946
+    },
+    {
+      "label": "resource-1-jvm",
+      "mode": "jvm",
+      "hold_seconds": 60,
+      "private_bytes": 251609088,
+      "working_set_bytes": 347222016,
+      "idle_cpu_cores": 0.2784866823812779
+    },
+    {
+      "label": "resource-2-jvm",
+      "mode": "jvm",
+      "hold_seconds": 60,
+      "private_bytes": 246640640.0,
+      "working_set_bytes": 342652928.0,
+      "idle_cpu_cores": 0.26424180391848046
+    },
+    {
+      "label": "resource-2-native",
+      "mode": "native",
+      "hold_seconds": 60,
+      "private_bytes": 304652288.0,
+      "working_set_bytes": 217831424.0,
+      "idle_cpu_cores": 0.22418329005574825
+    }
+  ],
+  "private_resident_trials": [
+    {
+      "label": "resource-0-jvm",
+      "mode": "jvm",
+      "n": 29,
+      "median_bytes": 231325696
+    },
+    {
+      "label": "resource-0-native",
+      "mode": "native",
+      "n": 29,
+      "median_bytes": 56893440
+    },
+    {
+      "label": "resource-1-native",
+      "mode": "native",
+      "n": 29,
+      "median_bytes": 57225216
+    },
+    {
+      "label": "resource-1-jvm",
+      "mode": "jvm",
+      "n": 28,
+      "median_bytes": 230121472.0
+    },
+    {
+      "label": "resource-2-jvm",
+      "mode": "jvm",
+      "n": 29,
+      "median_bytes": 225529856
+    },
+    {
+      "label": "resource-2-native",
+      "mode": "native",
+      "n": 29,
+      "median_bytes": 57442304
+    }
+  ],
+  "paired_startup_savings": {
+    "values": [
+      5.480627600001753,
+      4.91768779999984,
+      5.865893899999719,
+      5.4163350999988324,
+      5.595891800001482,
+      5.083279700000276,
+      5.8517257000021345,
+      6.04327739999826
+    ],
+    "median": 5.538259700001618,
+    "bootstrap95": [
+      5.083279700000276,
+      5.865893899999719
+    ]
+  },
+  "aggregate": {
+    "jvm": {
+      "startup": {
+        "n": 8,
+        "median": 6.88629900000069,
+        "p95": 7.347339854999973,
+        "min": 6.418468699999721,
+        "max": 7.417830099999264
+      },
+      "resources": {
+        "private_bytes": {
+          "n": 3,
+          "median": 251609088,
+          "p95": 252257894.4,
+          "min": 246640640.0,
+          "max": 252329984.0
+        },
+        "working_set_bytes": {
+          "n": 3,
+          "median": 347222016,
+          "p95": 348342681.6,
+          "min": 342652928.0,
+          "max": 348467200.0
+        },
+        "idle_cpu_cores": {
+          "n": 3,
+          "median": 0.2765771050387372,
+          "p95": 0.2782957246470238,
+          "min": 0.26424180391848046,
+          "max": 0.2784866823812779
+        }
+      },
+      "private_resident": {
+        "trial_medians_bytes": [
+          231325696,
+          230121472.0,
+          225529856
+        ],
+        "median_bytes": 230121472.0
+      }
+    },
+    "native": {
+      "startup": {
+        "n": 8,
+        "median": 1.3696282000000792,
+        "p95": 1.4719718750004176,
+        "min": 1.331575199999861,
+        "max": 1.5007808999998815
+      },
+      "resources": {
+        "private_bytes": {
+          "n": 3,
+          "median": 304623616.0,
+          "p95": 304649420.8,
+          "min": 304586752.0,
+          "max": 304652288.0
+        },
+        "working_set_bytes": {
+          "n": 3,
+          "median": 217647104.0,
+          "p95": 217812992.0,
+          "min": 217554944.0,
+          "max": 217831424.0
+        },
+        "idle_cpu_cores": {
+          "n": 3,
+          "median": 0.21966947039814105,
+          "p95": 0.22373190808998752,
+          "min": 0.21763999531424946,
+          "max": 0.22418329005574825
+        }
+      },
+      "private_resident": {
+        "trial_medians_bytes": [
+          56893440,
+          57225216,
+          57442304
+        ],
+        "median_bytes": 57225216
+      }
+    }
+  }
+}
