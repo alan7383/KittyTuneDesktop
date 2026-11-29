@@ -2,6 +2,7 @@
 
 package com.alananasss.kittytune.ui.pet
 
+import com.alananasss.kittytune.core.tao
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -78,7 +79,6 @@ import com.alananasss.kittytune.core.LinuxWindowHelper
 import com.alananasss.kittytune.ui.common.FloatingComposeWindow
 import com.alananasss.kittytune.ui.theme.KittyTuneTheme
 import com.alananasss.kittytune.ui.theme.withUiScale
-import java.awt.Cursor
 import kotlin.math.roundToInt
 
 /**
@@ -163,62 +163,36 @@ fun PetDesktopWindow(
         transparent = !compat,
         resizable = true,
         title = "KittyTune Kitty pet",
-        init = { window ->
-            if (LinuxWindowHelper.isLinux) LinuxWindowHelper.configureUtilityWindow(window)
-            else window.type = java.awt.Window.Type.UTILITY
-        },
     ) {
-        // Same pre-map setup as the mini player: a floating tool, not another app window.
-        DisposableEffect(window) {
-            val shownListener = object : java.awt.event.ComponentAdapter() {
-                override fun componentShown(e: java.awt.event.ComponentEvent?) {
-                    if (com.alananasss.kittytune.data.theme.WindowsFullScreen.isWindows) {
-                        com.alananasss.kittytune.core.ToolWindowStyle.apply(window)
-                    }
-                }
-            }
-            if (com.alananasss.kittytune.data.theme.WindowsFullScreen.isWindows) com.alananasss.kittytune.core.ToolWindowStyle.apply(window)
-            window.addComponentListener(shownListener)
-            windowReady = true
-            onDispose { window.removeComponentListener(shownListener) }
-        }
+        // A floating tool from creation (hiddenFromDock), so it is shown at once.
+        LaunchedEffect(window) { windowReady = true }
 
         val density = LocalDensity.current
         val uiScale by prefs.uiScaleFlow().collectAsState(initial = prefs.getUiScale())
         val customDensity = remember(density, uiScale) { density.withUiScale(uiScale) }
 
-        // Opaque mode: the card's 24 dp corners are cut by the window's shape rather than left transparent.
-        if (compat) {
-            DisposableEffect(window, uiScale) {
-                val remove = com.alananasss.kittytune.core.FloatingWindowCompat.keepRoundedShape(window) { 24.0 * uiScale }
-                onDispose { remove() }
-            }
-        }
+        // Opaque mode: the card's 24 dp corners are cut by a window region rather than left transparent.
+        com.alananasss.kittytune.core.KeepRoundedRegion(window, enabled = compat) { 24.0 * uiScale }
         // Up and drawing for a few seconds: the opening did not freeze anything.
         LaunchedEffect(window) {
             kotlinx.coroutines.delay(4_000)
             com.alananasss.kittytune.core.FloatingWindowCompat.opened()
         }
-        val minWpx = with(density) { MIN_W.dp.roundToPx() }
-        val minHpx = with(density) { MIN_H.dp.roundToPx() }
-        val maxWpx = with(density) { MAX_W.dp.roundToPx() }
-        val maxHpx = with(density) { MAX_H.dp.roundToPx() }
-
-        val saveBounds: () -> Unit = remember(window, density) {
-            {
+        val saveBounds: () -> Unit = remember(window) {
+            save@{
+                val bounds = window.boundsOnScreen() ?: return@save
                 PetConfig.saveWindowBounds(
-                    window.x, window.y,
-                    (window.width / density.density).roundToInt().coerceIn(MIN_W, MAX_W),
-                    (window.height / density.density).roundToInt().coerceIn(MIN_H, MAX_H),
+                    bounds.x.roundToInt(), bounds.y.roundToInt(),
+                    windowState.size.width.value.roundToInt().coerceIn(MIN_W, MAX_W),
+                    windowState.size.height.value.roundToInt().coerceIn(MIN_H, MAX_H),
                 )
             }
         }
 
-        LaunchedEffect(window, isAppFullScreen) {
-            if (isAppFullScreen) return@LaunchedEffect
-            if (com.alananasss.kittytune.data.theme.WindowsFullScreen.isWindows) {
-                com.alananasss.kittytune.core.ToolWindowStyle.apply(window)
-            }
+        // Saved once the window manager has finished moving or resizing it.
+        LaunchedEffect(windowState.position, windowState.size) {
+            kotlinx.coroutines.delay(400)
+            saveBounds()
         }
 
         val dragHandler = remember(window) {
@@ -227,7 +201,6 @@ fun PetDesktopWindow(
                 onDragStart = { isDragging = true },
                 onDragEnd = {
                     isDragging = false
-                    runCatching { windowState.position = WindowPosition(window.x.dp, window.y.dp) }
                     saveBounds()
                 },
             )
@@ -235,26 +208,18 @@ fun PetDesktopWindow(
 
         DisposableEffect(window) {
             runCatching {
-                window.minimumSize = java.awt.Dimension(minWpx, minHpx)
-                window.maximumSize = java.awt.Dimension(maxWpx, maxHpx)
+                window.tao?.setMinimumSize(MIN_W.toDouble(), MIN_H.toDouble())
+                window.tao?.setMaximumSize(MAX_W.toDouble(), MAX_H.toDouble())
             }
-            val listener = object : java.awt.event.ComponentAdapter() {
-                override fun componentMoved(e: java.awt.event.ComponentEvent) {
-                    if (!isDragging) saveBounds()
-                }
-                override fun componentResized(e: java.awt.event.ComponentEvent) = saveBounds()
-            }
-            window.addComponentListener(listener)
             onDispose {
                 dragHandler.cleanup()
-                window.removeComponentListener(listener)
                 saveBounds()
             }
         }
 
         // Its own window, so its own "can anyone see this": a pet covered by the app (or minimised) should sit
         // still, not keep animating for a screen nobody is looking at (see LocalWindowSeen).
-        val windowSeen = com.alananasss.kittytune.core.rememberWindowSeen(window)
+        val windowSeen = com.alananasss.kittytune.core.rememberWindowSeen(window, !isAppFullScreen)
         CompositionLocalProvider(
             LocalDensity provides customDensity,
             com.alananasss.kittytune.core.LocalWindowSeen provides windowSeen,
@@ -281,8 +246,8 @@ fun PetDesktopWindow(
 
                     if (menuVisible) {
                         FloatingMenuWindow(
-                            anchorXDp = window.x + menuOffset.x.value,
-                            anchorYDp = window.y + menuOffset.y.value,
+                            anchorXDp = (window.boundsOnScreen()?.x ?: 0f) + menuOffset.x.value,
+                            anchorYDp = (window.boundsOnScreen()?.y ?: 0f) + menuOffset.y.value,
                             contentHeight = FLOATING_MENU_PADDING + FLOATING_MENU_DIVIDER + FLOATING_MENU_ITEM_HEIGHT * 5,
                             contentWidth = 240.dp,
                             onDismiss = { menuVisible = false },
@@ -329,16 +294,19 @@ fun PetDesktopWindow(
                         modifier = Modifier
                             .align(Alignment.BottomEnd)
                             .size(18.dp)
-                            .pointerHoverIcon(PointerIcon(Cursor(Cursor.SE_RESIZE_CURSOR)))
+                            .pointerHoverIcon(PointerIcon(java.awt.Cursor(java.awt.Cursor.SE_RESIZE_CURSOR)))
                             .pointerInput(Unit) { awaitEachGesture { awaitFirstDown(requireUnconsumed = false).consume() } }
-                            .pointerInput(minWpx, maxWpx, minHpx, maxHpx) {
+                            .pointerInput(window) {
                                 detectDragGestures(
                                     onDragEnd = { saveBounds() },
                                     onDrag = { change, amount ->
                                         change.consume()
-                                        window.setSize(
-                                            (window.width + amount.x.toInt()).coerceIn(minWpx, maxWpx),
-                                            (window.height + amount.y.toInt()).coerceIn(minHpx, maxHpx),
+                                        // The grip moves with the corner, so each step is what is left to grow.
+                                        val scale = window.tao?.scaleFactor?.takeIf { it > 0f } ?: 1f
+                                        val size = windowState.size
+                                        windowState.size = DpSize(
+                                            (size.width.value + amount.x / scale).coerceIn(MIN_W.toFloat(), MAX_W.toFloat()).dp,
+                                            (size.height.value + amount.y / scale).coerceIn(MIN_H.toFloat(), MAX_H.toFloat()).dp,
                                         )
                                     }
                                 )

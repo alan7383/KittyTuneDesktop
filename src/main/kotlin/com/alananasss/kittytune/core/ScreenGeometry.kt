@@ -1,0 +1,107 @@
+package com.alananasss.kittytune.core
+
+import com.sun.jna.Native
+import com.sun.jna.platform.win32.User32
+import com.sun.jna.platform.win32.WinDef
+import com.sun.jna.platform.win32.WinUser
+import com.sun.jna.ptr.IntByReference
+import com.sun.jna.win32.StdCallLibrary
+import dev.nucleusframework.window.tao.TaoScreenGeometry
+import dev.nucleusframework.window.tao.TaoWindow
+
+/** A rectangle in logical (dp) screen coordinates, the unit of Compose window positions. */
+data class ScreenRect(val x: Int, val y: Int, val width: Int, val height: Int) {
+    fun contains(px: Int, py: Int): Boolean = px >= x && py >= y && px < x + width && py < y + height
+}
+
+/**
+ * Screens and pointer, without AWT's `GraphicsEnvironment`, `Toolkit.getScreenInsets` or `MouseInfo`.
+ *
+ * Windows answers per monitor (the work area of the monitor under a point, at that monitor's own scale), which
+ * is what placing a window on a second screen needs. macOS and Linux get the primary monitor's work area from
+ * Tao; positions there are the compositor's business anyway (native Wayland ignores them).
+ */
+object ScreenGeometry {
+    private val isWindows = System.getProperty("os.name").lowercase().contains("win")
+
+    private interface Shcore : StdCallLibrary {
+        fun GetDpiForMonitor(monitor: WinUser.HMONITOR, type: Int, dpiX: IntByReference, dpiY: IntByReference): Int
+    }
+
+    private val shcore: Shcore? by lazy { if (isWindows) runCatching { Native.load("shcore", Shcore::class.java) }.getOrNull() else null }
+
+    private fun monitorScale(monitor: WinUser.HMONITOR): Float {
+        val x = IntByReference()
+        val y = IntByReference()
+        val ok = runCatching { shcore?.GetDpiForMonitor(monitor, 0, x, y) == 0 }.getOrDefault(false)
+        return if (ok && x.value > 0) x.value / 96f else 1f
+    }
+
+    private fun windowsWorkArea(monitor: WinUser.HMONITOR): Pair<ScreenRect, ScreenRect> {
+        val info = WinUser.MONITORINFO()
+        User32.INSTANCE.GetMonitorInfo(monitor, info)
+        val s = monitorScale(monitor)
+        fun WinDef.RECT.dp() = ScreenRect((left / s).toInt(), (top / s).toInt(), ((right - left) / s).toInt(), ((bottom - top) / s).toInt())
+        return info.rcWork.dp() to info.rcMonitor.dp()
+    }
+
+    /** The usable area (screen minus taskbar) of the monitor nearest to the dp point, or of the primary one. */
+    fun usableAt(xDp: Int? = null, yDp: Int? = null, window: TaoWindow? = null): ScreenRect =
+        areaAt(xDp, yDp, window).first
+
+    /** The whole monitor nearest to the dp point. */
+    fun screenAt(xDp: Int? = null, yDp: Int? = null, window: TaoWindow? = null): ScreenRect =
+        areaAt(xDp, yDp, window).second
+
+    /** The scale of the monitor nearest to the dp point (1.0 at 96 dpi). */
+    fun scaleAt(xDp: Int? = null, yDp: Int? = null, window: TaoWindow? = null): Float {
+        if (isWindows) {
+            val monitor = monitorNear(xDp, yDp)
+            if (monitor != null) return monitorScale(monitor)
+        }
+        return runCatching { TaoScreenGeometry.primaryMonitorScaleFactor(window) }.getOrDefault(1f).coerceAtLeast(1f)
+    }
+
+    private fun monitorNear(xDp: Int?, yDp: Int?): WinUser.HMONITOR? = runCatching {
+        val user32 = User32.INSTANCE
+        if (xDp == null || yDp == null) {
+            return@runCatching user32.MonitorFromPoint(WinDef.POINT.ByValue(0, 0), WinUser.MONITOR_DEFAULTTOPRIMARY)
+        }
+        // dp to px needs the monitor's scale, which needs the monitor: try each monitor's own scale.
+        var found: WinUser.HMONITOR? = null
+        user32.EnumDisplayMonitors(null, null, { monitor, _, _, _ ->
+            val (_, screen) = windowsWorkArea(monitor)
+            if (screen.contains(xDp, yDp)) { found = monitor; 0 } else 1
+        }, null)
+        found ?: user32.MonitorFromPoint(WinDef.POINT.ByValue(0, 0), WinUser.MONITOR_DEFAULTTOPRIMARY)
+    }.getOrNull()
+
+    private fun areaAt(xDp: Int?, yDp: Int?, window: TaoWindow?): Pair<ScreenRect, ScreenRect> {
+        if (isWindows) {
+            val monitor = monitorNear(xDp, yDp)
+            if (monitor != null) return runCatching { windowsWorkArea(monitor) }.getOrNull() ?: fallback()
+        }
+        val px = runCatching { TaoScreenGeometry.primaryMonitorWorkAreaPx(window) }.getOrNull()
+        val scale = runCatching { TaoScreenGeometry.primaryMonitorScaleFactor(window) }.getOrDefault(1f).takeIf { it > 0f } ?: 1f
+        if (px == null || px.size < 4) return fallback()
+        val work = ScreenRect((px[0] / scale).toInt(), (px[1] / scale).toInt(), (px[2] / scale).toInt(), (px[3] / scale).toInt())
+        return work to work
+    }
+
+    private fun fallback(): Pair<ScreenRect, ScreenRect> {
+        val r = ScreenRect(0, 0, 1440, 900)
+        return r to r
+    }
+
+    /** Where the pointer is, in dp, where the platform tells us without a window (Windows); null elsewhere. */
+    fun pointerDp(): Pair<Int, Int>? {
+        if (!isWindows) return null
+        return runCatching {
+            val point = WinDef.POINT()
+            if (!User32.INSTANCE.GetCursorPos(point)) return null
+            val monitor = User32.INSTANCE.MonitorFromPoint(WinDef.POINT.ByValue(point.x, point.y), WinUser.MONITOR_DEFAULTTONEAREST)
+            val scale = monitorScale(monitor)
+            (point.x / scale).toInt() to (point.y / scale).toInt()
+        }.getOrNull()
+    }
+}

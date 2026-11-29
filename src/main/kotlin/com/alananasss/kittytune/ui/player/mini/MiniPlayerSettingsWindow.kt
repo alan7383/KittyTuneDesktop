@@ -1,5 +1,10 @@
 package com.alananasss.kittytune.ui.player.mini
 
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.ui.input.pointer.pointerInput
+import com.alananasss.kittytune.core.tao
+import com.alananasss.kittytune.core.raiseAboveTopmost
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.MutableTransitionState
@@ -17,7 +22,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.window.WindowDraggableArea
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.Icon
@@ -49,12 +53,11 @@ private const val SETTINGS_WIDTH = 480
 private const val SETTINGS_HEIGHT = 620
 
 /** The middle of the usable area of the monitor [window] is on, for a window of this size. */
-private fun centredOnScreenOf(window: java.awt.Window?, width: Int, height: Int): WindowPosition {
-    val config = window?.graphicsConfiguration ?: return WindowPosition(Alignment.Center)
-    val bounds = config.bounds
-    val insets = java.awt.Toolkit.getDefaultToolkit().getScreenInsets(config)
-    val x = bounds.x + insets.left + (bounds.width - insets.left - insets.right - width) / 2
-    val y = bounds.y + insets.top + (bounds.height - insets.top - insets.bottom - height) / 2
+private fun centredOnScreenOf(window: dev.nucleusframework.application.NucleusWindow?, width: Int, height: Int): WindowPosition {
+    val near = window?.boundsOnScreen() ?: return WindowPosition(Alignment.Center)
+    val usable = com.alananasss.kittytune.core.ScreenGeometry.usableAt(near.x.toInt(), near.y.toInt(), window.tao)
+    val x = usable.x + (usable.width - width) / 2
+    val y = usable.y + (usable.height - height) / 2
     return WindowPosition(x.dp, y.dp)
 }
 
@@ -70,14 +73,12 @@ private const val EXIT_MS = 150
  * Drawn as the app's own card rather than an OS dialog, so it can open the way the app's dialogs do:
  * fading in while it grows from 92 %, and reversing on close. The title row drags the window.
  *
- * On Windows the window is restyled as a tool window (no taskbar button, no Alt+Tab entry) *before* it
- * is shown, which avoids the hide/show cycle that froze the settings the last time it was tried
- * (issue #66). Once it is showing, `ToolWindowStyle.raiseToFront` calls `SetForegroundWindow` — the
- * Win32 call `toFront()`/`requestFocus()` don't translate to — so the dialog lands above the mini
- * player's topmost tool window and actually takes clicks (issue #76).
+ * A tool window from creation (no taskbar button, no Alt+Tab entry). Once it is showing it is raised above
+ * the mini player's topmost window with `SetForegroundWindow` on Windows, so it actually takes clicks
+ * (issue #76).
  */
 @Composable
-fun MiniPlayerSettingsWindow(onClose: () -> Unit, nearWindow: java.awt.Window? = null) {
+fun MiniPlayerSettingsWindow(onClose: () -> Unit, nearWindow: dev.nucleusframework.application.NucleusWindow? = null) {
     val prefs = remember { PlayerPreferences() }
     val shown = remember { MutableTransitionState(false).apply { targetState = true } }
     // On the monitor the mini player is on, not on the main one: opened from a mini player on a second screen,
@@ -111,49 +112,17 @@ fun MiniPlayerSettingsWindow(onClose: () -> Unit, nearWindow: java.awt.Window? =
         title = str("mini_player_settings_title"),
         closeOnEscape = true,
     ) {
-        // Pre-map setup while the window is still hidden (visible = false above): the tool-window style
-        // lands before the first show, so the shell never sees a regular window to put a taskbar button
-        // for, and there is no hide/show cycle to freeze the window (issue #66). The mini player uses
-        // the same pattern for the same reason.
-        DisposableEffect(window) {
-            // Opaque mode: the card's 24 dp corners, inside its 12 dp margin, cut by the window's shape.
-            val removeShape = if (compat) com.alananasss.kittytune.core.FloatingWindowCompat.keepRoundedShape(window, inset = 12.0) { 24.0 } else null
-            if (com.alananasss.kittytune.data.theme.WindowsFullScreen.isWindows) {
-                com.alananasss.kittytune.core.ToolWindowStyle.apply(window)
-            }
-            windowReady = true
-            onDispose { removeShape?.invoke() }
-        }
+        com.alananasss.kittytune.core.KeepRoundedRegion(window, enabled = compat, inset = 12.0) { 24.0 }
+        LaunchedEffect(window) { windowReady = true }
 
-        // Once the window is showing, raise it to the foreground above the mini player's topmost tool
-        // window. toFront()/requestFocus() alone don't reliably do this on Windows (issue #76);
-        // raiseToFront calls SetForegroundWindow, the Win32 function that actually activates a window
-        // and reorders it above other topmost windows in the same process. The user just clicked a
-        // context-menu item in our process, so we hold the foreground privilege and the call is allowed.
+        // Above the mini player's topmost window, and with the keyboard: the user just clicked in our process,
+        // so the foreground is ours to give.
         LaunchedEffect(window) {
-            // Wait for the DisposableEffect above to set windowReady = true and the window to become
-            // showing. Polling is needed because the Window's visible flag flips in a recomposition
-            // that runs after this effect is first scheduled.
-            var attempts = 0
-            while (!window.isShowing && window.isDisplayable && attempts < 120) {
-                kotlinx.coroutines.delay(16)
-                attempts++
-            }
-            if (!window.isShowing) return@LaunchedEffect
-            runCatching {
-                window.toFront()
-                window.requestFocus()
-            }
-            if (com.alananasss.kittytune.data.theme.WindowsFullScreen.isWindows) {
-                // A frame's wait lets the window finish mapping before we ask the shell to raise it.
-                kotlinx.coroutines.delay(30)
-                com.alananasss.kittytune.core.ToolWindowStyle.raiseToFront(window)
-                // SetForegroundWindow can be refused on the first try if the shell still considers the
-                // just-dismissed context menu the foreground. A second pass after the dust settles
-                // usually sticks, since toFront() has already moved focus into our process.
-                kotlinx.coroutines.delay(60)
-                com.alananasss.kittytune.core.ToolWindowStyle.raiseToFront(window)
-            }
+            kotlinx.coroutines.delay(30)
+            runCatching { window.raiseAboveTopmost() }
+            // Refused on the first try while the shell still sees the dismissed menu as the foreground.
+            kotlinx.coroutines.delay(60)
+            runCatching { window.raiseAboveTopmost() }
         }
 
         KittyTuneTheme {
@@ -171,7 +140,7 @@ fun MiniPlayerSettingsWindow(onClose: () -> Unit, nearWindow: java.awt.Window? =
                         modifier = Modifier.fillMaxSize(),
                     ) {
                         Column(Modifier.fillMaxSize().padding(start = 24.dp, end = 12.dp, top = 8.dp, bottom = 16.dp)) {
-                            WindowDraggableArea {
+                            Box(Modifier.pointerInput(window) { awaitEachGesture { awaitFirstDown(); com.alananasss.kittytune.core.LinuxWindowHelper.startNativeMove(window) } }) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 8.dp),
                                     verticalAlignment = Alignment.CenterVertically,

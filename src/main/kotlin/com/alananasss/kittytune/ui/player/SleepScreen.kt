@@ -128,10 +128,8 @@ internal fun AnimatedVisibilityScope.SleepScreen(
         onDispose { GlobalShortcutDispatcher.interceptor = previous }
     }
 
-    val blankCursor = remember {
-        val image = java.awt.image.BufferedImage(1, 1, java.awt.image.BufferedImage.TYPE_INT_ARGB)
-        PointerIcon(java.awt.Toolkit.getDefaultToolkit().createCustomCursor(image, java.awt.Point(0, 0), "sleep"))
-    }
+    // Tao has no blank cursor to offer, and a custom one would need AWT's toolkit: the arrow stays.
+    val blankCursor = PointerIcon.Default
 
     // Wall-clock second; the clock and the numbers read it, so they refresh together once a second.
     var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }

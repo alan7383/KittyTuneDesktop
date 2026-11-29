@@ -3,7 +3,6 @@ package com.alananasss.kittytune.data
 import com.sun.jna.Library
 import com.sun.jna.Native
 import com.sun.jna.Pointer
-import java.awt.Desktop
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.Proxy
@@ -20,44 +19,44 @@ internal object MacSoundCloudOAuth {
         Thread(runnable, "SoundCloud-URL-forwarder").apply { isDaemon = true }
     }
 
+    /**
+     * macOS delivers `sc://` and `kittytune://` URLs to the running app as Apple events. Nucleus receives
+     * them (no AWT `Desktop` handler: AWT's app delegate does not exist on the Tao backend) and hands
+     * them to [handleUri] through `onDeepLink`.
+     */
     fun installUriHandler() {
         if (!System.getProperty("os.name").startsWith("Mac", ignoreCase = true)) return
-        runCatching {
-            val desktop = Desktop.getDesktop()
-            check(desktop.isSupported(Desktop.Action.APP_OPEN_URI))
-            desktop.setOpenURIHandler { event ->
-                val value = event.uri.toASCIIString()
-                if (com.alananasss.kittytune.core.TogetherUriRequests.submitUri(value)) {
-                    java.awt.EventQueue.invokeLater {
-                        com.alananasss.kittytune.core.MainWindowRaiser.raise()
-                    }
-                    return@setOpenURIHandler
+        installed = true
+    }
+
+    fun handleUri(value: String) {
+        if (!installed) return
+        if (com.alananasss.kittytune.core.TogetherUriRequests.submitUri(value)) {
+            com.alananasss.kittytune.core.UiThread.post { com.alananasss.kittytune.core.MainWindowRaiser.raise() }
+            return
+        }
+        val active = target ?: return
+        // Ignore sc://auth probes and stale callbacks before opening a connection.
+        if (SoundCloudOAuthCallback.parse(value, active.state) == null) return
+        worker.execute {
+            if (target !== active) return@execute
+            runCatching {
+                val connection = URI("http://127.0.0.1:${active.port}/callback")
+                    .toURL().openConnection(Proxy.NO_PROXY) as HttpURLConnection
+                try {
+                    connection.requestMethod = "POST"
+                    connection.connectTimeout = 2000
+                    connection.readTimeout = 2000
+                    connection.instanceFollowRedirects = false
+                    connection.doOutput = true
+                    connection.setRequestProperty("Content-Type", "text/plain; charset=utf-8")
+                    connection.outputStream.use { it.write(value.toByteArray(Charsets.UTF_8)) }
+                    check(connection.responseCode == 200)
+                } finally {
+                    connection.disconnect()
                 }
-                val active = target ?: return@setOpenURIHandler
-                // Ignore sc://auth probes and stale callbacks before opening a connection.
-                if (SoundCloudOAuthCallback.parse(value, active.state) == null) return@setOpenURIHandler
-                worker.execute {
-                    if (target !== active) return@execute
-                    runCatching {
-                        val connection = URI("http://127.0.0.1:${active.port}/callback")
-                            .toURL().openConnection(Proxy.NO_PROXY) as HttpURLConnection
-                        try {
-                            connection.requestMethod = "POST"
-                            connection.connectTimeout = 2000
-                            connection.readTimeout = 2000
-                            connection.instanceFollowRedirects = false
-                            connection.doOutput = true
-                            connection.setRequestProperty("Content-Type", "text/plain; charset=utf-8")
-                            connection.outputStream.use { it.write(value.toByteArray(Charsets.UTF_8)) }
-                            check(connection.responseCode == 200)
-                        } finally {
-                            connection.disconnect()
-                        }
-                    }.onFailure { println("SoundCloud callback forwarding failed; retry sign-in.") }
-                }
-            }
-            installed = true
-        }.onFailure { println("macOS URL events unavailable; SoundCloud sign-in requires the packaged app.") }
+            }.onFailure { println("SoundCloud callback forwarding failed; retry sign-in.") }
+        }
     }
 
     fun prepare(state: String, port: Int): AutoCloseable {

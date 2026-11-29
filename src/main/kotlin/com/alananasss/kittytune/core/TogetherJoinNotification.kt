@@ -7,8 +7,6 @@ import org.freedesktop.dbus.connections.impl.DBusConnectionBuilder
 import org.freedesktop.dbus.interfaces.DBusInterface
 import org.freedesktop.dbus.types.UInt32
 import org.freedesktop.dbus.types.Variant
-import java.awt.SystemTray
-import java.awt.TrayIcon
 import java.util.concurrent.TimeUnit
 
 internal object TogetherJoinNotification {
@@ -16,16 +14,26 @@ internal object TogetherJoinNotification {
 
     suspend fun show(osName: String, message: String) {
         when {
-            osName.contains("win") -> runCatching {
-                SystemTray.getSystemTray().trayIcons
-                    .firstOrNull { it.toolTip == "KittyTune" }
-                    ?.displayMessage(TITLE, message, TrayIcon.MessageType.NONE)
-            }
+            osName.contains("win") -> withContext(Dispatchers.IO) { showOnWindows(message) }
             osName.contains("mac") -> withContext(Dispatchers.IO) { showOnMac(message) }
             osName.contains("linux") || osName.contains("nix") -> withContext(Dispatchers.IO) {
                 showOnLinux(message)
             }
         }
+    }
+
+    @Volatile
+    private var windowsReady = false
+
+    /** A Windows toast through Nucleus (WinRT), which needs no tray icon of AWT's to hang a balloon on. */
+    private fun showOnWindows(message: String) {
+        runCatching {
+            if (!windowsReady) {
+                dev.nucleusframework.notification.common.NotificationManager.initialize()
+                windowsReady = true
+            }
+            dev.nucleusframework.notification.common.notification(title = TITLE, message = message).send()
+        }.onFailure { com.alananasss.kittytune.utils.Logger.w("TogetherJoinNotification", "Toast failed: $it") }
     }
 
     private fun showOnMac(message: String) {

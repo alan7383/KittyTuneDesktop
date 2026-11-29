@@ -225,7 +225,7 @@ fun TidalSettingsScreen(
                                 icon = Icons.AutoMirrored.Rounded.Login,
                                 onClick = {
                                     runCatching {
-                                        java.awt.Desktop.getDesktop().browse(URI("https://listen.tidal.com"))
+                                        com.alananasss.kittytune.core.openUrl("https://listen.tidal.com")
                                     }
                                     showCookieDialog = true
                                 }

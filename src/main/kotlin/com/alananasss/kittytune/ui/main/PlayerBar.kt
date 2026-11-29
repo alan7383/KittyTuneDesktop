@@ -63,7 +63,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material3.ripple
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
-import java.awt.Cursor
 import com.alananasss.kittytune.ui.common.ArtistLinkText
 import com.alananasss.kittytune.ui.common.Tip
 import com.alananasss.kittytune.ui.pet.PetPlacement
@@ -439,7 +438,7 @@ fun PlayerBar(
                             .clip(RoundedCornerShape(50))
                             .background(if (isBackHovered) sideHoverColor else sideIdleColor)
                             .hoverable(backInteractionSource)
-                            .pointerHoverIcon(PointerIcon(Cursor(Cursor.HAND_CURSOR)))
+                            .pointerHoverIcon(androidx.compose.ui.input.pointer.PointerIcon.Hand)
                             .clickable(
                                 interactionSource = backInteractionSource,
                                 indication = ripple()
@@ -460,7 +459,7 @@ fun PlayerBar(
                             .clip(RoundedCornerShape(50))
                             .background(if (isPlayPauseHovered) playHoverColor else MaterialTheme.colorScheme.primary)
                             .hoverable(playPauseInteractionSource)
-                            .pointerHoverIcon(PointerIcon(Cursor(Cursor.HAND_CURSOR)))
+                            .pointerHoverIcon(androidx.compose.ui.input.pointer.PointerIcon.Hand)
                             .clickable(
                                 interactionSource = playPauseInteractionSource,
                                 indication = ripple()
@@ -499,7 +498,7 @@ fun PlayerBar(
                             .clip(RoundedCornerShape(50))
                             .background(if (isNextHovered) sideHoverColor else sideIdleColor)
                             .hoverable(nextInteractionSource)
-                            .pointerHoverIcon(PointerIcon(Cursor(Cursor.HAND_CURSOR)))
+                            .pointerHoverIcon(androidx.compose.ui.input.pointer.PointerIcon.Hand)
                             .clickable(
                                 interactionSource = nextInteractionSource,
                                 indication = ripple()
@@ -838,7 +837,7 @@ private fun ExpressiveToggleButton(
             .clip(RoundedCornerShape(corner))
             .background(container)
             .hoverable(interaction)
-            .pointerHoverIcon(PointerIcon(Cursor(Cursor.HAND_CURSOR)))
+            .pointerHoverIcon(androidx.compose.ui.input.pointer.PointerIcon.Hand)
             .clickable(interactionSource = interaction, indication = ripple(), onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {

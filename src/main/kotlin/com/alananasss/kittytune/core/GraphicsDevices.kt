@@ -7,11 +7,6 @@ import com.sun.jna.Pointer
 import com.sun.jna.platform.win32.Guid
 import com.sun.jna.ptr.PointerByReference
 import com.sun.jna.win32.StdCallLibrary
-import org.jetbrains.skiko.SkiaLayer
-import java.awt.Component
-import java.awt.Container
-import java.awt.Frame
-import java.awt.Window
 
 internal data class GraphicsDevice(val id: String, val name: String)
 
@@ -101,14 +96,10 @@ internal data class GraphicsInUse(val name: String?, val software: Boolean) {
             return GraphicsInUse(name, softwareApi.containsMatchIn(info))
         }
 
-        fun current(): GraphicsInUse {
-            fun layer(component: Component): SkiaLayer? = when (component) {
-                is SkiaLayer -> component
-                is Container -> component.components.firstNotNullOfOrNull(::layer)
-                else -> null
-            }
-            val window = Window.getWindows().firstOrNull { it is Frame && it.title == "KittyTune" && it.isVisible }
-            return window?.let(::layer)?.let { parse(it.renderInfo) } ?: GraphicsInUse(null, false)
-        }
+        /**
+         * The adapter the windows draw with. Tao renders through ANGLE on Direct3D 11 and lets Windows pick
+         * the adapter (the per-app GPU preference applies), and it does not report which one it got.
+         */
+        fun current(): GraphicsInUse = GraphicsInUse(null, false)
     }
 }

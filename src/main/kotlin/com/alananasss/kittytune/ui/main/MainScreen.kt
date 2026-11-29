@@ -751,7 +751,7 @@ private fun MainAccountScreen(playerViewModel: PlayerViewModel) {
                     .fillMaxHeight()
                     .width(PANEL_GUTTER.dp)
                     .hoverable(handleInteraction)
-                    .pointerHoverIcon(androidx.compose.ui.input.pointer.PointerIcon(java.awt.Cursor(java.awt.Cursor.E_RESIZE_CURSOR)))
+                    .pointerHoverIcon(dev.nucleusframework.window.tao.TaoPointerIcons.ResizeEastWest)
                     .draggable(
                         orientation = androidx.compose.foundation.gestures.Orientation.Horizontal,
                         state = androidx.compose.foundation.gestures.rememberDraggableState { deltaPx ->
@@ -1475,7 +1475,7 @@ private fun MainAccountScreen(playerViewModel: PlayerViewModel) {
                         .fillMaxHeight()
                         .width(PANEL_GUTTER.dp)
                         .hoverable(rightHandleInteraction)
-                        .pointerHoverIcon(androidx.compose.ui.input.pointer.PointerIcon(java.awt.Cursor(java.awt.Cursor.W_RESIZE_CURSOR)))
+                        .pointerHoverIcon(dev.nucleusframework.window.tao.TaoPointerIcons.ResizeEastWest)
                         .draggable(
                             orientation = androidx.compose.foundation.gestures.Orientation.Horizontal,
                             state = androidx.compose.foundation.gestures.rememberDraggableState { deltaPx ->

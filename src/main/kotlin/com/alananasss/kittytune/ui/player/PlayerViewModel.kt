@@ -4047,7 +4047,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         val urlToShare = track.permalinkUrl ?: "https://soundcloud.com/tracks/${track.id}"
         try {
             val selection = java.awt.datatransfer.StringSelection(urlToShare)
-            java.awt.Toolkit.getDefaultToolkit().systemClipboard.setContents(selection, selection)
+            com.alananasss.kittytune.core.AppClipboard.set(selection)
             com.alananasss.kittytune.core.Toaster.confirm(str("artist_link_copied"))
         } catch (e: Exception) {
             e.printStackTrace()
@@ -6838,7 +6838,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         // Desktop "share" = copy the link to the clipboard + toast (same as shareTrack).
         try {
             val selection = java.awt.datatransfer.StringSelection(urlToShare)
-            java.awt.Toolkit.getDefaultToolkit().systemClipboard.setContents(selection, selection)
+            com.alananasss.kittytune.core.AppClipboard.set(selection)
             com.alananasss.kittytune.core.Toaster.confirm(str("artist_link_copied"))
         } catch (e: Exception) {
             e.printStackTrace()

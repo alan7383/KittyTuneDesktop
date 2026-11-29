@@ -84,7 +84,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
-import java.awt.Cursor
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 
@@ -215,7 +214,7 @@ private fun InlineVolumeControl(
                 onClick = onToggleMute,
                 shapes = shapes,
                 modifier = pickerModifier
-                    .pointerHoverIcon(PointerIcon(Cursor(Cursor.HAND_CURSOR)))
+                    .pointerHoverIcon(androidx.compose.ui.input.pointer.PointerIcon.Hand)
                     .volumeWheel({ volume }, onVolumeScrolled),
             ) {
                 Icon(
@@ -333,7 +332,7 @@ private fun VolumeTrack(
         modifier = modifier
             .then(if (vertical) Modifier.width(28.dp) else Modifier.height(28.dp))
             .hoverable(interaction)
-            .pointerHoverIcon(PointerIcon(Cursor(Cursor.HAND_CURSOR)))
+            .pointerHoverIcon(androidx.compose.ui.input.pointer.PointerIcon.Hand)
             .semantics {
                 contentDescription = "Volume"
                 progressBarRangeInfo = ProgressBarRangeInfo(volume, 0f..1f)
@@ -737,7 +736,7 @@ private fun VolumeHoverControl(
                 modifier = pickerModifier
                     .onPointerEvent(PointerEventType.Enter) { overButton = true }
                     .onPointerEvent(PointerEventType.Exit) { overButton = false }
-                    .pointerHoverIcon(PointerIcon(Cursor(Cursor.HAND_CURSOR)))
+                    .pointerHoverIcon(androidx.compose.ui.input.pointer.PointerIcon.Hand)
                     .volumeWheel({ volume }, onVolumeScrolled),
             ) {
                 Icon(
@@ -788,7 +787,7 @@ private fun VolumeHoverControl(
                             shapes = shapes,
                             modifier = Modifier
                                 .size(32.dp)
-                                .pointerHoverIcon(PointerIcon(Cursor(Cursor.HAND_CURSOR))),
+                                .pointerHoverIcon(androidx.compose.ui.input.pointer.PointerIcon.Hand),
                         ) {
                             Icon(
                                 levelIcon,

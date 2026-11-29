@@ -78,7 +78,6 @@ import com.alananasss.kittytune.ui.common.SettingsItem
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import javax.swing.JFileChooser
 import androidx.compose.material.icons.rounded.Download
 import com.alananasss.kittytune.data.drm.NativeCdmSetup
 
@@ -503,13 +502,12 @@ private fun WidevineDrmSection(onOpenWizard: (DrmWizardStart) -> Unit) {
                         icon = Icons.Rounded.FolderOpen,
                         enabled = !searching,
                         onClick = {
-                            runCatching {
-                                val chooser = JFileChooser()
-                                chooser.dialogTitle = str("pref_drm_cdm_path")
-                                chooser.fileSelectionMode = JFileChooser.FILES_ONLY
-                                if (chooser.showOpenDialog(null) == JFileChooser.APPROVE_OPTION) {
-                                    path = chooser.selectedFile?.absolutePath ?: path
-                                }
+                            com.alananasss.kittytune.core.NativeFileDialog.launch {
+                                val picked = openFile(
+                                    str("pref_drm_cdm_path"),
+                                    com.alananasss.kittytune.core.NativeFileDialog.FileType(str("pref_drm_cdm_path"), listOf(com.alananasss.kittytune.core.NativeFileDialog.ANY_FILE)),
+                                )
+                                if (picked != null) path = picked.absolutePath
                             }
                         },
                     )

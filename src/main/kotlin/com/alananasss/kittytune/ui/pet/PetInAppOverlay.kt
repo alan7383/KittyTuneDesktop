@@ -46,7 +46,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.alananasss.kittytune.core.str
-import java.awt.Cursor
 import kotlin.math.roundToInt
 
 /** The card the cat is drawn in, inside the app: a little smaller than the floating window. */
@@ -135,7 +134,7 @@ internal fun PetInAppContent(
                 .offset { IntOffset(xPx, yPx) }
                 .size(cardW, cardH)
                 .shadow(18.dp, RoundedCornerShape(24.dp))
-                .pointerHoverIcon(PointerIcon(Cursor(Cursor.MOVE_CURSOR)))
+                .pointerHoverIcon(dev.nucleusframework.window.tao.TaoPointerIcons.Move)
                 .onPointerEvent(PointerEventType.Press) { event ->
                     if (event.button == PointerButton.Secondary) {
                         event.changes.forEach { it.consume() }

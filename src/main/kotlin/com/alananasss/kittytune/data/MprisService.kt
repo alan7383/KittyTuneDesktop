@@ -20,7 +20,6 @@ import org.freedesktop.dbus.interfaces.DBusInterface
 import org.freedesktop.dbus.interfaces.Properties
 import org.freedesktop.dbus.messages.DBusSignal
 import org.freedesktop.dbus.types.Variant
-import java.awt.EventQueue
 import java.io.Closeable
 import java.io.File
 import java.net.URI
@@ -367,7 +366,7 @@ class MprisService(
         override fun isRemote(): Boolean = false
 
         override fun Raise() {
-            if (EventQueue.isDispatchThread()) onRaise() else EventQueue.invokeLater(onRaise)
+            com.alananasss.kittytune.core.UiThread.post(onRaise)
         }
         override fun Quit() = Unit
 

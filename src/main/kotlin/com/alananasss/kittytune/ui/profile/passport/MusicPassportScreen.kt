@@ -21,8 +21,6 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.SplitButtonDefaults
 import androidx.compose.material3.SplitButtonLayout
-import java.awt.print.Printable
-import java.awt.print.PrinterJob
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
@@ -141,10 +139,6 @@ import com.alananasss.kittytune.domain.User
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.awt.Desktop
-import java.awt.FileDialog
-import java.awt.Frame
-import java.awt.Toolkit
 import java.awt.datatransfer.DataFlavor
 import java.awt.datatransfer.StringSelection
 import java.awt.datatransfer.Transferable
@@ -616,7 +610,7 @@ private fun PassportCopySplitButton(image: BufferedImage?, passport: MusicPasspo
                     menuExpanded = false
                     val (line1, line2) = MusicPassportRender.mrzLines(passport)
                     val sel = StringSelection("$line1\n$line2")
-                    Toolkit.getDefaultToolkit().systemClipboard.setContents(sel, sel)
+                    com.alananasss.kittytune.core.AppClipboard.set(sel)
                     Toaster.show(str("copied_to_clipboard"))
                 },
             )
@@ -1285,7 +1279,7 @@ private fun MrzCard(passport: MusicPassport) {
             FilledTonalIconButton(
                 onClick = {
                     val sel = StringSelection("$line1\n$line2")
-                    Toolkit.getDefaultToolkit().systemClipboard.setContents(sel, sel)
+                    com.alananasss.kittytune.core.AppClipboard.set(sel)
                     Toaster.show(str("copied_to_clipboard"))
                 },
                 shapes = IconButtonDefaults.shapes(),
@@ -1429,24 +1423,18 @@ fun PassportViewerOverlay() {
     }
 }
 
+/**
+ * Hands the passport to the system's print flow: the image is written to a file and printed the way the file
+ * manager's "Print" would (the Windows print dialog, Preview on macOS, CUPS on Linux). Java's `PrinterJob`
+ * dialog needs the AWT toolkit, which the app no longer starts.
+ */
 private suspend fun printPassport(image: BufferedImage) {
     withContext(Dispatchers.IO) {
         runCatching {
-            val job = PrinterJob.getPrinterJob()
-            job.jobName = "KittyTune Music Passport"
-            job.setPrintable { graphics, pageFormat, pageIndex ->
-                if (pageIndex > 0) return@setPrintable Printable.NO_SUCH_PAGE
-                val g2 = graphics as java.awt.Graphics2D
-                g2.setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION, java.awt.RenderingHints.VALUE_INTERPOLATION_BICUBIC)
-                val scale = minOf(pageFormat.imageableWidth / image.width, pageFormat.imageableHeight / image.height)
-                val w = image.width * scale
-                val h = image.height * scale
-                val x = pageFormat.imageableX + (pageFormat.imageableWidth - w) / 2.0
-                val y = pageFormat.imageableY + (pageFormat.imageableHeight - h) / 2.0
-                g2.drawImage(image, x.toInt(), y.toInt(), w.toInt(), h.toInt(), null)
-                Printable.PAGE_EXISTS
-            }
-            if (job.printDialog()) job.print()
+            val dir = File(System.getProperty("java.io.tmpdir"), "kittytune-passport").apply { mkdirs() }
+            val file = File(dir, "kittytune-passport-print.png")
+            file.outputStream().use { out -> ImageIO.write(image, "png", out) }
+            check(com.alananasss.kittytune.core.DesktopShell.print(file))
         }.onFailure {
             withContext(Dispatchers.Main) { Toaster.show(str("passport_print_failed")) }
         }
@@ -1457,13 +1445,7 @@ private suspend fun revealPassportInFolder(image: BufferedImage, passport: Music
     withContext(Dispatchers.IO) {
         runCatching {
             val file = writePassportTemp(image, passport)
-            val desktop = if (Desktop.isDesktopSupported()) Desktop.getDesktop() else null
-            val isWindows = System.getProperty("os.name").lowercase().contains("win")
-            when {
-                isWindows -> ProcessBuilder("explorer.exe", "/select,", file.absolutePath).start()
-                desktop?.isSupported(Desktop.Action.BROWSE_FILE_DIR) == true -> desktop.browseFileDirectory(file)
-                else -> desktop?.open(file.parentFile)
-            }
+            com.alananasss.kittytune.core.DesktopShell.reveal(file)
         }
     }
 }
@@ -1485,7 +1467,7 @@ private class PassportImageTransferable(private val image: BufferedImage) : Tran
 
 private fun copyPassportToClipboard(image: BufferedImage) {
     runCatching {
-        Toolkit.getDefaultToolkit().systemClipboard.setContents(PassportImageTransferable(image), null)
+        com.alananasss.kittytune.core.AppClipboard.set(PassportImageTransferable(image))
         Toaster.show(str("cover_image_copied"))
     }.onFailure {
         Toaster.show(str("passport_save_failed"))
@@ -1495,11 +1477,7 @@ private fun copyPassportToClipboard(image: BufferedImage) {
 private suspend fun savePassportWithDialog(image: BufferedImage, passport: MusicPassport) {
     val safeNo = passport.passportNo.replace("·", "-").lowercase(Locale.ROOT)
     val defaultName = "kittytune-passport-$safeNo.png"
-    val dialog = FileDialog(null as Frame?, str("passport_save_image"), FileDialog.SAVE).apply {
-        file = defaultName
-        isVisible = true
-    }
-    val chosen = dialog.files.firstOrNull() ?: return
+    val chosen = com.alananasss.kittytune.core.NativeFileDialog.saveFile(str("passport_save_image"), defaultName, "png") ?: return
     val target = if (chosen.name.endsWith(".png", ignoreCase = true)) chosen else File(chosen.parentFile, "${chosen.name}.png")
     val ok = withContext(Dispatchers.IO) {
         runCatching {
@@ -1514,9 +1492,9 @@ private suspend fun openPassportInViewer(image: BufferedImage, passport: MusicPa
     withContext(Dispatchers.IO) {
         runCatching {
             val file = writePassportTemp(image, passport)
-            Toolkit.getDefaultToolkit().systemClipboard.setContents(PassportImageTransferable(image), null)
-            if (Desktop.isDesktopSupported() && file.exists()) {
-                runCatching { Desktop.getDesktop().open(file) }
+            com.alananasss.kittytune.core.AppClipboard.set(PassportImageTransferable(image))
+            if (file.exists()) {
+                runCatching { com.alananasss.kittytune.core.DesktopShell.open(file.absolutePath) }
             }
         }
     }

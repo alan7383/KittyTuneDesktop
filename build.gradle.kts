@@ -8,7 +8,7 @@ import java.util.zip.ZipOutputStream
 plugins {
     kotlin("jvm") version "2.4.21"
     kotlin("plugin.serialization") version "2.4.21"
-    id("org.jetbrains.compose") version "1.12.2"
+    id("org.jetbrains.compose") version "1.13.0-rc01"
     id("org.jetbrains.kotlin.plugin.compose") version "2.4.21"
 }
 
@@ -69,6 +69,23 @@ dependencies {
     implementation("com.github.z-huang.InnerTune:lrclib:0.5.10")
     implementation("com.github.houbb:opencc4j:1.14.0")
     implementation(compose.desktop.currentOs)
+    // Nucleus: native windows through Tao (no AWT window, native Wayland), tray without AWT.
+    // 3.0 line: the AWT backend is gone, and it is the one built against Compose 1.13 (Nucleus reaches into
+    // Compose internals, so its version has to match the Compose UI version exactly).
+    val nucleusVersion = "3.0.0-dev-202611222143"
+    implementation("dev.nucleusframework:nucleus.nucleus-application:$nucleusVersion")
+    implementation("dev.nucleusframework:nucleus.decorated-window-tao:$nucleusVersion")
+    implementation("dev.nucleusframework:nucleus.tray:$nucleusVersion")
+    implementation("dev.nucleusframework:nucleus.notification-common:$nucleusVersion")
+    implementation("dev.nucleusframework:nucleus.menu-macos:$nucleusVersion")
+    // Native file pickers (IFileDialog, NSOpenPanel, the XDG portal), parented to Tao windows by Nucleus.
+    implementation("io.github.vinceglb:filekit-dialogs:0.17.1")
+    // Compose 1.13 stopped bringing Skiko's native library through `currentOs`.
+    if (!desktopIsLinux) {
+        val skikoOs = System.getProperty("os.name").lowercase().let { if (it.contains("win")) "windows" else "macos" }
+        val skikoArch = if (System.getProperty("os.arch") in listOf("aarch64", "arm64")) "arm64" else "x64"
+        runtimeOnly("org.jetbrains.skiko:skiko-awt-runtime-$skikoOs-$skikoArch:0.156.1")
+    }
     if (desktopIsLinux) {
         implementation("org.jetbrains.skiko:skiko-awt:$linuxSkikoVersion")
         runtimeOnly("org.jetbrains.skiko:$linuxSkikoRuntime:$linuxSkikoVersion")
@@ -80,7 +97,7 @@ dependencies {
         }
     }
     implementation("com.mocharealm.accompanist:lyrics-core:0.5.1")
-    implementation("org.jetbrains.compose.material3:material3:1.13.0-beta02")
+    implementation("org.jetbrains.compose.material3:material3:1.13.0-rc01")
     implementation(compose.materialIconsExtended)
     implementation(compose.components.resources)
 
@@ -90,7 +107,6 @@ dependencies {
     implementation("io.github.alexzhirkevich:compottie:2.3.3")
 
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0")
-    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-swing:1.11.0")
 
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0")
 
@@ -1098,4 +1114,14 @@ tasks.register("writeNativeClasspath") {
         val entries = listOf(appJar.get().asFile) + runtime.files
         out.get().asFile.apply { parentFile.mkdirs(); writeText(entries.joinToString("\n") { it.absolutePath }) }
     }
+}
+
+// The classpath of `run`, one file, so the app can be started with a plain `java -cp @file` (tests, profiling).
+tasks.register("writeRunClasspath") {
+    description = "Writes the runtime classpath (classes + dependencies) to build/run-classpath.txt."
+    dependsOn("classes")
+    val cp: FileCollection = sourceSets.main.get().runtimeClasspath
+    val out = layout.buildDirectory.file("run-classpath.txt")
+    outputs.file(out)
+    doLast { out.get().asFile.writeText(cp.files.joinToString(File.pathSeparator)) }
 }

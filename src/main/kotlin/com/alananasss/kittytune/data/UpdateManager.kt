@@ -15,7 +15,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
-import java.awt.Desktop
 import java.io.File
 import java.io.FileOutputStream
 import kotlin.math.max
