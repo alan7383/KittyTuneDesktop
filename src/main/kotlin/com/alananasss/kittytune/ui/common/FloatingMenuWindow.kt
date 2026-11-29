@@ -68,8 +68,9 @@ fun FloatingMenuWindow(
     // popup is an application-level panel, not something a window's own scene can host.
     val latestOnDismiss by rememberUpdatedState(onDismiss)
     val latestContent by rememberUpdatedState(content)
-    val request = remember(anchorXDp, anchorYDp, contentHeight, contentWidth) {
-        FloatingMenuRequest(anchorXDp, anchorYDp, contentHeight, contentWidth, { latestOnDismiss() }, { latestContent() })
+    val owner: dev.nucleusframework.application.NucleusWindow? = dev.nucleusframework.application.LocalNucleusWindow.current
+    val request = remember(anchorXDp, anchorYDp, contentHeight, contentWidth, owner) {
+        FloatingMenuRequest(anchorXDp, anchorYDp, contentHeight, contentWidth, owner, { latestOnDismiss() }, { latestContent() })
     }
     androidx.compose.runtime.DisposableEffect(request) {
         FloatingMenuHostState.request = request
@@ -82,6 +83,8 @@ internal class FloatingMenuRequest(
     val anchorYDp: Float,
     val contentHeight: Dp,
     val contentWidth: Dp,
+    /** The window the menu was opened from: the parent of the Wayland fallback. */
+    val owner: dev.nucleusframework.application.NucleusWindow?,
     val onDismiss: () -> Unit,
     val content: @Composable ColumnScope.() -> Unit,
 )
@@ -90,10 +93,78 @@ internal object FloatingMenuHostState {
     var request by androidx.compose.runtime.mutableStateOf<FloatingMenuRequest?>(null)
 }
 
+private val popupAvailable: Boolean by lazy { runCatching { dev.nucleusframework.window.tao.isTaoStandalonePopupAvailable() }.getOrDefault(false) }
+
+/**
+ * Native Wayland with no X server to host a standalone panel: the menu becomes a popup window of the window it was
+ * opened from (a Wayland subsurface, positioned relative to its parent), closed when it loses the focus.
+ */
+@Composable
+private fun WaylandFloatingMenu(request: FloatingMenuRequest) {
+    androidx.compose.runtime.key(request) {
+        val width = request.contentWidth + SHADOW_PAD * 2
+        val height = request.contentHeight + SHADOW_PAD * 2
+        val origin = request.owner?.boundsOnScreen()
+        val state = androidx.compose.ui.window.rememberWindowState(
+            size = DpSize(width, height),
+            position = WindowPosition.Absolute(
+                (request.anchorXDp - (origin?.x ?: 0f)).dp,
+                (request.anchorYDp - (origin?.y ?: 0f)).dp,
+            ),
+        )
+        dev.nucleusframework.application.DecoratedWindow(
+            onCloseRequest = { request.onDismiss() },
+            state = state,
+            title = "KittyTune",
+            resizable = false,
+            alwaysOnTop = true,
+            undecorated = true,
+            hiddenFromDock = true,
+            transparent = true,
+            popupFor = request.owner,
+            onKeyEvent = { event ->
+                if (event.type == androidx.compose.ui.input.key.KeyEventType.KeyDown &&
+                    event.key == androidx.compose.ui.input.key.Key.Escape
+                ) {
+                    request.onDismiss()
+                    true
+                } else {
+                    false
+                }
+            },
+        ) {
+            val window = nucleusWindow
+            androidx.compose.runtime.LaunchedEffect(window) {
+                var hadFocus = false
+                window.focusFlow.collect { focused ->
+                    if (focused) hadFocus = true else if (hadFocus) request.onDismiss()
+                }
+            }
+            KittyTuneTheme {
+                Box(Modifier.fillMaxSize().padding(SHADOW_PAD)) {
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainer,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
+                        shadowElevation = 8.dp,
+                        modifier = Modifier.fillMaxSize(),
+                    ) {
+                        Column(Modifier.fillMaxSize().padding(6.dp), content = request.content)
+                    }
+                }
+            }
+        }
+    }
+}
+
 /** Shows the floating menu asked for by [FloatingMenuWindow]. Call once, in the application's composition. */
 @Composable
 fun FloatingMenuHost() {
     val request = FloatingMenuHostState.request ?: return
+    if (!popupAvailable) {
+        WaylandFloatingMenu(request)
+        return
+    }
     androidx.compose.runtime.key(request) {
         val windowWidth = request.contentWidth + SHADOW_PAD * 2
         val windowHeight = request.contentHeight + SHADOW_PAD * 2

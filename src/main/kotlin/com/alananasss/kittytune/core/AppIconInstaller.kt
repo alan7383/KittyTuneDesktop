@@ -150,11 +150,9 @@ object AppIconInstaller {
                 ?.trim()
             if (!exec.isNullOrBlank()) return exec
         }
+        AppLocation.executable?.let { return it.absolutePath }
         val optBin = File("/opt/kitty-tune/bin/KittyTune")
         if (optBin.exists()) return optBin.absolutePath
-
-        val procCmd = runCatching { ProcessHandle.current().info().command().orElse(null) }.getOrNull()
-        if (!procCmd.isNullOrBlank() && File(procCmd).exists() && !procCmd.endsWith("java")) return procCmd
 
         return "kitty-tune"
     }
@@ -353,7 +351,7 @@ object AppIconInstaller {
         }.distinctBy { it.canonicalPath }.filter { mentionsOurLauncher(it) }
     }
 
-    /** The launcher jpackage produces from `packageName = "KittyTune"`. */
+    /** The executable the package installs (`graalvm.imageName`). */
     private const val WINDOWS_EXE = "KittyTune.exe"
 
     private fun mentionsOurLauncher(lnk: File): Boolean {
@@ -414,22 +412,6 @@ object AppIconInstaller {
         }
     }
 
-    /**
-     * Finds the .app we are executing from. jpackage passes the launcher path in
-     * `jpackage.app-path`; failing that, walk up from the bundled runtime.
-     */
-    private fun locateMacAppBundle(): File? {
-        val candidates = listOfNotNull(
-            System.getProperty("jpackage.app-path"),
-            System.getProperty("java.home"),
-        )
-        for (start in candidates) {
-            var dir: File? = File(start).absoluteFile
-            while (dir != null) {
-                if (dir.name.endsWith(".app") && File(dir, "Contents").isDirectory) return dir
-                dir = dir.parentFile
-            }
-        }
-        return null
-    }
+    /** The .app we are executing from. */
+    private fun locateMacAppBundle(): File? = AppLocation.macBundle
 }

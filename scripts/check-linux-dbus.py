@@ -53,19 +53,17 @@ def eventually(check, timeout=60):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("app", type=Path, help="directory containing bin/KittyTune and lib/runtime")
+    parser.add_argument("app", type=Path, help="the installed app folder (the native KittyTune executable at its root)")
     parser.add_argument("--private-watcher", action="store_true", help="use only inside dbus-run-session")
     parser.add_argument("--playback", action="store_true", help="also test playback/seek on a desktop with audio output")
     parser.add_argument("--log", type=Path, default=Path("build/reports/linux-dbus.log"))
     args = parser.parse_args()
     app = args.app.resolve()
-    release = (app / "lib/runtime/release").read_text()
-    modules = next(line for line in release.splitlines() if line.startswith("MODULES="))
-    modules = set(modules.split("=", 1)[1].strip('"').split())
-    missing = {"jdk.security.auth", "java.security.jgss"} - modules
-    if missing:
-        raise AssertionError("Packaged runtime is missing: " + ", ".join(sorted(missing)))
-    print("PASS: packaged runtime contains both D-Bus authentication modules", flush=True)
+    executable = app / "KittyTune"
+    if not executable.is_file():
+        raise AssertionError(f"No native KittyTune executable in {app}")
+    # A native image has no Java runtime to inspect: D-Bus authentication is exercised by the checks below.
+    print("PASS: native executable present", flush=True)
 
     DBusGMainLoop(set_as_default=True)
     bus = dbus.SessionBus()
@@ -101,7 +99,7 @@ def main():
             wav.setsampwidth(2)
             wav.setframerate(44100)
             wav.writeframes(bytes(44100 * 4 * 30))
-        process = subprocess.Popen([str(app / "bin/KittyTune"), str(audio)], env=env,
+        process = subprocess.Popen([str(executable), str(audio)], env=env,
                                    stdout=log, stderr=log, start_new_session=True)
 
         def verify():

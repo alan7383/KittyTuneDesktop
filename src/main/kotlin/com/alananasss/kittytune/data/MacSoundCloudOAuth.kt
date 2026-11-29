@@ -61,12 +61,9 @@ internal object MacSoundCloudOAuth {
 
     fun prepare(state: String, port: Int): AutoCloseable {
         check(installed) { "macOS URL events unavailable. Please use the packaged KittyTune.app." }
-        // jpackage sets this to the launcher path; do not guess a user's Applications/home directory.
-        val launcher = System.getProperty("jpackage.app-path")
+        // The bundle around the running executable; do not guess a user's Applications/home directory.
+        val bundle = com.alananasss.kittytune.core.AppLocation.macBundle
             ?: error("Please sign in using the packaged KittyTune.app, rather than Gradle run.")
-        val bundle = generateSequence(File(launcher).absoluteFile) { it.parentFile }
-            .firstOrNull { it.extension == "app" && File(it, "Contents/Info.plist").isFile }
-            ?: error("Could not locate the KittyTune app bundle.")
         val cf = Native.load("CoreFoundation", CoreFoundation::class.java)
         val ls = Native.load("CoreServices", LaunchServices::class.java)
         val bytes = bundle.absolutePath.toByteArray(Charsets.UTF_8)

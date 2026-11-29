@@ -20,69 +20,22 @@ process.
 When building inside a Codex workspace, test the portable ZIP after extracting it
 outside the workspace (for example, in Downloads). Workspace executables can inherit
 a Windows Low integrity label and then fail to create SQLite's temporary lock file
-in the normal user profile; jpackage displays the misleading "Failed to launch JVM"
-dialog. ZIP extraction into a normal user directory creates files with that directory's
+in the normal user profile, and the app fails at startup. ZIP extraction into a normal user directory creates files with that directory's
 normal security metadata. Do not change the workspace's sandbox ACLs to work around it.
 
 ## Build
 
-Use Windows x64, JDK 21+ with `jpackage`, a Windows SDK, and either Visual Studio
-C++ Build Tools or MinGW `g++` on PATH. The Windows media controls need nothing
-extra: they run inside the app through WinRT.
+KittyTune ships as a GraalVM native executable: there is no Java runtime in the portable app or the installer.
+Building it needs a JDK 21+ to run Gradle, the Visual Studio Build Tools (C++ workload and Windows SDK) for
+native-image, Python 3 for the metadata generators in `native/generators`, and Node.js for the MSI. The Nucleus
+Gradle plugin downloads GraalVM CE itself.
 
 ```powershell
-.\scripts\build-windows.ps1 -JavaHome 'C:\path\to\jdk-21'
+.\scriptsuild-windows.ps1                       # tests + portable zip in release.\gradlew.bat packageGraalvmMsi -PdesktopOnly=true  # the installer
 ```
 
-This compiles the current DSP and media-bridge sources, runs `headlessTest`,
-packages the runtime, and writes a SHA-256 checksum beside the ZIP in `release/`.
-It does not install or launch the player. `-SkipTests` skips the regression run.
-`JAVA_HOME` is restored when the script finishes.
-
-The equivalent Gradle tasks, with `JAVA_HOME` pointing to a JDK 21+, are:
-
-```powershell
-.\gradlew.bat headlessTest zipWindowsPortable -PdesktopOnly=true --no-daemon --max-workers=2
-```
-
-`-PdesktopOnly=true` leaves the independent website out of this build; the
-normal project configuration still includes it. Optional Compose compiler
-diagnostics can be enabled with `-PcomposeReports=true`.
-
-The Windows app image is in
-`build/compose/binaries/<version>/main-release/app/KittyTune/`, so packaging a new
-version does not overwrite another version's app image. Native build outputs
-are in `build/generated/native-resources/`; the source tree is not overwritten.
-`packageReleaseMsi` remains available for installer builds with the tools
-required by `jpackage`.
-
-## Prepare the startup cache
-
-On Windows, use PowerShell 7.2+ to build the release app image and prepare its
-Java AOT startup cache.
-
-```powershell
-.\gradlew.bat optimizeWindowsStartup -PdesktopOnly=true
-```
-
-For an existing extracted image, use the Zulu 25 JDK used to build it. If the
-Java launcher cannot find its runtime DLLs under a Unicode path, extract the
-image to an ASCII path such as `C:\Tools\KittyTune` and prepare it there.
-
-```powershell
-.\scripts\optimize-windows-startup.ps1 -AppImage 'C:\path\to\KittyTune' -JavaHome 'C:\path\to\Zulu-25'
-```
-
-The preparation keeps its guest profile and extracted native libraries in a
-short path under the Windows temporary directory. It opens the home screen and
-closes it automatically. Open `KittyTune.exe` as usual afterwards. The cache
-uses about 100 MB on disk. Training can take several minutes on older hardware;
-the default timeout is ten minutes per Java process. Override it with
-`-TrainingTimeoutSeconds` when running the PowerShell script directly. Locked
-temporary files are reported as warnings after preparation. HotSpot checks JAR
-timestamps, so prepare it again
-after updating or re-extracting the app. If the cache is absent or incompatible,
-the launcher starts normally.
+The app folder is `build/compose/binaries/<version>/main/graalvm-app/KittyTune`; `KittyTune.exe` there runs
+as is. `./gradlew run` still starts a JVM: that is the development loop, not what ships.
 
 ## Rendering and checks
 

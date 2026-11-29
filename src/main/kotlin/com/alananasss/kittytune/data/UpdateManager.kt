@@ -70,9 +70,7 @@ object UpdateManager {
      * so background pacman/dpkg/rpm invocations are skipped.
      */
     fun isRunningOnNix(): Boolean {
-        val javaHome = System.getProperty("java.home", "")
-        val appPath = System.getProperty("jpackage.app.path", "")
-        val inNixStore = javaHome.contains("/nix/store") || appPath.contains("/nix/store")
+        val inNixStore = com.alananasss.kittytune.core.AppLocation.isInNixStore
         val hasNixOs = File("/etc/NIXOS").exists() || File("/run/current-system/nixos-version").exists()
         return inNixStore || hasNixOs
     }
@@ -493,14 +491,12 @@ object UpdateManager {
     }
 
     internal fun resolveKittyTuneExe(): File? {
-        val jpackagePath = System.getProperty("jpackage.app-path") ?: System.getProperty("jpackage.app.path")
-        if (jpackagePath != null) {
-            val path = File(jpackagePath)
-            val launcher = if (path.isDirectory) File(path, "KittyTune.exe") else path
-            return launcher.takeIf { it.isAbsolute && it.isFile && it.name.equals("KittyTune.exe", ignoreCase = true) }
+        com.alananasss.kittytune.core.AppLocation.executable?.let { exe ->
+            return exe.takeIf { it.isFile && it.name.equals("KittyTune.exe", ignoreCase = true) }
         }
         val possibleExePaths = mutableListOf<File>()
         possibleExePaths.addAll(listOfNotNull(
+            File(System.getenv("LOCALAPPDATA") ?: "", "Programs/KittyTune/kittytune/KittyTune.exe"),
             File(System.getenv("LOCALAPPDATA") ?: "", "KittyTune/KittyTune.exe"),
             File(System.getenv("LOCALAPPDATA") ?: "", "Programs/KittyTune/KittyTune.exe"),
             File(System.getProperty("user.dir") ?: "", "KittyTune.exe"),
@@ -529,24 +525,24 @@ object UpdateManager {
         val installCmd = if (isMsi) {
             """
             Log "Executing msiexec..."
-            ${'$'}p = Start-Process -FilePath 'msiexec.exe' -ArgumentList @('/i', '"$escapedInstaller"', '/qn', 'REINSTALLMODE=amus', ('INSTALLDIR="{0}"' -f ${'$'}installDir), '/norestart', 'MSIINSTALLPERUSER=1', 'ALLUSERS=2', 'REBOOT=ReallySuppress', '/l*v', '"$escapedMsiLog"') -Wait -PassThru -WindowStyle Hidden
+            ${'$'}p = Start-Process -FilePath 'msiexec.exe' -ArgumentList @('/i', '"$escapedInstaller"', '/qn', 'REINSTALLMODE=amus', ('APPLICATIONFOLDER="{0}"' -f ${'$'}installDir), '/norestart', 'MSIINSTALLPERUSER=1', 'ALLUSERS=2', 'REBOOT=ReallySuppress', '/l*v', '"$escapedMsiLog"') -Wait -PassThru -WindowStyle Hidden
             Log "msiexec silent install finished with exit code ${'$'}(${'$'}p.ExitCode)"
 
             # Fallback 1: If exit code 1638 (same version already installed), retry with REINSTALL=ALL
             if (${'$'}p.ExitCode -eq 1638) {
                 Log "Detected exit code 1638 (same version). Retrying silent reinstall..."
-                ${'$'}p = Start-Process -FilePath 'msiexec.exe' -ArgumentList @('/i', '"$escapedInstaller"', 'REINSTALL=ALL', '/qn', 'REINSTALLMODE=amus', ('INSTALLDIR="{0}"' -f ${'$'}installDir), '/norestart', 'MSIINSTALLPERUSER=1', 'ALLUSERS=2', 'REBOOT=ReallySuppress', '/l*v', '"$escapedMsiLog"') -Wait -PassThru -WindowStyle Hidden
+                ${'$'}p = Start-Process -FilePath 'msiexec.exe' -ArgumentList @('/i', '"$escapedInstaller"', 'REINSTALL=ALL', '/qn', 'REINSTALLMODE=amus', ('APPLICATIONFOLDER="{0}"' -f ${'$'}installDir), '/norestart', 'MSIINSTALLPERUSER=1', 'ALLUSERS=2', 'REBOOT=ReallySuppress', '/l*v', '"$escapedMsiLog"') -Wait -PassThru -WindowStyle Hidden
                 Log "msiexec silent reinstall finished with exit code ${'$'}(${'$'}p.ExitCode)"
             }
 
             # Fallback 2: If silent install failed (e.g. 1603 due to UAC elevation required), retry with basic UI (/qb)
             if (${'$'}p.ExitCode -notin @(0, 3010, 1641)) {
                 Log "Silent install failed (${'$'}(${'$'}p.ExitCode)). Retrying with basic UI (/qb)..."
-                ${'$'}p = Start-Process -FilePath 'msiexec.exe' -ArgumentList @('/i', '"$escapedInstaller"', '/qb', 'REINSTALLMODE=amus', ('INSTALLDIR="{0}"' -f ${'$'}installDir), '/norestart', 'MSIINSTALLPERUSER=1', 'ALLUSERS=2', 'REBOOT=ReallySuppress', '/l*v', '"$escapedMsiLog"') -Wait -PassThru
+                ${'$'}p = Start-Process -FilePath 'msiexec.exe' -ArgumentList @('/i', '"$escapedInstaller"', '/qb', 'REINSTALLMODE=amus', ('APPLICATIONFOLDER="{0}"' -f ${'$'}installDir), '/norestart', 'MSIINSTALLPERUSER=1', 'ALLUSERS=2', 'REBOOT=ReallySuppress', '/l*v', '"$escapedMsiLog"') -Wait -PassThru
                 Log "msiexec basic UI install finished with exit code ${'$'}(${'$'}p.ExitCode)"
                 if (${'$'}p.ExitCode -eq 1638) {
                     Log "Retrying basic UI install with REINSTALL=ALL..."
-                    ${'$'}p = Start-Process -FilePath 'msiexec.exe' -ArgumentList @('/i', '"$escapedInstaller"', 'REINSTALL=ALL', '/qb', 'REINSTALLMODE=amus', ('INSTALLDIR="{0}"' -f ${'$'}installDir), '/norestart', 'MSIINSTALLPERUSER=1', 'ALLUSERS=2', 'REBOOT=ReallySuppress', '/l*v', '"$escapedMsiLog"') -Wait -PassThru
+                    ${'$'}p = Start-Process -FilePath 'msiexec.exe' -ArgumentList @('/i', '"$escapedInstaller"', 'REINSTALL=ALL', '/qb', 'REINSTALLMODE=amus', ('APPLICATIONFOLDER="{0}"' -f ${'$'}installDir), '/norestart', 'MSIINSTALLPERUSER=1', 'ALLUSERS=2', 'REBOOT=ReallySuppress', '/l*v', '"$escapedMsiLog"') -Wait -PassThru
                     Log "msiexec basic UI reinstall finished with exit code ${'$'}(${'$'}p.ExitCode)"
                 }
             }
@@ -554,7 +550,7 @@ object UpdateManager {
             # Fallback 3: Full interactive wizard if basic UI still failed
             if (${'$'}p.ExitCode -notin @(0, 3010, 1641)) {
                 Log "Basic UI install failed (${'$'}(${'$'}p.ExitCode)). Retrying with interactive installer..."
-                ${'$'}p = Start-Process -FilePath 'msiexec.exe' -ArgumentList @('/i', '"$escapedInstaller"', '/norestart', 'REINSTALLMODE=amus', ('INSTALLDIR="{0}"' -f ${'$'}installDir), 'MSIINSTALLPERUSER=1', 'ALLUSERS=2', 'REBOOT=ReallySuppress', '/l*v', '"$escapedMsiLog"') -Wait -PassThru
+                ${'$'}p = Start-Process -FilePath 'msiexec.exe' -ArgumentList @('/i', '"$escapedInstaller"', '/norestart', 'REINSTALLMODE=amus', ('APPLICATIONFOLDER="{0}"' -f ${'$'}installDir), 'MSIINSTALLPERUSER=1', 'ALLUSERS=2', 'REBOOT=ReallySuppress', '/l*v', '"$escapedMsiLog"') -Wait -PassThru
                 Log "msiexec interactive install finished with exit code ${'$'}(${'$'}p.ExitCode)"
             }
             """.trimIndent()
@@ -703,17 +699,8 @@ object UpdateManager {
                     }
                 }
                 osName.contains("nux") || osName.contains("nix") -> {
-                    val jpackagePath = System.getProperty("jpackage.app.path")
                     val possibleBinPaths = mutableListOf<File>()
-                    jpackagePath?.let { p ->
-                        val f = File(p)
-                        if (f.isFile) possibleBinPaths.add(f)
-                        else if (f.isDirectory) {
-                            listOf("bin/KittyTune", "bin/kitty-tune").forEach { sub ->
-                                File(f, sub).let { if (it.exists()) possibleBinPaths.add(it) }
-                            }
-                        }
-                    }
+                    com.alananasss.kittytune.core.AppLocation.executable?.let { possibleBinPaths.add(it) }
                     possibleBinPaths.addAll(listOfNotNull(
                         File("/opt/kitty-tune/bin/KittyTune"),
                         File("/opt/kitty-tune/bin/kitty-tune"),
@@ -803,10 +790,8 @@ object UpdateManager {
     private fun startMacUpdate(): Boolean {
         val dmg = requireNotNull(downloadedInstallerFile).canonicalFile
         require(dmg.isFile && dmg.extension.equals("dmg", ignoreCase = true))
-        val bundle = sequenceOf(System.getProperty("jpackage.app-path"), System.getProperty("java.home"))
-            .filterNotNull()
-            .flatMap { path -> generateSequence(File(path).canonicalFile) { it.parentFile } }
-            .firstOrNull { it.name.endsWith(".app") && File(it, "Contents/MacOS/KittyTune").isFile }
+        val bundle = com.alananasss.kittytune.core.AppLocation.macBundle?.canonicalFile
+            ?.takeIf { File(it, "Contents/MacOS/KittyTune").isFile }
 
         if (bundle == null || !bundle.parentFile.canWrite()) {
             // A development launch or a read-only installation needs the regular Finder workflow.
