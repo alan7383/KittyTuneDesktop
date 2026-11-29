@@ -39,8 +39,13 @@ object NativeRuntime {
         default("java.home", dir)
         resolveSkikoLibraryDir(rootDir)?.let { default("skiko.library.path", it.absolutePath) }
         // JavaCPP (ffmpeg, onnx, tflite) tries the library path before its jar resources, which are not
-        // in the image when extracted alongside the binary.
-        default("org.bytedeco.javacpp.pathsFirst", "true")
+        // in the image when extracted alongside the binary. Only then: the library path also holds the
+        // system's directories, and on Linux it would pick the distribution's libavutil.so (another
+        // ffmpeg major) over the one the image carries, and fail to find its JNI library beside it.
+        val libraryDirs = listOf(File(rootDir, "bin"), File(rootDir, "lib"), rootDir)
+        if (libraryDirs.any { hasLibraryWithPrefix(it, "jniavutil", "libjniavutil") }) {
+            default("org.bytedeco.javacpp.pathsFirst", "true")
+        }
         val libraryPath = listOfNotNull(
             File(rootDir, "bin").takeIf { it.isDirectory }?.absolutePath,
             File(rootDir, "lib").takeIf { it.isDirectory }?.absolutePath,
