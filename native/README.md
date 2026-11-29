@@ -9,9 +9,9 @@ Measured on the same machine, interleaved runs (JVM = current 1.8.0 release):
 
 | | JVM | Native |
 |---|---|---|
-| Window shown with content | ~2.9 s | ~0.65–0.8 s |
+| Window shown with content | ~2.9 s | ~0.65â€“0.8 s |
 | Task Manager "Memory", playing, window open (guest profile) | ~600 MB | ~151 MB |
-| Same, a real profile with ~4,700 liked tracks | 672–766 MB | ~193 MB |
+| Same, a real profile with ~4,700 liked tracks | 672â€“766 MB | ~193 MB |
 | Playing, window closed to the tray | 71 MB | 14 MB |
 
 A full click-through of the native build (library, SoundCloud and YouTube playback, DSP/EQ/effects, every
@@ -61,6 +61,11 @@ Studio 2022 Build Tools with the C++ workload and Windows SDK.
    `lib/` with `fontconfig.bfc`, `fontconfig.properties.src`, `psfontj2d.properties`, `tzdb.dat`, `tzmappings` from
    GraalVM, and `bin/jawt.dll` (Skiko looks for it under `java.home/bin`).
 
+6. On Windows, embed the application manifest before signing or launching the executable:
+   `<repo>/native/tools/windows/embed-manifest.ps1 -Executable out/KittyTune.exe`.
+   The GraalVM executable has no DPI-awareness manifest by default. Without it, Windows can bitmap-scale
+   the window at 96 DPI instead of using the monitor scale, changing the layout and blurring text.
+
 Nothing of this is wired into Gradle or CI yet. That, an MSI built from the native image, and Linux are the next steps.
 
 ## Finding what is broken
@@ -98,7 +103,7 @@ creating `LinkedHashMap`, locale data, build-time-only `-D` options, DLLs embedd
 ## macOS
 
 As far as known, GraalVM does not support AWT on macOS, which Compose Desktop needs. Unless that changed, macOS stays
-on the JVM; a JDK 25 AOT cache (`-XX:AOTCache`) measured −40 % startup on Windows and is the fallback there. Beware:
+on the JVM; a JDK 25 AOT cache (`-XX:AOTCache`) measured âˆ’40 % startup on Windows and is the fallback there. Beware:
 HotSpot rejects the cache when any jar's modification time differs from the one recorded.
 
 ## Known oddity (not native-specific as far as checked)
