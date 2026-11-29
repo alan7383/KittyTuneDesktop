@@ -46,23 +46,27 @@ object NativeRuntime {
         if (libraryDirs.any { hasLibraryWithPrefix(it, "jniavutil", "libjniavutil") }) {
             default("org.bytedeco.javacpp.pathsFirst", "true")
         }
-        val libraryPath = listOfNotNull(
+        val existingLibraryPath = System.getProperty("java.library.path")
+            ?.split(File.pathSeparatorChar)
+            ?.filter { it.isNotBlank() }
+            ?: emptyList()
+        val libraryPath = (listOfNotNull(
             File(rootDir, "bin").takeIf { it.isDirectory }?.absolutePath,
             File(rootDir, "lib").takeIf { it.isDirectory }?.absolutePath,
             dir,
-        ).distinct().joinToString(File.pathSeparator)
-        default("java.library.path", libraryPath)
-        if (hasLibraryWithPrefix(rootDir, "sqlitejdbc", "libsqlitejdbc")) {
-            default("org.sqlite.lib.path", dir)
+        ) + existingLibraryPath).distinct().joinToString(File.pathSeparator)
+        System.setProperty("java.library.path", libraryPath)
+        findLibraryDir(libraryDirs, "sqlitejdbc", "libsqlitejdbc")?.let {
+            default("org.sqlite.lib.path", it.absolutePath)
             default("org.sqlite.lib.name", System.mapLibraryName("sqlitejdbc"))
         }
         // ONNX Runtime (AI detection) loads onnxruntime and its JNI library from here instead of its jar
         // when extracted alongside the binary.
-        if (hasLibraryWithPrefix(rootDir, "onnxruntime", "libonnxruntime")) {
-            default("onnxruntime.native.path", dir)
+        findLibraryDir(libraryDirs, "onnxruntime", "libonnxruntime")?.let {
+            default("onnxruntime.native.path", it.absolutePath)
         }
-        if (hasLibraryWithPrefix(rootDir, "jnidispatch", "libjnidispatch")) {
-            default("jna.boot.library.path", dir)
+        findLibraryDir(libraryDirs, "jnidispatch", "libjnidispatch")?.let {
+            default("jna.boot.library.path", it.absolutePath)
         }
         default("jna.nosys", "true")
         // The JVM build passes these as launcher options (build.gradle.kts, compose.desktop jvmArgs). An
@@ -98,6 +102,9 @@ object NativeRuntime {
         listOf(File(rootDir, "bin"), File(rootDir, "lib"), rootDir).firstOrNull { candidate ->
             hasLibraryWithPrefix(candidate, "skiko", "libskiko")
         }
+
+    private fun findLibraryDir(dirs: List<File>, vararg prefixes: String): File? =
+        dirs.firstOrNull { hasLibraryWithPrefix(it, *prefixes) }
 
     internal fun hasLibraryWithPrefix(dir: File, vararg prefixes: String): Boolean =
         dir.isDirectory && dir.listFiles()?.any { file ->

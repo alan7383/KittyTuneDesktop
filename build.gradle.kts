@@ -1,4 +1,6 @@
 import dev.nucleusframework.desktop.application.dsl.TargetFormat
+import groovy.json.JsonOutput
+import groovy.json.JsonSlurper
 import java.io.FileOutputStream
 import java.nio.file.Files
 import java.util.zip.ZipEntry
@@ -340,7 +342,7 @@ nucleus {
                     dev.nucleusframework.desktop.application.dsl.NativeImageOptimization.LEVEL_2
                 },
             )
-            maxHeapSize.set("512m")
+            maxHeapSize.set(if (desktopIsLinux) "384m" else "512m")
             garbageCollector.set(dev.nucleusframework.desktop.application.dsl.NativeImageGarbageCollector.G1)
             autoIncludeResources.set(true)
             reflectionForProjectClasses.set(true)
@@ -389,6 +391,86 @@ nucleus {
     }
 }
 
+abstract class ExtractLinuxExternalNativesTask : DefaultTask() {
+    @get:InputFiles
+    @get:Classpath
+    abstract val runtimeJars: ConfigurableFileCollection
+
+    @get:Input
+    abstract val osArch: Property<String>
+
+    @get:OutputDirectory
+    abstract val outputDir: DirectoryProperty
+
+    @TaskAction
+    fun execute() {
+        val out = outputDir.get().asFile
+        out.deleteRecursively()
+        out.mkdirs()
+
+        val arch = osArch.get().lowercase()
+        val isArm64 = arch.contains("aarch64") || arch.contains("arm64")
+        val bytedecoArch = if (isArm64) "linux-arm64" else "linux-x86_64"
+        val ortArch = if (isArm64) "linux-aarch64" else "linux-x64"
+        val jnaArch = if (isArm64) "linux-aarch64" else "linux-x86-64"
+
+        val prefixes = listOf(
+            "org/bytedeco/ffmpeg/$bytedecoArch/",
+            "org/bytedeco/javacpp/$bytedecoArch/",
+            "org/bytedeco/tensorflowlite/$bytedecoArch/",
+            "ai/onnxruntime/native/$ortArch/",
+            "com/sun/jna/$jnaArch/",
+        )
+
+        for (jar in runtimeJars.files) {
+            if (!jar.isFile || !jar.name.endsWith(".jar")) continue
+            ZipFile(jar).use { zip ->
+                val entries = zip.entries()
+                while (entries.hasMoreElements()) {
+                    val entry = entries.nextElement()
+                    if (entry.isDirectory) continue
+                    val name = entry.name
+                    if (!name.contains(".so")) continue
+                    if (prefixes.none { name.startsWith(it) }) continue
+                    val target = File(out, name.substringAfterLast('/'))
+                    zip.getInputStream(entry).use { input ->
+                        target.outputStream().use { output -> input.copyTo(output) }
+                    }
+                    target.setReadable(true, false)
+                    target.setExecutable(true, false)
+                }
+            }
+        }
+
+        val hasPatchelf = runCatching {
+            ProcessBuilder("patchelf", "--version").redirectErrorStream(true).start().waitFor() == 0
+        }.getOrDefault(false)
+        if (hasPatchelf) {
+            out.listFiles()?.filter { it.isFile && it.name.contains(".so") }?.forEach { so ->
+                val cmd = if (so.name == "libonnxruntime4j_jni.so") {
+                    listOf("patchelf", "--set-rpath", "\$ORIGIN", "--replace-needed", "libonnxruntime.so.1", "libonnxruntime.so", so.absolutePath)
+                } else {
+                    listOf("patchelf", "--set-rpath", "\$ORIGIN", so.absolutePath)
+                }
+                val proc = ProcessBuilder(cmd).redirectErrorStream(true).start()
+                val log = proc.inputStream.bufferedReader().readText()
+                if (proc.waitFor() != 0) {
+                    logger.warn("patchelf failed for ${so.name}: ${log.trim()}")
+                }
+            }
+        }
+    }
+}
+
+val prepareLinuxExternalNatives = tasks.register<ExtractLinuxExternalNativesTask>("prepareLinuxExternalNatives") {
+    group = "distribution"
+    description = "Extracts Linux native libraries beside the executable instead of embedding them in the GraalVM heap."
+    enabled = desktopIsLinux
+    runtimeJars.from(configurations.named("runtimeClasspath"))
+    osArch.set(System.getProperty("os.arch"))
+    outputDir.set(layout.buildDirectory.dir("generated/app-resources/linux"))
+}
+
 val prepareBundledAppResources = tasks.register<Copy>("prepareBundledAppResources") {
     group = "distribution"
     description = "Stages external font files into appResourcesRootDir without duplicating them in source control."
@@ -398,17 +480,31 @@ val prepareBundledAppResources = tasks.register<Copy>("prepareBundledAppResource
     into(layout.buildDirectory.dir("generated/app-resources/common/fonts"))
 }
 
-tasks.matching { it.name != "prepareBundledAppResources" && it.name.contains("AppResources") }.configureEach {
+tasks.matching {
+    it.name != "prepareBundledAppResources" &&
+        it.name != "prepareLinuxExternalNatives" &&
+        it.name.contains("AppResources")
+}.configureEach {
     dependsOn(prepareBundledAppResources)
+    if (desktopIsLinux) dependsOn(prepareLinuxExternalNatives)
 }
 
 tasks.matching { it.name == "runGraalvmNative" }.configureEach {
     val fontsSrc = layout.projectDirectory.dir("src/main/resources/fonts").asFile
     val fontsDst = layout.buildDirectory.dir("compose/tmp/main/graalvm/nativeCompile/fonts").get().asFile
+    val linuxLibsSrc = layout.buildDirectory.dir("generated/app-resources/linux").get().asFile
+    val linuxLibsDst = layout.buildDirectory.dir("compose/tmp/main/graalvm/nativeCompile").get().asFile
+    if (desktopIsLinux) dependsOn(prepareLinuxExternalNatives)
     doFirst {
         fontsDst.mkdirs()
         listOf("kittytune_flex.ttf", "OFL-KittyTuneFlex.txt").forEach { name ->
             fontsSrc.resolve(name).copyTo(fontsDst.resolve(name), overwrite = true)
+        }
+        if (desktopIsLinux && linuxLibsSrc.isDirectory) {
+            linuxLibsDst.mkdirs()
+            linuxLibsSrc.listFiles()?.filter { it.isFile }?.forEach { lib ->
+                lib.copyTo(linuxLibsDst.resolve(lib.name), overwrite = true)
+            }
         }
     }
 }
@@ -448,9 +544,12 @@ val generateGraalvmExtraMetadata = tasks.register("generateGraalvmExtraMetadata"
 
 tasks.matching { it.name == "unpackGraalvmNucleusNatives" }.configureEach {
     val nucleusAppJar = layout.buildDirectory.dir("compose/tmp/main/graalvm/nucleus-natives").get().asFile.resolve("app.jar")
+    val isLinux = desktopIsLinux
     doLast {
         if (nucleusAppJar.isFile) {
-            StripForeignNativesTask.stripJarEntries(nucleusAppJar, logger) { it != "fonts/kittytune_flex.ttf" }
+            StripForeignNativesTask.stripJarEntries(nucleusAppJar, logger) {
+                StripForeignNativesTask.shouldKeepGraalvmResource(it, isLinux)
+            }
         }
     }
 }
@@ -458,16 +557,32 @@ tasks.matching { it.name == "unpackGraalvmNucleusNatives" }.configureEach {
 tasks.matching { it.name == "nativeImageCompile" }.configureEach {
     dependsOn(generateGraalvmExtraMetadata)
     val graalTmp = layout.buildDirectory.dir("compose/tmp/main/graalvm").get().asFile
+    val isLinux = desktopIsLinux
     val nonFlexFontGlobs = (layout.projectDirectory.dir("src/main/resources/fonts").asFile.listFiles() ?: emptyArray())
         .filter { it.isFile && it.name != "kittytune_flex.ttf" }
         .map { "\"glob\": \"fonts/${it.name}\"" }
         .sorted()
     doFirst {
-        // Shipped beside the executable as a file (BundledFontFile); prevent auto-included/static globs
-        // and the unpacked GraalVM app jar from pulling the 15 MB font into the native-image heap.
+        // Shipped beside the executable (BundledFontFile and Linux externalized native libs); prevent
+        // auto-included/static globs and app.jar from pulling them into the native-image heap.
         val nucleusAppJar = graalTmp.resolve("nucleus-natives/app.jar")
-        if (nucleusAppJar.isFile && ZipFile(nucleusAppJar).use { it.getEntry("fonts/kittytune_flex.ttf") != null }) {
-            StripForeignNativesTask.stripJarEntries(nucleusAppJar, logger) { it != "fonts/kittytune_flex.ttf" }
+        if (nucleusAppJar.isFile) {
+            val needsStrip = ZipFile(nucleusAppJar).use { zip ->
+                val entries = zip.entries()
+                var strip = false
+                while (entries.hasMoreElements()) {
+                    if (!StripForeignNativesTask.shouldKeepGraalvmResource(entries.nextElement().name, isLinux)) {
+                        strip = true
+                        break
+                    }
+                }
+                strip
+            }
+            if (needsStrip) {
+                StripForeignNativesTask.stripJarEntries(nucleusAppJar, logger) {
+                    StripForeignNativesTask.shouldKeepGraalvmResource(it, isLinux)
+                }
+            }
         }
         val projMeta = graalTmp.resolve("projectResources/reachability-metadata.json")
         if (projMeta.isFile) {
@@ -481,14 +596,19 @@ tasks.matching { it.name == "nativeImageCompile" }.configureEach {
         }
         val staticMeta = graalTmp.resolve("staticAnalysis/reachability-metadata.json")
         if (staticMeta.isFile) {
-            val original = staticMeta.readText()
-            val updated = original.replace(
-                Regex(""",?\s*\{\s*"glob":\s*"fonts/kittytune_flex\.ttf"\s*\},?""")
-            ) { match ->
-                val text = match.value
-                if (text.trimStart().startsWith(",") && text.trimEnd().endsWith(",")) "," else ""
+            @Suppress("UNCHECKED_CAST")
+            val parsed = JsonSlurper().parse(staticMeta) as MutableMap<String, Any?>
+            val resources = (parsed["resources"] as? List<*>)
+            if (resources != null) {
+                val filtered = resources.filter { entry ->
+                    val glob = (entry as? Map<*, *>)?.get("glob") as? String
+                    glob == null || StripForeignNativesTask.shouldKeepGraalvmResource(glob, isLinux)
+                }
+                if (filtered.size != resources.size) {
+                    parsed["resources"] = filtered
+                    staticMeta.writeText(JsonOutput.prettyPrint(JsonOutput.toJson(parsed)) + "\n")
+                }
             }
-            if (updated != original) staticMeta.writeText(updated)
         }
     }
 }
@@ -720,6 +840,21 @@ tasks.named<ProcessResources>("processResources") {
 
 abstract class StripForeignNativesTask : DefaultTask() {
     companion object {
+        fun shouldKeepGraalvmResource(name: String, isLinux: Boolean): Boolean {
+            if (name == "fonts/kittytune_flex.ttf") return false
+            if (!isLinux) return true
+            if (name.startsWith("META-INF/native-image/linux-") && name.endsWith("/resource-config.json")) return false
+            val isExternalLinuxNative =
+                (name.startsWith("org/bytedeco/ffmpeg/linux-") && name.contains(".so")) ||
+                    (name.startsWith("org/bytedeco/javacpp/linux-") && name.contains(".so")) ||
+                    (name.startsWith("org/bytedeco/tensorflowlite/linux-") && name.contains(".so")) ||
+                    (name.startsWith("ai/onnxruntime/native/linux-") && name.contains(".so")) ||
+                    (name.startsWith("com/sun/jna/linux-") && name.contains(".so")) ||
+                    (name.startsWith("libskiko-linux-") && name.endsWith(".so")) ||
+                    (name.startsWith("nucleus/native/linux-") && name.endsWith(".so"))
+            return !isExternalLinuxNative
+        }
+
         fun stripJarEntries(jarFile: File, logger: org.gradle.api.logging.Logger, predicate: (String) -> Boolean) {
             val tmp = File(jarFile.parentFile, jarFile.name + ".tmp")
             try {

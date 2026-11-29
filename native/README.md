@@ -27,16 +27,19 @@ Linux (CachyOS Wayland / Hyprland, Nucleus native, guest profile, playing `rain.
 
 | | `Private_Dirty` | `RSS` | `PSS` |
 |---|---|---|---|
-| Playing, window open | 161 MB | 500 MB | 401 MB |
-| Playing, closed to the tray (`>35 s`) | 141 MB | 478 MB | 380 MB |
+| Playing, window open | 153 MB | 447 MB | 345 MB |
+| Playing, closed to the tray (`>35 s`) | 131 MB | 423 MB | 322 MB |
 
-The drop when closed to the tray (~20 MB `Private_Dirty`, ~22 MB `RSS`) matches Windows' committed memory drop
-(511 → 489 MB): the main window is disposed and trimmed, while playback, the GraalVM heap and the process-wide
-EGL/Mesa context remain live. The larger `RSS` difference vs Windows' Task Manager figure (141 MB vs 15 MB) is
-twofold: Linux accounts ~203 MB of discardable clean file-backed pages from mapping the 379 MB `KittyTune` executable
-as `Private_Clean`, and Linux has no equivalent of Windows' `SetProcessWorkingSetSize(-1, -1, -1)` standby eviction
-to force untouched dirty pages out of RAM without swap pressure (`WorkingSet.trimSoon` re-runs
-`NativeMemoryManager.trim()` 8 s after GC on Linux instead).
+The drop when closed to the tray (~22 MB `Private_Dirty`, ~24 MB `RSS`, ~23 MB `PSS`) matches Windows' committed memory
+drop (511 → 489 MB): the main window is disposed and trimmed, while playback, the GraalVM heap (`-Xmx384m` on Linux)
+and the process-wide EGL/Mesa context remain live. FFmpeg, JavaCPP, TensorFlow Lite, ONNX Runtime and JNA shared
+libraries are extracted beside the `KittyTune` executable (`278 MiB`) by `prepareLinuxExternalNatives` instead of
+being embedded as `byte[]` resources in the image heap (bringing `KittyTune` down from `379 MiB`). The larger `RSS`
+difference vs Windows' Task Manager figure (131 MB vs 15 MB) is twofold: Linux still accounts ~175–176 MB of
+discardable clean file-backed pages from mapping `KittyTune` and its shared `.so` libraries as `Private_Clean`, and
+Linux has no equivalent of Windows' `SetProcessWorkingSetSize(-1, -1, -1)` standby eviction to force untouched dirty
+pages out of RAM without swap pressure (`WorkingSet.trimSoon` re-runs `NativeMemoryManager.trim()` 8 s after GC on
+Linux instead).
 
 ## Building
 
@@ -63,8 +66,10 @@ Fast iteration: `-PgraalQuick=true` (`-Ob`). Reporting of every missing registra
 - `config/trace-windows`: the tracing agent's output (`nativeImageConfigBaseDir`), applied on every system: the app's
   own reflection, Gson and the libraries are the same everywhere, and entries for classes another JDK lacks are
   skipped.
-- `config/trace-linux`: tracing session recorded on Linux (`linux-x86_64/*.so` JavaCPP/FFmpeg, SQLite and JNA
-  resources), added to Linux builds alongside `config/trace-windows`.
+- `config/trace-linux`: tracing session recorded on Linux (reflection, D-Bus service loaders and
+  `javacpp/properties/linux-x86_64.properties`; `.so` libraries for FFmpeg/JavaCPP/ONNX/TFLite/JNA are kept external
+  beside the binary via `prepareLinuxExternalNatives` rather than embedded as image resources), added to Linux builds
+  alongside `config/trace-windows`.
 - `config/static/*`: hand-written. `config-dbus` registers dbus-java for Linux (interfaces, signals, types, the bus
   proxies, the JNI of `UnixSystem` used by EXTERNAL authentication); `config-nucleus`, `config-gson`, `config-net`.
 - `generators/*` (run by the build): every app class for reflection, JNA proxies/structures across all jars, and
