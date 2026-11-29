@@ -70,7 +70,15 @@ fun FloatingMenuWindow(
     val latestContent by rememberUpdatedState(content)
     val owner: dev.nucleusframework.application.NucleusWindow? = dev.nucleusframework.application.LocalNucleusWindow.current
     val request = remember(anchorXDp, anchorYDp, contentHeight, contentWidth, owner) {
-        FloatingMenuRequest(anchorXDp, anchorYDp, contentHeight, contentWidth, owner, { latestOnDismiss() }, { latestContent() })
+        // Native Wayland windows do not know where they are, so the caller's anchor (window origin + click point)
+        // is only the click point: ask the compositor where the pointer is for the X11 panel, when it can say
+        // (the Wayland fallback below is placed relative to its parent and keeps the caller's anchor).
+        val pointer = if (waylandWindows && popupAvailable) com.alananasss.kittytune.core.ScreenGeometry.pointerDp() else null
+        FloatingMenuRequest(
+            pointer?.first?.toFloat() ?: anchorXDp,
+            pointer?.second?.toFloat() ?: anchorYDp,
+            contentHeight, contentWidth, owner, { latestOnDismiss() }, { latestContent() },
+        )
     }
     androidx.compose.runtime.DisposableEffect(request) {
         FloatingMenuHostState.request = request
@@ -94,6 +102,13 @@ internal object FloatingMenuHostState {
 }
 
 private val popupAvailable: Boolean by lazy { runCatching { dev.nucleusframework.window.tao.isTaoStandalonePopupAvailable() }.getOrDefault(false) }
+
+/** The windows are native Wayland ones: Tao picks Wayland whenever WAYLAND_DISPLAY is set, unless GDK_BACKEND says x11. */
+private val waylandWindows: Boolean by lazy {
+    System.getProperty("os.name").lowercase().contains("linux") &&
+        !System.getenv("WAYLAND_DISPLAY").isNullOrEmpty() &&
+        System.getenv("GDK_BACKEND")?.trim()?.startsWith("x11") != true
+}
 
 /**
  * Native Wayland with no X server to host a standalone panel: the menu becomes a popup window of the window it was

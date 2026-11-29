@@ -112,15 +112,42 @@ object ScreenGeometry {
         return r to r
     }
 
-    /** Where the pointer is, in dp, where the platform tells us without a window (Windows); null elsewhere. */
+    /**
+     * Where the pointer is, in dp, where the platform tells us without a window: Windows, and Hyprland through its
+     * IPC socket (a Wayland client is never told where the pointer or its own windows are on screen; Hyprland's
+     * logical coordinates are XWayland's, which is where the floating menus' panels live). Null elsewhere.
+     */
     fun pointerDp(): Pair<Int, Int>? {
-        if (!isWindows) return null
+        if (!isWindows) return hyprlandPointer()
         return runCatching {
             val point = WinDef.POINT()
             if (!User32.INSTANCE.GetCursorPos(point)) return null
             val monitor = User32.INSTANCE.MonitorFromPoint(WinDef.POINT.ByValue(point.x, point.y), WinUser.MONITOR_DEFAULTTONEAREST)
             val scale = monitorScale(monitor)
             (point.x / scale).toInt() to (point.y / scale).toInt()
+        }.getOrNull()
+    }
+
+    private val hyprlandSocket: java.nio.file.Path? by lazy {
+        val signature = System.getenv("HYPRLAND_INSTANCE_SIGNATURE")?.takeIf { it.isNotBlank() } ?: return@lazy null
+        val runtime = System.getenv("XDG_RUNTIME_DIR")?.takeIf { it.isNotBlank() } ?: return@lazy null
+        java.nio.file.Path.of(runtime, "hypr", signature, ".socket.sock").takeIf { java.nio.file.Files.exists(it) }
+    }
+
+    private val cursorPosJson = Regex("\"x\"\\s*:\\s*(-?\\d+)[\\s\\S]*?\"y\"\\s*:\\s*(-?\\d+)")
+
+    private fun hyprlandPointer(): Pair<Int, Int>? {
+        val path = hyprlandSocket ?: return null
+        return runCatching {
+            java.nio.channels.SocketChannel.open(java.net.StandardProtocolFamily.UNIX).use { channel ->
+                channel.connect(java.net.UnixDomainSocketAddress.of(path))
+                channel.write(java.nio.ByteBuffer.wrap("j/cursorpos".toByteArray()))
+                val reply = java.io.ByteArrayOutputStream()
+                val buffer = java.nio.ByteBuffer.allocate(256)
+                while (channel.read(buffer.clear()) > 0) reply.write(buffer.array(), 0, buffer.position())
+                val match = cursorPosJson.find(reply.toString(Charsets.UTF_8)) ?: return null
+                match.groupValues[1].toInt() to match.groupValues[2].toInt()
+            }
         }.getOrNull()
     }
 }
