@@ -357,7 +357,14 @@ nucleus {
             // The tracing agent's output, recorded on Windows. Most of it is not Windows-specific (the app's own
             // reflection, Gson, the libraries); entries for classes another system's JDK lacks are skipped by
             // native-image. Each system can add its own trace under native/config (see native/README.md).
+            // Note: runWithNativeAgent merges what it records into this directory; restore it and keep a new
+            // system's trace in its own directory instead.
             nativeImageConfigBaseDir.set(layout.projectDirectory.dir("native/config/trace-windows"))
+            // Linux's own tracing session: the JavaCPP/ffmpeg, SQLite and JNA libraries are resources named per
+            // system (linux-x86_64/*.so), which the Windows trace cannot list.
+            if (System.getProperty("os.name").lowercase().contains("linux")) {
+                buildArgs.add("-H:ConfigurationFileDirectories=${project.file("native/config/trace-linux").absolutePath}")
+            }
             val graalGeneratedDir = layout.buildDirectory.dir("graalvm/generated").get().asFile
             buildArgs.addAll(
                 "-H:IncludeLocales=en,fr,de,hu,pt,ru,tr,vi",
