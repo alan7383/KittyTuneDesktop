@@ -62,18 +62,37 @@ object ScreenGeometry {
         return runCatching { TaoScreenGeometry.primaryMonitorScaleFactor(window) }.getOrDefault(1f).coerceAtLeast(1f)
     }
 
+    private class MonitorMatcher(
+        private val xDp: Int,
+        private val yDp: Int,
+    ) : WinUser.MONITORENUMPROC {
+        var found: WinUser.HMONITOR? = null
+
+        override fun apply(
+            monitor: WinUser.HMONITOR,
+            hdc: WinDef.HDC?,
+            rect: WinDef.RECT?,
+            data: WinDef.LPARAM?,
+        ): Int {
+            val (_, screen) = windowsWorkArea(monitor)
+            return if (screen.contains(xDp, yDp)) {
+                found = monitor
+                0
+            } else {
+                1
+            }
+        }
+    }
+
     private fun monitorNear(xDp: Int?, yDp: Int?): WinUser.HMONITOR? = runCatching {
         val user32 = User32.INSTANCE
         if (xDp == null || yDp == null) {
             return@runCatching user32.MonitorFromPoint(WinDef.POINT.ByValue(0, 0), WinUser.MONITOR_DEFAULTTOPRIMARY)
         }
         // dp to px needs the monitor's scale, which needs the monitor: try each monitor's own scale.
-        var found: WinUser.HMONITOR? = null
-        user32.EnumDisplayMonitors(null, null, { monitor, _, _, _ ->
-            val (_, screen) = windowsWorkArea(monitor)
-            if (screen.contains(xDp, yDp)) { found = monitor; 0 } else 1
-        }, null)
-        found ?: user32.MonitorFromPoint(WinDef.POINT.ByValue(0, 0), WinUser.MONITOR_DEFAULTTOPRIMARY)
+        val matcher = MonitorMatcher(xDp, yDp)
+        user32.EnumDisplayMonitors(null, null, matcher, null)
+        matcher.found ?: user32.MonitorFromPoint(WinDef.POINT.ByValue(0, 0), WinUser.MONITOR_DEFAULTTOPRIMARY)
     }.getOrNull()
 
     private fun areaAt(xDp: Int?, yDp: Int?, window: TaoWindow?): Pair<ScreenRect, ScreenRect> {

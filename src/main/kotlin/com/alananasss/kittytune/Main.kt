@@ -536,6 +536,7 @@ fun main(args: Array<String>) {
                     // Inside the theme, so the title bar tracks the live palette — the cover-seeded dynamic theme
                     // included — instead of a colour read once at startup (issue #33).
                     ThemedTitleBarEffect(window)
+                    com.alananasss.kittytune.core.CaptureGraphicsInUseEffect()
                     androidx.compose.foundation.layout.Box(
                         modifier = if (mainWindowDrawn) Modifier else Modifier.drawWithContent {
                             drawContent()

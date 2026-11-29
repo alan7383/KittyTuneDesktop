@@ -5,7 +5,6 @@ import com.alananasss.kittytune.core.IconEncoders
 import com.alananasss.kittytune.core.WindowsAppIdHelper
 import org.junit.Assume.assumeTrue
 import org.junit.Test
-import java.awt.Frame
 import java.awt.image.BufferedImage
 import java.io.File
 import java.nio.file.Files
@@ -51,42 +50,34 @@ class AppIconAdversarialStressTest {
     }
 
     @Test
-    fun testAppIconRuntimeApplyWithNullWindowWhenNoWindowsExist() {
-        AppIconRuntime.apply(AppIconVariants.DEFAULT_KEY, window = null)
-        AppIconRuntime.apply("og", window = null)
-        AppIconRuntime.apply("nonexistent_variant_key_999", window = null)
+    fun testAppIconRuntimeLoadersHandleValidAndUnknownVariants() {
+        assertNotNull(AppIconRuntime.loadAppPainter(AppIconVariants.DEFAULT_KEY))
+        assertNotNull(AppIconRuntime.loadAppPainter("og"))
+        assertEquals(null, AppIconRuntime.loadAppPainter("nonexistent_variant_key_999"))
+
+        assertNotNull(AppIconRuntime.loadPreviewPainter(AppIconVariants.DEFAULT_KEY))
+        assertEquals(null, AppIconRuntime.loadPreviewPainter("nonexistent_variant_key_999"))
+
+        val trayPainter = AppIconRuntime.loadTrayPainter(AppIconVariants.DEFAULT_KEY)
+        assertNotNull(trayPainter)
+        assertEquals(48f, trayPainter.intrinsicSize.width)
+        assertEquals(48f, trayPainter.intrinsicSize.height)
+        assertEquals(null, AppIconRuntime.loadTrayPainter("nonexistent_variant_key_999"))
+
+        AppIconRuntime.applyMacDockIcon("nonexistent_variant_key_999")
     }
 
     @Test
-    fun testAppIconRuntimeApplyWithMultipleAndUnmappedWindows() {
-        val frame1 = Frame("TestFrame1")
-        val frame2 = Frame("TestFrame2")
-        val frame3 = Frame("TestFrame3")
-
-        try {
-            assertFalse(frame1.isDisplayable)
-
-            frame2.pack()
-            assertTrue(frame2.isDisplayable)
-            assertFalse(frame2.isVisible)
-
-            frame3.pack()
-            frame3.dispose()
-
-            AppIconRuntime.apply(AppIconVariants.DEFAULT_KEY, frame1)
-            assertTrue(frame1.iconImages.isNotEmpty(), "Unmapped frame should accept icon images ladder")
-
-            AppIconRuntime.apply("og", window = null)
-
-            assertTrue(frame2.iconImages.isNotEmpty(), "Frame 2 should have received icon images")
-            val ladderSizes = frame2.iconImages.map { it.getWidth(null) }
-            assertTrue(ladderSizes.contains(16), "Ladder must contain 16px")
-            assertTrue(ladderSizes.contains(32), "Ladder must contain 32px")
-            assertTrue(ladderSizes.contains(256), "Ladder must contain 256px")
-        } finally {
-            runCatching { frame1.dispose() }
-            runCatching { frame2.dispose() }
-            runCatching { frame3.dispose() }
+    fun testAppIconRuntimeLoadsAllKnownVariantsWithoutErrors() {
+        for (variant in AppIconVariants.ALL) {
+            assertNotNull(
+                AppIconRuntime.loadAppPainter(variant.key),
+                "App painter must load for variant '${variant.key}'"
+            )
+            assertNotNull(
+                AppIconRuntime.loadTrayPainter(variant.key),
+                "Tray painter must load for variant '${variant.key}'"
+            )
         }
     }
 

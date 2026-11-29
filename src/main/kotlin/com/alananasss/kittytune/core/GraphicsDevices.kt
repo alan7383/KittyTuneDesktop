@@ -96,10 +96,89 @@ internal data class GraphicsInUse(val name: String?, val software: Boolean) {
             return GraphicsInUse(name, softwareApi.containsMatchIn(info))
         }
 
+        private val angleRenderer = Regex("""^ANGLE\s*\((.+)\)\s*$""", RegexOption.IGNORE_CASE)
+        private val angleDriverSuffix = Regex(""",\s*(?:D3D\d+|Direct3D\d*|OpenGL|Vulkan|SwiftShader).*$""", RegexOption.IGNORE_CASE)
+        private val d3dShaderSuffix = Regex("""\s+Direct3D.*$""", RegexOption.IGNORE_CASE)
+        private val pciDeviceIdSuffix = Regex("""\s*\(0x[0-9a-fA-F]+\)""")
+        private val softwareRenderer = Regex("""(?:Microsoft Basic Render|SwiftShader|llvmpipe|softpipe|WARP|Software Rasterizer)""", RegexOption.IGNORE_CASE)
+
+        @Volatile
+        private var captured: GraphicsInUse? = null
+
+        fun parseGlRenderer(renderer: String?, vendor: String? = null): GraphicsInUse {
+            val isSoftware = renderer?.let { softwareRenderer.containsMatchIn(it) } == true ||
+                vendor?.let { softwareRenderer.containsMatchIn(it) } == true
+            val raw = renderer?.trim().orEmpty()
+            if (raw.isEmpty() || raw.equals("null", ignoreCase = true)) {
+                return GraphicsInUse(null, isSoftware)
+            }
+            val cleaned = angleRenderer.find(raw)?.groupValues?.get(1)?.let { inner ->
+                var value = angleDriverSuffix.replace(inner, "")
+                value = d3dShaderSuffix.replace(value, "")
+                value = pciDeviceIdSuffix.replace(value, "").trim()
+                val comma = value.indexOf(',')
+                if (comma >= 0) value.substring(comma + 1).trim() else value
+            } ?: raw
+            val name = cleaned.takeUnless { it.isEmpty() || it.equals("null", ignoreCase = true) }
+            return GraphicsInUse(name, isSoftware)
+        }
+
+        internal fun captureFromCurrentGlContext(): GraphicsInUse? {
+            val renderer = readGlString(0x1F01) ?: return null
+            val vendor = readGlString(0x1F00)
+            return parseGlRenderer(renderer, vendor).also { captured = it }
+        }
+
+        private fun readGlString(enumId: Int): String? {
+            val os = System.getProperty("os.name").orEmpty()
+            return runCatching {
+                when {
+                    os.startsWith("Windows", ignoreCase = true) -> {
+                        val mod = com.sun.jna.platform.win32.Kernel32.INSTANCE.GetModuleHandle("libGLESv2.dll")
+                            ?: com.sun.jna.platform.win32.Kernel32.INSTANCE.GetModuleHandle("libGLESv2")
+                            ?: return null
+                        val proc = Kernel32Proc.INSTANCE.GetProcAddress(mod, "glGetString") ?: return null
+                        com.sun.jna.Function.getFunction(proc).invokePointer(arrayOf(enumId))?.getString(0, "UTF-8")
+                    }
+                    os.startsWith("Linux", ignoreCase = true) -> {
+                        com.sun.jna.NativeLibrary.getInstance("GL").getFunction("glGetString")
+                            .invokePointer(arrayOf(enumId))?.getString(0, "UTF-8")
+                    }
+                    else -> null
+                }
+            }.getOrNull()
+        }
+
         /**
-         * The adapter the windows draw with. Tao renders through ANGLE on Direct3D 11 and lets Windows pick
-         * the adapter (the per-app GPU preference applies), and it does not report which one it got.
+         * Returns the active renderer/GPU captured from the current window's GL/ANGLE context,
+         * or falls back to inspecting the requested Skiko render API when in software mode.
          */
-        fun current(): GraphicsInUse = GraphicsInUse(null, false)
+        fun current(): GraphicsInUse {
+            captured?.let { return it }
+            val api = System.getProperty("skiko.renderApi").orEmpty()
+            if (api.startsWith("SOFTWARE", ignoreCase = true)) return GraphicsInUse(null, true)
+            return GraphicsInUse(null, false)
+        }
+    }
+}
+
+private interface Kernel32Proc : com.sun.jna.win32.StdCallLibrary {
+    fun GetProcAddress(hModule: com.sun.jna.platform.win32.WinDef.HMODULE, lpProcName: String): com.sun.jna.Pointer?
+    companion object {
+        val INSTANCE: Kernel32Proc by lazy {
+            com.sun.jna.Native.load("kernel32", Kernel32Proc::class.java)
+        }
+    }
+}
+
+@androidx.compose.runtime.Composable
+internal fun CaptureGraphicsInUseEffect() {
+    val renderContext = dev.nucleusframework.window.tao.rememberTaoGpuRenderContext()
+    androidx.compose.runtime.LaunchedEffect(renderContext) {
+        val glContext = renderContext as? dev.nucleusframework.window.tao.TaoOpenGlRenderContext
+            ?: return@LaunchedEffect
+        runCatching {
+            glContext.withContextCurrent { GraphicsInUse.captureFromCurrentGlContext() }
+        }
     }
 }

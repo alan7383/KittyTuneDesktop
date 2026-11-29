@@ -95,6 +95,18 @@ import kotlin.math.sin
  * The numbers are for this sleep only: time listened and tracks played since it came on, which is what someone
  * coming back to the screen wants to know, rather than the whole app session.
  */
+private interface User32Cursor : com.sun.jna.win32.StdCallLibrary {
+    fun ShowCursor(bShow: Boolean): Int
+    companion object {
+        val INSTANCE: User32Cursor by lazy {
+            com.sun.jna.Native.load("user32", User32Cursor::class.java)
+        }
+    }
+}
+
+private fun isWindowsCursorHideSupported(): Boolean =
+    System.getProperty("os.name").orEmpty().startsWith("Windows", ignoreCase = true)
+
 @Composable
 internal fun AnimatedVisibilityScope.SleepScreen(
     viewModel: PlayerViewModel,
@@ -128,7 +140,7 @@ internal fun AnimatedVisibilityScope.SleepScreen(
         onDispose { GlobalShortcutDispatcher.interceptor = previous }
     }
 
-    // Tao has no blank cursor to offer, and a custom one would need AWT's toolkit: the arrow stays.
+    // Tao has no blank PointerIcon; Windows hides the cursor while active via User32 ShowCursor below.
     val blankCursor = PointerIcon.Default
 
     // Wall-clock second; the clock and the numbers read it, so they refresh together once a second.
@@ -143,6 +155,13 @@ internal fun AnimatedVisibilityScope.SleepScreen(
     val drift = remember { Animatable(0f) }
     var driftStep by remember { mutableStateOf(0) }
     val isSeen = com.alananasss.kittytune.core.LocalWindowSeen.current
+    androidx.compose.runtime.DisposableEffect(isSeen) {
+        if (!isSeen || !isWindowsCursorHideSupported()) return@DisposableEffect onDispose {}
+        val hid = runCatching { User32Cursor.INSTANCE.ShowCursor(false); true }.getOrDefault(false)
+        onDispose {
+            if (hid) runCatching { User32Cursor.INSTANCE.ShowCursor(true) }
+        }
+    }
     LaunchedEffect(isSeen) {
         // The slow Lissajous glide asks for a frame every frame while it runs; a minimised sleep screen can
         // draw none of it, so it is parked and resumed where the last step left it (see WindowVisibility).

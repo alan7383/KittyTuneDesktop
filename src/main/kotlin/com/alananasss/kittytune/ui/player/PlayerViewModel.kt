@@ -2595,7 +2595,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
     }
 
     private fun initMprisService() {
-        if (mprisService != null) return
+        if (mprisService != null || !System.getProperty("os.name").lowercase().contains("linux")) return
         mprisService = runCatching {
             com.alananasss.kittytune.data.MprisService(
                 onRaise = { com.alananasss.kittytune.core.MainWindowRaiser.raise() },

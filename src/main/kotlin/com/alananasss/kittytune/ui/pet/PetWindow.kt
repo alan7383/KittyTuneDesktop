@@ -234,7 +234,7 @@ fun PetDesktopWindow(
                         .onPointerEvent(PointerEventType.Press) { event ->
                             if (event.button == PointerButton.Secondary) {
                                 val pos = event.changes.first().position
-                                menuOffset = with(customDensity) { DpOffset(pos.x.toDp(), pos.y.toDp()) }
+                                menuOffset = with(density) { DpOffset(pos.x.toDp(), pos.y.toDp()) }
                                 menuVisible = true
                             }
                         }

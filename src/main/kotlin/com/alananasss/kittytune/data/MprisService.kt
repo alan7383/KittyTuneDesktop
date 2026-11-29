@@ -149,7 +149,7 @@ class MprisService(
 
         if (track != null && previousTrackId == track.id && (movedBackward || jumpedForward)) {
             lastSeekedSignalMs = now
-            send(MprisPlayerInterface.Seeked(OBJECT_PATH, clamped * 1000L))
+            send { MprisPlayerInterface.Seeked(OBJECT_PATH, clamped * 1000L) }
         }
     }
 
@@ -192,7 +192,7 @@ class MprisService(
         lastUpdateTimeMs = now
         if (emitSeeked) {
             lastSeekedSignalMs = now
-            send(MprisPlayerInterface.Seeked(OBJECT_PATH, clamped * 1000L))
+            send { MprisPlayerInterface.Seeked(OBJECT_PATH, clamped * 1000L) }
         }
     }
 
@@ -209,7 +209,7 @@ class MprisService(
         if (driftMs >= maxDriftMs) {
             positionAtUpdateMs = clamped
             lastUpdateTimeMs = System.currentTimeMillis()
-            send(MprisPlayerInterface.Seeked(OBJECT_PATH, clamped * 1000L))
+            send { MprisPlayerInterface.Seeked(OBJECT_PATH, clamped * 1000L) }
         }
     }
 
@@ -258,7 +258,7 @@ class MprisService(
         positionAtUpdateMs = clamped
         lastUpdateTimeMs = now
         lastSeekedSignalMs = now
-        send(MprisPlayerInterface.Seeked(OBJECT_PATH, clamped * 1000L))
+        send { MprisPlayerInterface.Seeked(OBJECT_PATH, clamped * 1000L) }
         dispatchAction { onSeek(clamped) }
     }
 
@@ -267,13 +267,15 @@ class MprisService(
     }
 
     private fun sendPlayerPropertiesChanged(changed: Map<String, Variant<*>>) {
-        send(Properties.PropertiesChanged(OBJECT_PATH, PLAYER_INTERFACE, HashMap(changed), ArrayList()))
+        send { Properties.PropertiesChanged(OBJECT_PATH, PLAYER_INTERFACE, HashMap(changed), ArrayList()) }
     }
 
-    private fun send(message: DBusSignal) {
+    private inline fun send(buildMessage: () -> DBusSignal) {
         val conn = connection ?: return
-        runCatching { conn.sendMessage(message) }
-            .onFailure { e -> println("MPRIS: signal ${message.name} failed: ${e.message}") }
+        runCatching {
+            val message = buildMessage()
+            conn.sendMessage(message)
+        }.onFailure { e -> println("MPRIS: signal failed: ${e.message}") }
     }
 
     private fun playbackStatus(): String = when {
@@ -427,7 +429,7 @@ class MprisService(
             isPlaying = false
             announcedPlaybackStatus = "Stopped"
             sendPlayerPropertiesChanged(mapOf("PlaybackStatus" to Variant("Stopped", "s")))
-            if (previousPosition != 0L) send(MprisPlayerInterface.Seeked(OBJECT_PATH, 0L))
+            if (previousPosition != 0L) send { MprisPlayerInterface.Seeked(OBJECT_PATH, 0L) }
             dispatchAction(onStop)
         }
 

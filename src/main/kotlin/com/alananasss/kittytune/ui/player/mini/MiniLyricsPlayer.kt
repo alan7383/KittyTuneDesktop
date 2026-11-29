@@ -500,6 +500,7 @@ fun MiniLyricsPlayerWindow(
                                         contextMenuOffset = with(density) {
                                             DpOffset(pos.x.toDp(), pos.y.toDp())
                                         }
+                                        contextMenuVisible = true
                                     }
                                 }
                         ) {

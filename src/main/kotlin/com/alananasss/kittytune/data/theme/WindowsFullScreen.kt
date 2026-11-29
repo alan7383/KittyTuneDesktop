@@ -33,14 +33,16 @@ object WindowsFullScreen {
         isFullScreen = false
     }
 
-    fun enter(window: NucleusWindow): Boolean {
+    fun enter(window: NucleusWindow?): Boolean {
+        if (window == null) return false
         window.setFullscreen(true)
         isFullScreen = true
         window.hwnd()?.let { hwnd -> Thread({ markFullscreenWindow(hwnd, true) }, "taskbar-fullscreen").apply { isDaemon = true }.start() }
         return true
     }
 
-    fun exit(window: NucleusWindow): Boolean {
+    fun exit(window: NucleusWindow?): Boolean {
+        if (window == null) return false
         window.hwnd()?.let { hwnd -> Thread({ markFullscreenWindow(hwnd, false) }, "taskbar-fullscreen").apply { isDaemon = true }.start() }
         window.setFullscreen(false)
         isFullScreen = false
