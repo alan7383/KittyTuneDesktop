@@ -1,0 +1,25 @@
+name: Linux allocator option regression
+on:
+  push:
+    branches: [fix/linux-malloc-tuning]
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - src/main/kotlin/com/alananasss/kittytune/utils/NativeMemoryManager.kt
+      - native/tests/probe_linux_allocator.py
+      - .github/workflows/linux-allocator-probe.yml
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: python3 native/tests/probe_linux_allocator.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: linux-allocator-probe
+          path: native-review-results/linux-allocator-probe.json

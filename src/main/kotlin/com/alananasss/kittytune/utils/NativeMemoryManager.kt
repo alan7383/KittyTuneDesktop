@@ -34,10 +34,10 @@ object NativeMemoryManager {
             runCatching {
                 // M_ARENA_MAX is -8 in glibc malloc.h: limit to 2 arenas
                 libc?.mallopt(-8, 2)
-                // M_MMAP_THRESHOLD is -1 in glibc: allocate large buffers (>64KB) via mmap so they unmap instantly on free
-                libc?.mallopt(-1, 65536)
-                // M_TRIM_THRESHOLD is -2 in glibc: release free pages back to kernel when 128KB top of heap is free
-                libc?.mallopt(-2, 131072)
+                // M_MMAP_THRESHOLD is -3 in glibc: allocate large buffers (>64KB) via mmap so they unmap instantly on free
+                libc?.mallopt(-3, 65536)
+                // M_TRIM_THRESHOLD is -1 in glibc: release free pages back to kernel when 128KB top of heap is free
+                libc?.mallopt(-1, 131072)
             }
         }
     }
