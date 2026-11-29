@@ -1,0 +1,71 @@
+package com.alananasss.kittytune.core
+
+import java.io.File
+
+/**
+ * The ahead-of-time compiled build (GraalVM native image), where there is no JDK beside the program and
+ * no jar to unpack libraries from.
+ *
+ * Native libraries (ffmpeg, the JavaCPP runtime, SQLite, JNA, Skia) are shipped next to the executable
+ * instead of inside it: embedded, they would sit in the image heap as byte arrays that Windows charges
+ * as private memory for the whole run, only to be copied to a cache directory and loaded from there.
+ * Every library is told here to load from that directory, before anything has had a chance to look.
+ *
+ * Does nothing on the JVM.
+ */
+object NativeRuntime {
+
+    /** True in the native executable, false on the JVM. A constant in the image (see [NativeImageFlag]). */
+    val isNativeImage: Boolean get() = NativeImageFlag.ACTIVE
+
+    /** The directory of the executable, which holds the native libraries and the JDK's data files. */
+    val appDir: File? by lazy {
+        if (!isNativeImage) return@lazy null
+        ProcessHandle.current().info().command().orElse(null)?.let { File(it).absoluteFile.parentFile }
+    }
+
+    /**
+     * First statement of `main`: AWT, Skia, JNA and JavaCPP read these properties once, the first time
+     * they are used. Properties passed on the command line keep precedence.
+     */
+    fun configure() {
+        if (!isNativeImage) return
+        val dir = appDir?.absolutePath ?: return
+        fun default(key: String, value: String) {
+            if (System.getProperty(key) == null) System.setProperty(key, value)
+        }
+        // AWT finds its fonts configuration and jawt.dll under java.home, the executable's directory here.
+        default("java.home", dir)
+        default("skiko.library.path", dir)
+        // JavaCPP (ffmpeg, onnx, tflite) tries the library path before its jar resources, which are not
+        // in the image.
+        default("org.bytedeco.javacpp.pathsFirst", "true")
+        default("java.library.path", dir)
+        default("org.sqlite.lib.path", dir)
+        default("org.sqlite.lib.name", System.mapLibraryName("sqlitejdbc"))
+        // ONNX Runtime (AI detection) loads onnxruntime and its JNI library from here instead of its jar.
+        default("onnxruntime.native.path", dir)
+        default("jna.boot.library.path", dir)
+        default("jna.nosys", "true")
+        // The JVM build passes these as launcher options (build.gradle.kts, compose.desktop jvmArgs). An
+        // option given to native-image only applies while the image is built, so they are set here.
+        // Without the limit Skia's GPU cache keeps ~90 MB more of Direct3D memory while playing.
+        default("skiko.gpu.resourceCacheLimit", (64L * 1024 * 1024).toString())
+        default("compose.application.configure.swing.globals", "true")
+        default("ORT_DISABLE_TELEMETRY", "1")
+        // The resources directory of the packaged JVM build, so code that looks for bundled files there
+        // finds them in the same place relative to the program.
+        default("compose.application.resources.dir", File(dir, "resources").absolutePath)
+    }
+}
+
+/**
+ * Initialized while the image is built (`--initialize-at-build-time`, in this jar's
+ * `META-INF/native-image`), where GraalVM sets the property: the field is a constant in the executable,
+ * so code behind `if (!ACTIVE)` (the JVM-only ways of loading bundled files) is removed from it,
+ * together with the resources it names. On the JVM the property is absent and the field false.
+ */
+object NativeImageFlag {
+    @JvmField
+    val ACTIVE: Boolean = System.getProperty("org.graalvm.nativeimage.imagecode") != null
+}

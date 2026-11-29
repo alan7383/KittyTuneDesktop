@@ -1,0 +1,3 @@
+# The repository ignores *.py and *.ps1; the native-image tooling lives here on purpose.
+!*.py
+!*.ps1

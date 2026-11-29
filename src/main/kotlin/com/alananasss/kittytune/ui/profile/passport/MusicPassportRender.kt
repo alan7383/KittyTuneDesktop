@@ -69,9 +69,12 @@ object MusicPassportRender {
 
     private val baseSansFont: Font by lazy {
         runCatching {
-            MusicPassportRender::class.java.getResourceAsStream(R.font.kittytune_flex)?.use {
-                Font.createFont(Font.TRUETYPE_FONT, it)
-            }
+            // From the file when there is one: the stream overload copies the whole font to a temporary file.
+            com.alananasss.kittytune.ui.theme.BundledFontFile.kittyTuneFlex?.let { Font.createFont(Font.TRUETYPE_FONT, it) }
+                ?: if (com.alananasss.kittytune.core.NativeImageFlag.ACTIVE) null
+                else MusicPassportRender::class.java.getResourceAsStream(R.font.kittytune_flex)?.use {
+                    Font.createFont(Font.TRUETYPE_FONT, it)
+                }
         }.getOrNull()
             ?: runCatching {
                 MusicPassportRender::class.java.getResourceAsStream("/fonts/sfprodisplaybold.ttf")?.use {

@@ -1081,3 +1081,21 @@ tasks.register<JavaExec>("runTogetherInterop") {
         environment("LOCALAPPDATA", profile)
     }
 }
+
+// GraalVM native image (see native/README.md): the application jar and its runtime classpath, not shrunk by
+// ProGuard (native-image removes unused code itself, and ProGuard strips classes that libraries' own
+// native-image configurations name), one absolute path per line.
+tasks.register("writeNativeClasspath") {
+    description = "Writes the unshrunk runtime classpath used to build the native image."
+    group = "distribution"
+    val appJar = tasks.named<Jar>("jar").flatMap { it.archiveFile }
+    val runtime: FileCollection = configurations.getByName("runtimeClasspath")
+    val out = layout.buildDirectory.file("native/classpath.txt")
+    inputs.file(appJar)
+    inputs.files(runtime)
+    outputs.file(out)
+    doLast {
+        val entries = listOf(appJar.get().asFile) + runtime.files
+        out.get().asFile.apply { parentFile.mkdirs(); writeText(entries.joinToString("\n") { it.absolutePath }) }
+    }
+}

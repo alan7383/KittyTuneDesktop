@@ -1,0 +1,89 @@
+{
+ "reflection": [
+  {
+   "type": "java.util.ArrayList",
+   "allDeclaredConstructors": true,
+   "allPublicConstructors": true
+  },
+  {
+   "type": "java.util.LinkedList",
+   "allDeclaredConstructors": true,
+   "allPublicConstructors": true
+  },
+  {
+   "type": "java.util.HashMap",
+   "allDeclaredConstructors": true,
+   "allPublicConstructors": true
+  },
+  {
+   "type": "java.util.LinkedHashMap",
+   "allDeclaredConstructors": true,
+   "allPublicConstructors": true
+  },
+  {
+   "type": "java.util.TreeMap",
+   "allDeclaredConstructors": true,
+   "allPublicConstructors": true
+  },
+  {
+   "type": "java.util.HashSet",
+   "allDeclaredConstructors": true,
+   "allPublicConstructors": true
+  },
+  {
+   "type": "java.util.LinkedHashSet",
+   "allDeclaredConstructors": true,
+   "allPublicConstructors": true
+  },
+  {
+   "type": "java.util.TreeSet",
+   "allDeclaredConstructors": true,
+   "allPublicConstructors": true
+  },
+  {
+   "type": "java.util.ArrayDeque",
+   "allDeclaredConstructors": true,
+   "allPublicConstructors": true
+  },
+  {
+   "type": "java.util.EnumMap",
+   "allDeclaredConstructors": true,
+   "allPublicConstructors": true
+  },
+  {
+   "type": "java.util.concurrent.ConcurrentHashMap",
+   "allDeclaredConstructors": true,
+   "allPublicConstructors": true
+  },
+  {
+   "type": "java.util.concurrent.ConcurrentSkipListMap",
+   "allDeclaredConstructors": true,
+   "allPublicConstructors": true
+  },
+  {
+   "type": "java.util.concurrent.CopyOnWriteArrayList",
+   "allDeclaredConstructors": true,
+   "allPublicConstructors": true
+  },
+  {
+   "type": "java.util.Collections$SingletonMap",
+   "allDeclaredConstructors": true,
+   "allPublicConstructors": true
+  },
+  {
+   "type": "java.util.Collections$SingletonList",
+   "allDeclaredConstructors": true,
+   "allPublicConstructors": true
+  },
+  {
+   "type": "java.util.Collections$EmptyMap",
+   "allDeclaredConstructors": true,
+   "allPublicConstructors": true
+  },
+  {
+   "type": "java.util.Collections$EmptyList",
+   "allDeclaredConstructors": true,
+   "allPublicConstructors": true
+  }
+ ]
+}

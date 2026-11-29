@@ -89,7 +89,8 @@ object OnnxHelper {
             if (nativeLoaded) return
             disableNativeTelemetry()
             val nativePath = System.getProperty("onnxruntime.native.path")
-            if (!nativePath.isNullOrEmpty() && !File(nativePath, "libonnxruntime4j_jni.so").exists()) {
+            // The JNI library's platform file name: onnxruntime4j_jni.dll on Windows, lib…so on Linux.
+            if (!nativePath.isNullOrEmpty() && !File(nativePath, System.mapLibraryName("onnxruntime4j_jni")).exists()) {
                 System.clearProperty("onnxruntime.native.path")
             }
             nativeLoaded = true

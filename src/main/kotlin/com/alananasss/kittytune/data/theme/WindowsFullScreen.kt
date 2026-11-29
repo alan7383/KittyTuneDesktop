@@ -61,7 +61,9 @@ object WindowsFullScreen {
     /** Native handle of an AWT window, or null before it has been realised. */
     fun handleOf(window: Window?): WinDef.HWND? {
         if (window == null || !window.isDisplayable) return null
-        return runCatching { WinDef.HWND(Native.getWindowPointer(window)) }.getOrNull()
+        return runCatching { WinDef.HWND(Native.getWindowPointer(window)) }
+            .onFailure { System.err.println("WindowsFullScreen: no native handle for the window: $it") }
+            .getOrNull()
     }
 
     /**
@@ -200,7 +202,11 @@ object WindowsFullScreen {
 
             isFullScreen = true
             true
-        }.getOrElse { false }
+        }.getOrElse {
+            // Without this the window simply stays windowed and nothing says why.
+            System.err.println("WindowsFullScreen.enter failed: $it"); it.printStackTrace()
+            false
+        }
     }
 
     /**

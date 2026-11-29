@@ -130,6 +130,8 @@ private const val DROP_HIDDEN_WINDOW_AFTER_MS = 20_000L
 
 @OptIn(androidx.compose.ui.InternalComposeUiApi::class)
 fun main(args: Array<String>) {
+    // Before anything reads a library path: the native build loads its libraries from beside the program.
+    com.alananasss.kittytune.core.NativeRuntime.configure()
     // The Windows cache preparation script runs this with a disposable guest profile.
     val trainStartupCache = System.getProperty("kittytune.trainStartupCache") == "true"
     com.alananasss.kittytune.utils.StartupTimeline.mark("main() entered")

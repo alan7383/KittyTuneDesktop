@@ -14,8 +14,29 @@ import com.alananasss.kittytune.data.local.LyricsFont
 
 val Typography = Typography()
 
-private val fontBytes: ByteArray by lazy {
-    object {}.javaClass.getResourceAsStream(R.font.kittytune_flex)!!.use { it.readBytes() }
+// Only when the font cannot be had as a file (see BundledFontFile): every weight then copies it again.
+// An object, not a top-level lazy: a lazy's initializer exists as soon as this file's class is loaded,
+// and the native image would then embed the font it names even though it never runs there.
+private object FontBytes {
+    val data: ByteArray by lazy {
+        FontBytes::class.java.getResourceAsStream(R.font.kittytune_flex)!!.use { it.readBytes() }
+    }
+}
+
+/** One weight of the variable font, mapped from its file when there is one. */
+@OptIn(ExperimentalTextApi::class)
+private fun flexFont(
+    identity: String,
+    weight: androidx.compose.ui.text.font.FontWeight,
+    variationSettings: FontVariation.Settings,
+): androidx.compose.ui.text.font.Font {
+    val file = BundledFontFile.kittyTuneFlex
+    return when {
+        file != null -> Font(file = file, weight = weight, variationSettings = variationSettings)
+        // Native build without its font file (a damaged install): the default family, not a crash.
+        com.alananasss.kittytune.core.NativeImageFlag.ACTIVE -> SystemFontFallback.font(weight)
+        else -> Font(identity = identity, data = FontBytes.data, weight = weight, variationSettings = variationSettings)
+    }
 }
 
 @OptIn(ExperimentalTextApi::class)
@@ -38,9 +59,8 @@ fun getDynamicTypography(
             androidx.compose.ui.text.font.FontWeight.W900
         ).map { fw ->
             val adjustedWeight = (wght + (fw.weight - 400)).coerceIn(100, 1000)
-            Font(
+            flexFont(
                 identity = "KittyTuneFlex-$fw-$adjustedWeight-$wdth-$slnt-$rond-$grad-$opsz",
-                data = fontBytes,
                 weight = fw,
                 variationSettings = FontVariation.Settings(
                     FontVariation.weight(adjustedWeight),
@@ -67,9 +87,8 @@ fun getDynamicTypography(
             androidx.compose.ui.text.font.FontWeight.W900
         ).map { fw ->
             val adjustedWeight = (wght + (fw.weight - 400)).coerceIn(100, 1000)
-            Font(
+            flexFont(
                 identity = "KittyTuneFlexRounded-$fw-$adjustedWeight-$wdth-$slnt-$grad-$opsz",
-                data = fontBytes,
                 weight = fw,
                 variationSettings = FontVariation.Settings(
                     FontVariation.weight(adjustedWeight),
@@ -143,3 +162,9 @@ fun rememberLyricsFontFamily(lyricsFont: LyricsFont): FontFamily {
     }
 }
 
+
+private object SystemFontFallback {
+    @OptIn(ExperimentalTextApi::class)
+    fun font(weight: androidx.compose.ui.text.font.FontWeight): androidx.compose.ui.text.font.Font =
+        androidx.compose.ui.text.platform.SystemFont("Segoe UI", weight)
+}

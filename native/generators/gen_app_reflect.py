@@ -1,0 +1,35 @@
+import json, re, sys, zipfile, os
+from classinfo import read as read_class
+jar, outdir = sys.argv[1], sys.argv[2]
+# Shipped beside the executable and opened as files (see BundledFontFile).
+SHIPPED_AS_FILES = {'fonts/kittytune_flex.ttf'}
+names = []
+proxies = []
+# JNA implements every library interface with a dynamic proxy (Native.load): find the app's interfaces that
+# extend com.sun.jna.Library, directly or through another of them.
+z = zipfile.ZipFile(jar)
+infos = {}
+for n in z.namelist():
+    if n.startswith('com/alananasss/') and n.endswith('.class'):
+        try: infos[n[:-6]] = read_class(z.read(n))
+        except Exception: pass
+def is_jna(cls, seen=()):
+    info = infos.get(cls)
+    if not info or not info['is_interface']: return False
+    for itf in info['interfaces']:
+        if itf and (itf.startswith('com/sun/jna/') or (itf not in seen and is_jna(itf, seen + (cls,)))): return True
+    return False
+jna_proxies = sorted(c.replace('/', '.') for c in infos if is_jna(c))
+for n in zipfile.ZipFile(jar).namelist():
+    if not n.endswith('.class') or not n.startswith('com/alananasss/'): continue
+    cls = n[:-6].replace('/', '.')
+    if re.search(r'\$\d', cls) or 'ComposableSingletons' in cls or '$lambda' in cls: continue
+    if b'Lretrofit2/http/' in zipfile.ZipFile(jar).read(n): proxies.append(cls)
+    names.append(cls)
+os.makedirs(outdir, exist_ok=True)
+meta = {"reflection": [dict({"type": c, "allDeclaredFields": True, "allDeclaredConstructors": True,
+                        "unsafeAllocated": True}, **({"allDeclaredMethods": True} if c in proxies else {})) for c in names] + [{"type": {"proxy": [c]}} for c in proxies + jna_proxies]}
+res = sorted(n for n in zipfile.ZipFile(jar).namelist() if not n.endswith('.class') and not n.endswith('/') and not n.startswith('META-INF/') and n not in SHIPPED_AS_FILES)
+meta["resources"] = [{"glob": r} for r in res]
+json.dump(meta, open(os.path.join(outdir, 'reachability-metadata.json'), 'w'), indent=1)
+print(len(names), 'classes', len(res), 'resources', len(proxies), 'retrofit proxies,', len(jna_proxies), 'JNA proxies')
