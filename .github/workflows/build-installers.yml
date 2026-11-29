@@ -200,7 +200,7 @@ jobs:
       - name: Create Arch Linux Package (.pkg.tar.zst)
         run: |
           VERSION=${{ steps.get_version.outputs.VERSION }}
-          APP=build/compose/binaries/main/graalvm-app/KittyTune
+          APP=build/compose/binaries/main/graalvm-app/kitty-tune
           test -x "$APP/KittyTune" || { echo "no native app folder at $APP"; exit 1; }
           rm -rf arch_build && mkdir -p arch_build/pkg/opt/kitty-tune
           cp -a "$APP/." arch_build/pkg/opt/kitty-tune/

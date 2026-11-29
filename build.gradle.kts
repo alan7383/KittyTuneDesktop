@@ -793,7 +793,13 @@ abstract class StripForeignNativesTask : DefaultTask() {
 
 /** The self-contained native app folder createGraalvmNativeDistributable writes (KittyTune.app on macOS). */
 val graalvmAppDirectory = desktopDistributionDirectory.map {
-    it.dir(if (System.getProperty("os.name").lowercase().contains("mac")) "main/graalvm-app/KittyTune.app" else "main/graalvm-app/KittyTune")
+    val os = System.getProperty("os.name").lowercase()
+    val folder = when {
+        os.contains("mac") -> "KittyTune.app"
+        os.contains("win") -> "KittyTune"
+        else -> "kitty-tune"
+    }
+    it.dir("main/graalvm-app/$folder")
 }
 
 abstract class EmbedMacNowPlayingHelperTask : DefaultTask() {

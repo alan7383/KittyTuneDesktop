@@ -37,9 +37,35 @@ class Watcher(dbus.service.Object):
         super().__init__(bus, "/StatusNotifierWatcher")
         self.items = []
 
-    @dbus.service.method(WATCHER, in_signature="s", out_signature="")
-    def RegisterStatusNotifierItem(self, service):
-        self.items.append(str(service))
+    @dbus.service.method(WATCHER, in_signature="s", out_signature="", sender_keyword="sender")
+    def RegisterStatusNotifierItem(self, service, sender=None):
+        entry = str(service)
+        if entry.startswith("/") and sender is not None:
+            entry = str(sender) + entry
+        self.items.append(entry)
+
+
+def find_sni_service(client, pid, watcher):
+    prefix = f"org.kde.StatusNotifierItem-{pid}"
+    if watcher is not None:
+        items = list(watcher.items)
+    else:
+        # Some real watchers expose malformed introspection XML. Properties has
+        # a standard signature, so no introspection is needed for this call.
+        props = dbus.Interface(client.get_object(WATCHER, "/StatusNotifierWatcher", introspect=False), PROPS)
+        items = [str(item) for item in props.Get(WATCHER, "RegisteredStatusNotifierItems", signature="ss")]
+    for item in items:
+        service = item.split("/", 1)[0]
+        if service == prefix or service.startswith(prefix + "-"):
+            path = "/" + item.split("/", 1)[1] if "/" in item else "/StatusNotifierItem"
+            return service, path
+    if watcher is not None and items:
+        bus_obj = dbus.Interface(client.get_object("org.freedesktop.DBus", "/org/freedesktop/DBus"), "org.freedesktop.DBus")
+        for name in bus_obj.ListNames():
+            name = str(name)
+            if name == prefix or name.startswith(prefix + "-"):
+                return name, "/StatusNotifierItem"
+    return None
 
 
 def eventually(check, timeout=60):
@@ -99,7 +125,7 @@ def main():
             wav.setsampwidth(2)
             wav.setframerate(44100)
             wav.writeframes(bytes(44100 * 4 * 30))
-        process = subprocess.Popen([str(executable), str(audio)], env=env,
+        process = subprocess.Popen([str(executable), f"-Duser.home={profile}", str(audio)], env=env,
                                    stdout=log, stderr=log, start_new_session=True)
 
         def verify():
@@ -107,23 +133,17 @@ def main():
                 # This worker only makes blocking calls. Keep its connection off GLib's
                 # main-thread dispatcher so closing it cannot race a dispatch callback.
                 client = dbus.bus.BusConnection(os.environ["DBUS_SESSION_BUS_ADDRESS"], mainloop=NULL_MAIN_LOOP)
-                sni = "org.kde.StatusNotifierItem-" + str(process.pid)
+                sni_target = [None]
 
                 def exported():
                     """packaged app to export MPRIS and register its tray item"""
                     if process.poll() is not None:
                         raise AssertionError(f"Launcher exited with {process.returncode}")
-                    if watcher is not None:
-                        registered = sni in watcher.items
-                    else:
-                        # Some real watchers expose malformed introspection XML. Properties has
-                        # a standard signature, so no introspection is needed for this call.
-                        props = dbus.Interface(client.get_object(WATCHER, "/StatusNotifierWatcher", introspect=False), PROPS)
-                        registered = any(str(item).startswith(sni + "/") or str(item) == sni
-                                         for item in props.Get(WATCHER, "RegisteredStatusNotifierItems", signature="ss"))
-                    return client.name_has_owner(MPRIS) and registered
+                    sni_target[0] = find_sni_service(client, process.pid, watcher)
+                    return client.name_has_owner(MPRIS) and sni_target[0] is not None
 
                 eventually(exported)
+                sni_service, sni_path = sni_target[0]
                 root = client.get_object(MPRIS, "/org/mpris/MediaPlayer2")
                 props = dbus.Interface(root, PROPS)
                 assert str(props.Get("org.mpris.MediaPlayer2", "Identity")) == "KittyTune"
@@ -190,13 +210,22 @@ def main():
                     eventually(sought, 10)
                     print("PASS: 40 volume round-trips, Play, advancing Position, Pause, Seek", flush=True)
 
-                item = client.get_object(sni, "/StatusNotifierItem")
-                assert str(dbus.Interface(item, PROPS).Get("org.kde.StatusNotifierItem", "Status")) == "Active"
-                menu = dbus.Interface(client.get_object(sni, "/MenuBar"), "com.canonical.dbusmenu")
+                item = client.get_object(sni_service, sni_path)
+                item_props = dbus.Interface(item, PROPS)
+                assert str(item_props.Get("org.kde.StatusNotifierItem", "Status")) == "Active"
+                menu_path = str(item_props.Get("org.kde.StatusNotifierItem", "Menu")) or "/StatusNotifierMenu"
+                menu = dbus.Interface(client.get_object(sni_service, menu_path), "com.canonical.dbusmenu")
                 revision, layout = menu.GetLayout(0, 1, dbus.Array([], signature="s"))
-                assert int(layout[0]) == 0 and len(layout[2]) > 0
+                children = layout[2]
+                assert int(layout[0]) == 0 and len(children) > 0
                 dbus.Interface(item, "org.kde.StatusNotifierItem").Activate(100, 100)
-                menu.Event(1, "clicked", dbus.Int32(0, variant_level=1), dbus.UInt32(0))
+                clickable = [
+                    int(child[0]) for child in children
+                    if str(child[1].get("type", "")) != "separator" and bool(child[1].get("enabled", True))
+                ]
+                assert len(clickable) > 0
+                # Earlier items are playback / show actions, avoiding the trailing Exit item.
+                menu.Event(clickable[0], "clicked", dbus.Int32(0, variant_level=1), dbus.UInt32(0))
                 print("PASS: tray watcher registration, properties, DBusMenu and Activate", flush=True)
                 client.close()
             except BaseException:

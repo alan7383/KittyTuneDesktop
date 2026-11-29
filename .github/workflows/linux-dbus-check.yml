@@ -37,7 +37,7 @@ jobs:
           bash gradlew createGraalvmNativeDistributable -PdesktopOnly=true --console=plain --no-configuration-cache
       - name: Exercise the native app (MPRIS, tray, notifications over D-Bus)
         run: |
-          dbus-run-session -- xvfb-run -a python3 scripts/check-linux-dbus.py build/compose/binaries/main/graalvm-app/KittyTune --private-watcher
+          dbus-run-session -- xvfb-run -a python3 scripts/check-linux-dbus.py build/compose/binaries/main/graalvm-app/kitty-tune --private-watcher
       - uses: actions/upload-artifact@v7
         if: always()
         with:
