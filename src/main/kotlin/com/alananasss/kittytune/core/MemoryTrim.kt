@@ -74,6 +74,7 @@ fun releaseMemoryNow() {
 private object WorkingSet {
     private const val TRIM_DELAY_MS = 8_000L
     private val isWindows = System.getProperty("os.name", "").startsWith("Windows", ignoreCase = true)
+    private val isLinux = System.getProperty("os.name", "").lowercase().contains("linux")
 
     /** jna-platform's Kernel32 does not map this one. */
     private interface WorkingSetApi : com.sun.jna.win32.StdCallLibrary {
@@ -84,19 +85,24 @@ private object WorkingSet {
     private var pending: Thread? = null
 
     fun trimSoon() {
-        if (!isWindows || pending?.isAlive == true) return
+        if ((!isWindows && !isLinux) || pending?.isAlive == true) return
         pending = Thread({
             try {
                 Thread.sleep(TRIM_DELAY_MS)
             } catch (_: InterruptedException) {
                 return@Thread // shown again before the trim: leave its pages where they are
             }
-            runCatching {
-                val api = com.sun.jna.Native.load("kernel32", WorkingSetApi::class.java)
-                // GetCurrentProcess() is the pseudo-handle -1, and (SIZE_T)-1 for both bounds is the documented
-                // way to empty the working set. SIZE_T is 64-bit on the only Windows we ship for.
-                api.SetProcessWorkingSetSize(com.sun.jna.Pointer(-1L), -1L, -1L)
-            }.onFailure { com.alananasss.kittytune.utils.Logger.w("MemoryTrim", "Working set trim failed: ${it.message}") }
+            if (isWindows) {
+                runCatching {
+                    val api = com.sun.jna.Native.load("kernel32", WorkingSetApi::class.java)
+                    // GetCurrentProcess() is the pseudo-handle -1, and (SIZE_T)-1 for both bounds is the documented
+                    // way to empty the working set. SIZE_T is 64-bit on the only Windows we ship for.
+                    api.SetProcessWorkingSetSize(com.sun.jna.Pointer(-1L), -1L, -1L)
+                }.onFailure { com.alananasss.kittytune.utils.Logger.w("MemoryTrim", "Working set trim failed: ${it.message}") }
+            } else {
+                // Reclaim native buffers freed by Cleaners / JavaCPP once the concurrent GC settles.
+                com.alananasss.kittytune.utils.NativeMemoryManager.trim()
+            }
         }, "working-set-trim").apply { isDaemon = true; start() }
     }
 

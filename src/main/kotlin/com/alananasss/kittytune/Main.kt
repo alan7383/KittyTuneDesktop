@@ -241,6 +241,8 @@ fun main(args: Array<String>) {
             } else {
                 kotlinx.coroutines.delay(DROP_HIDDEN_WINDOW_AFTER_MS)
                 isWindowComposed = false
+                // Let Compose dispose the window and tear down its scene/GPU layer before collecting & trimming.
+                kotlinx.coroutines.delay(250)
                 com.alananasss.kittytune.core.releaseMemoryNow()
             }
         }
