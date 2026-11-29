@@ -155,13 +155,15 @@ fun PetDesktopWindow(
     // Inside the key: a window built again is set up again before it shows.
     var windowReady by remember { mutableStateOf(false) }
 
+    val isLinux = remember { System.getProperty("os.name").lowercase().contains("linux") }
     FloatingComposeWindow(
         onCloseRequest = { PetWindowState.show(false) },
         state = windowState,
         visible = !isAppFullScreen && windowReady,
         alwaysOnTop = isPinned,
         transparent = !compat,
-        resizable = true,
+        // Bounded resize grip below: GTK/Wayland expands a resizable utility window to its max size on map.
+        resizable = !isLinux,
         title = "KittyTune Kitty pet",
     ) {
         // A floating tool from creation (hiddenFromDock), so it is shown at once.
