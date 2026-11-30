@@ -149,6 +149,9 @@ private fun declareAppIdentity() {
 
 @OptIn(androidx.compose.ui.InternalComposeUiApi::class, androidx.compose.ui.ExperimentalComposeUiApi::class)
 fun main(args: Array<String>) {
+    // First: on macOS the native build starts this thread (which then runs the event loop) without a
+    // context class loader, and every thread created from it inherits that. See AppClassLoader.
+    com.alananasss.kittytune.core.AppClassLoader.ensureOnCurrentThread()
     // Before anything reads a library path: the native build loads its libraries from beside the program.
     com.alananasss.kittytune.core.NativeRuntime.configure()
     declareAppIdentity()
@@ -198,6 +201,8 @@ fun main(args: Array<String>) {
     // KittyTune keeps its own single-instance lock (it also forwards files and kittytune:// links), so
     // Nucleus' is off.
     dev.nucleusframework.application.nucleusApplication(args, enableSingleInstance = false) {
+        // The thread composing the windows, in case Nucleus ever composes on another one than main().
+        com.alananasss.kittytune.core.AppClassLoader.ensureOnCurrentThread()
         // kittytune:// and sc:// arriving as Apple events while the app runs (macOS). Windows and Linux hand
         // them over as arguments to a second launch, which SingleInstance forwards.
         onDeepLink { uri -> com.alananasss.kittytune.data.MacSoundCloudOAuth.handleUri(uri.toString()) }
