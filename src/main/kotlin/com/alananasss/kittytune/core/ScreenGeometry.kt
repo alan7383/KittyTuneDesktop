@@ -23,6 +23,31 @@ data class ScreenRect(val x: Int, val y: Int, val width: Int, val height: Int) {
  */
 object ScreenGeometry {
     private val isWindows = System.getProperty("os.name").lowercase().contains("win")
+    private val isMac = System.getProperty("os.name").lowercase().let { it.contains("mac") || it.contains("darwin") }
+
+    @com.sun.jna.Structure.FieldOrder("x", "y")
+    open class CGPoint : com.sun.jna.Structure() {
+        @JvmField var x: Double = 0.0
+        @JvmField var y: Double = 0.0
+
+        class ByValue : CGPoint(), com.sun.jna.Structure.ByValue
+    }
+
+    private interface CoreGraphics : com.sun.jna.Library {
+        fun CGEventCreate(source: com.sun.jna.Pointer?): com.sun.jna.Pointer?
+        fun CGEventGetLocation(event: com.sun.jna.Pointer): CGPoint.ByValue
+    }
+
+    private interface CoreFoundation : com.sun.jna.Library {
+        fun CFRelease(cf: com.sun.jna.Pointer)
+    }
+
+    private val coreGraphics: CoreGraphics? by lazy {
+        if (isMac) runCatching { Native.load("CoreGraphics", CoreGraphics::class.java) }.getOrNull() else null
+    }
+    private val coreFoundation: CoreFoundation? by lazy {
+        if (isMac) runCatching { Native.load("CoreFoundation", CoreFoundation::class.java) }.getOrNull() else null
+    }
 
     private interface Shcore : StdCallLibrary {
         fun GetDpiForMonitor(monitor: WinUser.HMONITOR, type: Int, dpiX: IntByReference, dpiY: IntByReference): Int
@@ -113,11 +138,13 @@ object ScreenGeometry {
     }
 
     /**
-     * Where the pointer is, in dp, where the platform tells us without a window: Windows, and Hyprland through its
-     * IPC socket (a Wayland client is never told where the pointer or its own windows are on screen; Hyprland's
-     * logical coordinates are XWayland's, which is where the floating menus' panels live). Null elsewhere.
+     * Where the pointer is, in dp, where the platform tells us without a window: Windows, macOS
+     * (global Quartz top-left coordinates), and Hyprland through its IPC socket (a Wayland client
+     * is never told where the pointer or its own windows are on screen; Hyprland's logical
+     * coordinates are XWayland's, which is where the floating menus' panels live). Null elsewhere.
      */
     fun pointerDp(): Pair<Int, Int>? {
+        if (isMac) return macPointerDp()
         if (!isWindows) return hyprlandPointer()
         return runCatching {
             val point = WinDef.POINT()
@@ -127,6 +154,18 @@ object ScreenGeometry {
             (point.x / scale).toInt() to (point.y / scale).toInt()
         }.getOrNull()
     }
+
+    private fun macPointerDp(): Pair<Int, Int>? = runCatching {
+        val cg = coreGraphics ?: return null
+        val cf = coreFoundation ?: return null
+        val ev = cg.CGEventCreate(null) ?: return null
+        try {
+            val pt = cg.CGEventGetLocation(ev)
+            pt.x.toInt() to pt.y.toInt()
+        } finally {
+            cf.CFRelease(ev)
+        }
+    }.getOrNull()
 
     private val hyprlandSocket: java.nio.file.Path? by lazy {
         val signature = System.getenv("HYPRLAND_INSTANCE_SIGNATURE")?.takeIf { it.isNotBlank() } ?: return@lazy null

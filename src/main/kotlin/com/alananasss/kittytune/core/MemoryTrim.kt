@@ -75,6 +75,7 @@ private object WorkingSet {
     private const val TRIM_DELAY_MS = 8_000L
     private val isWindows = System.getProperty("os.name", "").startsWith("Windows", ignoreCase = true)
     private val isLinux = System.getProperty("os.name", "").lowercase().contains("linux")
+    private val isMac = System.getProperty("os.name", "").lowercase().let { it.contains("mac") || it.contains("darwin") }
 
     /** jna-platform's Kernel32 does not map this one. */
     private interface WorkingSetApi : com.sun.jna.win32.StdCallLibrary {
@@ -85,7 +86,7 @@ private object WorkingSet {
     private var pending: Thread? = null
 
     fun trimSoon() {
-        if ((!isWindows && !isLinux) || pending?.isAlive == true) return
+        if ((!isWindows && !isLinux && !isMac) || pending?.isAlive == true) return
         pending = Thread({
             try {
                 Thread.sleep(TRIM_DELAY_MS)

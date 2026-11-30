@@ -129,6 +129,16 @@ internal data class GraphicsInUse(val name: String?, val software: Boolean) {
             return parseGlRenderer(renderer, vendor).also { captured = it }
         }
 
+        internal fun captureFromMetalDevicePtr(devicePtr: Long): GraphicsInUse? {
+            if (devicePtr == 0L) return null
+            return runCatching {
+                val objc = MacObjC.api
+                val namePtr = objc.objc_msgSend(Pointer(devicePtr), objc.sel_registerName("name"))
+                val name = MacObjC.nsStringUtf8(namePtr) ?: return null
+                GraphicsInUse(name, software = false).also { captured = it }
+            }.getOrNull()
+        }
+
         private fun readGlString(enumId: Int): String? {
             val os = System.getProperty("os.name").orEmpty()
             return runCatching {
@@ -175,10 +185,14 @@ private interface Kernel32Proc : com.sun.jna.win32.StdCallLibrary {
 internal fun CaptureGraphicsInUseEffect() {
     val renderContext = dev.nucleusframework.window.tao.rememberTaoGpuRenderContext()
     androidx.compose.runtime.LaunchedEffect(renderContext) {
-        val glContext = renderContext as? dev.nucleusframework.window.tao.TaoOpenGlRenderContext
-            ?: return@LaunchedEffect
-        runCatching {
-            glContext.withContextCurrent { GraphicsInUse.captureFromCurrentGlContext() }
+        when (renderContext) {
+            is dev.nucleusframework.window.tao.TaoOpenGlRenderContext -> runCatching {
+                renderContext.withContextCurrent { GraphicsInUse.captureFromCurrentGlContext() }
+            }
+            is dev.nucleusframework.window.tao.TaoMetalRenderContext -> runCatching {
+                GraphicsInUse.captureFromMetalDevicePtr(renderContext.metalDevicePtr)
+            }
+            else -> Unit
         }
     }
 }
