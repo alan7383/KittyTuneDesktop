@@ -1577,6 +1577,9 @@ object KaraokeManager {
             getOnnxModelFile(), forceCpu, prefs.karaokeGpuAccelerationEnabled, prefs.karaokeSelectedGpuId
         )
 
+        check(OnnxHelper.isNativeRuntimeAvailable()) {
+            "ONNX Runtime is not available for ${System.getProperty("os.name")} (${System.getProperty("os.arch")})"
+        }
         OnnxHelper.ensureNativeLibrariesLoaded()
         val env = OnnxHelper.getOrInitEnvironment()
         val session = getOrCreateSession(env, request.model, request.useGpu, request.selectedGpuId)

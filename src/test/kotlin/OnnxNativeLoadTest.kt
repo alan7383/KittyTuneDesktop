@@ -1,4 +1,5 @@
 import com.alananasss.kittytune.audio.ai.OnnxHelper
+import org.junit.Assume.assumeTrue
 import org.junit.Test
 import kotlin.test.assertNotNull
 import kotlin.test.assertFalse
@@ -28,7 +29,21 @@ class OnnxNativeLoadTest {
 
     @Test
     fun bundled_onnx_runtime_environment_initializes() {
+        assumeTrue(
+            "ONNX Runtime native binary is not bundled for ${System.getProperty("os.name")} ${System.getProperty("os.arch")}",
+            OnnxHelper.isNativeRuntimeAvailable(),
+        )
         OnnxHelper.ensureNativeLibrariesLoaded()
         assertNotNull(OnnxHelper.getOrInitEnvironment())
+    }
+
+    @Test
+    fun missing_onnx_native_runtime_fails_gracefully_without_poisoning_classloader() {
+        OnnxHelper.ensureNativeLibrariesLoaded()
+        if (OnnxHelper.isNativeRuntimeAvailable()) {
+            assertNotNull(OnnxHelper.getOrNullEnvironment())
+        } else {
+            assertNull(OnnxHelper.getOrNullEnvironment())
+        }
     }
 }

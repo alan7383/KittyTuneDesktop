@@ -70,36 +70,36 @@ object AppIconInstaller {
     private fun applyLinux(variantKey: String) {
         try {
             val pngBytes = variantPng(variantKey) ?: variantPng(AppIconVariants.DEFAULT_KEY) ?: return
-            val source = IconEncoders.decode(pngBytes) ?: return
-
             val userHome = System.getProperty("user.home") ?: return
             val iconsRoot = File(linuxDataHome(), "icons")
             val hicolor = File(iconsRoot, "hicolor")
             val pixmaps = File(linuxDataHome(), "pixmaps").apply { mkdirs() }
             val userApps = File(linuxDataHome(), "applications").apply { mkdirs() }
 
-            for (size in LINUX_SIZES) {
-                val dir = File(hicolor, "${size}x${size}/apps")
-                if (!dir.isDirectory && !dir.mkdirs()) continue
-                val scaled = IconEncoders.png(IconEncoders.scaled(source, size))
+            (IconEncoders.decodeSkia(pngBytes) ?: return).use { img ->
+                for (size in LINUX_SIZES) {
+                    val dir = File(hicolor, "${size}x${size}/apps")
+                    if (!dir.isDirectory && !dir.mkdirs()) continue
+                    val scaled = IconEncoders.scaled(img, size).use { IconEncoders.png(it) }
 
-                // Variant-specific icon names: launchers cache pixmaps per icon NAME,
-                // so switching variant switches name to bust the cache cleanly.
-                File(dir, "kitty-tune-$variantKey.png").writeBytes(scaled)
-                File(dir, "kittytune-$variantKey.png").writeBytes(scaled)
-                File(dir, "com-alananasss-kittytune-MainKt-$variantKey.png").writeBytes(scaled)
+                    // Variant-specific icon names: launchers cache pixmaps per icon NAME,
+                    // so switching variant switches name to bust the cache cleanly.
+                    File(dir, "kitty-tune-$variantKey.png").writeBytes(scaled)
+                    File(dir, "kittytune-$variantKey.png").writeBytes(scaled)
+                    File(dir, "com-alananasss-kittytune-MainKt-$variantKey.png").writeBytes(scaled)
 
-                // Un-suffixed current active icons for standard theme / window lookups
-                File(dir, "kitty-tune.png").writeBytes(scaled)
-                File(dir, "kittytune.png").writeBytes(scaled)
-                File(dir, "com-alananasss-kittytune-MainKt.png").writeBytes(scaled)
+                    // Un-suffixed current active icons for standard theme / window lookups
+                    File(dir, "kitty-tune.png").writeBytes(scaled)
+                    File(dir, "kittytune.png").writeBytes(scaled)
+                    File(dir, "com-alananasss-kittytune-MainKt.png").writeBytes(scaled)
+                }
+
+                // Standard XDG pixmaps fallback directory
+                val pixmapScaled = IconEncoders.scaled(img, 256).use { IconEncoders.png(it) }
+                File(pixmaps, "kitty-tune.png").writeBytes(pixmapScaled)
+                File(pixmaps, "kittytune.png").writeBytes(pixmapScaled)
+                File(pixmaps, "com-alananasss-kittytune-MainKt.png").writeBytes(pixmapScaled)
             }
-
-            // Standard XDG pixmaps fallback directory
-            val pixmapScaled = IconEncoders.png(IconEncoders.scaled(source, 256))
-            File(pixmaps, "kitty-tune.png").writeBytes(pixmapScaled)
-            File(pixmaps, "kittytune.png").writeBytes(pixmapScaled)
-            File(pixmaps, "com-alananasss-kittytune-MainKt.png").writeBytes(pixmapScaled)
 
             // User-level .desktop overrides pointing at the variant icon
             overrideDesktopFile(variantKey)
@@ -251,14 +251,13 @@ object AppIconInstaller {
     private fun applyWindows(variantKey: String) {
         try {
             val pngBytes = variantPng(variantKey) ?: return
-            val source = IconEncoders.decode(pngBytes) ?: return
+            val ico = IconEncoders.decodeSkia(pngBytes)?.use { IconEncoders.ico(it) } ?: return
 
             val iconDir = File(AppDirs.dataDir, "icons").apply { mkdirs() }
             // Variant-specific file name, for the same reason the Linux path uses a
             // variant-specific icon name: Explorer caches by path, and pointing a shortcut at
             // a path it has never seen is the one cache bust that always works.
             val icoFile = File(iconDir, "app_icon_$variantKey.ico")
-            val ico = IconEncoders.ico(source)
 
             val links = findWindowsShortcuts()
             // This runs at every launch. When the icon and every shortcut are already as they were left, there
@@ -386,11 +385,21 @@ object AppIconInstaller {
 
     private fun applyMacOs(variantKey: String) {
         val bundle = locateMacAppBundle() ?: return
-        val source = variantPng(variantKey)?.let(IconEncoders::decode) ?: return
+        val iconDir = File(AppDirs.dataDir, "icons")
+        val stampFile = File(iconDir, "mac_applied.txt")
+        val targetStamp = "$variantKey\n${bundle.canonicalPath}"
+        val previousStamp = runCatching { stampFile.readText() }.getOrNull()
+        // Default icon already ships in the .app bundle resources; skip spawning osascript on fresh launches.
+        if (previousStamp == targetStamp) return
+        if (previousStamp == null && variantKey == AppIconVariants.DEFAULT_KEY) {
+            runCatching { iconDir.mkdirs(); stampFile.writeText(targetStamp) }
+            return
+        }
+        val icnsBytes = variantPng(variantKey)?.let(IconEncoders::decodeSkia)?.use { IconEncoders.icns(it) } ?: return
         runCatching {
             val icon = Files.createTempFile("kittytune-icon-", ".icns")
             try {
-                Files.write(icon, IconEncoders.icns(source))
+                Files.write(icon, icnsBytes)
                 val process = ProcessBuilder(
                     "/usr/bin/osascript", "-l", "JavaScript", "-e", """
                         ObjC.import("AppKit");
@@ -404,6 +413,7 @@ object AppIconInstaller {
                 ).redirectErrorStream(true).start()
                 val output = process.inputStream.bufferedReader().use { it.readText() }
                 check(process.waitFor() == 0) { output.trim() }
+                runCatching { iconDir.mkdirs(); stampFile.writeText(targetStamp) }
             } finally {
                 Files.deleteIfExists(icon)
             }

@@ -1,8 +1,10 @@
 package com.alananasss.kittytune.core
 
 import androidx.compose.ui.graphics.toComposeImageBitmap
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
+import org.jetbrains.skia.ColorAlphaType
+import org.jetbrains.skia.ColorType
+import org.jetbrains.skia.Image
+import org.jetbrains.skia.ImageInfo
 import java.awt.image.BufferedImage
 import kotlin.math.roundToInt
 
@@ -20,28 +22,35 @@ object AppIconRuntime {
 
     fun applyMacDockIcon(variantKey: String) {
         if (!isMacOs) return
-        val source = load(variantKey) ?: return
+        val source = loadSkia(variantKey) ?: return
         runCatching {
-            val image = IconEncoders.macOsIcon(source, maxOf(source.width, source.height).coerceAtMost(512))
-            val png = java.io.ByteArrayOutputStream().also { javax.imageio.ImageIO.write(image, "png", it) }.toByteArray()
-            MacDockIcon.set(png)
+            source.use { img ->
+                IconEncoders.macOsIcon(img, maxOf(img.width, img.height).coerceAtMost(512)).use { rounded ->
+                    val png = IconEncoders.png(rounded)
+                    if (png.isNotEmpty()) MacDockIcon.set(png)
+                }
+            }
         }.onFailure { com.alananasss.kittytune.utils.Logger.w("AppIconRuntime", "Dock icon failed: $it") }
     }
 
     fun loadAppPainter(variantKey: String): androidx.compose.ui.graphics.painter.Painter? =
-        load(variantKey)?.let { source ->
-            val image = if (isMacOs) IconEncoders.macOsIcon(source, 256) else source
-            androidx.compose.ui.graphics.painter.BitmapPainter(image.toComposeImageBitmap())
-    }
+        loadSkia(variantKey)?.use { source ->
+            val bitmap = if (isMacOs) {
+                IconEncoders.macOsIcon(source, 256).use { it.toComposeImageBitmap() }
+            } else {
+                source.toComposeImageBitmap()
+            }
+            androidx.compose.ui.graphics.painter.BitmapPainter(bitmap)
+        }
 
-    private fun load(variantKey: String): BufferedImage? = runCatching {
+    private fun loadSkia(variantKey: String): Image? = runCatching {
         (Thread.currentThread().contextClassLoader ?: AppIconRuntime::class.java.classLoader)
             ?.getResourceAsStream(AppIconVariants.resourcePath(variantKey))
-            ?.use { IconEncoders.decode(it.readBytes()) }
+            ?.use { IconEncoders.decodeSkia(it.readBytes()) }
     }.getOrNull()
 
     fun loadPreviewPainter(variantKey: String): androidx.compose.ui.graphics.painter.Painter? =
-        load(variantKey)?.let { androidx.compose.ui.graphics.painter.BitmapPainter(it.toComposeImageBitmap()) }
+        loadSkia(variantKey)?.use { androidx.compose.ui.graphics.painter.BitmapPainter(it.toComposeImageBitmap()) }
 
     /**
      * Loads a variant icon specially prepared for the system tray (Linux/Windows/macOS).
@@ -58,14 +67,40 @@ object AppIconRuntime {
      *    bicubic downsampling (IconEncoders.scaled), preserving fine logo details.
      */
     fun loadTrayPainter(variantKey: String): androidx.compose.ui.graphics.painter.Painter? = runCatching {
-        val source = load(variantKey) ?: return@runCatching null
-        val os = System.getProperty("os.name").lowercase()
-        val filled = if (os.contains("linux") || os.contains("nix")) fillTransparentCorners(source) else source
-        val scaled = if (isMacOs) IconEncoders.macOsIcon(filled, 48) else IconEncoders.scaled(filled, 48)
-        androidx.compose.ui.graphics.painter.BitmapPainter(
-            scaled.toComposeImageBitmap()
-        )
+        val source = loadSkia(variantKey) ?: return@runCatching null
+        source.use { img ->
+            val os = System.getProperty("os.name").lowercase()
+            val filled = if (os.contains("linux") || os.contains("nix")) fillTransparentCornersSkia(img) else img
+            try {
+                val bitmap = if (isMacOs) {
+                    IconEncoders.macOsIcon(filled, 48).use { it.toComposeImageBitmap() }
+                } else {
+                    IconEncoders.scaled(filled, 48).use { it.toComposeImageBitmap() }
+                }
+                androidx.compose.ui.graphics.painter.BitmapPainter(bitmap)
+            } finally {
+                if (filled !== img) filled.close()
+            }
+        }
     }.getOrNull()
+
+    private fun fillTransparentCornersSkia(source: Image): Image {
+        val w = source.width
+        val h = source.height
+        val pixels = IconEncoders.readUnpremulArgb(source)
+        if (!fillTransparentCornerPixels(pixels, w, h)) return source
+        val info = ImageInfo(w, h, ColorType.BGRA_8888, ColorAlphaType.UNPREMUL)
+        val raw = ByteArray(w * h * 4)
+        for (i in pixels.indices) {
+            val argb = pixels[i]
+            val base = i * 4
+            raw[base] = (argb and 0xFF).toByte()
+            raw[base + 1] = ((argb ushr 8) and 0xFF).toByte()
+            raw[base + 2] = ((argb ushr 16) and 0xFF).toByte()
+            raw[base + 3] = ((argb ushr 24) and 0xFF).toByte()
+        }
+        return Image.makeRaster(info, raw, w * 4)
+    }
 
     /**
      * Fills any transparent pixels (e.g. rounded squircle corners from Android adaptive icons)
@@ -83,9 +118,22 @@ object AppIconRuntime {
             return source
         }
 
-        val result = BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB)
         val pixels = IntArray(w * h)
         source.getRGB(0, 0, w, h, pixels, 0, w)
+        if (!fillTransparentCornerPixels(pixels, w, h)) return source
+        val result = BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB)
+        result.setRGB(0, 0, w, h, pixels, 0, w)
+        return result
+    }
+
+    private fun fillTransparentCornerPixels(pixels: IntArray, w: Int, h: Int): Boolean {
+        if ((pixels[0] ushr 24) == 255 &&
+            (pixels[w - 1] ushr 24) == 255 &&
+            (pixels[(h - 1) * w] ushr 24) == 255 &&
+            (pixels[(h - 1) * w + (w - 1)] ushr 24) == 255
+        ) {
+            return false
+        }
 
         val cx = w / 2.0
         val cy = h / 2.0
@@ -123,15 +171,13 @@ object AppIconRuntime {
                 }
             }
         }
-
-        result.setRGB(0, 0, w, h, pixels, 0, w)
-        return result
+        return true
     }
 }
 
-/** `[NSApp setApplicationIconImage:]` through the Objective-C runtime. Call on the main thread. */
-private object MacDockIcon {
-    private interface ObjC : com.sun.jna.Library {
+/** Minimal Objective-C runtime bridge shared across macOS integration helpers. */
+internal object MacObjC {
+    interface ObjC : com.sun.jna.Library {
         fun objc_getClass(name: String): com.sun.jna.Pointer?
         fun sel_registerName(name: String): com.sun.jna.Pointer
         fun objc_msgSend(receiver: com.sun.jna.Pointer?, selector: com.sun.jna.Pointer): com.sun.jna.Pointer?
@@ -139,9 +185,19 @@ private object MacDockIcon {
         fun objc_msgSend(receiver: com.sun.jna.Pointer?, selector: com.sun.jna.Pointer, bytes: com.sun.jna.Pointer, length: Long): com.sun.jna.Pointer?
     }
 
-    private val objc: ObjC by lazy { com.sun.jna.Native.load("objc", ObjC::class.java) }
+    val api: ObjC by lazy { com.sun.jna.Native.load("objc", ObjC::class.java) }
 
+    fun nsStringUtf8(nsString: com.sun.jna.Pointer?): String? {
+        nsString ?: return null
+        val cStr = api.objc_msgSend(nsString, api.sel_registerName("UTF8String")) ?: return null
+        return cStr.getString(0, "UTF-8")?.takeIf { it.isNotBlank() }
+    }
+}
+
+/** `[NSApp setApplicationIconImage:]` through the Objective-C runtime. Call on the main thread. */
+private object MacDockIcon {
     fun set(png: ByteArray) {
+        val objc = MacObjC.api
         val bytes = com.sun.jna.Memory(png.size.toLong()).apply { write(0, png, 0, png.size) }
         val data = objc.objc_msgSend(objc.objc_getClass("NSData"), objc.sel_registerName("dataWithBytes:length:"), bytes, png.size.toLong())
             ?: return
