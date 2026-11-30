@@ -8,9 +8,9 @@ and packages the image. `./gradlew run` still starts a JVM: that is the developm
 
 | | Windows | Linux | macOS |
 |---|---|---|---|
-| Image builds | yes (local + CI) | yes (local; CI job written) | CI job written, not run yet |
-| App tested | yes | yes (CachyOS Wayland / Hyprland) | no |
-| Own tracing session | `config/trace-windows` | `config/trace-linux` | to record |
+| Image builds | yes (local + CI) | yes (local; CI job written) | yes (local + CI) |
+| App tested | yes | yes (CachyOS Wayland / Hyprland) | partial (x86_64 non-Metal runtime verified on VM; Metal UI pending physical Mac) |
+| Own tracing session | `config/trace-windows` | `config/trace-linux` | `config/trace-macos` |
 
 Windows, measured with `tools/windows/memrun.ps1` (guest profile, playing `rain.mp3`, Task Manager "Memory"):
 
@@ -41,6 +41,26 @@ Linux has no equivalent of Windows' `SetProcessWorkingSetSize(-1, -1, -1)` stand
 pages out of RAM without swap pressure (`WorkingSet.trimSoon` re-runs `NativeMemoryManager.trim()` 8 s after GC on
 Linux instead).
 
+macOS Intel (`x86_64`, macOS 15.8.3 VM without Metal GPU, `prepareMacExternalNatives` + `-Xmx384m`):
+
+| | Before (`46324402100` CI DMG) | After (local optimized build) |
+|---|---|---|
+| `KittyTune` Mach-O binary (`image heap` / `resources`) | `443.19 MB` (`265.81 MB` / `3 123`) | `373.05 MB` (`196.15 MB` / `2 477`) |
+| `.dmg` installer size | `172.92 MB` | `173.39 MB` |
+| Startup to `PlayerViewModel` (`startup.log`) | `3.19 s` cold / `0.60–0.84 s` warm | `0.34 s` cold / `0.19–0.20 s` warm |
+| Native bootstrap `phys_footprint` (`RSS`) | `71 MB` (`149.6 MB`) | `49 MB` (`120.3 MB`) |
+
+Externalizing FFmpeg, JavaCPP, TensorFlow Lite, ONNX Runtime (arm64, excluding `.dSYM` debug bundles), Skiko, Nucleus
+and JNA `.dylib`/`.jnilib` libraries alongside `KittyTune` inside `Contents/MacOS/` (plus placing `libsqlitejdbc.dylib`
+and `libjnidispatch.jnilib` there so `NativeRuntime` bypasses `$TMPDIR` unpacking) removes ~70 MB from the image heap on
+`x86_64` and cuts warm startup to `< 200 ms` up to `PlayerViewModel` (with Skia-based `AppIconRuntime`/`IconEncoders`
+also eliminating the ~70 duplicate Objective-C AWT class warnings at launch). Headless JVM audio/DSP profiling on CoreAudio
+(`BlackHole 2ch` virtual output) measured `0.0–0.1%` CPU (`100 MB` footprint) idle paused, `0.8–1.6%` CPU (`107 MB`)
+playing local MP3 + `LiveBeatTracker` + LUFS DSP, `2.5–4.8%` CPU (`107 MB`) with `TimeStretcher` + effects, and
+`0.6–1.2%` CPU (`122 MB`) streaming local HTTP HLS/AAC via FFmpeg. Note that interactive Metal window rendering, tray
+clicks, `NativeMenuBar`, and tray memory drop (`malloc_zone_pressure_relief`) require a physical Mac with Metal and
+could not be run on the no-GPU VM (`MTLCopyAllDevices count=0`).
+
 ## Building
 
 Requirements on every system:
@@ -70,6 +90,11 @@ Fast iteration: `-PgraalQuick=true` (`-Ob`). Reporting of every missing registra
   `javacpp/properties/linux-x86_64.properties`; `.so` libraries for FFmpeg/JavaCPP/ONNX/TFLite/JNA are kept external
   beside the binary via `prepareLinuxExternalNatives` rather than embedded as image resources), added to Linux builds
   alongside `config/trace-windows`.
+- `config/trace-macos`: tracing session recorded on macOS Intel with Liberica NIK 25 (reflection including JavaCPP
+  `chrono.*` and TensorFlow Lite, `NativeMetalBridge` / `NativeMenuBar`, `AppleProvider`, and
+  `javacpp/properties/macosx-{x86_64,arm64}.properties`; `.dylib`/`.jnilib` libraries for FFmpeg/JavaCPP/TFLite/ONNX/JNA
+  are externalized into `Contents/MacOS/` via `prepareMacExternalNatives` with `@loader_path` rpath + ad-hoc codesign),
+  added to macOS builds alongside `config/trace-windows`.
 - `config/static/*`: hand-written. `config-dbus` registers dbus-java for Linux (interfaces, signals, types, the bus
   proxies, the JNI of `UnixSystem` used by EXTERNAL authentication); `config-nucleus`, `config-gson`, `config-net`.
 - `generators/*` (run by the build): every app class for reflection, JNA proxies/structures across all jars, and
@@ -112,12 +137,25 @@ Tested on CachyOS (native Wayland / Hyprland) in both JVM (`./gradlew run`) and 
   - Linux installers (`.deb`, `.rpm`, `.pkg.tar.zst`, `.AppImage`) and CI workflows remain to be run on GitHub Actions.
 - Skiko is the same version as on the other systems (0.156.1); the old Linux pin (0.157, for AWT's GLX context) is gone.
 
-## macOS: what to check first
+## macOS: status and notes
 
-- Tao runs the AppKit main thread; the menu bar, About and Preferences go through Nucleus' NSMenu bridge.
-- Dock icon variants (`AppIconRuntime.MacDockIcon`, Objective-C runtime through JNA), the Now Playing helper in
-  `Contents/Helpers`, `sc://` / `kittytune://` through `onDeepLink`, notifications (need the bundle: test the DMG).
-- One DMG per architecture: an image runs on the architecture it was built on.
+- **Verified (`macOS 15.8.3`, `x86_64` VM without Metal GPU + BlackHole 2ch CoreAudio)**:
+  - Bundled structure: `Contents/MacOS/KittyTune` (`373.05 MB`), externalized FFmpeg/JavaCPP/TFLite/JNA/SQLite libraries in
+    `Contents/MacOS/` with `@loader_path` rpaths, `Contents/Helpers/KittyTune-NowPlaying-Helper.app` (`minos 12.0`),
+    `CFBundleURLTypes` (`sc`, `kittytune`), ad-hoc `codesign --verify --deep --strict` valid.
+  - Runtime non-Metal paths verified: JavaSound CoreAudio output (`BlackHole 2ch`), FFmpeg MP3 & HTTP HLS/AAC decoding,
+    `TimeStretcher`, `LiveBeatTracker`, `libkittytune_audio_dsp.dylib`, SQLite DB, `TFLite` 2.21.0 (`macosx-x86_64`),
+    graceful `OnnxHelper.isNativeRuntimeAvailable()` fallback to TFLite (since `onnxruntime` 1.31.1 omits `osx-x64`),
+    Skia icon loading/Dock/ICNS encoding without AWT initialization, `NativeMemoryManager.trim()` (`malloc_zone_pressure_relief`),
+    and `ScreenGeometry.pointerDp()` (`CGEventGetLocation`).
+  - `./gradlew headlessTest -PdesktopOnly=true` passes cleanly on macOS.
+- **Pending on a physical Metal Mac (`Intel` & `Apple Silicon`)**:
+  - Nucleus `TaoComposeSceneHost` renders exclusively via Metal (`CAMetalLayer`, no software fallback) and fails on a
+    headless/no-GPU VM (`MTLCopyAllDevices count=0`). Verify window open/resize/fullscreen (`Escape`), mini player,
+    `PetDesktopWindow`, `FloatingMenuWindow`, `NativeMenuBar` (`Cmd+,` / `Cmd+Q`), tray menu, `MacDockIcon` live
+    switching, `FileKit` dialogs, `CaptureGraphicsInUseEffect` (`TaoMetalRenderContext` GPU name), `arm64` build + ONNX
+    Runtime, and Metal tray memory drop (`WorkingSet.trimSoon`).
+  - One DMG per architecture: an image runs on the architecture it was built on.
 
 ## Tools
 
