@@ -12,7 +12,7 @@ import java.nio.ByteBuffer
  * and feeds it to [AiDetectionManager] for ArtifactNet AI music detection.
  *
  * Completely transparent — never modifies audio data.
- * Zero-allocation during playback via pre-allocated PCM buffer.
+ * The PCM collection buffer is allocated during preparation only when detection is wanted.
  * Configurable analysis window:
  * - 4 seconds (Accurate, Recommended): Full native 4.0s ArtifactNet segment without tiling
  * - 1 second (Ultra-fast): ~1.0s segment tiled with loop crossfading for immediate skips
@@ -37,7 +37,7 @@ class AiDetectionAudioProcessor(
         const val MAX_CHECKPOINTS = 6
     }
 
-    private val preallocatedBuffer = ByteArray(MAX_BUFFER_BYTES)
+    private var preallocatedBuffer = ByteArray(0)
     private var totalCollected = 0
     private var currentPositionSec = 0.0
     private var checkpointCount = 0
@@ -52,10 +52,12 @@ class AiDetectionAudioProcessor(
     /** Live prefs, so a window change in settings applies to the next track with no wiring. */
     private val defaultPrefs by lazy { PlayerPreferences() }
 
+    @Synchronized
     fun setPreferences(prefs: PlayerPreferences) {
         this.preferences = prefs
         this.cachedTargetSeconds = prefs.aiDetectionWindow.seconds
         this.detectionWanted = AiDetectionManager.isDetectionWanted(prefs)
+        prepareCollectionBuffer()
     }
 
     /** Called when a new track starts. */
@@ -70,7 +72,14 @@ class AiDetectionAudioProcessor(
             warmupTriggered = false
             cachedTargetSeconds = (preferences ?: defaultPrefs).aiDetectionWindow.seconds
             detectionWanted = AiDetectionManager.isDetectionWanted(preferences ?: defaultPrefs)
+            prepareCollectionBuffer()
         }
+    }
+
+    private fun prepareCollectionBuffer() {
+        val size = if (detectionWanted) MAX_BUFFER_BYTES else 0
+        if (preallocatedBuffer.size != size) preallocatedBuffer = ByteArray(size)
+        if (!detectionWanted) totalCollected = 0
     }
 
     /** Called on seek to adjust playback position and schedule an immediate sample at the new position. */
@@ -78,7 +87,7 @@ class AiDetectionAudioProcessor(
         synchronized(this) {
             totalCollected = 0
             currentPositionSec = seekMs.coerceAtLeast(0) / 1000.0
-            if (!isAiConfirmed && !AiDetectionManager.isAiConfirmed() && !AiDetectionManager.isVerdictFinal() && !AiDetectionManager.isAnalyzingUpfront()) {
+            if (detectionWanted && !isAiConfirmed && !AiDetectionManager.isAiConfirmed() && !AiDetectionManager.isVerdictFinal() && !AiDetectionManager.isAnalyzingUpfront()) {
                 allCheckpointsDone = false
                 checkpointCount = 0
                 nextCheckpointStartSec = currentPositionSec
@@ -116,7 +125,7 @@ class AiDetectionAudioProcessor(
 
         // Fast path: if all checkpoints completed or final verdict has been reached,
         // direct buffer transfer with zero heap allocation!
-        if (allCheckpointsDone || AiDetectionManager.isVerdictFinal() || isAiConfirmed || AiDetectionManager.isAiConfirmed() || AiDetectionManager.isAnalyzingUpfront()) {
+        if (!detectionWanted || allCheckpointsDone || AiDetectionManager.isVerdictFinal() || isAiConfirmed || AiDetectionManager.isAiConfirmed() || AiDetectionManager.isAnalyzingUpfront()) {
             output.put(inputBuffer)
             output.flip()
             return
@@ -130,7 +139,7 @@ class AiDetectionAudioProcessor(
             output.flip()
             return
         }
-        val targetBytes = (targetSeconds * bytesPerSec).coerceIn(176_400, preallocatedBuffer.size)
+        val targetBytes = (targetSeconds * bytesPerSec).coerceIn(176_400, MAX_BUFFER_BYTES)
         val chunkSec = remaining.toDouble() / bytesPerSec
 
         // Non-blocking engine warm-up: NEVER call synchronous init() on the audio thread!
@@ -152,7 +161,7 @@ class AiDetectionAudioProcessor(
         var snapshotToAnalyze: ByteArray? = null
 
         synchronized(this) {
-            if (allCheckpointsDone || AiDetectionManager.isVerdictFinal() || isAiConfirmed || AiDetectionManager.isAiConfirmed() || AiDetectionManager.isAnalyzingUpfront()) {
+            if (!detectionWanted || allCheckpointsDone || AiDetectionManager.isVerdictFinal() || isAiConfirmed || AiDetectionManager.isAiConfirmed() || AiDetectionManager.isAnalyzingUpfront()) {
                 allCheckpointsDone = true
                 output.put(inputBuffer)
                 output.flip()
