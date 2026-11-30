@@ -158,6 +158,8 @@ fun main(args: Array<String>) {
     // Before anything heavy loads: a second launch only has to wake the first one up.
     // Arguments are files the OS asked us to open ("Open with", a double-click on an associated file).
     if (!com.alananasss.kittytune.core.SingleInstance.acquire(args.toList())) return
+    com.alananasss.kittytune.core.StateTrace.installIfRequested()
+    com.alananasss.kittytune.core.NativeHeapTuning.narrowAfterStartup()
     com.alananasss.kittytune.core.PerformanceSettings.applyAtStartup()
     if (!trainStartupCache && System.getProperty("os.name").startsWith("Windows", ignoreCase = true)) {
         com.alananasss.kittytune.core.ProtocolHandlerInstaller.registerAsync()
@@ -521,12 +523,15 @@ fun main(args: Array<String>) {
             val currentDensity = LocalDensity.current
             val customDensity = currentDensity.withUiScale(uiScale)
 
-            val windowSeen = com.alananasss.kittytune.core.rememberWindowSeen(window, isWindowVisible)
+            val windowSeenFlow = com.alananasss.kittytune.core.rememberWindowSeenFlow(window, isWindowVisible)
+            val windowSeen by windowSeenFlow.collectAsState()
             com.alananasss.kittytune.core.TrimMemoryWhileHidden(window, isWindowVisible)
 
             CompositionLocalProvider(
                 LocalDensity provides customDensity,
                 com.alananasss.kittytune.core.LocalWindowSeen provides windowSeen,
+                com.alananasss.kittytune.core.LocalWindowSeenFlow provides windowSeenFlow,
+                com.alananasss.kittytune.core.LocalWindowFocused provides com.alananasss.kittytune.core.rememberWindowFocused(window),
             ) {
                 KittyTuneTheme {
                     if (showMacAbout) {

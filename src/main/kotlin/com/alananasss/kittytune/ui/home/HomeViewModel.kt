@@ -119,7 +119,6 @@ import com.alananasss.kittytune.utils.Logger
     
     class HomeViewModel(application: Application) : AndroidViewModel(application) {
         private val api = RetrofitClient.create()
-        private val prefs = com.alananasss.kittytune.core.NamedPrefs("home_cache")
         private val playerPrefs = PlayerPreferences()
         private val gson = Gson()
         private val tokenManager = TokenManager
@@ -1365,14 +1364,11 @@ import com.alananasss.kittytune.utils.Logger
             }
         }
     
-        private fun getHomeCacheKey(): String {
-            val langCode = com.alananasss.kittytune.core.Strings.resolvedLanguage
-            return "cached_home_data_$langCode"
-        }
+        private fun homeCacheLanguage(): String = com.alananasss.kittytune.core.Strings.resolvedLanguage
 
         private fun loadFromCache() {
             try {
-                val json = prefs.getString(getHomeCacheKey(), null)
+                val json = HomeCacheFiles.read(homeCacheLanguage())
                 if (json != null) {
                     val data: HomeCacheData = gson.fromJson(json, object : TypeToken<HomeCacheData>() {}.type)
                     userProfile = data.user
@@ -1402,7 +1398,7 @@ import com.alananasss.kittytune.utils.Logger
                 try {
                     val sectionsCache = homeSections.map { section -> HomeSectionCache(section.title, section.subtitle, section.type, section.content.filterIsInstance<Track>(), section.content.filterIsInstance<Playlist>(), section.content.filterIsInstance<User>()) }
                     val data = HomeCacheData(userProfile, sectionsCache)
-                    prefs.putString(getHomeCacheKey(), gson.toJson(data))
+                    HomeCacheFiles.write(homeCacheLanguage(), gson.toJson(data))
                 } catch (e: Exception) { e.printStackTrace() }
             }
         }

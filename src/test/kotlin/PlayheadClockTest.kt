@@ -73,7 +73,7 @@ class PlayheadClockTest {
         var displayed = 0L
         val scene = ImageComposeScene(width = 1, height = 1) {
             CompositionLocalProvider(LocalWindowSeen provides seen) {
-                val shown = rememberSmoothPlayhead(reported, true, false, "track", 0L)
+                val shown = rememberSmoothPlayhead({ reported }, true, false, "track", 0L)
                 SideEffect { displayed = shown }
             }
         }
@@ -103,7 +103,7 @@ class PlayheadClockTest {
         var displayed = 0L
         val scene = ImageComposeScene(width = 1, height = 1) {
             val shown = rememberSmoothPlayhead(
-                reportedMs = reported,
+                reportedMs = { reported },
                 isRunning = false,
                 followsInput = false,
                 trackKey = "track",
@@ -140,7 +140,7 @@ class PlayheadClockTest {
         var seeking by mutableStateOf(false)
         var displayed = 0L
         val scene = ImageComposeScene(width = 1, height = 1) {
-            val shown = rememberSmoothPlayhead(reported, true, seeking, "track", revision)
+            val shown = rememberSmoothPlayhead({ reported }, true, seeking, "track", revision)
             SideEffect { displayed = shown }
         }
         try {

@@ -16,7 +16,7 @@ plugins {
 }
 
 group = "com.alananasss"
-version = "1.8.0"
+version = "2.0.0-RC1"
 
 val desktopIsWindows = System.getProperty("os.name").startsWith("Windows", ignoreCase = true)
 val desktopIsLinux = System.getProperty("os.name").startsWith("Linux", ignoreCase = true)
@@ -54,6 +54,9 @@ dependencies {
     // Nucleus: native windows through Tao (no AWT window, native Wayland), tray without AWT.
     // 3.0 line: the AWT backend is gone, and it is the one built against Compose 1.13 (Nucleus reaches into
     // Compose internals, so its version has to match the Compose UI version exactly).
+    // GraalVM's public image API, only for RuntimeOptions (NativeHeapTuning): present in the executable, never
+    // called on the JVM, so it is not shipped as a dependency.
+    compileOnly("org.graalvm.sdk:nativeimage:25.0.1")
     val nucleusVersion = "3.0.0-dev-202611222143"
     implementation("dev.nucleusframework:nucleus.nucleus-application:$nucleusVersion")
     implementation("dev.nucleusframework:nucleus.decorated-window-tao:$nucleusVersion")

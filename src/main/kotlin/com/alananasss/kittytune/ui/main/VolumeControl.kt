@@ -304,7 +304,8 @@ private fun VolumeTrack(
     val isMuted = volume <= 0.001f
     val effectiveThumbColor = mutedThumbColor(isMuted, thumbColor, inactiveColor)
     // The wave moves while music plays and compresses to a flat line when pressed, in step with the seek bar.
-    val isMoving = LocalWaveMoving.current && com.alananasss.kittytune.core.LocalWindowSeen.current && spec.amplitude > 0.dp && !isMuted
+    val isMoving = LocalWaveMoving.current && com.alananasss.kittytune.core.LocalWindowSeen.current &&
+        com.alananasss.kittytune.core.LocalWindowFocused.current && spec.amplitude > 0.dp && !isMuted
     val animatedAmplitude by animateFloatAsState(
         targetValue = if (LocalWaveMoving.current && !isDragging && !isMuted) 1f else 0f,
         animationSpec = ProgressIndicatorDefaults.ProgressAnimationSpec,
@@ -319,7 +320,8 @@ private fun VolumeTrack(
     val ambientClock = com.alananasss.kittytune.ui.common.LocalAmbientClock.current
     androidx.compose.runtime.LaunchedEffect(isMoving, waveLengthPx, ambientClock) {
         while (isMoving) {
-            com.alananasss.kittytune.ui.common.withAmbientFrameNanos(ambientClock) {
+            // Half rate, on the seek bar's ticks; still while another app has the focus (see rememberSliderWavePhase).
+            com.alananasss.kittytune.ui.common.withSlowAmbientFrameNanos(ambientClock) {
                 phase.floatValue = com.alananasss.kittytune.ui.player.slider.wavePhasePx(waveSpeedPx, waveLengthPx)
             }
         }

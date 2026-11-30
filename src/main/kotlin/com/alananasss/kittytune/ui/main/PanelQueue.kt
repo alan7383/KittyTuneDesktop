@@ -231,7 +231,10 @@ private fun QueueToolbar(vm: PlayerViewModel, upNextCount: Int) {
     val queue = vm.queueState
     val current = vm.currentQueueIndex
     val clip = vm.clipWindow
-    val leftMs = remember(queue, current, vm.duration, vm.currentPosition / 10_000L, clip) {
+    // Read through derivedStateOf: the position changes four times a second, and reading it here directly recomposed
+    // the whole queue panel (one frame each) to show a total rounded to ten seconds.
+    val tenSeconds by remember { androidx.compose.runtime.derivedStateOf { vm.currentPosition / 10_000L } }
+    val leftMs = remember(queue, current, vm.duration, tenSeconds, clip) {
         val upcoming = queue.drop(current + 1).sumOf { vm.clipLengthOf(it) ?: it.durationMs ?: 0L }
         // In a trailer, what is left of the song is what is left of its window.
         val songEnd = clip?.endMs ?: vm.duration

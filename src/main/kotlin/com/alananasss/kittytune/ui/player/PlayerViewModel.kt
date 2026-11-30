@@ -1863,6 +1863,11 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         if (trimWatchJob != null) return
         trimWatchJob = viewModelScope.launch {
             while (isActive) {
+                // Parked until a trimmed track plays: polling at 50 Hz on the main thread for the whole life
+                // of the app woke the window's event loop fifty times a second, paused or not, trim or not.
+                if (!isPlaying || currentTrim.isEmpty) {
+                    androidx.compose.runtime.snapshotFlow { isPlaying && !currentTrim.isEmpty }.first { it }
+                }
                 delay(TRIM_TICK_MS)
                 if (!isPlaying || trimJumpInProgress || currentTrim.isEmpty) continue
                 applyTrimNow()

@@ -221,10 +221,13 @@ fun PetDesktopWindow(
 
         // Its own window, so its own "can anyone see this": a pet covered by the app (or minimised) should sit
         // still, not keep animating for a screen nobody is looking at (see LocalWindowSeen).
-        val windowSeen = com.alananasss.kittytune.core.rememberWindowSeen(window, !isAppFullScreen)
+        val windowSeenFlow = com.alananasss.kittytune.core.rememberWindowSeenFlow(window, !isAppFullScreen)
+        val windowSeen by windowSeenFlow.collectAsState()
         CompositionLocalProvider(
             LocalDensity provides customDensity,
             com.alananasss.kittytune.core.LocalWindowSeen provides windowSeen,
+            com.alananasss.kittytune.core.LocalWindowSeenFlow provides windowSeenFlow,
+            com.alananasss.kittytune.core.LocalWindowFocused provides com.alananasss.kittytune.core.rememberWindowFocused(window),
         ) {
             KittyTuneTheme {
                 var menuVisible by remember { mutableStateOf(false) }

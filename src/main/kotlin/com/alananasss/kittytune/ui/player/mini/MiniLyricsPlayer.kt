@@ -419,10 +419,14 @@ fun MiniLyricsPlayerWindow(
 
         // Its own window, so its own "can anyone see this": a mini player left behind a full-screen app, or
         // hidden while the full player shows, must not keep animating for nobody (see LocalWindowSeen).
-        val windowSeen = com.alananasss.kittytune.core.rememberWindowSeen(window, !isFullScreen)
+        val windowSeenFlow = com.alananasss.kittytune.core.rememberWindowSeenFlow(window, !isFullScreen)
+        val windowSeen by windowSeenFlow.collectAsState()
         CompositionLocalProvider(
             LocalDensity provides customDensity,
             com.alananasss.kittytune.core.LocalWindowSeen provides windowSeen,
+            com.alananasss.kittytune.core.LocalWindowSeenFlow provides windowSeenFlow,
+            // Always "focused": the mini player is watched from other apps, and its small window is cheap to redraw.
+            com.alananasss.kittytune.core.LocalWindowFocused provides true,
         ) {
             KittyTuneTheme {
                 val prefsSnapshot by Prefs.flow.collectAsState()
