@@ -8,7 +8,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.platform.Font
 import androidx.compose.ui.text.platform.SystemFont
 import com.alananasss.kittytune.core.AppDirs
-import java.awt.GraphicsEnvironment
 import java.io.File
 
 /**
@@ -52,8 +51,10 @@ object AppFonts {
     )
 
     fun availableSystemFonts(): List<String> {
+        // Skia's view of the system fonts: the ones the text is actually drawn with.
         val installed = runCatching {
-            GraphicsEnvironment.getLocalGraphicsEnvironment().availableFontFamilyNames.toSet()
+            val manager = org.jetbrains.skia.FontMgr.default
+            (0 until manager.familiesCount).mapTo(HashSet()) { manager.getFamilyName(it) }
         }.getOrDefault(emptySet())
         return CURATED.filter { it in installed }
     }
@@ -69,7 +70,7 @@ object AppFonts {
     /** Copies [source] into the fonts folder; returns its stored name, or null when it is not a usable font. */
     fun import(source: File): String? {
         if (source.extension.lowercase() !in setOf("ttf", "otf")) return null
-        val isFont = runCatching { java.awt.Font.createFont(java.awt.Font.TRUETYPE_FONT, source) }.isSuccess
+        val isFont = runCatching { org.jetbrains.skia.FontMgr.default.makeFromFile(source.absolutePath, 0) != null }.getOrDefault(false)
         if (!isFont) return null
         val target = File(userDir, source.name)
         source.copyTo(target, overwrite = true)

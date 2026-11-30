@@ -1,8 +1,8 @@
 package com.alananasss.kittytune.core
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -11,12 +11,6 @@ import androidx.compose.runtime.setValue
 import com.sun.jna.platform.win32.User32
 import com.sun.jna.platform.win32.WinDef
 import com.sun.jna.platform.win32.WinUser
-import java.awt.Frame
-import java.awt.Window
-import java.awt.event.ComponentAdapter
-import java.awt.event.ComponentEvent
-import java.awt.event.WindowAdapter
-import java.awt.event.WindowEvent
 import kotlinx.coroutines.delay
 
 /**
@@ -38,51 +32,25 @@ private const val RECHECK_INTERVAL_MS = 1_000L
  * foreground window sits above this one in z-order and covers it completely.
  */
 @Composable
-fun rememberWindowSeen(window: Window): Boolean {
-    var seen by remember(window) { mutableStateOf(true) }
-
-    DisposableEffect(window) {
-        fun recheck() {
-            seen = isSeen(window)
-        }
-        val windowListener = object : WindowAdapter() {
-            override fun windowIconified(e: WindowEvent) = recheck()
-            override fun windowDeiconified(e: WindowEvent) = recheck()
-            override fun windowActivated(e: WindowEvent) = recheck()
-            override fun windowDeactivated(e: WindowEvent) = recheck()
-            override fun windowStateChanged(e: WindowEvent) = recheck()
-        }
-        val componentListener = object : ComponentAdapter() {
-            override fun componentShown(e: ComponentEvent) = recheck()
-            override fun componentHidden(e: ComponentEvent) = recheck()
-        }
-        window.addWindowListener(windowListener)
-        window.addWindowStateListener(windowListener)
-        window.addComponentListener(componentListener)
-        onDispose {
-            window.removeWindowListener(windowListener)
-            window.removeWindowStateListener(windowListener)
-            window.removeComponentListener(componentListener)
-        }
-    }
+fun rememberWindowSeen(window: dev.nucleusframework.application.NucleusWindow, visible: Boolean = true): Boolean {
+    val shown by TrackWindowShown(window, visible)
+    val focused by window.focusFlow.collectAsState()
+    var notCovered by remember(window) { mutableStateOf(true) }
 
     // Another app being moved over us or maximised raises no event on our side, so while we are in the
     // background the answer is refreshed once a second. A handful of Win32 calls, nothing more.
-    LaunchedEffect(window) {
+    LaunchedEffect(window, shown, focused) {
+        if (!shown || focused) {
+            notCovered = true
+            return@LaunchedEffect
+        }
         while (true) {
+            notCovered = !isCoveredByForegroundWindow(window)
             delay(RECHECK_INTERVAL_MS)
-            seen = isSeen(window)
         }
     }
 
-    return seen
-}
-
-private fun isSeen(window: Window): Boolean {
-    if (!window.isShowing) return false
-    if (window is Frame && (window.extendedState and Frame.ICONIFIED) != 0) return false
-    if (window.isActive) return true
-    return !isCoveredByForegroundWindow(window)
+    return shown && (focused || notCovered)
 }
 
 private val isWindows = System.getProperty("os.name").lowercase().contains("win")
@@ -93,11 +61,11 @@ private val isWindows = System.getProperty("os.name").lowercase().contains("win"
  * only overlaps, leaves the player visible. The desktop is never "above": it sits at the bottom of
  * the z-order even while it has focus, which the walk below accounts for.
  */
-private fun isCoveredByForegroundWindow(window: Window): Boolean {
+private fun isCoveredByForegroundWindow(window: dev.nucleusframework.application.NucleusWindow): Boolean {
     if (!isWindows) return false
     return runCatching {
         val user32 = User32.INSTANCE
-        val ours = WinDef.HWND(com.sun.jna.Native.getWindowPointer(window))
+        val ours = window.hwnd() ?: return false
         val foreground = user32.GetForegroundWindow() ?: return false
         if (foreground == ours || !user32.IsWindowVisible(foreground)) return false
         if (!isAbove(foreground, ours)) return false

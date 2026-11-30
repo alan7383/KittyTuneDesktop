@@ -14,8 +14,8 @@ import com.alananasss.kittytune.ui.main.panelQueueItems
 import com.alananasss.kittytune.ui.player.AnchorCurrentQueueItem
 import com.alananasss.kittytune.ui.player.queuePastIndices
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
 import org.junit.Test
-import javax.swing.SwingUtilities
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -117,7 +117,7 @@ class QueuePlayedMarkingTest {
     }
 
     @Test
-    fun `expanding played rows leaves the viewport in place but changing track anchors it`() = SwingUtilities.invokeAndWait {
+    fun `expanding played rows leaves the viewport in place but changing track anchors it`() = runBlocking(Dispatchers.Main) {
         val tracks = (0L..35L).map(::track)
         val expanded = mutableStateOf(false)
         val playing = mutableStateOf(20)

@@ -1,5 +1,17 @@
 package com.alananasss.kittytune.core
 
+import org.jetbrains.skia.Bitmap
+import org.jetbrains.skia.BlendMode
+import org.jetbrains.skia.ColorAlphaType
+import org.jetbrains.skia.ColorType
+import org.jetbrains.skia.EncodedImageFormat
+import org.jetbrains.skia.Image
+import org.jetbrains.skia.ImageInfo
+import org.jetbrains.skia.Paint
+import org.jetbrains.skia.RRect
+import org.jetbrains.skia.Rect
+import org.jetbrains.skia.SamplingMode
+import org.jetbrains.skia.Surface
 import java.awt.AlphaComposite
 import java.awt.Color
 import java.awt.RenderingHints
@@ -44,11 +56,19 @@ object IconEncoders {
     fun decode(bytes: ByteArray): BufferedImage? =
         runCatching { ImageIO.read(ByteArrayInputStream(bytes)) }.getOrNull()
 
+    /** Decodes encoded image bytes via Skia without initializing AWT/ImageIO on macOS. */
+    fun decodeSkia(bytes: ByteArray): Image? =
+        runCatching { Image.makeFromEncoded(bytes) }.getOrNull()
+
     fun png(image: BufferedImage): ByteArray {
         val out = ByteArrayOutputStream()
         ImageIO.write(image, "png", out)
         return out.toByteArray()
     }
+
+    /** Encodes a Skia image to PNG bytes. */
+    fun png(image: Image): ByteArray =
+        image.encodeToData(EncodedImageFormat.PNG)?.use { it.bytes } ?: ByteArray(0)
 
     /** Renders the artwork on a transparent macOS icon canvas. */
     fun macOsIcon(source: BufferedImage, size: Int): BufferedImage {
@@ -72,6 +92,46 @@ object IconEncoders {
         return canvas
     }
 
+    /** Renders the artwork on a transparent macOS icon canvas via Skia. */
+    fun macOsIcon(source: Image, size: Int): Image {
+        val inset = (size * 0.1).roundToInt()
+        val artworkSize = size - 2 * inset
+        return scaled(source, artworkSize).use { artwork ->
+            Surface.makeRasterN32Premul(size, size).use { surface ->
+                val canvas = surface.canvas
+                canvas.clear(0)
+                val radius = (artworkSize * 0.22).toFloat()
+                Paint().use { maskPaint ->
+                    maskPaint.isAntiAlias = true
+                    maskPaint.color = 0xFFFFFFFF.toInt()
+                    canvas.drawRRect(
+                        RRect.makeLTRB(
+                            inset.toFloat(),
+                            inset.toFloat(),
+                            (inset + artworkSize).toFloat(),
+                            (inset + artworkSize).toFloat(),
+                            radius,
+                        ),
+                        maskPaint,
+                    )
+                }
+                Paint().use { srcInPaint ->
+                    srcInPaint.isAntiAlias = true
+                    srcInPaint.blendMode = BlendMode.SRC_IN
+                    canvas.drawImageRect(
+                        artwork,
+                        Rect.makeWH(artwork.width.toFloat(), artwork.height.toFloat()),
+                        Rect.makeXYWH(inset.toFloat(), inset.toFloat(), artworkSize.toFloat(), artworkSize.toFloat()),
+                        SamplingMode.MITCHELL,
+                        srcInPaint,
+                        false,
+                    )
+                }
+                surface.makeImageSnapshot()
+            }
+        }
+    }
+
     /**
      * Renders [source] into a square [size] canvas, preserving aspect and centring.
      *
@@ -84,6 +144,22 @@ object IconEncoders {
             current = render(current, current.width / 2, current.height / 2, current.width / 2)
         }
         return render(current, size, size, size)
+    }
+
+    /** Renders [source] into a square [size] canvas via Skia progressive halving. */
+    fun scaled(source: Image, size: Int): Image {
+        var current = source
+        try {
+            while (current.width / 2 >= size && current.height / 2 >= size) {
+                val half = current.width / 2
+                val next = renderSkia(current, half, half, half)
+                if (current !== source) current.close()
+                current = next
+            }
+            return renderSkia(current, size, size, size)
+        } finally {
+            if (current !== source) current.close()
+        }
     }
 
     private fun render(source: BufferedImage, boxW: Int, boxH: Int, canvasSize: Int): BufferedImage {
@@ -100,6 +176,28 @@ object IconEncoders {
         return canvas
     }
 
+    private fun renderSkia(source: Image, boxW: Int, boxH: Int, canvasSize: Int): Image {
+        val scale = minOf(boxW.toDouble() / source.width, boxH.toDouble() / source.height)
+        val w = max(1, (source.width * scale).roundToInt())
+        val h = max(1, (source.height * scale).roundToInt())
+        return Surface.makeRasterN32Premul(canvasSize, canvasSize).use { surface ->
+            val canvas = surface.canvas
+            canvas.clear(0)
+            Paint().use { paint ->
+                paint.isAntiAlias = true
+                canvas.drawImageRect(
+                    source,
+                    Rect.makeWH(source.width.toFloat(), source.height.toFloat()),
+                    Rect.makeXYWH(((canvasSize - w) / 2).toFloat(), ((canvasSize - h) / 2).toFloat(), w.toFloat(), h.toFloat()),
+                    SamplingMode.MITCHELL,
+                    paint,
+                    false,
+                )
+            }
+            surface.makeImageSnapshot()
+        }
+    }
+
     /**
      * Multi-resolution Windows ICO.
      *
@@ -107,12 +205,26 @@ object IconEncoders {
      * 256 px goes in as PNG, which Vista and later read and which keeps the file small.
      */
     fun ico(source: BufferedImage): ByteArray {
-        val sizes = entrySizes(ICO_SIZES.toList(), source)
+        val sizes = entrySizes(ICO_SIZES.toList(), longestSide(source))
         val payloads = sizes.map { size ->
             val image = scaled(source, size)
-            size to if (size >= 256) png(image) else dib(image)
+            size to if (size >= 256) png(image) else dib(image.width, image.height, image.getRGB(0, 0, image.width, image.height, null, 0, image.width))
         }
+        return packIco(payloads)
+    }
 
+    /** Multi-resolution Windows ICO encoded from a Skia image. */
+    fun ico(source: Image): ByteArray {
+        val sizes = entrySizes(ICO_SIZES.toList(), max(source.width, source.height))
+        val payloads = sizes.map { size ->
+            scaled(source, size).use { image ->
+                size to if (size >= 256) png(image) else dib(image.width, image.height, readUnpremulArgb(image))
+            }
+        }
+        return packIco(payloads)
+    }
+
+    private fun packIco(payloads: List<Pair<Int, ByteArray>>): ByteArray {
         val out = ByteArrayOutputStream()
         // ICONDIR: reserved, type 1 (icon), entry count
         le16(out, 0); le16(out, 1); le16(out, payloads.size)
@@ -139,11 +251,37 @@ object IconEncoders {
         val usable = ICNS_CHUNKS.filter { it.second <= longestSide(source) }
             .ifEmpty { listOf("ic04" to 16) }
 
-        val body = ByteArrayOutputStream()
         val rendered = HashMap<Int, BufferedImage>()
-        for ((type, size) in usable) {
+        return packIcns(usable) { type, size ->
             val image = rendered.getOrPut(size) { macOsIcon(source, size) }
-            val data = if (type == "ic04" || type == "ic05") icnsArgb(image) else png(image)
+            if (type == "ic04" || type == "ic05") {
+                icnsArgb(image.getRGB(0, 0, image.width, image.height, null, 0, image.width))
+            } else {
+                png(image)
+            }
+        }
+    }
+
+    /** Apple ICNS encoded from a Skia image without initializing AWT/ImageIO. */
+    fun icns(source: Image): ByteArray {
+        val usable = ICNS_CHUNKS.filter { it.second <= max(source.width, source.height) }
+            .ifEmpty { listOf("ic04" to 16) }
+
+        val rendered = HashMap<Int, Image>()
+        try {
+            return packIcns(usable) { type, size ->
+                val image = rendered.getOrPut(size) { macOsIcon(source, size) }
+                if (type == "ic04" || type == "ic05") icnsArgb(readUnpremulArgb(image)) else png(image)
+            }
+        } finally {
+            rendered.values.forEach { it.close() }
+        }
+    }
+
+    private inline fun packIcns(usable: List<Pair<String, Int>>, encodeChunk: (String, Int) -> ByteArray): ByteArray {
+        val body = ByteArrayOutputStream()
+        for ((type, size) in usable) {
+            val data = encodeChunk(type, size)
             body.write(type.toByteArray(Charsets.US_ASCII))
             be32(body, data.size + 8)   // chunk length counts its own 8-byte header
             body.write(data)
@@ -157,8 +295,7 @@ object IconEncoders {
     }
 
     /** Small ICNS entries store four planar channels. Literal runs carry up to 128 samples. */
-    private fun icnsArgb(image: BufferedImage): ByteArray {
-        val pixels = image.getRGB(0, 0, image.width, image.height, null, 0, image.width)
+    private fun icnsArgb(pixels: IntArray): ByteArray {
         val out = ByteArrayOutputStream()
         out.write("ARGB".toByteArray(Charsets.US_ASCII))
         for (shift in intArrayOf(24, 16, 8, 0)) {
@@ -171,11 +308,31 @@ object IconEncoders {
         return out.toByteArray()
     }
 
+    internal fun readUnpremulArgb(image: Image): IntArray {
+        val w = image.width
+        val h = image.height
+        val info = ImageInfo(w, h, ColorType.BGRA_8888, ColorAlphaType.UNPREMUL)
+        val raw = Bitmap().use { bmp ->
+            bmp.allocPixels(info)
+            image.readPixels(bmp)
+            bmp.readPixels(info, w * 4, 0, 0)
+        } ?: return IntArray(w * h)
+        val pixels = IntArray(w * h)
+        for (i in pixels.indices) {
+            val base = i * 4
+            val b = raw[base].toInt() and 0xFF
+            val g = raw[base + 1].toInt() and 0xFF
+            val r = raw[base + 2].toInt() and 0xFF
+            val a = raw[base + 3].toInt() and 0xFF
+            pixels[i] = (a shl 24) or (r shl 16) or (g shl 8) or b
+        }
+        return pixels
+    }
+
     private fun longestSide(image: BufferedImage) = max(image.width, image.height)
 
     /** Never upscales: only sizes the source can actually fill, plus its own size. */
-    private fun entrySizes(candidates: List<Int>, source: BufferedImage): List<Int> {
-        val srcMax = longestSide(source)
+    private fun entrySizes(candidates: List<Int>, srcMax: Int): List<Int> {
         val fits = candidates.filter { it <= srcMax }
         if (fits.isNotEmpty()) return fits
         return listOf(srcMax.coerceAtMost(candidates.max()))
@@ -187,9 +344,7 @@ object IconEncoders {
      * zeroed — but it has to be present, and biHeight has to be doubled to account for it,
      * or the entry is malformed.
      */
-    private fun dib(image: BufferedImage): ByteArray {
-        val w = image.width
-        val h = image.height
+    private fun dib(w: Int, h: Int, pixelsArgb: IntArray): ByteArray {
         val maskStride = ((w + 31) / 32) * 4
         val pixels = w * h * 4
         val out = ByteArrayOutputStream(40 + pixels + maskStride * h)
@@ -205,8 +360,9 @@ object IconEncoders {
         le32(out, 0); le32(out, 0)          // palette entries
 
         for (y in h - 1 downTo 0) {
+            val rowStart = y * w
             for (x in 0 until w) {
-                val argb = image.getRGB(x, y)
+                val argb = pixelsArgb[rowStart + x]
                 out.write(argb and 0xFF)             // blue
                 out.write((argb ushr 8) and 0xFF)    // green
                 out.write((argb ushr 16) and 0xFF)   // red

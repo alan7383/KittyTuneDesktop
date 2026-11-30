@@ -108,8 +108,6 @@ import com.alananasss.kittytune.data.stats.ReportTrack
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.awt.Desktop
-import java.awt.Toolkit
 import java.awt.datatransfer.DataFlavor
 import java.awt.datatransfer.Transferable
 import java.io.File
@@ -449,8 +447,8 @@ private suspend fun shareRecap(bitmap: ImageBitmap?, recap: ListeningRecap, capt
                 file.outputStream().use { out -> ImageIO.write(awt, "png", out) }
             }
             // Open in the default image viewer so the user can save or drag it anywhere.
-            if (Desktop.isDesktopSupported() && file.exists()) {
-                runCatching { Desktop.getDesktop().open(file) }
+            if (file.exists()) {
+                runCatching { com.alananasss.kittytune.core.DesktopShell.open(file.absolutePath) }
             }
             // And drop the path on the clipboard so a chat/mail paste just works.
             runCatching {
@@ -459,7 +457,7 @@ private suspend fun shareRecap(bitmap: ImageBitmap?, recap: ListeningRecap, capt
                     override fun isDataFlavorSupported(flavor: DataFlavor?) = flavor == DataFlavor.stringFlavor
                     override fun getTransferData(flavor: DataFlavor?): Any = "$caption\n${file.absolutePath}"
                 }
-                Toolkit.getDefaultToolkit().systemClipboard.setContents(transfer, null)
+                com.alananasss.kittytune.core.AppClipboard.set(transfer)
             }
         }
     }

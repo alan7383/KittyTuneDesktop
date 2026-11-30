@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
   pull_request:
     paths:
-      - native/args/native.args.template
+      - build.gradle.kts
       - native/tests/probe_native_locales.py
       - .github/workflows/native-locales.yml
 permissions:

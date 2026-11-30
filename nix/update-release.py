@@ -28,8 +28,8 @@ def update_package(content, release):
         raise ValueError(f"Refusing to downgrade Nix from {current_version[2]} to {version}")
 
     updated = replace_once(content, version_pattern, rf"\g<1>{version}\g<3>")
-    for arch in ("amd64", "arm64"):
-        name = f"kitty-tune_{version}_{arch}.deb"
+    for arch, pkg_arch in (("amd64", "x86_64"), ("arm64", "aarch64")):
+        name = f"kitty-tune-{version}-1-{pkg_arch}.pkg.tar.zst"
         assets = [asset for asset in release["assets"] if asset["name"] == name]
         if len(assets) != 1 or assets[0]["state"] != "uploaded":
             raise ValueError(f"Expected exactly one uploaded asset named {name}")

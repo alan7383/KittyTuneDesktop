@@ -821,10 +821,7 @@ private fun YandexTokenDialog(onDismiss: () -> Unit) {
                 Spacer(Modifier.height(8.dp))
                 TextButton(shapes = ButtonDefaults.shapes(),
                     onClick = {
-                        runCatching {
-                            java.awt.Desktop.getDesktop()
-                                .browse(java.net.URI(com.alananasss.kittytune.data.yandex.YandexMusicClient.TOKEN_HELP_URL))
-                        }
+                        com.alananasss.kittytune.core.openUrl(com.alananasss.kittytune.data.yandex.YandexMusicClient.TOKEN_HELP_URL)
                     }
                 ) { Text(str("pref_yandex_token_get")) }
 

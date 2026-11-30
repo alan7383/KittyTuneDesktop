@@ -922,8 +922,8 @@ fun UploadYamlDialog(
                 Spacer(Modifier.height(24.dp))
 
                 androidx.compose.material3.Button(
-                    onClick = {
-                        val file = com.alananasss.kittytune.core.NativeFileDialog.openFile(
+                    onClick = { com.alananasss.kittytune.core.NativeFileDialog.launch {
+                        val file = openFile(
                             str("btn_upload_yaml"),
                             com.alananasss.kittytune.core.NativeFileDialog.FileType("Lyrics", listOf(com.alananasss.kittytune.core.NativeFileDialog.ANY_FILE)),
                         )
@@ -931,7 +931,7 @@ fun UploadYamlDialog(
                             viewModel.loadCustomLyrics(file.readText())
                             onDismiss()
                         }
-                    },
+                    } },
                     shapes = androidx.compose.material3.ButtonDefaults.shapes(),
                     colors = androidx.compose.material3.ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.primaryContainer,

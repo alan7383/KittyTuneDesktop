@@ -97,6 +97,13 @@ class AiDetectionManagerTest {
         }
     }
 
+    private fun assumeOnnxRuntime() {
+        assumeTrue(
+            "ONNX Runtime native binary is not bundled for ${System.getProperty("os.name")} ${System.getProperty("os.arch")}",
+            OnnxHelper.isNativeRuntimeAvailable(),
+        )
+    }
+
     private fun fixture(name: String): File {
         val fixtureLocation = System.getenv("KITTYTUNE_AI_FIXTURES")
         assumeTrue("Set KITTYTUNE_AI_FIXTURES to the directory containing the real model and audio samples",
@@ -129,6 +136,7 @@ class AiDetectionManagerTest {
 
     @Test
     fun inferenceMatchesReference() {
+        assumeOnnxRuntime()
         AiDetectionManager.selectModel(AiModelType.ARTIFACTNET)
         AiDetectionManager.init()
         assertTrue("model should be loaded", AiDetectionManager.isModelLoaded())
@@ -153,6 +161,7 @@ class AiDetectionManagerTest {
 
     @Test
     fun testOnnxRuntimeEnvironment() {
+        assumeOnnxRuntime()
         val env = ai.onnxruntime.OrtEnvironment.getEnvironment()
         assertNotNull(env)
         val opts = ai.onnxruntime.OrtSession.SessionOptions()
@@ -167,6 +176,7 @@ class AiDetectionManagerTest {
 
     @Test
     fun testAiDetectionManagerInitWithOnnxModel() {
+        assumeOnnxRuntime()
         AiDetectionManager.init()
         assertTrue(AiDetectionManager.isModelLoaded())
         assertTrue(AiDetectionManager.activeAccelerationProvider.value.contains("CPU"))
@@ -174,6 +184,7 @@ class AiDetectionManagerTest {
 
     @Test
     fun testCompareTfliteAndOnnx() {
+        assumeOnnxRuntime()
         val tfliteFile = fixture(AiDetectionManager.ARTIFACTNET_TFLITE)
         val onnxFile = fixture(AiDetectionManager.ARTIFACTNET_ONNX)
         usingSampleModel = true
@@ -233,6 +244,7 @@ class AiDetectionManagerTest {
 
     @Test
     fun testModelSelectionAndState() {
+        assumeOnnxRuntime()
         AiDetectionManager.selectModel(AiModelType.ARTIFACTNET)
         assertEquals(AiModelType.ARTIFACTNET, AiDetectionManager.currentModel)
         assertTrue(AiDetectionManager.isModelReady(AiModelType.ARTIFACTNET))
@@ -271,6 +283,7 @@ class AiDetectionManagerTest {
 
     @Test
     fun testImportModelFile() {
+        assumeOnnxRuntime()
         AiDetectionManager.deleteModel()
         assertFalse("model starts uninstalled", AiDetectionManager.isModelReady())
         AiDetectionManager.importModelFile(AiModelType.ARTIFACTNET, testModelFile).getOrThrow()
@@ -280,6 +293,7 @@ class AiDetectionManagerTest {
 
     @Test
     fun testArtifactNetHardwareAccelerationReload() {
+        assumeOnnxRuntime()
         AiDetectionManager.selectModel(AiModelType.ARTIFACTNET)
         assertTrue(AiDetectionManager.isModelLoaded())
 
@@ -324,6 +338,7 @@ class AiDetectionManagerTest {
 
     @Test
     fun testSilenceAndPeakNormalization() {
+        assumeOnnxRuntime()
         AiDetectionManager.selectModel(AiModelType.ARTIFACTNET)
         assertTrue(AiDetectionManager.isModelLoaded())
 
@@ -464,6 +479,7 @@ class AiDetectionManagerTest {
 
     @Test
     fun testProgressiveSamplingInAudioProcessor() {
+        assumeOnnxRuntime()
         AiDetectionManager.selectModel(AiModelType.ARTIFACTNET)
         AiDetectionManager.resetResult()
 
@@ -509,6 +525,7 @@ class AiDetectionManagerTest {
 
     @Test
     fun testProcessorNotifySeekResetsAndSamplesAtSeek() {
+        assumeOnnxRuntime()
         AiDetectionManager.selectModel(AiModelType.ARTIFACTNET)
         AiDetectionManager.resetResult()
 
@@ -740,6 +757,7 @@ class AiDetectionManagerTest {
 
     @Test
     fun testSeekAfterAllCheckpointsCompletedReEnablesSampling() {
+        assumeOnnxRuntime()
         AiDetectionManager.selectModel(AiModelType.ARTIFACTNET)
         AiDetectionManager.resetResult()
 
@@ -789,6 +807,7 @@ class AiDetectionManagerTest {
 
     @Test
     fun testInitAsyncDoesNotBlock() {
+        assumeOnnxRuntime()
         AiDetectionManager.setCustomModelsDirForTesting(tempTestDir)
         assertFalse(AiDetectionManager.isModelLoaded())
         AiDetectionManager.initAsync()
@@ -805,6 +824,7 @@ class AiDetectionManagerTest {
 
     @Test
     fun testAudioProcessorNeverBlocksDuringInference() {
+        assumeOnnxRuntime()
         AiDetectionManager.selectModel(AiModelType.ARTIFACTNET)
         AiDetectionManager.init()
         assertTrue("Model must be loaded", AiDetectionManager.isModelLoaded())
@@ -837,6 +857,7 @@ class AiDetectionManagerTest {
 
     @Test
     fun testModelDownloadStates() {
+        assumeOnnxRuntime()
         AiDetectionManager.selectModel(AiModelType.ARTIFACTNET)
         assertEquals(AiModelType.ARTIFACTNET, AiDetectionManager.currentModel)
         assertTrue(AiDetectionManager.isModelReady(AiModelType.ARTIFACTNET))
@@ -874,6 +895,7 @@ class AiDetectionManagerTest {
 
     @Test
     fun testRecordCheckpointScoreNoFluctuationWhenVerdictIsFinal() {
+        assumeOnnxRuntime()
         AiDetectionManager.resetResult()
         assertFalse(AiDetectionManager.isVerdictFinal())
 

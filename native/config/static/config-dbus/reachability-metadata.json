@@ -1,0 +1,612 @@
+{
+ "reflection": [
+  {
+   "type": "org.freedesktop.dbus.ArrayFrob",
+   "allDeclaredMethods": true,
+   "allDeclaredConstructors": true,
+   "allDeclaredFields": true,
+   "allPublicMethods": true,
+   "allPublicConstructors": true
+  },
+  {
+   "type": "org.freedesktop.dbus.Container",
+   "allDeclaredMethods": true,
+   "allDeclaredConstructors": true,
+   "allDeclaredFields": true,
+   "allPublicMethods": true,
+   "allPublicConstructors": true
+  },
+  {
+   "type": "org.freedesktop.dbus.DBusAsyncReply",
+   "allDeclaredMethods": true,
+   "allDeclaredConstructors": true,
+   "allDeclaredFields": true,
+   "allPublicMethods": true,
+   "allPublicConstructors": true
+  },
+  {
+   "type": "org.freedesktop.dbus.DBusCallInfo",
+   "allDeclaredMethods": true,
+   "allDeclaredConstructors": true,
+   "allDeclaredFields": true,
+   "allPublicMethods": true,
+   "allPublicConstructors": true
+  },
+  {
+   "type": "org.freedesktop.dbus.DBusMap",
+   "allDeclaredMethods": true,
+   "allDeclaredConstructors": true,
+   "allDeclaredFields": true,
+   "allPublicMethods": true,
+   "allPublicConstructors": true
+  },
+  {
+   "type": "org.freedesktop.dbus.DBusMap$Entry",
+   "allDeclaredMethods": true,
+   "allDeclaredConstructors": true,
+   "allDeclaredFields": true,
+   "allPublicMethods": true,
+   "allPublicConstructors": true
+  },
+  {
+   "type": "org.freedesktop.dbus.DBusMatchRule",
+   "allDeclaredMethods": true,
+   "allDeclaredConstructors": true,
+   "allDeclaredFields": true,
+   "allPublicMethods": true,
+   "allPublicConstructors": true
+  },
+  {
+   "type": "org.freedesktop.dbus.DBusPath",
+   "allDeclaredMethods": true,
+   "allDeclaredConstructors": true,
+   "allDeclaredFields": true,
+   "allPublicMethods": true,
+   "allPublicConstructors": true
+  },
+  {
+   "type": "org.freedesktop.dbus.FileDescriptor",
+   "allDeclaredMethods": true,
+   "allDeclaredConstructors": true,
+   "allDeclaredFields": true,
+   "allPublicMethods": true,
+   "allPublicConstructors": true
+  },
+  {
+   "type": "org.freedesktop.dbus.Marshalling",
+   "allDeclaredMethods": true,
+   "allDeclaredConstructors": true,
+   "allDeclaredFields": true,
+   "allPublicMethods": true,
+   "allPublicConstructors": true
+  },
+  {
+   "type": "org.freedesktop.dbus.MethodTuple",
+   "allDeclaredMethods": true,
+   "allDeclaredConstructors": true,
+   "allDeclaredFields": true,
+   "allPublicMethods": true,
+   "allPublicConstructors": true
+  },
+  {
+   "type": "org.freedesktop.dbus.ObjectPath",
+   "allDeclaredMethods": true,
+   "allDeclaredConstructors": true,
+   "allDeclaredFields": true,
+   "allPublicMethods": true,
+   "allPublicConstructors": true
+  },
+  {
+   "type": "org.freedesktop.dbus.RemoteInvocationHandler",
+   "allDeclaredMethods": true,
+   "allDeclaredConstructors": true,
+   "allDeclaredFields": true,
+   "allPublicMethods": true,
+   "allPublicConstructors": true
+  },
+  {
+   "type": "org.freedesktop.dbus.RemoteObject",
+   "allDeclaredMethods": true,
+   "allDeclaredConstructors": true,
+   "allDeclaredFields": true,
+   "allPublicMethods": true,
+   "allPublicConstructors": true
+  },
+  {
+   "type": "org.freedesktop.dbus.StrongReference",
+   "allDeclaredMethods": true,
+   "allDeclaredConstructors": true,
+   "allDeclaredFields": true,
+   "allPublicMethods": true,
+   "allPublicConstructors": true
+  },
+  {
+   "type": "org.freedesktop.dbus.Struct",
+   "allDeclaredMethods": true,
+   "allDeclaredConstructors": true,
+   "allDeclaredFields": true,
+   "allPublicMethods": true,
+   "allPublicConstructors": true
+  },
+  {
+   "type": "org.freedesktop.dbus.StructHelper",
+   "allDeclaredMethods": true,
+   "allDeclaredConstructors": true,
+   "allDeclaredFields": true,
+   "allPublicMethods": true,
+   "allPublicConstructors": true
+  },
+  {
+   "type": "org.freedesktop.dbus.Tuple",
+   "allDeclaredMethods": true,
+   "allDeclaredConstructors": true,
+   "allDeclaredFields": true,
+   "allPublicMethods": true,
+   "allPublicConstructors": true
+  },
+  {
+   "type": "org.freedesktop.dbus.TypeRef",
+   "allDeclaredMethods": true,
+   "allDeclaredConstructors": true,
+   "allDeclaredFields": true,
+   "allPublicMethods": true,
+   "allPublicConstructors": true
+  },
+  {
+   "type": "org.freedesktop.dbus.interfaces.CallbackHandler",
+   "allDeclaredMethods": true,
+   "allDeclaredConstructors": true,
+   "allDeclaredFields": true,
+   "allPublicMethods": true,
+   "allPublicConstructors": true
+  },
+  {
+   "type": "org.freedesktop.dbus.interfaces.DBus",
+   "allDeclaredMethods": true,
+   "allDeclaredConstructors": true,
+   "allDeclaredFields": true,
+   "allPublicMethods": true,
+   "allPublicConstructors": true
+  },
+  {
+   "type": "org.freedesktop.dbus.interfaces.DBus$NameAcquired",
+   "allDeclaredMethods": true,
+   "allDeclaredConstructors": true,
+   "allDeclaredFields": true,
+   "allPublicMethods": true,
+   "allPublicConstructors": true
+  },
+  {
+   "type": "org.freedesktop.dbus.interfaces.DBus$NameLost",
+   "allDeclaredMethods": true,
+   "allDeclaredConstructors": true,
+   "allDeclaredFields": true,
+   "allPublicMethods": true,
+   "allPublicConstructors": true
+  },
+  {
+   "type": "org.freedesktop.dbus.interfaces.DBus$NameOwnerChanged",
+   "allDeclaredMethods": true,
+   "allDeclaredConstructors": true,
+   "allDeclaredFields": true,
+   "allPublicMethods": true,
+   "allPublicConstructors": true
+  },
+  {
+   "type": "org.freedesktop.dbus.interfaces.DBusInterface",
+   "allDeclaredMethods": true,
+   "allDeclaredConstructors": true,
+   "allDeclaredFields": true,
+   "allPublicMethods": true,
+   "allPublicConstructors": true
+  },
+  {
+   "type": "org.freedesktop.dbus.interfaces.DBusSerializable",
+   "allDeclaredMethods": true,
+   "allDeclaredConstructors": true,
+   "allDeclaredFields": true,
+   "allPublicMethods": true,
+   "allPublicConstructors": true
+  },
+  {
+   "type": "org.freedesktop.dbus.interfaces.DBusSigHandler",
+   "allDeclaredMethods": true,
+   "allDeclaredConstructors": true,
+   "allDeclaredFields": true,
+   "allPublicMethods": true,
+   "allPublicConstructors": true
+  },
+  {
+   "type": "org.freedesktop.dbus.interfaces.Error",
+   "allDeclaredMethods": true,
+   "allDeclaredConstructors": true,
+   "allDeclaredFields": true,
+   "allPublicMethods": true,
+   "allPublicConstructors": true
+  },
+  {
+   "type": "org.freedesktop.dbus.interfaces.FatalException",
+   "allDeclaredMethods": true,
+   "allDeclaredConstructors": true,
+   "allDeclaredFields": true,
+   "allPublicMethods": true,
+   "allPublicConstructors": true
+  },
+  {
+   "type": "org.freedesktop.dbus.interfaces.Features",
+   "allDeclaredMethods": true,
+   "allDeclaredConstructors": true,
+   "allDeclaredFields": true,
+   "allPublicMethods": true,
+   "allPublicConstructors": true
+  },
+  {
+   "type": "org.freedesktop.dbus.interfaces.Introspectable",
+   "allDeclaredMethods": true,
+   "allDeclaredConstructors": true,
+   "allDeclaredFields": true,
+   "allPublicMethods": true,
+   "allPublicConstructors": true
+  },
+  {
+   "type": "org.freedesktop.dbus.interfaces.Monitoring",
+   "allDeclaredMethods": true,
+   "allDeclaredConstructors": true,
+   "allDeclaredFields": true,
+   "allPublicMethods": true,
+   "allPublicConstructors": true
+  },
+  {
+   "type": "org.freedesktop.dbus.interfaces.NonFatalException",
+   "allDeclaredMethods": true,
+   "allDeclaredConstructors": true,
+   "allDeclaredFields": true,
+   "allPublicMethods": true,
+   "allPublicConstructors": true
+  },
+  {
+   "type": "org.freedesktop.dbus.interfaces.ObjectManager",
+   "allDeclaredMethods": true,
+   "allDeclaredConstructors": true,
+   "allDeclaredFields": true,
+   "allPublicMethods": true,
+   "allPublicConstructors": true
+  },
+  {
+   "type": "org.freedesktop.dbus.interfaces.ObjectManager$InterfacesAdded",
+   "allDeclaredMethods": true,
+   "allDeclaredConstructors": true,
+   "allDeclaredFields": true,
+   "allPublicMethods": true,
+   "allPublicConstructors": true
+  },
+  {
+   "type": "org.freedesktop.dbus.interfaces.ObjectManager$InterfacesRemoved",
+   "allDeclaredMethods": true,
+   "allDeclaredConstructors": true,
+   "allDeclaredFields": true,
+   "allPublicMethods": true,
+   "allPublicConstructors": true
+  },
+  {
+   "type": "org.freedesktop.dbus.interfaces.Peer",
+   "allDeclaredMethods": true,
+   "allDeclaredConstructors": true,
+   "allDeclaredFields": true,
+   "allPublicMethods": true,
+   "allPublicConstructors": true
+  },
+  {
+   "type": "org.freedesktop.dbus.interfaces.Properties",
+   "allDeclaredMethods": true,
+   "allDeclaredConstructors": true,
+   "allDeclaredFields": true,
+   "allPublicMethods": true,
+   "allPublicConstructors": true
+  },
+  {
+   "type": "org.freedesktop.dbus.interfaces.Properties$PropertiesChanged",
+   "allDeclaredMethods": true,
+   "allDeclaredConstructors": true,
+   "allDeclaredFields": true,
+   "allPublicMethods": true,
+   "allPublicConstructors": true
+  },
+  {
+   "type": "org.freedesktop.dbus.messages.DBusSignal",
+   "allDeclaredMethods": true,
+   "allDeclaredConstructors": true,
+   "allDeclaredFields": true,
+   "allPublicMethods": true,
+   "allPublicConstructors": true
+  },
+  {
+   "type": "org.freedesktop.dbus.messages.DBusSignal$CachedConstructor",
+   "allDeclaredMethods": true,
+   "allDeclaredConstructors": true,
+   "allDeclaredFields": true,
+   "allPublicMethods": true,
+   "allPublicConstructors": true
+  },
+  {
+   "type": "org.freedesktop.dbus.messages.EmptyCollectionHelper",
+   "allDeclaredMethods": true,
+   "allDeclaredConstructors": true,
+   "allDeclaredFields": true,
+   "allPublicMethods": true,
+   "allPublicConstructors": true
+  },
+  {
+   "type": "org.freedesktop.dbus.messages.EmptyCollectionHelper$ECollectionSubType",
+   "allDeclaredMethods": true,
+   "allDeclaredConstructors": true,
+   "allDeclaredFields": true,
+   "allPublicMethods": true,
+   "allPublicConstructors": true
+  },
+  {
+   "type": "org.freedesktop.dbus.messages.Error",
+   "allDeclaredMethods": true,
+   "allDeclaredConstructors": true,
+   "allDeclaredFields": true,
+   "allPublicMethods": true,
+   "allPublicConstructors": true
+  },
+  {
+   "type": "org.freedesktop.dbus.messages.ExportedObject",
+   "allDeclaredMethods": true,
+   "allDeclaredConstructors": true,
+   "allDeclaredFields": true,
+   "allPublicMethods": true,
+   "allPublicConstructors": true
+  },
+  {
+   "type": "org.freedesktop.dbus.messages.Message",
+   "allDeclaredMethods": true,
+   "allDeclaredConstructors": true,
+   "allDeclaredFields": true,
+   "allPublicMethods": true,
+   "allPublicConstructors": true
+  },
+  {
+   "type": "org.freedesktop.dbus.messages.Message$ConstructorArgType",
+   "allDeclaredMethods": true,
+   "allDeclaredConstructors": true,
+   "allDeclaredFields": true,
+   "allPublicMethods": true,
+   "allPublicConstructors": true
+  },
+  {
+   "type": "org.freedesktop.dbus.messages.Message$ExtractMethod",
+   "allDeclaredMethods": true,
+   "allDeclaredConstructors": true,
+   "allDeclaredFields": true,
+   "allPublicMethods": true,
+   "allPublicConstructors": true
+  },
+  {
+   "type": "org.freedesktop.dbus.messages.Message$ExtractOptions",
+   "allDeclaredMethods": true,
+   "allDeclaredConstructors": true,
+   "allDeclaredFields": true,
+   "allPublicMethods": true,
+   "allPublicConstructors": true
+  },
+  {
+   "type": "org.freedesktop.dbus.messages.MessageFactory",
+   "allDeclaredMethods": true,
+   "allDeclaredConstructors": true,
+   "allDeclaredFields": true,
+   "allPublicMethods": true,
+   "allPublicConstructors": true
+  },
+  {
+   "type": "org.freedesktop.dbus.messages.MethodBase",
+   "allDeclaredMethods": true,
+   "allDeclaredConstructors": true,
+   "allDeclaredFields": true,
+   "allPublicMethods": true,
+   "allPublicConstructors": true
+  },
+  {
+   "type": "org.freedesktop.dbus.messages.MethodCall",
+   "allDeclaredMethods": true,
+   "allDeclaredConstructors": true,
+   "allDeclaredFields": true,
+   "allPublicMethods": true,
+   "allPublicConstructors": true
+  },
+  {
+   "type": "org.freedesktop.dbus.messages.MethodReturn",
+   "allDeclaredMethods": true,
+   "allDeclaredConstructors": true,
+   "allDeclaredFields": true,
+   "allPublicMethods": true,
+   "allPublicConstructors": true
+  },
+  {
+   "type": "org.freedesktop.dbus.messages.ObjectTree",
+   "allDeclaredMethods": true,
+   "allDeclaredConstructors": true,
+   "allDeclaredFields": true,
+   "allPublicMethods": true,
+   "allPublicConstructors": true
+  },
+  {
+   "type": "org.freedesktop.dbus.messages.ObjectTree$TreeNode",
+   "allDeclaredMethods": true,
+   "allDeclaredConstructors": true,
+   "allDeclaredFields": true,
+   "allPublicMethods": true,
+   "allPublicConstructors": true
+  },
+  {
+   "type": "org.freedesktop.dbus.spi.transport.ITransportProvider",
+   "allDeclaredMethods": true,
+   "allDeclaredConstructors": true,
+   "allDeclaredFields": true,
+   "allPublicMethods": true,
+   "allPublicConstructors": true
+  },
+  {
+   "type": "org.freedesktop.dbus.transport.jre.NativeTransportProvider",
+   "allDeclaredMethods": true,
+   "allDeclaredConstructors": true,
+   "allDeclaredFields": true,
+   "allPublicMethods": true,
+   "allPublicConstructors": true
+  },
+  {
+   "type": "org.freedesktop.dbus.transport.jre.NativeUnixSocketHelper",
+   "allDeclaredMethods": true,
+   "allDeclaredConstructors": true,
+   "allDeclaredFields": true,
+   "allPublicMethods": true,
+   "allPublicConstructors": true
+  },
+  {
+   "type": "org.freedesktop.dbus.transport.jre.NativeUnixSocketTransport",
+   "allDeclaredMethods": true,
+   "allDeclaredConstructors": true,
+   "allDeclaredFields": true,
+   "allPublicMethods": true,
+   "allPublicConstructors": true
+  },
+  {
+   "type": "org.freedesktop.dbus.transport.jre.UnixBusAddress",
+   "allDeclaredMethods": true,
+   "allDeclaredConstructors": true,
+   "allDeclaredFields": true,
+   "allPublicMethods": true,
+   "allPublicConstructors": true
+  },
+  {
+   "type": "org.freedesktop.dbus.types.DBusListType",
+   "allDeclaredMethods": true,
+   "allDeclaredConstructors": true,
+   "allDeclaredFields": true,
+   "allPublicMethods": true,
+   "allPublicConstructors": true
+  },
+  {
+   "type": "org.freedesktop.dbus.types.DBusMapType",
+   "allDeclaredMethods": true,
+   "allDeclaredConstructors": true,
+   "allDeclaredFields": true,
+   "allPublicMethods": true,
+   "allPublicConstructors": true
+  },
+  {
+   "type": "org.freedesktop.dbus.types.DBusStructType",
+   "allDeclaredMethods": true,
+   "allDeclaredConstructors": true,
+   "allDeclaredFields": true,
+   "allPublicMethods": true,
+   "allPublicConstructors": true
+  },
+  {
+   "type": "org.freedesktop.dbus.types.UInt16",
+   "allDeclaredMethods": true,
+   "allDeclaredConstructors": true,
+   "allDeclaredFields": true,
+   "allPublicMethods": true,
+   "allPublicConstructors": true
+  },
+  {
+   "type": "org.freedesktop.dbus.types.UInt32",
+   "allDeclaredMethods": true,
+   "allDeclaredConstructors": true,
+   "allDeclaredFields": true,
+   "allPublicMethods": true,
+   "allPublicConstructors": true
+  },
+  {
+   "type": "org.freedesktop.dbus.types.UInt64",
+   "allDeclaredMethods": true,
+   "allDeclaredConstructors": true,
+   "allDeclaredFields": true,
+   "allPublicMethods": true,
+   "allPublicConstructors": true
+  },
+  {
+   "type": "org.freedesktop.dbus.types.Variant",
+   "allDeclaredMethods": true,
+   "allDeclaredConstructors": true,
+   "allDeclaredFields": true,
+   "allPublicMethods": true,
+   "allPublicConstructors": true
+  },
+  {
+   "type": "org.freedesktop.dbus.types.VariantBuilder",
+   "allDeclaredMethods": true,
+   "allDeclaredConstructors": true,
+   "allDeclaredFields": true,
+   "allPublicMethods": true,
+   "allPublicConstructors": true
+  },
+  {
+   "type": "com.alananasss.kittytune.data.MprisService$MprisRootInterface",
+   "allDeclaredMethods": true,
+   "allDeclaredConstructors": true,
+   "allDeclaredFields": true,
+   "allPublicMethods": true,
+   "allPublicConstructors": true
+  },
+  {
+   "type": "com.alananasss.kittytune.data.MprisService$MprisPlayerInterface",
+   "allDeclaredMethods": true,
+   "allDeclaredConstructors": true,
+   "allDeclaredFields": true,
+   "allPublicMethods": true,
+   "allPublicConstructors": true
+  },
+  {
+   "type": "com.alananasss.kittytune.data.MprisService$MprisPlayerInterface$Seeked",
+   "allDeclaredMethods": true,
+   "allDeclaredConstructors": true,
+   "allDeclaredFields": true,
+   "allPublicMethods": true,
+   "allPublicConstructors": true
+  },
+  {
+   "type": {
+    "proxy": [
+     "org.freedesktop.dbus.interfaces.DBus"
+    ]
+   }
+  },
+  {
+   "type": {
+    "proxy": [
+     "org.freedesktop.dbus.interfaces.Properties"
+    ]
+   }
+  },
+  {
+   "type": {
+    "proxy": [
+     "org.freedesktop.dbus.interfaces.Introspectable"
+    ]
+   }
+  },
+  {
+   "type": {
+    "proxy": [
+     "org.freedesktop.dbus.interfaces.Peer"
+    ]
+   }
+  }
+ ],
+ "jni": [
+  {
+   "type": "com.sun.security.auth.module.UnixSystem",
+   "allDeclaredFields": true,
+   "allDeclaredMethods": true
+  }
+ ],
+ "resources": [
+  {
+   "glob": "META-INF/services/org.freedesktop.dbus.spi.transport.ITransportProvider"
+  }
+ ]
+}

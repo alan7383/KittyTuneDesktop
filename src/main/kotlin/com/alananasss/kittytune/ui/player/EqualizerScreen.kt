@@ -392,9 +392,10 @@ private fun AutoEqBody(
     val focusManager = LocalFocusManager.current
     val errorMessage = str("equalizer_auto_error")
 
-    val openFilePicker: () -> Unit = {
+    val importTitle = str("equalizer_auto_import")
+    val openFilePicker: () -> Unit = { scope.launch {
         val file = NativeFileDialog.openFile(
-            title = str("equalizer_auto_import"),
+            title = importTitle,
             type = NativeFileDialog.FileType("GraphicEQ / Text", listOf("txt"))
         )
         if (file != null && file.exists()) {
@@ -414,7 +415,7 @@ private fun AutoEqBody(
                 }
             }
         }
-    }
+    } }
 
     LaunchedEffect(headphones?.key) {
         val device = headphones ?: return@LaunchedEffect

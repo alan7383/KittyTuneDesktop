@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Verify bytes extracted from the final package, including its embedded JRE.
+# Verify bytes extracted from the final package: the native executable and its libraries.
 set -euo pipefail
 script_dir=$(cd -- "$(dirname -- "$0")" && pwd)
 package=$(realpath -- "${1:?Usage: check-linux-package.sh package.deb|package.pkg.tar.zst}")

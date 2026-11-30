@@ -23,18 +23,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.ui.window.Window
-import androidx.compose.ui.window.application
-import androidx.compose.ui.window.rememberWindowState
-import androidx.compose.ui.window.MenuBar
-import androidx.compose.ui.window.Tray
 import coil3.compose.setSingletonImageLoaderFactory
 import com.alananasss.kittytune.core.DesktopBackDispatcher
-import com.alananasss.kittytune.core.MAC_STATUS_MENU_ANCHOR
-import com.alananasss.kittytune.core.MacStatusMenu
-import com.alananasss.kittytune.core.MacStatusMenuItem
 import com.alananasss.kittytune.core.TogetherJoinNotification
 import com.alananasss.kittytune.core.str
+import com.alananasss.kittytune.core.raise
+import com.alananasss.kittytune.core.isShowingOnScreen
+import com.alananasss.kittytune.core.tao
 import com.alananasss.kittytune.data.TokenManager
 import com.alananasss.kittytune.data.together.Together
 import com.alananasss.kittytune.ui.ImageLoaderFactory
@@ -128,10 +123,35 @@ fun AppRouter(playerViewModel: PlayerViewModel? = null) {
 /** How long the main window stays built after being closed to the tray, so a quick reopen is instant. */
 private const val DROP_HIDDEN_WINDOW_AFTER_MS = 20_000L
 
-@OptIn(androidx.compose.ui.InternalComposeUiApi::class)
+/** The main window while it exists, for what lives outside its composition (raising it, dialog owners). */
+internal object MainWindowHandle {
+    @Volatile
+    var window: dev.nucleusframework.application.NucleusWindow? = null
+}
+
+/**
+ * Who the app is, for Nucleus: the Windows AppUserModelID (taskbar grouping, toasts), the Linux desktop entry
+ * (Wayland app_id / X11 WM_CLASS, so docks show our icon) and the name the platform shows. The Nucleus Gradle
+ * plugin bakes these into packages it builds; the jpackage build passes them here, before anything reads them.
+ */
+private fun declareAppIdentity() {
+    fun default(key: String, value: String) {
+        if (System.getProperty(key) == null) System.setProperty(key, value)
+    }
+    default("nucleus.app.id", "KittyTune")
+    default("nucleus.app.name", "KittyTune")
+    default("nucleus.app.vendor", "KittyTune")
+    default("nucleus.app.version", BuildConfig.VERSION_NAME)
+    default("nucleus.app.aumid", com.alananasss.kittytune.core.WindowsAppIdHelper.APP_ID)
+    default("nucleus.app.linux.desktop.entry.id", com.alananasss.kittytune.core.LinuxAppIdHelper.APP_ID)
+    default("nucleus.app.linux.startup.wm.class", com.alananasss.kittytune.core.LinuxAppIdHelper.APP_ID)
+}
+
+@OptIn(androidx.compose.ui.InternalComposeUiApi::class, androidx.compose.ui.ExperimentalComposeUiApi::class)
 fun main(args: Array<String>) {
     // Before anything reads a library path: the native build loads its libraries from beside the program.
     com.alananasss.kittytune.core.NativeRuntime.configure()
+    declareAppIdentity()
     // The Windows cache preparation script runs this with a disposable guest profile.
     val trainStartupCache = System.getProperty("kittytune.trainStartupCache") == "true"
     com.alananasss.kittytune.utils.StartupTimeline.mark("main() entered")
@@ -144,22 +164,16 @@ fun main(args: Array<String>) {
         // Off the startup path: moves an install the MSI would delete, or redoes one an update deleted.
         com.alananasss.kittytune.data.drm.NativeCdmSetup.repairIfLost()
     }
-    // Two costs that do not have to be on the path to the first frame, because neither is on the AWT
-    // thread: Skiko's native library (13 MB to map and relocate, needed by the first window and by
-    // nothing before it) and the Swing look and feel (Swing's own dialogs, which only exist once
-    // somebody opens one). Both are started here and finish long before either is first used.
+    // Skiko's native library (13 MB to map and relocate) is needed by the first window and by nothing before
+    // it: loading it here, off the main thread, overlaps it with the rest of the startup.
     Thread({
         runCatching { org.jetbrains.skiko.Library.load() }
         com.alananasss.kittytune.utils.StartupTimeline.mark("skiko native library loaded")
-        runCatching { javax.swing.UIManager.setLookAndFeel(javax.swing.UIManager.getSystemLookAndFeelClassName()) }
-        com.alananasss.kittytune.utils.StartupTimeline.mark("swing look and feel applied")
     }, "startup-preload").apply { isDaemon = true; start() }
     com.alananasss.kittytune.utils.StartupTimeline.mark("single instance (lock + listener)")
     com.alananasss.kittytune.audio.LinuxAudioIntegration.initialize()
     com.alananasss.kittytune.audio.ai.OnnxHelper.disableNativeTelemetry()
-    com.alananasss.kittytune.core.MacWindowIntegration.configureApplication()
     com.alananasss.kittytune.core.LinuxAppIdHelper.apply()
-    System.setProperty("sun.java2d.wm.className", com.alananasss.kittytune.core.LinuxAppIdHelper.APP_ID)
     runCatching {
         androidx.compose.ui.platform.registerSkikoComposeImplementation()
     }
@@ -169,20 +183,23 @@ fun main(args: Array<String>) {
     com.alananasss.kittytune.utils.StartupTimeline.mark("AppBootstrap.init")
     ProtectedTracksDemo.prepare()
     com.alananasss.kittytune.utils.StartupTimeline.mark("ProtectedTracksDemo.prepare")
-    // Transparent windows (pet, mini player, menus) in software on Windows: Direct3D hung on their first frame
-    // on some GPU drivers and froze the whole app.
-    com.alananasss.kittytune.core.TransparentWindowRendering.install()
     // Opaque floating windows when RTSS is running or a floating window froze the app last time.
     com.alananasss.kittytune.core.FloatingWindowCompat.init()
-    com.alananasss.kittytune.utils.StartupTimeline.mark("transparent window compat")
+    com.alananasss.kittytune.utils.StartupTimeline.mark("floating window compat")
 
     // ThemeState's snapshot states must exist before the first composition. Otherwise PlayerViewModel can
     // create them from a background thread after the window's snapshot was taken, and that composition
     // fails with "Reading a state that was created after the snapshot was taken".
     com.alananasss.kittytune.ui.theme.ThemeState.previewKeyColor
-    com.alananasss.kittytune.utils.StartupTimeline.mark("entering application{}")
+    com.alananasss.kittytune.utils.StartupTimeline.mark("entering nucleusApplication{}")
 
-    application {
+    // KittyTune keeps its own single-instance lock (it also forwards files and kittytune:// links), so
+    // Nucleus' is off.
+    dev.nucleusframework.application.nucleusApplication(args, enableSingleInstance = false) {
+        // kittytune:// and sc:// arriving as Apple events while the app runs (macOS). Windows and Linux hand
+        // them over as arguments to a second launch, which SingleInstance forwards.
+        onDeepLink { uri -> com.alananasss.kittytune.data.MacSoundCloudOAuth.handleUri(uri.toString()) }
+
         val playerViewModel = remember { PlayerViewModel(AppInstance.application) }
         androidx.compose.runtime.DisposableEffect(playerViewModel) {
             onDispose { playerViewModel.stopDiscordPresence() }
@@ -205,7 +222,7 @@ fun main(args: Array<String>) {
         // Alternate icon switcher (issue #27): the selected variant drives both the
         // window/taskbar icon and the tray icon, live.
         val appIconVariant by prefsForTray.appIconVariantFlow().collectAsState(initial = prefsForTray.getAppIconVariant())
-        val appIcon = androidx.compose.runtime.remember(appIconVariant) {
+        val appIcon = remember(appIconVariant) {
             com.alananasss.kittytune.core.AppIconRuntime.loadAppPainter(appIconVariant)
         }
         var mainWindowDrawn by remember { mutableStateOf(false) }
@@ -224,12 +241,13 @@ fun main(args: Array<String>) {
             } else {
                 kotlinx.coroutines.delay(DROP_HIDDEN_WINDOW_AFTER_MS)
                 isWindowComposed = false
+                // Let Compose dispose the window and tear down its scene/GPU layer before collecting & trimming.
+                kotlinx.coroutines.delay(250)
                 com.alananasss.kittytune.core.releaseMemoryNow()
             }
         }
 
         val osName = remember { System.getProperty("os.name").lowercase() }
-        val isLinux = remember { osName.contains("linux") || osName.contains("nix") }
         val isWindowsHost = remember { osName.contains("win") }
         val isMacHost = remember { osName.contains("mac") }
 
@@ -242,26 +260,7 @@ fun main(args: Array<String>) {
         fun showMainWindow() {
             isWindowVisible = true
             isWindowComposed = true
-            val win = java.awt.Window.getWindows().firstOrNull { it is androidx.compose.ui.awt.ComposeWindow }
-                ?: java.awt.Window.getWindows().firstOrNull { it.isVisible && it.name != MAC_STATUS_MENU_ANCHOR }
-            win?.let { w ->
-                runCatching {
-                    w.isVisible = true
-                    if (w is java.awt.Frame && (w.extendedState and java.awt.Frame.ICONIFIED) != 0) {
-                        w.extendedState = w.extendedState and java.awt.Frame.ICONIFIED.inv()
-                    }
-                    w.toFront()
-                    w.requestFocus()
-                    if (isWindowsHost) {
-                        val hwnd = com.alananasss.kittytune.data.theme.WindowsFullScreen.handleOf(w)
-                        if (hwnd != null) {
-                            com.sun.jna.platform.win32.User32.INSTANCE.ShowWindow(hwnd, com.sun.jna.platform.win32.WinUser.SW_RESTORE)
-                            com.sun.jna.platform.win32.User32.INSTANCE.SetForegroundWindow(hwnd)
-                            com.sun.jna.platform.win32.User32.INSTANCE.BringWindowToTop(hwnd)
-                        }
-                    }
-                }
-            }
+            MainWindowHandle.window?.raise()
         }
 
         // Zapret, once: find it if it is running, and add the domains of whichever services are blocked.
@@ -291,14 +290,12 @@ fun main(args: Array<String>) {
             onDispose { com.alananasss.kittytune.core.MainWindowRaiser.handler = null }
         }
 
-        var useSniTray by remember { mutableStateOf(isLinux) }
-        // The main window already carries its own icon. Prepare the separate tray image
-        // after the first draw, away from the AWT thread.
-        val trayReady = !isWindowsHost || mainWindowDrawn || !isWindowVisible
+        // The window already carries its own icon; the tray's is prepared after the first draw, off the UI thread.
+        val trayReady = mainWindowDrawn || !isWindowVisible
         val trayIcon by androidx.compose.runtime.produceState<androidx.compose.ui.graphics.painter.Painter?>(
-            null, appIconVariant, trayReady && !useSniTray
+            null, appIconVariant, trayReady
         ) {
-            if (trayReady && !useSniTray) {
+            if (trayReady) {
                 value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                     com.alananasss.kittytune.core.AppIconRuntime.loadTrayPainter(appIconVariant)
                 } ?: appIcon
@@ -314,277 +311,124 @@ fun main(args: Array<String>) {
             }
         }
 
-        if (isLinux) {
-            var activeSniService by remember { mutableStateOf<com.alananasss.kittytune.core.LinuxStatusNotifierService?>(null) }
-
-            androidx.compose.runtime.DisposableEffect(appIconVariant) {
-                val iconBaseName = if (appIconVariant == "og") "kittytune" else "kittytune-$appIconVariant"
-                val service = com.alananasss.kittytune.core.LinuxStatusNotifierService(
-                    iconName = iconBaseName,
-                    isMiniPlayerVisible = { playerViewModel.isMiniPlayerVisible },
-                    nowPlaying = {
-                        val track = playerViewModel.currentTrack ?: return@LinuxStatusNotifierService null
-                        val artist = track.displayArtist.ifBlank { track.user?.username.orEmpty() }
-                        com.alananasss.kittytune.ui.tray.TrayNowPlaying(
-                            title = track.title,
-                            artist = artist,
-                            artworkUrl = track.artworkUrl,
-                            isPlaying = playerViewModel.isPlaying
-                        )
-                    },
-                    onPlayPause = { playerViewModel.togglePlayPause() },
-                    onNext = { playerViewModel.playNext() },
-                    onPrevious = { playerViewModel.smartPrevious() },
-                    onActivate = { showMainWindow() },
-                    onToggleMiniPlayer = { playerViewModel.toggleMiniPlayer() },
-                    onExit = {
-                        com.alananasss.kittytune.core.AppInstance.isShuttingDown = true
-                        exitApplication()
-                    },
-                    onContextMenu = { x, y ->
-                        com.alananasss.kittytune.ui.tray.TrayMenuState.show(x, y)
-                    }
-                )
-                val started = runCatching { service.start() }.getOrDefault(false)
-                useSniTray = started
-                if (started) activeSniService = service
-
-                onDispose {
-                    activeSniService = null
-                    service.close()
-                }
-            }
-
-            androidx.compose.runtime.LaunchedEffect(playerViewModel.currentTrack, playerViewModel.isPlaying, playerViewModel.isMiniPlayerVisible, activeSniService) {
-                activeSniService?.notifyMenuUpdated()
-            }
-        }
-
-        val trayMenuScope = androidx.compose.runtime.rememberCoroutineScope()
-
-        val currentTrayIcon = trayIcon
         fun openSettings() {
             showMainWindow()
             playerViewModel.navigateToPlaylistId = "settings"
         }
+        fun exitApp() {
+            AppInstance.isShuttingDown = true
+            exitApplication()
+        }
+
+        // The tray: a native menu on every system (Win32 menu, NSMenu in the menu bar, a StatusNotifierItem
+        // with its DBus menu on Linux), drawn by the OS in its own theme. No AWT tray icon behind it.
+        val currentTrayIcon = trayIcon
+        if (currentTrayIcon != null) {
+            dev.nucleusframework.tray.Tray(
+                icon = currentTrayIcon,
+                tooltip = "KittyTune",
+                primaryAction = { showMainWindow() },
+            ) {
+                val track = playerViewModel.currentTrack
+                if (track != null) {
+                    val artist = track.displayArtist.ifBlank { track.user?.username.orEmpty() }
+                    Item(listOfNotNull(track.title, artist.takeIf { it.isNotBlank() }).joinToString(" — "), isEnabled = false)
+                    Item(if (playerViewModel.isPlaying) str("action_pause") else str("action_play")) { playerViewModel.togglePlayPause() }
+                    Item(str("player_next")) { playerViewModel.playNext() }
+                    Item(str("player_previous")) { playerViewModel.smartPrevious() }
+                    Divider()
+                }
+                Item(str("menu_show_window")) { showMainWindow() }
+                if (isMacHost) Item(str("profile_menu_settings")) { openSettings() }
+                CheckableItem(
+                    str("menu_mini_player_show"),
+                    checked = playerViewModel.isMiniPlayerVisible,
+                    onCheckedChange = { playerViewModel.toggleMiniPlayer() },
+                )
+                CheckableItem(
+                    str("pet_desk_tray_show"),
+                    checked = com.alananasss.kittytune.ui.pet.PetWindowState.visible,
+                    onCheckedChange = { com.alananasss.kittytune.ui.pet.PetWindowState.toggle() },
+                )
+                Divider()
+                Item(str("menu_exit")) { exitApp() }
+            }
+        }
 
         var showMacAbout by remember { mutableStateOf(false) }
         if (isMacHost) {
-            androidx.compose.runtime.DisposableEffect(Unit) {
-                val desktop = java.awt.Desktop.getDesktop()
-                val preferences = desktop.isSupported(java.awt.Desktop.Action.APP_PREFERENCES)
-                val about = desktop.isSupported(java.awt.Desktop.Action.APP_ABOUT)
-                if (preferences) desktop.setPreferencesHandler { openSettings() }
-                if (about) desktop.setAboutHandler {
-                    showMainWindow()
-                    showMacAbout = true
+            // The application menu and the menu bar, as AppKit menus (Nucleus' NSMenu bridge). Without AWT
+            // there is no `Desktop` about/preferences handler: these items are those handlers.
+            val hasTrack = playerViewModel.uiCurrentTrack != null
+            dev.nucleusframework.menu.macos.NativeMenuBar {
+                Menu("KittyTune") {
+                    Item(str("profile_about")) { showMainWindow(); showMacAbout = true }
+                    Separator()
+                    Item(str("profile_menu_settings"), shortcut = dev.nucleusframework.menu.macos.NativeKeyShortcut(",")) { openSettings() }
+                    Separator()
+                    Item(str("menu_exit"), shortcut = dev.nucleusframework.menu.macos.NativeKeyShortcut("q")) { exitApp() }
                 }
-                onDispose {
-                    if (preferences) desktop.setPreferencesHandler(null)
-                    if (about) desktop.setAboutHandler(null)
+                Menu(str("menu_go")) {
+                    Item(str("nav_home")) { playerViewModel.navigateToPlaylistId = "home" }
+                    Item(str("nav_search"), shortcut = dev.nucleusframework.menu.macos.NativeKeyShortcut("f")) { playerViewModel.navigateToPlaylistId = "search" }
+                    Item(str("history_title")) { playerViewModel.navigateToPlaylistId = "history" }
                 }
-            }
-            val statusIcon = remember(appIconVariant) {
-                com.alananasss.kittytune.core.AppIconRuntime.loadMacStatusIcon(appIconVariant)
-            }
-            if (statusIcon != null) {
-                MacStatusMenu(statusIcon, listOf(
-                    MacStatusMenuItem(str("menu_show_window")) { showMainWindow() },
-                    MacStatusMenuItem(str("profile_menu_settings")) { openSettings() },
-                    null,
-                    MacStatusMenuItem(str("player_play_pause")) { playerViewModel.togglePlayPause() },
-                    MacStatusMenuItem(str("player_previous")) { playerViewModel.smartPrevious() },
-                    MacStatusMenuItem(str("player_next")) { playerViewModel.playNext() },
-                    null,
-                    MacStatusMenuItem(
-                        str(if (playerViewModel.isMiniPlayerVisible) "menu_mini_player_hide" else "menu_mini_player_show")
-                    ) { playerViewModel.toggleMiniPlayer() },
-                    MacStatusMenuItem(
-                        str(if (com.alananasss.kittytune.ui.pet.PetWindowState.visible) "pet_desk_hide" else "pet_desk_tray_show")
-                    ) { com.alananasss.kittytune.ui.pet.PetWindowState.toggle() },
-                    null,
-                    MacStatusMenuItem(str("menu_exit")) {
-                        AppInstance.isShuttingDown = true
-                        exitApplication()
+                Menu(str("settings_cat_playback")) {
+                    Item(str("player_play_pause"), enabled = hasTrack) { playerViewModel.togglePlayPause() }
+                    Item(str("player_previous"), enabled = hasTrack) { playerViewModel.smartPrevious() }
+                    Item(str("player_next"), enabled = hasTrack) { playerViewModel.playNext() }
+                    Separator()
+                    CheckboxItem(str("menu_shuffle"), checked = playerViewModel.uiShuffleEnabled, onCheckedChange = { playerViewModel.toggleShuffle() })
+                    Item(str(when (playerViewModel.uiRepeatMode.name) {
+                        "ALL" -> "menu_repeat_all"
+                        "ONE" -> "menu_repeat_one"
+                        else -> "menu_repeat"
+                    })) { playerViewModel.toggleRepeatMode() }
+                    Separator()
+                    CheckboxItem(str("shortcut_mute"), checked = playerViewModel.uiVolume <= 0.001f, onCheckedChange = { playerViewModel.toggleMute() })
+                }
+                Menu(str("menu_window")) {
+                    Item(str("player_queue")) { playerViewModel.navigateToPlaylistId = "expanded_queue" }
+                    CheckboxItem(
+                        str("player_lyrics"),
+                        checked = playerViewModel.showLyricsSheet,
+                        enabled = hasTrack,
+                        onCheckedChange = { playerViewModel.showLyricsSheet = it },
+                    )
+                    Item(str(if (playerViewModel.isMiniPlayerVisible) "menu_mini_player_hide" else "menu_mini_player_show")) { playerViewModel.toggleMiniPlayer() }
+                    Separator()
+                    Item(str("btn_fullscreen")) {
+                        val state = com.alananasss.kittytune.core.AppWindowState
+                        state.fullScreen = !state.fullScreen
                     }
-                ))
-            }
-        } else if (currentTrayIcon != null && !useSniTray) {
-            if (isWindowsHost) {
-                // Windows gets a real Win32 menu (see Win32TrayMenu): dark when the app is, rounded on
-                // Windows 11, and the only kind the hidden-icons flyout stays open around.
-                Tray(
-                    icon = currentTrayIcon,
-                    tooltip = "KittyTune",
-                    onAction = { showMainWindow() },
-                )
-                androidx.compose.runtime.DisposableEffect(currentTrayIcon) {
-                    com.alananasss.kittytune.ui.tray.ModernTrayMenuHook.install(trayMenuScope) { _, _ ->
-                        com.alananasss.kittytune.core.Win32TrayMenu.show(
-                            trayMenuEntries(
-                                playerViewModel = playerViewModel,
-                                onShowWindow = { showMainWindow() },
-                                onExit = {
-                                    com.alananasss.kittytune.core.AppInstance.isShuttingDown = true
-                                    exitApplication()
-                                },
-                            )
-                        )
-                    }
-                    onDispose { com.alananasss.kittytune.ui.tray.ModernTrayMenuHook.uninstall() }
-                }
-            } else {
-                // No AWT PopupMenu (that is the XP-looking system menu) — right-click is hooked to
-                // the custom Compose tray menu below, which matches KittyTune's theme.
-                Tray(
-                    icon = currentTrayIcon,
-                    tooltip = "KittyTune",
-                    onAction = { showMainWindow() },
-                )
-                androidx.compose.runtime.DisposableEffect(currentTrayIcon, useSniTray) {
-                    com.alananasss.kittytune.ui.tray.ModernTrayMenuHook.install(trayMenuScope)
-                    onDispose { com.alananasss.kittytune.ui.tray.ModernTrayMenuHook.uninstall() }
                 }
             }
         }
 
-        // Hoisted so the full player can ask for a real full screen rather than an overlay that covers the
-        // window: the title bar, the taskbar and everything that reacts near a screen edge stay put
-        // otherwise, which is what "pas un pop up mais un vrai écran" is about (issue #33).
-        //
-        // The placement it came from is remembered, so leaving gives a maximised window back to somebody who
-        // had one and a floating window back to somebody who did not.
-        val initialMetrics = remember { getScreenMetricsDp(null) }
-        val initialW = minOf(1440, initialMetrics.usableBoundsDp.width)
-        val initialH = minOf(900, initialMetrics.usableBoundsDp.height)
-        val initialSize = remember { DpSize(initialW.dp, initialH.dp) }
-        val initialPosition = remember {
-            val posX = initialMetrics.usableBoundsDp.x + (initialMetrics.usableBoundsDp.width - initialW) / 2
-            val posY = initialMetrics.usableBoundsDp.y + (initialMetrics.usableBoundsDp.height - initialH) / 2
-            androidx.compose.ui.window.WindowPosition(posX.dp, posY.dp)
+        // The main window's place, hoisted so it survives the window being dropped while in the tray.
+        val windowState = remember {
+            val usable = com.alananasss.kittytune.core.ScreenGeometry.usableAt()
+            val w = minOf(1440, usable.width)
+            val h = minOf(900, usable.height)
+            androidx.compose.ui.window.WindowState(
+                size = DpSize(w.dp, h.dp),
+                position = androidx.compose.ui.window.WindowPosition(
+                    (usable.x + (usable.width - w) / 2).dp,
+                    (usable.y + (usable.height - h) / 2).dp,
+                ),
+            )
         }
 
-        val windowState = rememberWindowState(
-            size = initialSize,
-            position = initialPosition,
-        )
-        var savedPlacement by remember { mutableStateOf(androidx.compose.ui.window.WindowPlacement.Floating) }
-        var savedFloatingSize by remember { mutableStateOf(initialSize) }
-        var savedFloatingPosition by remember { mutableStateOf<androidx.compose.ui.window.WindowPosition>(initialPosition) }
-        var isRestoringFromFullScreen by remember { mutableStateOf(false) }
-
-        var isAppFullScreen by remember { mutableStateOf(false) }
-
-        // Track user's chosen placement and floating dimensions whenever not in lyrics fullscreen
-        if (!com.alananasss.kittytune.core.AppWindowState.fullScreen &&
-            !isRestoringFromFullScreen &&
-            !isAppFullScreen &&
-            !com.alananasss.kittytune.data.theme.WindowsFullScreen.isFullScreen
-        ) {
-            if (windowState.placement != androidx.compose.ui.window.WindowPlacement.Fullscreen) {
-                savedPlacement = windowState.placement
-            }
-            if (windowState.placement == androidx.compose.ui.window.WindowPlacement.Floating) {
-                val curW = windowState.size.width.value.toInt()
-                val curH = windowState.size.height.value.toInt()
-                val curX = (windowState.position as? androidx.compose.ui.window.WindowPosition.Absolute)?.x?.value?.toInt()
-                val curY = (windowState.position as? androidx.compose.ui.window.WindowPosition.Absolute)?.y?.value?.toInt()
-                val metrics = getScreenMetricsDp(null, curX, curY)
-                val isFullScreenDimension = isFullOrMaximizedDimension(curW, curH, metrics)
-                if (!isFullScreenDimension && curW >= 400 && curH >= 300) {
-                    savedFloatingSize = windowState.size
-                    savedFloatingPosition = windowState.position
-                }
-            }
-        }
-
-        // Re-assert placement changes between Compose window state and AppWindowState.fullScreen
-        LaunchedEffect(com.alananasss.kittytune.core.AppWindowState.fullScreen) {
-            val wanted = com.alananasss.kittytune.core.AppWindowState.fullScreen
-            if (wanted && !isAppFullScreen) {
-                isAppFullScreen = true
-                if (windowState.placement != androidx.compose.ui.window.WindowPlacement.Fullscreen) {
-                    savedPlacement = windowState.placement
-                }
-                if (windowState.placement == androidx.compose.ui.window.WindowPlacement.Floating) {
-                    val curW = windowState.size.width.value.toInt()
-                    val curH = windowState.size.height.value.toInt()
-                    val curX = (windowState.position as? androidx.compose.ui.window.WindowPosition.Absolute)?.x?.value?.toInt()
-                    val curY = (windowState.position as? androidx.compose.ui.window.WindowPosition.Absolute)?.y?.value?.toInt()
-                    val metrics = getScreenMetricsDp(null, curX, curY)
-                    if (!isFullOrMaximizedDimension(curW, curH, metrics) && curW >= 400 && curH >= 300) {
-                        savedFloatingSize = windowState.size
-                        savedFloatingPosition = windowState.position
-                    }
-                }
-                if (!com.alananasss.kittytune.data.theme.WindowsFullScreen.isWindows) {
-                    windowState.placement = androidx.compose.ui.window.WindowPlacement.Fullscreen
-                }
-            } else if (!wanted && isAppFullScreen) {
-                isAppFullScreen = false
-                isRestoringFromFullScreen = true
-                try {
-                    // On Windows the window never left Compose's placement, and WindowsFullScreen.exit restores it
-                    // natively from inside the window (see below). Compose is told only after that, with what the
-                    // window already is. Setting it here as well raced the native restore: Compose shrank the
-                    // still borderless window to its floating size, or maximized it, before the frame came back,
-                    // and the window was seen going small and then big again (issue #66).
-                    if (com.alananasss.kittytune.data.theme.WindowsFullScreen.isWindows) {
-                        kotlinx.coroutines.delay(300)
-                        return@LaunchedEffect
-                    }
-                    val restorePlacement = savedPlacement.takeIf { it != androidx.compose.ui.window.WindowPlacement.Fullscreen }
-                        ?: androidx.compose.ui.window.WindowPlacement.Floating
-                    if (restorePlacement == androidx.compose.ui.window.WindowPlacement.Floating) {
-                        val reqX = (savedFloatingPosition as? androidx.compose.ui.window.WindowPosition.Absolute)?.x?.value?.toInt()
-                        val reqY = (savedFloatingPosition as? androidx.compose.ui.window.WindowPosition.Absolute)?.y?.value?.toInt()
-                        val metrics = getScreenMetricsDp(null, reqX, reqY)
-                        val clamped = clampFloatingBounds(
-                            savedFloatingSize.width.value.toInt(),
-                            savedFloatingSize.height.value.toInt(),
-                            reqX,
-                            reqY,
-                            metrics.usableBoundsDp
-                        )
-                        windowState.placement = androidx.compose.ui.window.WindowPlacement.Floating
-                        windowState.size = DpSize(clamped.width.dp, clamped.height.dp)
-                        windowState.position = androidx.compose.ui.window.WindowPosition(clamped.x.dp, clamped.y.dp)
-                    } else if (restorePlacement == androidx.compose.ui.window.WindowPlacement.Maximized) {
-                        // Workaround for Compose Multiplatform bug: transitioning directly from Fullscreen to
-                        // Maximized fails to reset isFullscreen in ComposeWindow. Sizing through Floating clears it first.
-                        windowState.placement = androidx.compose.ui.window.WindowPlacement.Floating
-                        kotlinx.coroutines.delay(50)
-                        windowState.placement = androidx.compose.ui.window.WindowPlacement.Maximized
-                    } else {
-                        windowState.placement = restorePlacement
-                    }
-                    kotlinx.coroutines.delay(400)
-                } finally {
-                    isRestoringFromFullScreen = false
-                }
-            }
-        }
+        // A real full screen rather than an overlay that covers the window (issue #33). Tao does it natively
+        // (borderless, sized to the monitor, kept under DWM on Windows). The placement it came from is put back
+        // on the way out: maximised for somebody who had it maximised, floating otherwise.
+        var placementBeforeFullScreen by remember { mutableStateOf(androidx.compose.ui.window.WindowPlacement.Floating) }
+        val isAppFullScreen = com.alananasss.kittytune.core.AppWindowState.fullScreen
 
         CompositionLocalProvider(
-            androidx.compose.ui.window.LocalWindowExceptionHandlerFactory provides androidx.compose.ui.window.WindowExceptionHandlerFactory { window ->
+            dev.nucleusframework.window.tao.LocalWindowExceptionHandlerFactory provides dev.nucleusframework.window.tao.WindowExceptionHandlerFactory { _ ->
                 androidx.compose.ui.window.WindowExceptionHandler { throwable ->
-                    var curr: Throwable? = throwable
-                    var isBenign = false
-                    while (curr != null) {
-                        val msg = curr.message.orEmpty()
-                        if (msg.contains("RootNodeOwner is already disposed", ignoreCase = true) ||
-                            (msg.contains("ComposeScene", ignoreCase = true) && msg.contains("disposed", ignoreCase = true)) ||
-                            (msg.contains("Owner is already disposed", ignoreCase = true))
-                        ) {
-                            isBenign = true
-                            break
-                        }
-                        curr = curr.cause
-                    }
-                    if (!isBenign) {
-                        Thread.currentThread().uncaughtExceptionHandler?.uncaughtException(Thread.currentThread(), throwable)
-                            ?: throwable.printStackTrace()
-                    }
+                    if (!isBenignWindowFailure(throwable)) throw throwable
                 }
             }
         ) {
@@ -593,99 +437,19 @@ fun main(args: Array<String>) {
         // full player had been clicked with the mouse it kept the focus, and Space then paused on the press and
         // played again on the release — the pause that "only works every other time".
         val shortcutKeysHeld = remember { mutableSetOf<Key>() }
-        if (isWindowComposed) Window(
+        if (isWindowComposed) dev.nucleusframework.application.Window(
             visible = isWindowVisible,
             onCloseRequest = {
-                    if (stopOnTaskClear) {
-                        com.alananasss.kittytune.core.AppInstance.isShuttingDown = true
-                        exitApplication()
-                    } else {
-                        isWindowVisible = false
-                    }
-                },
-                title = "KittyTune",
-                icon = appIcon,
-            state = windowState,
-            onPreviewKeyEvent = { event ->
-                if (com.alananasss.kittytune.ui.game.GameKeys.active) {
-                    if (event.type == KeyEventType.KeyDown && event.key == Key.Escape) {
-                        com.alananasss.kittytune.ui.game.GameKeys.escape()
-                        return@Window true
-                    }
-                    if (com.alananasss.kittytune.ui.game.GameKeys.handle(event)) {
-                        return@Window true
-                    }
-                    return@Window false
-                }
-                if (event.type == KeyEventType.KeyDown && event.key == Key.Escape) {
-                    DesktopBackDispatcher.onBack()
-                    true
-                } else if (event.type == KeyEventType.KeyDown && !com.alananasss.kittytune.core.TextInputTracker.isFocused()) {
-                    val isShift = event.isShiftPressed
-                    val isCtrl = event.isCtrlPressed
-                    val isAlt = event.isAltPressed
-                    val isMeta = event.isMetaPressed
-                    val noModifiers = !isShift && !isCtrl && !isAlt && !isMeta
-                    val char = event.utf16CodePoint.toChar()
-
-                    if (isCtrl) {
-                        when (event.key) {
-                            Key.Equals, Key.NumPadAdd -> {
-                                val prefs = PlayerPreferences()
-                                val newScale = (prefs.getUiScale() + 0.1f).coerceAtMost(1.3f)
-                                prefs.setUiScale(newScale)
-                                return@Window true
-                            }
-                            Key.Minus, Key.NumPadSubtract -> {
-                                val prefs = PlayerPreferences()
-                                val newScale = (prefs.getUiScale() - 0.1f).coerceAtLeast(0.7f)
-                                prefs.setUiScale(newScale)
-                                return@Window true
-                            }
-                            else -> if (char == '0' || char == 'à') {
-                                PlayerPreferences().setUiScale(1.0f)
-                                return@Window true
-                            }
-                        }
-                    }
-                    val isNumberKey = when (event.key) {
-                        Key.Zero, Key.One, Key.Two, Key.Three, Key.Four,
-                        Key.Five, Key.Six, Key.Seven, Key.Eight, Key.Nine,
-                        Key.NumPad0, Key.NumPad1, Key.NumPad2, Key.NumPad3, Key.NumPad4,
-                        Key.NumPad5, Key.NumPad6, Key.NumPad7, Key.NumPad8, Key.NumPad9 -> true
-                        else -> char in '0'..'9' || char in listOf('à', '&', 'é', '"', '\'', '(', '-', 'è', '_', 'ç')
-                    }
-
-                    val isShortcutKey = when {
-                        !isCtrl && !isAlt && !isMeta -> when {
-                            isNumberKey -> true
-                            noModifiers -> when (event.key) {
-                                Key.Spacebar, Key.M, Key.L, Key.R, Key.S, Key.P, Key.H, Key.Q,
-                                Key.DirectionLeft, Key.DirectionRight, Key.G -> true
-                                else -> false
-                            }
-                            isShift -> when (event.key) {
-                                Key.DirectionRight, Key.DirectionLeft, Key.DirectionUp, Key.DirectionDown, Key.L, Key.S -> true
-                                else -> false
-                            }
-                            else -> false
-                        }
-                        else -> false
-                    }
-
-                    if (isShortcutKey) {
-                        com.alananasss.kittytune.core.GlobalShortcutDispatcher.dispatch(event)
-                        shortcutKeysHeld += event.key
-                        true
-                    } else {
-                        false
-                    }
-                } else if (event.type == KeyEventType.KeyUp && shortcutKeysHeld.remove(event.key)) {
-                    true
+                if (stopOnTaskClear) {
+                    exitApp()
                 } else {
-                    false
+                    isWindowVisible = false
                 }
             },
+            title = "KittyTune",
+            icon = appIcon,
+            state = windowState,
+            onPreviewKeyEvent = { event -> handleMainWindowKey(event, shortcutKeysHeld) },
             onKeyEvent = { event ->
                 if (com.alananasss.kittytune.ui.game.GameKeys.active) {
                     false
@@ -694,230 +458,62 @@ fun main(args: Array<String>) {
                 } else false
             },
         ) {
+            val window = nucleusWindow
             com.alananasss.kittytune.utils.StartupTimeline.markOnce("window content composing")
+            androidx.compose.runtime.DisposableEffect(window) {
+                MainWindowHandle.window = window
+                com.alananasss.kittytune.core.NativeFileDialog.owner = window
+                onDispose {
+                    if (MainWindowHandle.window === window) MainWindowHandle.window = null
+                    if (com.alananasss.kittytune.core.NativeFileDialog.owner === window) com.alananasss.kittytune.core.NativeFileDialog.owner = null
+                }
+            }
+            com.alananasss.kittytune.core.AppClipboard.attach(androidx.compose.ui.platform.LocalClipboard.current)
             LaunchedEffect(window) {
                 val timeline = com.alananasss.kittytune.utils.StartupTimeline
                 if (timeline.isEnabled) {
                     androidx.compose.runtime.withFrameNanos { timeline.markOnce("first frame callback") }
-                    timeline.traceUntilWindowVisible(window)
+                    timeline.traceUntilWindowVisible({ window.isShowingOnScreen() })
                 }
             }
             com.alananasss.kittytune.utils.StartupTimeline.markOnce("coil: start")
             setSingletonImageLoaderFactory { ImageLoaderFactory.create() }
             com.alananasss.kittytune.utils.StartupTimeline.markOnce("coil: done")
 
-            androidx.compose.runtime.DisposableEffect(window) {
-                val removeMacListeners = com.alananasss.kittytune.core.MacWindowIntegration.install(window) {
-                    // A minimized/hidden window must release its native full-screen Space as well
-                    // as the lyrics request. Otherwise notch apps keep treating it as full screen.
-                    if (com.alananasss.kittytune.core.AppWindowState.fullScreen ||
-                        windowState.placement == androidx.compose.ui.window.WindowPlacement.Fullscreen) {
+            // Coming back to the app re-reads where a synced session stands.
+            LaunchedEffect(window) {
+                window.focusFlow.collect { focused -> if (focused) playerViewModel.refreshSyncedPlaybackOnForeground() }
+            }
+
+            // Below this the three-panel layout breaks down and the app can crash (issue #27).
+            LaunchedEffect(window) {
+                val usable = com.alananasss.kittytune.core.ScreenGeometry.usableAt(window = window.tao)
+                window.setMinimumSize(DpSize(minOf(960, usable.width).dp, minOf(600, usable.height).dp))
+            }
+
+            // Full screen, asked by the full player or the lyrics.
+            LaunchedEffect(isAppFullScreen) {
+                val placement = windowState.placement
+                if (isAppFullScreen) {
+                    if (placement != androidx.compose.ui.window.WindowPlacement.Fullscreen) placementBeforeFullScreen = placement
+                    if (com.alananasss.kittytune.data.theme.WindowsFullScreen.isWindows) {
+                        com.alananasss.kittytune.data.theme.WindowsFullScreen.enter(window)
+                    }
+                    windowState.placement = androidx.compose.ui.window.WindowPlacement.Fullscreen
+                } else if (placement == androidx.compose.ui.window.WindowPlacement.Fullscreen) {
+                    if (com.alananasss.kittytune.data.theme.WindowsFullScreen.isWindows) {
+                        com.alananasss.kittytune.data.theme.WindowsFullScreen.exit(window)
+                    }
+                    windowState.placement = placementBeforeFullScreen
+                }
+            }
+            // Left by the system (Escape in the macOS full-screen Space, a minimise): the app follows.
+            LaunchedEffect(window) {
+                window.fullscreenFlow.collect { fullscreen ->
+                    if (!fullscreen && com.alananasss.kittytune.core.AppWindowState.fullScreen) {
                         com.alananasss.kittytune.core.AppWindowState.fullScreen = false
-                        windowState.placement = savedPlacement.takeUnless {
-                            it == androidx.compose.ui.window.WindowPlacement.Fullscreen
-                        } ?: androidx.compose.ui.window.WindowPlacement.Floating
-                        com.alananasss.kittytune.core.MacWindowIntegration.releaseFullScreen(window)
                     }
                 }
-                onDispose { removeMacListeners() }
-            }
-
-            androidx.compose.runtime.DisposableEffect(window) {
-                val listener = object : java.awt.event.WindowAdapter() {
-                    override fun windowGainedFocus(event: java.awt.event.WindowEvent?) {
-                        playerViewModel.refreshSyncedPlaybackOnForeground()
-                    }
-
-                    override fun windowOpened(event: java.awt.event.WindowEvent?) {
-                        com.alananasss.kittytune.utils.StartupTimeline.markOnce("window opened (first shown)")
-                        if (trainStartupCache) {
-                            println("KittyTune startup cache training finished")
-                            exitApplication()
-                        }
-                    }
-                }
-                window.addWindowFocusListener(listener)
-                window.addWindowListener(listener)
-                if (window.isVisible) {
-                    com.alananasss.kittytune.utils.StartupTimeline.markOnce("window opened (first shown, already visible)")
-                }
-                onDispose {
-                    window.removeWindowFocusListener(listener)
-                    window.removeWindowListener(listener)
-                }
-            }
-
-            // Set dark background immediately on the AWT window before composition to prevent white flash on Win32/DirectX resize
-            runCatching {
-                val darkBg = java.awt.Color(0x13, 0x13, 0x13)
-                window.background = darkBg
-                (window.contentPane as? javax.swing.JComponent)?.background = darkBg
-                window.rootPane?.background = darkBg
-            }
-
-            // Enforce a minimum window size responsive to the screen resolution: below this the three-panel layout breaks
-            // down and the app can crash (issue #27).
-            val currentScreenBounds = window.graphicsConfiguration?.bounds
-            window.minimumSize = java.awt.Dimension(
-                minOf(960, currentScreenBounds?.width ?: 960),
-                minOf(600, currentScreenBounds?.height ?: 600)
-            )
-
-            LaunchedEffect(Unit) {
-                if (isWindowsHost) {
-                    javax.swing.SwingUtilities.invokeLater {
-                        runCatching {
-                            val hwnd = com.alananasss.kittytune.data.theme.WindowsFullScreen.handleOf(window)
-                            if (hwnd != null) {
-                                com.sun.jna.platform.win32.User32.INSTANCE.SetForegroundWindow(hwnd)
-                                com.sun.jna.platform.win32.User32.INSTANCE.BringWindowToTop(hwnd)
-                            }
-                        }
-                    }
-                }
-            }
-
-            // Leaving full screen, said to the toolkit as well as to Compose.
-            //
-            // "Quand je quitte le plein écran je suis encore en plein écran dans l'appli." Compose's placement
-            // is a *request* to the window manager, and a window manager is free to take its time or to
-            // decline — on a tiling or compositing desktop the frame can stay full screen while Compose
-            // believes it is not, and then nothing will ever ask again. AWT's exclusive-full-screen handle is
-            // a second lever on the same window, so this releases that too rather than guessing which of the
-            // two is holding it (issue #33).
-            var wasFullScreenInWindow by remember { mutableStateOf(false) }
-            var wasAlwaysOnTop by remember { mutableStateOf(false) }
-            androidx.compose.runtime.LaunchedEffect(com.alananasss.kittytune.core.AppWindowState.fullScreen) {
-                val isFS = com.alananasss.kittytune.core.AppWindowState.fullScreen
-                if (isFS) {
-                    wasFullScreenInWindow = true
-                    wasAlwaysOnTop = window.isAlwaysOnTop
-                    if (!isMacHost) runCatching { window.isAlwaysOnTop = true }
-                    if (com.alananasss.kittytune.data.theme.WindowsFullScreen.isWindows) {
-                        javax.swing.SwingUtilities.invokeLater {
-                            com.alananasss.kittytune.data.theme.WindowsFullScreen.enter(window)
-                        }
-                    }
-                } else if (wasFullScreenInWindow) {
-                    wasFullScreenInWindow = false
-                    runCatching { window.isAlwaysOnTop = wasAlwaysOnTop }
-                    val gc = window.graphicsConfiguration
-                    val reqX = (savedFloatingPosition as? androidx.compose.ui.window.WindowPosition.Absolute)?.x?.value?.toInt()
-                    val reqY = (savedFloatingPosition as? androidx.compose.ui.window.WindowPosition.Absolute)?.y?.value?.toInt()
-                    val usable = getUsableDesktopBounds(gc, reqX, reqY)
-                    val clamped = clampFloatingBounds(
-                        savedFloatingSize.width.value.toInt(),
-                        savedFloatingSize.height.value.toInt(),
-                        reqX,
-                        reqY,
-                        usable
-                    )
-                    if (com.alananasss.kittytune.data.theme.WindowsFullScreen.isWindows) {
-                        javax.swing.SwingUtilities.invokeLater {
-                            com.alananasss.kittytune.data.theme.WindowsFullScreen.exit(window, savedPlacement, clamped)
-                            // Now that the window is restored, Compose learns where it is. These match the window,
-                            // so applying them changes nothing on screen.
-                            if (savedPlacement == androidx.compose.ui.window.WindowPlacement.Maximized) {
-                                windowState.placement = androidx.compose.ui.window.WindowPlacement.Maximized
-                            } else {
-                                windowState.placement = androidx.compose.ui.window.WindowPlacement.Floating
-                                windowState.size = DpSize(window.width.dp, window.height.dp)
-                                windowState.position = androidx.compose.ui.window.WindowPosition(window.x.dp, window.y.dp)
-                            }
-                        }
-                    } else {
-                        runCatching {
-                            if (savedPlacement != androidx.compose.ui.window.WindowPlacement.Fullscreen) {
-                                val device = window.graphicsConfiguration?.device
-                                if (device?.fullScreenWindow === window) device.fullScreenWindow = null
-                            }
-                            if (savedPlacement == androidx.compose.ui.window.WindowPlacement.Maximized) {
-                                // Reset isFullscreen in ComposeWindow by transitioning through Floating before Maximized
-                                window.placement = androidx.compose.ui.window.WindowPlacement.Floating
-                                window.placement = androidx.compose.ui.window.WindowPlacement.Maximized
-                                window.extendedState = java.awt.Frame.MAXIMIZED_BOTH
-                                window.revalidate()
-                                window.repaint()
-                            } else if (savedPlacement == androidx.compose.ui.window.WindowPlacement.Fullscreen) {
-                                window.placement = androidx.compose.ui.window.WindowPlacement.Fullscreen
-                            } else {
-                                window.placement = androidx.compose.ui.window.WindowPlacement.Floating
-                                window.extendedState = java.awt.Frame.NORMAL
-                                javax.swing.SwingUtilities.invokeLater {
-                                    runCatching {
-                                        window.setBounds(clamped.x, clamped.y, clamped.width, clamped.height)
-                                        window.revalidate()
-                                        window.repaint()
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            if (isMacHost) {
-                MenuBar {
-                    Menu(str("menu_go")) {
-                        Item(str("nav_home"), onClick = { playerViewModel.navigateToPlaylistId = "home" })
-                        Item(
-                            str("nav_search"),
-                            shortcut = androidx.compose.ui.input.key.KeyShortcut(Key.F, meta = true),
-                            onClick = { playerViewModel.navigateToPlaylistId = "search" }
-                        )
-                        Item(str("history_title"), onClick = { playerViewModel.navigateToPlaylistId = "history" })
-                    }
-                    Menu(str("settings_cat_playback")) {
-                        val hasTrack = playerViewModel.uiCurrentTrack != null
-                        Item(str("player_play_pause"), enabled = hasTrack, onClick = { playerViewModel.togglePlayPause() })
-                        Item(str("player_previous"), enabled = hasTrack, onClick = { playerViewModel.smartPrevious() })
-                        Item(str("player_next"), enabled = hasTrack, onClick = { playerViewModel.playNext() })
-                        Separator()
-                        CheckboxItem(
-                            str("menu_shuffle"),
-                            checked = playerViewModel.uiShuffleEnabled,
-                            onCheckedChange = { playerViewModel.toggleShuffle() }
-                        )
-                        val repeat = playerViewModel.uiRepeatMode
-                        Item(str(when (repeat.name) {
-                            "ALL" -> "menu_repeat_all"
-                            "ONE" -> "menu_repeat_one"
-                            else -> "menu_repeat"
-                        }), onClick = { playerViewModel.toggleRepeatMode() })
-                        Separator()
-                        CheckboxItem(
-                            str("shortcut_mute"),
-                            checked = playerViewModel.uiVolume <= 0.001f,
-                            onCheckedChange = { playerViewModel.toggleMute() }
-                        )
-                    }
-                    Menu(str("menu_window")) {
-                        Item(str("player_queue"), onClick = { playerViewModel.navigateToPlaylistId = "expanded_queue" })
-                        CheckboxItem(
-                            str("player_lyrics"),
-                            checked = playerViewModel.showLyricsSheet,
-                            enabled = playerViewModel.uiCurrentTrack != null,
-                            onCheckedChange = { playerViewModel.showLyricsSheet = it }
-                        )
-                        Item(
-                            str(if (playerViewModel.isMiniPlayerVisible) "menu_mini_player_hide" else "menu_mini_player_show"),
-                            onClick = { playerViewModel.toggleMiniPlayer() }
-                        )
-                        Separator()
-                        Item(str("btn_fullscreen"), onClick = {
-                            val state = com.alananasss.kittytune.core.AppWindowState
-                            state.fullScreen = !state.fullScreen
-                        })
-                    }
-                }
-            }
-
-            // Apply the multi-size icons once the native window exists.
-            LaunchedEffect(appIconVariant, mainWindowDrawn) {
-                if (!mainWindowDrawn) return@LaunchedEffect
-                com.alananasss.kittytune.utils.StartupTimeline.markOnce("window icon: start")
-                com.alananasss.kittytune.core.AppIconRuntime.applyAsync(appIconVariant, window)
-                com.alananasss.kittytune.utils.StartupTimeline.markOnce("window icon: done")
             }
 
             val prefs = remember { PlayerPreferences() }
@@ -925,8 +521,8 @@ fun main(args: Array<String>) {
             val currentDensity = LocalDensity.current
             val customDensity = currentDensity.withUiScale(uiScale)
 
-            val windowSeen = com.alananasss.kittytune.core.rememberWindowSeen(window)
-            com.alananasss.kittytune.core.TrimMemoryWhileHidden(window)
+            val windowSeen = com.alananasss.kittytune.core.rememberWindowSeen(window, isWindowVisible)
+            com.alananasss.kittytune.core.TrimMemoryWhileHidden(window, isWindowVisible)
 
             CompositionLocalProvider(
                 LocalDensity provides customDensity,
@@ -939,23 +535,23 @@ fun main(args: Array<String>) {
                             onCreditsClick = { playerViewModel.navigateToPlaylistId = "credits" }
                         )
                     }
-                    // Inside the theme, so the title bar and underlying window canvas track
-                    // the live palette — the cover-seeded dynamic theme included — instead of
-                    // a colour read once at startup (issue #33).
+                    // Inside the theme, so the title bar tracks the live palette — the cover-seeded dynamic theme
+                    // included — instead of a colour read once at startup (issue #33).
                     ThemedTitleBarEffect(window)
-                    // The tray's native menu follows the app's light or dark palette.
-                    val menuDark = androidx.compose.material3.MaterialTheme.colorScheme.surface.luminance() < 0.5f
-                    LaunchedEffect(menuDark) { com.alananasss.kittytune.core.Win32TrayMenu.setDark(menuDark) }
-                    ThemedWindowBackgroundEffect(window)
+                    com.alananasss.kittytune.core.CaptureGraphicsInUseEffect()
                     androidx.compose.foundation.layout.Box(
                         modifier = if (mainWindowDrawn) Modifier else Modifier.drawWithContent {
                             drawContent()
-                            // Let Compose size and show the native window itself. Showing it
-                            // during composition can re-enter Skiko while it is rendering.
-                            java.awt.EventQueue.invokeLater {
-                                if (!mainWindowDrawn) {
-                                    com.alananasss.kittytune.utils.StartupTimeline.markOnce("window content drawn")
-                                    mainWindowDrawn = true
+                            if (!mainWindowDrawn) {
+                                com.alananasss.kittytune.core.UiThread.post {
+                                    if (!mainWindowDrawn) {
+                                        com.alananasss.kittytune.utils.StartupTimeline.markOnce("window content drawn")
+                                        mainWindowDrawn = true
+                                        if (trainStartupCache) {
+                                            println("KittyTune startup cache training finished")
+                                            exitApplication()
+                                        }
+                                    }
                                 }
                             }
                         },
@@ -976,10 +572,13 @@ fun main(args: Array<String>) {
         } // End Window
         } // End CompositionLocalProvider
 
+        // Menus of the floating windows, as standalone native panels (see FloatingMenuWindow).
+        com.alananasss.kittytune.ui.common.FloatingMenuHost()
+
         if (playerViewModel.isMiniPlayerVisible) {
             com.alananasss.kittytune.ui.player.mini.MiniLyricsPlayerWindow(
                 viewModel = playerViewModel,
-                isAppFullScreen = isAppFullScreen || com.alananasss.kittytune.core.AppWindowState.fullScreen,
+                isAppFullScreen = isAppFullScreen,
                 onOpenMainWindow = { showMainWindow() },
             )
         }
@@ -991,7 +590,7 @@ fun main(args: Array<String>) {
             com.alananasss.kittytune.ui.pet.PetWindowState.placement == com.alananasss.kittytune.ui.pet.PetPlacement.DESKTOP
         ) {
             com.alananasss.kittytune.ui.pet.PetDesktopWindow(
-                isAppFullScreen = isAppFullScreen || com.alananasss.kittytune.core.AppWindowState.fullScreen,
+                isAppFullScreen = isAppFullScreen,
                 onOpenMainWindow = { showMainWindow() },
                 onOpenSettings = {
                     showMainWindow()
@@ -1000,41 +599,106 @@ fun main(args: Array<String>) {
                 onPlayPause = { playerViewModel.togglePlayPause() },
             )
         }
-
-        // Custom tray context menu — transparent, rounded, themed; lives outside the main window
-        // so it can open next to the tray icon on Windows/Linux. macOS uses its native menu.
-        if (!isMacHost) com.alananasss.kittytune.ui.tray.ModernTrayMenuHost(
-            nowPlaying = playerViewModel.currentTrack?.let { track ->
-                com.alananasss.kittytune.ui.tray.TrayNowPlaying(
-                    title = track.title,
-                    artist = track.displayArtist.ifBlank { track.user?.username.orEmpty() },
-                    artworkUrl = track.fullResArtwork,
-                    isPlaying = playerViewModel.isPlaying,
-                )
-            },
-            isMiniPlayerVisible = playerViewModel.isMiniPlayerVisible,
-            onShowWindow = { showMainWindow() },
-            onToggleMiniPlayer = { playerViewModel.toggleMiniPlayer() },
-            isPetVisible = com.alananasss.kittytune.ui.pet.PetWindowState.visible,
-            onTogglePet = { com.alananasss.kittytune.ui.pet.PetWindowState.toggle() },
-            onPlayPause = { playerViewModel.togglePlayPause() },
-            onNext = { playerViewModel.playNext() },
-            onPrevious = { playerViewModel.smartPrevious() },
-            onExit = {
-                com.alananasss.kittytune.core.AppInstance.isShuttingDown = true
-                exitApplication()
-            },
-        )
     } // End application
 } // End main
 
+/** Failures of a window being torn down while a frame was still in flight: nothing to report. */
+private fun isBenignWindowFailure(throwable: Throwable): Boolean {
+    var curr: Throwable? = throwable
+    while (curr != null) {
+        val msg = curr.message.orEmpty()
+        if (msg.contains("RootNodeOwner is already disposed", ignoreCase = true) ||
+            (msg.contains("ComposeScene", ignoreCase = true) && msg.contains("disposed", ignoreCase = true)) ||
+            msg.contains("Owner is already disposed", ignoreCase = true)
+        ) {
+            return true
+        }
+        curr = curr.cause
+    }
+    return false
+}
 
+/** The main window's keyboard shortcuts, seen before the focused element gets the key. */
+private fun handleMainWindowKey(event: androidx.compose.ui.input.key.KeyEvent, shortcutKeysHeld: MutableSet<Key>): Boolean {
+    if (com.alananasss.kittytune.ui.game.GameKeys.active) {
+        if (event.type == KeyEventType.KeyDown && event.key == Key.Escape) {
+            com.alananasss.kittytune.ui.game.GameKeys.escape()
+            return true
+        }
+        return com.alananasss.kittytune.ui.game.GameKeys.handle(event)
+    }
+    if (event.type == KeyEventType.KeyDown && event.key == Key.Escape) {
+        DesktopBackDispatcher.onBack()
+        return true
+    }
+    if (event.type == KeyEventType.KeyDown && !com.alananasss.kittytune.core.TextInputTracker.isFocused()) {
+        val isShift = event.isShiftPressed
+        val isCtrl = event.isCtrlPressed
+        val isAlt = event.isAltPressed
+        val isMeta = event.isMetaPressed
+        val noModifiers = !isShift && !isCtrl && !isAlt && !isMeta
+        val char = event.utf16CodePoint.toChar()
+
+        if (isCtrl) {
+            when (event.key) {
+                Key.Equals, Key.NumPadAdd -> {
+                    val prefs = PlayerPreferences()
+                    prefs.setUiScale((prefs.getUiScale() + 0.1f).coerceAtMost(1.3f))
+                    return true
+                }
+                Key.Minus, Key.NumPadSubtract -> {
+                    val prefs = PlayerPreferences()
+                    prefs.setUiScale((prefs.getUiScale() - 0.1f).coerceAtLeast(0.7f))
+                    return true
+                }
+                else -> if (char == '0' || char == 'à') {
+                    PlayerPreferences().setUiScale(1.0f)
+                    return true
+                }
+            }
+        }
+        val isNumberKey = when (event.key) {
+            Key.Zero, Key.One, Key.Two, Key.Three, Key.Four,
+            Key.Five, Key.Six, Key.Seven, Key.Eight, Key.Nine,
+            Key.NumPad0, Key.NumPad1, Key.NumPad2, Key.NumPad3, Key.NumPad4,
+            Key.NumPad5, Key.NumPad6, Key.NumPad7, Key.NumPad8, Key.NumPad9 -> true
+            else -> char in '0'..'9' || char in listOf('à', '&', 'é', '"', '\'', '(', '-', 'è', '_', 'ç')
+        }
+
+        val isShortcutKey = when {
+            !isCtrl && !isAlt && !isMeta -> when {
+                isNumberKey -> true
+                noModifiers -> when (event.key) {
+                    Key.Spacebar, Key.M, Key.L, Key.R, Key.S, Key.P, Key.H, Key.Q,
+                    Key.DirectionLeft, Key.DirectionRight, Key.G -> true
+                    else -> false
+                }
+                isShift -> when (event.key) {
+                    Key.DirectionRight, Key.DirectionLeft, Key.DirectionUp, Key.DirectionDown, Key.L, Key.S -> true
+                    else -> false
+                }
+                else -> false
+            }
+            else -> false
+        }
+
+        return if (isShortcutKey) {
+            com.alananasss.kittytune.core.GlobalShortcutDispatcher.dispatch(event)
+            shortcutKeysHeld += event.key
+            true
+        } else {
+            false
+        }
+    }
+    return event.type == KeyEventType.KeyUp && shortcutKeysHeld.remove(event.key)
+}
 
 /**
- * Keeps native Windows/macOS title bars in step with the palette while retaining system controls.
+ * Keeps the native Windows title bar in step with the palette while retaining the system controls (DWM caption
+ * colours on the window's HWND). macOS and Linux keep the system's own title bar.
  */
 @Composable
-private fun ThemedTitleBarEffect(window: java.awt.Window) {
+private fun ThemedTitleBarEffect(window: dev.nucleusframework.application.NucleusWindow) {
     val prefsSnapshot by com.alananasss.kittytune.core.Prefs.flow.collectAsState()
     val enabled = remember(prefsSnapshot) { PlayerPreferences().getThemedTitleBar() }
 
@@ -1050,15 +714,9 @@ private fun ThemedTitleBarEffect(window: java.awt.Window) {
     val latestDark by androidx.compose.runtime.rememberUpdatedState(dark)
 
     androidx.compose.runtime.LaunchedEffect(window, enabled) {
-        com.alananasss.kittytune.core.MacWindowIntegration.themeTitleBar(window, enabled)
         kotlinx.coroutines.delay(400)
         if (enabled) {
-            com.alananasss.kittytune.data.theme.WindowsTitleBar.apply(
-                window,
-                latestCaption,
-                latestCaptionText,
-                latestDark,
-            )
+            com.alananasss.kittytune.data.theme.WindowsTitleBar.apply(window, latestCaption, latestCaptionText, latestDark)
         } else {
             com.alananasss.kittytune.data.theme.WindowsTitleBar.reset(window)
         }
@@ -1073,96 +731,6 @@ private fun ThemedTitleBarEffect(window: java.awt.Window) {
     }
 }
 
-/**
- * Sets the underlying AWT Window, root panes and child canvas components to match the dynamic theme palette.
- * Registers hierarchy and resize listeners once per window and updates component backgrounds smoothly
- * without tearing down listeners on every animation frame.
- */
-@Composable
-private fun ThemedWindowBackgroundEffect(window: java.awt.Window) {
-    val scheme = androidx.compose.material3.MaterialTheme.colorScheme
-    val background = scheme.surfaceContainerLowest
-
-    val r = (background.red * 255f).toInt().coerceIn(0, 255)
-    val g = (background.green * 255f).toInt().coerceIn(0, 255)
-    val b = (background.blue * 255f).toInt().coerceIn(0, 255)
-    val awtBg = remember(r, g, b) { java.awt.Color(r, g, b) }
-    val latestBg = remember { androidx.compose.runtime.mutableStateOf(awtBg) }
-    latestBg.value = awtBg
-
-    fun applyBg(comp: java.awt.Component?, color: java.awt.Color) {
-        if (comp == null || !window.isDisplayable) return
-        runCatching {
-            comp.background = color
-            if (comp is javax.swing.JComponent) {
-                comp.isOpaque = true
-            }
-        }
-        if (comp is java.awt.Container) {
-            val children = runCatching { comp.components }.getOrNull() ?: return
-            for (child in children) {
-                applyBg(child, color)
-            }
-        }
-    }
-
-    fun applyAll(color: java.awt.Color) {
-        if (!window.isDisplayable) return
-        runCatching {
-            window.background = color
-            if (window is javax.swing.JFrame) {
-                window.rootPane?.background = color
-                window.contentPane?.background = color
-                window.layeredPane?.background = color
-            }
-            applyBg(window, color)
-        }
-    }
-
-    androidx.compose.runtime.SideEffect {
-        applyAll(awtBg)
-    }
-
-    androidx.compose.runtime.DisposableEffect(window) {
-        applyAll(latestBg.value)
-
-        val hierarchyListener = java.awt.event.HierarchyListener {
-            applyAll(latestBg.value)
-        }
-        val compListener = object : java.awt.event.ComponentAdapter() {
-            override fun componentResized(e: java.awt.event.ComponentEvent?) {
-                applyAll(latestBg.value)
-            }
-        }
-
-        window.addHierarchyListener(hierarchyListener)
-        window.addComponentListener(compListener)
-
-        onDispose {
-            window.removeHierarchyListener(hierarchyListener)
-            window.removeComponentListener(compListener)
-        }
-    }
-}
-
-private fun getScreenDeviceForPosition(x: Int?, y: Int?): java.awt.GraphicsDevice? {
-    return runCatching {
-        val ge = java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment()
-        val devices = ge.screenDevices
-        if (x != null && y != null) {
-            val pt = java.awt.Point(x, y)
-            devices.firstOrNull { dev ->
-                val b = dev.defaultConfiguration.bounds
-                if (b.contains(pt)) return@firstOrNull true
-                val sx = dev.defaultConfiguration.defaultTransform.scaleX.toFloat().coerceAtLeast(1f)
-                val sy = dev.defaultConfiguration.defaultTransform.scaleY.toFloat().coerceAtLeast(1f)
-                val scaledPt = java.awt.Point((x * sx).toInt(), (y * sy).toInt())
-                b.contains(scaledPt)
-            }
-        } else null
-    }.getOrNull()
-}
-
 internal data class ScreenMetricsDp(
     val screenWidthDp: Int,
     val screenHeightDp: Int,
@@ -1171,40 +739,21 @@ internal data class ScreenMetricsDp(
     val scaleY: Float,
 )
 
+/** The monitor at a dp point (or the primary one), in dp, from [com.alananasss.kittytune.core.ScreenGeometry]. */
 internal fun getScreenMetricsDp(
-    gc: java.awt.GraphicsConfiguration?,
     x: Int? = null,
     y: Int? = null,
 ): ScreenMetricsDp {
-    val config = gc ?: getScreenDeviceForPosition(x, y)?.defaultConfiguration ?: runCatching {
-        java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment().defaultScreenDevice.defaultConfiguration
-    }.getOrNull()
-
-    val scaleX = config?.defaultTransform?.scaleX?.toFloat()?.coerceAtLeast(1.0f) ?: 1.0f
-    val scaleY = config?.defaultTransform?.scaleY?.toFloat()?.coerceAtLeast(1.0f) ?: 1.0f
-
-    val screenBounds = config?.bounds ?: java.awt.Rectangle(0, 0, 1920, 1080)
-    val insets = config?.let { java.awt.Toolkit.getDefaultToolkit().getScreenInsets(it) } ?: java.awt.Insets(0, 0, 0, 0)
-
-    val usablePixelW = (screenBounds.width - insets.left - insets.right).coerceAtLeast(600)
-    val usablePixelH = (screenBounds.height - insets.top - insets.bottom).coerceAtLeast(400)
-    val usablePixelX = screenBounds.x + insets.left
-    val usablePixelY = screenBounds.y + insets.top
-
-    val screenW_Dp = (screenBounds.width / scaleX).toInt()
-    val screenH_Dp = (screenBounds.height / scaleY).toInt()
-
-    val usableW_Dp = (usablePixelW / scaleX).toInt()
-    val usableH_Dp = (usablePixelH / scaleY).toInt()
-    val usableX_Dp = (usablePixelX / scaleX).toInt()
-    val usableY_Dp = (usablePixelY / scaleY).toInt()
-
+    val geometry = com.alananasss.kittytune.core.ScreenGeometry
+    val screen = geometry.screenAt(x, y)
+    val usable = geometry.usableAt(x, y)
+    val scale = geometry.scaleAt(x, y)
     return ScreenMetricsDp(
-        screenWidthDp = screenW_Dp,
-        screenHeightDp = screenH_Dp,
-        usableBoundsDp = java.awt.Rectangle(usableX_Dp, usableY_Dp, usableW_Dp, usableH_Dp),
-        scaleX = scaleX,
-        scaleY = scaleY,
+        screenWidthDp = screen.width,
+        screenHeightDp = screen.height,
+        usableBoundsDp = java.awt.Rectangle(usable.x, usable.y, usable.width.coerceAtLeast(600), usable.height.coerceAtLeast(400)),
+        scaleX = scale,
+        scaleY = scale,
     )
 }
 
@@ -1216,39 +765,6 @@ internal fun isFullOrMaximizedDimension(
     val isNearScreen = curW >= metrics.screenWidthDp - 24 && curH >= metrics.screenHeightDp - 24
     val isNearUsable = curW >= metrics.usableBoundsDp.width - 24 && curH >= metrics.usableBoundsDp.height - 24
     return isNearScreen || isNearUsable
-}
-
-private fun getScreenBoundsFor(
-    gc: java.awt.GraphicsConfiguration?,
-    x: Int? = null,
-    y: Int? = null,
-): java.awt.Rectangle {
-    if (gc != null) return gc.bounds
-    val dev = getScreenDeviceForPosition(x, y)
-    if (dev != null) return dev.defaultConfiguration.bounds
-    return runCatching {
-        java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment().defaultScreenDevice.defaultConfiguration.bounds
-    }.getOrNull() ?: java.awt.Rectangle(0, 0, 1920, 1080)
-}
-
-private fun getUsableDesktopBounds(
-    gc: java.awt.GraphicsConfiguration?,
-    x: Int? = null,
-    y: Int? = null,
-): java.awt.Rectangle {
-    val config = gc ?: getScreenDeviceForPosition(x, y)?.defaultConfiguration ?: runCatching {
-        java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment().defaultScreenDevice.defaultConfiguration
-    }.getOrNull()
-    val bounds = config?.bounds ?: java.awt.Rectangle(0, 0, 1440, 900)
-    val insets = config?.let { java.awt.Toolkit.getDefaultToolkit().getScreenInsets(it) } ?: java.awt.Insets(0, 0, 0, 0)
-    val usableW = (bounds.width - insets.left - insets.right).coerceAtLeast(600)
-    val usableH = (bounds.height - insets.top - insets.bottom).coerceAtLeast(400)
-    return java.awt.Rectangle(
-        bounds.x + insets.left,
-        bounds.y + insets.top,
-        usableW,
-        usableH,
-    )
 }
 
 internal fun clampFloatingBounds(
@@ -1275,29 +791,4 @@ internal fun clampFloatingBounds(
     if (y < usable.y) y = usable.y
 
     return java.awt.Rectangle(x, y, w, h)
-}
-
-/** What the tray menu offers, read from the player at the moment it opens. */
-private fun trayMenuEntries(
-    playerViewModel: PlayerViewModel,
-    onShowWindow: () -> Unit,
-    onExit: () -> Unit,
-): List<com.alananasss.kittytune.core.Win32TrayMenu.Entry> {
-    val entry = com.alananasss.kittytune.core.Win32TrayMenu::Entry
-    val separator = com.alananasss.kittytune.core.Win32TrayMenu.Entry.Separator
-    val track = playerViewModel.currentTrack
-    return buildList {
-        if (track != null) {
-            val artist = track.displayArtist.ifBlank { track.user?.username.orEmpty() }
-            add(entry(listOfNotNull(track.title, artist.takeIf { it.isNotBlank() }).joinToString(" — "), null, false, false))
-            add(entry(if (playerViewModel.isPlaying) str("action_pause") else str("action_play"), { playerViewModel.togglePlayPause() }, false, false))
-            add(entry(str("player_next"), { playerViewModel.playNext() }, false, false))
-            add(entry(str("player_previous"), { playerViewModel.smartPrevious() }, false, false))
-            add(separator)
-        }
-        add(entry(str("menu_show_window"), onShowWindow, false, false))
-        add(entry(str("menu_mini_player_show"), { playerViewModel.toggleMiniPlayer() }, playerViewModel.isMiniPlayerVisible, false))
-        add(separator)
-        add(entry(str("menu_exit"), onExit, false, false))
-    }
 }

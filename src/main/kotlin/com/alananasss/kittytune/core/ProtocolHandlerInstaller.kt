@@ -73,10 +73,7 @@ object ProtocolHandlerInstaller {
 
     internal fun locateWindowsExecutable(): File? {
         val candidates = buildList {
-            System.getProperty("jpackage.app-path")?.takeIf { it.isNotBlank() }?.let { add(File(it)) }
-            runCatching { ProcessHandle.current().info().command().orElse(null) }.getOrNull()
-                ?.takeIf { it.endsWith("KittyTune.exe", ignoreCase = true) }
-                ?.let { add(File(it)) }
+            AppLocation.executable?.takeIf { it.name.equals("KittyTune.exe", ignoreCase = true) }?.let { add(it) }
             System.getenv("LOCALAPPDATA")?.takeIf { it.isNotBlank() }?.let { localAppData ->
                 add(File(localAppData, "KittyTune\\KittyTune.exe"))
                 add(File(localAppData, "Programs\\KittyTune\\KittyTune.exe"))
@@ -126,20 +123,7 @@ object ProtocolHandlerInstaller {
         }
     }
 
-    private fun locateMacAppBundle(): File? {
-        val starts = listOfNotNull(
-            System.getProperty("jpackage.app-path"),
-            System.getProperty("java.home"),
-        )
-        for (start in starts) {
-            var dir: File? = File(start).absoluteFile
-            while (dir != null) {
-                if (dir.name.endsWith(".app") && File(dir, "Contents/Info.plist").isFile) return dir
-                dir = dir.parentFile
-            }
-        }
-        return null
-    }
+    private fun locateMacAppBundle(): File? = AppLocation.macBundle
 
     private interface CoreFoundation : Library {
         fun CFURLCreateFromFileSystemRepresentation(allocator: Pointer?, bytes: ByteArray, length: Long, directory: Byte): Pointer?

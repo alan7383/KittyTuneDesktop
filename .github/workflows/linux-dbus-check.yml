@@ -4,7 +4,6 @@ on:
   pull_request:
     paths:
       - 'build.gradle.kts'
-      - 'proguard-rules.pro'
       - 'src/**'
       - 'scripts/check-linux-*'
       - '.github/workflows/linux-dbus-check.yml'
@@ -20,7 +19,7 @@ jobs:
       matrix:
         runner: [ubuntu-24.04, ubuntu-24.04-arm]
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 45
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-java@v6
@@ -31,15 +30,14 @@ jobs:
       - name: Install desktop test dependencies
         run: |
           sudo apt-get -o Acquire::Retries=3 -o APT::Update::Error-Mode=any update
-          sudo apt-get -o Acquire::Retries=3 install -y fakeroot python3-dbus python3-gi dbus-x11 xvfb xauth playerctl libasound2t64 libgl1 libegl1
-      - name: Test D-Bus services and build release package
+          sudo apt-get -o Acquire::Retries=3 install -y build-essential zlib1g-dev patchelf libgtk-3-dev libdbus-1-dev libglib2.0-dev libx11-dev fakeroot python3-dbus python3-gi dbus-x11 xvfb xauth playerctl libasound2t64 libgl1 libegl1
+      - name: Test D-Bus services and build the native app
         run: |
-          dbus-run-session -- bash gradlew :test --tests '*NativeDemucsPlatformTest' --tests '*ConfiguredDemucsTest' --tests '*KaraokeOnnxFallbackTest' --tests '*LinuxOAuthCallbackTest' --tests '*MprisServiceTest*' --tests '*LinuxStatusNotifierServiceTest*' --tests '*LazyAudioEngineTest*' --tests '*LocalMediaScanIndexTest*' --tests 'TimeStretcherTest' --tests '*AmbientPcmTest' --tests '*StreamingAmbientPlaybackTest' --tests '*RainPlayerTest' --tests '*LinuxUpdateAssetsTest' -PdesktopOnly=true --console=plain
-          bash gradlew packageReleaseDeb -PdesktopOnly=true --console=plain
-      - name: Exercise final Debian package with its embedded runtime
+          dbus-run-session -- bash gradlew :test --tests '*NativeDemucsPlatformTest' --tests '*ConfiguredDemucsTest' --tests '*KaraokeOnnxFallbackTest' --tests '*LinuxOAuthCallbackTest' --tests '*MprisServiceTest*' --tests '*LazyAudioEngineTest*' --tests '*LocalMediaScanIndexTest*' --tests 'TimeStretcherTest' --tests '*AmbientPcmTest' --tests '*StreamingAmbientPlaybackTest' --tests '*RainPlayerTest' --tests '*LinuxUpdateAssetsTest' -PdesktopOnly=true --console=plain
+          bash gradlew createGraalvmNativeDistributable -PdesktopOnly=true --console=plain --no-configuration-cache
+      - name: Exercise the native app (MPRIS, tray, notifications over D-Bus)
         run: |
-          package=$(find build/compose/binaries/main-release/deb -name '*.deb' -print -quit)
-          bash scripts/check-linux-package.sh "$package"
+          dbus-run-session -- xvfb-run -a python3 scripts/check-linux-dbus.py build/compose/binaries/main/graalvm-app/kitty-tune --private-watcher
       - uses: actions/upload-artifact@v7
         if: always()
         with:

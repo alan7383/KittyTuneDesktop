@@ -90,25 +90,25 @@ object StartupTimeline {
      * are all `EventQueue.getNextEvent`, the work is on Skiko's render thread and this is the first paint;
      * if they are something of ours, that is a function to move off the start-up path.
      */
-    fun traceUntilWindowVisible(window: java.awt.Window, timeoutMs: Long = 8_000) {
+    fun traceUntilWindowVisible(isShowing: () -> Boolean, timeoutMs: Long = 8_000) {
         if (!isEnabled) return
         Thread({
             runCatching {
                 val deadline = System.currentTimeMillis() + timeoutMs
                 val samples = LinkedHashMap<String, Long>()
-                while (!window.isShowing && System.currentTimeMillis() < deadline) {
+                while (!isShowing() && System.currentTimeMillis() < deadline) {
                     val stack = awtThreadStack()
                     if (stack != null) samples.putIfAbsent(stack, System.currentTimeMillis())
                     Thread.sleep(50)
                 }
-                if (window.isShowing) {
+                if (isShowing()) {
                     markOnce("window is on screen (showing)")
                 } else {
                     markOnce("window never showed within ${timeoutMs} ms")
                 }
                 if (samples.isNotEmpty()) {
                     val text = buildString {
-                        appendLine("   --- AWT thread while the window was not on screen ---")
+                        appendLine("   --- UI thread while the window was not on screen ---")
                         samples.forEach { (stack, at) ->
                             appendLine("   +${pad(at - processStartMs, 5)} ms  ${stack.replace("\n", "\n              ")}")
                         }
@@ -123,9 +123,9 @@ object StartupTimeline {
         }
     }
 
-    /** The top of the thread that dispatches AWT events, which is the one that paints and lays out. */
+    /** The top of the main thread: Tao runs its event loop there, and that is where layout and drawing happen. */
     private fun awtThreadStack(): String? {
-        val thread = Thread.getAllStackTraces().keys.firstOrNull { it.name.startsWith("AWT-EventQueue") }
+        val thread = Thread.getAllStackTraces().keys.firstOrNull { it.name == "main" }
             ?: return null
         val frames = thread.stackTrace.take(STACK_FRAMES).joinToString("\n") { "at $it" }
         return frames.ifBlank { null }

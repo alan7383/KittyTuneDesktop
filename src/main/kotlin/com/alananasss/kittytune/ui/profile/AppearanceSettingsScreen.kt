@@ -290,15 +290,15 @@ private fun FontPickerDialog(
                     }
                 }
                 TextButton(shapes = ButtonDefaults.shapes(),
-                    onClick = {
-                        val picked = pickFontFile(str("font_add")) ?: return@TextButton
+                    onClick = { com.alananasss.kittytune.core.NativeFileDialog.launch {
+                        val picked = pickFontFile(str("font_add")) ?: return@launch
                         val stored = fonts.import(picked)
                         rejected = stored == null
                         if (stored != null) {
                             options = fonts.pickerOptions()
                             onSelect(com.alananasss.kittytune.ui.theme.AppFont.UserFile(stored))
                         }
-                    },
+                    } },
                     modifier = Modifier.padding(top = 8.dp).settingHighlight("font_add", CircleShape),
                 ) {
                     Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -313,7 +313,7 @@ private fun FontPickerDialog(
 }
 
 /** The system's own file dialog, filtered to fonts. */
-private fun pickFontFile(title: String): java.io.File? =
+private suspend fun pickFontFile(title: String): java.io.File? =
     com.alananasss.kittytune.core.NativeFileDialog.openFile(
         title,
         com.alananasss.kittytune.core.NativeFileDialog.FileType(title, listOf("ttf", "otf")),

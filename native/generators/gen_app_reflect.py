@@ -19,17 +19,27 @@ def is_jna(cls, seen=()):
     for itf in info['interfaces']:
         if itf and (itf.startswith('com/sun/jna/') or (itf not in seen and is_jna(itf, seen + (cls,)))): return True
     return False
+def is_jna_callback(cls):
+    info = infos.get(cls)
+    if not info or info['is_interface']: return False
+    return any(itf and itf.startswith('com/sun/jna/') for itf in info['interfaces'])
 jna_proxies = sorted(c.replace('/', '.') for c in infos if is_jna(c))
-for n in zipfile.ZipFile(jar).namelist():
+jna_callbacks = {c.replace('/', '.') for c in infos if is_jna_callback(c)}
+for n in z.namelist():
     if not n.endswith('.class') or not n.startswith('com/alananasss/'): continue
     cls = n[:-6].replace('/', '.')
     if re.search(r'\$\d', cls) or 'ComposableSingletons' in cls or '$lambda' in cls: continue
-    if b'Lretrofit2/http/' in zipfile.ZipFile(jar).read(n): proxies.append(cls)
+    if b'Lretrofit2/http/' in z.read(n): proxies.append(cls)
     names.append(cls)
 os.makedirs(outdir, exist_ok=True)
-meta = {"reflection": [dict({"type": c, "allDeclaredFields": True, "allDeclaredConstructors": True,
-                        "unsafeAllocated": True}, **({"allDeclaredMethods": True} if c in proxies else {})) for c in names] + [{"type": {"proxy": [c]}} for c in proxies + jna_proxies]}
-res = sorted(n for n in zipfile.ZipFile(jar).namelist() if not n.endswith('.class') and not n.endswith('/') and not n.startswith('META-INF/') and n not in SHIPPED_AS_FILES)
+def entry_for(c):
+    d = {"type": c, "allDeclaredFields": True, "allDeclaredConstructors": True, "unsafeAllocated": True}
+    if c in proxies: d["allDeclaredMethods"] = True
+    if c in jna_callbacks:
+        d.update({"allPublicFields": True, "allDeclaredMethods": True, "allPublicMethods": True})
+    return d
+meta = {"reflection": [entry_for(c) for c in names] + [{"type": {"proxy": [c]}} for c in proxies + jna_proxies]}
+res = sorted(n for n in z.namelist() if not n.endswith('.class') and not n.endswith('/') and not n.startswith('META-INF/') and n not in SHIPPED_AS_FILES)
 meta["resources"] = [{"glob": r} for r in res]
 json.dump(meta, open(os.path.join(outdir, 'reachability-metadata.json'), 'w'), indent=1)
-print(len(names), 'classes', len(res), 'resources', len(proxies), 'retrofit proxies,', len(jna_proxies), 'JNA proxies')
+print(len(names), 'classes', len(res), 'resources', len(proxies), 'retrofit proxies,', len(jna_proxies), 'JNA proxies,', len(jna_callbacks), 'JNA callbacks')

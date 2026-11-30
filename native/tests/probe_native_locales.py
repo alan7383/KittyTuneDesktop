@@ -7,11 +7,13 @@ source.write_text('import java.text.*; import java.util.*; public class LocalePr
 subprocess.run(['javac','-d',str(root),str(source)],check=True)
 tags=['it-IT','ja-JP','ar-EG','zh-CN','en-US','fr-FR']
 expected={tag:subprocess.check_output(['java','-cp',str(root),'LocaleProbe',tag],text=True,encoding='utf-8').strip() for tag in tags}
-old=subprocess.check_output(['git','show','a7f7bd925d7d38fe9d1311edc7e72f680014279d:native/args/native.args.template'],cwd=repo,text=True)
-new=(repo/'native/args/native.args.template').read_text()
+old=subprocess.check_output(['git','show','d12139aa75bfa398ed20360247de06064f4cadb3:build.gradle.kts'],cwd=repo,text=True)
+new=(repo/'build.gradle.kts').read_text()
 result={'expected':expected,'modes':{}}
 for mode,args in [('before',old),('after',new)]:
-    option=next(line for line in args.splitlines() if (line.startswith('-H:IncludeLocales=') or line=='-H:+IncludeAllLocales'))
+    options=re.findall(r'"(-H:(?:IncludeLocales=[^"]+|\+IncludeAllLocales))"', args)
+    assert len(options)==1, options
+    option=options[0]
     command=['native-image.cmd','-J-Xmx3g','--parallelism=2',option,'-cp',str(root),'-o',str(root/mode)]
     subprocess.run([*command,'LocaleProbe'],check=True)
     actual={tag:subprocess.check_output([str(root/(mode+'.exe')),tag],text=True,encoding='utf-8').strip() for tag in tags}

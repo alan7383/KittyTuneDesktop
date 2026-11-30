@@ -346,7 +346,7 @@ fun DeezerSettingsScreen(
                                 icon = Icons.AutoMirrored.Rounded.Login,
                                 onClick = {
                                     runCatching {
-                                        java.awt.Desktop.getDesktop().browse(URI("https://www.deezer.com"))
+                                        com.alananasss.kittytune.core.openUrl("https://www.deezer.com")
                                     }
                                     showCookieDialog = true
                                 }

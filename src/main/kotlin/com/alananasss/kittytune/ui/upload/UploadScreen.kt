@@ -33,7 +33,7 @@ import com.alananasss.kittytune.core.str
 import com.alananasss.kittytune.data.upload.*
 import com.alananasss.kittytune.ui.common.ExpressiveConnectedButtonGroup
 import java.awt.datatransfer.DataFlavor
-import java.awt.dnd.*
+import androidx.compose.foundation.draganddrop.dragAndDropTarget
 import java.awt.image.BufferedImage
 import java.io.File
 import java.text.SimpleDateFormat
@@ -86,71 +86,32 @@ fun UploadScreen(
 
     var isDraggingOver by remember { mutableStateOf(false) }
 
-    DisposableEffect(viewModel.selectedFile) {
-        val dropTargetListener = object : DropTargetListener {
-            override fun dragEnter(dtde: DropTargetDragEvent) {
-                if (isDragAcceptable(dtde.currentDataFlavors)) {
-                    dtde.acceptDrag(DnDConstants.ACTION_COPY)
-                    isDraggingOver = true
-                } else {
-                    dtde.rejectDrag()
-                }
+    // Files dropped on the window. Tao delivers them as paths (TaoDragAndDropPayload); there is no AWT drop
+    // target to attach to any more.
+    val dropTarget = remember(viewModel) {
+        object : androidx.compose.ui.draganddrop.DragAndDropTarget {
+            override fun onEntered(event: androidx.compose.ui.draganddrop.DragAndDropEvent) {
+                isDraggingOver = true
             }
 
-            override fun dragOver(dtde: DropTargetDragEvent) {
-                if (isDragAcceptable(dtde.currentDataFlavors)) {
-                    dtde.acceptDrag(DnDConstants.ACTION_COPY)
-                    isDraggingOver = true
-                } else {
-                    dtde.rejectDrag()
-                }
-            }
-
-            override fun dropActionChanged(dtde: DropTargetDragEvent) {}
-
-            override fun dragExit(dte: DropTargetEvent) {
+            override fun onExited(event: androidx.compose.ui.draganddrop.DragAndDropEvent) {
                 isDraggingOver = false
             }
 
-            override fun drop(dtde: DropTargetDropEvent) {
+            override fun onEnded(event: androidx.compose.ui.draganddrop.DragAndDropEvent) {
                 isDraggingOver = false
-                try {
-                    dtde.acceptDrop(DnDConstants.ACTION_COPY)
-                    val files = extractFilesFromTransferable(dtde.transferable)
-                    val audioFile = files.firstOrNull { file ->
-                        val ext = file.extension.lowercase()
-                        ext in listOf("mp3", "wav", "flac", "aac", "ogg", "m4a", "aiff")
-                    }
-                    val imageFile = files.firstOrNull { file ->
-                        val ext = file.extension.lowercase()
-                        ext in listOf("jpg", "jpeg", "png", "webp")
-                    }
-
-                    if (audioFile != null) {
-                        viewModel.onFileSelected(audioFile)
-                        dtde.dropComplete(true)
-                    } else if (imageFile != null) {
-                        viewModel.onArtworkSelected(imageFile)
-                        dtde.dropComplete(true)
-                    } else {
-                        dtde.dropComplete(false)
-                    }
-                } catch (e: Exception) {
-                    e.printStackTrace()
-                    dtde.dropComplete(false)
-                }
             }
-        }
 
-        val cleanupList = mutableListOf<Pair<java.awt.Component, DropTarget?>>()
-        val windows = java.awt.Window.getWindows()
-        windows.forEach { win ->
-            attachDropTargetRecursively(win, dropTargetListener, cleanupList)
-        }
-
-        onDispose {
-            cleanupList.forEach { (comp, oldTarget) ->
-                comp.dropTarget = oldTarget
+            override fun onDrop(event: androidx.compose.ui.draganddrop.DragAndDropEvent): Boolean {
+                isDraggingOver = false
+                val files = droppedFiles(event)
+                val audioFile = files.firstOrNull { it.extension.lowercase() in listOf("mp3", "wav", "flac", "aac", "ogg", "m4a", "aiff") }
+                val imageFile = files.firstOrNull { it.extension.lowercase() in listOf("jpg", "jpeg", "png", "webp") }
+                return when {
+                    audioFile != null -> { viewModel.onFileSelected(audioFile); true }
+                    imageFile != null -> { viewModel.onArtworkSelected(imageFile); true }
+                    else -> false
+                }
             }
         }
     }
@@ -176,6 +137,7 @@ fun UploadScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.surface)
+            .dragAndDropTarget(shouldStartDragAndDrop = { true }, target = dropTarget)
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
             // Top Bar
@@ -4241,15 +4203,15 @@ private fun SwitchRow(
 
 // ---------------- FILE CHOOSER HELPERS ----------------
 // The dialog Explorer itself uses (AWT's FileDialog froze the app while it was open and surfaced behind it).
-private fun openNativeAudioFileChooser(onFileSelected: (File) -> Unit) {
-    com.alananasss.kittytune.core.NativeFileDialog.openFile(
+private fun openNativeAudioFileChooser(onFileSelected: (File) -> Unit) = com.alananasss.kittytune.core.NativeFileDialog.launch {
+    openFile(
         str("upload_choose_audio"),
         com.alananasss.kittytune.core.NativeFileDialog.FileType("Audio", listOf("mp3", "wav", "flac", "aac", "ogg", "m4a", "aiff")),
     )?.let(onFileSelected)
 }
 
-private fun openNativeImageFileChooser(onFileSelected: (File) -> Unit) {
-    com.alananasss.kittytune.core.NativeFileDialog.openFile(
+private fun openNativeImageFileChooser(onFileSelected: (File) -> Unit) = com.alananasss.kittytune.core.NativeFileDialog.launch {
+    openFile(
         str("upload_choose_artwork"),
         com.alananasss.kittytune.core.NativeFileDialog.FileType("Images", listOf("jpg", "jpeg", "png", "webp")),
     )?.let(onFileSelected)
@@ -4342,16 +4304,10 @@ private fun extractFilesFromTransferable(transferable: java.awt.datatransfer.Tra
     return result
 }
 
-private fun attachDropTargetRecursively(
-    component: java.awt.Component,
-    listener: DropTargetListener,
-    cleanupList: MutableList<Pair<java.awt.Component, DropTarget?>>
-) {
-    cleanupList.add(component to component.dropTarget)
-    component.dropTarget = DropTarget(component, DnDConstants.ACTION_COPY_OR_MOVE, listener, true)
-    if (component is java.awt.Container) {
-        for (child in component.components) {
-            attachDropTargetRecursively(child, listener, cleanupList)
-        }
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
+private fun droppedFiles(event: androidx.compose.ui.draganddrop.DragAndDropEvent): List<File> {
+    (event.nativeEvent as? dev.nucleusframework.window.tao.TaoDragAndDropPayload)?.let { payload ->
+        return payload.files.map(::File)
     }
+    return emptyList()
 }
