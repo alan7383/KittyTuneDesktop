@@ -20,6 +20,7 @@ version = "1.8.0"
 
 val desktopIsWindows = System.getProperty("os.name").startsWith("Windows", ignoreCase = true)
 val desktopIsLinux = System.getProperty("os.name").startsWith("Linux", ignoreCase = true)
+val desktopIsMac = System.getProperty("os.name").lowercase().let { it.contains("mac") || it.contains("darwin") }
 /** The Skiko build Compose 1.13.0-rc01 and Nucleus 3.0 are compiled against. */
 val SKIKO_VERSION = "0.156.1"
 // Keep Windows app images separate by version, including when an older build is running.
@@ -342,7 +343,7 @@ nucleus {
                     dev.nucleusframework.desktop.application.dsl.NativeImageOptimization.LEVEL_2
                 },
             )
-            maxHeapSize.set(if (desktopIsLinux) "384m" else "512m")
+            maxHeapSize.set(if (desktopIsLinux || desktopIsMac) "384m" else "512m")
             garbageCollector.set(dev.nucleusframework.desktop.application.dsl.NativeImageGarbageCollector.G1)
             autoIncludeResources.set(true)
             reflectionForProjectClasses.set(true)
@@ -366,6 +367,9 @@ nucleus {
             // system (linux-x86_64/*.so), which the Windows trace cannot list.
             if (System.getProperty("os.name").lowercase().contains("linux")) {
                 buildArgs.add("-H:ConfigurationFileDirectories=${project.file("native/config/trace-linux").absolutePath}")
+            }
+            if (desktopIsMac) {
+                buildArgs.add("-H:ConfigurationFileDirectories=${project.file("native/config/trace-macos").absolutePath}")
             }
             val graalGeneratedDir = layout.buildDirectory.dir("graalvm/generated").get().asFile
             buildArgs.addAll(
@@ -391,10 +395,13 @@ nucleus {
     }
 }
 
-abstract class ExtractLinuxExternalNativesTask : DefaultTask() {
+abstract class ExtractExternalNativesTask : DefaultTask() {
     @get:InputFiles
     @get:Classpath
     abstract val runtimeJars: ConfigurableFileCollection
+
+    @get:Input
+    abstract val targetPlatform: Property<String>
 
     @get:Input
     abstract val osArch: Property<String>
@@ -410,17 +417,37 @@ abstract class ExtractLinuxExternalNativesTask : DefaultTask() {
 
         val arch = osArch.get().lowercase()
         val isArm64 = arch.contains("aarch64") || arch.contains("arm64")
-        val bytedecoArch = if (isArm64) "linux-arm64" else "linux-x86_64"
-        val ortArch = if (isArm64) "linux-aarch64" else "linux-x64"
-        val jnaArch = if (isArm64) "linux-aarch64" else "linux-x86-64"
+        val platform = targetPlatform.get()
 
-        val prefixes = listOf(
-            "org/bytedeco/ffmpeg/$bytedecoArch/",
-            "org/bytedeco/javacpp/$bytedecoArch/",
-            "org/bytedeco/tensorflowlite/$bytedecoArch/",
-            "ai/onnxruntime/native/$ortArch/",
-            "com/sun/jna/$jnaArch/",
-        )
+        val prefixes = when (platform) {
+            "linux" -> {
+                val bytedecoArch = if (isArm64) "linux-arm64" else "linux-x86_64"
+                val ortArch = if (isArm64) "linux-aarch64" else "linux-x64"
+                val jnaArch = if (isArm64) "linux-aarch64" else "linux-x86-64"
+                listOf(
+                    "org/bytedeco/ffmpeg/$bytedecoArch/",
+                    "org/bytedeco/javacpp/$bytedecoArch/",
+                    "org/bytedeco/tensorflowlite/$bytedecoArch/",
+                    "ai/onnxruntime/native/$ortArch/",
+                    "com/sun/jna/$jnaArch/",
+                )
+            }
+            "macos" -> {
+                val bytedecoArch = if (isArm64) "macosx-arm64" else "macosx-x86_64"
+                val ortArch = if (isArm64) "osx-aarch64" else "osx-x64"
+                val jnaArch = if (isArm64) "darwin-aarch64" else "darwin-x86-64"
+                val sqliteArch = if (isArm64) "aarch64" else "x86_64"
+                listOf(
+                    "org/bytedeco/ffmpeg/$bytedecoArch/",
+                    "org/bytedeco/javacpp/$bytedecoArch/",
+                    "org/bytedeco/tensorflowlite/$bytedecoArch/",
+                    "ai/onnxruntime/native/$ortArch/",
+                    "com/sun/jna/$jnaArch/",
+                    "org/sqlite/native/Mac/$sqliteArch/",
+                )
+            }
+            else -> emptyList()
+        }
 
         for (jar in runtimeJars.files) {
             if (!jar.isFile || !jar.name.endsWith(".jar")) continue
@@ -430,8 +457,13 @@ abstract class ExtractLinuxExternalNativesTask : DefaultTask() {
                     val entry = entries.nextElement()
                     if (entry.isDirectory) continue
                     val name = entry.name
-                    if (!name.contains(".so")) continue
-                    if (prefixes.none { name.startsWith(it) }) continue
+                    if (name.contains(".dSYM/")) continue
+                    val isMatchingLib = when (platform) {
+                        "linux" -> name.contains(".so")
+                        "macos" -> name.endsWith(".dylib") || name.endsWith(".jnilib")
+                        else -> false
+                    }
+                    if (!isMatchingLib || prefixes.none { name.startsWith(it) }) continue
                     val target = File(out, name.substringAfterLast('/'))
                     zip.getInputStream(entry).use { input ->
                         target.outputStream().use { output -> input.copyTo(output) }
@@ -442,33 +474,80 @@ abstract class ExtractLinuxExternalNativesTask : DefaultTask() {
             }
         }
 
-        val hasPatchelf = runCatching {
-            ProcessBuilder("patchelf", "--version").redirectErrorStream(true).start().waitFor() == 0
-        }.getOrDefault(false)
-        if (hasPatchelf) {
-            out.listFiles()?.filter { it.isFile && it.name.contains(".so") }?.forEach { so ->
-                val cmd = if (so.name == "libonnxruntime4j_jni.so") {
-                    listOf("patchelf", "--set-rpath", "\$ORIGIN", "--replace-needed", "libonnxruntime.so.1", "libonnxruntime.so", so.absolutePath)
-                } else {
-                    listOf("patchelf", "--set-rpath", "\$ORIGIN", so.absolutePath)
-                }
-                val proc = ProcessBuilder(cmd).redirectErrorStream(true).start()
-                val log = proc.inputStream.bufferedReader().readText()
-                if (proc.waitFor() != 0) {
-                    logger.warn("patchelf failed for ${so.name}: ${log.trim()}")
+        if (platform == "linux") {
+            val hasPatchelf = runCatching {
+                ProcessBuilder("patchelf", "--version").redirectErrorStream(true).start().waitFor() == 0
+            }.getOrDefault(false)
+            if (hasPatchelf) {
+                out.listFiles()?.filter { it.isFile && it.name.contains(".so") }?.forEach { so ->
+                    val cmd = if (so.name == "libonnxruntime4j_jni.so") {
+                        listOf("patchelf", "--set-rpath", "\$ORIGIN", "--replace-needed", "libonnxruntime.so.1", "libonnxruntime.so", so.absolutePath)
+                    } else {
+                        listOf("patchelf", "--set-rpath", "\$ORIGIN", so.absolutePath)
+                    }
+                    runToolChecked(cmd, "patchelf", so.name)
                 }
             }
+        } else if (platform == "macos") {
+            out.listFiles()?.filter { it.isFile && (it.name.endsWith(".dylib") || it.name.endsWith(".jnilib")) }?.forEach { lib ->
+                val otoolDeps = runCatching {
+                    val proc = ProcessBuilder("otool", "-L", lib.absolutePath).redirectErrorStream(true).start()
+                    val text = proc.inputStream.bufferedReader().readText()
+                    if (proc.waitFor() == 0) text else ""
+                }.getOrDefault("")
+                if (!otoolDeps.contains("@rpath/")) return@forEach
+
+                val hasLoaderRpath = runCatching {
+                    val proc = ProcessBuilder("otool", "-l", lib.absolutePath).redirectErrorStream(true).start()
+                    val text = proc.inputStream.bufferedReader().readText()
+                    proc.waitFor() == 0 && text.contains("@loader_path")
+                }.getOrDefault(false)
+                val needsOrtRename = lib.name == "libonnxruntime4j_jni.dylib" && otoolDeps.contains("@rpath/libonnxruntime.1.dylib")
+                if (hasLoaderRpath && !needsOrtRename) return@forEach
+
+                runToolChecked(listOf("codesign", "--remove-signature", lib.absolutePath), "codesign", lib.name)
+                if (!hasLoaderRpath) {
+                    runToolChecked(listOf("install_name_tool", "-add_rpath", "@loader_path", lib.absolutePath), "install_name_tool", lib.name)
+                }
+                if (needsOrtRename) {
+                    runToolChecked(
+                        listOf("install_name_tool", "-change", "@rpath/libonnxruntime.1.dylib", "@loader_path/libonnxruntime.dylib", lib.absolutePath),
+                        "install_name_tool",
+                        lib.name,
+                    )
+                }
+                runToolChecked(listOf("codesign", "--force", "--sign", "-", lib.absolutePath), "codesign", lib.name)
+            }
+        }
+    }
+
+    private fun runToolChecked(cmd: List<String>, tool: String, fileName: String) {
+        val proc = ProcessBuilder(cmd).redirectErrorStream(true).start()
+        val log = proc.inputStream.bufferedReader().readText()
+        if (proc.waitFor() != 0) {
+            logger.warn("$tool failed for $fileName: ${log.trim()}")
         }
     }
 }
 
-val prepareLinuxExternalNatives = tasks.register<ExtractLinuxExternalNativesTask>("prepareLinuxExternalNatives") {
+val prepareLinuxExternalNatives = tasks.register<ExtractExternalNativesTask>("prepareLinuxExternalNatives") {
     group = "distribution"
     description = "Extracts Linux native libraries beside the executable instead of embedding them in the GraalVM heap."
     enabled = desktopIsLinux
     runtimeJars.from(configurations.named("runtimeClasspath"))
+    targetPlatform.set("linux")
     osArch.set(System.getProperty("os.arch"))
     outputDir.set(layout.buildDirectory.dir("generated/app-resources/linux"))
+}
+
+val prepareMacExternalNatives = tasks.register<ExtractExternalNativesTask>("prepareMacExternalNatives") {
+    group = "distribution"
+    description = "Extracts macOS native libraries into Contents/MacOS instead of embedding them in the GraalVM heap."
+    enabled = desktopIsMac
+    runtimeJars.from(configurations.named("runtimeClasspath"))
+    targetPlatform.set("macos")
+    osArch.set(System.getProperty("os.arch"))
+    outputDir.set(layout.buildDirectory.dir("generated/app-resources/macos"))
 }
 
 val prepareBundledAppResources = tasks.register<Copy>("prepareBundledAppResources") {
@@ -483,27 +562,31 @@ val prepareBundledAppResources = tasks.register<Copy>("prepareBundledAppResource
 tasks.matching {
     it.name != "prepareBundledAppResources" &&
         it.name != "prepareLinuxExternalNatives" &&
+        it.name != "prepareMacExternalNatives" &&
         it.name.contains("AppResources")
 }.configureEach {
     dependsOn(prepareBundledAppResources)
     if (desktopIsLinux) dependsOn(prepareLinuxExternalNatives)
+    if (desktopIsMac) dependsOn(prepareMacExternalNatives)
 }
 
 tasks.matching { it.name == "runGraalvmNative" }.configureEach {
     val fontsSrc = layout.projectDirectory.dir("src/main/resources/fonts").asFile
     val fontsDst = layout.buildDirectory.dir("compose/tmp/main/graalvm/nativeCompile/fonts").get().asFile
-    val linuxLibsSrc = layout.buildDirectory.dir("generated/app-resources/linux").get().asFile
-    val linuxLibsDst = layout.buildDirectory.dir("compose/tmp/main/graalvm/nativeCompile").get().asFile
+    val libsDirName = if (desktopIsMac) "macos" else "linux"
+    val externalLibsSrc = layout.buildDirectory.dir("generated/app-resources/$libsDirName").get().asFile
+    val externalLibsDst = layout.buildDirectory.dir("compose/tmp/main/graalvm/nativeCompile").get().asFile
     if (desktopIsLinux) dependsOn(prepareLinuxExternalNatives)
+    if (desktopIsMac) dependsOn(prepareMacExternalNatives)
     doFirst {
         fontsDst.mkdirs()
         listOf("kittytune_flex.ttf", "OFL-KittyTuneFlex.txt").forEach { name ->
             fontsSrc.resolve(name).copyTo(fontsDst.resolve(name), overwrite = true)
         }
-        if (desktopIsLinux && linuxLibsSrc.isDirectory) {
-            linuxLibsDst.mkdirs()
-            linuxLibsSrc.listFiles()?.filter { it.isFile }?.forEach { lib ->
-                lib.copyTo(linuxLibsDst.resolve(lib.name), overwrite = true)
+        if ((desktopIsLinux || desktopIsMac) && externalLibsSrc.isDirectory) {
+            externalLibsDst.mkdirs()
+            externalLibsSrc.listFiles()?.filter { it.isFile }?.forEach { lib ->
+                lib.copyTo(externalLibsDst.resolve(lib.name), overwrite = true)
             }
         }
     }
@@ -545,10 +628,11 @@ val generateGraalvmExtraMetadata = tasks.register("generateGraalvmExtraMetadata"
 tasks.matching { it.name == "unpackGraalvmNucleusNatives" }.configureEach {
     val nucleusAppJar = layout.buildDirectory.dir("compose/tmp/main/graalvm/nucleus-natives").get().asFile.resolve("app.jar")
     val isLinux = desktopIsLinux
+    val isMac = desktopIsMac
     doLast {
         if (nucleusAppJar.isFile) {
             StripForeignNativesTask.stripJarEntries(nucleusAppJar, logger) {
-                StripForeignNativesTask.shouldKeepGraalvmResource(it, isLinux)
+                StripForeignNativesTask.shouldKeepGraalvmResource(it, isLinux, isMac)
             }
         }
     }
@@ -558,12 +642,13 @@ tasks.matching { it.name == "nativeImageCompile" }.configureEach {
     dependsOn(generateGraalvmExtraMetadata)
     val graalTmp = layout.buildDirectory.dir("compose/tmp/main/graalvm").get().asFile
     val isLinux = desktopIsLinux
+    val isMac = desktopIsMac
     val nonFlexFontGlobs = (layout.projectDirectory.dir("src/main/resources/fonts").asFile.listFiles() ?: emptyArray())
         .filter { it.isFile && it.name != "kittytune_flex.ttf" }
         .map { "\"glob\": \"fonts/${it.name}\"" }
         .sorted()
     doFirst {
-        // Shipped beside the executable (BundledFontFile and Linux externalized native libs); prevent
+        // Shipped beside the executable (BundledFontFile and externalized native libs); prevent
         // auto-included/static globs and app.jar from pulling them into the native-image heap.
         val nucleusAppJar = graalTmp.resolve("nucleus-natives/app.jar")
         if (nucleusAppJar.isFile) {
@@ -571,7 +656,7 @@ tasks.matching { it.name == "nativeImageCompile" }.configureEach {
                 val entries = zip.entries()
                 var strip = false
                 while (entries.hasMoreElements()) {
-                    if (!StripForeignNativesTask.shouldKeepGraalvmResource(entries.nextElement().name, isLinux)) {
+                    if (!StripForeignNativesTask.shouldKeepGraalvmResource(entries.nextElement().name, isLinux, isMac)) {
                         strip = true
                         break
                     }
@@ -580,7 +665,7 @@ tasks.matching { it.name == "nativeImageCompile" }.configureEach {
             }
             if (needsStrip) {
                 StripForeignNativesTask.stripJarEntries(nucleusAppJar, logger) {
-                    StripForeignNativesTask.shouldKeepGraalvmResource(it, isLinux)
+                    StripForeignNativesTask.shouldKeepGraalvmResource(it, isLinux, isMac)
                 }
             }
         }
@@ -602,7 +687,7 @@ tasks.matching { it.name == "nativeImageCompile" }.configureEach {
             if (resources != null) {
                 val filtered = resources.filter { entry ->
                     val glob = (entry as? Map<*, *>)?.get("glob") as? String
-                    glob == null || StripForeignNativesTask.shouldKeepGraalvmResource(glob, isLinux)
+                    glob == null || StripForeignNativesTask.shouldKeepGraalvmResource(glob, isLinux, isMac)
                 }
                 if (filtered.size != resources.size) {
                     parsed["resources"] = filtered
@@ -840,19 +925,34 @@ tasks.named<ProcessResources>("processResources") {
 
 abstract class StripForeignNativesTask : DefaultTask() {
     companion object {
-        fun shouldKeepGraalvmResource(name: String, isLinux: Boolean): Boolean {
+        fun shouldKeepGraalvmResource(name: String, isLinux: Boolean, isMac: Boolean = false): Boolean {
             if (name == "fonts/kittytune_flex.ttf") return false
-            if (!isLinux) return true
-            if (name.startsWith("META-INF/native-image/linux-") && name.endsWith("/resource-config.json")) return false
-            val isExternalLinuxNative =
-                (name.startsWith("org/bytedeco/ffmpeg/linux-") && name.contains(".so")) ||
-                    (name.startsWith("org/bytedeco/javacpp/linux-") && name.contains(".so")) ||
-                    (name.startsWith("org/bytedeco/tensorflowlite/linux-") && name.contains(".so")) ||
-                    (name.startsWith("ai/onnxruntime/native/linux-") && name.contains(".so")) ||
-                    (name.startsWith("com/sun/jna/linux-") && name.contains(".so")) ||
-                    (name.startsWith("libskiko-linux-") && name.endsWith(".so")) ||
-                    (name.startsWith("nucleus/native/linux-") && name.endsWith(".so"))
-            return !isExternalLinuxNative
+            if (name.contains(".dSYM/")) return false
+            if (isLinux) {
+                if (name.startsWith("META-INF/native-image/linux-") && name.endsWith("/resource-config.json")) return false
+                val isExternalLinuxNative =
+                    (name.startsWith("org/bytedeco/ffmpeg/linux-") && name.contains(".so")) ||
+                        (name.startsWith("org/bytedeco/javacpp/linux-") && name.contains(".so")) ||
+                        (name.startsWith("org/bytedeco/tensorflowlite/linux-") && name.contains(".so")) ||
+                        (name.startsWith("ai/onnxruntime/native/linux-") && name.contains(".so")) ||
+                        (name.startsWith("com/sun/jna/linux-") && name.contains(".so")) ||
+                        (name.startsWith("libskiko-linux-") && name.endsWith(".so")) ||
+                        (name.startsWith("nucleus/native/linux-") && name.endsWith(".so"))
+                return !isExternalLinuxNative
+            }
+            if (isMac) {
+                if (name.startsWith("META-INF/native-image/macosx-") && name.endsWith("/resource-config.json")) return false
+                val isExternalMacNative =
+                    (name.startsWith("org/bytedeco/ffmpeg/macosx-") && (name.endsWith(".dylib") || name.endsWith("/ffmpeg") || name.endsWith("/ffprobe"))) ||
+                        (name.startsWith("org/bytedeco/javacpp/macosx-") && name.endsWith(".dylib")) ||
+                        (name.startsWith("org/bytedeco/tensorflowlite/macosx-") && name.endsWith(".dylib")) ||
+                        (name.startsWith("ai/onnxruntime/native/osx-") && name.endsWith(".dylib")) ||
+                        (name.startsWith("com/sun/jna/darwin-") && (name.endsWith(".jnilib") || name.endsWith(".dylib"))) ||
+                        (name.startsWith("libskiko-macos-") && name.endsWith(".dylib")) ||
+                        (name.startsWith("nucleus/native/darwin-") && name.endsWith(".dylib"))
+                return !isExternalMacNative
+            }
+            return true
         }
 
         fun stripJarEntries(jarFile: File, logger: org.gradle.api.logging.Logger, predicate: (String) -> Boolean) {
@@ -917,7 +1017,9 @@ abstract class StripForeignNativesTask : DefaultTask() {
 
         for (dir in allDirs) {
             dir.walkTopDown().filter { file -> file.isFile && file.name.startsWith("onnxruntime-") && file.name.endsWith(".jar") }.forEach { jar ->
-                stripJarEntries(jar, logger) { name -> !name.startsWith("ai/onnxruntime/native/") || name.startsWith(targetOnnxSubdir) }
+                stripJarEntries(jar, logger) { name ->
+                    !name.contains(".dSYM/") && (!name.startsWith("ai/onnxruntime/native/") || name.startsWith(targetOnnxSubdir))
+                }
             }
 
             dir.walkTopDown().filter { file -> file.isFile && file.name.startsWith("sqlite-jdbc-") && file.name.endsWith(".jar") }.forEach { jar ->
@@ -957,6 +1059,14 @@ abstract class EmbedMacNowPlayingHelperTask : DefaultTask() {
         val proc = ProcessBuilder("ditto", helperApp.absolutePath, target.absolutePath).redirectErrorStream(true).start()
         val output = proc.inputStream.bufferedReader().readText()
         if (proc.waitFor() != 0) throw GradleException("Embedding the Now Playing helper failed:\n$output")
+        for (cmd in listOf(
+            listOf("codesign", "--force", "--deep", "--sign", "-", target.absolutePath),
+            listOf("codesign", "--force", "--sign", "-", app.absolutePath),
+        )) {
+            val sign = ProcessBuilder(cmd).redirectErrorStream(true).start()
+            val signOut = sign.inputStream.bufferedReader().readText()
+            if (sign.waitFor() != 0) throw GradleException("Re-signing bundle after embedding helper failed:\n$signOut")
+        }
     }
 }
 

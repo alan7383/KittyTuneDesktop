@@ -67,6 +67,7 @@ object NativeRuntime {
         }
         findLibraryDir(libraryDirs, "jnidispatch", "libjnidispatch")?.let {
             default("jna.boot.library.path", it.absolutePath)
+            default("jna.nounpack", "true")
         }
         default("jna.nosys", "true")
         // The JVM build passes these as launcher options (build.gradle.kts, compose.desktop jvmArgs). An
