@@ -1,0 +1,33 @@
+name: Native SQLite packaging regression
+
+on:
+  pull_request:
+    paths:
+      - 'build.gradle.kts'
+      - 'native/tests/test_sqlite_packaging.py'
+      - '.github/workflows/native-sqlite.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sqlite:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.x'
+      - name: Test native library extraction and resource filtering
+        run: python native/tests/test_sqlite_packaging.py

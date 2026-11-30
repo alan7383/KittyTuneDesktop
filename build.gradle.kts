@@ -424,12 +424,14 @@ abstract class ExtractExternalNativesTask : DefaultTask() {
                 val bytedecoArch = if (isArm64) "linux-arm64" else "linux-x86_64"
                 val ortArch = if (isArm64) "linux-aarch64" else "linux-x64"
                 val jnaArch = if (isArm64) "linux-aarch64" else "linux-x86-64"
+                val sqliteArch = if (isArm64) "aarch64" else "x86_64"
                 listOf(
                     "org/bytedeco/ffmpeg/$bytedecoArch/",
                     "org/bytedeco/javacpp/$bytedecoArch/",
                     "org/bytedeco/tensorflowlite/$bytedecoArch/",
                     "ai/onnxruntime/native/$ortArch/",
                     "com/sun/jna/$jnaArch/",
+                    "org/sqlite/native/Linux/$sqliteArch/",
                 )
             }
             "macos" -> {
@@ -928,6 +930,7 @@ abstract class StripForeignNativesTask : DefaultTask() {
         fun shouldKeepGraalvmResource(name: String, isLinux: Boolean, isMac: Boolean = false): Boolean {
             if (name == "fonts/kittytune_flex.ttf") return false
             if (name.contains(".dSYM/")) return false
+            if ((isLinux || isMac) && name.startsWith("org/sqlite/native/")) return false
             if (isLinux) {
                 if (name.startsWith("META-INF/native-image/linux-") && name.endsWith("/resource-config.json")) return false
                 val isExternalLinuxNative =
