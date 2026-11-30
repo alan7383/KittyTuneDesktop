@@ -10,9 +10,9 @@ import com.alananasss.kittytune.ui.theme.KittyTuneTheme
 import org.jetbrains.skia.EncodedImageFormat
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import org.junit.Test
 import java.io.File
-import javax.swing.SwingUtilities
 import kotlin.test.*
 
 class SetupOnboardingTest {
@@ -85,46 +85,44 @@ class SetupOnboardingTest {
         } finally { Prefs.restore(saved); Strings.appLanguage = language }
     }
 
-    @Test fun `guest selection stays in setup and preserves previous choices`() {
+    @Test fun `guest selection stays in setup and preserves previous choices`() = runBlocking(Dispatchers.Main) {
         org.junit.Assume.assumeFalse(com.alananasss.kittytune.data.TokenManager.hasAccessToken())
-        SwingUtilities.invokeAndWait {
-            val saved = Prefs.flow.value
-            val wasGuest = com.alananasss.kittytune.data.TokenManager.isGuestMode()
-            try {
-                com.alananasss.kittytune.data.TokenManager.setGuestMode(false)
-                PlayerPreferences().setHasCompletedSetup(true)
-                val before = Prefs.flow.value
-                var completed = 0
-                val scene = ImageComposeScene(width = 1280, height = 900, coroutineContext = Dispatchers.Main.immediate) {
-                    KittyTuneTheme { SetupScreen(onSetupComplete = { completed++ }) }
-                }
-                try {
-                    repeat(24) { scene.render(it * 16_000_000L).close() }
-                    // Account follows Welcome and Appearance even when reconnecting.
-                    scene.sendPointerEvent(PointerEventType.Press, Offset(1090f, 790f))
-                    scene.sendPointerEvent(PointerEventType.Release, Offset(1090f, 790f))
-                    repeat(24) { scene.render((it + 24) * 16_000_000L).close() }
-                    assertEquals(0, completed, "Welcome must lead to Appearance, not enter the app")
-                    scene.sendPointerEvent(PointerEventType.Press, Offset(1090f, 790f))
-                    scene.sendPointerEvent(PointerEventType.Release, Offset(1090f, 790f))
-                    repeat(24) { scene.render((it + 48) * 16_000_000L).close() }
-                    assertEquals(0, completed, "Appearance must lead to Account")
-                    scene.render(1_200_000_000L).use { image ->
-                        image.encodeToData(EncodedImageFormat.PNG)!!.use { data ->
-                            File("build/previews/setup-reconnect-account.png").writeBytes(data.bytes)
-                        }
-                    }
-                    scene.sendPointerEvent(PointerEventType.Press, Offset(975f, 408f))
-                    scene.sendPointerEvent(PointerEventType.Release, Offset(975f, 408f))
-                    repeat(24) { scene.render((it + 80) * 16_000_000L).close() }
-                    assertEquals(0, completed, "Selecting an account must not skip the rest of setup")
-                    assertTrue(com.alananasss.kittytune.data.TokenManager.isGuestMode())
-                    assertEquals(before, Prefs.flow.value)
-                } finally { scene.close() }
-            } finally {
-                Prefs.restore(saved)
-                com.alananasss.kittytune.data.TokenManager.setGuestMode(wasGuest)
+        val saved = Prefs.flow.value
+        val wasGuest = com.alananasss.kittytune.data.TokenManager.isGuestMode()
+        try {
+            com.alananasss.kittytune.data.TokenManager.setGuestMode(false)
+            PlayerPreferences().setHasCompletedSetup(true)
+            val before = Prefs.flow.value
+            var completed = 0
+            val scene = ImageComposeScene(width = 1280, height = 900, coroutineContext = Dispatchers.Main.immediate) {
+                KittyTuneTheme { SetupScreen(onSetupComplete = { completed++ }) }
             }
+            try {
+                repeat(24) { scene.render(it * 16_000_000L).close() }
+                // Account follows Welcome and Appearance even when reconnecting.
+                scene.sendPointerEvent(PointerEventType.Press, Offset(1090f, 790f))
+                scene.sendPointerEvent(PointerEventType.Release, Offset(1090f, 790f))
+                repeat(24) { scene.render((it + 24) * 16_000_000L).close() }
+                assertEquals(0, completed, "Welcome must lead to Appearance, not enter the app")
+                scene.sendPointerEvent(PointerEventType.Press, Offset(1090f, 790f))
+                scene.sendPointerEvent(PointerEventType.Release, Offset(1090f, 790f))
+                repeat(24) { scene.render((it + 48) * 16_000_000L).close() }
+                assertEquals(0, completed, "Appearance must lead to Account")
+                scene.render(1_200_000_000L).use { image ->
+                    image.encodeToData(EncodedImageFormat.PNG)!!.use { data ->
+                        File("build/previews/setup-reconnect-account.png").writeBytes(data.bytes)
+                    }
+                }
+                scene.sendPointerEvent(PointerEventType.Press, Offset(975f, 408f))
+                scene.sendPointerEvent(PointerEventType.Release, Offset(975f, 408f))
+                repeat(24) { scene.render((it + 80) * 16_000_000L).close() }
+                assertEquals(0, completed, "Selecting an account must not skip the rest of setup")
+                assertTrue(com.alananasss.kittytune.data.TokenManager.isGuestMode())
+                assertEquals(before, Prefs.flow.value)
+            } finally { scene.close() }
+        } finally {
+            Prefs.restore(saved)
+            com.alananasss.kittytune.data.TokenManager.setGuestMode(wasGuest)
         }
     }
 
@@ -261,7 +259,7 @@ class SetupOnboardingTest {
         } finally { scene.close(); Prefs.restore(saved); Strings.appLanguage = language }
     }
 
-    @Test fun `successful login confirms profile and permits switching before continuing setup`() {
+    @Test fun `successful login confirms profile and permits switching before continuing setup`(): Unit = runBlocking(Dispatchers.Main) {
         org.junit.Assume.assumeFalse(com.alananasss.kittytune.data.TokenManager.hasAccessToken())
         val wasGuest = com.alananasss.kittytune.data.TokenManager.isGuestMode()
         val saved = Prefs.flow.value
@@ -278,7 +276,7 @@ class SetupOnboardingTest {
         var profiles = 0
         var success: () -> Unit = {}
         var cancel: () -> Unit = {}
-        val scene = ImageComposeScene(width = 1280, height = 900) {
+        val scene = ImageComposeScene(width = 1280, height = 900, coroutineContext = Dispatchers.Main.immediate) {
             KittyTuneTheme {
                 SetupScreen(onSetupComplete = { completed++ }, initialStep = SetupStep.ACCOUNT.ordinal,
                     loadSoundCloudProfile = {
@@ -363,7 +361,7 @@ class SetupOnboardingTest {
         } finally { Prefs.restore(saved) }
     }
 
-    @Test fun `finishing saves completion and skips extras without installing them`() = SwingUtilities.invokeAndWait {
+    @Test fun `finishing saves completion and skips extras without installing them`() = runBlocking(Dispatchers.Main) {
         val saved = Prefs.flow.value
         val wasGuest = com.alananasss.kittytune.data.TokenManager.isGuestMode()
         try {

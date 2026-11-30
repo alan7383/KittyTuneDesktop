@@ -42,7 +42,6 @@ import java.awt.Color as AwtColor
 import java.awt.Font
 import java.awt.GradientPaint
 import java.awt.RenderingHints
-import java.awt.Toolkit
 import java.awt.datatransfer.DataFlavor
 import java.awt.datatransfer.StringSelection
 import java.awt.datatransfer.Transferable
@@ -98,7 +97,7 @@ internal fun ArtistShareDialog(card: ArtistShareCard, onDismiss: () -> Unit) {
                 Button(
                     onClick = {
                         image?.let {
-                            Toolkit.getDefaultToolkit().systemClipboard.setContents(ImageTransferable(it), null)
+                            com.alananasss.kittytune.core.AppClipboard.set(ImageTransferable(it))
                             Toaster.show(str("artist_share_image_copied"))
                         }
                     },
@@ -108,7 +107,7 @@ internal fun ArtistShareDialog(card: ArtistShareCard, onDismiss: () -> Unit) {
                 ) { Text(str("artist_share_copy_image")) }
                 FilledTonalButton(
                     onClick = {
-                        StringSelection(card.link).let { Toolkit.getDefaultToolkit().systemClipboard.setContents(it, it) }
+                        StringSelection(card.link).let { com.alananasss.kittytune.core.AppClipboard.set(it) }
                         Toaster.confirm(str("artist_link_copied"))
                     },
                     shapes = ButtonDefaults.shapes(),

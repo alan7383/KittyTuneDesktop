@@ -215,15 +215,15 @@ private fun LibraryTilesEditor(prefs: PlayerPreferences) {
                         )
                         Spacer(Modifier.width(16.dp))
                         Text(str(look.labelKey), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                        IconButton(shapes = IconButtonDefaults.shapes(), onClick = {
-                            val picked = pickImageFile(str("lib_tile_choose_icon")) ?: return@IconButton
+                        IconButton(shapes = IconButtonDefaults.shapes(), onClick = { com.alananasss.kittytune.core.NativeFileDialog.launch {
+                            val picked = pickImageFile(str("lib_tile_choose_icon")) ?: return@launch
                             val stored = LibraryTileIcons.import(look.key, picked)
                             rejectedFile = stored == null
                             if (stored != null) {
                                 prefs.setLibraryTileIcon(look.key, stored)
                                 icons = icons + (look.key to stored)
                             }
-                        }) {
+                        } }) {
                             Icon(Icons.Outlined.Image, contentDescription = str("lib_tile_choose_icon"), modifier = Modifier.size(20.dp))
                         }
                         if (icons[look.key] != null) {
@@ -290,7 +290,7 @@ private fun LibraryTilePreview(iconPath: String?, icon: ImageVector, fill: Modif
  * Asks for an image file, or null when the dialog is dismissed. The filter is a hint the platform may ignore,
  * so the file is still validated afterwards — see [LibraryTileIcons.import].
  */
-private fun pickImageFile(title: String): java.io.File? =
+private suspend fun pickImageFile(title: String): java.io.File? =
     com.alananasss.kittytune.core.NativeFileDialog.openFile(
         title,
         com.alananasss.kittytune.core.NativeFileDialog.FileType(title, listOf("png", "jpg", "jpeg", "webp", "gif", "bmp")),

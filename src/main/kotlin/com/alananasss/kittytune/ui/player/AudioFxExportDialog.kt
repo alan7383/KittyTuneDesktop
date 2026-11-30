@@ -334,7 +334,7 @@ internal fun AudioFxExportDialog(viewModel: PlayerViewModel, effects: List<Audio
                                     }
                                     GroupItem(onClick = {
                                         scope.launch {
-                                            val picked = withContext(Dispatchers.IO) { pickExportFolder(str("fx_export_choose_folder"), directory) }
+                                            val picked = pickExportFolder(str("fx_export_choose_folder"), directory)
                                             if (picked != null) directory = picked
                                         }
                                     }) {
@@ -716,27 +716,11 @@ private fun clock(ms: Long): String {
     return "%d:%02d".format(total / 60, total % 60)
 }
 
-private fun pickExportFolder(title: String, initial: File): File? {
-    if (com.alananasss.kittytune.core.NativeFileDialog.isWindowsHost) return com.alananasss.kittytune.core.NativeFileDialog.openFolder(title)
-    val chooser = javax.swing.JFileChooser().apply {
-        dialogTitle = title
-        fileSelectionMode = javax.swing.JFileChooser.DIRECTORIES_ONLY
-        isAcceptAllFileFilterUsed = false
-        currentDirectory = initial.takeIf { it.isDirectory } ?: initial.parentFile
-    }
-    return if (chooser.showOpenDialog(null) == javax.swing.JFileChooser.APPROVE_OPTION) chooser.selectedFile else null
-}
+private suspend fun pickExportFolder(title: String, initial: File): File? =
+    com.alananasss.kittytune.core.NativeFileDialog.openFolder(title, initial.takeIf { it.isDirectory } ?: initial.parentFile)
 
 private fun revealExportedFile(file: File) {
     Thread {
-        runCatching {
-            val os = System.getProperty("os.name").lowercase()
-            val desktop = if (java.awt.Desktop.isDesktopSupported()) java.awt.Desktop.getDesktop() else null
-            when {
-                os.contains("win") -> ProcessBuilder("explorer.exe", "/select,", file.absolutePath).start()
-                desktop?.isSupported(java.awt.Desktop.Action.BROWSE_FILE_DIR) == true -> desktop.browseFileDirectory(file)
-                else -> com.alananasss.kittytune.core.openDirectoryInFileManager(file.parentFile)
-            }
-        }
+        runCatching { com.alananasss.kittytune.core.DesktopShell.reveal(file) }
     }.start()
 }

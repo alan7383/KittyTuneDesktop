@@ -94,21 +94,6 @@ object AppBootstrap {
             defaultHandler?.uncaughtException(thread, throwable) ?: throwable.printStackTrace()
         }
 
-        runCatching {
-            java.awt.Toolkit.getDefaultToolkit().systemEventQueue.push(object : java.awt.EventQueue() {
-                override fun dispatchEvent(event: java.awt.AWTEvent) {
-                    try {
-                        super.dispatchEvent(event)
-                    } catch (t: Throwable) {
-                        if (!isBenign(t)) {
-                            Thread.currentThread().uncaughtExceptionHandler?.uncaughtException(Thread.currentThread(), t)
-                                ?: t.printStackTrace()
-                        }
-                    }
-                }
-            })
-        }
-
         // 0. Memory diagnostics, before anything has had a chance to allocate. Does nothing at all
         //    unless the launcher asked for it, which only the diagnostic build does (issue #33).
         com.alananasss.kittytune.utils.MemoryDiagnostics.start()

@@ -30,10 +30,7 @@ import com.alananasss.kittytune.core.Toaster
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.awt.FileDialog
-import java.awt.Frame
 import java.awt.Image
-import java.awt.Toolkit
 import java.awt.datatransfer.DataFlavor
 import java.awt.datatransfer.StringSelection
 import java.awt.datatransfer.Transferable
@@ -183,10 +180,7 @@ fun CoverViewerOverlay() {
                                                     try {
                                                         val image = loadImageFromUrl(targetUrl)
                                                         if (image != null) {
-                                                            Toolkit.getDefaultToolkit().systemClipboard.setContents(
-                                                                ImageTransferable(image),
-                                                                null
-                                                            )
+                                                            com.alananasss.kittytune.core.AppClipboard.set(ImageTransferable(image))
                                                             withContext(Dispatchers.Main) {
                                                                 Toaster.show(str("cover_image_copied"))
                                                             }
@@ -248,7 +242,7 @@ fun CoverViewerOverlay() {
                                         isCopyMenuExpanded = false
                                         url?.let {
                                             val selection = StringSelection(it)
-                                            Toolkit.getDefaultToolkit().systemClipboard.setContents(selection, selection)
+                                            com.alananasss.kittytune.core.AppClipboard.set(selection)
                                             Toaster.show(str("cover_copy_link"))
                                         }
                                     }
@@ -259,11 +253,8 @@ fun CoverViewerOverlay() {
                         // Bouton Télécharger
                         Button(
                             onClick = {
-                                url?.let { targetUrl ->
-                                    val dialog = FileDialog(null as Frame?, str("btn_download"), FileDialog.SAVE)
-                                    dialog.file = "cover.jpg"
-                                    dialog.isVisible = true
-                                    val file = dialog.files.firstOrNull()
+                                url?.let { targetUrl -> scope.launch {
+                                    val file = com.alananasss.kittytune.core.NativeFileDialog.saveFile(str("btn_download"), "cover.jpg", "jpg")
                                     if (file != null) {
                                         scope.launch(Dispatchers.IO) {
                                             try {
@@ -288,7 +279,7 @@ fun CoverViewerOverlay() {
                                             }
                                         }
                                     }
-                                }
+                                } }
                             },
                             shapes = ButtonDefaults.shapes()
                         ) {

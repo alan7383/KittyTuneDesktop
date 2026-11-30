@@ -155,12 +155,15 @@ object AiDetectionManager {
             targetGpu.id != GpuDevice.ID_CPU &&
             (targetGpu.id != GpuDevice.ID_AUTO || detectedGpus.isNotEmpty())
 
-        return if (hasGpuTarget && onnx.exists() && onnx.length() > 1_000_000L) {
+        val onnxAvailable = OnnxHelper.isNativeRuntimeAvailable()
+        return if (onnxAvailable && hasGpuTarget && onnx.exists() && onnx.length() > 1_000_000L) {
             onnx
         } else if (tflite.exists() && tflite.length() > 1_000_000L) {
             tflite
-        } else if (onnx.exists() && onnx.length() > 1_000_000L) {
+        } else if (onnxAvailable && onnx.exists() && onnx.length() > 1_000_000L) {
             onnx
+        } else if (!onnxAvailable && modelType == AiModelType.ARTIFACTNET) {
+            tflite
         } else {
             onnx
         }
@@ -173,7 +176,8 @@ object AiDetectionManager {
         val dir = getModelsDir()
         val onnx = File(dir, ARTIFACTNET_ONNX)
         val tflite = File(dir, ARTIFACTNET_TFLITE)
-        return (onnx.exists() && onnx.length() > 1_000_000L) || (tflite.exists() && tflite.length() > 1_000_000L)
+        val onnxUsable = OnnxHelper.isNativeRuntimeAvailable() && onnx.exists() && onnx.length() > 1_000_000L
+        return onnxUsable || (tflite.exists() && tflite.length() > 1_000_000L)
     }
 
     fun isModelLoaded(): Boolean = tfliteInterpreter != null || onnxSession != null
@@ -297,7 +301,8 @@ object AiDetectionManager {
         val useGpu = prefs.aiGpuAccelerationEnabled
         val targetGpu = GpuDetector.resolveGpu(prefs.aiSelectedGpuId)
         val detectedGpus = GpuDetector.getDetectedGpus()
-        val hasGpuTarget = useGpu &&
+        val onnxAvailable = OnnxHelper.isNativeRuntimeAvailable()
+        val hasGpuTarget = onnxAvailable && useGpu &&
             targetGpu.id != GpuDevice.ID_CPU &&
             (targetGpu.id != GpuDevice.ID_AUTO || detectedGpus.isNotEmpty())
 
@@ -328,7 +333,7 @@ object AiDetectionManager {
             if (!onnxFile.isFile) return
         }
 
-        if (onnxFile.exists() && onnxFile.length() > 100L) {
+        if (onnxAvailable && onnxFile.exists() && onnxFile.length() > 100L) {
             val res = createOnnxSession(onnxFile, prefs, allowCpuFallback = true)
             if (res != null) {
                 synchronized(engineLock) {
@@ -412,8 +417,9 @@ object AiDetectionManager {
         prefs: PlayerPreferences,
         allowCpuFallback: Boolean = true,
     ): Pair<OrtSession, String>? {
+        if (!OnnxHelper.isNativeRuntimeAvailable()) return null
         OnnxHelper.ensureNativeLibrariesLoaded()
-        val env = OnnxHelper.getOrInitEnvironment()
+        val env = OnnxHelper.getOrNullEnvironment() ?: return null
         val useGpu = prefs.aiGpuAccelerationEnabled
         val selectedGpuId = prefs.aiSelectedGpuId
         val targetGpu = GpuDetector.resolveGpu(selectedGpuId)
@@ -517,7 +523,12 @@ object AiDetectionManager {
 
         scope.launch(Dispatchers.IO) {
             val dir = getModelsDir()
-            val urlsToTry = listOf(modelType.downloadUrl) + modelType.fallbackUrls
+            val allUrls = listOf(modelType.downloadUrl) + modelType.fallbackUrls
+            val urlsToTry = if (modelType == AiModelType.ARTIFACTNET && !OnnxHelper.isNativeRuntimeAvailable()) {
+                allUrls.filter { it.endsWith(".tflite", ignoreCase = true) }.ifEmpty { allUrls }
+            } else {
+                allUrls
+            }
             var downloadSuccess = false
             var lastError: Exception? = null
 

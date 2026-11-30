@@ -169,11 +169,9 @@ internal fun ClipPlayerDialog(clip: Clip, playerViewModel: PlayerViewModel, onDi
     val hasNoStream = streams != null && choices.isEmpty()
 
     var fullscreen by remember { mutableStateOf(false) }
-    // The dialog's own window is put into fullscreen via the screen device and given its old size back afterwards;
+    // Full screen is the main window's (the dialog draws inside it), put back as it was afterwards;
     // Escape and the back button leave full screen first and close the clip only from the window.
-    val windowBefore = remember { arrayOfNulls<java.awt.Rectangle>(1) }
-    val windowRef = remember { arrayOfNulls<java.awt.Window>(1) }
-    val deviceRef = remember { arrayOfNulls<java.awt.GraphicsDevice>(1) }
+    val windowWasFullScreen = remember { booleanArrayOf(false) }
 
     DisposableEffect(clip) {
         // Watching something else leaves a shared playlist, the way playing your own music does; otherwise the
@@ -183,16 +181,7 @@ internal fun ClipPlayerDialog(clip: Clip, playerViewModel: PlayerViewModel, onDi
         val pausedTrack = playerViewModel.currentTrack?.playbackKey()
         playerViewModel.pause()
         onDispose {
-            runCatching {
-                val d = deviceRef[0]
-                val w = windowRef[0]
-                if (d != null && d.fullScreenWindow == w) {
-                    d.fullScreenWindow = null
-                }
-                windowBefore[0]?.let { bounds ->
-                    w?.bounds = bounds
-                }
-            }
+            if (fullscreen && !windowWasFullScreen[0]) com.alananasss.kittytune.core.AppWindowState.fullScreen = false
             playback.stop()
             if (wasPlaying && playerViewModel.currentTrack?.playbackKey() == pausedTrack) playerViewModel.play()
         }
@@ -205,34 +194,12 @@ internal fun ClipPlayerDialog(clip: Clip, playerViewModel: PlayerViewModel, onDi
     }
 
     LaunchedEffect(fullscreen) {
-        val window = java.awt.KeyboardFocusManager.getCurrentKeyboardFocusManager().activeWindow
-            ?: java.awt.Window.getWindows().firstOrNull { it.isShowing && it is javax.swing.JDialog }
-            ?: java.awt.Window.getWindows().lastOrNull { it.isShowing }
-            ?: return@LaunchedEffect
-        val device = window.graphicsConfiguration?.device
+        val state = com.alananasss.kittytune.core.AppWindowState
         if (fullscreen) {
-            windowRef[0] = window
-            deviceRef[0] = device
-            windowBefore[0] = window.bounds
-            if (device != null && device.isFullScreenSupported) {
-                device.fullScreenWindow = window
-            } else {
-                window.bounds = window.graphicsConfiguration.bounds
-            }
-            window.toFront()
-            window.requestFocus()
-        } else {
-            val d = deviceRef[0] ?: device
-            val w = windowRef[0] ?: window
-            if (d?.fullScreenWindow == w) {
-                d.fullScreenWindow = null
-            }
-            windowBefore[0]?.let { bounds ->
-                w?.bounds = bounds
-            }
-            windowBefore[0] = null
-            deviceRef[0] = null
-            windowRef[0] = null
+            windowWasFullScreen[0] = state.fullScreen
+            state.fullScreen = true
+        } else if (!windowWasFullScreen[0]) {
+            state.fullScreen = false
         }
     }
     val focus = remember { androidx.compose.ui.focus.FocusRequester() }

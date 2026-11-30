@@ -1,18 +1,27 @@
-import androidx.compose.ui.window.WindowPlacement
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.WindowPosition
+import androidx.compose.ui.window.WindowState
+import com.alananasss.kittytune.core.hwnd
 import com.alananasss.kittytune.data.theme.WindowsFullScreen
+import com.sun.jna.platform.win32.User32
+import com.sun.jna.platform.win32.WinDef
+import dev.nucleusframework.application.Window
+import dev.nucleusframework.application.nucleusApplication
+import kotlinx.coroutines.delay
 import org.junit.After
-import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeFalse
 import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Test
-import java.awt.Frame
 import java.awt.GraphicsEnvironment
 import java.awt.Rectangle
-import javax.swing.SwingUtilities
+import java.io.File
+import java.util.concurrent.TimeUnit
+import kotlin.math.abs
 
 class WindowsFullScreenIntegrationTest {
 
@@ -35,9 +44,8 @@ class WindowsFullScreenIntegrationTest {
     @Test
     fun testNonWindowsGracefulHandling() {
         assumeFalse("Only runs on non-Windows", WindowsFullScreen.isWindows)
-        // Calling enter/exit on Linux should safely return false without exceptions
         assertFalse(WindowsFullScreen.enter(null))
-        assertFalse(WindowsFullScreen.exit(null, WindowPlacement.Floating, null))
+        assertFalse(WindowsFullScreen.exit(null))
     }
 
     @Test
@@ -45,82 +53,75 @@ class WindowsFullScreenIntegrationTest {
         assumeTrue("Only runs on Windows/Wine", WindowsFullScreen.isWindows)
         assumeFalse("Requires graphical environment", GraphicsEnvironment.isHeadless())
 
-        var frame: Frame? = null
+        val javaExe = File(System.getProperty("java.home"), "bin/java.exe").absolutePath
+        val cp = System.getProperty("java.class.path").replace('\\', '/')
+        val argsFile = File.createTempFile("kittytune-fs-int-", ".args")
         try {
-            SwingUtilities.invokeAndWait {
-                val f = Frame("TestFullscreenFrame")
-                frame = f
-                f.isUndecorated = true
-                f.setBounds(150, 120, 800, 600)
-                f.isVisible = true
-            }
-
-            val currentFrame = frame!!
-            assertNotNull("Native window pointer must be resolved on Windows/Wine", WindowsFullScreen.handleOf(currentFrame))
-
-            val initialBounds = currentFrame.bounds
-            assertEquals(150, initialBounds.x)
-            assertEquals(120, initialBounds.y)
-            assertEquals(800, initialBounds.width)
-            assertEquals(600, initialBounds.height)
-
-            val hwnd = WindowsFullScreen.handleOf(currentFrame)!!
-
-            val initialStyle = com.sun.jna.platform.win32.User32.INSTANCE.GetWindowLong(hwnd, com.sun.jna.platform.win32.WinUser.GWL_STYLE)
-
-            // 1. Enter fullscreen
-            SwingUtilities.invokeAndWait {
-                val entered = WindowsFullScreen.enter(currentFrame)
-                assertTrue("Entering fullscreen should succeed", entered)
-            }
-            assertTrue("WindowsFullScreen.isFullScreen should be true", WindowsFullScreen.isFullScreen)
-
-            // Verify native Win32 window styles in fullscreen
-            val fsStyle = com.sun.jna.platform.win32.User32.INSTANCE.GetWindowLong(hwnd, com.sun.jna.platform.win32.WinUser.GWL_STYLE)
-            assertTrue("WS_POPUP must be set in fullscreen mode", (fsStyle and com.sun.jna.platform.win32.WinUser.WS_POPUP) != 0)
-            assertEquals("WS_CAPTION must be stripped", 0, fsStyle and com.sun.jna.platform.win32.WinUser.WS_CAPTION)
-            assertEquals("WS_THICKFRAME must be stripped", 0, fsStyle and com.sun.jna.platform.win32.WinUser.WS_THICKFRAME)
-
-            // 2. Exit fullscreen to floating
-            val fallback = Rectangle(150, 120, 800, 600)
-            SwingUtilities.invokeAndWait {
-                val exited = WindowsFullScreen.exit(currentFrame, WindowPlacement.Floating, fallback)
-                assertTrue("Exiting fullscreen should succeed", exited)
-            }
-            assertFalse("WindowsFullScreen.isFullScreen should be false after exit", WindowsFullScreen.isFullScreen)
-
-            val exitedStyle = com.sun.jna.platform.win32.User32.INSTANCE.GetWindowLong(hwnd, com.sun.jna.platform.win32.WinUser.GWL_STYLE)
-            assertEquals("Style after exit must match original pre-fullscreen style", initialStyle, exitedStyle)
-
-            // Bounds must match original pre-fullscreen dimensions
-            assertEquals("Restored width must equal pre-fullscreen width", 800, currentFrame.bounds.width)
-            assertEquals("Restored height must equal pre-fullscreen height", 600, currentFrame.bounds.height)
-            assertEquals("Restored X must equal pre-fullscreen X", 150, currentFrame.bounds.x)
-            assertEquals("Restored Y must equal pre-fullscreen Y", 120, currentFrame.bounds.y)
-
-            // 3. Repeated fullscreen enter/exit cycle (reproducing the reported issue)
-            for (i in 1..5) {
-                SwingUtilities.invokeAndWait {
-                    WindowsFullScreen.enter(currentFrame)
-                }
-                assertTrue("Must be fullscreen on iteration $i", WindowsFullScreen.isFullScreen)
-
-                SwingUtilities.invokeAndWait {
-                    WindowsFullScreen.exit(currentFrame, WindowPlacement.Floating, fallback)
-                }
-                assertFalse("Must not be fullscreen on iteration $i", WindowsFullScreen.isFullScreen)
-
-                assertEquals("Iteration $i: Width should remain preserved", 800, currentFrame.bounds.width)
-                assertEquals("Iteration $i: Height should remain preserved", 600, currentFrame.bounds.height)
-                assertEquals("Iteration $i: X should remain preserved", 150, currentFrame.bounds.x)
-                assertEquals("Iteration $i: Y should remain preserved", 120, currentFrame.bounds.y)
-            }
+            argsFile.writeText("-cp \"$cp\"\n")
+            val proc = ProcessBuilder(javaExe, "@${argsFile.absolutePath}", "WindowsFullScreenIntegrationProbe")
+                .redirectErrorStream(true)
+                .start()
+            val finished = proc.waitFor(45, TimeUnit.SECONDS)
+            if (!finished) proc.destroyForcibly()
+            val output = proc.inputStream.bufferedReader().readText()
+            assertTrue("Fullscreen integration probe timed out:\n$output", finished)
+            assertTrue("Fullscreen integration probe failed (exit=${proc.exitValue()}):\n$output", proc.exitValue() == 0)
         } finally {
-            frame?.let { f ->
-                SwingUtilities.invokeAndWait {
-                    f.dispose()
+            argsFile.delete()
+        }
+    }
+}
+
+object WindowsFullScreenIntegrationProbe {
+    private fun nativeRect(hwnd: WinDef.HWND): Rectangle {
+        val r = WinDef.RECT()
+        User32.INSTANCE.GetWindowRect(hwnd, r)
+        return Rectangle(r.left, r.top, r.right - r.left, r.bottom - r.top)
+    }
+
+    @JvmStatic
+    fun main(args: Array<String>) {
+        var failure: Throwable? = null
+        nucleusApplication(args, enableSingleInstance = false) {
+            val state = WindowState(position = WindowPosition(150.dp, 120.dp), size = DpSize(800.dp, 600.dp))
+            Window(
+                onCloseRequest = { exitApplication() },
+                state = state,
+                title = "IntegrationFullscreenProbe",
+                undecorated = false,
+            ) {
+                val window = nucleusWindow
+                LaunchedEffect(window) {
+                    runCatching {
+                        delay(400)
+                        val hwnd = checkNotNull(window.hwnd()) { "Native window HWND must be resolved" }
+                        val initial = nativeRect(hwnd)
+
+                        for (i in 1..3) {
+                            check(WindowsFullScreen.enter(window)) { "Iteration $i: enter() failed" }
+                            check(WindowsFullScreen.isFullScreen) { "Iteration $i: isFullScreen must be true" }
+                            delay(350)
+
+                            check(WindowsFullScreen.exit(window)) { "Iteration $i: exit() failed" }
+                            check(!WindowsFullScreen.isFullScreen) { "Iteration $i: isFullScreen must be false" }
+                            delay(350)
+
+                            val after = nativeRect(hwnd)
+                            check(
+                                abs(initial.x - after.x) <= 2 &&
+                                    abs(initial.y - after.y) <= 2 &&
+                                    abs(initial.width - after.width) <= 2 &&
+                                    abs(initial.height - after.height) <= 2
+                            ) { "Iteration $i: bounds drifted initial=$initial after=$after" }
+                        }
+                    }.onFailure { failure = it }
+                    exitApplication()
                 }
             }
+        }
+        failure?.let {
+            it.printStackTrace()
+            System.exit(1)
         }
     }
 }

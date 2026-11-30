@@ -65,7 +65,6 @@ import com.alananasss.kittytune.core.str
 import kotlinx.coroutines.launch
 import java.text.NumberFormat
 import java.util.Locale
-import java.awt.Desktop
 import java.net.URI
 import com.alananasss.kittytune.ui.profile.ExpandableDescription
 import com.alananasss.kittytune.ui.profile.getRelativeTime

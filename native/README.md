@@ -1,105 +1,166 @@
 # KittyTune as a GraalVM native image
 
-Work in progress on branch `native-image`. Goal: an app that opens almost instantly and uses as little memory as
-possible, **with every feature intact**. Windows works; Linux is next; macOS is probably out of reach (see below).
+KittyTune ships as a GraalVM native executable on Windows, Linux and macOS. No package carries a Java runtime.
+The windows are Nucleus/Tao windows (no AWT window, native Wayland on Linux), and the Nucleus Gradle plugin builds
+and packages the image. `./gradlew run` still starts a JVM: that is the development loop, not what ships.
 
-## Where Windows stands
+## Status
 
-Measured on the same machine, interleaved runs (JVM = current 1.8.0 release):
+| | Windows | Linux | macOS |
+|---|---|---|---|
+| Image builds | yes (local + CI) | yes (local; CI job written) | yes (local + CI) |
+| App tested | yes | yes (CachyOS Wayland / Hyprland) | partial (x86_64 non-Metal runtime verified on VM; Metal UI pending physical Mac) |
+| Own tracing session | `config/trace-windows` | `config/trace-linux` | `config/trace-macos` |
 
-| | JVM | Native |
+Windows, measured with `tools/windows/memrun.ps1` (guest profile, playing `rain.mp3`, Task Manager "Memory"):
+
+| | AWT native (`a7f7bd92`) | Nucleus native |
 |---|---|---|
-| Window shown with content | ~2.9 s | ~0.65–0.8 s |
-| Task Manager "Memory", playing, window open (guest profile) | ~600 MB | ~151 MB |
-| Same, a real profile with ~4,700 liked tracks | 672–766 MB | ~193 MB |
-| Playing, window closed to the tray | 71 MB | 14 MB |
+| Playing, window open | 150 MB | 146–147 MB |
+| Playing, closed to the tray | 14 MB | 15 MB |
 
-A full click-through of the native build (library, SoundCloud and YouTube playback, DSP/EQ/effects, every
-settings page, search on every source, artist pages, Together and reactions, games, share cards, fullscreen
-lyrics, AI detection) ran with **no missing registration** reported by the diagnostic build. Not exercised yet:
-music recognition (microphone), karaoke vocal separation (large model download), Widevine protected tracks,
-downloading tracks, Spotify import, local folder scanning, multi-device sync.
+Committed memory is higher with Nucleus (511 MB vs 427 MB open, 489 MB vs 309 MB in the tray). In the tray the
+window is destroyed, but Nucleus keeps its process-wide ANGLE/Direct3D 11 context, about 56 MB of reserved GPU
+memory, with no API to release it. Those pages are not resident.
 
-## Code changes in this branch
+Linux (CachyOS Wayland / Hyprland, Nucleus native, guest profile, playing `rain.mp3`, `/proc/<pid>/smaps_rollup`):
 
-- `core/NativeRuntime.kt`: first statement of `main`. In the native executable it points every library at the
-  directory of the executable (AWT `java.home`, Skiko, JavaCPP/ffmpeg, SQLite, JNA, ONNX Runtime) and applies the
-  launcher options of the JVM build (`skiko.gpu.resourceCacheLimit` etc.: options given to `native-image` only apply
-  while the image is built). `NativeImageFlag` is initialized at build time so JVM-only code is removed from the image.
-- `ui/theme/BundledFontFile.kt` + `Type.kt` + `MusicPassportRender.kt`: the 15 MB variable font is opened as a
-  file instead of a byte array. Skia used to copy it once per weight and variation; this also saves memory on the JVM.
-- `OnnxHelper.kt`: the native-path check used the Linux file name only (`System.mapLibraryName` now).
-- `WindowsFullScreen.kt`: a failed fullscreen is logged instead of silently ignored.
-- `build.gradle.kts`: `writeNativeClasspath` writes `build/native/classpath.txt` (unshrunk jar + runtime classpath).
-- `src/main/resources/META-INF/native-image/.../native-image.properties`: build-time init of `NativeImageFlag`.
+| | `Private_Dirty` | `RSS` | `PSS` |
+|---|---|---|---|
+| Playing, window open | 153 MB | 447 MB | 345 MB |
+| Playing, closed to the tray (`>35 s`) | 131 MB | 423 MB | 322 MB |
 
-## Building (Windows, as done so far)
+The drop when closed to the tray (~22 MB `Private_Dirty`, ~24 MB `RSS`, ~23 MB `PSS`) matches Windows' committed memory
+drop (511 → 489 MB): the main window is disposed and trimmed, while playback, the GraalVM heap (`-Xmx384m` on Linux)
+and the process-wide EGL/Mesa context remain live. FFmpeg, JavaCPP, TensorFlow Lite, ONNX Runtime and JNA shared
+libraries are extracted beside the `KittyTune` executable (`278 MiB`) by `prepareLinuxExternalNatives` instead of
+being embedded as `byte[]` resources in the image heap (bringing `KittyTune` down from `379 MiB`). The larger `RSS`
+difference vs Windows' Task Manager figure (131 MB vs 15 MB) is twofold: Linux still accounts ~175–176 MB of
+discardable clean file-backed pages from mapping `KittyTune` and its shared `.so` libraries as `Private_Clean`, and
+Linux has no equivalent of Windows' `SetProcessWorkingSetSize(-1, -1, -1)` standby eviction to force untouched dirty
+pages out of RAM without swap pressure (`WorkingSet.trimSoon` re-runs `NativeMemoryManager.trim()` 8 s after GC on
+Linux instead).
 
-Requirements: GraalVM CE for JDK 25 (`graalvm-community-jdk-25`, used: 25.5.5.0.3) and, on Windows, the Visual
-Studio 2022 Build Tools with the C++ workload and Windows SDK.
+macOS Intel (`x86_64`, macOS 15.8.3 VM without Metal GPU, `prepareMacExternalNatives` + `-Xmx384m`):
 
-1. `./gradlew writeNativeClasspath` (from the repository root).
-2. Make a copy of the app jar **without** `fonts/kittytune_flex.ttf` and use it in the classpath instead of the
-   original: `python native/generators/strip_jar.py <app jar> <copy> fonts/kittytune_flex.ttf`. Excluding it by
-   option is not enough: a `getResourceAsStream` with a constant path registers the resource anyway.
-3. Generate the configurations in a work directory (each script documents itself):
-   - `config-trim`: the tracing agent's output (`native/config/trace-windows`, recorded by running the JVM build with
-     `-agentlib:native-image-agent=config-output-dir=config`), passed through `trim_native_resources.py`, which drops
-     native libraries from the image and copies them next to the executable instead.
-   - `config-app`: `gen_app_reflect.py <app jar> config-app` (every app class for Gson, Retrofit and JNA proxies,
-     every app resource except the font).
-   - `config-jdk`: `gen_awt_jni.py` (reads `desktop-classes.txt` = `jimage list <graalvm>/lib/modules` filtered to
-     `java.desktop`): AWT/Java2D/fonts/sound for JNI, Swing UI classes for reflection.
-   - `config-libs`: `gen_lib_reflect.py <classpath.txt> config-libs` (jaudiotagger, ONNX Runtime JNI, Paho MQTT).
-   - `config-jna`: `gen_jna.py <classpath.txt> config-jna` (JNA across all jars: Library proxies, Structures,
-     Callbacks, NativeMapped types such as `WinDef.BOOL`).
-   - `config-net`, `config-gson`: static, in `native/config/static`.
-4. Fill `native/args/native.args.template` (`@CLASSPATH@` = the classpath, `;`-separated on Windows, `:` on Linux)
-   and run `native-image @native.args`.
-5. Next to the executable: the native libraries copied in step 3, `skiko-windows-x64.dll` and `icudtl.dat` (from
-   `skiko-awt-runtime-windows-x64`), `onnxruntime*.dll` (from the onnxruntime jar), `resources/fonts/kittytune_flex.ttf`,
-   `lib/` with `fontconfig.bfc`, `fontconfig.properties.src`, `psfontj2d.properties`, `tzdb.dat`, `tzmappings` from
-   GraalVM, and `bin/jawt.dll` (Skiko looks for it under `java.home/bin`).
+| | Before (`46324402100` CI DMG) | After (local optimized build) |
+|---|---|---|
+| `KittyTune` Mach-O binary (`image heap` / `resources`) | `443.19 MB` (`265.81 MB` / `3 123`) | `373.05 MB` (`196.15 MB` / `2 477`) |
+| `.dmg` installer size | `172.92 MB` | `173.39 MB` |
+| Startup to `PlayerViewModel` (`startup.log`) | `3.19 s` cold / `0.60–0.84 s` warm | `0.34 s` cold / `0.19–0.20 s` warm |
+| Native bootstrap `phys_footprint` (`RSS`) | `71 MB` (`149.6 MB`) | `49 MB` (`120.3 MB`) |
 
-Nothing of this is wired into Gradle or CI yet. That, an MSI built from the native image, and Linux are the next steps.
+Externalizing FFmpeg, JavaCPP, TensorFlow Lite, ONNX Runtime (arm64, excluding `.dSYM` debug bundles), Skiko, Nucleus
+and JNA `.dylib`/`.jnilib` libraries alongside `KittyTune` inside `Contents/MacOS/` (plus placing `libsqlitejdbc.dylib`
+and `libjnidispatch.jnilib` there so `NativeRuntime` bypasses `$TMPDIR` unpacking) removes ~70 MB from the image heap on
+`x86_64` and cuts warm startup to `< 200 ms` up to `PlayerViewModel` (with Skia-based `AppIconRuntime`/`IconEncoders`
+also eliminating the ~70 duplicate Objective-C AWT class warnings at launch). Headless JVM audio/DSP profiling on CoreAudio
+(`BlackHole 2ch` virtual output) measured `0.0–0.1%` CPU (`100 MB` footprint) idle paused, `0.8–1.6%` CPU (`107 MB`)
+playing local MP3 + `LiveBeatTracker` + LUFS DSP, `2.5–4.8%` CPU (`107 MB`) with `TimeStretcher` + effects, and
+`0.6–1.2%` CPU (`122 MB`) streaming local HTTP HLS/AAC via FFmpeg. Note that interactive Metal window rendering, tray
+clicks, `NativeMenuBar`, and tray memory drop (`malloc_zone_pressure_relief`) require a physical Mac with Metal and
+could not be run on the no-GPU VM (`MTLCopyAllDevices count=0`).
 
-## Finding what is broken
+## Building
 
-A native image only has the reflection, JNI, proxies and resources it was told about. The app wraps many native
-calls in `runCatching`, so a missing registration usually shows up as a feature that silently does nothing, not as
-an error. Two tools:
+Requirements on every system:
+- a JDK 21+ to run Gradle (the plugin downloads GraalVM CE for the image itself);
+- Python 3 (`native/generators`, run by `generateGraalvmExtraMetadata`);
+- Node.js (the installers are built by electron-builder through the plugin);
+- the platform toolchain: Visual Studio Build Tools with C++ on Windows, Xcode command line tools on macOS,
+  GCC + zlib + patchelf and the GTK/D-Bus/X11 headers on Linux (see `.github/workflows/build-installers.yml`).
 
-- **Diagnostic build**: add `native/args/native-diag.extra.args` before the main class. Every missing registration is
-  then printed with its stack trace, even when the code catches the error. `generators/missing.py <log>` dedupes them
-  and drops harmless probes (native libraries shipped as files, resources that exist in no jar).
-- **Click-through** (`tools/windows`): `ui.ps1` drives the app in a copied profile (screenshots, clicks, wheel, keys;
-  refuses any input unless a window of the test process is in the foreground), `fullpass.ps1` walks most of the app,
-  `memrun.ps1` / `wsmap.ps1` measure memory (page-level private working set by owner). These scripts still contain
-  the paths of the machine they were written on (`C:\Users\alan\Tools\native-spike`): adjust them before use.
+| | App folder | Installers |
+|---|---|---|
+| Windows | `createGraalvmNativeDistributable`, `zipWindowsPortable` | `packageGraalvmMsi` |
+| Linux | `createGraalvmNativeDistributable` | `packageGraalvmDeb`, `packageGraalvmRpm` (Arch + AppImage: CI) |
+| macOS | `createGraalvmNativeDistributable` (Now Playing helper embedded) | `packageGraalvmDmg` |
 
-Failure classes already met and handled, worth checking first on another OS: ProGuard-shrunk jars, resources the
-trace never touched, AWT native code creating Java objects (e.g. `MouseWheelEvent`), Swing `createUI`, the JDK `https`
-URL handler, classes loaded by name (jaudiotagger, Paho), JNI of ONNX Runtime, JNA (including jna-platform), Gson
-creating `LinkedHashMap`, locale data, build-time-only `-D` options, DLLs embedded as resources (private memory).
+The app folder is `build/compose/binaries/[<version>/]main/graalvm-app/KittyTune` on Windows, `kitty-tune` on Linux,
+and `KittyTune.app` on macOS.
+Fast iteration: `-PgraalQuick=true` (`-Ob`). Reporting of every missing registration, even swallowed ones:
+`-PgraalDiag=true`.
 
-## Linux: what to expect
+## Configuration of the image
 
-- Needs its own build on Linux (native-image does not cross-compile) and its own tracing session; reuse the
-  generators, they are OS-independent apart from the native file names.
-- AWT is supported on Linux by GraalVM (X11; Wayland through XWayland). `gen_awt_jni.py` already covers `sun.awt.*`,
-  which includes `sun.awt.X11`. GraalVM needs `lib/` data files and possibly `libawt_xawt.so` next to the executable.
-- Skiko uses OpenGL on Linux; the Windows Direct3D findings (GPU memory) do not apply.
-- **Risk**: the D-Bus / MPRIS integration uses dbus-java over jnr-unixsocket / jnr-ffi, which generates bytecode at
-  run time. That does not work in a native image; jnr-ffi has a reflection-based fallback
-  (`-Djnr.ffi.asm.enabled=false`) to try first.
-- `OnnxHelper` historically clears `onnxruntime.native.path` when the JNI library is missing there: ship
-  `libonnxruntime.so` and `libonnxruntime4j_jni.so` next to the executable.
+- `config/trace-windows`: the tracing agent's output (`nativeImageConfigBaseDir`), applied on every system: the app's
+  own reflection, Gson and the libraries are the same everywhere, and entries for classes another JDK lacks are
+  skipped.
+- `config/trace-linux`: tracing session recorded on Linux (reflection, D-Bus service loaders and
+  `javacpp/properties/linux-x86_64.properties`; `.so` libraries for FFmpeg/JavaCPP/ONNX/TFLite/JNA are kept external
+  beside the binary via `prepareLinuxExternalNatives` rather than embedded as image resources), added to Linux builds
+  alongside `config/trace-windows`.
+- `config/trace-macos`: tracing session recorded on macOS Intel with Liberica NIK 25 (reflection including JavaCPP
+  `chrono.*` and TensorFlow Lite, `NativeMetalBridge` / `NativeMenuBar`, `AppleProvider`, and
+  `javacpp/properties/macosx-{x86_64,arm64}.properties`; `.dylib`/`.jnilib` libraries for FFmpeg/JavaCPP/TFLite/ONNX/JNA
+  are externalized into `Contents/MacOS/` via `prepareMacExternalNatives` with `@loader_path` rpath + ad-hoc codesign),
+  added to macOS builds alongside `config/trace-windows`.
+- `config/static/*`: hand-written. `config-dbus` registers dbus-java for Linux (interfaces, signals, types, the bus
+  proxies, the JNI of `UnixSystem` used by EXTERNAL authentication); `config-nucleus`, `config-gson`, `config-net`.
+- `generators/*` (run by the build): every app class for reflection, JNA proxies/structures across all jars, and
+  library classes loaded by name.
+- `core/NativeRuntime.kt` points the libraries at the executable's folder (`bin/`, `lib/`, `Contents/Resources`)
+  and applies the former launcher options; `core/AppLocation.kt` is where the installation is found (updates,
+  protocol handlers, launcher icons, the macOS bundle).
 
-## macOS
+A missing registration usually shows up as a feature that silently does nothing (the app wraps native calls in
+`runCatching`). On a new system, record a trace and merge it:
 
-As far as known, GraalVM does not support AWT on macOS, which Compose Desktop needs. Unless that changed, macOS stays
-on the JVM; a JDK 25 AOT cache (`-XX:AOTCache`) measured −40 % startup on Windows and is the fallback there. Beware:
-HotSpot rejects the cache when any jar's modification time differs from the one recorded.
+```
+./gradlew runWithNativeAgent -PdesktopOnly=true     # then use the app: playback, tray, MPRIS, file dialogs, …
+```
+
+## Linux: status and notes
+
+Tested on CachyOS (native Wayland / Hyprland) in both JVM (`./gradlew run`) and GraalVM native image
+(`build/compose/binaries/main/graalvm-app/kitty-tune/KittyTune`):
+
+- **Working**:
+  - Native Wayland windows: main window, mini player, Kitty pet (`230×210`, `resizable = false` on Linux so GTK/Wayland
+    does not expand the utility window to max size on map), real fullscreen (`Escape` restores previous placement).
+  - Floating menus (`FloatingMenuWindow`): standalone X11 panel through XWayland, placed under the pointer via
+    Hyprland's IPC socket (`ScreenGeometry.pointerDp()`) on Wayland; falls back to a Wayland subsurface popup when no X
+    server is available.
+  - Audio playback: bundled FFmpeg 6.1.1 via JavaCPP (`NativeRuntime` enables `pathsFirst` only when `jniavutil` ships
+    next to the executable, avoiding incompatible system `libavutil` on Linux).
+  - Desktop integration over D-Bus (`dbus-java-transport-native-unixsocket`): MPRIS (`playerctl`), `StatusNotifierItem`
+    tray and `DBusMenu` (`/StatusNotifierMenu`), system notifications (`TogetherJoinNotification` via
+    `libnucleus_notification_linux.so`), and XDG portal file/folder pickers (`FileKit` round-trip verified).
+  - Automated checks: `scripts/check-linux-dbus.py` passes both against the desktop watcher (`--playback`) and under
+    `dbus-run-session -- xvfb-run -a ... --private-watcher`; `./gradlew headlessTest -PdesktopOnly=true` passes (480
+    tests, 0 failures, 13 Windows/macOS-only skipped).
+- **Remaining / quirks**:
+  - Non-Hyprland Wayland compositors with XWayland still do not provide global pointer coordinates to
+    `ScreenGeometry.pointerDp()`, so the XWayland floating menu panel falls back to window-relative coordinates there.
+  - In the native image, Nucleus sets the Wayland `app_id` to `KittyTune` (from the binary name, instead of `kittytune`
+    on the JVM; Quickshell still resolves `kittytune.desktop`) and the tray SNI `Id` to `ComposeNativeTrayApp-tray-1`.
+  - Linux installers (`.deb`, `.rpm`, `.pkg.tar.zst`, `.AppImage`) and CI workflows remain to be run on GitHub Actions.
+- Skiko is the same version as on the other systems (0.156.1); the old Linux pin (0.157, for AWT's GLX context) is gone.
+
+## macOS: status and notes
+
+- **Verified (`macOS 15.8.3`, `x86_64` VM without Metal GPU + BlackHole 2ch CoreAudio)**:
+  - Bundled structure: `Contents/MacOS/KittyTune` (`373.05 MB`), externalized FFmpeg/JavaCPP/TFLite/JNA/SQLite libraries in
+    `Contents/MacOS/` with `@loader_path` rpaths, `Contents/Helpers/KittyTune-NowPlaying-Helper.app` (`minos 12.0`),
+    `CFBundleURLTypes` (`sc`, `kittytune`), ad-hoc `codesign --verify --deep --strict` valid.
+  - Runtime non-Metal paths verified: JavaSound CoreAudio output (`BlackHole 2ch`), FFmpeg MP3 & HTTP HLS/AAC decoding,
+    `TimeStretcher`, `LiveBeatTracker`, `libkittytune_audio_dsp.dylib`, SQLite DB, `TFLite` 2.21.0 (`macosx-x86_64`),
+    graceful `OnnxHelper.isNativeRuntimeAvailable()` fallback to TFLite (since `onnxruntime` 1.31.1 omits `osx-x64`),
+    Skia icon loading/Dock/ICNS encoding without AWT initialization, `NativeMemoryManager.trim()` (`malloc_zone_pressure_relief`),
+    and `ScreenGeometry.pointerDp()` (`CGEventGetLocation`).
+  - `./gradlew headlessTest -PdesktopOnly=true` passes cleanly on macOS.
+- **Pending on a physical Metal Mac (`Intel` & `Apple Silicon`)**:
+  - Nucleus `TaoComposeSceneHost` renders exclusively via Metal (`CAMetalLayer`, no software fallback) and fails on a
+    headless/no-GPU VM (`MTLCopyAllDevices count=0`). Verify window open/resize/fullscreen (`Escape`), mini player,
+    `PetDesktopWindow`, `FloatingMenuWindow`, `NativeMenuBar` (`Cmd+,` / `Cmd+Q`), tray menu, `MacDockIcon` live
+    switching, `FileKit` dialogs, `CaptureGraphicsInUseEffect` (`TaoMetalRenderContext` GPU name), `arm64` build + ONNX
+    Runtime, and Metal tray memory drop (`WorkingSet.trimSoon`).
+  - One DMG per architecture: an image runs on the architecture it was built on.
+
+## Tools
+
+`tools/windows`: `memrun.ps1` / `memmap.ps1` / `wsmap.ps1` measure memory (page-level private working set),
+`ui.ps1` / `fullpass.ps1` drive a copied profile. They still contain the paths of the machine they were written on.
 
 ## Known oddity (not native-specific as far as checked)
 

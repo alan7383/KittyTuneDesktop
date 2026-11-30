@@ -30,8 +30,6 @@ import com.alananasss.kittytune.ui.common.SettingsItem
 import com.alananasss.kittytune.ui.common.SettingsScaffold
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import javax.swing.JFileChooser
-import javax.swing.SwingUtilities
 
 @Composable
 fun LocalMediaSettingsScreen(
@@ -50,14 +48,8 @@ fun LocalMediaSettingsScreen(
     val scanProgress by LocalMediaRepository.scanProgress.collectAsState()
 
     fun openFolderPicker() {
-        SwingUtilities.invokeLater {
-            // The system's folder dialog where there is one; the Swing chooser elsewhere.
+        scope.launch {
             val picked = com.alananasss.kittytune.core.NativeFileDialog.openFolder(str("pref_local_add"))
-                ?: if (com.alananasss.kittytune.core.NativeFileDialog.isWindowsHost) null else JFileChooser().run {
-                    fileSelectionMode = JFileChooser.DIRECTORIES_ONLY
-                    dialogTitle = str("pref_local_add")
-                    if (showOpenDialog(null) == JFileChooser.APPROVE_OPTION) selectedFile else null
-                }
             if (picked != null) {
                 prefs.addLocalMediaUri(picked.absolutePath)
                 folderUris = prefs.getLocalMediaUris().toList()

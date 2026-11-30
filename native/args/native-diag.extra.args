@@ -1,3 +1,0 @@
--H:ThrowMissingRegistrationErrors=
--R:MissingRegistrationReportingMode=Warn
--H:MissingRegistrationWarnContextLines=14

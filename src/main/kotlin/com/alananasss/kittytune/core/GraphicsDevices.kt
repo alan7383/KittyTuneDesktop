@@ -7,11 +7,6 @@ import com.sun.jna.Pointer
 import com.sun.jna.platform.win32.Guid
 import com.sun.jna.ptr.PointerByReference
 import com.sun.jna.win32.StdCallLibrary
-import org.jetbrains.skiko.SkiaLayer
-import java.awt.Component
-import java.awt.Container
-import java.awt.Frame
-import java.awt.Window
 
 internal data class GraphicsDevice(val id: String, val name: String)
 
@@ -101,14 +96,103 @@ internal data class GraphicsInUse(val name: String?, val software: Boolean) {
             return GraphicsInUse(name, softwareApi.containsMatchIn(info))
         }
 
-        fun current(): GraphicsInUse {
-            fun layer(component: Component): SkiaLayer? = when (component) {
-                is SkiaLayer -> component
-                is Container -> component.components.firstNotNullOfOrNull(::layer)
-                else -> null
+        private val angleRenderer = Regex("""^ANGLE\s*\((.+)\)\s*$""", RegexOption.IGNORE_CASE)
+        private val angleDriverSuffix = Regex(""",\s*(?:D3D\d+|Direct3D\d*|OpenGL|Vulkan|SwiftShader).*$""", RegexOption.IGNORE_CASE)
+        private val d3dShaderSuffix = Regex("""\s+Direct3D.*$""", RegexOption.IGNORE_CASE)
+        private val pciDeviceIdSuffix = Regex("""\s*\(0x[0-9a-fA-F]+\)""")
+        private val softwareRenderer = Regex("""(?:Microsoft Basic Render|SwiftShader|llvmpipe|softpipe|WARP|Software Rasterizer)""", RegexOption.IGNORE_CASE)
+
+        @Volatile
+        private var captured: GraphicsInUse? = null
+
+        fun parseGlRenderer(renderer: String?, vendor: String? = null): GraphicsInUse {
+            val isSoftware = renderer?.let { softwareRenderer.containsMatchIn(it) } == true ||
+                vendor?.let { softwareRenderer.containsMatchIn(it) } == true
+            val raw = renderer?.trim().orEmpty()
+            if (raw.isEmpty() || raw.equals("null", ignoreCase = true)) {
+                return GraphicsInUse(null, isSoftware)
             }
-            val window = Window.getWindows().firstOrNull { it is Frame && it.title == "KittyTune" && it.isVisible }
-            return window?.let(::layer)?.let { parse(it.renderInfo) } ?: GraphicsInUse(null, false)
+            val cleaned = angleRenderer.find(raw)?.groupValues?.get(1)?.let { inner ->
+                var value = angleDriverSuffix.replace(inner, "")
+                value = d3dShaderSuffix.replace(value, "")
+                value = pciDeviceIdSuffix.replace(value, "").trim()
+                val comma = value.indexOf(',')
+                if (comma >= 0) value.substring(comma + 1).trim() else value
+            } ?: raw
+            val name = cleaned.takeUnless { it.isEmpty() || it.equals("null", ignoreCase = true) }
+            return GraphicsInUse(name, isSoftware)
+        }
+
+        internal fun captureFromCurrentGlContext(): GraphicsInUse? {
+            val renderer = readGlString(0x1F01) ?: return null
+            val vendor = readGlString(0x1F00)
+            return parseGlRenderer(renderer, vendor).also { captured = it }
+        }
+
+        internal fun captureFromMetalDevicePtr(devicePtr: Long): GraphicsInUse? {
+            if (devicePtr == 0L) return null
+            return runCatching {
+                val objc = MacObjC.api
+                val namePtr = objc.objc_msgSend(Pointer(devicePtr), objc.sel_registerName("name"))
+                val name = MacObjC.nsStringUtf8(namePtr) ?: return null
+                GraphicsInUse(name, software = false).also { captured = it }
+            }.getOrNull()
+        }
+
+        private fun readGlString(enumId: Int): String? {
+            val os = System.getProperty("os.name").orEmpty()
+            return runCatching {
+                when {
+                    os.startsWith("Windows", ignoreCase = true) -> {
+                        val mod = com.sun.jna.platform.win32.Kernel32.INSTANCE.GetModuleHandle("libGLESv2.dll")
+                            ?: com.sun.jna.platform.win32.Kernel32.INSTANCE.GetModuleHandle("libGLESv2")
+                            ?: return null
+                        val proc = Kernel32Proc.INSTANCE.GetProcAddress(mod, "glGetString") ?: return null
+                        com.sun.jna.Function.getFunction(proc).invokePointer(arrayOf(enumId))?.getString(0, "UTF-8")
+                    }
+                    os.startsWith("Linux", ignoreCase = true) -> {
+                        com.sun.jna.NativeLibrary.getInstance("GL").getFunction("glGetString")
+                            .invokePointer(arrayOf(enumId))?.getString(0, "UTF-8")
+                    }
+                    else -> null
+                }
+            }.getOrNull()
+        }
+
+        /**
+         * Returns the active renderer/GPU captured from the current window's GL/ANGLE context,
+         * or falls back to inspecting the requested Skiko render API when in software mode.
+         */
+        fun current(): GraphicsInUse {
+            captured?.let { return it }
+            val api = System.getProperty("skiko.renderApi").orEmpty()
+            if (api.startsWith("SOFTWARE", ignoreCase = true)) return GraphicsInUse(null, true)
+            return GraphicsInUse(null, false)
+        }
+    }
+}
+
+private interface Kernel32Proc : com.sun.jna.win32.StdCallLibrary {
+    fun GetProcAddress(hModule: com.sun.jna.platform.win32.WinDef.HMODULE, lpProcName: String): com.sun.jna.Pointer?
+    companion object {
+        val INSTANCE: Kernel32Proc by lazy {
+            com.sun.jna.Native.load("kernel32", Kernel32Proc::class.java)
+        }
+    }
+}
+
+@androidx.compose.runtime.Composable
+internal fun CaptureGraphicsInUseEffect() {
+    val renderContext = dev.nucleusframework.window.tao.rememberTaoGpuRenderContext()
+    androidx.compose.runtime.LaunchedEffect(renderContext) {
+        when (renderContext) {
+            is dev.nucleusframework.window.tao.TaoOpenGlRenderContext -> runCatching {
+                renderContext.withContextCurrent { GraphicsInUse.captureFromCurrentGlContext() }
+            }
+            is dev.nucleusframework.window.tao.TaoMetalRenderContext -> runCatching {
+                GraphicsInUse.captureFromMetalDevicePtr(renderContext.metalDevicePtr)
+            }
+            else -> Unit
         }
     }
 }

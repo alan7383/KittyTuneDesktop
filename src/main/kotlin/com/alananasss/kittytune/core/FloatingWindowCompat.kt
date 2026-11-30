@@ -8,16 +8,11 @@ import com.sun.jna.platform.win32.Kernel32
 import com.sun.jna.platform.win32.Tlhelp32
 import com.sun.jna.platform.win32.WinDef
 import com.sun.jna.platform.win32.WinNT
-import org.jetbrains.skiko.GraphicsApi
-import java.awt.Window
-import java.awt.event.ComponentAdapter
-import java.awt.event.ComponentEvent
-import java.awt.geom.RoundRectangle2D
 import java.io.File
 
 /**
  * Compatibility mode for KittyTune's own floating windows (Kitty pet, mini player and its settings, floating
- * menus): opaque, their rounded corners cut by the window's shape, and drawn in software.
+ * menus): opaque, their rounded corners cut by a window region (see [KeepRoundedRegion]).
  *
  * Why: with RivaTuner Statistics Server (RTSS, MSI Afterburner's overlay) hooking the app, showing a
  * *transparent* window froze the whole process on the spot — whether Skiko drew it with Direct3D or in
@@ -47,11 +42,6 @@ object FloatingWindowCompat {
         File("C:\\Program Files (x86)\\RivaTuner Statistics Server"),
         File("C:\\Program Files\\RivaTuner Statistics Server"),
     )
-
-    /** What transparent windows are drawn with on Windows; see [TransparentWindowRendering]. */
-    val transparentRenderApi: GraphicsApi = System.getProperty("kittytune.floating.renderApi")
-        ?.let { name -> GraphicsApi.entries.firstOrNull { it.name.equals(name.trim(), ignoreCase = true) } }
-        ?: GraphicsApi.SOFTWARE_COMPAT
 
     /** The reason auto mode is on, or null. Fixed at startup. */
     var autoReason: String? = null
@@ -122,30 +112,6 @@ object FloatingWindowCompat {
         if (!Prefs.getBoolean(KEY_OPENING, false)) return
         Prefs.putBoolean(KEY_OPENING, false)
         Prefs.flush(force = true)
-    }
-
-    /**
-     * Keeps [window] cut to a rounded rectangle of corner radius [radius], inset by [inset] on every side
-     * (both in the window's own units), following its size. Returns a function that removes the listener.
-     */
-    fun keepRoundedShape(window: Window, inset: Double = 0.0, radius: () -> Double): () -> Unit {
-        fun apply() {
-            runCatching {
-                val r = radius()
-                window.shape = RoundRectangle2D.Double(
-                    inset, inset,
-                    window.width - inset * 2, window.height - inset * 2,
-                    r * 2, r * 2,
-                )
-            }
-        }
-        val listener = object : ComponentAdapter() {
-            override fun componentResized(e: ComponentEvent?) = apply()
-            override fun componentShown(e: ComponentEvent?) = apply()
-        }
-        window.addComponentListener(listener)
-        apply()
-        return { window.removeComponentListener(listener) }
     }
 
     private fun readMode(): Mode =

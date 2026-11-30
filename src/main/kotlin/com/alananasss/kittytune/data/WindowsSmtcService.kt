@@ -56,8 +56,7 @@ class WindowsSmtcService(
     private fun open() {
         // The launcher, for the Start Menu shortcut a portable install has to be given (see
         // WindowsShortcutIdentity). Dev runs have none and only patch shortcuts that already exist.
-        val launcher = sequenceOf(System.getProperty("jpackage.app-path"), ProcessHandle.current().info().command().orElse(null))
-            .filterNotNull().map { java.io.File(it) }.firstOrNull { it.name.equals("KittyTune.exe", ignoreCase = true) && it.isFile }
+        val launcher = com.alananasss.kittytune.core.AppLocation.executable?.takeIf { it.name.equals("KittyTune.exe", ignoreCase = true) }
         controls = WinRtSmtc(
             appUserModelId = APP_USER_MODEL_ID,
             launcher = launcher,

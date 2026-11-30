@@ -8,25 +8,15 @@ import org.junit.Assume.assumeTrue
 import kotlin.test.*
 
 class WindowsUpdateTest {
-    @Test fun `restart resolves the launcher property before installed fallback`() {
-        val folder = kotlin.io.path.createTempDirectory("kitty portable ").toFile()
-        val exe = File(folder, "KittyTune.exe").apply { writeText("fixture") }
-        val before = System.getProperty("jpackage.app-path")
-        try {
-            System.setProperty("jpackage.app-path", exe.path)
-            assertEquals(exe.canonicalFile, UpdateManager.resolveKittyTuneExe()?.canonicalFile)
-            System.setProperty("jpackage.app-path", File(folder, "missing.exe").path)
-            assertNull(UpdateManager.resolveKittyTuneExe())
-        } finally {
-            if (before == null) System.clearProperty("jpackage.app-path") else System.setProperty("jpackage.app-path", before)
-            folder.deleteRecursively()
-        }
+    @Test fun `a development run has no installed executable of its own`() {
+        // The tests run on a JVM: AppLocation must not mistake java.exe for the KittyTune executable.
+        assertNull(com.alananasss.kittytune.core.AppLocation.executable)
     }
 
     @Test fun `failed install never relaunches the existing exe`() = runInstaller(1603, false, false)
     @Test fun `successful exit with stale files is rejected`() = runInstaller(0, false, false)
     @Test fun `verified update stays in place and writes its version`() = runInstaller(0, true, true)
-    @Test fun `missing application jar is rejected`() = runInstaller(0, true, false, missingJar = true)
+    @Test fun `missing application library is rejected`() = runInstaller(0, true, false, missingLibrary = true)
     @Test fun `a registered MSI installation in another folder blocks the update`() =
         runInstaller(0, true, false, conflictingInstall = true)
     @Test fun `missing installed executable is rejected`() = runInstaller(0, true, false, missingExe = true)
@@ -84,16 +74,17 @@ class WindowsUpdateTest {
         } finally { root.deleteRecursively() }
     }
 
-    private fun runInstaller(exit: Int, replace: Boolean, success: Boolean, reboot: Boolean = false, missingJar: Boolean = false,
+    private fun runInstaller(exit: Int, replace: Boolean, success: Boolean, reboot: Boolean = false, missingLibrary: Boolean = false,
         conflictingInstall: Boolean = false, missingExe: Boolean = false,
     ) {
         assumeTrue(System.getProperty("os.name").startsWith("Windows"))
         val root = kotlin.io.path.createTempDirectory("kitty update Ω [mix] O'Brien ").toFile()
         val image = File(root, "portable app").apply { mkdirs() }
-        val app = File(image, "app").apply { mkdirs() }
         val exe = File(image, "KittyTune.exe").apply { writeText("fixture") }
-        File(app, "main.jar").writeText("fixture")
-        val cfg = File(app, "KittyTune.cfg").apply { writeText("app.classpath=${'$'}APPDIR/main.jar\njava-options=-Djpackage.app-version=1.0.0\n") }
+        val tao = File(image, "nucleus_tao.dll").apply { writeText("fixture") }
+        File(image, "bin").mkdirs()
+        File(image, "bin/skiko-windows-x64.dll").writeText("fixture")
+        val versionFile = File(image, "version.txt").apply { writeText("1.0.0\n") }
         val installer = File(root, "KittyTune installer.msi").apply { writeText("fixture") }
         val launched = File(root, "launched")
         val arguments = File(root, "arguments.txt")
@@ -113,8 +104,8 @@ class WindowsUpdateTest {
                     param(${'$'}FilePath, ${'$'}ArgumentList, [switch]${'$'}Wait, [switch]${'$'}PassThru, ${'$'}WindowStyle)
                     if (${'$'}FilePath -eq 'msiexec.exe') {
                         [IO.File]::AppendAllText('${quote(arguments)}', ((${'$'}ArgumentList -join '|') + "`n"))
-                        ${if(replace) "[IO.File]::WriteAllText('${quote(cfg)}', ('app.classpath=${'$'}APPDIR/main.jar' + [Environment]::NewLine + 'java-options=-Djpackage.app-version=2.0.0'))" else ""}
-                        ${if (missingJar) "Remove-Item -LiteralPath '${quote(File(app, "main.jar"))}' -ErrorAction SilentlyContinue" else ""}
+                        ${if(replace) "[IO.File]::WriteAllText('${quote(versionFile)}', ('2.0.0' + [Environment]::NewLine))" else ""}
+                        ${if (missingLibrary) "Remove-Item -LiteralPath '${quote(tao)}' -ErrorAction SilentlyContinue" else ""}
                         ${if (missingExe) "Remove-Item -LiteralPath '${quote(exe)}'" else ""}
                         return [pscustomobject]@{ExitCode=$exit}
                     }
@@ -140,14 +131,14 @@ class WindowsUpdateTest {
             }
             val attempts = arguments.readLines()
             attempts.forEach {
-                assertTrue(it.contains("INSTALLDIR=\"${image.path}\""),it)
+                assertTrue(it.contains("APPLICATIONFOLDER=\"${image.path}\""),it)
                 assertTrue(it.contains("REINSTALLMODE=amus"),it)
             }
             if (reboot) assertEquals(1,attempts.size)
             if (success) {
                 assertEquals(exe.path,launched.readText())
                 assertEquals("2.0.0",File(image, "version.txt").readText().trim())
-                assertTrue(arguments.readText().contains("INSTALLDIR=\"${image.path}\""), arguments.readText())
+                assertTrue(arguments.readText().contains("APPLICATIONFOLDER=\"${image.path}\""), arguments.readText())
                 assertEquals(1,arguments.readLines().size)
             }
         } finally { UpdateManager.releaseInfo = prior; root.deleteRecursively() }

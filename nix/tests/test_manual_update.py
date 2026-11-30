@@ -28,7 +28,7 @@ class ManualUpdateTest(unittest.TestCase):
         self.release = {
             "tag_name": "v" + self.version,
             "assets": [
-                {"name": f"kitty-tune_{self.version}_{arch}.deb", "state": "uploaded", "digest": "sha256:" + digest}
+                {"name": f"kitty-tune-{self.version}-1-{ {'amd64': 'x86_64', 'arm64': 'aarch64'}[arch] }.pkg.tar.zst", "state": "uploaded", "digest": "sha256:" + digest}
                 for arch, digest in (("amd64", "11" * 32), ("arm64", "22" * 32))
             ],
         }

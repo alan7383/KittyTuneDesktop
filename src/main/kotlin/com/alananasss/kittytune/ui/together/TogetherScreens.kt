@@ -111,7 +111,6 @@ import com.alananasss.kittytune.data.together.TogetherWire
 import com.alananasss.kittytune.domain.Track
 import com.alananasss.kittytune.ui.common.ScrollableLazyColumn as LazyColumn
 import com.alananasss.kittytune.ui.player.PlayerViewModel
-import java.awt.Toolkit
 import java.awt.datatransfer.DataFlavor
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -138,11 +137,12 @@ fun TogetherHomeScreen(
     var myName by remember { mutableStateOf(Together.myName) }
     var showNameDialog by remember { mutableStateOf(false) }
 
-    val clipboardInviteCode = remember(saved, activeCode) {
-        TogetherLinks.readClipboardInviteCode()?.takeIf { code ->
+    val clipboardInviteCodeState = androidx.compose.runtime.produceState<String?>(null, saved, activeCode) {
+        value = TogetherLinks.readClipboardInviteCode()?.takeIf { code ->
             code != activeCode && saved.none { it.code == code }
         }
     }
+    val clipboardInviteCode = clipboardInviteCodeState.value
 
     BoxWithConstraints(
         modifier = Modifier
@@ -442,6 +442,7 @@ private fun JoinOrCreateCard(
     onOpen: (String) -> Unit,
 ) {
     val cs = MaterialTheme.colorScheme
+    val pasteScope = androidx.compose.runtime.rememberCoroutineScope()
     Surface(
         shape = RoundedCornerShape(28.dp),
         color = cs.surfaceContainer,
@@ -507,14 +508,11 @@ private fun JoinOrCreateCard(
                                     } else {
                                         IconButton(
                                             onClick = {
-                                                val clip = runCatching {
-                                                    val cb = Toolkit.getDefaultToolkit().systemClipboard
-                                                    if (cb.isDataFlavorAvailable(DataFlavor.stringFlavor)) {
-                                                        cb.getData(DataFlavor.stringFlavor) as? String
-                                                    } else null
-                                                }.getOrNull()
-                                                if (!clip.isNullOrBlank()) {
-                                                    onJoinCodeChange(TogetherLinks.formatCodeInput(clip.trim()))
+                                                pasteScope.launch {
+                                                    val clip = com.alananasss.kittytune.core.AppClipboard.readText()
+                                                    if (!clip.isNullOrBlank()) {
+                                                        onJoinCodeChange(TogetherLinks.formatCodeInput(clip.trim()))
+                                                    }
                                                 }
                                             },
                                         ) {

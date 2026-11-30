@@ -223,10 +223,7 @@ fun UpdateDialog(
                                     )
                                     TextButton(
                                         onClick = {
-                                            java.awt.Toolkit.getDefaultToolkit().systemClipboard.setContents(
-                                                java.awt.datatransfer.StringSelection("nix flake update"),
-                                                null
-                                            )
+                                            com.alananasss.kittytune.core.AppClipboard.set(java.awt.datatransfer.StringSelection("nix flake update"))
                                             com.alananasss.kittytune.core.Toaster.show(str("copied_to_clipboard"))
                                         },
                                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),

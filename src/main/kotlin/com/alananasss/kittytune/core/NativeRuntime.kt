@@ -30,22 +30,45 @@ object NativeRuntime {
      */
     fun configure() {
         if (!isNativeImage) return
-        val dir = appDir?.absolutePath ?: return
+        val rootDir = appDir ?: return
+        val dir = rootDir.absolutePath
         fun default(key: String, value: String) {
             if (System.getProperty(key) == null) System.setProperty(key, value)
         }
         // AWT finds its fonts configuration and jawt.dll under java.home, the executable's directory here.
         default("java.home", dir)
-        default("skiko.library.path", dir)
+        resolveSkikoLibraryDir(rootDir)?.let { default("skiko.library.path", it.absolutePath) }
         // JavaCPP (ffmpeg, onnx, tflite) tries the library path before its jar resources, which are not
-        // in the image.
-        default("org.bytedeco.javacpp.pathsFirst", "true")
-        default("java.library.path", dir)
-        default("org.sqlite.lib.path", dir)
-        default("org.sqlite.lib.name", System.mapLibraryName("sqlitejdbc"))
-        // ONNX Runtime (AI detection) loads onnxruntime and its JNI library from here instead of its jar.
-        default("onnxruntime.native.path", dir)
-        default("jna.boot.library.path", dir)
+        // in the image when extracted alongside the binary. Only then: the library path also holds the
+        // system's directories, and on Linux it would pick the distribution's libavutil.so (another
+        // ffmpeg major) over the one the image carries, and fail to find its JNI library beside it.
+        val libraryDirs = listOf(File(rootDir, "bin"), File(rootDir, "lib"), rootDir)
+        if (libraryDirs.any { hasLibraryWithPrefix(it, "jniavutil", "libjniavutil") }) {
+            default("org.bytedeco.javacpp.pathsFirst", "true")
+        }
+        val existingLibraryPath = System.getProperty("java.library.path")
+            ?.split(File.pathSeparatorChar)
+            ?.filter { it.isNotBlank() }
+            ?: emptyList()
+        val libraryPath = (listOfNotNull(
+            File(rootDir, "bin").takeIf { it.isDirectory }?.absolutePath,
+            File(rootDir, "lib").takeIf { it.isDirectory }?.absolutePath,
+            dir,
+        ) + existingLibraryPath).distinct().joinToString(File.pathSeparator)
+        System.setProperty("java.library.path", libraryPath)
+        findLibraryDir(libraryDirs, "sqlitejdbc", "libsqlitejdbc")?.let {
+            default("org.sqlite.lib.path", it.absolutePath)
+            default("org.sqlite.lib.name", System.mapLibraryName("sqlitejdbc"))
+        }
+        // ONNX Runtime (AI detection) loads onnxruntime and its JNI library from here instead of its jar
+        // when extracted alongside the binary.
+        findLibraryDir(libraryDirs, "onnxruntime", "libonnxruntime")?.let {
+            default("onnxruntime.native.path", it.absolutePath)
+        }
+        findLibraryDir(libraryDirs, "jnidispatch", "libjnidispatch")?.let {
+            default("jna.boot.library.path", it.absolutePath)
+            default("jna.nounpack", "true")
+        }
         default("jna.nosys", "true")
         // The JVM build passes these as launcher options (build.gradle.kts, compose.desktop jvmArgs). An
         // option given to native-image only applies while the image is built, so they are set here.
@@ -53,10 +76,41 @@ object NativeRuntime {
         default("skiko.gpu.resourceCacheLimit", (64L * 1024 * 1024).toString())
         default("compose.application.configure.swing.globals", "true")
         default("ORT_DISABLE_TELEMETRY", "1")
-        // The resources directory of the packaged JVM build, so code that looks for bundled files there
-        // finds them in the same place relative to the program.
-        default("compose.application.resources.dir", File(dir, "resources").absolutePath)
+        // The resources directory of the packaged build, so BundledFontFile finds shipped files beside the
+        // binary (Nucleus puts appResources under the executable dir or Contents/Resources on macOS, while
+        // standalone/jpackage builds place them under resources/).
+        default("compose.application.resources.dir", resolveResourcesDir(rootDir).absolutePath)
     }
+
+    /**
+     * Resolves the directory containing shipped app resources (`fonts/`): checks `resources/` first,
+     * then the executable directory itself (used by Nucleus `copyGraalvmAppResources`), then macOS
+     * `Contents/Resources`.
+     */
+    internal fun resolveResourcesDir(rootDir: File): File =
+        listOfNotNull(
+            File(rootDir, "resources").takeIf { File(it, "fonts").isDirectory },
+            rootDir.takeIf { File(it, "fonts").isDirectory },
+            rootDir.parentFile?.let { File(it, "Resources") }?.takeIf { File(it, "fonts").isDirectory },
+        ).firstOrNull() ?: File(rootDir, "resources")
+
+    /**
+     * Returns the directory containing the bundled Skiko shared library for the active layout:
+     * Nucleus places Skiko in `bin/` on Windows and `lib/` on Linux/macOS, while standalone builds
+     * place it next to the executable.
+     */
+    internal fun resolveSkikoLibraryDir(rootDir: File): File? =
+        listOf(File(rootDir, "bin"), File(rootDir, "lib"), rootDir).firstOrNull { candidate ->
+            hasLibraryWithPrefix(candidate, "skiko", "libskiko")
+        }
+
+    private fun findLibraryDir(dirs: List<File>, vararg prefixes: String): File? =
+        dirs.firstOrNull { hasLibraryWithPrefix(it, *prefixes) }
+
+    internal fun hasLibraryWithPrefix(dir: File, vararg prefixes: String): Boolean =
+        dir.isDirectory && dir.listFiles()?.any { file ->
+            file.isFile && prefixes.any { prefix -> file.name.startsWith(prefix) }
+        } == true
 }
 
 /**

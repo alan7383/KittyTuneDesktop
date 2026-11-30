@@ -55,6 +55,36 @@ class GraphicsDevicesTest {
         assertTrue(GraphicsInUse.parse("Video card: Intel(R) HD Graphics 530\n").matches("intel hd graphics 530"))
     }
 
+    @Test fun angleAndGlRendererStringsAreParsedCleanly() {
+        val d3dNvidia = GraphicsInUse.parseGlRenderer(
+            "ANGLE (NVIDIA, NVIDIA GeForce GTX 960M (0x0000139B) Direct3D11 vs_5_0 ps_5_0, D3D11)"
+        )
+        assertFalse(d3dNvidia.software)
+        assertEquals("NVIDIA GeForce GTX 960M", d3dNvidia.name)
+        assertTrue(d3dNvidia.matches(nvidia.name))
+
+        val d3dIntel = GraphicsInUse.parseGlRenderer(
+            "ANGLE (Intel, Intel(R) HD Graphics 530 (0x00001912) Direct3D11 vs_5_0 ps_5_0, D3D11)"
+        )
+        assertFalse(d3dIntel.software)
+        assertTrue(d3dIntel.matches(intel.name))
+
+        val warp = GraphicsInUse.parseGlRenderer(
+            "ANGLE (Microsoft, Microsoft Basic Render Driver (0x0000008C) Direct3D11 vs_5_0 ps_5_0, D3D11)"
+        )
+        assertTrue(warp.software)
+        assertEquals("Microsoft Basic Render Driver", warp.name)
+
+        val swift = GraphicsInUse.parseGlRenderer(
+            "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver-5.0.0)"
+        )
+        assertTrue(swift.software)
+
+        val mesa = GraphicsInUse.parseGlRenderer("llvmpipe (LLVM 15.0.7, 256 bits)")
+        assertTrue(mesa.software)
+        assertNull(GraphicsInUse.parseGlRenderer(null).name)
+    }
+
     @Test fun selectionPersistsTheNamedDeviceAndResetClearsIt() {
         val before = Prefs.snapshot()
         try {

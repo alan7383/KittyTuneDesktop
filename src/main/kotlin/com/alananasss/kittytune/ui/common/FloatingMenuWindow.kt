@@ -26,9 +26,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.type
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
@@ -40,21 +41,19 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.WindowPosition
-import androidx.compose.ui.window.rememberWindowState
 import com.alananasss.kittytune.ui.theme.KittyTuneTheme
-import java.awt.event.WindowAdapter
-import java.awt.event.WindowEvent
 
 /**
  * A context menu in a window of its own, placed at a point on screen.
  *
  * Compose's `DropdownMenu` draws inside the window that owns it, so a menu opened from a small window —
- * the tray has none, the mini player is a strip a few dozen dp tall — was cut off at that window's edge
- * and could be neither seen whole nor scrolled. This opens a borderless, transparent window instead, kept
- * on the screen under the point, and closes it on a click anywhere else or on Escape.
+ * the mini player is a strip a few dozen dp tall — was cut off at that window's edge and could be neither
+ * seen whole nor scrolled. This opens a Nucleus standalone popup instead: a transparent, ownerless,
+ * non-activating native panel (the kind built for tray menus), kept on the screen under the point, closed by
+ * a click anywhere else or by Escape.
  *
  * @param anchorXDp / [anchorYDp] where the pointer was, in screen dp.
- * @param contentHeight fixed so the window can open upward when the point is low on the screen.
+ * @param contentHeight fixed so the menu can open upward when the point is low on the screen.
  */
 @Composable
 fun FloatingMenuWindow(
@@ -65,65 +64,144 @@ fun FloatingMenuWindow(
     contentWidth: Dp = 256.dp,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val windowWidth = contentWidth + SHADOW_PAD * 2
-    val windowHeight = contentHeight + SHADOW_PAD * 2
-    val position = remember(anchorXDp, anchorYDp) {
-        placeOnScreen(anchorXDp, anchorYDp, windowWidth.value, windowHeight.value)
-    }
-    val windowState = rememberWindowState(
-        position = WindowPosition(position.first.dp, position.second.dp),
-        size = DpSize(windowWidth, windowHeight),
-    )
+    // The panel itself is composed by [FloatingMenuHost], in the application's composition: a Tao standalone
+    // popup is an application-level panel, not something a window's own scene can host.
     val latestOnDismiss by rememberUpdatedState(onDismiss)
-    // Opaque where a transparent window froze the app (RTSS); see FloatingWindowCompat.
-    val compat = remember { com.alananasss.kittytune.core.FloatingWindowCompat.opaque }
+    val latestContent by rememberUpdatedState(content)
+    val owner: dev.nucleusframework.application.NucleusWindow? = dev.nucleusframework.application.LocalNucleusWindow.current
+    val request = remember(anchorXDp, anchorYDp, contentHeight, contentWidth, owner) {
+        // Native Wayland windows do not know where they are, so the caller's anchor (window origin + click point)
+        // is only the click point: ask the compositor where the pointer is for the X11 panel, when it can say
+        // (the Wayland fallback below is placed relative to its parent and keeps the caller's anchor).
+        val pointer = if (waylandWindows && popupAvailable) com.alananasss.kittytune.core.ScreenGeometry.pointerDp() else null
+        FloatingMenuRequest(
+            pointer?.first?.toFloat() ?: anchorXDp,
+            pointer?.second?.toFloat() ?: anchorYDp,
+            contentHeight, contentWidth, owner, { latestOnDismiss() }, { latestContent() },
+        )
+    }
+    androidx.compose.runtime.DisposableEffect(request) {
+        FloatingMenuHostState.request = request
+        onDispose { if (FloatingMenuHostState.request === request) FloatingMenuHostState.request = null }
+    }
+}
 
-    FloatingComposeWindow(
-        onCloseRequest = onDismiss,
-        state = windowState,
-        transparent = !compat,
-        alwaysOnTop = true,
-        resizable = false,
-        title = "KittyTune",
-        closeOnEscape = true,
-    ) {
-        if (compat) {
-            // The card's 16 dp corners, inside the shadow margin, cut by the window's shape.
-            DisposableEffect(window) {
-                val remove = com.alananasss.kittytune.core.FloatingWindowCompat.keepRoundedShape(window, inset = SHADOW_PAD.value.toDouble()) { 16.0 }
-                onDispose { remove() }
-            }
-        }
+internal class FloatingMenuRequest(
+    val anchorXDp: Float,
+    val anchorYDp: Float,
+    val contentHeight: Dp,
+    val contentWidth: Dp,
+    /** The window the menu was opened from: the parent of the Wayland fallback. */
+    val owner: dev.nucleusframework.application.NucleusWindow?,
+    val onDismiss: () -> Unit,
+    val content: @Composable ColumnScope.() -> Unit,
+)
 
-        // A tool window, so the menu never flashes a taskbar button of its own. On Linux it takes focus so
-        // that Escape reaches it and focus loss can close it.
-        LaunchedEffect(window) {
-            com.alananasss.kittytune.core.ToolWindowStyle.apply(window)
-            com.alananasss.kittytune.core.ToolWindowStyle.activateLikeNativeMenu(window)
-            if (!isWindows) {
-                window.toFront()
-                window.requestFocus()
-            }
-        }
+internal object FloatingMenuHostState {
+    var request by androidx.compose.runtime.mutableStateOf<FloatingMenuRequest?>(null)
+}
 
-        // Close on a click outside, like a native menu. Not on focus loss: on Windows focus bounces
-        // through the taskbar while the pointer travels from a tray icon to the menu, which closed the
-        // menu the moment it was reached. Where clicks cannot be watched (Linux), focus loss it is.
-        if (isWindows) {
-            LaunchedEffect(window) { awaitOutsideClick(window) { latestOnDismiss() } }
-        } else {
-            DisposableEffect(window) {
-                val listener = object : WindowAdapter() {
-                    override fun windowLostFocus(e: WindowEvent?) = latestOnDismiss()
+private val popupAvailable: Boolean by lazy { runCatching { dev.nucleusframework.window.tao.isTaoStandalonePopupAvailable() }.getOrDefault(false) }
+
+/** The windows are native Wayland ones: Tao picks Wayland whenever WAYLAND_DISPLAY is set, unless GDK_BACKEND says x11. */
+private val waylandWindows: Boolean by lazy {
+    System.getProperty("os.name").lowercase().contains("linux") &&
+        !System.getenv("WAYLAND_DISPLAY").isNullOrEmpty() &&
+        System.getenv("GDK_BACKEND")?.trim()?.startsWith("x11") != true
+}
+
+/**
+ * Native Wayland with no X server to host a standalone panel: the menu becomes a popup window of the window it was
+ * opened from (a Wayland subsurface, positioned relative to its parent), closed when it loses the focus.
+ */
+@Composable
+private fun WaylandFloatingMenu(request: FloatingMenuRequest) {
+    androidx.compose.runtime.key(request) {
+        val width = request.contentWidth + SHADOW_PAD * 2
+        val height = request.contentHeight + SHADOW_PAD * 2
+        val origin = request.owner?.boundsOnScreen()
+        val state = androidx.compose.ui.window.rememberWindowState(
+            size = DpSize(width, height),
+            position = WindowPosition.Absolute(
+                (request.anchorXDp - (origin?.x ?: 0f)).dp,
+                (request.anchorYDp - (origin?.y ?: 0f)).dp,
+            ),
+        )
+        dev.nucleusframework.application.DecoratedWindow(
+            onCloseRequest = { request.onDismiss() },
+            state = state,
+            title = "KittyTune",
+            resizable = false,
+            alwaysOnTop = true,
+            undecorated = true,
+            hiddenFromDock = true,
+            transparent = true,
+            popupFor = request.owner,
+            onKeyEvent = { event ->
+                if (event.type == androidx.compose.ui.input.key.KeyEventType.KeyDown &&
+                    event.key == androidx.compose.ui.input.key.Key.Escape
+                ) {
+                    request.onDismiss()
+                    true
+                } else {
+                    false
                 }
-                window.addWindowFocusListener(listener)
-                onDispose { window.removeWindowFocusListener(listener) }
+            },
+        ) {
+            val window = nucleusWindow
+            androidx.compose.runtime.LaunchedEffect(window) {
+                var hadFocus = false
+                window.focusFlow.collect { focused ->
+                    if (focused) hadFocus = true else if (hadFocus) request.onDismiss()
+                }
+            }
+            KittyTuneTheme {
+                Box(Modifier.fillMaxSize().padding(SHADOW_PAD)) {
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainer,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
+                        shadowElevation = 8.dp,
+                        modifier = Modifier.fillMaxSize(),
+                    ) {
+                        Column(Modifier.fillMaxSize().padding(6.dp), content = request.content)
+                    }
+                }
             }
         }
+    }
+}
 
-        val windowSeen = com.alananasss.kittytune.core.rememberWindowSeen(window)
-        androidx.compose.runtime.CompositionLocalProvider(
-            com.alananasss.kittytune.core.LocalWindowSeen provides windowSeen,
+/** Shows the floating menu asked for by [FloatingMenuWindow]. Call once, in the application's composition. */
+@Composable
+fun FloatingMenuHost() {
+    val request = FloatingMenuHostState.request ?: return
+    if (!popupAvailable) {
+        WaylandFloatingMenu(request)
+        return
+    }
+    androidx.compose.runtime.key(request) {
+        val windowWidth = request.contentWidth + SHADOW_PAD * 2
+        val windowHeight = request.contentHeight + SHADOW_PAD * 2
+        val position = remember {
+            placeOnScreen(request.anchorXDp, request.anchorYDp, windowWidth.value, windowHeight.value)
+        }
+        dev.nucleusframework.window.tao.TaoStandalonePopup(
+            visible = true,
+            position = WindowPosition.Absolute(position.first.dp, position.second.dp),
+            size = DpSize(windowWidth, windowHeight),
+            focusable = true,
+            onOutsideClick = { request.onDismiss() },
+            onKeyEvent = { event ->
+                if (event.type == androidx.compose.ui.input.key.KeyEventType.KeyDown &&
+                    event.key == androidx.compose.ui.input.key.Key.Escape
+                ) {
+                    request.onDismiss()
+                    true
+                } else {
+                    false
+                }
+            },
         ) {
             KittyTuneTheme {
                 Box(Modifier.fillMaxSize().padding(SHADOW_PAD)) {
@@ -134,7 +212,7 @@ fun FloatingMenuWindow(
                         shadowElevation = 8.dp,
                         modifier = Modifier.fillMaxSize(),
                     ) {
-                        Column(Modifier.fillMaxSize().padding(6.dp), content = content)
+                        Column(Modifier.fillMaxSize().padding(6.dp), content = request.content)
                     }
                 }
             }
@@ -201,73 +279,16 @@ val FLOATING_MENU_DIVIDER = 9.dp
 
 private val SHADOW_PAD = 8.dp
 
-private val isWindows = System.getProperty("os.name").lowercase().contains("win")
-
 /**
  * Top-left corner for a menu of this size at this point: opens down and right, or up / left when that
  * would leave the usable area of the screen the point is on.
  */
 private fun placeOnScreen(xDp: Float, yDp: Float, width: Float, height: Float): Pair<Float, Float> {
-    val usable = usableScreenAt(xDp.toInt(), yDp.toInt())
+    val usable = com.alananasss.kittytune.core.ScreenGeometry.usableAt(xDp.toInt(), yDp.toInt())
     val right = (usable.x + usable.width).toFloat()
     val bottom = (usable.y + usable.height).toFloat()
     val left = if (xDp + width <= right) xDp else xDp - width
     val top = if (yDp + height <= bottom) yDp else yDp - height
     return left.coerceIn(usable.x.toFloat(), (right - width).coerceAtLeast(usable.x.toFloat())) to
         top.coerceIn(usable.y.toFloat(), (bottom - height).coerceAtLeast(usable.y.toFloat()))
-}
-
-/**
- * The usable area (screen minus taskbar) of the monitor under a point. AWT window coordinates and
- * screen bounds are in the same logical units Compose uses for window positions, so no scaling here.
- */
-private fun usableScreenAt(x: Int, y: Int): java.awt.Rectangle {
-    val env = java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment()
-    val config = env.screenDevices
-        .map { it.defaultConfiguration }
-        .firstOrNull { it.bounds.contains(x, y) }
-        ?: env.defaultScreenDevice.defaultConfiguration
-    val bounds = config.bounds
-    val insets = java.awt.Toolkit.getDefaultToolkit().getScreenInsets(config)
-    return java.awt.Rectangle(
-        bounds.x + insets.left,
-        bounds.y + insets.top,
-        bounds.width - insets.left - insets.right,
-        bounds.height - insets.top - insets.bottom,
-    )
-}
-
-/** Presses in the first moments after opening belong to the click that opened the menu. */
-private const val OUTSIDE_CLICK_GRACE_MS = 250L
-private const val OUTSIDE_CLICK_POLL_MS = 30L
-private const val VK_ESCAPE = 0x1B
-
-/**
- * Returns once a mouse button goes down outside [window], or Escape is pressed, calling [onOutside]. Polls the button state
- * — a few cheap calls every 30 ms, and only while a menu is on screen.
- */
-private suspend fun awaitOutsideClick(window: java.awt.Window, onOutside: () -> Unit) {
-    val user32 = com.sun.jna.platform.win32.User32.INSTANCE
-    fun anyButtonDown(): Boolean =
-        listOf(0x01, 0x02, 0x04).any { vk -> user32.GetAsyncKeyState(vk).toInt() and 0x8000 != 0 }
-
-    kotlinx.coroutines.delay(OUTSIDE_CLICK_GRACE_MS)
-    var wasDown = anyButtonDown()
-    while (window.isShowing) {
-        kotlinx.coroutines.delay(OUTSIDE_CLICK_POLL_MS)
-        // The menu takes no focus on Windows, so Escape is watched here rather than as a key event.
-        if (user32.GetAsyncKeyState(VK_ESCAPE).toInt() and 0x8000 != 0) {
-            onOutside()
-            return
-        }
-        val isDown = anyButtonDown()
-        if (isDown && !wasDown) {
-            val pointer = runCatching { java.awt.MouseInfo.getPointerInfo()?.location }.getOrNull()
-            if (pointer != null && !window.bounds.contains(pointer)) {
-                onOutside()
-                return
-            }
-        }
-        wasDown = isDown
-    }
 }

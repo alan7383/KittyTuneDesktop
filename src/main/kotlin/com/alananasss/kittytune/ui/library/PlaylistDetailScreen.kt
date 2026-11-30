@@ -102,7 +102,6 @@ import com.alananasss.kittytune.ui.player.PlaybackContext
 import com.alananasss.kittytune.ui.player.PlayerViewModel
 import com.alananasss.kittytune.utils.NetworkUtils
 import kotlinx.coroutines.flow.first
-import java.awt.Toolkit
 import java.awt.datatransfer.StringSelection
 import java.io.File
 import java.net.URLDecoder
@@ -1893,11 +1892,13 @@ fun PlaylistDetailScreen(
                                             leadingIcon = { Icon(Icons.Outlined.Image, null) },
                                             onClick = {
                                                 showOptionsMenu = false
-                                                val file = com.alananasss.kittytune.core.NativeFileDialog.openFile(
-                                                    str("storage_change_btn"),
-                                                    com.alananasss.kittytune.core.NativeFileDialog.FileType("Images", listOf("png", "jpg", "jpeg", "webp")),
-                                                )
-                                                if (file != null && currentIdLong != 0L) DownloadManager.updatePlaylistCover(currentIdLong, file, title = playlistTitle, artist = playlistUser?.username)
+                                                com.alananasss.kittytune.core.NativeFileDialog.launch {
+                                                    val file = openFile(
+                                                        str("storage_change_btn"),
+                                                        com.alananasss.kittytune.core.NativeFileDialog.FileType("Images", listOf("png", "jpg", "jpeg", "webp")),
+                                                    )
+                                                    if (file != null && currentIdLong != 0L) DownloadManager.updatePlaylistCover(currentIdLong, file, title = playlistTitle, artist = playlistUser?.username)
+                                                }
                                             }
                                         )
                                     }
@@ -1976,7 +1977,7 @@ fun PlaylistDetailScreen(
                                             text = { Text(str("cover_copy_link")) },
                                             leadingIcon = { Icon(Icons.Rounded.ContentCopy, null) },
                                             onClick = {
-                                                Toolkit.getDefaultToolkit().systemClipboard.setContents(StringSelection(shareUrl), null)
+                                                com.alananasss.kittytune.core.AppClipboard.set(StringSelection(shareUrl))
                                                 com.alananasss.kittytune.core.Toaster.confirm(str("artist_link_copied"))
                                                 showOptionsMenu = false
                                             }
@@ -2540,7 +2541,7 @@ private fun ColumnDragHandle(divider: Int, weightedWidthPx: () -> Float, albumVi
             .width(COLUMN_GAP)
             .height(20.dp)
             .hoverable(interaction)
-            .pointerHoverIcon(PointerIcon(java.awt.Cursor(java.awt.Cursor.E_RESIZE_CURSOR)))
+            .pointerHoverIcon(dev.nucleusframework.window.tao.TaoPointerIcons.ResizeEastWest)
             .draggable(
                 state = dragState,
                 orientation = Orientation.Horizontal,
@@ -2893,7 +2894,7 @@ private fun CompactColumnDragHandle(divider: Int, weightedWidthPx: () -> Float, 
             .width(COLUMN_GAP)
             .height(20.dp)
             .hoverable(interaction)
-            .pointerHoverIcon(PointerIcon(java.awt.Cursor(java.awt.Cursor.E_RESIZE_CURSOR)))
+            .pointerHoverIcon(dev.nucleusframework.window.tao.TaoPointerIcons.ResizeEastWest)
             .draggable(
                 state = dragState,
                 orientation = Orientation.Horizontal,

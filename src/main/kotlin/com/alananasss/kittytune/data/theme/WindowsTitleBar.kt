@@ -1,5 +1,6 @@
 package com.alananasss.kittytune.data.theme
 
+import com.alananasss.kittytune.core.hwnd
 import androidx.compose.ui.graphics.Color
 import com.sun.jna.Library
 import com.sun.jna.Native
@@ -7,12 +8,11 @@ import com.sun.jna.platform.win32.Advapi32Util
 import com.sun.jna.platform.win32.WinDef
 import com.sun.jna.platform.win32.WinReg
 import com.sun.jna.ptr.IntByReference
-import java.awt.Window
 
 /**
  * Paints the Windows title bar in the app's own colours (issue #33).
  *
- * The window is a real AWT/Compose window, not a web view with its own chrome, so the caption is
+ * The window is a native Tao window with the system caption, not a web view with its own chrome, so the caption is
  * drawn by the desktop window manager and not by us. On Windows that manager exposes exactly what
  * is needed: `DwmSetWindowAttribute` takes a caption colour, a caption text colour and a "use the
  * dark caption" flag, which together are enough to make the bar match without giving up native
@@ -63,7 +63,7 @@ object WindowsTitleBar {
      * @param dark whether the app is currently on a dark palette, which is what the window buttons
      *   follow — they are drawn by Windows and would otherwise stay dark on a dark bar.
      */
-    fun apply(window: Window?, caption: Color, captionText: Color, dark: Boolean) {
+    fun apply(window: dev.nucleusframework.application.NucleusWindow?, caption: Color, captionText: Color, dark: Boolean) {
         val api = dwmapi ?: return
         val hwnd = handleOf(window) ?: return
         set(api, hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE, if (dark) 1 else 0)
@@ -78,7 +78,7 @@ object WindowsTitleBar {
      * dark flag follows the system app theme rather than ours, because that is what "default" means
      * here — a Windows in dark mode has a dark title bar of its own.
      */
-    fun reset(window: Window?) {
+    fun reset(window: dev.nucleusframework.application.NucleusWindow?) {
         val api = dwmapi ?: return
         val hwnd = handleOf(window) ?: return
         val systemDark = systemUsesDarkMode()
@@ -93,11 +93,9 @@ object WindowsTitleBar {
         runCatching { api.DwmSetWindowAttribute(hwnd, attribute, IntByReference(value), 4) }
     }
 
-    /** Native handle of an AWT window, or null before it has been realised. */
-    private fun handleOf(window: Window?): WinDef.HWND? {
-        if (window == null || !window.isDisplayable) return null
-        return runCatching { WinDef.HWND(Native.getWindowPointer(window)) }.getOrNull()
-    }
+    /** Native handle of the window, or null before it has been realised. */
+    private fun handleOf(window: dev.nucleusframework.application.NucleusWindow?): WinDef.HWND? =
+        window?.hwnd()
 
     /** COLORREF is `0x00BBGGRR`, the reverse of the usual RGB packing. */
     private fun colorRef(color: Color): Int {

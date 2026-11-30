@@ -57,7 +57,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jetbrains.skia.EncodedImageFormat
-import java.awt.Toolkit
 import java.awt.datatransfer.DataFlavor
 import java.awt.datatransfer.StringSelection
 import java.awt.datatransfer.Transferable
@@ -236,7 +235,7 @@ fun ShareCardSheet(
                 OutlinedButton(
                     onClick = {
                         val text = shareText(selectedLyrics, title, artist, trackUrl)
-                        StringSelection(text).let { Toolkit.getDefaultToolkit().systemClipboard.setContents(it, it) }
+                        StringSelection(text).let { com.alananasss.kittytune.core.AppClipboard.set(it) }
                         Toaster.show(str("share_card_text_copied"))
                     },
                     shapes = ButtonDefaults.shapes(),
@@ -255,7 +254,7 @@ fun ShareCardSheet(
                         busy = true
                         scope.launch {
                             val image = renderCard()
-                            val saved = withContext(Dispatchers.IO) { saveCard(image, title) }
+                            val saved = saveCard(image, title)
                             busy = false
                             if (saved != null) Toaster.show(str("share_card_saved", saved.name))
                         }
@@ -274,7 +273,7 @@ fun ShareCardSheet(
                         busy = true
                         scope.launch {
                             val image = renderCard()
-                            Toolkit.getDefaultToolkit().systemClipboard.setContents(ImageTransferable(image), null)
+                            com.alananasss.kittytune.core.AppClipboard.set(ImageTransferable(image))
                             busy = false
                             Toaster.show(str("artist_share_image_copied"))
                         }
@@ -344,14 +343,11 @@ internal fun renderShareCard(
 }
 
 /** Asks where to save the card and writes it as a PNG; null when the listener cancels. */
-private fun saveCard(image: BufferedImage, title: String): File? {
+private suspend fun saveCard(image: BufferedImage, title: String): File? {
     val safeName = title.replace(Regex("""[\\/:*?"<>|]"""), "").trim().ifBlank { "KittyTune" }
-    val dialog = java.awt.FileDialog(null as java.awt.Frame?, str("share_card_save_image"), java.awt.FileDialog.SAVE)
-    dialog.file = "$safeName.png"
-    dialog.isVisible = true
-    val name = dialog.file ?: return null
-    val file = File(dialog.directory, if (name.endsWith(".png", ignoreCase = true)) name else "$name.png")
-    javax.imageio.ImageIO.write(image, "png", file)
+    val chosen = com.alananasss.kittytune.core.NativeFileDialog.saveFile(str("share_card_save_image"), "$safeName.png", "png") ?: return null
+    val file = if (chosen.name.endsWith(".png", ignoreCase = true)) chosen else File(chosen.parentFile, "${chosen.name}.png")
+    withContext(Dispatchers.IO) { javax.imageio.ImageIO.write(image, "png", file) }
     return file
 }
 

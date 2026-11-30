@@ -121,7 +121,7 @@ fun ZapretSection() {
                             Text(str("zapret_detect"), Modifier.settingHighlight("zapret_detect"))
                         }
                     }
-                    FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = { useFolder(pickFolder(str("zapret_folder"), folder)) }) {
+                    FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = { com.alananasss.kittytune.core.NativeFileDialog.launch { useFolder(pickFolder(str("zapret_folder"), folder)) } }) {
                         Text(str("zapret_choose"), Modifier.settingHighlight("zapret_choose"))
                     }
                 }
@@ -211,11 +211,7 @@ private fun ServiceRow(check: ServiceCheck, canAdd: Boolean, onAdd: () -> Unit) 
     }
 }
 
-private fun pickFolder(title: String, current: File?): File? {
+private suspend fun pickFolder(title: String, current: File?): File? {
     val initial = current?.takeIf { it.isDirectory } ?: ZapretManager.defaultSearchFolder()
-    val chooser = javax.swing.JFileChooser(initial).apply {
-        dialogTitle = title
-        fileSelectionMode = javax.swing.JFileChooser.DIRECTORIES_ONLY
-    }
-    return if (chooser.showOpenDialog(null) == javax.swing.JFileChooser.APPROVE_OPTION) chooser.selectedFile else null
+    return com.alananasss.kittytune.core.NativeFileDialog.openFolder(title, initial)
 }

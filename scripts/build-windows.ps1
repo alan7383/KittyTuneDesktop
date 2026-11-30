@@ -4,8 +4,10 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 $projectDirectory = Split-Path -Parent $PSScriptRoot
-if (-not $JavaHome -or -not (Test-Path -LiteralPath (Join-Path $JavaHome 'bin\jpackage.exe'))) {
-    throw 'Pass a JDK 21+ directory with -JavaHome, or set JAVA_HOME. A JRE is not sufficient.'
+# The JDK only runs Gradle: the app is a GraalVM native executable (downloaded by the Nucleus plugin), built with
+# the Visual Studio C++ tools.
+if (-not $JavaHome -or -not (Test-Path -LiteralPath (Join-Path $JavaHome 'bin\java.exe'))) {
+    throw 'Pass a JDK 21+ directory with -JavaHome, or set JAVA_HOME.'
 }
 $previousJavaHome = $env:JAVA_HOME
 $env:JAVA_HOME = $JavaHome

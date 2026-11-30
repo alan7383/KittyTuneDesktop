@@ -1,0 +1,3573 @@
+{
+  "reflection": [
+    {
+      "type": "android.os.Build"
+    },
+    {
+      "type": "android.os.Build$VERSION"
+    },
+    {
+      "type": "androidx.lifecycle.MainDispatcherChecker",
+      "fields": [
+        {
+          "name": "isMainDispatcherAvailable"
+        },
+        {
+          "name": "mainDispatcherThread"
+        }
+      ]
+    },
+    {
+      "type": "apple.security.AppleProvider",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "boolean[]",
+      "jniAccessible": true
+    },
+    {
+      "type": "com.alananasss.kittytune.core.ScreenGeometry$CGPoint",
+      "fields": [
+        {
+          "name": "x"
+        },
+        {
+          "name": "y"
+        }
+      ]
+    },
+    {
+      "type": "com.alananasss.kittytune.core.ScreenGeometry$CGPoint$ByValue",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "com.sun.crypto.provider.AESCipher$General",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "com.sun.crypto.provider.ARCFOURCipher",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "com.sun.crypto.provider.ChaCha20Cipher$ChaCha20Poly1305",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "com.sun.crypto.provider.DESCipher",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "com.sun.crypto.provider.DESedeCipher",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "com.sun.crypto.provider.DHParameters",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "com.sun.crypto.provider.GaloisCounterMode$AESGCM",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "com.sun.crypto.provider.HKDFKeyDerivation$HKDFSHA256",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "javax.crypto.KDFParameters"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "com.sun.crypto.provider.HmacCore$HmacSHA256",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "com.sun.crypto.provider.TlsMasterSecretGenerator",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "com.sun.jna.Callback",
+      "jniAccessible": true
+    },
+    {
+      "type": "com.sun.jna.CallbackProxy"
+    },
+    {
+      "type": "com.sun.jna.CallbackReference",
+      "jniAccessible": true,
+      "methods": [
+        {
+          "name": "getCallback",
+          "parameterTypes": [
+            "java.lang.Class",
+            "com.sun.jna.Pointer",
+            "boolean"
+          ]
+        },
+        {
+          "name": "getFunctionPointer",
+          "parameterTypes": [
+            "com.sun.jna.Callback",
+            "boolean"
+          ]
+        },
+        {
+          "name": "getNativeString",
+          "parameterTypes": [
+            "java.lang.Object",
+            "boolean"
+          ]
+        },
+        {
+          "name": "initializeThread",
+          "parameterTypes": [
+            "com.sun.jna.Callback",
+            "com.sun.jna.CallbackReference$AttachOptions"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "com.sun.jna.CallbackReference$AttachOptions",
+      "jniAccessible": true
+    },
+    {
+      "type": "com.sun.jna.FromNativeConverter",
+      "jniAccessible": true,
+      "methods": [
+        {
+          "name": "nativeType",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "com.sun.jna.IntegerType",
+      "jniAccessible": true,
+      "fields": [
+        {
+          "name": "value"
+        }
+      ]
+    },
+    {
+      "type": "com.sun.jna.JNIEnv",
+      "jniAccessible": true
+    },
+    {
+      "type": "com.sun.jna.Native",
+      "jniAccessible": true,
+      "methods": [
+        {
+          "name": "dispose",
+          "parameterTypes": []
+        },
+        {
+          "name": "fromNative",
+          "parameterTypes": [
+            "com.sun.jna.FromNativeConverter",
+            "java.lang.Object",
+            "java.lang.reflect.Method"
+          ]
+        },
+        {
+          "name": "fromNative",
+          "parameterTypes": [
+            "java.lang.Class",
+            "java.lang.Object"
+          ]
+        },
+        {
+          "name": "fromNative",
+          "parameterTypes": [
+            "java.lang.reflect.Method",
+            "java.lang.Object"
+          ]
+        },
+        {
+          "name": "nativeType",
+          "parameterTypes": [
+            "java.lang.Class"
+          ]
+        },
+        {
+          "name": "toNative",
+          "parameterTypes": [
+            "com.sun.jna.ToNativeConverter",
+            "java.lang.Object"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "com.sun.jna.Native$ffi_callback",
+      "jniAccessible": true,
+      "methods": [
+        {
+          "name": "invoke",
+          "parameterTypes": [
+            "long",
+            "long",
+            "long"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "com.sun.jna.NativeLong",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "com.sun.jna.NativeMapped",
+      "jniAccessible": true,
+      "methods": [
+        {
+          "name": "toNative",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "com.sun.jna.Pointer",
+      "jniAccessible": true,
+      "fields": [
+        {
+          "name": "peer"
+        }
+      ],
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "long"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "com.sun.jna.PointerType",
+      "jniAccessible": true,
+      "fields": [
+        {
+          "name": "pointer"
+        }
+      ]
+    },
+    {
+      "type": "com.sun.jna.SecurityManagerExposer"
+    },
+    {
+      "type": "com.sun.jna.Structure",
+      "jniAccessible": true,
+      "fields": [
+        {
+          "name": "memory"
+        },
+        {
+          "name": "typeInfo"
+        }
+      ],
+      "methods": [
+        {
+          "name": "autoRead",
+          "parameterTypes": []
+        },
+        {
+          "name": "autoWrite",
+          "parameterTypes": []
+        },
+        {
+          "name": "getTypeInfo",
+          "parameterTypes": []
+        },
+        {
+          "name": "newInstance",
+          "parameterTypes": [
+            "java.lang.Class",
+            "long"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "com.sun.jna.Structure$ByValue",
+      "jniAccessible": true
+    },
+    {
+      "type": "com.sun.jna.Structure$FFIType",
+      "fields": [
+        {
+          "name": "alignment"
+        },
+        {
+          "name": "elements"
+        },
+        {
+          "name": "size"
+        },
+        {
+          "name": "type"
+        }
+      ],
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "com.sun.jna.Structure$FFIType$FFITypes",
+      "jniAccessible": true,
+      "fields": [
+        {
+          "name": "ffi_type_double"
+        },
+        {
+          "name": "ffi_type_float"
+        },
+        {
+          "name": "ffi_type_longdouble"
+        },
+        {
+          "name": "ffi_type_pointer"
+        },
+        {
+          "name": "ffi_type_sint16"
+        },
+        {
+          "name": "ffi_type_sint32"
+        },
+        {
+          "name": "ffi_type_sint64"
+        },
+        {
+          "name": "ffi_type_sint8"
+        },
+        {
+          "name": "ffi_type_uint16"
+        },
+        {
+          "name": "ffi_type_uint32"
+        },
+        {
+          "name": "ffi_type_uint64"
+        },
+        {
+          "name": "ffi_type_uint8"
+        },
+        {
+          "name": "ffi_type_void"
+        }
+      ]
+    },
+    {
+      "type": "com.sun.jna.Structure$FFIType$size_t",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "com.sun.jna.WString",
+      "jniAccessible": true,
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "com.sun.org.apache.xerces.internal.jaxp.DocumentBuilderFactoryImpl",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "dev.nucleusframework.autolaunch.AutoLaunch"
+    },
+    {
+      "type": "dev.nucleusframework.menu.macos.NativeMenuBar"
+    },
+    {
+      "type": "dev.nucleusframework.notification.NotificationManager"
+    },
+    {
+      "type": "dev.nucleusframework.window.tao.TaoApplication$EventDispatcher",
+      "jniAccessible": true,
+      "methods": [
+        {
+          "name": "onEvent",
+          "parameterTypes": [
+            "long",
+            "int",
+            "int",
+            "int"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "dev.nucleusframework.window.tao.dispatch.TaoMainDispatcherFactory",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "dev.nucleusframework.window.tao.ffi.NativeMetalBridge",
+      "jniAccessible": true,
+      "methods": [
+        {
+          "name": "onFullscreenPrepare",
+          "parameterTypes": [
+            "long",
+            "int",
+            "int"
+          ]
+        },
+        {
+          "name": "onMenuBarOffsetChanged",
+          "parameterTypes": [
+            "long",
+            "float"
+          ]
+        },
+        {
+          "name": "onOcclusionChanged",
+          "parameterTypes": [
+            "long",
+            "boolean"
+          ]
+        },
+        {
+          "name": "onWindowResized",
+          "parameterTypes": [
+            "long",
+            "int",
+            "int"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "double"
+    },
+    {
+      "type": "io.github.vinceglb.filekit.dialogs.FileKit"
+    },
+    {
+      "type": "java.io.OutputStream",
+      "jniAccessible": true,
+      "methods": [
+        {
+          "name": "flush",
+          "parameterTypes": []
+        },
+        {
+          "name": "write",
+          "parameterTypes": [
+            "byte[]",
+            "int",
+            "int"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "java.lang.Boolean",
+      "jniAccessible": true,
+      "fields": [
+        {
+          "name": "TYPE"
+        },
+        {
+          "name": "value"
+        }
+      ],
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "boolean"
+          ]
+        },
+        {
+          "name": "booleanValue",
+          "parameterTypes": []
+        },
+        {
+          "name": "getBoolean",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "java.lang.Byte",
+      "jniAccessible": true,
+      "fields": [
+        {
+          "name": "TYPE"
+        },
+        {
+          "name": "value"
+        }
+      ],
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "byte"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "java.lang.Character",
+      "jniAccessible": true,
+      "fields": [
+        {
+          "name": "TYPE"
+        },
+        {
+          "name": "value"
+        }
+      ],
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "char"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "java.lang.Class",
+      "jniAccessible": true,
+      "methods": [
+        {
+          "name": "getComponentType",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "java.lang.Double",
+      "jniAccessible": true,
+      "fields": [
+        {
+          "name": "TYPE"
+        },
+        {
+          "name": "value"
+        }
+      ],
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "double"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "java.lang.Float",
+      "jniAccessible": true,
+      "fields": [
+        {
+          "name": "TYPE"
+        },
+        {
+          "name": "value"
+        }
+      ],
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "float"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "java.lang.Integer",
+      "jniAccessible": true,
+      "fields": [
+        {
+          "name": "TYPE"
+        },
+        {
+          "name": "value"
+        }
+      ],
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "int"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "java.lang.Long",
+      "jniAccessible": true,
+      "fields": [
+        {
+          "name": "TYPE"
+        },
+        {
+          "name": "value"
+        }
+      ],
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "long"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "java.lang.Object",
+      "jniAccessible": true,
+      "methods": [
+        {
+          "name": "toString",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "java.lang.RuntimeException",
+      "jniAccessible": true
+    },
+    {
+      "type": "java.lang.Short",
+      "jniAccessible": true,
+      "fields": [
+        {
+          "name": "TYPE"
+        },
+        {
+          "name": "value"
+        }
+      ],
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "short"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "java.lang.StackWalker"
+    },
+    {
+      "type": "java.lang.StackWalker$Option"
+    },
+    {
+      "type": "java.lang.StackWalker$StackFrame"
+    },
+    {
+      "type": "java.lang.System",
+      "jniAccessible": true,
+      "methods": [
+        {
+          "name": "getProperty",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "java.lang.Throwable",
+      "jniAccessible": true,
+      "methods": [
+        {
+          "name": "printStackTrace",
+          "parameterTypes": []
+        },
+        {
+          "name": "toString",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "java.lang.UnsatisfiedLinkError",
+      "jniAccessible": true,
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "java.lang.Void",
+      "jniAccessible": true,
+      "fields": [
+        {
+          "name": "TYPE"
+        }
+      ]
+    },
+    {
+      "type": "java.lang.invoke.MethodHandle"
+    },
+    {
+      "type": "java.lang.invoke.MethodHandles"
+    },
+    {
+      "type": "java.lang.invoke.MethodHandles$Lookup"
+    },
+    {
+      "type": "java.lang.invoke.MethodType"
+    },
+    {
+      "type": "java.lang.reflect.Method",
+      "jniAccessible": true,
+      "methods": [
+        {
+          "name": "getParameterTypes",
+          "parameterTypes": []
+        },
+        {
+          "name": "getReturnType",
+          "parameterTypes": []
+        },
+        {
+          "name": "isDefault",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "java.nio.ByteBuffer",
+      "jniAccessible": true,
+      "methods": [
+        {
+          "name": "array",
+          "parameterTypes": []
+        },
+        {
+          "name": "arrayOffset",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "java.nio.CharBuffer",
+      "jniAccessible": true,
+      "methods": [
+        {
+          "name": "array",
+          "parameterTypes": []
+        },
+        {
+          "name": "arrayOffset",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "java.nio.DoubleBuffer",
+      "jniAccessible": true,
+      "methods": [
+        {
+          "name": "array",
+          "parameterTypes": []
+        },
+        {
+          "name": "arrayOffset",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "java.nio.FloatBuffer",
+      "jniAccessible": true,
+      "methods": [
+        {
+          "name": "array",
+          "parameterTypes": []
+        },
+        {
+          "name": "arrayOffset",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "java.nio.IntBuffer",
+      "jniAccessible": true,
+      "methods": [
+        {
+          "name": "array",
+          "parameterTypes": []
+        },
+        {
+          "name": "arrayOffset",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "java.nio.LongBuffer",
+      "jniAccessible": true,
+      "methods": [
+        {
+          "name": "array",
+          "parameterTypes": []
+        },
+        {
+          "name": "arrayOffset",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "java.nio.ShortBuffer",
+      "jniAccessible": true,
+      "methods": [
+        {
+          "name": "array",
+          "parameterTypes": []
+        },
+        {
+          "name": "arrayOffset",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "java.security.AccessController"
+    },
+    {
+      "type": "java.security.AlgorithmParametersSpi"
+    },
+    {
+      "type": "java.security.KeyStoreSpi"
+    },
+    {
+      "type": "java.security.interfaces.RSAPrivateKey"
+    },
+    {
+      "type": "java.security.interfaces.RSAPublicKey"
+    },
+    {
+      "type": "java.sql.Date"
+    },
+    {
+      "type": "java.sql.SQLException"
+    },
+    {
+      "type": "java.util.Iterator",
+      "jniAccessible": true,
+      "methods": [
+        {
+          "name": "hasNext",
+          "parameterTypes": []
+        },
+        {
+          "name": "next",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "java.util.concurrent.ScheduledThreadPoolExecutor"
+    },
+    {
+      "type": "kotlin.SafePublicationLazyImpl"
+    },
+    {
+      "type": "kotlin.jvm.functions.Function0",
+      "jniAccessible": true,
+      "methods": [
+        {
+          "name": "invoke",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "kotlin.reflect.jvm.internal.ReflectionFactoryImpl"
+    },
+    {
+      "type": "kotlinx.coroutines.CancellableContinuationImpl"
+    },
+    {
+      "type": "kotlinx.coroutines.CompletedExceptionally"
+    },
+    {
+      "type": "kotlinx.coroutines.DispatchedCoroutine"
+    },
+    {
+      "type": "kotlinx.coroutines.EventLoopImplBase"
+    },
+    {
+      "type": "kotlinx.coroutines.JobSupport"
+    },
+    {
+      "type": "kotlinx.coroutines.JobSupport$Finishing"
+    },
+    {
+      "type": "kotlinx.coroutines.channels.BufferedChannel"
+    },
+    {
+      "type": "kotlinx.coroutines.flow.ChannelAsFlow"
+    },
+    {
+      "type": "kotlinx.coroutines.flow.StateFlowImpl"
+    },
+    {
+      "type": "kotlinx.coroutines.internal.ConcurrentLinkedListNode"
+    },
+    {
+      "type": "kotlinx.coroutines.internal.DispatchedContinuation"
+    },
+    {
+      "type": "kotlinx.coroutines.internal.LimitedDispatcher"
+    },
+    {
+      "type": "kotlinx.coroutines.internal.LockFreeLinkedListNode"
+    },
+    {
+      "type": "kotlinx.coroutines.internal.LockFreeTaskQueue"
+    },
+    {
+      "type": "kotlinx.coroutines.internal.LockFreeTaskQueueCore"
+    },
+    {
+      "type": "kotlinx.coroutines.internal.Segment"
+    },
+    {
+      "type": "kotlinx.coroutines.internal.ThreadSafeHeap"
+    },
+    {
+      "type": "kotlinx.coroutines.scheduling.CoroutineScheduler"
+    },
+    {
+      "type": "kotlinx.coroutines.scheduling.CoroutineScheduler$Worker"
+    },
+    {
+      "type": "kotlinx.coroutines.scheduling.WorkQueue"
+    },
+    {
+      "type": "kotlinx.coroutines.selects.SelectImplementation"
+    },
+    {
+      "type": "kotlinx.coroutines.swing.SwingDispatcherFactory",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "kotlinx.coroutines.sync.MutexImpl"
+    },
+    {
+      "type": "kotlinx.coroutines.sync.SemaphoreAndMutexImpl"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avcodec.AVBSFContext"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avcodec.AVBSFList"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avcodec.AVBitStreamFilter"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avcodec.AVCPBProperties"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avcodec.AVCodecContext$Draw_horiz_band_AVCodecContext_AVFrame_IntPointer_int_int_int"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avcodec.AVCodecContext$Execute2_AVCodecContext_Func_AVCodecContext_Pointer_int_int_Pointer_IntPointer_int"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avcodec.AVCodecContext$Execute_AVCodecContext_Func_AVCodecContext_Pointer_Pointer_IntPointer_int_int"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avcodec.AVCodecContext$Func_AVCodecContext_Pointer"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avcodec.AVCodecContext$Func_AVCodecContext_Pointer_int_int"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avcodec.AVCodecContext$Get_buffer2_AVCodecContext_AVFrame_int"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avcodec.AVCodecContext$Get_encode_buffer_AVCodecContext_AVPacket_int"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avcodec.AVCodecContext$Get_format_AVCodecContext_IntPointer"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avcodec.AVCodecDescriptor"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avcodec.AVCodecHWConfig"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avcodec.AVCodecParser"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avcodec.AVCodecParser$Parser_close_AVCodecParserContext"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avcodec.AVCodecParser$Parser_init_AVCodecParserContext"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avcodec.AVCodecParser$Parser_parse_AVCodecParserContext_AVCodecContext_PointerPointer_IntPointer_BytePointer_int"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avcodec.AVCodecParser$Split_AVCodecContext_BytePointer_int"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avcodec.AVCodecParserContext"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avcodec.AVHWAccel"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avcodec.AVPacket"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avcodec.AVPacketList"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avcodec.AVPacketSideData"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avcodec.AVPanScan"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avcodec.AVProducerReferenceTime"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avcodec.AVProfile"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avcodec.AVSubtitle"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avcodec.AVSubtitleRect"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avcodec.DCTContext"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avcodec.FFTComplex"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avcodec.FFTContext"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avcodec.Func_AVCodecContext_Pointer"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avcodec.Func_AVCodecContext_Pointer_int_int"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avcodec.RDFTContext"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avcodec.RcOverride"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avdevice.AVDeviceInfo"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avdevice.AVDeviceInfoList"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avdevice.AVDeviceRect"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avfilter.AVBufferSrcParameters"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avfilter.AVFilter"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avfilter.AVFilter$Activate_AVFilterContext"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avfilter.AVFilter$Init_AVFilterContext"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avfilter.AVFilter$Preinit_AVFilterContext"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avfilter.AVFilter$Process_command_AVFilterContext_BytePointer_BytePointer_BytePointer_int_int"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avfilter.AVFilter$Query_func_AVFilterContext"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avfilter.AVFilter$Uninit_AVFilterContext"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avfilter.AVFilterChain"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avfilter.AVFilterContext"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avfilter.AVFilterFormats"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avfilter.AVFilterFormatsConfig"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avfilter.AVFilterGraph"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avfilter.AVFilterGraphInternal"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avfilter.AVFilterGraphSegment"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avfilter.AVFilterInOut"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avfilter.AVFilterInternal"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avfilter.AVFilterLink"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avfilter.AVFilterPad"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avfilter.AVFilterPadParams"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avfilter.AVFilterParams"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avfilter.avfilter_action_func"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avfilter.avfilter_execute_func"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avformat.AVChapter"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avformat.AVCodecTag"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avformat.AVFormatContext$Io_close2_AVFormatContext_AVIOContext"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avformat.AVFormatContext$Io_close_AVFormatContext_AVIOContext"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avformat.AVFormatContext$Io_open_AVFormatContext_PointerPointer_BytePointer_int_PointerPointer"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avformat.AVIOContext$Read_packet_Pointer_BytePointer_int"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avformat.AVIOContext$Read_pause_Pointer_int"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avformat.AVIOContext$Read_seek_Pointer_int_long_int"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avformat.AVIOContext$Seek_Pointer_long_int"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avformat.AVIOContext$Update_checksum_long_BytePointer_int"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avformat.AVIOContext$Write_data_type_Pointer_BytePointer_int_int_long"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avformat.AVIOContext$Write_packet_Pointer_BytePointer_int"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avformat.AVIODirContext"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avformat.AVIODirEntry"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avformat.AVIOInterruptCB"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avformat.AVIOInterruptCB$Callback_Pointer"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avformat.AVIndexEntry"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avformat.AVInputFormat$Get_device_list_AVFormatContext_Pointer"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avformat.AVInputFormat$Read_close_AVFormatContext"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avformat.AVInputFormat$Read_header_AVFormatContext"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avformat.AVInputFormat$Read_packet_AVFormatContext_AVPacket"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avformat.AVInputFormat$Read_pause_AVFormatContext"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avformat.AVInputFormat$Read_play_AVFormatContext"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avformat.AVInputFormat$Read_probe_AVProbeData"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avformat.AVInputFormat$Read_seek2_AVFormatContext_int_long_long_long_int"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avformat.AVInputFormat$Read_seek_AVFormatContext_int_long_int"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avformat.AVInputFormat$Read_timestamp_AVFormatContext_int_LongPointer_long"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avformat.AVOpenCallback"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avformat.AVProbeData"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avformat.AVProgram"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avformat.Read_packet_Pointer_ByteBuffer_int"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avformat.Read_packet_Pointer_BytePointer_int",
+      "jniAccessible": true,
+      "methods": [
+        {
+          "name": "call",
+          "parameterTypes": [
+            "org.bytedeco.javacpp.Pointer",
+            "org.bytedeco.javacpp.BytePointer",
+            "int"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avformat.Read_packet_Pointer_byte___int"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avformat.Seek_Pointer_long_int"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avformat.Write_packet_Pointer_ByteBuffer_int"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avformat.Write_packet_Pointer_BytePointer_int"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avformat.Write_packet_Pointer_byte___int"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avformat.av_format_control_message"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avutil.AVAES"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avutil.AVAESCTR"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avutil.AVAudioFifo"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avutil.AVBPrint"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avutil.AVBlowfish"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avutil.AVBuffer"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avutil.AVBufferPool"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avutil.AVBufferRef"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avutil.AVCAMELLIA"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avutil.AVCAST5"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avutil.AVChannelCustom"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avutil.AVClass"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avutil.AVClass$Child_class_iterate_PointerPointer"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avutil.AVClass$Child_next_Pointer_Pointer"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avutil.AVClass$Get_category_Pointer"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avutil.AVClass$Item_name_Pointer"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avutil.AVClass$Query_ranges_PointerPointer_Pointer_BytePointer_int"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avutil.AVComplexDouble"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avutil.AVComplexFloat"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avutil.AVComplexInt32"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avutil.AVComponentDescriptor"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avutil.AVContentLightMetadata"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avutil.AVDES"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avutil.AVDictionary"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avutil.AVDictionaryEntry"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avutil.AVDownmixInfo"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avutil.AVDynamicHDRPlus"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avutil.AVEncryptionInfo"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avutil.AVEncryptionInitInfo"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avutil.AVFifo"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avutil.AVFifoBuffer"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avutil.AVFifoCB"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avutil.AVFrameSideData"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avutil.AVHDRPlusColorTransformParams"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avutil.AVHDRPlusPercentile"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avutil.AVHMAC"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avutil.AVHWDeviceContext"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avutil.AVHWDeviceContext$Free_AVHWDeviceContext"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avutil.AVHWDeviceInternal"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avutil.AVHWFramesConstraints"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avutil.AVHWFramesContext"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avutil.AVHWFramesContext$Free_AVHWFramesContext"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avutil.AVHWFramesInternal"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avutil.AVLFG"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avutil.AVMD5"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avutil.AVMasteringDisplayMetadata"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avutil.AVMotionVector"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avutil.AVOption"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avutil.AVOptionRange"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avutil.AVOptionRanges"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avutil.AVPixFmtDescriptor"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avutil.AVRC4"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avutil.AVRIPEMD"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avutil.AVRegionOfInterest"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avutil.AVReplayGain"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avutil.AVSHA"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avutil.AVSHA512"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avutil.AVSphericalMapping"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avutil.AVStereo3D"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avutil.AVSubsampleEncryptionInfo"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avutil.AVTEA"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avutil.AVTWOFISH"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avutil.AVTXContext"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avutil.AVTimecode"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avutil.AVTreeNode"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avutil.AVXTEA"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avutil.Alloc_Pointer_long"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avutil.Alloc_long"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avutil.Callback_Pointer_int_BytePointer_Pointer"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avutil.Callback_Pointer_int_String_Pointer"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avutil.Cmp_Const_Pointer_Const_Pointer"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avutil.Cmp_Pointer_Pointer"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avutil.Enu_Pointer_Pointer"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avutil.Free_Pointer_ByteBuffer"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avutil.Free_Pointer_BytePointer"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avutil.Free_Pointer_byte__"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avutil.Free_func_Pointer"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avutil.Func_Pointer_Pointer_int"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avutil.Funcs1_Pointer_double"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avutil.Funcs2_Pointer_double_double"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avutil.Int_func_Pointer_Pointer_int"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avutil.LogCallback"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avutil.Pool_free_Pointer"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avutil.av_alias16"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avutil.av_alias32"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avutil.av_alias64"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avutil.av_intfloat32"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avutil.av_intfloat64"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avutil.av_pixelutils_sad_fn"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avutil.av_tx_fn"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avutil.ff_pad_helper_AVBPrint"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avutil.unaligned_16"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avutil.unaligned_32"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.avutil.unaligned_64"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.global.avcodec"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.global.avdevice"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.global.avfilter"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.global.avformat"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.global.avutil"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.global.swresample"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.global.swscale"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.swscale.SwsContext"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.swscale.SwsFilter"
+    },
+    {
+      "type": "org.bytedeco.ffmpeg.swscale.SwsVector"
+    },
+    {
+      "type": "org.bytedeco.javacpp.BoolPointer"
+    },
+    {
+      "type": "org.bytedeco.javacpp.BooleanPointer"
+    },
+    {
+      "type": "org.bytedeco.javacpp.CLongPointer"
+    },
+    {
+      "type": "org.bytedeco.javacpp.CharPointer"
+    },
+    {
+      "type": "org.bytedeco.javacpp.DoublePointer"
+    },
+    {
+      "type": "org.bytedeco.javacpp.FloatPointer"
+    },
+    {
+      "type": "org.bytedeco.javacpp.IntPointer",
+      "unsafeAllocated": true
+    },
+    {
+      "type": "org.bytedeco.javacpp.Loader$Helper"
+    },
+    {
+      "type": "org.bytedeco.javacpp.LongPointer"
+    },
+    {
+      "type": "org.bytedeco.javacpp.PointerPointer"
+    },
+    {
+      "type": "org.bytedeco.javacpp.ShortPointer"
+    },
+    {
+      "type": "org.bytedeco.javacpp.SizeTPointer"
+    },
+    {
+      "type": "org.bytedeco.javacpp.chrono.HighResolutionDuration"
+    },
+    {
+      "type": "org.bytedeco.javacpp.chrono.HighResolutionTime"
+    },
+    {
+      "type": "org.bytedeco.javacpp.chrono.Hours"
+    },
+    {
+      "type": "org.bytedeco.javacpp.chrono.Microseconds"
+    },
+    {
+      "type": "org.bytedeco.javacpp.chrono.Milliseconds"
+    },
+    {
+      "type": "org.bytedeco.javacpp.chrono.Minutes"
+    },
+    {
+      "type": "org.bytedeco.javacpp.chrono.Nanoseconds"
+    },
+    {
+      "type": "org.bytedeco.javacpp.chrono.Seconds"
+    },
+    {
+      "type": "org.bytedeco.javacpp.chrono.SecondsDouble"
+    },
+    {
+      "type": "org.bytedeco.javacpp.chrono.SecondsFloat"
+    },
+    {
+      "type": "org.bytedeco.javacpp.chrono.SteadyDuration"
+    },
+    {
+      "type": "org.bytedeco.javacpp.chrono.SteadyTime"
+    },
+    {
+      "type": "org.bytedeco.javacpp.chrono.SystemDuration"
+    },
+    {
+      "type": "org.bytedeco.javacpp.chrono.SystemTime"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.Allocation"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.BuiltinOpResolver"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.BuiltinOpResolverWithXNNPACK"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.BuiltinOpResolverWithoutDefaultDelegates"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.ErrorReporter"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.ExternalCpuBackendContext"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.FileCopyAllocation"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.Find_builtin_op_Pointer_int_int"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.Find_builtin_op_external_Pointer_int_int"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.Find_builtin_op_v1_Pointer_int_int"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.Find_builtin_op_v2_Pointer_int_int"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.Find_builtin_op_v3_Pointer_int_int"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.Find_custom_op_Pointer_BytePointer_int"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.Find_custom_op_Pointer_String_int"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.Find_custom_op_external_Pointer_String_int"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.Find_custom_op_v1_Pointer_BytePointer_int"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.Find_custom_op_v1_Pointer_String_int"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.Find_custom_op_v2_Pointer_BytePointer_int"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.Find_custom_op_v2_Pointer_String_int"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.Find_custom_op_v3_Pointer_BytePointer_int"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.Find_custom_op_v3_Pointer_String_int"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.FlatBufferModel"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.Free_Pointer_TfLiteOpaqueContext_Pointer"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.Free_TfLiteOpaqueContext_Pointer"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.Init_Pointer_TfLiteOpaqueContext_BytePointer_long"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.Init_Pointer_TfLiteOpaqueContext_String_long"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.Init_TfLiteOpaqueContext_BytePointer_long"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.Init_TfLiteOpaqueContext_String_long"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.InitializationStatus"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.IntIntPair"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.IntIntPairVector"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.IntIntPairVectorVector"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.IntIntPairVectorVector$Iterator"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.IntResourceBaseMap"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.IntResourceBaseMap$Iterator"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.Interpreter"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.Interpreter$Check_cancelled_func_Pointer"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.InterpreterBuilder"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.InterpreterOptions"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.Invoke_Pointer_TfLiteOpaqueContext_TfLiteOpaqueNode"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.Invoke_TfLiteOpaqueContext_TfLiteOpaqueNode"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.MemoryAllocation"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.MutableOpResolver"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.NodeSubset"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.NodeSubsetVector"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.NodeSubsetVector$Iterator"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.OpResolver"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.OperatorsCache"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.Prepare_Pointer_TfLiteOpaqueContext_TfLiteOpaqueNode"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.Prepare_TfLiteOpaqueContext_TfLiteOpaqueNode"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.Profiler"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.RegistrationNodePair"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.RegistrationNodePairVector"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.Reporter_Pointer_BytePointer_Pointer"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.Reporter_Pointer_String_Pointer"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.ResourceBase"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.RootProfiler"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.ScopedDelegateOperatorProfile"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.ScopedDelegateProfiledOperatorProfile"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.ScopedOperatorProfile"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.ScopedProfile"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.ScopedRuntimeInstrumentationProfile"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.SignatureRunner"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.SizeTSizeTMap"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.SizeTSizeTMap$Iterator"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.StderrReporter"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.StringIntMap"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.StringIntMap$Iterator"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.StringStringMap"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.StringStringMap$Iterator"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.StringVector"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.StringVector$Iterator"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.Subgraph"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.Subgraph$Check_cancelled_func_Pointer"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.Subgraph$SubgraphAllocInfo"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.SubgraphDelegationMetadata"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.SubgraphVector"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.SubgraphVector$Iterator"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.TelemetryProfiler"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.TelemetryStatusCode"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.TfLiteAffineQuantization"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.TfLiteBFloat16"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.TfLiteBlockwiseQuantization"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.TfLiteComplex128"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.TfLiteComplex64"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.TfLiteContext"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.TfLiteContext$AcquireSubgraphContext_TfLiteContext_int_PointerPointer"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.TfLiteContext$AddTensors_TfLiteContext_int_IntPointer"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.TfLiteContext$AllocateBufferForEval_TfLiteContext_long_PointerPointer"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.TfLiteContext$AllocatePersistentBuffer_TfLiteContext_long"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.TfLiteContext$GetEvalTensor_TfLiteContext_int"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.TfLiteContext$GetExecutionPlan_TfLiteContext_PointerPointer"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.TfLiteContext$GetExternalContext_TfLiteContext_int"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.TfLiteContext$GetModelMetadata_TfLiteContext_BytePointer_PointerPointer_SizeTPointer"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.TfLiteContext$GetNodeAndRegistration_TfLiteContext_int_PointerPointer_PointerPointer"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.TfLiteContext$GetScratchBuffer_TfLiteContext_int"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.TfLiteContext$GetTensor_TfLiteContext_int"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.TfLiteContext$PreviewDelegatePartitioning_TfLiteContext_TfLiteIntArray_PointerPointer_IntPointer"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.TfLiteContext$ReleaseSubgraphContext_TfLiteContext_int"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.TfLiteContext$ReplaceNodeSubsetsWithDelegateKernels_TfLiteContext_TfLiteRegistration_TfLiteIntArray_TfLiteDelegate"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.TfLiteContext$RequestScratchBufferInArena_TfLiteContext_long_IntPointer"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.TfLiteContext$ResizeTensorExplicit_TfLiteContext_TfLiteTensor_int_IntPointer"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.TfLiteContext$ResizeTensor_TfLiteContext_TfLiteTensor_TfLiteIntArray"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.TfLiteContext$SetExternalContext_TfLiteContext_int_TfLiteExternalContext"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.TfLiteCustomAllocation"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.TfLiteDelegate"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.TfLiteDelegate$CopyFromBufferHandle_TfLiteContext_TfLiteDelegate_int_TfLiteTensor"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.TfLiteDelegate$CopyToBufferHandle_TfLiteContext_TfLiteDelegate_int_TfLiteTensor"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.TfLiteDelegate$FreeBufferHandle_TfLiteContext_TfLiteDelegate_IntPointer"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.TfLiteDelegate$Prepare_TfLiteContext_TfLiteDelegate"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.TfLiteDelegateParams"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.TfLiteDelegatePtrVector"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.TfLiteDelegatePtrVector$Iterator"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.TfLiteDimensionMetadata"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.TfLiteEvalTensor"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.TfLiteExternalContext"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.TfLiteExternalContext$Refresh_TfLiteContext"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.TfLiteFloat16"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.TfLiteFloatArray"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.TfLiteIntArray"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.TfLiteInternalBackendContext"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.TfLiteInterpreter"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.TfLiteInterpreterOptions"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.TfLiteModel"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.TfLiteNode"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.TfLiteOpaqueContext"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.TfLiteOpaqueDelegateBuilder"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.TfLiteOpaqueDelegateBuilder$CopyFromBufferHandle_TfLiteOpaqueContext_TfLiteOpaqueDelegateStruct_Pointer_int_TfLiteOpaqueTensor"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.TfLiteOpaqueDelegateBuilder$CopyToBufferHandle_TfLiteOpaqueContext_TfLiteOpaqueDelegateStruct_Pointer_int_TfLiteOpaqueTensor"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.TfLiteOpaqueDelegateBuilder$FreeBufferHandle_TfLiteOpaqueContext_TfLiteOpaqueDelegateStruct_Pointer_IntPointer"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.TfLiteOpaqueDelegateBuilder$Prepare_TfLiteOpaqueContext_TfLiteOpaqueDelegateStruct_Pointer"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.TfLiteOpaqueDelegateParams"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.TfLiteOpaqueDelegateStruct"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.TfLiteOpaqueNode"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.TfLiteOpaqueTensor"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.TfLiteOperator"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.TfLitePtrUnion"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.TfLiteQuantization"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.TfLiteQuantizationParams"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.TfLiteRegistration"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.TfLiteRegistration$Free_TfLiteContext_Pointer"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.TfLiteRegistration$Init_TfLiteContext_BytePointer_long"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.TfLiteRegistration$Invoke_TfLiteContext_TfLiteNode"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.TfLiteRegistration$Prepare_TfLiteContext_TfLiteNode"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.TfLiteRegistration$Profiling_string_TfLiteContext_TfLiteNode"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.TfLiteRegistration_V1"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.TfLiteRegistration_V1$Free_TfLiteContext_Pointer"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.TfLiteRegistration_V1$Init_TfLiteContext_BytePointer_long"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.TfLiteRegistration_V1$Invoke_TfLiteContext_TfLiteNode"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.TfLiteRegistration_V1$Prepare_TfLiteContext_TfLiteNode"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.TfLiteRegistration_V1$Profiling_string_TfLiteContext_TfLiteNode"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.TfLiteRegistration_V2"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.TfLiteRegistration_V2$Free_TfLiteContext_Pointer"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.TfLiteRegistration_V2$Init_TfLiteContext_BytePointer_long"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.TfLiteRegistration_V2$Invoke_TfLiteContext_TfLiteNode"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.TfLiteRegistration_V2$Prepare_TfLiteContext_TfLiteNode"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.TfLiteRegistration_V2$Profiling_string_TfLiteContext_TfLiteNode"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.TfLiteRegistration_V3"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.TfLiteRegistration_V3$Free_TfLiteContext_Pointer"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.TfLiteRegistration_V3$Init_TfLiteContext_BytePointer_long"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.TfLiteRegistration_V3$Invoke_TfLiteContext_TfLiteNode"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.TfLiteRegistration_V3$Prepare_TfLiteContext_TfLiteNode"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.TfLiteRegistration_V3$Profiling_string_TfLiteContext_TfLiteNode"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.TfLiteSignatureRunner"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.TfLiteSparsity"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.TfLiteTelemetryConversionMetadata"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.TfLiteTelemetryProfilerStruct"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.TfLiteTelemetryProfilerStruct$ReportBeginOpInvokeEvent_TfLiteTelemetryProfilerStruct_BytePointer_long_long"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.TfLiteTelemetryProfilerStruct$ReportEndOpInvokeEvent_TfLiteTelemetryProfilerStruct_int"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.TfLiteTelemetryProfilerStruct$ReportOpInvokeEvent_TfLiteTelemetryProfilerStruct_BytePointer_long_long_long"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.TfLiteTelemetryProfilerStruct$ReportSettings_TfLiteTelemetryProfilerStruct_BytePointer_TfLiteTelemetrySettings"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.TfLiteTelemetryProfilerStruct$ReportTelemetryEvent_TfLiteTelemetryProfilerStruct_BytePointer_long"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.TfLiteTelemetryProfilerStruct$ReportTelemetryOpEvent_TfLiteTelemetryProfilerStruct_BytePointer_long_long_long"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.TfLiteTelemetrySettings"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.TfLiteTelemetrySubgraphInfo"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.TfLiteTensor"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.TfLiteTensorDeleter"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.VariantData"
+    },
+    {
+      "type": "org.bytedeco.tensorflowlite.global.tensorflowlite"
+    },
+    {
+      "type": "org.jetbrains.skia.AnimationFrameInfo",
+      "jniAccessible": true,
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "int",
+            "int",
+            "boolean",
+            "int",
+            "boolean",
+            "int",
+            "int",
+            "org.jetbrains.skia.IRect"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.jetbrains.skia.Color4f",
+      "jniAccessible": true,
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "float",
+            "float",
+            "float",
+            "float"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.jetbrains.skia.Drawable",
+      "jniAccessible": true,
+      "methods": [
+        {
+          "name": "_onDraw",
+          "parameterTypes": [
+            "long"
+          ]
+        },
+        {
+          "name": "onGetBounds",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.jetbrains.skia.FontFamilyName",
+      "jniAccessible": true,
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.String",
+            "java.lang.String"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.jetbrains.skia.FontFeature",
+      "jniAccessible": true,
+      "fields": [
+        {
+          "name": "_tag"
+        },
+        {
+          "name": "end"
+        },
+        {
+          "name": "start"
+        },
+        {
+          "name": "value"
+        }
+      ],
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.String",
+            "int"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.jetbrains.skia.FontVariation",
+      "jniAccessible": true,
+      "fields": [
+        {
+          "name": "_tag"
+        },
+        {
+          "name": "value"
+        }
+      ],
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "int",
+            "float"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.jetbrains.skia.FontVariationAxis",
+      "jniAccessible": true,
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "int",
+            "float",
+            "float",
+            "float",
+            "boolean"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.jetbrains.skia.IPoint",
+      "jniAccessible": true,
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "int",
+            "int"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.jetbrains.skia.IRect",
+      "jniAccessible": true,
+      "fields": [
+        {
+          "name": "bottom"
+        },
+        {
+          "name": "left"
+        },
+        {
+          "name": "right"
+        },
+        {
+          "name": "top"
+        }
+      ],
+      "methods": [
+        {
+          "name": "makeLTRB",
+          "parameterTypes": [
+            "int",
+            "int",
+            "int",
+            "int"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.jetbrains.skia.ImageInfo",
+      "jniAccessible": true,
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "int",
+            "int",
+            "int",
+            "int",
+            "long"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.jetbrains.skia.PaintFilterCanvas",
+      "jniAccessible": true,
+      "methods": [
+        {
+          "name": "onFilter",
+          "parameterTypes": [
+            "long"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.jetbrains.skia.Path",
+      "jniAccessible": true,
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "long"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.jetbrains.skia.PathSegment",
+      "jniAccessible": true,
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        },
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "float",
+            "float",
+            "float",
+            "float",
+            "float",
+            "float",
+            "float",
+            "float",
+            "boolean"
+          ]
+        },
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "float",
+            "float",
+            "float",
+            "float",
+            "float",
+            "float",
+            "float",
+            "boolean"
+          ]
+        },
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "float",
+            "float",
+            "float",
+            "float",
+            "float",
+            "float",
+            "boolean"
+          ]
+        },
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "float",
+            "float",
+            "float",
+            "float",
+            "boolean",
+            "boolean"
+          ]
+        },
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "int",
+            "float",
+            "float",
+            "boolean"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.jetbrains.skia.Point",
+      "jniAccessible": true,
+      "fields": [
+        {
+          "name": "x"
+        },
+        {
+          "name": "y"
+        }
+      ],
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "float",
+            "float"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.jetbrains.skia.RRect",
+      "jniAccessible": true,
+      "fields": [
+        {
+          "name": "radii"
+        }
+      ],
+      "methods": [
+        {
+          "name": "makeComplexLTRB",
+          "parameterTypes": [
+            "float",
+            "float",
+            "float",
+            "float",
+            "float[]"
+          ]
+        },
+        {
+          "name": "makeLTRB",
+          "parameterTypes": [
+            "float",
+            "float",
+            "float",
+            "float",
+            "float"
+          ]
+        },
+        {
+          "name": "makeLTRB",
+          "parameterTypes": [
+            "float",
+            "float",
+            "float",
+            "float",
+            "float",
+            "float"
+          ]
+        },
+        {
+          "name": "makeLTRB",
+          "parameterTypes": [
+            "float",
+            "float",
+            "float",
+            "float",
+            "float",
+            "float",
+            "float",
+            "float"
+          ]
+        },
+        {
+          "name": "makeNinePatchLTRB",
+          "parameterTypes": [
+            "float",
+            "float",
+            "float",
+            "float",
+            "float",
+            "float",
+            "float",
+            "float"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.jetbrains.skia.RSXform",
+      "jniAccessible": true,
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "float",
+            "float",
+            "float",
+            "float"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.jetbrains.skia.Rect",
+      "jniAccessible": true,
+      "fields": [
+        {
+          "name": "bottom"
+        },
+        {
+          "name": "left"
+        },
+        {
+          "name": "right"
+        },
+        {
+          "name": "top"
+        }
+      ],
+      "methods": [
+        {
+          "name": "makeLTRB",
+          "parameterTypes": [
+            "float",
+            "float",
+            "float",
+            "float"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.jetbrains.skia.impl.Native",
+      "jniAccessible": true,
+      "fields": [
+        {
+          "name": "_ptr"
+        }
+      ]
+    },
+    {
+      "type": "org.jetbrains.skia.paragraph.DecorationStyle",
+      "jniAccessible": true,
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "boolean",
+            "boolean",
+            "boolean",
+            "boolean",
+            "int",
+            "int",
+            "float"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.jetbrains.skia.paragraph.LineMetrics",
+      "jniAccessible": true,
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "int",
+            "int",
+            "int",
+            "int",
+            "boolean",
+            "double",
+            "double",
+            "double",
+            "double",
+            "double",
+            "double",
+            "double",
+            "int"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.jetbrains.skia.paragraph.Shadow",
+      "jniAccessible": true,
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "int",
+            "float",
+            "float",
+            "double"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.jetbrains.skia.paragraph.TextBox",
+      "jniAccessible": true,
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "float",
+            "float",
+            "float",
+            "float",
+            "int"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.jetbrains.skia.shaper.BidiRun",
+      "jniAccessible": true,
+      "fields": [
+        {
+          "name": "end"
+        },
+        {
+          "name": "level"
+        }
+      ]
+    },
+    {
+      "type": "org.jetbrains.skia.shaper.FontMgrRunIterator",
+      "jniAccessible": true
+    },
+    {
+      "type": "org.jetbrains.skia.shaper.FontRun",
+      "jniAccessible": true,
+      "fields": [
+        {
+          "name": "end"
+        }
+      ],
+      "methods": [
+        {
+          "name": "_getFontPtr",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.jetbrains.skia.shaper.HbIcuScriptRunIterator",
+      "jniAccessible": true
+    },
+    {
+      "type": "org.jetbrains.skia.shaper.IcuBidiRunIterator",
+      "jniAccessible": true
+    },
+    {
+      "type": "org.jetbrains.skia.shaper.LanguageRun",
+      "jniAccessible": true,
+      "fields": [
+        {
+          "name": "end"
+        },
+        {
+          "name": "language"
+        }
+      ]
+    },
+    {
+      "type": "org.jetbrains.skia.shaper.RunHandler",
+      "jniAccessible": true,
+      "methods": [
+        {
+          "name": "beginLine",
+          "parameterTypes": []
+        },
+        {
+          "name": "commitLine",
+          "parameterTypes": []
+        },
+        {
+          "name": "commitRun",
+          "parameterTypes": [
+            "org.jetbrains.skia.shaper.RunInfo",
+            "short[]",
+            "org.jetbrains.skia.Point[]",
+            "int[]"
+          ]
+        },
+        {
+          "name": "commitRunInfo",
+          "parameterTypes": []
+        },
+        {
+          "name": "runInfo",
+          "parameterTypes": [
+            "org.jetbrains.skia.shaper.RunInfo"
+          ]
+        },
+        {
+          "name": "runOffset",
+          "parameterTypes": [
+            "org.jetbrains.skia.shaper.RunInfo"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.jetbrains.skia.shaper.RunInfo",
+      "jniAccessible": true,
+      "fields": [
+        {
+          "name": "_fontPtr"
+        }
+      ],
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "long",
+            "int",
+            "float",
+            "float",
+            "int",
+            "int",
+            "int"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.jetbrains.skia.shaper.ScriptRun",
+      "jniAccessible": true,
+      "fields": [
+        {
+          "name": "end"
+        },
+        {
+          "name": "scriptTag"
+        }
+      ]
+    },
+    {
+      "type": "org.jetbrains.skia.shaper.ShapingOptions",
+      "jniAccessible": true,
+      "fields": [
+        {
+          "name": "features"
+        },
+        {
+          "name": "fontMgr"
+        },
+        {
+          "name": "isApproximatePunctuation"
+        },
+        {
+          "name": "isApproximateSpaces"
+        },
+        {
+          "name": "isLeftToRight"
+        }
+      ]
+    },
+    {
+      "type": "org.jetbrains.skia.shaper.TextBlobBuilderRunHandler",
+      "jniAccessible": true
+    },
+    {
+      "type": "org.jetbrains.skia.svg.SVGLength",
+      "jniAccessible": true,
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "float",
+            "int"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.jetbrains.skia.svg.SVGPreserveAspectRatio",
+      "jniAccessible": true,
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "int",
+            "int"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.slf4j.Logger"
+    },
+    {
+      "type": "org.slf4j.simple.SimpleServiceProvider"
+    },
+    {
+      "type": "org.sqlite.BusyHandler",
+      "jniAccessible": true,
+      "methods": [
+        {
+          "name": "callback",
+          "parameterTypes": [
+            "int"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.sqlite.Collation",
+      "jniAccessible": true,
+      "methods": [
+        {
+          "name": "xCompare",
+          "parameterTypes": [
+            "java.lang.String",
+            "java.lang.String"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.sqlite.Function",
+      "jniAccessible": true,
+      "fields": [
+        {
+          "name": "args"
+        },
+        {
+          "name": "context"
+        },
+        {
+          "name": "value"
+        }
+      ],
+      "methods": [
+        {
+          "name": "xFunc",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.sqlite.Function$Aggregate",
+      "jniAccessible": true,
+      "methods": [
+        {
+          "name": "clone",
+          "parameterTypes": []
+        },
+        {
+          "name": "xFinal",
+          "parameterTypes": []
+        },
+        {
+          "name": "xStep",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.sqlite.Function$Window",
+      "jniAccessible": true,
+      "methods": [
+        {
+          "name": "xInverse",
+          "parameterTypes": []
+        },
+        {
+          "name": "xValue",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.sqlite.JDBC"
+    },
+    {
+      "type": "org.sqlite.ProgressHandler",
+      "jniAccessible": true,
+      "methods": [
+        {
+          "name": "progress",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.sqlite.core.DB",
+      "jniAccessible": true,
+      "methods": [
+        {
+          "name": "onCommit",
+          "parameterTypes": [
+            "boolean"
+          ]
+        },
+        {
+          "name": "onUpdate",
+          "parameterTypes": [
+            "int",
+            "java.lang.String",
+            "java.lang.String",
+            "long"
+          ]
+        },
+        {
+          "name": "throwex",
+          "parameterTypes": []
+        },
+        {
+          "name": "throwex",
+          "parameterTypes": [
+            "int"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.sqlite.core.DB$ProgressObserver",
+      "jniAccessible": true,
+      "methods": [
+        {
+          "name": "progress",
+          "parameterTypes": [
+            "int",
+            "int"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.sqlite.core.NativeDB",
+      "jniAccessible": true,
+      "fields": [
+        {
+          "name": "busyHandler"
+        },
+        {
+          "name": "commitListener"
+        },
+        {
+          "name": "pointer"
+        },
+        {
+          "name": "progressHandler"
+        },
+        {
+          "name": "updateListener"
+        }
+      ],
+      "methods": [
+        {
+          "name": "stringToUtf8ByteArray",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        },
+        {
+          "name": "throwex",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "sun.security.pkcs12.PKCS12KeyStore",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "sun.security.pkcs12.PKCS12KeyStore$DualFormatPKCS12",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "sun.security.provider.DSA$SHA224withDSA",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "sun.security.provider.DSA$SHA256withDSA",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "sun.security.provider.NativePRNG",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.security.SecureRandomParameters"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "sun.security.provider.SHA",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "sun.security.provider.SHA2$SHA224",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "sun.security.provider.SHA2$SHA256",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "sun.security.provider.SHA5$SHA384",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "sun.security.provider.SHA5$SHA512",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "sun.security.provider.X509Factory",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "sun.security.provider.certpath.PKIXCertPathValidator",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "sun.security.rsa.PSSParameters",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "sun.security.rsa.RSAKeyFactory$Legacy",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "sun.security.rsa.RSAPSSSignature",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "sun.security.rsa.RSASignature$SHA224withRSA",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "sun.security.rsa.RSASignature$SHA256withRSA",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "sun.security.ssl.SSLContextImpl$TLSContext",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "sun.security.ssl.TrustManagerFactoryImpl$PKIXFactory",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "sun.security.x509.AuthorityInfoAccessExtension",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.Boolean",
+            "java.lang.Object"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "sun.security.x509.AuthorityKeyIdentifierExtension",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.Boolean",
+            "java.lang.Object"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "sun.security.x509.BasicConstraintsExtension",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.Boolean",
+            "java.lang.Object"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "sun.security.x509.CRLDistributionPointsExtension",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.Boolean",
+            "java.lang.Object"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "sun.security.x509.CertificatePoliciesExtension",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.Boolean",
+            "java.lang.Object"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "sun.security.x509.ExtendedKeyUsageExtension",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.Boolean",
+            "java.lang.Object"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "sun.security.x509.KeyUsageExtension",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.Boolean",
+            "java.lang.Object"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "sun.security.x509.NetscapeCertTypeExtension",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.Boolean",
+            "java.lang.Object"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "sun.security.x509.PrivateKeyUsageExtension",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.Boolean",
+            "java.lang.Object"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "sun.security.x509.SubjectAlternativeNameExtension",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.Boolean",
+            "java.lang.Object"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "sun.security.x509.SubjectKeyIdentifierExtension",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.Boolean",
+            "java.lang.Object"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "sun.text.resources.FormatData"
+    },
+    {
+      "type": "sun.text.resources.FormatData_en_US"
+    },
+    {
+      "type": "sun.text.resources.JavaTimeSupplementary"
+    },
+    {
+      "type": "sun.text.resources.cldr.FormatData"
+    },
+    {
+      "type": "sun.util.resources.cldr.CalendarData"
+    },
+    {
+      "type": "sun.util.resources.cldr.TimeZoneNames"
+    },
+    {
+      "type": "sun.util.resources.cldr.TimeZoneNames_en"
+    },
+    {
+      "type": "sun.util.resources.cldr.TimeZoneNames_en_US"
+    },
+    {
+      "type": {
+        "proxy": [
+          "com.alananasss.kittytune.audio.ai.OnnxHelper$LibC"
+        ]
+      }
+    },
+    {
+      "type": {
+        "proxy": [
+          "com.alananasss.kittytune.core.MacObjC$ObjC"
+        ]
+      }
+    },
+    {
+      "type": {
+        "proxy": [
+          "com.alananasss.kittytune.core.ScreenGeometry$CoreFoundation"
+        ]
+      }
+    },
+    {
+      "type": {
+        "proxy": [
+          "com.alananasss.kittytune.core.ScreenGeometry$CoreGraphics"
+        ]
+      }
+    },
+    {
+      "type": {
+        "proxy": [
+          "com.alananasss.kittytune.utils.NativeMemoryManager$LibC"
+        ]
+      }
+    }
+  ],
+  "resources": [
+    {
+      "glob": "META-INF/services/com.sun.net.httpserver.spi.HttpServerProvider"
+    },
+    {
+      "glob": "META-INF/services/java.net.spi.InetAddressResolverProvider"
+    },
+    {
+      "glob": "META-INF/services/java.net.spi.URLStreamHandlerProvider"
+    },
+    {
+      "glob": "META-INF/services/java.nio.channels.spi.SelectorProvider"
+    },
+    {
+      "glob": "META-INF/services/java.sql.Driver"
+    },
+    {
+      "glob": "META-INF/services/java.time.zone.ZoneRulesProvider"
+    },
+    {
+      "glob": "META-INF/services/javax.xml.parsers.DocumentBuilderFactory"
+    },
+    {
+      "glob": "META-INF/services/kotlinx.coroutines.internal.MainDispatcherFactory"
+    },
+    {
+      "glob": "META-INF/services/org.slf4j.spi.SLF4JServiceProvider"
+    },
+    {
+      "glob": "org/bytedeco/javacpp/properties/macosx-x86_64.properties"
+    },
+    {
+      "module": "java.base",
+      "glob": "jdk/internal/icu/impl/data/icudt76b/nfc.nrm"
+    },
+    {
+      "module": "java.base",
+      "glob": "jdk/internal/icu/impl/data/icudt76b/nfkc.nrm"
+    },
+    {
+      "module": "java.base",
+      "glob": "jdk/internal/icu/impl/data/icudt76b/uprops.icu"
+    },
+    {
+      "module": "java.base",
+      "glob": "sun/net/idn/uidna.spp"
+    },
+    {
+      "module": "java.logging",
+      "glob": "sun/util/logging/resources/logging_en.properties"
+    },
+    {
+      "module": "java.logging",
+      "glob": "sun/util/logging/resources/logging_en_US.properties"
+    },
+    {
+      "bundle": "sun.util.logging.resources.logging"
+    },
+    {
+      "glob": "org/bytedeco/javacpp/properties/macosx-arm64.properties"
+    },
+    {
+      "glob": "META-INF/services/javax.sound.sampled.spi.MixerProvider"
+    }
+  ]
+}

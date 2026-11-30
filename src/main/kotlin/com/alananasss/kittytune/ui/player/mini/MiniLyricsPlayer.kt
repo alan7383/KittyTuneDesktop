@@ -2,6 +2,10 @@
 
 package com.alananasss.kittytune.ui.player.mini
 
+import com.alananasss.kittytune.core.tao
+import androidx.compose.ui.composed
+import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -130,117 +134,38 @@ import com.alananasss.kittytune.ui.player.lyrics.LyricsUtils
 import com.alananasss.kittytune.core.LinuxWindowHelper
 import com.alananasss.kittytune.ui.common.FloatingComposeWindow
 import com.alananasss.kittytune.ui.theme.KittyTuneTheme
-import java.awt.Cursor
 
+/**
+ * Moves a floating window with the pointer. The move is the window manager's own (Tao's `dragWindow`): smooth at
+ * the monitor's refresh rate, across monitors with different scales, and the only way at all on native Wayland,
+ * where a client cannot place its windows. The system's move loop eats the button release, so the drag is
+ * over as far as this handler is concerned as soon as it has been handed over; the new position comes back
+ * through the window state.
+ */
 internal class WindowDragHandler(
-    private val window: java.awt.Window,
+    private val window: dev.nucleusframework.application.NucleusWindow,
     private val onDragStart: () -> Unit,
     private val onDragEnd: () -> Unit,
 ) {
     internal val isDragging: Boolean get() = isDraggingInternal
-
-    private var dragStartMouseX = 0
-    private var dragStartMouseY = 0
-    private var windowStartX = 0
-    private var windowStartY = 0
     private var isDraggingInternal = false
-    private var isNativeMoveActive = false
-    private var pendingMoveX = 0
-    private var pendingMoveY = 0
-    private var lastManualMoveNs = 0L
 
-    private val dragMotionListener = object : java.awt.event.MouseMotionAdapter() {
-        override fun mouseDragged(e: java.awt.event.MouseEvent) {
-            if (isNativeMoveActive) return
-            val curPointer = java.awt.MouseInfo.getPointerInfo()?.location
-            val curX = curPointer?.x ?: e.xOnScreen
-            val curY = curPointer?.y ?: e.yOnScreen
-            onPointerMove(curX, curY)
-        }
-    }
-
-    private val dragMouseListener = object : java.awt.event.MouseAdapter() {
-        override fun mouseReleased(e: java.awt.event.MouseEvent) {
-            if (e.button == java.awt.event.MouseEvent.BUTTON1 && isDraggingInternal) {
-                stopDrag()
-            }
-        }
-    }
-
-    private val focusListener = object : java.awt.event.WindowFocusListener {
-        override fun windowGainedFocus(e: java.awt.event.WindowEvent) {}
-        override fun windowLostFocus(e: java.awt.event.WindowEvent) {
-            if (isDraggingInternal) {
-                stopDrag()
-            }
-        }
-    }
-
-    fun startDrag(xRoot: Int, yRoot: Int) {
-        // A fresh primary press proves any previous button is up: a missed release
-        // (eaten by a native move loop, lost focus dance) must never latch dragging
-        // on forever — that wedged state read as "can't drag, click or move at all".
-        if (isDraggingInternal) stopDrag()
+    fun startDrag() {
+        if (isDraggingInternal) return
         isDraggingInternal = true
-        dragStartMouseX = xRoot
-        dragStartMouseY = yRoot
-        pendingMoveX = xRoot
-        pendingMoveY = yRoot
-        lastManualMoveNs = 0L
-        windowStartX = window.x
-        windowStartY = window.y
         onDragStart()
-
-        window.addMouseListener(dragMouseListener)
-        window.addWindowFocusListener(focusListener)
-
-        // Windows moves it by hand: the system's own move loop swallowed the release and the pointer events with it.
-        val nativeStarted = !isWindows && com.alananasss.kittytune.core.LinuxWindowHelper.startNativeMove(window, xRoot, yRoot)
-        isNativeMoveActive = nativeStarted
+        val started = com.alananasss.kittytune.core.LinuxWindowHelper.startNativeMove(window)
         if (!loggedDragPath) {
             loggedDragPath = true
-            println(
-                "MiniPlayer: drag via " +
-                    (if (nativeStarted) "native WM move" else "manual fallback") +
-                    " (wayland=${com.alananasss.kittytune.core.LinuxWindowHelper.isWayland})"
-            )
+            println("MiniPlayer: drag via " + (if (started) "native WM move" else "nothing (no native window)") +
+                " (wayland=${com.alananasss.kittytune.core.LinuxWindowHelper.isWayland})")
         }
-        if (!nativeStarted) {
-            window.addMouseMotionListener(dragMotionListener)
-        }
-    }
-
-    fun onPointerMove(xRoot: Int, yRoot: Int) {
-        if (!isDraggingInternal || isNativeMoveActive) return
-        pendingMoveX = xRoot
-        pendingMoveY = yRoot
-        // Frame-paced placements: motion events (Compose loop + AWT listener) arrive by
-        // the hundred per second, and every setLocation is a compositor round-trip that
-        // re-targets its move animation. Flushing at most once per frame with the latest
-        // position keeps tracking 1:1 instead of swimming around the cursor.
-        val now = System.nanoTime()
-        if (now - lastManualMoveNs < MANUAL_MOVE_MIN_INTERVAL_NS) return
-        lastManualMoveNs = now
-        flushPendingMove()
-    }
-
-    private fun flushPendingMove() {
-        val newX = windowStartX + (pendingMoveX - dragStartMouseX)
-        val newY = windowStartY + (pendingMoveY - dragStartMouseY)
-        if (window.x != newX || window.y != newY) {
-            window.setLocation(newX, newY)
-        }
+        stopDrag()
     }
 
     fun stopDrag() {
         if (!isDraggingInternal) return
-        // Land exactly under the cursor: the throttle above may hold back the tail.
-        if (!isNativeMoveActive) flushPendingMove()
         isDraggingInternal = false
-        isNativeMoveActive = false
-        window.removeMouseListener(dragMouseListener)
-        window.removeMouseMotionListener(dragMotionListener)
-        window.removeWindowFocusListener(focusListener)
         onDragEnd()
     }
 
@@ -251,9 +176,7 @@ internal class WindowDragHandler(
 
 private var loggedDragPath = false
 
-private val isWindows = System.getProperty("os.name").lowercase().contains("win")
-
-/** At most one manual placement per frame: faster only churns the compositor. */
+/** At most one native resize per frame: faster only churns the compositor. */
 private const val MANUAL_MOVE_MIN_INTERVAL_NS = 16_000_000L
 
 /**
@@ -366,31 +289,12 @@ fun MiniLyricsPlayerWindow(
         visible = !isFullScreen && windowReady,
         alwaysOnTop = isPinned,
         transparent = !compat,
-        // Native live resize can ignore AWT maximumSize. Use the bounded handles below.
+        // Bounded resize handles below; the native frame has no limits of ours.
         resizable = false,
         title = "KittyTune Mini Player",
-        init = { window ->
-            if (LinuxWindowHelper.isLinux) LinuxWindowHelper.configureUtilityWindow(window)
-            else window.type = java.awt.Window.Type.UTILITY
-        },
     ) {
-        // Pre-map setup while the window is still hidden (see windowReady above):
-        // type, transparency and show-time styling land before the compositor ever
-        // maps the window, which is what makes tiling WMs float it as a utility.
-        DisposableEffect(window) {
-            val shownListener = object : java.awt.event.ComponentAdapter() {
-                override fun componentShown(e: java.awt.event.ComponentEvent?) {
-                    if (com.alananasss.kittytune.data.theme.WindowsFullScreen.isWindows) {
-                        com.alananasss.kittytune.core.ToolWindowStyle.apply(window)
-                    }
-                }
-            }
-            // Restyled while still hidden: nothing to hide and re-show later, which is what froze the window.
-            if (com.alananasss.kittytune.data.theme.WindowsFullScreen.isWindows) com.alananasss.kittytune.core.ToolWindowStyle.apply(window)
-            window.addComponentListener(shownListener)
-            windowReady = true
-            onDispose { window.removeComponentListener(shownListener) }
-        }
+        // Out of the taskbar and Alt+Tab from creation (hiddenFromDock), so it is shown at once.
+        LaunchedEffect(window) { windowReady = true }
 
         val density = LocalDensity.current
         val uiScale by prefs.uiScaleFlow().collectAsState(initial = prefs.getUiScale())
@@ -399,12 +303,8 @@ fun MiniLyricsPlayerWindow(
         }
 
         // Opaque mode: the card's corners (10 dp elongated, 22 dp otherwise) are cut by the window's shape.
-        if (compat) {
-            DisposableEffect(window, uiScale, isElongated) {
-                val radius = if (isElongated) 10.0 else 22.0
-                val remove = com.alananasss.kittytune.core.FloatingWindowCompat.keepRoundedShape(window) { radius * uiScale }
-                onDispose { remove() }
-            }
+        com.alananasss.kittytune.core.KeepRoundedRegion(window, enabled = compat) {
+            (if (isElongated) 10.0 else 22.0) * uiScale
         }
         // Up and drawing for a few seconds: the opening did not freeze anything.
         LaunchedEffect(window) {
@@ -412,18 +312,19 @@ fun MiniLyricsPlayerWindow(
             com.alananasss.kittytune.core.FloatingWindowCompat.opened()
         }
 
-        // AWT bounds and MouseInfo use logical screen coordinates.
+        // Window bounds are logical screen coordinates (dp), as Compose window positions are.
         val widthRange = minW..maxW
         val heightRange = minH..maxH
         val resizeEdge = 6.dp
         val gripSize = if (isElongated) 14.dp else 20.dp
 
         val saveCurrentBounds: () -> Unit = remember(window, isElongated, widthRange, heightRange) {
-            {
-                val x = window.x
-                val y = window.y
-                val w = window.width.coerceIn(minW, maxW)
-                val h = window.height.coerceIn(minH, maxH)
+            save@{
+                val bounds = window.boundsOnScreen() ?: return@save
+                val x = bounds.x.toInt()
+                val y = bounds.y.toInt()
+                val w = windowState.size.width.value.toInt().coerceIn(minW, maxW)
+                val h = windowState.size.height.value.toInt().coerceIn(minH, maxH)
                 if (isElongated) {
                     viewModel.saveMiniPlayerElongatedBounds(x, y, w, h)
                 } else {
@@ -438,10 +339,11 @@ fun MiniLyricsPlayerWindow(
                 val prevStyle = lastAppliedStyle
                 lastAppliedStyle = miniPlayerStyle
 
-                val curX = window.x
-                val curY = window.y
-                val curW = window.width
-                val curH = window.height
+                val curBounds = window.boundsOnScreen()
+                val curX = curBounds?.x?.toInt() ?: 0
+                val curY = curBounds?.y?.toInt() ?: 0
+                val curW = windowState.size.width.value.toInt()
+                val curH = windowState.size.height.value.toInt()
 
                 if (prevStyle == MiniPlayerStyle.ELONGATED) {
                     viewModel.saveMiniPlayerElongatedBounds(
@@ -467,13 +369,9 @@ fun MiniLyricsPlayerWindow(
                     val newMinH = PlayerPreferences.MINI_PLAYER_ELONGATED_MIN_HEIGHT
                     val newMaxH = PlayerPreferences.MINI_PLAYER_ELONGATED_MAX_HEIGHT
                     runCatching {
-                        window.minimumSize = java.awt.Dimension(newMinW, newMinH)
-                        window.maximumSize = java.awt.Dimension(newMaxW, newMaxH)
-                        window.setSize(ew, eh)
-                        if (ex != null && ey != null) {
-                            window.setLocation(ex, ey)
-                            windowState.position = WindowPosition(ex.dp, ey.dp)
-                        }
+                        window.tao?.setMinimumSize(newMinW.toDouble(), newMinH.toDouble())
+                        window.tao?.setMaximumSize(newMaxW.toDouble(), newMaxH.toDouble())
+                        if (ex != null && ey != null) windowState.position = WindowPosition(ex.dp, ey.dp)
                     }
                     windowState.size = DpSize(ew.dp, eh.dp)
                 } else {
@@ -486,25 +384,12 @@ fun MiniLyricsPlayerWindow(
                     val newMinH = PlayerPreferences.MINI_PLAYER_MIN_HEIGHT
                     val newMaxH = PlayerPreferences.MINI_PLAYER_MAX_HEIGHT
                     runCatching {
-                        window.minimumSize = java.awt.Dimension(newMinW, newMinH)
-                        window.maximumSize = java.awt.Dimension(newMaxW, newMaxH)
-                        window.setSize(sw, sh)
-                        if (sx != null && sy != null) {
-                            window.setLocation(sx, sy)
-                            windowState.position = WindowPosition(sx.dp, sy.dp)
-                        }
+                        window.tao?.setMinimumSize(newMinW.toDouble(), newMinH.toDouble())
+                        window.tao?.setMaximumSize(newMaxW.toDouble(), newMaxH.toDouble())
+                        if (sx != null && sy != null) windowState.position = WindowPosition(sx.dp, sy.dp)
                     }
                     windowState.size = DpSize(sw.dp, sh.dp)
                 }
-            }
-        }
-
-        // A floating tool, not another app: no taskbar button (with Java's icon) and no Alt+Tab entry.
-        // Windows needs the restyle; KDE and GNOME need the skip hints, sent again after every remap.
-        LaunchedEffect(window, isFullScreen) {
-            if (isFullScreen) return@LaunchedEffect
-            if (com.alananasss.kittytune.data.theme.WindowsFullScreen.isWindows) {
-                com.alananasss.kittytune.core.ToolWindowStyle.apply(window)
             }
         }
 
@@ -516,12 +401,6 @@ fun MiniLyricsPlayerWindow(
                 onDragStart = { isDragging = true },
                 onDragEnd = {
                     isDragging = false
-                    runCatching {
-                        // The window's own coordinates are the units a Window position is in. Dividing by this
-                        // composition's density put the window somewhere else on a monitor with another scale,
-                        // which read as a mini player that cannot be moved to the second screen (issue #66).
-                        windowState.position = WindowPosition(window.x.dp, window.y.dp)
-                    }
                     saveLatestBounds()
                 }
             )
@@ -529,33 +408,18 @@ fun MiniLyricsPlayerWindow(
 
         DisposableEffect(window, isElongated) {
             runCatching {
-                window.isAlwaysOnTop = isPinned
-                window.minimumSize = java.awt.Dimension(minW, minH)
-                window.maximumSize = java.awt.Dimension(maxW, maxH)
+                window.tao?.setMinimumSize(minW.toDouble(), minH.toDouble())
+                window.tao?.setMaximumSize(maxW.toDouble(), maxH.toDouble())
             }
-            val listener = object : java.awt.event.ComponentAdapter() {
-                override fun componentResized(e: java.awt.event.ComponentEvent) {
-                    val clampedW = window.width.coerceIn(minW, maxW)
-                    val clampedH = window.height.coerceIn(minH, maxH)
-                    if (window.width != clampedW || window.height != clampedH) {
-                        window.setSize(clampedW, clampedH)
-                    }
-                }
-                override fun componentMoved(e: java.awt.event.ComponentEvent) {
-                    if (!isDragging) saveCurrentBounds()
-                }
-            }
-            window.addComponentListener(listener)
             onDispose {
                 dragHandler.cleanup()
-                window.removeComponentListener(listener)
                 saveCurrentBounds()
             }
         }
 
         // Its own window, so its own "can anyone see this": a mini player left behind a full-screen app, or
         // hidden while the full player shows, must not keep animating for nobody (see LocalWindowSeen).
-        val windowSeen = com.alananasss.kittytune.core.rememberWindowSeen(window)
+        val windowSeen = com.alananasss.kittytune.core.rememberWindowSeen(window, !isFullScreen)
         CompositionLocalProvider(
             LocalDensity provides customDensity,
             com.alananasss.kittytune.core.LocalWindowSeen provides windowSeen,
@@ -593,22 +457,6 @@ fun MiniLyricsPlayerWindow(
                 val surfaceColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(
                     alpha = if (compat) 1f else surfaceAlpha
                 )
-                if (compat) {
-                    DisposableEffect(window, surfaceColor) {
-                        // During a resize AWT can clear the newly exposed area before Skia
-                        // presents a frame. Its window and canvas must clear to the card color.
-                        val background = java.awt.Color(surfaceColor.toArgb())
-                        fun applyBackground(component: java.awt.Component) {
-                            component.background = background
-                            if (component is java.awt.Container) {
-                                component.components.forEach(::applyBackground)
-                            }
-                        }
-                        applyBackground(window)
-                        onDispose { }
-                    }
-                }
-
                 val surfaceBorder = when {
                     transparentBg && (!isEffectivelyHovered || !hoverIllumination) -> null
                     transparentBg -> androidx.compose.foundation.BorderStroke(
@@ -703,8 +551,8 @@ fun MiniLyricsPlayerWindow(
                             // could not be scrolled. The settings themselves open in a window of their own.
                             if (contextMenuVisible) {
                                 com.alananasss.kittytune.ui.common.FloatingMenuWindow(
-                                    anchorXDp = window.x + contextMenuOffset.x.value,
-                                    anchorYDp = window.y + contextMenuOffset.y.value,
+                                    anchorXDp = (window.boundsOnScreen()?.x ?: 0f) + contextMenuOffset.x.value,
+                                    anchorYDp = (window.boundsOnScreen()?.y ?: 0f) + contextMenuOffset.y.value,
                                     contentHeight = com.alananasss.kittytune.ui.common.FLOATING_MENU_PADDING +
                                         com.alananasss.kittytune.ui.common.FLOATING_MENU_DIVIDER +
                                         com.alananasss.kittytune.ui.common.FLOATING_MENU_ITEM_HEIGHT * 4,
@@ -756,13 +604,13 @@ fun MiniLyricsPlayerWindow(
 
                             Box(
                                 Modifier.align(Alignment.CenterEnd).fillMaxHeight().width(resizeEdge)
-                                    .pointerHoverIcon(PointerIcon(Cursor(Cursor.E_RESIZE_CURSOR)))
-                                    .resizesWindow(window, widthRange, null, saveCurrentBounds)
+                                    .pointerHoverIcon(dev.nucleusframework.window.tao.TaoPointerIcons.ResizeEastWest)
+                                    .resizesWindow(window, windowState, widthRange, null, saveCurrentBounds)
                             )
                             Box(
                                 Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(resizeEdge)
-                                    .pointerHoverIcon(PointerIcon(Cursor(Cursor.S_RESIZE_CURSOR)))
-                                    .resizesWindow(window, null, heightRange, saveCurrentBounds)
+                                    .pointerHoverIcon(dev.nucleusframework.window.tao.TaoPointerIcons.ResizeNorthSouth)
+                                    .resizesWindow(window, windowState, null, heightRange, saveCurrentBounds)
                             )
 
                             var isGripDragging by remember { mutableStateOf(false) }
@@ -775,8 +623,8 @@ fun MiniLyricsPlayerWindow(
                                     .align(Alignment.BottomEnd)
                                     .size(gripSize)
                                     .hoverable(gripInteraction)
-                                    .pointerHoverIcon(PointerIcon(Cursor(Cursor.SE_RESIZE_CURSOR)))
-                                    .resizesWindow(window, widthRange, heightRange, saveCurrentBounds) {
+                                    .pointerHoverIcon(PointerIcon(java.awt.Cursor(java.awt.Cursor.SE_RESIZE_CURSOR)))
+                                    .resizesWindow(window, windowState, widthRange, heightRange, saveCurrentBounds) {
                                         isGripDragging = it
                                     },
                                 contentAlignment = Alignment.BottomEnd
@@ -1000,7 +848,7 @@ private fun MiniLyricsContent(
                             if (showAdditional && track != null) {
                                 IconButton(
                                     onClick = { viewModel.toggleLike() },
-                                    modifier = Modifier.size(32.dp).pointerHoverIcon(PointerIcon(Cursor(Cursor.HAND_CURSOR))),
+                                    modifier = Modifier.size(32.dp).pointerHoverIcon(androidx.compose.ui.input.pointer.PointerIcon.Hand),
                                     shapes = IconButtonDefaults.shapes()
                                 ) {
                                     Icon(
@@ -1016,7 +864,7 @@ private fun MiniLyricsContent(
                             if (showPlayback) {
                                 IconButton(
                                     onClick = { viewModel.smartPrevious() },
-                                    modifier = Modifier.size(32.dp).pointerHoverIcon(PointerIcon(Cursor(Cursor.HAND_CURSOR))),
+                                    modifier = Modifier.size(32.dp).pointerHoverIcon(androidx.compose.ui.input.pointer.PointerIcon.Hand),
                                     shapes = IconButtonDefaults.shapes()
                                 ) {
                                     Icon(
@@ -1029,7 +877,7 @@ private fun MiniLyricsContent(
 
                                 IconButton(
                                     onClick = { viewModel.togglePlayPause() },
-                                    modifier = Modifier.size(36.dp).pointerHoverIcon(PointerIcon(Cursor(Cursor.HAND_CURSOR))),
+                                    modifier = Modifier.size(36.dp).pointerHoverIcon(androidx.compose.ui.input.pointer.PointerIcon.Hand),
                                     shapes = IconButtonDefaults.shapes()
                                 ) {
                                     Box(
@@ -1050,7 +898,7 @@ private fun MiniLyricsContent(
 
                                 IconButton(
                                     onClick = { viewModel.playNext() },
-                                    modifier = Modifier.size(32.dp).pointerHoverIcon(PointerIcon(Cursor(Cursor.HAND_CURSOR))),
+                                    modifier = Modifier.size(32.dp).pointerHoverIcon(androidx.compose.ui.input.pointer.PointerIcon.Hand),
                                     shapes = IconButtonDefaults.shapes()
                                 ) {
                                     Icon(
@@ -1283,7 +1131,7 @@ private fun MiniLyricsElongatedContent(
                         if (showAdditional && track != null) {
                             IconButton(
                                 onClick = { viewModel.toggleLike() },
-                                modifier = Modifier.size(26.dp).pointerHoverIcon(PointerIcon(Cursor(Cursor.HAND_CURSOR))),
+                                modifier = Modifier.size(26.dp).pointerHoverIcon(androidx.compose.ui.input.pointer.PointerIcon.Hand),
                                 shapes = IconButtonDefaults.shapes()
                             ) {
                                 Icon(
@@ -1299,7 +1147,7 @@ private fun MiniLyricsElongatedContent(
                         if (showPlayback) {
                             IconButton(
                                 onClick = { viewModel.smartPrevious() },
-                                modifier = Modifier.size(26.dp).pointerHoverIcon(PointerIcon(Cursor(Cursor.HAND_CURSOR))),
+                                modifier = Modifier.size(26.dp).pointerHoverIcon(androidx.compose.ui.input.pointer.PointerIcon.Hand),
                                 shapes = IconButtonDefaults.shapes()
                             ) {
                                 Icon(
@@ -1312,7 +1160,7 @@ private fun MiniLyricsElongatedContent(
 
                             IconButton(
                                 onClick = { viewModel.togglePlayPause() },
-                                modifier = Modifier.size(28.dp).pointerHoverIcon(PointerIcon(Cursor(Cursor.HAND_CURSOR))),
+                                modifier = Modifier.size(28.dp).pointerHoverIcon(androidx.compose.ui.input.pointer.PointerIcon.Hand),
                                 shapes = IconButtonDefaults.shapes()
                             ) {
                                 Box(
@@ -1333,7 +1181,7 @@ private fun MiniLyricsElongatedContent(
 
                             IconButton(
                                 onClick = { viewModel.playNext() },
-                                modifier = Modifier.size(26.dp).pointerHoverIcon(PointerIcon(Cursor(Cursor.HAND_CURSOR))),
+                                modifier = Modifier.size(26.dp).pointerHoverIcon(androidx.compose.ui.input.pointer.PointerIcon.Hand),
                                 shapes = IconButtonDefaults.shapes()
                             ) {
                                 Icon(
@@ -1664,55 +1512,69 @@ private fun sungPath(
     return path
 }
 
-/** Resize from the initial window size and mouse displacement in AWT screen coordinates. */
+/**
+ * Resizes the window from a handle along its right or bottom edge. The pointer is read in window coordinates (the
+ * handle's place in the window plus the pointer's place in the handle): the top-left corner stays put while the
+ * right and bottom edges follow, so those coordinates do not chase themselves the way handle-local ones would.
+ */
 private fun Modifier.resizesWindow(
-    window: java.awt.Window,
+    window: dev.nucleusframework.application.NucleusWindow,
+    state: androidx.compose.ui.window.WindowState,
     widthRange: IntRange?,
     heightRange: IntRange?,
     saveBounds: () -> Unit,
     onResizing: (Boolean) -> Unit = {},
-): Modifier = pointerInput(window, widthRange, heightRange) {
-    awaitEachGesture {
-        val down = awaitFirstDown()
-        if (down.type != PointerType.Mouse || !currentEvent.buttons.isPrimaryPressed) return@awaitEachGesture
-        val start = java.awt.MouseInfo.getPointerInfo()?.location ?: return@awaitEachGesture
-        val initialSize = window.size
-        var pendingWidth = initialSize.width
-        var pendingHeight = initialSize.height
-        var lastResizeNanos = 0L
-        fun applySize() {
-            if (window.width != pendingWidth || window.height != pendingHeight) {
-                window.setSize(pendingWidth, pendingHeight)
+): Modifier = composed {
+    val origin = remember { floatArrayOf(0f, 0f) }
+    this
+        .onGloballyPositioned { coordinates ->
+            val p = coordinates.positionInWindow()
+            origin[0] = p.x
+            origin[1] = p.y
+        }
+        .pointerInput(window, widthRange, heightRange) {
+            awaitEachGesture {
+                val down = awaitFirstDown()
+                if (down.type != PointerType.Mouse || !currentEvent.buttons.isPrimaryPressed) return@awaitEachGesture
+                val scale = window.tao?.scaleFactor?.takeIf { it > 0f } ?: 1f
+                val initial = state.size
+                val startX = origin[0] + down.position.x
+                val startY = origin[1] + down.position.y
+                var pendingWidth = initial.width.value
+                var pendingHeight = initial.height.value
+                var lastResizeNanos = 0L
+                fun applySize() {
+                    val target = DpSize(pendingWidth.dp, pendingHeight.dp)
+                    if (state.size != target) state.size = target
+                }
+                down.consume()
+                onResizing(true)
+                try {
+                    while (true) {
+                        val event = awaitPointerEvent()
+                        val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                        change.consume()
+                        val x = origin[0] + change.position.x
+                        val y = origin[1] + change.position.y
+                        pendingWidth = widthRange?.let { (initial.width.value + (x - startX) / scale).toInt().coerceIn(it).toFloat() } ?: initial.width.value
+                        pendingHeight = heightRange?.let { (initial.height.value + (y - startY) / scale).toInt().coerceIn(it).toFloat() } ?: initial.height.value
+                        if (!change.pressed) {
+                            applySize()
+                            break
+                        }
+                        // Leave time for the renderer to present before issuing another native resize.
+                        val now = System.nanoTime()
+                        if (now - lastResizeNanos >= MANUAL_MOVE_MIN_INTERVAL_NS) {
+                            applySize()
+                            lastResizeNanos = now
+                        }
+                    }
+                } finally {
+                    onResizing(false)
+                    if (state.size != initial) saveBounds()
+                }
             }
         }
-        down.consume()
-        onResizing(true)
-        try {
-            while (true) {
-                val event = awaitPointerEvent()
-                val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                if (change.isConsumed) break
-                change.consume()
-                java.awt.MouseInfo.getPointerInfo()?.location?.let { pointer ->
-                    pendingWidth = widthRange?.let { (initialSize.width + pointer.x - start.x).coerceIn(it) } ?: initialSize.width
-                    pendingHeight = heightRange?.let { (initialSize.height + pointer.y - start.y).coerceIn(it) } ?: initialSize.height
-                }
-                if (!change.pressed) {
-                    applySize()
-                    break
-                }
-                // Leave time for the renderer to present before issuing another native resize.
-                val now = System.nanoTime()
-                if (now - lastResizeNanos >= MANUAL_MOVE_MIN_INTERVAL_NS) {
-                    applySize()
-                    lastResizeNanos = now
-                }
-            }
-        } finally {
-            onResizing(false)
-            if (window.size != initialSize) saveBounds()
-        }
-    }
 }
 
 /**
@@ -1725,7 +1587,7 @@ private fun Modifier.resizesWindow(
  * The strips along the right and bottom edge and the corner belong to the resize handles and are left to them.
  */
 internal fun Modifier.dragsWindow(
-    window: java.awt.Window,
+    window: dev.nucleusframework.application.NucleusWindow,
     handler: WindowDragHandler,
     resizeEdge: Dp = 10.dp,
     resizeCorner: Dp = 0.dp,
@@ -1740,23 +1602,17 @@ internal fun Modifier.dragsWindow(
         val onResizeHandle = fromRight <= edgePx || fromBottom <= edgePx ||
             (fromRight <= cornerPx && fromBottom <= cornerPx)
         if (down.type != PointerType.Mouse || !currentEvent.buttons.isPrimaryPressed || onResizeHandle) return@awaitEachGesture
-        val start = java.awt.MouseInfo.getPointerInfo()?.location ?: return@awaitEachGesture
-        var dragging = false
         while (true) {
             val event = awaitPointerEvent(PointerEventPass.Initial)
             val change = event.changes.firstOrNull { it.id == down.id } ?: break
-            if (!change.pressed) {
-                if (dragging) handler.stopDrag()
-                break
-            }
-            val now = java.awt.MouseInfo.getPointerInfo()?.location ?: continue
-            if (!dragging) {
-                if (kotlin.math.hypot((now.x - start.x).toFloat(), (now.y - start.y).toFloat()) < slopPx) continue
-                dragging = true
-                handler.startDrag(start.x, start.y)
-            }
+            if (!change.pressed) break
+            // The window has not moved yet, so window-local positions measure the gesture well enough.
+            val moved = change.position - down.position
+            if (kotlin.math.hypot(moved.x, moved.y) < slopPx) continue
             change.consume()
-            handler.onPointerMove(now.x, now.y)
+            // The window manager moves it from here and keeps the rest of the gesture.
+            handler.startDrag()
+            break
         }
     }
 }

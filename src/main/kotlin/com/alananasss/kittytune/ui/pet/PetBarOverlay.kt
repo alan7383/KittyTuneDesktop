@@ -85,7 +85,6 @@ import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.RepeatOne
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
-import java.awt.Cursor
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.random.Random
@@ -411,7 +410,7 @@ internal fun PetBarContent(
                 modifier = Modifier
                     .offset { IntOffset((x + catWpx / 2 - pawPx / 2).roundToInt(), (bar.top - origin.y - pawPx - 2).roundToInt()) }
                     .size(18.dp)
-                    .pointerHoverIcon(PointerIcon(Cursor(Cursor.HAND_CURSOR)))
+                    .pointerHoverIcon(androidx.compose.ui.input.pointer.PointerIcon.Hand)
                     .onPointerEvent(PointerEventType.Enter) { hovered = true }
                     .onPointerEvent(PointerEventType.Exit) { hovered = false }
                     .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { menuOpen = !menuOpen }
@@ -432,7 +431,7 @@ internal fun PetBarContent(
                     Modifier
                         .align(Alignment.BottomCenter)
                         .size(PIXEL * 30, PIXEL * 22)
-                        .pointerHoverIcon(PointerIcon(Cursor(Cursor.HAND_CURSOR)))
+                        .pointerHoverIcon(androidx.compose.ui.input.pointer.PointerIcon.Hand)
                         .onPointerEvent(PointerEventType.Enter) { hovered = true }
                         .onPointerEvent(PointerEventType.Exit) { hovered = false }
                         .onPointerEvent(PointerEventType.Press) { event ->
@@ -522,7 +521,7 @@ private fun HintBubble(hint: PetHint, onClick: () -> Unit) {
             color = scheme.primaryContainer,
             contentColor = scheme.onPrimaryContainer,
             shadowElevation = 6.dp,
-            modifier = Modifier.pointerHoverIcon(PointerIcon(Cursor(Cursor.HAND_CURSOR))),
+            modifier = Modifier.pointerHoverIcon(androidx.compose.ui.input.pointer.PointerIcon.Hand),
         ) {
             Row(Modifier.padding(start = 8.dp, end = 12.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(24.dp).clip(CircleShape).background(scheme.primary), contentAlignment = Alignment.Center) {
