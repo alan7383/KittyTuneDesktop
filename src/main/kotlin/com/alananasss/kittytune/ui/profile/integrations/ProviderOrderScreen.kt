@@ -157,7 +157,7 @@ fun ProviderOrderScreen(
                                     modifier = Modifier.width(32.dp)
                                 )
                                 val resourceExists = remember(iconRes) {
-                                    Thread.currentThread().contextClassLoader.getResource(iconRes) != null
+                                    com.alananasss.kittytune.core.AppClassLoader.current().getResource(iconRes) != null
                                 }
                                 if (resourceExists) {
                                     Icon(

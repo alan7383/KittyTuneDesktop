@@ -120,7 +120,7 @@ fun TrackSourceBadge(
                 if (effectiveStyle == TrackSourceBadgeStyle.ICON_AND_TEXT || effectiveStyle == TrackSourceBadgeStyle.ICON_ONLY) {
                     if (sourceType.iconRes != null) {
                         val resourceExists = remember(sourceType.iconRes) {
-                            Thread.currentThread().contextClassLoader.getResource(sourceType.iconRes) != null
+                            com.alananasss.kittytune.core.AppClassLoader.current().getResource(sourceType.iconRes) != null
                         }
                         if (resourceExists) {
                             val effectiveTint = when (sourceType) {
@@ -207,7 +207,7 @@ fun TrackSourceCoverBadge(
             ) {
                 if (sourceType.iconRes != null) {
                     val resourceExists = remember(sourceType.iconRes) {
-                        Thread.currentThread().contextClassLoader.getResource(sourceType.iconRes) != null
+                        com.alananasss.kittytune.core.AppClassLoader.current().getResource(sourceType.iconRes) != null
                     }
                     if (resourceExists) {
                         val effectiveTint = when (sourceType) {
@@ -291,7 +291,7 @@ fun TrackSourceInlineDot(
             Spacer(Modifier.width(6.dp))
             if (sourceType.iconRes != null) {
                 val resourceExists = remember(sourceType.iconRes) {
-                    Thread.currentThread().contextClassLoader.getResource(sourceType.iconRes) != null
+                    com.alananasss.kittytune.core.AppClassLoader.current().getResource(sourceType.iconRes) != null
                 }
                 if (resourceExists) {
                     val effectiveTint = if (iconTint != Color.Unspecified) {
