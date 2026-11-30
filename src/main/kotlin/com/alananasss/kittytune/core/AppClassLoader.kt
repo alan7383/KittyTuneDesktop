@@ -1,12 +1,15 @@
 package com.alananasss.kittytune.core
 
+import com.alananasss.kittytune.ui.common.appPainterResource
+
 /**
  * The class loader that sees the app's resources, for threads that have none.
  *
- * In the native build on macOS the thread that runs `main()` (and with it the Tao event loop that composes
- * and draws every window) has no context class loader, nor does any thread created from it. Compose's
- * `painterResource("…")` asserts it is not null, so the first icon drawn crashed the app at launch. The
- * JVM and the other systems set one, which is why it only showed there.
+ * In the native build on macOS, threads can reach Java code with no context class loader: the thread that runs
+ * `main()`, every thread created from it, and Cocoa's main thread, which calls into the program from native code
+ * to deliver window events (and with them every composition and frame). Anything that reads
+ * `Thread.currentThread().contextClassLoader` without a fallback crashes there; Compose's
+ * `painterResource("…")` did, at launch, which is why the app uses [appPainterResource] instead.
  */
 object AppClassLoader {
 

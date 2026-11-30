@@ -19,7 +19,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -139,7 +138,7 @@ fun TrackSourceBadge(
                                 else -> 11.dp
                             }
                             Icon(
-                                painter = painterResource(sourceType.iconRes),
+                                painter = appPainterResource(sourceType.iconRes),
                                 contentDescription = sourceType.displayName,
                                 tint = effectiveTint,
                                 modifier = Modifier.size(width = pillWidth, height = pillHeight)
@@ -226,7 +225,7 @@ fun TrackSourceCoverBadge(
                             else -> iconSize
                         }
                         Icon(
-                            painter = painterResource(sourceType.iconRes),
+                            painter = appPainterResource(sourceType.iconRes),
                             contentDescription = sourceType.displayName,
                             tint = effectiveTint,
                             modifier = Modifier.size(width = badgeWidth, height = badgeHeight)
@@ -304,7 +303,7 @@ fun TrackSourceInlineDot(
                         }
                     }
                     Icon(
-                        painter = painterResource(sourceType.iconRes),
+                        painter = appPainterResource(sourceType.iconRes),
                         contentDescription = sourceType.displayName,
                         tint = effectiveTint,
                         modifier = Modifier
