@@ -1,0 +1,38 @@
+name: Idle AI sampler regression
+on:
+  pull_request:
+    paths:
+      - 'src/main/kotlin/com/alananasss/kittytune/audio/AudioProcessor.kt'
+      - 'src/main/kotlin/com/alananasss/kittytune/audio/ai/**'
+      - 'experiments/idle-ai/**'
+      - '.github/workflows/idle-ai.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  sampler:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.x'
+      - name: Verify sampling policy, allocation and PCM parity
+        run: python experiments/idle-ai/run.py
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: idle-ai-${{ matrix.os }}
+          path: experiments/idle-ai/build/results.json
