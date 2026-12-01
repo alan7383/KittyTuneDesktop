@@ -472,7 +472,10 @@ object UpdateManager {
                 osName.contains("nux") || osName.contains("nix") -> {
                     when {
                         file.name.endsWith(".pkg.tar.zst", ignoreCase = true) -> {
-                            arrayOf("pkexec", "pacman", "-U", "--noconfirm", file.absolutePath)
+                            // --ask=4 answers yes to "remove the conflicting package": the AUR's kitty-tune-bin
+                            // conflicts with kitty-tune, and --noconfirm alone answers no, so the update failed for
+                            // everyone who installed KittyTune from the AUR.
+                            arrayOf("pkexec", "pacman", "-U", "--noconfirm", "--ask=4", file.absolutePath)
                         }
                         file.name.endsWith(".deb", ignoreCase = true) -> {
                             arrayOf("pkexec", "dpkg", "-i", file.absolutePath)
