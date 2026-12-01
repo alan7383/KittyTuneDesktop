@@ -13,6 +13,8 @@ def main():
     source = (ROOT / "build.gradle.kts").read_text(encoding="utf-8")
     extractor = "abstract class ExtractExternalNativesTask" + source.split(
         "abstract class ExtractExternalNativesTask", 1)[1].split("\nval prepareLinuxExternalNatives", 1)[0]
+    sqlite_args = "fun sqliteNativeImageBuildArgs" + source.split(
+        "fun sqliteNativeImageBuildArgs", 1)[1].split("\nabstract class StripForeignNativesTask", 1)[0]
     resource_filter = "fun shouldKeepGraalvmResource" + source.split(
         "fun shouldKeepGraalvmResource", 1)[1].split("\n        fun stripJarEntries", 1)[0]
     with tempfile.TemporaryDirectory(prefix="kittytune sqlite packaging ") as directory:
@@ -36,7 +38,7 @@ def main():
             jar.writestr("org/sqlite/SQLiteJDBCLoader.class", b"class fixture")
         build = """import java.io.File
 import java.util.zip.ZipFile
-""" + extractor + "\n" + resource_filter + """
+""" + extractor + "\n" + sqlite_args + "\n" + resource_filter + """
 val cases = listOf(
     Triple("LinuxX64", "linux", "amd64"),
     Triple("LinuxArm64", "linux", "aarch64"),
@@ -72,11 +74,11 @@ tasks.register("verifySqlitePackaging") {
         jar.use {
             for (entry in it.entries()) {
                 if (!entry.name.startsWith("org/sqlite/native/")) continue
-                if (shouldKeepGraalvmResource(entry.name, true, false)) {
-                    failures += "Linux still embeds ${entry.name}"
+                if (!shouldKeepGraalvmResource(entry.name, true, false)) {
+                    failures += "Linux strips the build-time SQLite resource ${entry.name}"
                 }
-                if (shouldKeepGraalvmResource(entry.name, false, true)) {
-                    failures += "macOS still embeds ${entry.name}"
+                if (!shouldKeepGraalvmResource(entry.name, false, true)) {
+                    failures += "macOS strips the build-time SQLite resource ${entry.name}"
                 }
                 check(shouldKeepGraalvmResource(entry.name, false, false)) {
                     "Windows packaging changed for ${entry.name}"
@@ -85,8 +87,13 @@ tasks.register("verifySqlitePackaging") {
         }
         check(shouldKeepGraalvmResource("org/sqlite/SQLiteJDBCLoader.class", true, false))
         check(shouldKeepGraalvmResource("icons/kittytune.png", false, true))
+        System.getenv("KITTYTUNE_SQLITE_PROBE_DIR")?.let { destination ->
+            val probe = File(destination).apply { mkdirs() }
+            File(probe, "native-image-args.txt").writeText(
+                sqliteNativeImageBuildArgs(File(probe, "export")).joinToString("\\n"))
+        }
         check(failures.isEmpty()) { failures.joinToString("\\n") }
-        println("PASS: four target libraries, external-resource exclusions, Windows and app resources preserved")
+        println("PASS: four target libraries, build-time SQLite resources, Windows and app resources preserved")
     }
 }
 """

@@ -418,6 +418,9 @@ nucleus {
             if (desktopIsMac) {
                 buildArgs.add("-H:ConfigurationFileDirectories=${project.file("native/config/trace-macos").absolutePath}")
             }
+            if (desktopIsLinux || desktopIsMac) {
+                buildArgs.addAll(sqliteNativeImageBuildArgs(layout.buildDirectory.dir("native/sqlite-export").get().asFile))
+            }
             val graalGeneratedDir = layout.buildDirectory.dir("graalvm/generated").get().asFile
             buildArgs.addAll(
                 "-H:IncludeLocales=en,fr,de,hu,pt,ru,tr,vi",
@@ -972,12 +975,16 @@ tasks.named<ProcessResources>("processResources") {
     }
 }
 
+fun sqliteNativeImageBuildArgs(exportDirectory: File): List<String> = listOf(
+    "-Dorg.sqlite.lib.exportPath=" + exportDirectory.absolutePath,
+    "-H:ExcludeResources=org/sqlite/native/.*",
+)
+
 abstract class StripForeignNativesTask : DefaultTask() {
     companion object {
         fun shouldKeepGraalvmResource(name: String, isLinux: Boolean, isMac: Boolean = false): Boolean {
             if (name == "fonts/kittytune_flex.ttf") return false
             if (name.contains(".dSYM/")) return false
-            if ((isLinux || isMac) && name.startsWith("org/sqlite/native/")) return false
             if (isLinux) {
                 if (name.startsWith("META-INF/native-image/linux-") && name.endsWith("/resource-config.json")) return false
                 val isExternalLinuxNative =
