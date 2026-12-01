@@ -59,7 +59,8 @@ Règles :
   (idem `--branch nucleus-v2`), prends le dernier run **réussi**, puis
   `gh run download <id> -R alan7383/KittyTuneDesktop -D kt-validation/<version>`.
   S'il n'y en a pas, demande à l'utilisateur de lancer
-  `gh workflow run build-installers.yml -R alan7383/KittyTuneDesktop --ref master` (et `--ref nucleus-v2`).
+  `gh workflow run build-installers.yml -R alan7383/KittyTuneDesktop --ref master -f macos_only=false` (et `--ref nucleus-v2 -f macos_only=false`).
+  Sans `-f macos_only=false`, le lancement manuel ne construit que les DMG macOS.
 - Relève la version exacte de la 2.x depuis le nom de l'installeur (ex. `KittyTune-2.0.0-x64.msi`) : c'est le
   `tag_name` du flux de l'étape 4.
 
