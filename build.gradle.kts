@@ -57,6 +57,9 @@ dependencies {
     // GraalVM's public image API, only for RuntimeOptions (NativeHeapTuning): present in the executable, never
     // called on the JVM, so it is not shipped as a dependency.
     compileOnly("org.graalvm.sdk:nativeimage:25.0.1")
+    // Substitutions (@TargetClass) that keep library code off AWT in the native image: see
+    // src/main/java/com/alananasss/kittytune/nativeimage. Never on the runtime classpath.
+    compileOnly("org.graalvm.nativeimage:svm:25.0.1")
     val nucleusVersion = "3.0.0-dev-202611222143"
     implementation("dev.nucleusframework:nucleus.nucleus-application:$nucleusVersion")
     implementation("dev.nucleusframework:nucleus.decorated-window-tao:$nucleusVersion")
