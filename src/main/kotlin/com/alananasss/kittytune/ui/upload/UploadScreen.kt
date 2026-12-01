@@ -34,11 +34,9 @@ import com.alananasss.kittytune.data.upload.*
 import com.alananasss.kittytune.ui.common.ExpressiveConnectedButtonGroup
 import java.awt.datatransfer.DataFlavor
 import androidx.compose.foundation.draganddrop.dragAndDropTarget
-import java.awt.image.BufferedImage
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.*
-import javax.imageio.ImageIO
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -613,7 +611,7 @@ private fun FileInfoCard(
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun ArtworkSelectorCard(
-    bitmap: BufferedImage?,
+    bitmap: org.jetbrains.skia.Image?,
     existingUrl: String?,
     onPickArtwork: () -> Unit,
     onRemoveArtwork: () -> Unit
@@ -2274,7 +2272,7 @@ private fun ArtistStorefrontDialog(
     onDismiss: () -> Unit
 ) {
     var showDeleteConfirmDialog by remember { mutableStateOf(false) }
-    var tempStorefrontBitmap by remember { mutableStateOf<BufferedImage?>(null) }
+    var tempStorefrontBitmap by remember { mutableStateOf<org.jetbrains.skia.Image?>(null) }
 
     if (tempStorefrontBitmap != null) {
         TrackArtworkCropDialog(
@@ -2467,7 +2465,7 @@ private fun ArtistStorefrontDialog(
                             .clickable {
                                 openNativeImageFileChooser { file ->
                                     try {
-                                        val img = ImageIO.read(file)
+                                        val img = com.alananasss.kittytune.core.image.SkiaImages.decode(file)
                                         if (img != null) {
                                             tempStorefrontBitmap = img
                                         }

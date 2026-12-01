@@ -34,19 +34,17 @@ import com.alananasss.kittytune.ui.common.Slider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.awt.geom.AffineTransform
-import java.awt.image.BufferedImage
 import kotlin.math.max
 import kotlin.math.min
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun TrackArtworkCropDialog(
-    bitmap: BufferedImage?,
+    bitmap: org.jetbrains.skia.Image?,
     titleKey: String = "upload_crop_artwork_title",
     descKey: String = "upload_crop_artwork_desc",
     onDismiss: () -> Unit,
-    onSave: (BufferedImage) -> Unit
+    onSave: (org.jetbrains.skia.Image) -> Unit
 ) {
     if (bitmap == null) {
         onDismiss()
@@ -253,7 +251,7 @@ fun TrackArtworkCropDialog(
                             isSaving = true
                             scope.launch {
                                 val cropped = withContext(Dispatchers.Default) {
-                                    cropBufferedImage(
+                                    cropArtwork(
                                         src = bitmap,
                                         scale = scale,
                                         offsetX = offsetX,
@@ -284,20 +282,14 @@ fun TrackArtworkCropDialog(
     }
 }
 
-private fun cropBufferedImage(
-    src: BufferedImage,
+private fun cropArtwork(
+    src: org.jetbrains.skia.Image,
     scale: Float,
     offsetX: Float,
     offsetY: Float,
     containerSize: Size
-): BufferedImage {
+): org.jetbrains.skia.Image {
     val targetSize = 1400
-    val output = BufferedImage(targetSize, targetSize, BufferedImage.TYPE_INT_RGB)
-    val g = output.createGraphics()
-    g.setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION, java.awt.RenderingHints.VALUE_INTERPOLATION_BICUBIC)
-    g.setRenderingHint(java.awt.RenderingHints.KEY_RENDERING, java.awt.RenderingHints.VALUE_RENDER_QUALITY)
-    g.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, java.awt.RenderingHints.VALUE_ANTIALIAS_ON)
-
     val canvasWidth = containerSize.width.coerceAtLeast(1f)
     val canvasHeight = containerSize.height.coerceAtLeast(1f)
     val cropSize = (min(canvasWidth, canvasHeight) - 32f).coerceAtLeast(1f)
@@ -312,17 +304,26 @@ private fun cropBufferedImage(
     val outputScale = targetSize.toFloat() / cropSize
     val finalScale = currentScale * outputScale
 
-    val centerOutput = targetSize / 2.0
+    val centerOutput = targetSize / 2f
     val tx = centerOutput + (offsetX * outputScale)
     val ty = centerOutput + (offsetY * outputScale)
 
-    val transform = AffineTransform().apply {
-        translate(tx, ty)
-        scale(finalScale.toDouble(), finalScale.toDouble())
-        translate(-imageWidth / 2.0, -imageHeight / 2.0)
+    // The same transform as before (translate, scale, centre the image), drawn by Skia over black.
+    val surface = org.jetbrains.skia.Surface.makeRasterN32Premul(targetSize, targetSize)
+    surface.use {
+        val canvas = it.canvas
+        canvas.clear(0xFF000000.toInt())
+        canvas.translate(tx, ty)
+        canvas.scale(finalScale, finalScale)
+        canvas.translate(-imageWidth / 2f, -imageHeight / 2f)
+        canvas.drawImageRect(
+            src,
+            org.jetbrains.skia.Rect.makeWH(imageWidth, imageHeight),
+            org.jetbrains.skia.Rect.makeWH(imageWidth, imageHeight),
+            org.jetbrains.skia.SamplingMode.CATMULL_ROM,
+            org.jetbrains.skia.Paint().apply { isAntiAlias = true },
+            true,
+        )
+        return it.makeImageSnapshot()
     }
-
-    g.drawImage(src, transform, null)
-    g.dispose()
-    return output
 }

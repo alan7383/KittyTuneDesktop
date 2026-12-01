@@ -15,7 +15,6 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody
 import okio.BufferedSink
-import java.awt.image.BufferedImage
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.text.SimpleDateFormat
@@ -24,7 +23,6 @@ import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
 import java.util.concurrent.TimeUnit
-import javax.imageio.ImageIO
 
 class UploadRepository {
 
@@ -241,16 +239,12 @@ class UploadRepository {
         emit(TranscodingStatus.FAILURE)
     }.flowOn(Dispatchers.IO)
 
-    suspend fun uploadArtwork(trackUrnOrId: String, image: BufferedImage): Result<Unit> =
+    suspend fun uploadArtwork(trackUrnOrId: String, image: org.jetbrains.skia.Image): Result<Unit> =
         withContext(Dispatchers.IO) {
             runCatching {
-                val baos = ByteArrayOutputStream()
-                val rgbImage = BufferedImage(image.width, image.height, BufferedImage.TYPE_INT_RGB)
-                val g = rgbImage.createGraphics()
-                g.drawImage(image, 0, 0, null)
-                g.dispose()
-                ImageIO.write(rgbImage, "JPEG", baos)
-                val base64 = Base64.getEncoder().encodeToString(baos.toByteArray())
+                // JPEG at ImageIO's default quality, over black like the AWT version.
+                val jpeg = com.alananasss.kittytune.core.image.SkiaImages.encode(image, com.alananasss.kittytune.core.image.SkiaImages.Format.JPEG, quality = 75, jpegBackground = 0xFF000000.toInt())
+                val base64 = Base64.getEncoder().encodeToString(jpeg)
                 val body = ArtworkUploadRequest(imageData = base64)
                 val cleanId = trackUrnOrId.substringAfterLast(":")
                 val trackUrn = "soundcloud:tracks:$cleanId"
