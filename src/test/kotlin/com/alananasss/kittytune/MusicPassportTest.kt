@@ -6,7 +6,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.awt.image.BufferedImage
 
 class MusicPassportTest {
 
@@ -86,22 +85,20 @@ class MusicPassportTest {
             accentArgb = 0xFFA8C7FA.toInt(),
         )
 
-        val portrait = BufferedImage(120, 120, BufferedImage.TYPE_INT_ARGB).apply {
-            val g = createGraphics()
-            g.color = java.awt.Color(45, 42, 55)
-            g.fillRect(0, 0, 120, 120)
-            g.dispose()
-        }
+        val portrait = com.alananasss.kittytune.core.image.SkiaImages.fromArgb(
+            com.alananasss.kittytune.core.image.ArgbImage(120, 120, IntArray(120 * 120) { 0xFF2D2A37.toInt() }),
+        )
 
         val image = MusicPassportRender.draw(passport, portrait)
-        val previewOut = java.io.File("C:/Users/alan/.gemini/antigravity/brain/190ddb10-703a-4921-af52-2e603d91bdbb/scratch/passport_preview.png")
+        val previewOut = java.io.File("build/previews/passport.png")
         previewOut.parentFile?.mkdirs()
-        javax.imageio.ImageIO.write(image, "png", previewOut)
+        previewOut.writeBytes(com.alananasss.kittytune.core.image.SkiaImages.encode(image, com.alananasss.kittytune.core.image.SkiaImages.Format.PNG))
         assertEquals(MusicPassportRender.WIDTH, image.width)
         assertEquals(MusicPassportRender.HEIGHT, image.height)
+        val pixels = com.alananasss.kittytune.core.image.SkiaImages.toArgb(image)
         // Center pixel inside the paper document must be opaque
-        val centerAlpha = (image.getRGB(MusicPassportRender.WIDTH / 2, MusicPassportRender.HEIGHT / 2) ushr 24) and 0xFF
+        val centerAlpha = (pixels.getRGB(MusicPassportRender.WIDTH / 2, MusicPassportRender.HEIGHT / 2) ushr 24) and 0xFF
         assertEquals(255, centerAlpha)
-        assertNotEquals(0, image.getRGB(540, 960))
+        assertNotEquals(0, pixels.getRGB(540, 960))
     }
 }
