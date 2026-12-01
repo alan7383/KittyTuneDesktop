@@ -309,11 +309,11 @@ nucleus {
                 appCategory = "AudioVideo;Audio;Music;Player;"
                 packageName = "kitty-tune"
                 debMaintainer = "alan7383 <75907296+alan7383@users.noreply.github.com>"
-                // Installed from the .deb/.rpm (Nucleus reads .nucleus-executable-type), the window's Wayland app_id
-                // and X11 WM_CLASS are "KittyTune", matching the KittyTune.desktop those packages install. Left to
-                // Nucleus, that desktop entry announced the main class instead, so GNOME, KDE and X11 docks could not
-                // pair the window with it. (The Arch package and the AppImage use kittytune / kittytune.desktop.)
-                startupWMClass = "KittyTune"
+                // The window's Wayland app_id / X11 WM_CLASS in every package: Nucleus bakes this into the executable
+                // (nucleus/nucleus-app.properties) and reads it before main(), so it wins over the property the app sets.
+                // It also goes into the .deb/.rpm desktop entry, which otherwise announced the main class. One identity,
+                // matching kittytune.desktop (Arch, AppImage, and the entries the app writes itself).
+                startupWMClass = "kittytune"
                 // What the native executable and the libraries beside it link to (readelf NEEDED, minus what ships
                 // in the package), as sonames so the same .rpm resolves on Fedora and openSUSE alike. electron-builder's
                 // default list is Electron's (nss, libXScrnSaver...) and lacked ALSA: on a minimal openSUSE KittyTune

@@ -154,6 +154,8 @@ fun main(args: Array<String>) {
     // Before anything reads a library path: the native build loads its libraries from beside the program.
     com.alananasss.kittytune.core.NativeRuntime.configure()
     declareAppIdentity()
+    // Before GTK starts: the window identity docks match against kittytune.desktop.
+    com.alananasss.kittytune.core.LinuxAppIdHelper.setProgramName()
     // The Windows cache preparation script runs this with a disposable guest profile.
     val trainStartupCache = System.getProperty("kittytune.trainStartupCache") == "true"
     com.alananasss.kittytune.utils.StartupTimeline.mark("main() entered")
