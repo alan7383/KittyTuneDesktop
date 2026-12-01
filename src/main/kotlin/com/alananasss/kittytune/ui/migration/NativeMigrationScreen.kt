@@ -105,16 +105,8 @@ import kotlinx.coroutines.launch
  * and drives it: why it is worth it, what will happen, then the download, the install and the restart.
  *
  * Shown on every start-up of a 1.x build once a native release exists, until the person makes the switch;
- * "Later" only hides it for the current run.
+ * "Later" only hides it for the current run, or until "Check for updates" is used.
  */
-object NativeMigrationPrompt {
-    var postponedThisRun by mutableStateOf(false)
-        private set
-
-    fun postpone() {
-        postponedThisRun = true
-    }
-}
 
 @Composable
 fun NativeMigrationHost() {
@@ -122,15 +114,16 @@ fun NativeMigrationHost() {
     val status by UpdateManager.status.collectAsState()
     val progress by UpdateManager.downloadProgress.collectAsState()
     val size by UpdateManager.downloadSize.collectAsState()
+    val postponed by UpdateManager.migrationPostponed.collectAsState()
     val inFlight = status != UpdateStatus.AVAILABLE && status != UpdateStatus.ERROR &&
         status != UpdateStatus.IDLE && status != UpdateStatus.NO_UPDATE && status != UpdateStatus.CHECKING
-    if (!available || (NativeMigrationPrompt.postponedThisRun && !inFlight)) return
+    if (!available || (postponed && !inFlight)) return
     NativeMigrationDialog(
         status = status,
         progress = progress,
         totalSize = size,
         version = UpdateManager.releaseInfo?.versionName?.removePrefix("v").orEmpty(),
-        onLater = { NativeMigrationPrompt.postpone() },
+        onLater = { UpdateManager.postponeMigration() },
     )
 }
 

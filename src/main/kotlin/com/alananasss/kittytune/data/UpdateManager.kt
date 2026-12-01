@@ -56,6 +56,14 @@ object UpdateManager {
     private val _migrationAvailable = MutableStateFlow(false)
     val migrationAvailable = _migrationAvailable.asStateFlow()
 
+    /** "Later" on the migration screen: hidden for this run, until the person checks for updates by hand. */
+    private val _migrationPostponed = MutableStateFlow(false)
+    val migrationPostponed = _migrationPostponed.asStateFlow()
+
+    fun postponeMigration() {
+        _migrationPostponed.value = true
+    }
+
     /** Whether the release being installed is the move to the native build. */
     val isMigrating: Boolean
         get() = _migrationAvailable.value ||
@@ -235,6 +243,9 @@ object UpdateManager {
                 _status.value = UpdateStatus.AVAILABLE
                 _isDialogVisible.value = false
                 _migrationAvailable.value = true
+                // A check asked for by hand ("Check for updates") brings the screen back after "Later": it used
+                // to stay hidden, and since the move never opens the regular dialog, the check showed nothing.
+                if (isManual) _migrationPostponed.value = false
             } else if (newer) {
                 releaseInfo = release
                 _status.value = UpdateStatus.AVAILABLE
