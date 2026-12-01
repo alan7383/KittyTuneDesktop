@@ -12,7 +12,11 @@ permissions:
   contents: read
 jobs:
   locales:
-    runs-on: windows-2022
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, macos-latest]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
@@ -29,5 +33,5 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: native-locale-probe
+          name: native-locale-probe-${{ matrix.os }}
           path: build/native-locale-probe/result.json

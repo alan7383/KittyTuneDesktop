@@ -1,6 +1,11 @@
-import json, os, re, subprocess
+import json, os, re, shutil, subprocess
 from pathlib import Path
 repo=Path(__file__).resolve().parents[2]
+compiler=shutil.which("native-image.cmd" if os.name == "nt" else "native-image")
+if compiler is None:
+    raise RuntimeError("native-image must be on PATH")
+executable_suffix=".exe" if os.name == "nt" else ""
+
 root=repo/'build/native-locale-probe';root.mkdir(parents=True,exist_ok=True)
 source=root/'LocaleProbe.java'
 source.write_text('import java.text.*; import java.util.*; public class LocaleProbe { public static void main(String[] args) { Locale locale=Locale.forLanguageTag(args[0]); String value=DateFormatSymbols.getInstance(locale).getMonths()[0]+"|"+DecimalFormatSymbols.getInstance(locale).getDecimalSeparator(); System.out.println(value.codePoints().mapToObj(Integer::toHexString).collect(java.util.stream.Collectors.joining("-"))); } }',encoding='utf-8')
@@ -14,9 +19,9 @@ for mode,args in [('before',old),('after',new)]:
     options=re.findall(r'"(-H:(?:IncludeLocales=[^"]+|\+IncludeAllLocales))"', args)
     assert len(options)==1, options
     option=options[0]
-    command=['native-image.cmd','-J-Xmx3g','--parallelism=2',option,'-cp',str(root),'-o',str(root/mode)]
+    command=[compiler,'-J-Xmx3g','--parallelism=2',option,'-cp',str(root),'-o',str(root/mode)]
     subprocess.run([*command,'LocaleProbe'],check=True)
-    actual={tag:subprocess.check_output([str(root/(mode+'.exe')),tag],text=True,encoding='utf-8').strip() for tag in tags}
+    actual={tag:subprocess.check_output([str(root/(mode+executable_suffix)),tag],text=True,encoding='utf-8').strip() for tag in tags}
     result['modes'][mode]={'option':option,'actual':actual,'mismatches':[tag for tag in tags if actual[tag]!=expected[tag]]}
 (root/'result.json').write_text(json.dumps(result,indent=2,ensure_ascii=False),encoding='utf-8')
 print(json.dumps(result,indent=2,ensure_ascii=False))
