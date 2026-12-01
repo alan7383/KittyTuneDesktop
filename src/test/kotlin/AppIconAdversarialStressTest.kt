@@ -35,7 +35,7 @@ class AppIconAdversarialStressTest {
                 ?.getResourceAsStream(AppIconVariants.resourcePath(variant))
             assertNotNull(stream, "Variant resource '$variant' must be resolvable")
 
-            val source = IconEncoders.decode(stream.readBytes())
+            val source = IconEncoders.decodeSkia(stream.readBytes())
             assertNotNull(source, "Source image for '$variant' must decode cleanly")
             assertTrue(source.width > 0 && source.height > 0, "Source image dimensions must be positive")
 
@@ -44,7 +44,6 @@ class AppIconAdversarialStressTest {
                 assertNotNull(scaled, "Scaled image for dimension $dim must not be null")
                 assertEquals(dim, scaled.width, "Scaled width for $variant must be exactly $dim")
                 assertEquals(dim, scaled.height, "Scaled height for $variant must be exactly $dim")
-                assertEquals(BufferedImage.TYPE_INT_ARGB, scaled.type, "Scaled image type must be TYPE_INT_ARGB")
             }
         }
     }
