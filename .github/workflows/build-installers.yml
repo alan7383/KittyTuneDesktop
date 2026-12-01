@@ -229,7 +229,7 @@ jobs:
           sed -i "s/REPLACE_BUILDDATE/$PKG_DATE/" arch_build/pkg/.PKGINFO
           
           cd arch_build/pkg
-          tar -cf - .PKGINFO * | zstd -19 -T0 -q - -o ../../kitty-tune-${VERSION}-1-x86_64.pkg.tar.zst
+          tar --owner=0 --group=0 --numeric-owner -cf - .PKGINFO * | zstd -19 -T0 -q - -o ../../kitty-tune-${VERSION}-1-x86_64.pkg.tar.zst
           cd ../..
 
       # Test the final Arch archive, which also supplies the AppImage payload.
@@ -390,7 +390,7 @@ jobs:
           sed -i "s/REPLACE_BUILDDATE/$PKG_DATE/" arch_build_arm/pkg/.PKGINFO
           
           cd arch_build_arm/pkg
-          tar -cf - .PKGINFO * | zstd -19 -T0 -q - -o ../../kitty-tune-${VERSION}-1-aarch64.pkg.tar.zst
+          tar --owner=0 --group=0 --numeric-owner -cf - .PKGINFO * | zstd -19 -T0 -q - -o ../../kitty-tune-${VERSION}-1-aarch64.pkg.tar.zst
           cd ../..
 
       # Test the final Arch archive, which also supplies the AppImage payload.

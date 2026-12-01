@@ -485,7 +485,14 @@ object UpdateManager {
                 osName.contains("nux") || osName.contains("nix") -> {
                     when {
                         file.name.endsWith(".pkg.tar.zst", ignoreCase = true) -> {
-                            arrayOf("pkexec", "pacman", "-U", "--noconfirm", file.absolutePath)
+                            // Up to 2.0 the Arch packages were archived by the CI user, so pacman installed
+                            // /opt/kitty-tune owned by uid 1001, and pacman never changes the owner of a directory
+                            // that already exists. Handing the folder back to root repairs those installations.
+                            arrayOf(
+                                "pkexec", "/bin/sh", "-c",
+                                "pacman -U --noconfirm \"$1\" && if [ -d /opt/kitty-tune ]; then chown -R root:root /opt/kitty-tune; fi",
+                                "kittytune-update", file.absolutePath,
+                            )
                         }
                         file.name.endsWith(".deb", ignoreCase = true) && isMigrating -> {
                             arrayOf("pkexec", "/bin/sh", "-c", NativeMigration.DEB_MIGRATION_SCRIPT, "kittytune-migrate", file.absolutePath)
@@ -781,6 +788,8 @@ object UpdateManager {
                         possibleBinPaths.add(File("/opt/kitty-tune/KittyTune"))
                         possibleBinPaths.add(File("/opt/KittyTune/KittyTune"))
                         NativeMigration.removeNow()
+                        // Installed by now: the package would otherwise sit in the temporary folder until a reboot.
+                        downloadedInstallerFile?.takeIf { !it.name.endsWith(".AppImage", ignoreCase = true) }?.delete()
                     }
                     jpackagePath?.let { p ->
                         val f = File(p)
