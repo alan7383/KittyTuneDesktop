@@ -46,6 +46,9 @@ object NativeMigration {
             if (best == null || isNewer(best.versionName.removePrefix("v"), release.versionName.removePrefix("v"))) release else best
         }
 
+    /** A JavaCPP platform jar, the kind that unpacks native libraries into the cache. */
+    private val NATIVE_JAR = Regex("-(linux|windows|macosx)-(x86_64|x86|arm64)(-[0-9a-f]+)?\\.jar$")
+
     /** Something the JVM build left behind: [path] is removed, or only pruned while empty. */
     data class Leftover(val path: File, val onlyIfEmpty: Boolean = false)
 
@@ -80,6 +83,13 @@ object NativeMigration {
             }
             ?.sortedBy { it.name }
             ?.forEach { result += Leftover(it) }
+        // The folders the platform jars (ffmpeg-…-linux-x86_64-….jar) unpack into, even before they exist: the list is
+        // written at start-up, before JavaCPP has unpacked anything, so a single run of a fresh install listed none.
+        jars.filter { NATIVE_JAR.containsMatchIn(it) }
+            .map { File(javacppCache, it) }
+            .filter { candidate -> result.none { it.path == candidate } }
+            .sortedBy { it.name }
+            .forEach { result += Leftover(it) }
         result += Leftover(javacppCache, onlyIfEmpty = true)
         if (javacppCacheDir == null) result += Leftover(javacppRoot, onlyIfEmpty = true)
 

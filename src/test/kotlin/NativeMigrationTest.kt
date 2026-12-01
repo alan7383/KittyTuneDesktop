@@ -80,6 +80,19 @@ class NativeMigrationTest {
         assertTrue(cache.exists() && skiko.exists(), "folders still in use are not pruned")
     }
 
+    @Test fun `lists the platform jars' cache folders before JavaCPP has created them`() {
+        val home = File(temp, "fresh")
+        val cache = File(home, ".javacpp/cache")
+        val classPath = listOf(
+            "/opt/kitty-tune/lib/app/ffmpeg-6.1.1-1.5.10-linux-x86_64-8d2798bd.jar",
+            "/opt/kitty-tune/lib/app/ffmpeg-6.1.1-1.5.10-b15a6816.jar",
+            "/opt/kitty-tune/lib/app/kittytune.jar",
+        ).joinToString(File.pathSeparator)
+        val removed = NativeMigration.leftovers(home = home, classPath = classPath, javacppCacheDir = null, skikoHash = null)
+            .filter { !it.onlyIfEmpty }.map { it.path }
+        assertEquals(listOf(File(cache, "ffmpeg-6.1.1-1.5.10-linux-x86_64-8d2798bd.jar")), removed)
+    }
+
     @Test fun `leftover list puts removals before pruning`() {
         val list = NativeMigration.writeLeftoverList(
             File(temp, "list.txt"),
