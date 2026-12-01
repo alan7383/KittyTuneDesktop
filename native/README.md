@@ -81,6 +81,11 @@ and `KittyTune.app` on macOS.
 Fast iteration: `-PgraalQuick=true` (`-Ob`). Reporting of every missing registration, even swallowed ones:
 `-PgraalDiag=true`.
 
+For memory-constrained builders, `-PgraalBuildHeap=8g -PgraalBuildThreads=2` limits the native-image compiler.
+These options do not change the application's heap limit or runtime thread count. Linux CI also uses
+`-Pkotlin.compiler.execution.strategy=in-process --no-daemon` so a separate Kotlin daemon does not remain
+resident when native-image starts.
+
 ## Configuration of the image
 
 - `config/trace-windows`: the tracing agent's output (`nativeImageConfigBaseDir`), applied on every system: the app's
