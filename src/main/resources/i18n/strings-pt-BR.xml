@@ -3798,4 +3798,43 @@
     <string name="discord_rpc_browsing_lyrics_state">Letra sincronizada</string>
     <string name="discord_rpc_browsing_home">Navegando...</string>
     <string name="discord_rpc_browsing_home_state">Início</string>
+
+    <!-- Move from the JVM build to the native KittyTune 2 (1.9 bridge) -->
+    <string name="native_migration_badge">KittyTune 2.0</string>
+    <string name="native_migration_native_chip">Nativo · Nucleus</string>
+    <string name="native_migration_title">O KittyTune agora é 100% nativo</string>
+    <string name="native_migration_subtitle">O KittyTune 2.0 foi reconstruído sobre o Nucleus. Adeus Java e JVM: agora é um app nativo de verdade no Windows, macOS e Linux.</string>
+    <string name="native_migration_benefits_title">Por que migrar</string>
+    <string name="native_migration_benefit_memory_title">Muito menos memória</string>
+    <string name="native_migration_benefit_memory_body">Sem máquina virtual Java ocupando a memória: o KittyTune usa muito menos RAM, com a janela aberta ou na bandeja.</string>
+    <string name="native_migration_benefit_cpu_title">Mais leve para a CPU e a bateria</string>
+    <string name="native_migration_benefit_cpu_body">Menos trabalho em segundo plano, então o computador fica frio e silencioso enquanto a música toca.</string>
+    <string name="native_migration_benefit_startup_title">Abre num instante</string>
+    <string name="native_migration_benefit_startup_body">Código nativo roda na hora: chega de esperar o Java esquentar.</string>
+    <string name="native_migration_benefit_native_title">Janelas realmente nativas</string>
+    <string name="native_migration_benefit_native_body">O AWT também saiu: janelas, bandeja e menus agora vêm do próprio sistema, com Wayland nativo no Linux.</string>
+    <string name="native_migration_benefit_clean_title">Um sistema mais limpo</string>
+    <string name="native_migration_benefit_clean_body">A versão Java antiga, o runtime dela e os arquivos que ela extraiu são removidos automaticamente.</string>
+    <string name="native_migration_steps_title">O que vai acontecer</string>
+    <string name="native_migration_step_download">O KittyTune baixa a versão 2.0.</string>
+    <string name="native_migration_step_install">Ele instala a nova versão e remove a versão Java antiga e tudo o que ela deixou.</string>
+    <string name="native_migration_step_restart">O KittyTune reinicia, pronto para tocar.</string>
+    <string name="native_migration_data_safe">Suas playlists, curtidas, downloads, configurações e sua conta continuam exatamente como estão.</string>
+    <string name="native_migration_start">Mudar para o KittyTune 2.0</string>
+    <string name="native_migration_later">Depois</string>
+    <string name="native_migration_cancel">Cancelar</string>
+    <string name="native_migration_downloading">Baixando o KittyTune 2.0… %1$s</string>
+    <string name="native_migration_installing">Instalando o KittyTune 2.0…</string>
+    <string name="native_migration_waiting_auth">Confirme a instalação na janela do sistema.</string>
+    <string name="native_migration_ready">Tudo pronto. O KittyTune vai fechar, concluir a migração e abrir de novo sozinho.</string>
+    <string name="native_migration_restart">Reiniciar e concluir</string>
+    <string name="native_migration_instances">Outras janelas do KittyTune ainda estão abertas. Feche-as para continuar.</string>
+    <string name="native_migration_close_instances">Fechar e continuar</string>
+    <string name="native_migration_auth_failed">A instalação não foi autorizada.</string>
+    <string name="native_migration_retry">Tentar de novo</string>
+    <string name="native_migration_error">Não foi possível concluir a migração. Sua versão atual continua funcionando: tente de novo ou baixe o KittyTune 2.0 manualmente.</string>
+    <string name="native_migration_manual">Baixar manualmente</string>
+    <string name="native_migration_nix">No NixOS, o KittyTune 2.0 é instalado pela sua configuração.</string>
+    <string name="native_migration_open_release">Abrir a página da versão</string>
+    <string name="native_migration_failed_dialog">O KittyTune não conseguiu concluir a mudança para a versão 2.0. Veja o log abaixo para detalhes, ou baixe o KittyTune 2.0 no GitHub.</string>
 </resources>

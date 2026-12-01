@@ -64,5 +64,19 @@ if kill -0 "$pid" 2>/dev/null; then exit 1; fi
 /bin/mv "$target" "$stage/previous.app"
 /bin/mv "$stage/new.app" "$target"
 replaced=1
-/usr/bin/open -n "$target"
 committed=1
+
+# Moving to the native build: remove what the JVM build unpacked into the home folder (listed by
+# NativeMigration, one "rm <path>" or "prune <path>" per line). The old bundle itself, with its Java
+# runtime, is already gone with the stage. Never fatal: the new version is in place.
+if [[ -n "${7:-}" && -f "$7" ]]; then
+    while IFS= read -r line || [[ -n "$line" ]]; do
+        path=${line#* }
+        [[ "$path" == /* && "$path" != / && "$path" != "$HOME" ]] || continue
+        case "$line" in
+            "rm "*) /bin/rm -rf -- "$path" || true ;;
+            "prune "*) /bin/rmdir -- "$path" 2>/dev/null || true ;;
+        esac
+    done < "$7"
+fi
+/usr/bin/open -n "$target"

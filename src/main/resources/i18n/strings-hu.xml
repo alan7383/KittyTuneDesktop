@@ -3799,4 +3799,43 @@
     <string name="discord_rpc_browsing_lyrics_state">Szinkronizált dalszöveg</string>
     <string name="discord_rpc_browsing_home">Böngészés...</string>
     <string name="discord_rpc_browsing_home_state">Kezdőlap</string>
+
+    <!-- Move from the JVM build to the native KittyTune 2 (1.9 bridge) -->
+    <string name="native_migration_badge">KittyTune 2.0</string>
+    <string name="native_migration_native_chip">Natív · Nucleus</string>
+    <string name="native_migration_title">A KittyTune teljesen natív lesz</string>
+    <string name="native_migration_subtitle">A KittyTune 2.0 a Nucleusra épül újra. Nincs többé Java és JVM: mostantól igazi natív alkalmazás Windowson, macOS-en és Linuxon.</string>
+    <string name="native_migration_benefits_title">Miért érdemes váltani</string>
+    <string name="native_migration_benefit_memory_title">Sokkal kevesebb memória</string>
+    <string name="native_migration_benefit_memory_body">Nem kell többé Java virtuális gépet a memóriában tartani: a KittyTune jóval kevesebb RAM-ot használ, nyitott ablakkal és a tálcán is.</string>
+    <string name="native_migration_benefit_cpu_title">Kíméli a processzort és az akkumulátort</string>
+    <string name="native_migration_benefit_cpu_body">Kevesebb háttérmunka, így a géped hűvös és csendes marad, amíg szól a zene.</string>
+    <string name="native_migration_benefit_startup_title">Villámgyors indulás</string>
+    <string name="native_migration_benefit_startup_body">A natív kód azonnal fut: nem kell többé megvárni, amíg a Java bemelegszik.</string>
+    <string name="native_migration_benefit_native_title">Valóban natív ablakok</string>
+    <string name="native_migration_benefit_native_body">Az AWT is eltűnt: az ablakokat, a tálcaikont és a menüket mostantól maga a rendszer adja, Linuxon natív Waylanddel.</string>
+    <string name="native_migration_benefit_clean_title">Tisztább rendszer</string>
+    <string name="native_migration_benefit_clean_body">A régi Java-verzió, a futtatókörnyezete és a kicsomagolt fájljai automatikusan törlődnek.</string>
+    <string name="native_migration_steps_title">Mi fog történni</string>
+    <string name="native_migration_step_download">A KittyTune letölti a 2.0-s verziót.</string>
+    <string name="native_migration_step_install">Telepíti, majd eltávolítja a régi Java-verziót és mindent, amit hátrahagyott.</string>
+    <string name="native_migration_step_restart">A KittyTune újraindul, és máris szólhat a zene.</string>
+    <string name="native_migration_data_safe">A lejátszási listáid, kedvenceid, letöltéseid, beállításaid és a fiókod pontosan úgy maradnak, ahogy vannak.</string>
+    <string name="native_migration_start">Váltás a KittyTune 2.0-ra</string>
+    <string name="native_migration_later">Később</string>
+    <string name="native_migration_cancel">Mégse</string>
+    <string name="native_migration_downloading">A KittyTune 2.0 letöltése… %1$s</string>
+    <string name="native_migration_installing">A KittyTune 2.0 telepítése…</string>
+    <string name="native_migration_waiting_auth">Erősítsd meg a telepítést a rendszer ablakában.</string>
+    <string name="native_migration_ready">Minden kész. A KittyTune bezárul, befejezi a váltást, és magától újra megnyílik.</string>
+    <string name="native_migration_restart">Újraindítás és befejezés</string>
+    <string name="native_migration_instances">Más KittyTune-ablakok még nyitva vannak. A folytatáshoz zárd be őket.</string>
+    <string name="native_migration_close_instances">Bezárás és folytatás</string>
+    <string name="native_migration_auth_failed">A telepítést nem engedélyezték.</string>
+    <string name="native_migration_retry">Újra</string>
+    <string name="native_migration_error">A váltást nem sikerült befejezni. A jelenlegi verziód továbbra is működik: próbáld újra, vagy töltsd le magad a KittyTune 2.0-t.</string>
+    <string name="native_migration_manual">Letöltés kézzel</string>
+    <string name="native_migration_nix">NixOS-en a KittyTune 2.0 a konfigurációdon keresztül települ.</string>
+    <string name="native_migration_open_release">Kiadási oldal megnyitása</string>
+    <string name="native_migration_failed_dialog">A KittyTune nem tudta befejezni a váltást a 2.0-s verzióra. A részleteket lásd az alábbi naplóban, vagy töltsd le a KittyTune 2.0-t a GitHubról.</string>
 </resources>

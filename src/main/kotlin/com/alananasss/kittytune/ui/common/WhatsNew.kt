@@ -439,7 +439,8 @@ fun WhatsNewHost(setupCompletedAtLaunch: Boolean, playerViewModel: com.alananass
     val updateStatus by com.alananasss.kittytune.data.UpdateManager.status.collectAsState()
     // Opened from a Together invite (the website's "Open in KittyTune", a shared link): the person
     // came to listen, so the carousel waits for a later launch instead of covering the room.
-    val blocked = updateStatus == com.alananasss.kittytune.data.UpdateStatus.AVAILABLE ||
+    val migration by com.alananasss.kittytune.data.UpdateManager.migrationAvailable.collectAsState()
+    val blocked = migration || updateStatus == com.alananasss.kittytune.data.UpdateStatus.AVAILABLE ||
         updateStatus == com.alananasss.kittytune.data.UpdateStatus.DOWNLOADING ||
         com.alananasss.kittytune.core.TogetherUriRequests.receivedThisRun ||
         playerViewModel?.pendingTogetherInviteCode != null

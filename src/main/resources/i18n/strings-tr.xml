@@ -3801,4 +3801,43 @@
     <string name="discord_rpc_browsing_lyrics_state">Senkronize Sözler</string>
     <string name="discord_rpc_browsing_home">Geziniyor...</string>
     <string name="discord_rpc_browsing_home_state">Ana Sayfa</string>
+
+    <!-- Move from the JVM build to the native KittyTune 2 (1.9 bridge) -->
+    <string name="native_migration_badge">KittyTune 2.0</string>
+    <string name="native_migration_native_chip">Yerel · Nucleus</string>
+    <string name="native_migration_title">KittyTune tamamen yerel oluyor</string>
+    <string name="native_migration_subtitle">KittyTune 2.0, Nucleus üzerine yeniden inşa edildi. Java ve JVM artık yok: Windows, macOS ve Linux\'ta gerçek bir yerel uygulama.</string>
+    <string name="native_migration_benefits_title">Neden geçmelisin</string>
+    <string name="native_migration_benefit_memory_title">Çok daha az bellek</string>
+    <string name="native_migration_benefit_memory_body">Bellekte tutulacak bir Java sanal makinesi yok: KittyTune, pencere açıkken de tepsideyken de çok daha az RAM kullanır.</string>
+    <string name="native_migration_benefit_cpu_title">İşlemciye ve pile daha nazik</string>
+    <string name="native_migration_benefit_cpu_body">Arka planda daha az iş: müzik çalarken bilgisayarın serin ve sessiz kalır.</string>
+    <string name="native_migration_benefit_startup_title">Anında açılır</string>
+    <string name="native_migration_benefit_startup_body">Yerel kod hemen çalışır: Java\'nın ısınmasını beklemek yok.</string>
+    <string name="native_migration_benefit_native_title">Gerçekten yerel pencereler</string>
+    <string name="native_migration_benefit_native_body">AWT de gitti: pencereler, tepsi ve menüler artık doğrudan sistemden geliyor, Linux\'ta yerel Wayland ile.</string>
+    <string name="native_migration_benefit_clean_title">Daha temiz bir sistem</string>
+    <string name="native_migration_benefit_clean_body">Eski Java sürümü, çalışma ortamı ve çıkardığı dosyalar otomatik olarak kaldırılır.</string>
+    <string name="native_migration_steps_title">Şimdi ne olacak</string>
+    <string name="native_migration_step_download">KittyTune 2.0 sürümünü indirir.</string>
+    <string name="native_migration_step_install">Onu kurar, ardından eski Java sürümünü ve geride bıraktığı her şeyi kaldırır.</string>
+    <string name="native_migration_step_restart">KittyTune yeniden başlar ve çalmaya hazır olur.</string>
+    <string name="native_migration_data_safe">Çalma listelerin, beğenilerin, indirmelerin, ayarların ve hesabın olduğu gibi kalır.</string>
+    <string name="native_migration_start">KittyTune 2.0\'a geç</string>
+    <string name="native_migration_later">Sonra</string>
+    <string name="native_migration_cancel">İptal</string>
+    <string name="native_migration_downloading">KittyTune 2.0 indiriliyor… %1$s</string>
+    <string name="native_migration_installing">KittyTune 2.0 kuruluyor…</string>
+    <string name="native_migration_waiting_auth">Kurulumu sistem penceresinde onayla.</string>
+    <string name="native_migration_ready">Her şey hazır. KittyTune kapanacak, geçişi tamamlayacak ve kendiliğinden yeniden açılacak.</string>
+    <string name="native_migration_restart">Yeniden başlat ve bitir</string>
+    <string name="native_migration_instances">Başka KittyTune pencereleri hâlâ açık. Devam etmek için onları kapat.</string>
+    <string name="native_migration_close_instances">Kapat ve devam et</string>
+    <string name="native_migration_auth_failed">Kuruluma izin verilmedi.</string>
+    <string name="native_migration_retry">Tekrar dene</string>
+    <string name="native_migration_error">Geçiş tamamlanamadı. Mevcut sürümün çalışmaya devam ediyor: tekrar dene ya da KittyTune 2.0\'ı kendin indir.</string>
+    <string name="native_migration_manual">Elle indir</string>
+    <string name="native_migration_nix">NixOS\'ta KittyTune 2.0 yapılandırman üzerinden kurulur.</string>
+    <string name="native_migration_open_release">Sürüm sayfasını aç</string>
+    <string name="native_migration_failed_dialog">KittyTune, 2.0 sürümüne geçişi tamamlayamadı. Ayrıntılar için aşağıdaki günlüğe bak ya da KittyTune 2.0\'ı GitHub\'dan indir.</string>
 </resources>

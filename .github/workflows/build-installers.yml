@@ -514,6 +514,9 @@ jobs:
           name: ${{ github.ref_type == 'tag' && github.ref_name || 'KittyTune Desktop v1.0.20' }}
           draft: false
           prerelease: false
+          # The 1.x line keeps GitHub's "latest" flag: 1.8 and older only read /releases/latest, and must reach
+          # the 1.9 bridge (which knows how to move to the native 2.x) instead of a 2.x package directly.
+          make_latest: "true"
           body_path: CHANGELOG_RELEASE.md
           files: ./release-files/*
         env:

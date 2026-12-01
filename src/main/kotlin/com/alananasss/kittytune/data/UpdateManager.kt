@@ -49,6 +49,19 @@ object UpdateManager {
     private val _downloadSize = MutableStateFlow(0L)
     val downloadSize = _downloadSize.asStateFlow()
 
+    /**
+     * True once the release found is a native 2.x one while this is the JVM build: the move is presented by
+     * its own screen (ui/migration) instead of the update dialog, and installed by [NativeMigration]'s rules.
+     */
+    private val _migrationAvailable = MutableStateFlow(false)
+    val migrationAvailable = _migrationAvailable.asStateFlow()
+
+    /** Whether the release being installed is the move to the native build. */
+    val isMigrating: Boolean
+        get() = _migrationAvailable.value ||
+            (releaseInfo?.let { NativeMigration.isNativeVersion(it.versionName) } == true &&
+                NativeMigration.isRunningJvmBuild(AppUtils.getAppVersion()))
+
     var releaseInfo: GithubRelease? = null
     var downloadedInstallerFile: File? = null
     private var currentInstallProcess: Process? = null
@@ -56,6 +69,8 @@ object UpdateManager {
 
 
     private const val KEY_LAST_CHECK = "last_check_time"
+    /** Set while a native release is waiting, so every start-up asks again instead of waiting for the cooldown. */
+    private const val KEY_MIGRATION_PENDING = "native_migration_pending"
     private val prefs = NamedPrefs("update_cache")
 
     fun isAutoUpdateEnabled(): Boolean = com.alananasss.kittytune.data.local.PlayerPreferences().getAutoUpdateEnabled()
@@ -172,17 +187,18 @@ object UpdateManager {
     }
 
     suspend fun checkOnStartup() {
-        if (isAutoUpdateEnabled()) {
-            checkForUpdate(isManual = false)
-        }
+        // The move to the native build is asked about even with automatic updates off: it is a one-time
+        // prompt the person answers, never an install done behind their back.
+        checkForUpdate(isManual = false, migrationOnly = !isAutoUpdateEnabled())
     }
 
     private val client: OkHttpClient
         get() = com.alananasss.kittytune.data.network.ProxyManager.getOkHttpClient()
     private const val AUTO_CHECK_COOLDOWN_MS = 15 * 60 * 1000L
 
-    suspend fun checkForUpdate(isManual: Boolean = false) {
-        if (!isManual) {
+    suspend fun checkForUpdate(isManual: Boolean = false, migrationOnly: Boolean = false) {
+        val migrationPending = runCatching { prefs.getBoolean(KEY_MIGRATION_PENDING, false) }.getOrDefault(false)
+        if (!isManual && !migrationPending) {
             val lastCheck = prefs.getLong(KEY_LAST_CHECK, 0L)
             val now = System.currentTimeMillis()
             if (now - lastCheck < AUTO_CHECK_COOLDOWN_MS) {
@@ -194,12 +210,27 @@ object UpdateManager {
 
         try {
             val currentVersion = AppUtils.getAppVersion().replace("v", "")
-            val release = GithubClient.api.getLatestRelease()
+            // The highest stable release, not GitHub's "latest" flag: that flag stays on the 1.9 bridge while
+            // the native line ships, so that 1.8 and older (which only read /latest) never install 2.x directly.
+            val release = runCatching {
+                NativeMigration.pickNewestRelease(GithubClient.api.getReleases(), currentVersion, ::isNewerVersion)
+            }.getOrNull() ?: GithubClient.api.getLatestRelease()
 
-            releaseInfo = release
             val remoteVersion = release.versionName.replace("v", "")
+            val newer = isNewerVersion(currentVersion, remoteVersion)
+            val migration = newer && NativeMigration.isNativeVersion(remoteVersion) &&
+                NativeMigration.isRunningJvmBuild(currentVersion)
+            runCatching { prefs.putBoolean(KEY_MIGRATION_PENDING, migration) }
 
-            if (isNewerVersion(currentVersion, remoteVersion)) {
+            if (migrationOnly && !migration) {
+                _status.value = UpdateStatus.IDLE
+            } else if (migration) {
+                releaseInfo = release
+                _status.value = UpdateStatus.AVAILABLE
+                _isDialogVisible.value = false
+                _migrationAvailable.value = true
+            } else if (newer) {
+                releaseInfo = release
                 _status.value = UpdateStatus.AVAILABLE
                 _isDialogVisible.value = true
             } else {
@@ -453,7 +484,14 @@ object UpdateManager {
                         }
                         file.name.endsWith(".AppImage", ignoreCase = true) -> {
                             file.setExecutable(true, false)
-                            ProcessBuilder(file.absolutePath).start()
+                            var launch = file
+                            if (isMigrating) {
+                                // The native AppImage takes the old one's place, so launchers and menu entries
+                                // pointing at it open 2.x from now on instead of the JVM build again.
+                                replaceRunningAppImage(file)?.let { launch = it }
+                                NativeMigration.removeNow()
+                            }
+                            ProcessBuilder(launch.absolutePath).start()
                             _status.value = UpdateStatus.READY_TO_INSTALL
                             kotlin.system.exitProcess(0)
                         }
@@ -658,6 +696,13 @@ object UpdateManager {
         try {
             val osName = System.getProperty("os.name", "").lowercase()
             when {
+                osName.contains("win") && isMigrating && downloadedInstallerFile?.exists() == true -> {
+                    if (!startWindowsMigration(requireNotNull(downloadedInstallerFile))) {
+                        _status.value = UpdateStatus.ERROR
+                        return
+                    }
+                    launched = true
+                }
                 osName.contains("win") -> {
                     val installer = downloadedInstallerFile
                     if (installer != null && installer.exists()) {
@@ -706,6 +751,11 @@ object UpdateManager {
                 osName.contains("nux") || osName.contains("nix") -> {
                     val jpackagePath = System.getProperty("jpackage.app.path")
                     val possibleBinPaths = mutableListOf<File>()
+                    if (isMigrating) {
+                        // The native packages put the executable at the root of /opt/kitty-tune.
+                        possibleBinPaths.add(File("/opt/kitty-tune/KittyTune"))
+                        NativeMigration.removeNow()
+                    }
                     jpackagePath?.let { p ->
                         val f = File(p)
                         if (f.isFile) possibleBinPaths.add(f)
@@ -828,11 +878,64 @@ object UpdateManager {
             script.outputStream().use { input.copyTo(it) }
         }
         val log = File(work, "update.log")
+        val leftovers = if (isMigrating) NativeMigration.writeLeftoverList(File(work, "leftovers.txt")).path else ""
         ProcessBuilder(
             "/bin/bash", script.path, ProcessHandle.current().pid().toString(),
             dmg.path, bundle.path, arch, work.path,
-            com.alananasss.kittytune.core.str("update_mac_failed") + "\n" + log.path
+            com.alananasss.kittytune.core.str("update_mac_failed") + "\n" + log.path,
+            leftovers,
         ).redirectErrorStream(true).redirectOutput(log).start()
+        return true
+    }
+
+    /**
+     * Replaces the AppImage this process was started from (`$APPIMAGE`) with [downloaded], in place. Renaming
+     * over a running AppImage is safe: the running one keeps its mounted image until it exits.
+     */
+    private fun replaceRunningAppImage(downloaded: File): File? = runCatching {
+        val current = System.getenv("APPIMAGE")?.let(::File)?.takeIf { it.isFile && it.parentFile?.canWrite() == true }
+            ?: return null
+        val staged = File(current.parentFile, ".${current.name}.native")
+        downloaded.copyTo(staged, overwrite = true)
+        staged.setExecutable(true, false)
+        java.nio.file.Files.move(
+            staged.toPath(), current.toPath(),
+            java.nio.file.StandardCopyOption.REPLACE_EXISTING, java.nio.file.StandardCopyOption.ATOMIC_MOVE,
+        )
+        runCatching { downloaded.delete() }
+        current
+    }.onFailure { com.alananasss.kittytune.utils.Logger.w("UpdateManager", "Could not replace the AppImage: ${it.message}") }
+        .getOrNull()
+
+    /**
+     * Hands the move to the native build over to `updater/windows-migrate-native.ps1`, which runs once this
+     * process has exited: it installs the 2.x MSI where that package installs itself, checks the new
+     * executable, points the existing shortcuts at it, removes the old installation folder and the JVM
+     * build's leftovers, and starts KittyTune 2.x.
+     */
+    private fun startWindowsMigration(installer: File): Boolean {
+        val oldExe = resolveKittyTuneExe() ?: return false
+        val expected = releaseInfo?.versionName?.removePrefix("v").orEmpty()
+        if (expected.isBlank()) return false
+        val tmpDir = File(System.getProperty("java.io.tmpdir"), "KittyTuneUpdates").apply { mkdirs() }
+        val stamp = System.currentTimeMillis()
+        val script = File(tmpDir, "migrate_native_$stamp.ps1")
+        val body = requireNotNull(javaClass.getResourceAsStream("/updater/windows-migrate-native.ps1")).use { it.readBytes() }
+        // With a BOM, Windows PowerShell 5.1 reads the script as UTF-8 rather than the ANSI code page.
+        script.writeBytes(byteArrayOf(0xEF.toByte(), 0xBB.toByte(), 0xBF.toByte()) + body)
+        val leftovers = NativeMigration.writeLeftoverList(File(tmpDir, "migrate_leftovers_$stamp.txt"))
+        ProcessBuilder(
+            "powershell.exe", "-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-ExecutionPolicy", "Bypass",
+            "-File", script.absolutePath,
+            "-TargetPid", ProcessHandle.current().pid().toString(),
+            "-Installer", installer.absolutePath,
+            "-OldExe", oldExe.absolutePath,
+            "-ExpectedVersion", expected,
+            "-LogFile", File(tmpDir, "kittytune_migration.log").absolutePath,
+            "-MsiLog", File(tmpDir, "kittytune_migration_msi.log").absolutePath,
+            "-CleanupList", leftovers.absolutePath,
+            "-FailureMessage", com.alananasss.kittytune.core.str("native_migration_failed_dialog"),
+        ).start()
         return true
     }
 

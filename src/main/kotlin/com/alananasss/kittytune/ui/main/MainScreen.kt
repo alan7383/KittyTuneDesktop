@@ -1696,6 +1696,9 @@ private fun MainAccountScreen(playerViewModel: PlayerViewModel) {
     val downloadSize by com.alananasss.kittytune.data.UpdateManager.downloadSize.collectAsState()
     val releaseInfo = com.alananasss.kittytune.data.UpdateManager.releaseInfo
 
+    // The move to the native 2.x build has its own screen; it never opens the regular update dialog.
+    com.alananasss.kittytune.ui.migration.NativeMigrationHost()
+
     if (isDialogVisible) {
         UpdateDialog(
             release = releaseInfo,

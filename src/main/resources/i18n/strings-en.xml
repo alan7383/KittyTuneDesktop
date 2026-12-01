@@ -3798,4 +3798,43 @@
     <string name="discord_rpc_browsing_lyrics_state">Synced Lyrics</string>
     <string name="discord_rpc_browsing_home">Browsing...</string>
     <string name="discord_rpc_browsing_home_state">Home</string>
+
+    <!-- Move from the JVM build to the native KittyTune 2 (1.9 bridge) -->
+    <string name="native_migration_badge">KittyTune 2.0</string>
+    <string name="native_migration_native_chip">Native · Nucleus</string>
+    <string name="native_migration_title">KittyTune is going fully native</string>
+    <string name="native_migration_subtitle">KittyTune 2.0 is rebuilt on Nucleus. Java and the JVM are gone: it is now a true native app on Windows, macOS and Linux.</string>
+    <string name="native_migration_benefits_title">Why you should switch</string>
+    <string name="native_migration_benefit_memory_title">Far less memory</string>
+    <string name="native_migration_benefit_memory_body">No Java virtual machine to keep in memory: KittyTune uses a lot less RAM, with the window open or in the tray.</string>
+    <string name="native_migration_benefit_cpu_title">Easier on your CPU and battery</string>
+    <string name="native_migration_benefit_cpu_body">Less work in the background, so your computer stays cool and quiet while the music plays.</string>
+    <string name="native_migration_benefit_startup_title">Starts in a flash</string>
+    <string name="native_migration_benefit_startup_body">Native code runs straight away: no more waiting for Java to warm up.</string>
+    <string name="native_migration_benefit_native_title">Truly native windows</string>
+    <string name="native_migration_benefit_native_body">AWT is gone too: windows, the tray and menus now come from the system itself, with native Wayland on Linux.</string>
+    <string name="native_migration_benefit_clean_title">A cleaner system</string>
+    <string name="native_migration_benefit_clean_body">The old Java version, its runtime and the files it unpacked are removed automatically.</string>
+    <string name="native_migration_steps_title">What happens next</string>
+    <string name="native_migration_step_download">KittyTune downloads version 2.0.</string>
+    <string name="native_migration_step_install">It installs it, then removes the old Java version and everything it left behind.</string>
+    <string name="native_migration_step_restart">KittyTune restarts, ready to play.</string>
+    <string name="native_migration_data_safe">Your playlists, likes, downloads, settings and account stay exactly as they are.</string>
+    <string name="native_migration_start">Switch to KittyTune 2.0</string>
+    <string name="native_migration_later">Later</string>
+    <string name="native_migration_cancel">Cancel</string>
+    <string name="native_migration_downloading">Downloading KittyTune 2.0… %1$s</string>
+    <string name="native_migration_installing">Installing KittyTune 2.0…</string>
+    <string name="native_migration_waiting_auth">Confirm the installation in the system prompt.</string>
+    <string name="native_migration_ready">Everything is ready. KittyTune will close, finish the switch and open again on its own.</string>
+    <string name="native_migration_restart">Restart and finish</string>
+    <string name="native_migration_instances">Other KittyTune windows are still open. Close them to continue.</string>
+    <string name="native_migration_close_instances">Close them and continue</string>
+    <string name="native_migration_auth_failed">The installation was not authorized.</string>
+    <string name="native_migration_retry">Try again</string>
+    <string name="native_migration_error">The switch could not finish. Your current version still works: try again, or download KittyTune 2.0 yourself.</string>
+    <string name="native_migration_manual">Download manually</string>
+    <string name="native_migration_nix">On NixOS, KittyTune 2.0 is installed through your configuration.</string>
+    <string name="native_migration_open_release">Open the release page</string>
+    <string name="native_migration_failed_dialog">KittyTune could not finish switching to version 2.0. Open the log below for details, or download KittyTune 2.0 from GitHub.</string>
 </resources>

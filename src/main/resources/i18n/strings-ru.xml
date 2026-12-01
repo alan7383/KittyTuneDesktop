@@ -3800,4 +3800,43 @@
     <string name="discord_rpc_browsing_lyrics_state">Синхронизированный текст</string>
     <string name="discord_rpc_browsing_home">Просмотр...</string>
     <string name="discord_rpc_browsing_home_state">Главная</string>
+
+    <!-- Move from the JVM build to the native KittyTune 2 (1.9 bridge) -->
+    <string name="native_migration_badge">KittyTune 2.0</string>
+    <string name="native_migration_native_chip">Нативно · Nucleus</string>
+    <string name="native_migration_title">KittyTune становится полностью нативным</string>
+    <string name="native_migration_subtitle">KittyTune 2.0 пересобран на Nucleus. Java и JVM больше нет: теперь это настоящее нативное приложение для Windows, macOS и Linux.</string>
+    <string name="native_migration_benefits_title">Зачем переходить</string>
+    <string name="native_migration_benefit_memory_title">Намного меньше памяти</string>
+    <string name="native_migration_benefit_memory_body">Больше не нужно держать в памяти виртуальную машину Java: KittyTune расходует гораздо меньше ОЗУ — и с открытым окном, и в трее.</string>
+    <string name="native_migration_benefit_cpu_title">Бережнее к процессору и батарее</string>
+    <string name="native_migration_benefit_cpu_body">Меньше фоновой работы — компьютер остаётся холодным и тихим, пока играет музыка.</string>
+    <string name="native_migration_benefit_startup_title">Мгновенный запуск</string>
+    <string name="native_migration_benefit_startup_body">Нативный код запускается сразу: больше не нужно ждать, пока прогреется Java.</string>
+    <string name="native_migration_benefit_native_title">Настоящие нативные окна</string>
+    <string name="native_migration_benefit_native_body">AWT тоже больше нет: окна, трей и меню теперь даёт сама система, а в Linux — нативный Wayland.</string>
+    <string name="native_migration_benefit_clean_title">Чище система</string>
+    <string name="native_migration_benefit_clean_body">Старая версия на Java, её среда выполнения и распакованные файлы удаляются автоматически.</string>
+    <string name="native_migration_steps_title">Что будет дальше</string>
+    <string name="native_migration_step_download">KittyTune скачает версию 2.0.</string>
+    <string name="native_migration_step_install">Установит её и удалит старую версию на Java со всем, что после неё осталось.</string>
+    <string name="native_migration_step_restart">KittyTune перезапустится и будет готов к работе.</string>
+    <string name="native_migration_data_safe">Ваши плейлисты, лайки, загрузки, настройки и аккаунт останутся без изменений.</string>
+    <string name="native_migration_start">Перейти на KittyTune 2.0</string>
+    <string name="native_migration_later">Позже</string>
+    <string name="native_migration_cancel">Отмена</string>
+    <string name="native_migration_downloading">Загрузка KittyTune 2.0… %1$s</string>
+    <string name="native_migration_installing">Установка KittyTune 2.0…</string>
+    <string name="native_migration_waiting_auth">Подтвердите установку в системном окне.</string>
+    <string name="native_migration_ready">Всё готово. KittyTune закроется, завершит переход и откроется снова сам.</string>
+    <string name="native_migration_restart">Перезапустить и завершить</string>
+    <string name="native_migration_instances">Открыты другие окна KittyTune. Закройте их, чтобы продолжить.</string>
+    <string name="native_migration_close_instances">Закрыть и продолжить</string>
+    <string name="native_migration_auth_failed">Установка не была разрешена.</string>
+    <string name="native_migration_retry">Повторить</string>
+    <string name="native_migration_error">Не удалось завершить переход. Текущая версия продолжает работать: попробуйте снова или скачайте KittyTune 2.0 вручную.</string>
+    <string name="native_migration_manual">Скачать вручную</string>
+    <string name="native_migration_nix">В NixOS KittyTune 2.0 устанавливается через вашу конфигурацию.</string>
+    <string name="native_migration_open_release">Открыть страницу релиза</string>
+    <string name="native_migration_failed_dialog">KittyTune не удалось завершить переход на версию 2.0. Подробности — в журнале ниже, или скачайте KittyTune 2.0 с GitHub.</string>
 </resources>

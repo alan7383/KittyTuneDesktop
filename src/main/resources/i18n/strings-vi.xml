@@ -3881,4 +3881,43 @@
     <string name="discord_rpc_browsing_lyrics_state">Lời bài hát đồng bộ</string>
     <string name="discord_rpc_browsing_home">Đang duyệt...</string>
     <string name="discord_rpc_browsing_home_state">Trang chủ</string>
+
+    <!-- Move from the JVM build to the native KittyTune 2 (1.9 bridge) -->
+    <string name="native_migration_badge">KittyTune 2.0</string>
+    <string name="native_migration_native_chip">Gốc · Nucleus</string>
+    <string name="native_migration_title">KittyTune giờ đã hoàn toàn là ứng dụng gốc</string>
+    <string name="native_migration_subtitle">KittyTune 2.0 được xây dựng lại trên Nucleus. Không còn Java và JVM: giờ đây là một ứng dụng gốc thực sự trên Windows, macOS và Linux.</string>
+    <string name="native_migration_benefits_title">Vì sao nên chuyển</string>
+    <string name="native_migration_benefit_memory_title">Ít RAM hơn rất nhiều</string>
+    <string name="native_migration_benefit_memory_body">Không còn máy ảo Java chiếm bộ nhớ: KittyTune dùng ít RAM hơn hẳn, dù cửa sổ đang mở hay thu vào khay.</string>
+    <string name="native_migration_benefit_cpu_title">Nhẹ cho CPU và pin</string>
+    <string name="native_migration_benefit_cpu_body">Ít việc chạy nền hơn, máy tính luôn mát và êm khi nhạc đang phát.</string>
+    <string name="native_migration_benefit_startup_title">Khởi động tức thì</string>
+    <string name="native_migration_benefit_startup_body">Mã gốc chạy ngay lập tức: không phải chờ Java khởi động nữa.</string>
+    <string name="native_migration_benefit_native_title">Cửa sổ gốc thực sự</string>
+    <string name="native_migration_benefit_native_body">AWT cũng không còn: cửa sổ, khay hệ thống và menu giờ do chính hệ điều hành cung cấp, với Wayland gốc trên Linux.</string>
+    <string name="native_migration_benefit_clean_title">Hệ thống sạch hơn</string>
+    <string name="native_migration_benefit_clean_body">Phiên bản Java cũ, môi trường chạy của nó và các tệp nó đã giải nén sẽ được tự động xoá.</string>
+    <string name="native_migration_steps_title">Điều gì sẽ diễn ra</string>
+    <string name="native_migration_step_download">KittyTune tải phiên bản 2.0.</string>
+    <string name="native_migration_step_install">Cài đặt phiên bản mới, rồi xoá phiên bản Java cũ và mọi thứ nó để lại.</string>
+    <string name="native_migration_step_restart">KittyTune khởi động lại, sẵn sàng phát nhạc.</string>
+    <string name="native_migration_data_safe">Danh sách phát, lượt thích, bản tải xuống, cài đặt và tài khoản của bạn được giữ nguyên.</string>
+    <string name="native_migration_start">Chuyển sang KittyTune 2.0</string>
+    <string name="native_migration_later">Để sau</string>
+    <string name="native_migration_cancel">Huỷ</string>
+    <string name="native_migration_downloading">Đang tải KittyTune 2.0… %1$s</string>
+    <string name="native_migration_installing">Đang cài đặt KittyTune 2.0…</string>
+    <string name="native_migration_waiting_auth">Hãy xác nhận cài đặt trong hộp thoại của hệ thống.</string>
+    <string name="native_migration_ready">Mọi thứ đã sẵn sàng. KittyTune sẽ đóng, hoàn tất chuyển đổi và tự mở lại.</string>
+    <string name="native_migration_restart">Khởi động lại và hoàn tất</string>
+    <string name="native_migration_instances">Vẫn còn cửa sổ KittyTune khác đang mở. Hãy đóng chúng để tiếp tục.</string>
+    <string name="native_migration_close_instances">Đóng và tiếp tục</string>
+    <string name="native_migration_auth_failed">Việc cài đặt không được cấp quyền.</string>
+    <string name="native_migration_retry">Thử lại</string>
+    <string name="native_migration_error">Không thể hoàn tất chuyển đổi. Phiên bản hiện tại vẫn hoạt động: hãy thử lại hoặc tự tải KittyTune 2.0.</string>
+    <string name="native_migration_manual">Tải thủ công</string>
+    <string name="native_migration_nix">Trên NixOS, KittyTune 2.0 được cài đặt qua cấu hình của bạn.</string>
+    <string name="native_migration_open_release">Mở trang phát hành</string>
+    <string name="native_migration_failed_dialog">KittyTune không thể hoàn tất việc chuyển sang phiên bản 2.0. Xem nhật ký bên dưới để biết chi tiết, hoặc tải KittyTune 2.0 từ GitHub.</string>
 </resources>

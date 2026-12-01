@@ -13,7 +13,9 @@ data class GithubRelease(
     @SerializedName("name") val name: String? = null,
     @SerializedName("body") val body: String? = null,
     @SerializedName("html_url") val htmlUrl: String? = null,
-    @SerializedName("assets") val assets: List<GithubAsset>? = null
+    @SerializedName("assets") val assets: List<GithubAsset>? = null,
+    @SerializedName("draft") val draft: Boolean = false,
+    @SerializedName("prerelease") val prerelease: Boolean = false,
 ) {
     val versionName: String
         get() = tagName?.takeIf { it.isNotBlank() }
@@ -37,6 +39,14 @@ data class GithubAsset(
 interface GithubApiService {
     @GET("repos/alan7383/KittyTuneDesktop/releases/latest")
     suspend fun getLatestRelease(): GithubRelease
+
+    /**
+     * Every recent release, newest first. The updater picks the highest stable version itself instead of
+     * trusting GitHub's "latest" flag: during the move to the native 2.x line, the JVM bridge (1.9.x) keeps that
+     * flag so older versions, which only read /latest, always go through the bridge first.
+     */
+    @GET("repos/alan7383/KittyTuneDesktop/releases?per_page=30")
+    suspend fun getReleases(): List<GithubRelease>
 }
 
 object GithubClient {
