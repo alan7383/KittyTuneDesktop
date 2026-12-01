@@ -1,7 +1,6 @@
 package com.alananasss.kittytune.ui.profile
 
-import java.awt.RenderingHints
-import java.awt.image.BufferedImage
+import org.jetbrains.skia.Image
 import kotlin.math.max
 import kotlin.math.min
 
@@ -24,9 +23,9 @@ data class CropRect(
 object BitmapUtils {
 
     /**
-     * Crops the BufferedImage based on the visual transformation applied in the UI.
+     * Crops the image based on the visual transformation applied in the UI, with Skia.
      *
-     * @param source The original BufferedImage.
+     * @param source The original image.
      * @param cropRect The visible cropping area in container coordinates (pixels).
      * @param imageState Current transformation state (zoom, pan X, pan Y).
      * @param viewWidth Width of the container display area.
@@ -35,14 +34,14 @@ object BitmapUtils {
      * @param targetHeight Output image height (default 1000px).
      */
     fun cropBitmap(
-        source: BufferedImage,
+        source: Image,
         cropRect: CropRect,
         imageState: ImageState,
         viewWidth: Float,
         viewHeight: Float,
         targetWidth: Int = 1000,
         targetHeight: Int = 1000
-    ): BufferedImage {
+    ): Image {
         val imageWidth = source.width.toFloat()
         val imageHeight = source.height.toFloat()
 
@@ -66,16 +65,19 @@ object BitmapUtils {
         val cropW = (clampedRight - clampedLeft).toInt().coerceIn(1, source.width - clampedLeft.toInt())
         val cropH = (clampedBottom - clampedTop).toInt().coerceIn(1, source.height - clampedTop.toInt())
 
-        val subImage = source.getSubimage(clampedLeft.toInt(), clampedTop.toInt(), cropW, cropH)
-
-        val scaled = BufferedImage(targetWidth, targetHeight, BufferedImage.TYPE_INT_RGB)
-        val g = scaled.createGraphics()
-        g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR)
-        g.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY)
-        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
-        g.drawImage(subImage, 0, 0, targetWidth, targetHeight, null)
-        g.dispose()
-
-        return scaled
+        // Cut and scale in one draw, over black: the upload is a JPEG, which has no transparency.
+        val surface = org.jetbrains.skia.Surface.makeRasterN32Premul(targetWidth, targetHeight)
+        surface.use {
+            it.canvas.clear(0xFF000000.toInt())
+            it.canvas.drawImageRect(
+                source,
+                org.jetbrains.skia.Rect.makeXYWH(clampedLeft.toInt().toFloat(), clampedTop.toInt().toFloat(), cropW.toFloat(), cropH.toFloat()),
+                org.jetbrains.skia.Rect.makeWH(targetWidth.toFloat(), targetHeight.toFloat()),
+                org.jetbrains.skia.SamplingMode.LINEAR,
+                org.jetbrains.skia.Paint().apply { isAntiAlias = true },
+                true,
+            )
+            return it.makeImageSnapshot()
+        }
     }
 }

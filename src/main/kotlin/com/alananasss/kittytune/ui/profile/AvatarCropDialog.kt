@@ -37,16 +37,16 @@ import com.alananasss.kittytune.ui.common.Slider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.awt.image.BufferedImage
+import org.jetbrains.skia.Image
 import kotlin.math.max
 import kotlin.math.min
 
 @Composable
 fun AvatarCropDialog(
-    bitmap: BufferedImage?,
+    bitmap: Image?,
     username: String = "",
     onDismiss: () -> Unit,
-    onSave: (BufferedImage) -> Unit
+    onSave: (Image) -> Unit
 ) {
     if (bitmap == null) {
         onDismiss()
