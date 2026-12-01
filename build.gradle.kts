@@ -314,6 +314,39 @@ nucleus {
                 // Nucleus, that desktop entry announced the main class instead, so GNOME, KDE and X11 docks could not
                 // pair the window with it. (The Arch package and the AppImage use kittytune / kittytune.desktop.)
                 startupWMClass = "KittyTune"
+                // What the native executable and the libraries beside it link to (readelf NEEDED, minus what ships
+                // in the package), as sonames so the same .rpm resolves on Fedora and openSUSE alike. electron-builder's
+                // default list is Electron's (nss, libXScrnSaver...) and lacked ALSA: on a minimal openSUSE KittyTune
+                // started without libasound, so without sound. Regenerate when a native library is added.
+                rpmRequires = listOf(
+                    "libasound.so.2()(64bit)",
+                    "libcairo.so.2()(64bit)",
+                    "libc.so.6()(64bit)",
+                    "libdbus-1.so.3()(64bit)",
+                    "libfontconfig.so.1()(64bit)",
+                    "libfreetype.so.6()(64bit)",
+                    "libgcc_s.so.1()(64bit)",
+                    "libgdk-3.so.0()(64bit)",
+                    "libgdk_pixbuf-2.0.so.0()(64bit)",
+                    "libgio-2.0.so.0()(64bit)",
+                    "libglib-2.0.so.0()(64bit)",
+                    "libGL.so.1()(64bit)",
+                    "libgobject-2.0.so.0()(64bit)",
+                    "libgtk-3.so.0()(64bit)",
+                    "libm.so.6()(64bit)",
+                    "libpango-1.0.so.0()(64bit)",
+                    "libstdc++.so.6()(64bit)",
+                    "libsystemd.so.0()(64bit)",
+                    "libX11.so.6()(64bit)",
+                    "libxcb-shm.so.0()(64bit)",
+                    "libxcb.so.1()(64bit)",
+                    "libXext.so.6()(64bit)",
+                    "libXi.so.6()(64bit)",
+                    "libXrender.so.1()(64bit)",
+                    "libXtst.so.6()(64bit)",
+                    "libz.so.1()(64bit)",
+                    "xdg-utils",
+                )
                 iconFile.set(project.file("src/main/resources/icons/kittytune_linux.png"))
             }
 
