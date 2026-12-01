@@ -245,7 +245,7 @@ jobs:
           sed -i 's/^[[:space:]]*//' arch_build/pkg/.PKGINFO
 
           cd arch_build/pkg
-          tar -cf - .PKGINFO * | zstd -19 -T0 -q - -o ../../kitty-tune-${VERSION}-1-${{ matrix.pkgarch }}.pkg.tar.zst
+          tar --owner=0 --group=0 --numeric-owner -cf - .PKGINFO * | zstd -19 -T0 -q - -o ../../kitty-tune-${VERSION}-1-${{ matrix.pkgarch }}.pkg.tar.zst
           cd ../..
 
       - name: Verify packaged Linux D-Bus integration

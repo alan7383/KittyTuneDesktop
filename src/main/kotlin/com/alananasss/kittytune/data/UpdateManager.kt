@@ -441,7 +441,14 @@ object UpdateManager {
                 osName.contains("nux") || osName.contains("nix") -> {
                     when {
                         file.name.endsWith(".pkg.tar.zst", ignoreCase = true) -> {
-                            arrayOf("pkexec", "pacman", "-U", "--noconfirm", file.absolutePath)
+                            // Up to 2.0 the Arch packages were archived by the CI user, so pacman installed
+                            // /opt/kitty-tune owned by uid 1001, and pacman never changes the owner of a directory
+                            // that already exists. Handing the folder back to root repairs those installations.
+                            arrayOf(
+                                "pkexec", "/bin/sh", "-c",
+                                "pacman -U --noconfirm \"$1\" && if [ -d /opt/kitty-tune ]; then chown -R root:root /opt/kitty-tune; fi",
+                                "kittytune-update", file.absolutePath,
+                            )
                         }
                         file.name.endsWith(".deb", ignoreCase = true) -> {
                             arrayOf("pkexec", "dpkg", "-i", file.absolutePath)
