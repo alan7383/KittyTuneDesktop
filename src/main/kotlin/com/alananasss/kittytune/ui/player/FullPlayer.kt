@@ -1010,7 +1010,7 @@ private fun rememberFullPlayerPalette(): FullPlayerPalette {
  * colours move rather than in how the screen is built.
  */
 private fun spreadFrom(seed: Color): List<Color> {
-    val hsb = java.awt.Color.RGBtoHSB(
+    val hsb = com.alananasss.kittytune.core.Hsb.fromRgb(
         (seed.red * 255f).toInt(),
         (seed.green * 255f).toInt(),
         (seed.blue * 255f).toInt(),
@@ -1020,7 +1020,7 @@ private fun spreadFrom(seed: Color): List<Color> {
     // the way the extractor's answer will be shades of that cover.
     val middle = hsb[2].coerceIn(0.30f, 0.52f)
     return listOf(1.38f, 1.12f, 0.90f, 0.70f, 0.52f).map { factor ->
-        Color(java.awt.Color.HSBtoRGB(hsb[0], maxOf(hsb[1], 0.30f), (middle * factor).coerceIn(0.14f, 0.72f)))
+        Color(com.alananasss.kittytune.core.Hsb.toRgb(hsb[0], maxOf(hsb[1], 0.30f), (middle * factor).coerceIn(0.14f, 0.72f)))
     }
 }
 

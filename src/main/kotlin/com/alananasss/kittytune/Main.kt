@@ -745,7 +745,7 @@ private fun ThemedTitleBarEffect(window: dev.nucleusframework.application.Nucleu
 internal data class ScreenMetricsDp(
     val screenWidthDp: Int,
     val screenHeightDp: Int,
-    val usableBoundsDp: java.awt.Rectangle,
+    val usableBoundsDp: com.alananasss.kittytune.core.ScreenRect,
     val scaleX: Float,
     val scaleY: Float,
 )
@@ -762,7 +762,7 @@ internal fun getScreenMetricsDp(
     return ScreenMetricsDp(
         screenWidthDp = screen.width,
         screenHeightDp = screen.height,
-        usableBoundsDp = java.awt.Rectangle(usable.x, usable.y, usable.width.coerceAtLeast(600), usable.height.coerceAtLeast(400)),
+        usableBoundsDp = com.alananasss.kittytune.core.ScreenRect(usable.x, usable.y, usable.width.coerceAtLeast(600), usable.height.coerceAtLeast(400)),
         scaleX = scale,
         scaleY = scale,
     )
@@ -783,8 +783,8 @@ internal fun clampFloatingBounds(
     requestedH: Int,
     requestedX: Int?,
     requestedY: Int?,
-    usable: java.awt.Rectangle,
-): java.awt.Rectangle {
+    usable: com.alananasss.kittytune.core.ScreenRect,
+): com.alananasss.kittytune.core.ScreenRect {
     val minW = minOf(960, usable.width)
     val minH = minOf(600, usable.height)
     val w = requestedW.coerceIn(minW, usable.width)
@@ -801,5 +801,5 @@ internal fun clampFloatingBounds(
     if (y + h > usableMaxY) y = usableMaxY - h
     if (y < usable.y) y = usable.y
 
-    return java.awt.Rectangle(x, y, w, h)
+    return com.alananasss.kittytune.core.ScreenRect(x, y, w, h)
 }

@@ -299,7 +299,7 @@ fun PetDesktopWindow(
                         modifier = Modifier
                             .align(Alignment.BottomEnd)
                             .size(18.dp)
-                            .pointerHoverIcon(PointerIcon(java.awt.Cursor(java.awt.Cursor.SE_RESIZE_CURSOR)))
+                            .pointerHoverIcon(com.alananasss.kittytune.core.NativeCursors.ResizeNwSe)
                             .pointerInput(Unit) { awaitEachGesture { awaitFirstDown(requireUnconsumed = false).consume() } }
                             .pointerInput(window) {
                                 detectDragGestures(

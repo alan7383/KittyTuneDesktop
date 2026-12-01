@@ -627,7 +627,7 @@ fun MiniLyricsPlayerWindow(
                                     .align(Alignment.BottomEnd)
                                     .size(gripSize)
                                     .hoverable(gripInteraction)
-                                    .pointerHoverIcon(PointerIcon(java.awt.Cursor(java.awt.Cursor.SE_RESIZE_CURSOR)))
+                                    .pointerHoverIcon(com.alananasss.kittytune.core.NativeCursors.ResizeNwSe)
                                     .resizesWindow(window, windowState, widthRange, heightRange, saveCurrentBounds) {
                                         isGripDragging = it
                                     },

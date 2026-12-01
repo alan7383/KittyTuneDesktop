@@ -210,7 +210,7 @@ object ArtworkPalette {
         val ranked = buckets.values
             .map { arr ->
                 val hsv = FloatArray(3)
-                java.awt.Color.RGBtoHSB(arr[1] / arr[0], arr[2] / arr[0], arr[3] / arr[0], hsv)
+                com.alananasss.kittytune.core.Hsb.fromRgb(arr[1] / arr[0], arr[2] / arr[0], arr[3] / arr[0], hsv)
                 hsv to arr[0] * (0.5f + hsv[1])
             }
             .sortedByDescending { it.second }
@@ -235,7 +235,7 @@ object ArtworkPalette {
         }
 
         return spreadBrightness(chosen).map { hsv ->
-            Color(java.awt.Color.HSBtoRGB(hsv[0], max(hsv[1], MESH_SATURATION_FLOOR), hsv[2]))
+            Color(com.alananasss.kittytune.core.Hsb.toRgb(hsv[0], max(hsv[1], MESH_SATURATION_FLOOR), hsv[2]))
         }
     }
 
@@ -313,7 +313,7 @@ object ArtworkPalette {
                 val gg = (rgb shr 8) and 0xFF
                 val b = rgb and 0xFF
                 val hsv = FloatArray(3)
-                java.awt.Color.RGBtoHSB(r, gg, b, hsv)
+                com.alananasss.kittytune.core.Hsb.fromRgb(r, gg, b, hsv)
                 if (hsv[2] < 0.15f || (hsv[1] < 0.15f && hsv[2] > 0.9f)) continue
                 val key = ((hsv[0] * 12).toInt() shl 8) or ((hsv[1] * 4).toInt() shl 4) or (hsv[2] * 4).toInt()
                 val arr = buckets.getOrPut(key) { IntArray(4) }
@@ -332,7 +332,7 @@ object ArtworkPalette {
             val cg = arr[2] / arr[0];
             val cb = arr[3] / arr[0]
             val hsv = FloatArray(3)
-            java.awt.Color.RGBtoHSB(cr, cg, cb, hsv)
+            com.alananasss.kittytune.core.Hsb.fromRgb(cr, cg, cb, hsv)
             arr[0] * (0.5f + hsv[1])
         }!!
 
@@ -341,12 +341,12 @@ object ArtworkPalette {
         var b = best[3] / best[0]
 
         val hsv = FloatArray(3)
-        java.awt.Color.RGBtoHSB(r, gg, b, hsv)
+        com.alananasss.kittytune.core.Hsb.fromRgb(r, gg, b, hsv)
         when {
             clampValueTo != null -> hsv[2] = max(hsv[2], clampValueTo)
             clampDown -> hsv[2] = min(hsv[2], 0.45f)
         }
-        val adjusted = java.awt.Color.HSBtoRGB(hsv[0], hsv[1], hsv[2])
+        val adjusted = com.alananasss.kittytune.core.Hsb.toRgb(hsv[0], hsv[1], hsv[2])
         r = (adjusted shr 16) and 0xFF
         gg = (adjusted shr 8) and 0xFF
         b = adjusted and 0xFF

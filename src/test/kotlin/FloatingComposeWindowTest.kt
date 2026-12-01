@@ -84,7 +84,7 @@ class FloatingComposeWindowTest {
 
         val withBounds = fakeWindow(bounds = NucleusWindowBounds(12f, 24f, 400f, 120f))
         val rect = withBounds.boundsDp()
-        assertEquals(java.awt.Rectangle(12, 24, 400, 120), rect)
+        assertEquals(com.alananasss.kittytune.core.ScreenRect(12, 24, 400, 120), rect)
     }
 
     @Test

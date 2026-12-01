@@ -60,8 +60,8 @@ fun NucleusWindow.isShowingOnScreen(): Boolean {
 }
 
 /** Outer bounds in logical (dp) screen coordinates, or null while the window is not realised. */
-fun NucleusWindow.boundsDp(): java.awt.Rectangle? = boundsOnScreen()?.let {
-    java.awt.Rectangle(it.x.toInt(), it.y.toInt(), it.width.toInt(), it.height.toInt())
+fun NucleusWindow.boundsDp(): com.alananasss.kittytune.core.ScreenRect? = boundsOnScreen()?.let {
+    com.alananasss.kittytune.core.ScreenRect(it.x.toInt(), it.y.toInt(), it.width.toInt(), it.height.toInt())
 }
 
 /**
