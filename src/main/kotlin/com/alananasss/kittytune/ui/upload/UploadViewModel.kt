@@ -17,13 +17,11 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import org.jaudiotagger.audio.AudioFileIO
 import org.jaudiotagger.tag.FieldKey
-import java.awt.image.BufferedImage
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.net.URI
 import java.text.SimpleDateFormat
 import java.util.*
-import javax.imageio.ImageIO
 
 class UploadViewModel {
 
@@ -91,9 +89,9 @@ class UploadViewModel {
     var scheduledTimezone by mutableStateOf(TimeZone.getDefault().id)
 
     // Artwork
-    var artworkBitmap by mutableStateOf<BufferedImage?>(null)
+    var artworkBitmap by mutableStateOf<org.jetbrains.skia.Image?>(null)
     var artworkFile by mutableStateOf<File?>(null)
-    var tempArtworkBitmap by mutableStateOf<BufferedImage?>(null)
+    var tempArtworkBitmap by mutableStateOf<org.jetbrains.skia.Image?>(null)
 
     // Storefront / Commerce Option
     var selectedCommerceOption by mutableStateOf(CommerceOption.BUY_LINK)
@@ -105,7 +103,7 @@ class UploadViewModel {
     var storefrontLinkTitle by mutableStateOf("")
     var storefrontDescription by mutableStateOf("")
     var storefrontImageFile by mutableStateOf<File?>(null)
-    var storefrontBitmap by mutableStateOf<BufferedImage?>(null)
+    var storefrontBitmap by mutableStateOf<org.jetbrains.skia.Image?>(null)
     var storefrontImageUrl by mutableStateOf<String?>(null)
     var isSavingStorefront by mutableStateOf(false)
     var isDeletingStorefront by mutableStateOf(false)
@@ -287,7 +285,7 @@ class UploadViewModel {
                         val parsedArtwork = tag.firstArtwork
                         if (parsedArtwork != null && parsedArtwork.binaryData != null && artworkBitmap == null) {
                             try {
-                                val img = ImageIO.read(parsedArtwork.binaryData.inputStream())
+                                val img = com.alananasss.kittytune.core.image.SkiaImages.decode(parsedArtwork.binaryData)
                                 if (img != null) {
                                     artworkBitmap = img
                                 }
@@ -358,7 +356,7 @@ class UploadViewModel {
         artworkFile = file
         scope.launch(Dispatchers.IO) {
             try {
-                val img = ImageIO.read(file)
+                val img = com.alananasss.kittytune.core.image.SkiaImages.decode(file)
                 withContext(Dispatchers.Main) {
                     if (img != null) {
                         tempArtworkBitmap = img
@@ -381,7 +379,7 @@ class UploadViewModel {
         storefrontImageFile = file
         scope.launch(Dispatchers.IO) {
             try {
-                val img = ImageIO.read(file)
+                val img = com.alananasss.kittytune.core.image.SkiaImages.decode(file)
                 withContext(Dispatchers.Main) {
                     if (img != null) {
                         storefrontBitmap = img
@@ -817,13 +815,7 @@ class UploadViewModel {
 
     private suspend fun saveStorefrontInternal(trackUrn: String) {
         val imgBase64 = storefrontBitmap?.let { bmp ->
-            val baos = ByteArrayOutputStream()
-            val rgb = BufferedImage(bmp.width, bmp.height, BufferedImage.TYPE_INT_RGB)
-            val g = rgb.createGraphics()
-            g.drawImage(bmp, 0, 0, null)
-            g.dispose()
-            ImageIO.write(rgb, "JPEG", baos)
-            Base64.getEncoder().encodeToString(baos.toByteArray())
+            Base64.getEncoder().encodeToString(com.alananasss.kittytune.core.image.SkiaImages.encode(bmp, com.alananasss.kittytune.core.image.SkiaImages.Format.JPEG, quality = 75, jpegBackground = 0xFF000000.toInt()))
         }
         repo.createOrUpdateBuyModule(
             trackUrn = trackUrn,

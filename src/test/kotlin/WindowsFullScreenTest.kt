@@ -80,7 +80,7 @@ class WindowsFullScreenTest {
     @Test
     fun testClampFloatingBoundsMultiMonitor() {
         // Monitor 1: Primary [0, 0, 1920, 1080]
-        val mon1Usable = java.awt.Rectangle(0, 40, 1920, 1040)
+        val mon1Usable = com.alananasss.kittytune.core.ScreenRect(0, 40, 1920, 1040)
         val clamped1 = com.alananasss.kittytune.clampFloatingBounds(1200, 800, 200, 100, mon1Usable)
         assertEquals(200, clamped1.x)
         assertEquals(100, clamped1.y)
@@ -88,7 +88,7 @@ class WindowsFullScreenTest {
         assertEquals(800, clamped1.height)
 
         // Monitor 2: Right side [1920, 0, 1920, 1080]
-        val mon2Usable = java.awt.Rectangle(1920, 40, 1920, 1040)
+        val mon2Usable = com.alananasss.kittytune.core.ScreenRect(1920, 40, 1920, 1040)
         val clamped2 = com.alananasss.kittytune.clampFloatingBounds(1200, 800, 2100, 150, mon2Usable)
         assertEquals(2100, clamped2.x)
         assertEquals(150, clamped2.y)
@@ -96,7 +96,7 @@ class WindowsFullScreenTest {
         assertEquals(800, clamped2.height)
 
         // Monitor 3: Left side (negative coordinates) [-1920, 0, 1920, 1080]
-        val mon3Usable = java.awt.Rectangle(-1920, 0, 1920, 1080)
+        val mon3Usable = com.alananasss.kittytune.core.ScreenRect(-1920, 0, 1920, 1080)
         val clamped3 = com.alananasss.kittytune.clampFloatingBounds(1200, 800, -1500, 100, mon3Usable)
         assertEquals(-1500, clamped3.x)
         assertEquals(100, clamped3.y)

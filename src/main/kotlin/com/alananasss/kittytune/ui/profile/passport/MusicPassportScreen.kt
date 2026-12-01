@@ -139,27 +139,21 @@ import com.alananasss.kittytune.domain.User
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.awt.datatransfer.DataFlavor
-import java.awt.datatransfer.StringSelection
-import java.awt.datatransfer.Transferable
-import java.awt.datatransfer.UnsupportedFlavorException
-import java.awt.image.BufferedImage
 import java.io.File
 import java.text.NumberFormat
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
-import javax.imageio.ImageIO
 import kotlin.math.sin
 
 object PassportViewerState {
     var visible by mutableStateOf(false)
     var bitmap by mutableStateOf<ImageBitmap?>(null)
-    var image by mutableStateOf<BufferedImage?>(null)
+    var image by mutableStateOf<org.jetbrains.skia.Image?>(null)
     var passport by mutableStateOf<MusicPassport?>(null)
 
-    fun show(bitmap: ImageBitmap, image: BufferedImage?, passport: MusicPassport) {
+    fun show(bitmap: ImageBitmap, image: org.jetbrains.skia.Image?, passport: MusicPassport) {
         this.bitmap = bitmap
         this.image = image
         this.passport = passport
@@ -179,7 +173,7 @@ fun MusicPassportScreen(
     val viewModel: MusicPassportViewModel = viewModel { MusicPassportViewModel(currentUser) }
     val passport = viewModel.passport
     val bitmap = viewModel.bitmap
-    val awtImage = viewModel.awtImage
+    val passportImage = viewModel.image
     val accentArgb = MaterialTheme.colorScheme.primary.toArgb()
     val scope = rememberCoroutineScope()
 
@@ -193,10 +187,10 @@ fun MusicPassportScreen(
         if (passport != null) viewModel.renderIfNeeded(accentArgb)
     }
 
-    LaunchedEffect(bitmap, awtImage, passport) {
+    LaunchedEffect(bitmap, passportImage, passport) {
         if (PassportViewerState.visible && bitmap != null && passport != null) {
             PassportViewerState.bitmap = bitmap
-            PassportViewerState.image = awtImage
+            PassportViewerState.image = passportImage
             PassportViewerState.passport = passport
         }
     }
@@ -242,16 +236,16 @@ fun MusicPassportScreen(
                             ) {
                                 PassportCard(
                                     bitmap = bitmap,
-                                    onZoomClick = { PassportViewerState.show(bitmap, awtImage, passport) },
+                                    onZoomClick = { PassportViewerState.show(bitmap, passportImage, passport) },
                                     modifier = Modifier.heightIn(max = (this@BoxWithConstraints.maxHeight - 84.dp).coerceAtLeast(360.dp)),
                                 )
                             }
                             Spacer(Modifier.height(16.dp))
                             PassportActionsRow(
-                                image = awtImage,
+                                image = passportImage,
                                 passport = passport,
                                 onSave = {
-                                    awtImage?.let { img -> scope.launch { savePassportWithDialog(img, passport) } }
+                                    passportImage?.let { img -> scope.launch { savePassportWithDialog(img, passport) } }
                                 },
                             )
                         }
@@ -285,14 +279,14 @@ fun MusicPassportScreen(
                     ) {
                         PassportCard(
                             bitmap = bitmap,
-                            onZoomClick = { PassportViewerState.show(bitmap, awtImage, passport) },
+                            onZoomClick = { PassportViewerState.show(bitmap, passportImage, passport) },
                             modifier = Modifier.widthIn(max = 460.dp).fillMaxWidth(),
                         )
                         PassportActionsRow(
-                            image = awtImage,
+                            image = passportImage,
                             passport = passport,
                             onSave = {
-                                awtImage?.let { img -> scope.launch { savePassportWithDialog(img, passport) } }
+                                passportImage?.let { img -> scope.launch { savePassportWithDialog(img, passport) } }
                             },
                             modifier = Modifier.widthIn(max = 460.dp),
                         )
@@ -508,7 +502,7 @@ private fun PassportCard(
 
 @Composable
 private fun PassportActionsRow(
-    image: BufferedImage?,
+    image: org.jetbrains.skia.Image?,
     passport: MusicPassport,
     onSave: () -> Unit,
     modifier: Modifier = Modifier,
@@ -536,7 +530,7 @@ private fun PassportActionsRow(
  * trailing half opens the other ways to send the passport somewhere (share, print, MRZ).
  */
 @Composable
-private fun PassportCopySplitButton(image: BufferedImage?, passport: MusicPassport) {
+private fun PassportCopySplitButton(image: org.jetbrains.skia.Image?, passport: MusicPassport) {
     val scope = rememberCoroutineScope()
     var menuExpanded by remember { mutableStateOf(false) }
     Box {
@@ -609,8 +603,7 @@ private fun PassportCopySplitButton(image: BufferedImage?, passport: MusicPasspo
                 onClick = {
                     menuExpanded = false
                     val (line1, line2) = MusicPassportRender.mrzLines(passport)
-                    val sel = StringSelection("$line1\n$line2")
-                    com.alananasss.kittytune.core.AppClipboard.set(sel)
+                    com.alananasss.kittytune.core.AppClipboard.setText("$line1\n$line2")
                     Toaster.show(str("copied_to_clipboard"))
                 },
             )
@@ -1278,8 +1271,7 @@ private fun MrzCard(passport: MusicPassport) {
             Spacer(Modifier.width(12.dp))
             FilledTonalIconButton(
                 onClick = {
-                    val sel = StringSelection("$line1\n$line2")
-                    com.alananasss.kittytune.core.AppClipboard.set(sel)
+                    com.alananasss.kittytune.core.AppClipboard.setText("$line1\n$line2")
                     Toaster.show(str("copied_to_clipboard"))
                 },
                 shapes = IconButtonDefaults.shapes(),
@@ -1428,12 +1420,12 @@ fun PassportViewerOverlay() {
  * manager's "Print" would (the Windows print dialog, Preview on macOS, CUPS on Linux). Java's `PrinterJob`
  * dialog needs the AWT toolkit, which the app no longer starts.
  */
-private suspend fun printPassport(image: BufferedImage) {
+private suspend fun printPassport(image: org.jetbrains.skia.Image) {
     withContext(Dispatchers.IO) {
         runCatching {
             val dir = File(System.getProperty("java.io.tmpdir"), "kittytune-passport").apply { mkdirs() }
             val file = File(dir, "kittytune-passport-print.png")
-            file.outputStream().use { out -> ImageIO.write(image, "png", out) }
+            file.writeBytes(passportPng(image))
             check(com.alananasss.kittytune.core.DesktopShell.print(file))
         }.onFailure {
             withContext(Dispatchers.Main) { Toaster.show(str("passport_print_failed")) }
@@ -1441,7 +1433,7 @@ private suspend fun printPassport(image: BufferedImage) {
     }
 }
 
-private suspend fun revealPassportInFolder(image: BufferedImage, passport: MusicPassport) {
+private suspend fun revealPassportInFolder(image: org.jetbrains.skia.Image, passport: MusicPassport) {
     withContext(Dispatchers.IO) {
         runCatching {
             val file = writePassportTemp(image, passport)
@@ -1450,49 +1442,45 @@ private suspend fun revealPassportInFolder(image: BufferedImage, passport: Music
     }
 }
 
-private fun writePassportTemp(image: BufferedImage, passport: MusicPassport): File {
+private fun writePassportTemp(image: org.jetbrains.skia.Image, passport: MusicPassport): File {
     val dir = File(System.getProperty("java.io.tmpdir"), "kittytune-passport").apply { mkdirs() }
     val safeNo = passport.passportNo.replace("·", "-").lowercase(Locale.ROOT)
     val file = File(dir, "kittytune-passport-$safeNo.png")
-    file.outputStream().use { out -> ImageIO.write(image, "png", out) }
+    file.writeBytes(passportPng(image))
     return file
 }
 
-private class PassportImageTransferable(private val image: BufferedImage) : Transferable {
-    override fun getTransferDataFlavors(): Array<DataFlavor> = arrayOf(DataFlavor.imageFlavor)
-    override fun isDataFlavorSupported(flavor: DataFlavor?): Boolean = flavor == DataFlavor.imageFlavor
-    override fun getTransferData(flavor: DataFlavor?): Any =
-        if (flavor == DataFlavor.imageFlavor) image else throw UnsupportedFlavorException(flavor)
-}
+private fun passportPng(image: org.jetbrains.skia.Image): ByteArray =
+    com.alananasss.kittytune.core.image.SkiaImages.encode(image, com.alananasss.kittytune.core.image.SkiaImages.Format.PNG)
 
-private fun copyPassportToClipboard(image: BufferedImage) {
+private fun copyPassportToClipboard(image: org.jetbrains.skia.Image) {
     runCatching {
-        com.alananasss.kittytune.core.AppClipboard.set(PassportImageTransferable(image))
+        com.alananasss.kittytune.core.AppClipboard.setPng(passportPng(image))
         Toaster.show(str("cover_image_copied"))
     }.onFailure {
         Toaster.show(str("passport_save_failed"))
     }
 }
 
-private suspend fun savePassportWithDialog(image: BufferedImage, passport: MusicPassport) {
+private suspend fun savePassportWithDialog(image: org.jetbrains.skia.Image, passport: MusicPassport) {
     val safeNo = passport.passportNo.replace("·", "-").lowercase(Locale.ROOT)
     val defaultName = "kittytune-passport-$safeNo.png"
     val chosen = com.alananasss.kittytune.core.NativeFileDialog.saveFile(str("passport_save_image"), defaultName, "png") ?: return
     val target = if (chosen.name.endsWith(".png", ignoreCase = true)) chosen else File(chosen.parentFile, "${chosen.name}.png")
     val ok = withContext(Dispatchers.IO) {
         runCatching {
-            target.outputStream().use { out -> ImageIO.write(image, "png", out) }
+            target.writeBytes(passportPng(image))
             true
         }.getOrDefault(false)
     }
     Toaster.show(str(if (ok) "passport_saved" else "passport_save_failed"))
 }
 
-private suspend fun openPassportInViewer(image: BufferedImage, passport: MusicPassport) {
+private suspend fun openPassportInViewer(image: org.jetbrains.skia.Image, passport: MusicPassport) {
     withContext(Dispatchers.IO) {
         runCatching {
             val file = writePassportTemp(image, passport)
-            com.alananasss.kittytune.core.AppClipboard.set(PassportImageTransferable(image))
+            com.alananasss.kittytune.core.AppClipboard.setPng(passportPng(image))
             if (file.exists()) {
                 runCatching { com.alananasss.kittytune.core.DesktopShell.open(file.absolutePath) }
             }

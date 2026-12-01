@@ -5,7 +5,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.awt.Rectangle
+import com.alananasss.kittytune.core.ScreenRect
 
 class WindowBoundsRestorationTest {
 
@@ -15,7 +15,7 @@ class WindowBoundsRestorationTest {
         val metrics = ScreenMetricsDp(
             screenWidthDp = 1920,
             screenHeightDp = 1080,
-            usableBoundsDp = Rectangle(0, 0, 1920, 1040),
+            usableBoundsDp = ScreenRect(0, 0, 1920, 1040),
             scaleX = 1.0f,
             scaleY = 1.0f
         )
@@ -42,7 +42,7 @@ class WindowBoundsRestorationTest {
         val metrics = ScreenMetricsDp(
             screenWidthDp = 1280,
             screenHeightDp = 720,
-            usableBoundsDp = Rectangle(0, 0, 1280, 692),
+            usableBoundsDp = ScreenRect(0, 0, 1280, 692),
             scaleX = 1.5f,
             scaleY = 1.5f
         )
@@ -65,7 +65,7 @@ class WindowBoundsRestorationTest {
         val metrics = ScreenMetricsDp(
             screenWidthDp = 1920,
             screenHeightDp = 1080,
-            usableBoundsDp = Rectangle(0, 0, 1920, 1040),
+            usableBoundsDp = ScreenRect(0, 0, 1920, 1040),
             scaleX = 2.0f,
             scaleY = 2.0f
         )
@@ -82,7 +82,7 @@ class WindowBoundsRestorationTest {
 
     @Test
     fun testClampingPreservesExactFloatingBoundsWhenFitting() {
-        val usable = Rectangle(0, 40, 1920, 1040)
+        val usable = ScreenRect(0, 40, 1920, 1040)
         val clamped = clampFloatingBounds(1200, 800, 300, 150, usable)
 
         assertEquals("Width must be preserved", 1200, clamped.width)
@@ -93,7 +93,7 @@ class WindowBoundsRestorationTest {
 
     @Test
     fun testClampingKeepsWindowOnScreenWhenPositionOutOfBounds() {
-        val usable = Rectangle(0, 40, 1920, 1040)
+        val usable = ScreenRect(0, 40, 1920, 1040)
 
         // Window placed too far right: x = 1800 with width = 1200 (overflows past 1920)
         val clampedRight = clampFloatingBounds(1200, 800, 1800, 100, usable)

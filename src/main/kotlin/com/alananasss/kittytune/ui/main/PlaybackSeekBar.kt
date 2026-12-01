@@ -8,6 +8,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -43,6 +44,8 @@ internal fun PlaybackSeekBar(
 
     var drawnMs by remember { mutableLongStateOf(0L) }
     var playheadMs by remember { mutableLongStateOf(0L) }
+    // The bar's width in pixels: the playhead only has to move when it reaches the next one.
+    var barWidthPx by remember { androidx.compose.runtime.mutableIntStateOf(0) }
     val wheel = rememberWheelSeek(
         drawnMs = { drawnMs },
         reportedMs = { playheadMs },
@@ -59,13 +62,17 @@ internal fun PlaybackSeekBar(
         }
     }
 
+    val showRemaining = rememberShowRemainingTime()
     val preview = viewModel.uiScrubPosition?.let(::shownOf)
     val playhead = rememberSmoothPlayhead(
-        reportedMs = shownOf(viewModel.uiPlaybackPosition),
+        reportedMs = { shownOf(viewModel.uiPlaybackPosition) },
         isRunning = viewModel.uiIsPlaying && !viewModel.uiIsLoading,
         followsInput = wheel.isActive || viewModel.uiSeekPending,
         trackKey = trackKey,
         seekRevision = viewModel.seekBarRevision,
+        msPerPixel = if (barWidthPx > 0) duration.toFloat() / barWidthPx else 0f,
+        // Only a remaining-time label changes on its own second boundaries; a total does not move.
+        durationMs = if (showRemaining) duration else 0L,
     )
     playheadMs = playhead
     val position = (wheel.shownMs ?: preview ?: playhead).coerceIn(0L, duration)
@@ -101,7 +108,8 @@ internal fun PlaybackSeekBar(
                 enabled = duration > 0L,
                 colors = colors,
                 mix = mix,
-                modifier = modifier.seekWheel(wheel),
+                modifier = modifier.seekWheel(wheel)
+                    .onSizeChanged { barWidthPx = it.width },
             )
         }
     }

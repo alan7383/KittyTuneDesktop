@@ -1863,6 +1863,11 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         if (trimWatchJob != null) return
         trimWatchJob = viewModelScope.launch {
             while (isActive) {
+                // Parked until a trimmed track plays: polling at 50 Hz on the main thread for the whole life
+                // of the app woke the window's event loop fifty times a second, paused or not, trim or not.
+                if (!isPlaying || currentTrim.isEmpty) {
+                    androidx.compose.runtime.snapshotFlow { isPlaying && !currentTrim.isEmpty }.first { it }
+                }
                 delay(TRIM_TICK_MS)
                 if (!isPlaying || trimJumpInProgress || currentTrim.isEmpty) continue
                 applyTrimNow()
@@ -4004,7 +4009,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         private set
 
     /** Its artwork, loaded once when the card opens. */
-    var shareCardArtwork by mutableStateOf<java.awt.image.BufferedImage?>(null)
+    var shareCardArtwork by mutableStateOf<org.jetbrains.skia.Image?>(null)
         private set
 
     /** Up to two lines from where playback stands: the card's default lyrics, captured when it opens. */
@@ -4028,7 +4033,9 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         viewModelScope.launch {
             val image = withContext(Dispatchers.IO) {
                 runCatching {
-                    track.fullResArtwork?.let { url -> java.net.URI(url).toURL().openStream().use { javax.imageio.ImageIO.read(it) } }
+                    track.fullResArtwork?.let { url ->
+                        com.alananasss.kittytune.core.image.SkiaImages.decode(java.net.URI(url).toURL().openStream().use { it.readBytes() })
+                    }
                 }.getOrNull()
             }
             // A slow artwork for a card that was closed or replaced in the meantime is dropped.
@@ -4046,8 +4053,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
     fun shareTrack(track: Track) {
         val urlToShare = track.permalinkUrl ?: "https://soundcloud.com/tracks/${track.id}"
         try {
-            val selection = java.awt.datatransfer.StringSelection(urlToShare)
-            com.alananasss.kittytune.core.AppClipboard.set(selection)
+            com.alananasss.kittytune.core.AppClipboard.setText(urlToShare)
             com.alananasss.kittytune.core.Toaster.confirm(str("artist_link_copied"))
         } catch (e: Exception) {
             e.printStackTrace()
@@ -6837,8 +6843,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         val urlToShare = playlist.permalinkUrl ?: "https://soundcloud.com/playlists/${playlist.id}"
         // Desktop "share" = copy the link to the clipboard + toast (same as shareTrack).
         try {
-            val selection = java.awt.datatransfer.StringSelection(urlToShare)
-            com.alananasss.kittytune.core.AppClipboard.set(selection)
+            com.alananasss.kittytune.core.AppClipboard.setText(urlToShare)
             com.alananasss.kittytune.core.Toaster.confirm(str("artist_link_copied"))
         } catch (e: Exception) {
             e.printStackTrace()
@@ -7673,8 +7678,6 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         }
     }
 
-    private fun loadBitmap(url: String): java.awt.image.BufferedImage? = ArtworkPalette.load(url)
-
     /**
      * Keeps the dynamic theme on the cover of whatever is playing.
      *
@@ -8234,7 +8237,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
 
     private fun buildMediaItem(
         track: Track,
-        bitmap: java.awt.image.BufferedImage?,
+        bitmap: com.alananasss.kittytune.core.image.ArgbImage?,
         urlOverride: String? = null,
         offlineKeySetId: ByteArray? = null,
         mimeTypeOverride: String? = null,
@@ -8250,9 +8253,10 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
 
         if (bitmap != null) {
             try {
-                val stream = java.io.ByteArrayOutputStream()
-                javax.imageio.ImageIO.write(bitmap, "jpg", stream)
-                metadataBuilder.setArtworkData(stream.toByteArray(), MediaMetadata.PICTURE_TYPE_FRONT_COVER)
+                val jpeg = com.alananasss.kittytune.core.image.SkiaImages.encode(
+                    com.alananasss.kittytune.core.image.SkiaImages.fromArgb(bitmap), com.alananasss.kittytune.core.image.SkiaImages.Format.JPEG,
+                )
+                metadataBuilder.setArtworkData(jpeg, MediaMetadata.PICTURE_TYPE_FRONT_COVER)
             } catch (_: Exception) {
             }
         }

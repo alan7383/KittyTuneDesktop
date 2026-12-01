@@ -1,6 +1,7 @@
 @file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
 package com.alananasss.kittytune.ui.setup
 
+import com.alananasss.kittytune.ui.common.appPainterResource
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateColorAsState
@@ -43,7 +44,6 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -75,8 +75,8 @@ internal val SetupStep.polygon: RoundedPolygon
 @Composable
 internal fun StepIcon(step: SetupStep, size: Dp, tint: Color, modifier: Modifier = Modifier) {
     when (step) {
-        SetupStep.ACCOUNT -> Icon(painterResource("icons/soundcloud.svg"), null, modifier.size(size, size * 0.625f), tint = tint)
-        SetupStep.DISCORD -> Icon(painterResource("icons/discord.svg"), null, modifier.size(size), tint = tint)
+        SetupStep.ACCOUNT -> Icon(appPainterResource("icons/soundcloud.svg"), null, modifier.size(size, size * 0.625f), tint = tint)
+        SetupStep.DISCORD -> Icon(appPainterResource("icons/discord.svg"), null, modifier.size(size), tint = tint)
         else -> Icon(step.icon, null, modifier.size(size), tint = tint)
     }
 }
@@ -183,7 +183,7 @@ internal fun HeroPane(
     Surface(modifier, shape = RoundedCornerShape(40.dp), color = cs.primaryContainer, contentColor = cs.onPrimaryContainer) {
         Column(Modifier.fillMaxSize().padding(28.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Icon(painterResource("icons/kittytune.svg"), null, Modifier.size(32.dp))
+                Icon(appPainterResource("icons/kittytune.svg"), null, Modifier.size(32.dp))
                 Text("KittyTune", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             }
             BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {

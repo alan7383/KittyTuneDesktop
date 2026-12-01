@@ -1433,6 +1433,7 @@
     <string name="update_btn_download">Download &amp; Install</string>
     <string name="update_btn_minimize">Minimize to background</string>
     <string name="update_btn_pause">Pause</string>
+    <string name="update_aur_managed">KittyTune was installed from the AUR (%1$s): update it with your AUR helper, for example yay -Syu.</string>
     <string name="update_mac_manual">Open the disk image and copy KittyTune to Applications to finish the update.</string>
     <string name="update_mac_failed">KittyTune could not install the update. Open the update log for details.</string>
     <string name="update_btn_restart">Restart application</string>

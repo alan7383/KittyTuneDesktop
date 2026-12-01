@@ -31,7 +31,6 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.awt.image.BufferedImage
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -46,7 +45,7 @@ class MusicPassportViewModel(private val initialUser: User? = null) : ViewModel(
     var bitmap by mutableStateOf<ImageBitmap?>(null)
         private set
 
-    var awtImage by mutableStateOf<BufferedImage?>(null)
+    var image by mutableStateOf<org.jetbrains.skia.Image?>(null)
         private set
 
     var isLoading by mutableStateOf(true)
@@ -67,14 +66,14 @@ class MusicPassportViewModel(private val initialUser: User? = null) : ViewModel(
     fun renderIfNeeded(accentArgb: Int) {
         val current = passport ?: return
         val key = current to accentArgb
-        if (renderedFor == key && bitmap != null && awtImage != null) return
+        if (renderedFor == key && bitmap != null && image != null) return
         renderedFor = key
         renderJob?.cancel()
         renderJob = viewModelScope.launch {
             val colored = current.copy(accentArgb = accentArgb)
-            val renderedAwt = MusicPassportRender.render(colored)
-            awtImage = renderedAwt
-            bitmap = withContext(Dispatchers.Default) { renderedAwt.toComposeImageBitmap() }
+            val rendered = MusicPassportRender.render(colored)
+            image = rendered
+            bitmap = withContext(Dispatchers.Default) { rendered.toComposeImageBitmap() }
         }
     }
 

@@ -20,8 +20,11 @@ class ShareCardTest {
     private val url = "https://soundcloud.com/tove-lo/habits-stay-high"
 
     /** A cover with some texture, so the modules carry real artwork. */
-    private fun cover(): BufferedImage = BufferedImage(300, 300, BufferedImage.TYPE_INT_RGB).also { img ->
+    private fun cover(): org.jetbrains.skia.Image {
+        val img = BufferedImage(300, 300, BufferedImage.TYPE_INT_RGB)
         for (y in 0 until 300) for (x in 0 until 300) img.setRGB(x, y, ((x * 255 / 300) shl 16) or ((y * 255 / 300) shl 8) or 0x60)
+        val png = java.io.ByteArrayOutputStream().also { ImageIO.write(img, "png", it) }.toByteArray()
+        return org.jetbrains.skia.Image.makeFromEncoded(png)
     }
 
     private fun decode(image: BufferedImage): String {
@@ -77,12 +80,13 @@ class ShareCardTest {
         assumeTrue("run through headlessTest (isolated profile)", System.getenv("APPDATA")?.contains("test-profile") == true)
         val lyrics = renderShareCard(null, "Habits (Stay High)", "Tove Lo", ShareCardStyle.Neutral, null,
             listOf("I eat my dinner in my bathtub", "Then I go to sex clubs"))
-        assertEquals(1080, lyrics.width)
-        assertEquals(1350, lyrics.height)
+        val lyricsImage = ImageIO.read(lyrics.inputStream())
+        assertEquals(1080, lyricsImage.width)
+        assertEquals(1350, lyricsImage.height)
         File("build/previews").mkdirs()
-        ImageIO.write(lyrics, "png", File("build/previews/share-card-lyrics.png"))
+        File("build/previews/share-card-lyrics.png").writeBytes(lyrics)
         val qr = QrCoverRenderer.render(url, cover(), 1024)
         val song = renderShareCard(null, "Habits (Stay High)", "Tove Lo", ShareCardStyle.Neutral, qr, null)
-        ImageIO.write(song, "png", File("build/previews/share-card-qr.png"))
+        File("build/previews/share-card-qr.png").writeBytes(song)
     }
 }

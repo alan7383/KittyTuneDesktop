@@ -76,7 +76,6 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -160,7 +159,7 @@ private val slides = listOf(
     ),
     WhatsNewSlide(
         "whats_new_discord_title", "whats_new_discord_body",
-        MaterialShapes.Sunny, Accent.PRIMARY, { painterResource("drawable/ic_discord.xml") },
+        MaterialShapes.Sunny, Accent.PRIMARY, { appPainterResource("drawable/ic_discord.xml") },
         WhatsNewAction.DISCORD, "whats_new_discord_action",
     ),
 )

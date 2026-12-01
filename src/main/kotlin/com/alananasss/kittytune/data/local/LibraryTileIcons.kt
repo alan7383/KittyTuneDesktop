@@ -2,7 +2,6 @@ package com.alananasss.kittytune.data.local
 
 import com.alananasss.kittytune.core.AppDirs
 import java.io.File
-import javax.imageio.ImageIO
 
 /**
  * The images standing in for the built-in icons of the fixed library tiles (issue #33).
@@ -54,7 +53,7 @@ object LibraryTileIcons {
         }
     }
 
-    /** Whether ImageIO can actually decode this file, which is what the tile will have to do. */
+    /** Whether the file can actually be decoded, which is what the tile will have to do. */
     private fun decodes(file: File): Boolean =
-        runCatching { ImageIO.read(file) != null }.getOrDefault(false)
+        runCatching { com.alananasss.kittytune.core.image.SkiaImages.decode(file) != null }.getOrDefault(false)
 }

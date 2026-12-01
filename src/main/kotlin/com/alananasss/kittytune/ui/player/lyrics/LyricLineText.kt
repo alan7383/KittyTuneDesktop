@@ -407,6 +407,7 @@ internal fun rememberSmoothPosition(
     positionMs: () -> Long,
     isPlaying: Boolean,
     speed: Float,
+    slow: Boolean = false,
 ): State<Float> {
     val initial = positionMs()
     val smooth = remember { mutableFloatStateOf(initial.toFloat()) }
@@ -422,7 +423,7 @@ internal fun rememberSmoothPosition(
         var lastReported = positionMs().toFloat()
         var lastReportedAtMs = System.currentTimeMillis()
         while (isActive) {
-            com.alananasss.kittytune.ui.common.withAmbientFrameNanos(ambientClock) {
+            val onTick: (Long) -> Unit = {
                 val now = System.currentTimeMillis()
                 val reported = positionMs().toFloat()
                 if (reported != lastReported) {
@@ -432,6 +433,10 @@ internal fun rememberSmoothPosition(
                 val elapsed = (now - lastReportedAtMs).coerceIn(0L, MAX_EXTRAPOLATION_MS)
                 smooth.floatValue = lastReported + (elapsed * speed)
             }
+            // [slow]: the half-rate ticks the player bar's seek bar also moves on, so the line beside it costs no
+            // frames of its own (each one repaints the whole window).
+            if (slow) com.alananasss.kittytune.ui.common.withSlowAmbientFrameNanos(ambientClock, onTick)
+            else com.alananasss.kittytune.ui.common.withAmbientFrameNanos(ambientClock, onTick)
         }
     }
     return smooth

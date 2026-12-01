@@ -1,5 +1,6 @@
 package com.alananasss.kittytune.ui.share
 
+import com.alananasss.kittytune.ui.common.appPainterResource
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -31,7 +32,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.material3.Text
-import androidx.compose.ui.res.painterResource
 
 /**
  * A colour pairing for a share card, taken from the artwork.
@@ -156,7 +156,7 @@ fun ShareCard(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Image(
-                painter = painterResource("drawable/ic_kittytune_logo.xml"),
+                painter = appPainterResource("drawable/ic_kittytune_logo.xml"),
                 contentDescription = null,
                 modifier = Modifier.size(18.dp),
             )

@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlin.math.roundToInt
 
 /** Draws a pixel image scaled to fit, centred, with nearest-neighbour filtering (crisp pixels). */
@@ -102,10 +103,14 @@ fun PetSprite(
     val speed by rememberUpdatedState(settings.speed)
     val half by rememberUpdatedState(halfTime)
     val bpm by rememberUpdatedState(fallbackBpm)
-    if (animate) {
+    // Held still while nobody can see the window it is in: every new frame repaints that whole window.
+    val seenFlow = com.alananasss.kittytune.core.LocalWindowSeenFlow.current
+    if (animate && com.alananasss.kittytune.core.LocalWindowSeen.current) {
         LaunchedEffect(shown, framesKey) {
             var beats = 0L
             while (true) {
+                // Live, as a minimised window recomposes nothing (see LocalWindowSeenFlow).
+                if (!seenFlow.value) seenFlow.first { it }
                 if (shown.isDance) {
                     // dancing while music plays: step exactly on each beat the listener hears
                     val next = PetState.nextHeardBeat(minAheadMs = 30)

@@ -3268,6 +3268,7 @@
     <!-- macOS menus and updates -->
     <string name="menu_go">Git</string>
     <string name="menu_window">Pencere</string>
+    <string name="update_aur_managed">KittyTune AUR\'dan kuruldu (%1$s): AUR yardımcınla güncelle, örneğin yay -Syu.</string>
     <string name="update_mac_manual">Güncellemeyi tamamlamak için disk görüntüsünü aç ve KittyTune’u Uygulamalar klasörüne kopyala.</string>
     <string name="update_mac_failed">KittyTune güncellemeyi yükleyemedi. Ayrıntılar için güncelleme günlüğünü aç.</string>
     <string name="pref_pause_listen_history">Dinleme geçmişini duraklat</string>

@@ -1,6 +1,7 @@
 @file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 package com.alananasss.kittytune.ui.setup
 
+import com.alananasss.kittytune.ui.common.appPainterResource
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
@@ -25,7 +26,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -206,7 +206,7 @@ private fun SavedAccountRow(account: TokenManager.SavedAccount, active: Boolean,
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     if (active) Icon(Icons.Rounded.CheckCircle, null, Modifier.size(16.dp), tint = cs.primary)
-                    else Icon(painterResource("icons/soundcloud.svg"), null, Modifier.size(20.dp, 12.dp), tint = cs.onSurfaceVariant)
+                    else Icon(appPainterResource("icons/soundcloud.svg"), null, Modifier.size(20.dp, 12.dp), tint = cs.onSurfaceVariant)
                     Text(if (active) str("setup_discord_connected") else "SoundCloud", style = MaterialTheme.typography.bodyMedium,
                         color = if (active) cs.primary else cs.onSurfaceVariant)
                 }

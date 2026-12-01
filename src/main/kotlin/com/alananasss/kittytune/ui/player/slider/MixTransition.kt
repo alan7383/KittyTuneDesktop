@@ -1,5 +1,6 @@
 package com.alananasss.kittytune.ui.player.slider
 
+import com.alananasss.kittytune.core.awaitSeen
 import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
@@ -247,6 +248,7 @@ fun rememberMixTransition(): MixTransition {
     // The player reports its position four times a second and the fade publishes its progress as it goes,
     // but neither keeps time while the bar catches up after a mix: those steps
     // were drawn as jumps. Frames are asked for only while such a glide runs.
+    val seenFlow = com.alananasss.kittytune.core.LocalWindowSeenFlow.current
     LaunchedEffect(mix, isSeen) {
         var last = 0L
         while (isActive) {
@@ -265,6 +267,8 @@ fun rememberMixTransition(): MixTransition {
             } else {
                 last = 0L
                 delay(IDLE_CHECK_MS)
+                // Live visibility: a minimised window recomposes nothing, so isSeen alone never parks this.
+                seenFlow.awaitSeen()
             }
         }
     }

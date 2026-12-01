@@ -57,11 +57,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jetbrains.skia.EncodedImageFormat
-import java.awt.datatransfer.DataFlavor
-import java.awt.datatransfer.StringSelection
-import java.awt.datatransfer.Transferable
-import java.awt.datatransfer.UnsupportedFlavorException
-import java.awt.image.BufferedImage
 import java.io.File
 
 /**
@@ -71,7 +66,7 @@ import java.io.File
  */
 @Composable
 fun ShareCardSheet(
-    artwork: BufferedImage?,
+    artwork: org.jetbrains.skia.Image?,
     title: String,
     artist: String,
     trackUrl: String?,
@@ -108,7 +103,7 @@ fun ShareCardSheet(
         }
     }
 
-    val renderCard: suspend () -> BufferedImage = {
+    val renderCard: suspend () -> ByteArray = {
         val qr = qrCover.takeIf { asQr && !lyricsFace }
         val style = selected
         withContext(Dispatchers.Default) {
@@ -235,7 +230,7 @@ fun ShareCardSheet(
                 OutlinedButton(
                     onClick = {
                         val text = shareText(selectedLyrics, title, artist, trackUrl)
-                        StringSelection(text).let { com.alananasss.kittytune.core.AppClipboard.set(it) }
+                        com.alananasss.kittytune.core.AppClipboard.setText(text)
                         Toaster.show(str("share_card_text_copied"))
                     },
                     shapes = ButtonDefaults.shapes(),
@@ -273,7 +268,7 @@ fun ShareCardSheet(
                         busy = true
                         scope.launch {
                             val image = renderCard()
-                            com.alananasss.kittytune.core.AppClipboard.set(ImageTransferable(image))
+                            com.alananasss.kittytune.core.AppClipboard.setPng(image)
                             busy = false
                             Toaster.show(str("artist_share_image_copied"))
                         }
@@ -321,7 +316,7 @@ internal fun renderShareCard(
     style: ShareCardStyle,
     qrCover: ImageBitmap?,
     lyrics: List<String>?,
-): BufferedImage {
+): ByteArray {
     val widthPx = (CARD_WIDTH.value * EXPORT_DENSITY).toInt()
     val heightPx = (widthPx * 5f / 4f).toInt()
     val scene = ImageComposeScene(width = widthPx, height = heightPx, density = Density(EXPORT_DENSITY)) {
@@ -333,9 +328,7 @@ internal fun renderShareCard(
         scene.render(0L).close()
         // A second frame so the type's shrink-to-fit pass has settled.
         return scene.render(1_000_000_000L).use { image ->
-            image.encodeToData(EncodedImageFormat.PNG)!!.use { data ->
-                javax.imageio.ImageIO.read(data.bytes.inputStream())
-            }
+            image.encodeToData(EncodedImageFormat.PNG)!!.use { data -> data.bytes }
         }
     } finally {
         scene.close()
@@ -343,28 +336,24 @@ internal fun renderShareCard(
 }
 
 /** Asks where to save the card and writes it as a PNG; null when the listener cancels. */
-private suspend fun saveCard(image: BufferedImage, title: String): File? {
+private suspend fun saveCard(png: ByteArray, title: String): File? {
     val safeName = title.replace(Regex("""[\\/:*?"<>|]"""), "").trim().ifBlank { "KittyTune" }
     val chosen = com.alananasss.kittytune.core.NativeFileDialog.saveFile(str("share_card_save_image"), "$safeName.png", "png") ?: return null
     val file = if (chosen.name.endsWith(".png", ignoreCase = true)) chosen else File(chosen.parentFile, "${chosen.name}.png")
-    withContext(Dispatchers.IO) { javax.imageio.ImageIO.write(image, "png", file) }
+    withContext(Dispatchers.IO) { file.writeBytes(png) }
     return file
-}
-
-private class ImageTransferable(private val image: BufferedImage) : Transferable {
-    override fun getTransferDataFlavors(): Array<DataFlavor> = arrayOf(DataFlavor.imageFlavor)
-    override fun isDataFlavorSupported(flavor: DataFlavor?) = flavor == DataFlavor.imageFlavor
-    override fun getTransferData(flavor: DataFlavor?): Any =
-        if (flavor == DataFlavor.imageFlavor) image else throw UnsupportedFlavorException(flavor)
 }
 
 /**
  * The styles the artwork offers: its darkest shade first (a cover usually sits best on it), then the brighter
  * ones; text is dark or light per shade by luminance.
  */
-private fun BufferedImage?.toShareCardStyles(): List<ShareCardStyle> {
-    val image = this ?: return listOf(ShareCardStyle.Neutral)
-    val shades = runCatching { ArtworkPalette.meshPalette(image, count = 4) }.getOrDefault(emptyList())
+private fun org.jetbrains.skia.Image?.toShareCardStyles(): List<ShareCardStyle> {
+    val cover = this ?: return listOf(ShareCardStyle.Neutral)
+    val shades = runCatching {
+        val pixels = com.alananasss.kittytune.core.image.SkiaImages.toArgb(com.alananasss.kittytune.core.image.SkiaImages.fitWithin(cover, 256))
+        ArtworkPalette.meshPalette(pixels, count = 4)
+    }.getOrDefault(emptyList())
     if (shades.isEmpty()) return listOf(ShareCardStyle.Neutral)
     return shades.asReversed()
         .map { color -> ShareCardStyle(background = color, onBackground = if (color.isLight()) Color(0xFF101010) else Color.White) }

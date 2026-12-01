@@ -73,7 +73,8 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.onPointerEvent
-import java.awt.image.BufferedImage
+import com.alananasss.kittytune.core.image.ArgbImage
+import com.alananasss.kittytune.core.image.toComposeImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.input.pointer.pointerInput
@@ -96,11 +97,11 @@ import kotlin.math.roundToInt
 
 private sealed interface PhotoStep {
     data object Pick : PhotoStep
-    data class Crop(val bitmap: BufferedImage) : PhotoStep
-    data class Markers(val crop: BufferedImage) : PhotoStep
-    data class Analyzing(val crop: BufferedImage) : PhotoStep
-    data class Result(val crop: BufferedImage, val result: PetPhotoResult) : PhotoStep
-    data class Edit(val crop: BufferedImage, val result: PetPhotoResult) : PhotoStep
+    data class Crop(val bitmap: ArgbImage) : PhotoStep
+    data class Markers(val crop: ArgbImage) : PhotoStep
+    data class Analyzing(val crop: ArgbImage) : PhotoStep
+    data class Result(val crop: ArgbImage, val result: PetPhotoResult) : PhotoStep
+    data class Edit(val crop: ArgbImage, val result: PetPhotoResult) : PhotoStep
 }
 
 /** Experimental: turn a photo of your cat into its pixel look (coat colours, pattern, eyes). */
@@ -266,7 +267,7 @@ private fun PickStep(settings: PetSettings, error: Boolean, onPick: () -> Unit) 
 
 /** Pan (drag) and zoom (mouse wheel, or pinch) the photo under a round guide; the visible square is what gets analysed. */
 @Composable
-private fun CropStep(bitmap: BufferedImage, onRetake: () -> Unit, onDone: (BufferedImage) -> Unit) {
+private fun CropStep(bitmap: ArgbImage, onRetake: () -> Unit, onDone: (ArgbImage) -> Unit) {
     val image = remember(bitmap) { bitmap.toComposeImageBitmap() }
     var zoom by remember { mutableFloatStateOf(1f) }
     var offset by remember { mutableStateOf(Offset.Zero) }
@@ -349,7 +350,7 @@ private fun CropStep(bitmap: BufferedImage, onRetake: () -> Unit, onDone: (Buffe
                 val x = ((0 - left) / s).roundToInt().coerceIn(0, bitmap.width - 1)
                 val y = ((0 - top) / s).roundToInt().coerceIn(0, bitmap.height - 1)
                 val side = (boxPx / s).roundToInt().coerceAtMost(min(bitmap.width - x, bitmap.height - y)).coerceAtLeast(8)
-                onDone(bitmap.getSubimage(x, y, side, side))
+                onDone(bitmap.crop(x, y, side, side))
             }, shapes = ButtonDefaults.shapes()) {
                 Text(str("pet_photo_next"))
                 Spacer(Modifier.width(6.dp))
@@ -361,7 +362,7 @@ private fun CropStep(bitmap: BufferedImage, onRetake: () -> Unit, onDone: (Buffe
 
 /** Drag the two eye rings and the nose dot onto the cat: the sprite head is laid over them. */
 @Composable
-private fun MarkersStep(crop: BufferedImage, onBack: () -> Unit, onDone: (PetLandmarks) -> Unit) {
+private fun MarkersStep(crop: ArgbImage, onBack: () -> Unit, onDone: (PetLandmarks) -> Unit) {
     val image = remember(crop) { crop.toComposeImageBitmap() }
     val d = PetLandmarks.DEFAULT
     val points = remember { mutableStateListOf(Offset(d.leftEyeX, d.leftEyeY), Offset(d.rightEyeX, d.rightEyeY), Offset(d.noseX, d.noseY)) }
@@ -459,7 +460,7 @@ private fun LegendDot(color: Color, label: String) {
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun AnalyzingStep(crop: BufferedImage, settings: PetSettings) {
+private fun AnalyzingStep(crop: ArgbImage, settings: PetSettings) {
     val image = remember(crop) { crop.toComposeImageBitmap() }
     Column(
         Modifier
@@ -489,7 +490,7 @@ private fun AnalyzingStep(crop: BufferedImage, settings: PetSettings) {
 
 @Composable
 private fun ResultStep(
-    crop: BufferedImage,
+    crop: ArgbImage,
     result: PetPhotoResult,
     settings: PetSettings,
     onRetry: () -> Unit,
@@ -599,33 +600,16 @@ private fun DetectedRow(label: String, value: String) {
 }
 
 /** Decodes [file] at a sensible size (<= 2048 px) with its EXIF rotation applied (photos from phones). */
-private fun decodeOriented(file: File): BufferedImage? {
+private fun decodeOriented(file: File): ArgbImage? {
     val bytes = file.readBytes()
-    val decoded = runCatching { javax.imageio.ImageIO.read(java.io.ByteArrayInputStream(bytes)) }.getOrNull()
-        ?: runCatching {
-            // ImageIO knows no WebP: Skia does
-            org.jetbrains.skia.Image.makeFromEncoded(bytes).toComposeImageBitmap().let { img ->
-                val out = BufferedImage(img.width, img.height, BufferedImage.TYPE_INT_ARGB)
-                val px = IntArray(img.width * img.height)
-                img.readPixels(px)
-                out.setRGB(0, 0, img.width, img.height, px, 0, img.width)
-                out
-            }
-        }.getOrNull()
-        ?: return null
-    var bmp = decoded
-    val longest = max(bmp.width, bmp.height)
-    if (longest > 2048) {
-        val k = 2048f / longest
-        bmp = PetPhotoAnalyzer.scaled(bmp, (bmp.width * k).roundToInt().coerceAtLeast(1), (bmp.height * k).roundToInt().coerceAtLeast(1))
-    } else if (bmp.type != BufferedImage.TYPE_INT_ARGB) {
-        bmp = PetPhotoAnalyzer.scaled(bmp, bmp.width, bmp.height)
-    }
+    // Skia reads JPEG, PNG and WebP alike (ImageIO knew no WebP).
+    val decoded = com.alananasss.kittytune.core.image.SkiaImages.decode(bytes) ?: return null
+    val bmp = com.alananasss.kittytune.core.image.SkiaImages.toArgb(com.alananasss.kittytune.core.image.SkiaImages.fitWithin(decoded, 2048))
     val rotation = jpegOrientation(bytes)
     if (rotation == 0) return bmp
     val w = bmp.width
     val h = bmp.height
-    val out = if (rotation == 180) BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB) else BufferedImage(h, w, BufferedImage.TYPE_INT_ARGB)
+    val out = if (rotation == 180) ArgbImage(w, h) else ArgbImage(h, w)
     for (y in 0 until h) for (x in 0 until w) {
         val c = bmp.getRGB(x, y)
         when (rotation) {

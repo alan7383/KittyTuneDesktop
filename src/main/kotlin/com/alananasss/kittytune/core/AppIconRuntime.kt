@@ -5,7 +5,6 @@ import org.jetbrains.skia.ColorAlphaType
 import org.jetbrains.skia.ColorType
 import org.jetbrains.skia.Image
 import org.jetbrains.skia.ImageInfo
-import java.awt.image.BufferedImage
 import kotlin.math.roundToInt
 
 /**
@@ -84,7 +83,7 @@ object AppIconRuntime {
         }
     }.getOrNull()
 
-    private fun fillTransparentCornersSkia(source: Image): Image {
+    internal fun fillTransparentCornersSkia(source: Image): Image {
         val w = source.width
         val h = source.height
         val pixels = IconEncoders.readUnpremulArgb(source)
@@ -100,30 +99,6 @@ object AppIconRuntime {
             raw[base + 3] = ((argb ushr 24) and 0xFF).toByte()
         }
         return Image.makeRaster(info, raw, w * 4)
-    }
-
-    /**
-     * Fills any transparent pixels (e.g. rounded squircle corners from Android adaptive icons)
-     * by ray-marching towards the center to find the nearest opaque pixel.
-     */
-    fun fillTransparentCorners(source: BufferedImage): BufferedImage {
-        val w = source.width
-        val h = source.height
-        // Quick check: if the 4 extreme corners are already fully opaque, nothing to fill
-        if ((source.getRGB(0, 0) ushr 24) == 255 &&
-            (source.getRGB(w - 1, 0) ushr 24) == 255 &&
-            (source.getRGB(0, h - 1) ushr 24) == 255 &&
-            (source.getRGB(w - 1, h - 1) ushr 24) == 255
-        ) {
-            return source
-        }
-
-        val pixels = IntArray(w * h)
-        source.getRGB(0, 0, w, h, pixels, 0, w)
-        if (!fillTransparentCornerPixels(pixels, w, h)) return source
-        val result = BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB)
-        result.setRGB(0, 0, w, h, pixels, 0, w)
-        return result
     }
 
     private fun fillTransparentCornerPixels(pixels: IntArray, w: Int, h: Int): Boolean {

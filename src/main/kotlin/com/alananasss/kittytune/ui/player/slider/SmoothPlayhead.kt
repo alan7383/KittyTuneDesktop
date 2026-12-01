@@ -1,5 +1,6 @@
 package com.alananasss.kittytune.ui.player.slider
 
+import com.alananasss.kittytune.core.awaitSeen
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -44,42 +45,78 @@ private const val IDLE_CHECK_MS = 64L
  */
 @Composable
 internal fun rememberSmoothPlayhead(
-    reportedMs: Long,
+    reportedMs: () -> Long,
     isRunning: Boolean,
     followsInput: Boolean,
     trackKey: Any?,
     seekRevision: Long,
+    msPerPixel: Float = 0f,
+    durationMs: Long = 0L,
 ): Long {
     val isSeen = com.alananasss.kittytune.core.LocalWindowSeen.current
     val clock = remember { PlayheadClock() }
     // The restored window can draw before the frame loop restarts.
-    val shown = remember(trackKey, seekRevision, isSeen, followsInput) { mutableLongStateOf(reportedMs) }
-    val reported by rememberUpdatedState(reportedMs)
+    val shown = remember(trackKey, seekRevision, isSeen, followsInput) { mutableLongStateOf(reportedMs()) }
+    // A lambda read inside the loop, not a value: reading the player's position during composition recomposed the
+    // bar on each of its four or five reports a second, and each of those was a frame of its own.
+    val reportedSource by rememberUpdatedState(reportedMs)
     val running by rememberUpdatedState(isRunning)
+    val pixelMs by rememberUpdatedState(msPerPixel)
+    val duration by rememberUpdatedState(durationMs)
+    // With another app in front, the bar moves once a second, with its time label: one frame a second instead of
+    // one per pixel, for a window the user is not looking at closely (each frame repaints the whole window).
+    val focused by rememberUpdatedState(com.alananasss.kittytune.core.LocalWindowFocused.current)
 
     val ambientClock = com.alananasss.kittytune.ui.common.LocalAmbientClock.current
+    val seenFlow = com.alananasss.kittytune.core.LocalWindowSeenFlow.current
     // A hidden window draws no playhead, so the clock must not keep asking for frames for one: it sat there
     // awaiting the ambient pulse for as long as music played, even minimised (see WindowVisibility).
     LaunchedEffect(shown, ambientClock) {
-        shown.longValue = clock.step(reported, trackKey, direct = true, running = false, now = System.nanoTime())
+        shown.longValue = clock.step(reportedSource(), trackKey, direct = true, running = false, now = System.nanoTime())
         if (!isSeen || followsInput) return@LaunchedEffect
         while (isActive) {
             val animate = running || clock.isGliding
             if (!animate) {
                 // Follow paused reports without asking for frames, unless a discontinuity starts a slide.
-                shown.longValue = clock.step(reported, trackKey, direct = false, running = false, now = System.nanoTime())
-                if (!clock.isGliding) delay(IDLE_CHECK_MS)
+                shown.longValue = clock.step(reportedSource(), trackKey, direct = false, running = false, now = System.nanoTime())
+                if (!clock.isGliding) {
+                    delay(IDLE_CHECK_MS)
+                    // A minimised window recomposes nothing, so isSeen above stays true: wait on the live value.
+                    seenFlow.awaitSeen()
+                }
                 continue
             }
             // Steady playback moves the playhead a few pixels a second, which the shared ambient pulse draws as
             // smoothly as every frame would; a glide after a seek or a drag answers the user, so it keeps the
             // window's full rate (see AmbientClock).
-            val step = { now: Long -> shown.longValue = clock.step(reported, trackKey, direct = false, running = running, now = now) }
+            val step = { now: Long ->
+                val next = clock.step(reportedSource(), trackKey, direct = false, running = running, now = now)
+                // Only what can be seen: a new pixel of the bar, or a new second in one of its time labels.
+                // Every write recomposes the bar and redraws the whole window, and in steady playback the
+                // playhead crosses a pixel a few times a second while the pulse ticks ~30 times.
+                if (clock.isGliding || playheadMoved(shown.longValue, next, if (focused) pixelMs else Float.MAX_VALUE, duration)) {
+                    shown.longValue = next
+                }
+            }
+            // On the same (half-rate) ticks as the seek bar's wave, so the two share their frames instead of each
+            // asking for its own.
             if (clock.isGliding) withFrameNanos(step)
-            else com.alananasss.kittytune.ui.common.withAmbientFrameNanos(ambientClock, step)
+            else com.alananasss.kittytune.ui.common.withSlowAmbientFrameNanos(ambientClock, step)
         }
     }
-    return if (!isSeen || followsInput) reportedMs else shown.longValue
+    return if (!isSeen || followsInput) reportedMs() else shown.longValue
+}
+
+/**
+ * Whether the playhead moved from [old] to [new] in a way the bar shows: across a whole [msPerPixel] (0 = unknown,
+ * always), or into another second of the elapsed or remaining time.
+ */
+internal fun playheadMoved(old: Long, new: Long, msPerPixel: Float, durationMs: Long): Boolean {
+    if (msPerPixel <= 0f) return old != new
+    if (kotlin.math.abs(new - old) >= msPerPixel) return true
+    if (Math.floorDiv(new, 1000L) != Math.floorDiv(old, 1000L)) return true
+    if (durationMs > 0L && Math.floorDiv(durationMs - new, 1000L) != Math.floorDiv(durationMs - old, 1000L)) return true
+    return false
 }
 
 /** The bookkeeping behind [rememberSmoothPlayhead]; plain fields, advanced once per frame. */
