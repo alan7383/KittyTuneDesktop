@@ -267,6 +267,8 @@ nucleus {
             packageVersion = project.version.toString()
             description = "KittyTune"
             vendor = "KittyTune"
+            // electron-builder refuses to build a .deb without a homepage and a maintainer with an e-mail address.
+            homepage = "https://github.com/alan7383/KittyTuneDesktop"
             cleanupNativeLibs = true
 
             // "Open with KittyTune" and the music entry in the OS's default-apps settings. Neither
@@ -306,6 +308,7 @@ nucleus {
                 menuGroup = "AudioVideo"
                 appCategory = "AudioVideo;Audio;Music;Player;"
                 packageName = "kitty-tune"
+                debMaintainer = "alan7383 <75907296+alan7383@users.noreply.github.com>"
                 iconFile.set(project.file("src/main/resources/icons/kittytune_linux.png"))
             }
 
