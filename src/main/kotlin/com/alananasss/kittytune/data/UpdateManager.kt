@@ -191,7 +191,9 @@ object UpdateManager {
 
         try {
             val currentVersion = AppUtils.getAppVersion().replace("v", "")
-            val release = GithubClient.api.getLatestRelease()
+            // The highest stable release from the list, not /latest: that flag stays on the 1.9 bridge.
+            val release = runCatching { newestRelease(GithubClient.api.getReleases(), currentVersion) }.getOrNull()
+                ?: GithubClient.api.getLatestRelease()
 
             releaseInfo = release
             val remoteVersion = release.versionName.replace("v", "")
@@ -880,6 +882,14 @@ object UpdateManager {
             _isDialogVisible.value = false
         }
     }
+
+    /** The highest stable release newer than [currentVersion] that has files to install, or null. */
+    internal fun newestRelease(releases: List<GithubRelease>, currentVersion: String): GithubRelease? = releases
+        .filter { !it.draft && !it.prerelease && !it.assets.isNullOrEmpty() && it.versionName.isNotBlank() }
+        .filter { isNewerVersion(currentVersion, it.versionName.removePrefix("v")) }
+        .fold(null as GithubRelease?) { best, release ->
+            if (best == null || isNewerVersion(best.versionName.removePrefix("v"), release.versionName.removePrefix("v"))) release else best
+        }
 
     private fun isNewerVersion(current: String, remote: String): Boolean {
         return try {
