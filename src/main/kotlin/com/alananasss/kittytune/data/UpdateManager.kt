@@ -522,7 +522,14 @@ object UpdateManager {
                                 replaceRunningAppImage(file)?.let { launch = it }
                                 NativeMigration.removeNow()
                             }
-                            ProcessBuilder(launch.absolutePath).start()
+                            // Started once this process is gone: launched right away, the new AppImage found this
+                            // one still holding the single-instance lock, handed itself over to it and quit, and
+                            // nothing was left running once this one exited.
+                            ProcessBuilder(
+                                "/bin/sh", "-c",
+                                "while kill -0 \"$1\" 2>/dev/null; do sleep 0.2; done; exec \"$2\"",
+                                "kittytune-relaunch", ProcessHandle.current().pid().toString(), launch.absolutePath,
+                            ).redirectOutput(File("/dev/null")).redirectError(File("/dev/null")).start()
                             _status.value = UpdateStatus.READY_TO_INSTALL
                             kotlin.system.exitProcess(0)
                         }
