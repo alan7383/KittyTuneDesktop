@@ -672,6 +672,16 @@ val generateGraalvmExtraMetadata = tasks.register("generateGraalvmExtraMetadata"
     }
 }
 
+// Windows: no AWT at run time. The clipboard is Win32's (WindowsClipboard), links open through ShellExecute
+// (AppUriHandler) and Compose's cursors are substituted (Target_..._PointerIcon_desktopKt), so nothing loads
+// awt.dll. Nucleus would still copy the AWT DLLs and, for them, HotSpot's own jvm.dll (15 MB): awt.dll imports
+// java.dll, which imports jvm.dll. None of them is ever loaded, so none of them is shipped.
+if (desktopIsWindows) {
+    tasks.matching { it.name in setOf("copyGraalvmAwtDlls", "copyGraalvmJvmDll", "copyGraalvmJawtToBin") }.configureEach {
+        enabled = false
+    }
+}
+
 tasks.matching { it.name == "unpackGraalvmNucleusNatives" }.configureEach {
     val nucleusAppJar = layout.buildDirectory.dir("compose/tmp/main/graalvm/nucleus-natives").get().asFile.resolve("app.jar")
     val isLinux = desktopIsLinux

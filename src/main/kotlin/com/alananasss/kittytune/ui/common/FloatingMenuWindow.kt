@@ -155,16 +155,18 @@ private fun WaylandFloatingMenu(request: FloatingMenuRequest) {
                     if (focused) hadFocus = true else if (hadFocus) request.onDismiss()
                 }
             }
-            KittyTuneTheme {
-                Box(Modifier.fillMaxSize().padding(SHADOW_PAD)) {
-                    Surface(
-                        shape = RoundedCornerShape(16.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainer,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
-                        shadowElevation = 8.dp,
-                        modifier = Modifier.fillMaxSize(),
-                    ) {
-                        Column(Modifier.fillMaxSize().padding(6.dp), content = request.content)
+            com.alananasss.kittytune.core.ProvideAwtFreePlatform {
+                KittyTuneTheme {
+                    Box(Modifier.fillMaxSize().padding(SHADOW_PAD)) {
+                        Surface(
+                            shape = RoundedCornerShape(16.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainer,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
+                            shadowElevation = 8.dp,
+                            modifier = Modifier.fillMaxSize(),
+                        ) {
+                            Column(Modifier.fillMaxSize().padding(6.dp), content = request.content)
+                        }
                     }
                 }
             }
@@ -203,16 +205,18 @@ fun FloatingMenuHost() {
                 }
             },
         ) {
-            KittyTuneTheme {
-                Box(Modifier.fillMaxSize().padding(SHADOW_PAD)) {
-                    Surface(
-                        shape = RoundedCornerShape(16.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainer,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
-                        shadowElevation = 8.dp,
-                        modifier = Modifier.fillMaxSize(),
-                    ) {
-                        Column(Modifier.fillMaxSize().padding(6.dp), content = request.content)
+            com.alananasss.kittytune.core.ProvideAwtFreePlatform {
+                KittyTuneTheme {
+                    Box(Modifier.fillMaxSize().padding(SHADOW_PAD)) {
+                        Surface(
+                            shape = RoundedCornerShape(16.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainer,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
+                            shadowElevation = 8.dp,
+                            modifier = Modifier.fillMaxSize(),
+                        ) {
+                            Column(Modifier.fillMaxSize().padding(6.dp), content = request.content)
+                        }
                     }
                 }
             }

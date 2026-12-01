@@ -538,6 +538,7 @@ fun main(args: Array<String>) {
                 com.alananasss.kittytune.core.LocalWindowSeen provides windowSeen,
                 com.alananasss.kittytune.core.LocalWindowSeenFlow provides windowSeenFlow,
                 com.alananasss.kittytune.core.LocalWindowFocused provides com.alananasss.kittytune.core.rememberWindowFocused(window),
+                *com.alananasss.kittytune.core.awtFreeLocals(),
             ) {
                 KittyTuneTheme {
                     if (showMacAbout) {

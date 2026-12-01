@@ -64,6 +64,6 @@ internal fun FloatingComposeWindow(
                 override val window: NucleusWindow = native
             }
         }
-        scope.content()
+        com.alananasss.kittytune.core.ProvideAwtFreePlatform { scope.content() }
     }
 }

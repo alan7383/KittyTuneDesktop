@@ -41,6 +41,7 @@ object AppClipboard {
     private var clipboard: Clipboard? = null
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private val isLinux = System.getProperty("os.name").lowercase().let { it.contains("linux") || it.contains("nix") }
+    private val isWindows = System.getProperty("os.name").lowercase().contains("win")
 
     fun attach(clipboard: Clipboard?) {
         if (clipboard != null) this.clipboard = clipboard
@@ -49,6 +50,12 @@ object AppClipboard {
     fun setText(text: String) = set(StringSelection(text))
 
     fun set(content: Transferable) {
+        if (isWindows) {
+            scope.launch(Dispatchers.IO) {
+                if (!WindowsClipboard.write(content)) Logger.e("AppClipboard", "Copy failed")
+            }
+            return
+        }
         val target = clipboard
         if (target != null) {
             scope.launch {
@@ -68,6 +75,7 @@ object AppClipboard {
     }
 
     suspend fun read(): Transferable? {
+        if (isWindows) return withContext(Dispatchers.IO) { windowsContents() }
         val target = clipboard
         if (target != null) {
             return withContext(Dispatchers.Main) {
@@ -80,8 +88,28 @@ object AppClipboard {
         }
     }
 
+    /** What the Windows clipboard holds, as plain Java transferables: no AWT image, no toolkit. */
+    private fun windowsContents(): Transferable? {
+        WindowsClipboard.readPng()?.let { return PngSelection(it, withAwtImage = false) }
+        return WindowsClipboard.readText()?.let(::StringSelection)
+    }
+
+    /**
+     * A Compose [Clipboard] over the Windows clipboard, for text fields and selection: Compose's own desktop one
+     * is AWT's. Provided as `LocalClipboard` on Windows.
+     */
+    val windowsCompose: Clipboard = object : Clipboard {
+        override suspend fun getClipEntry(): ClipEntry? = withContext(Dispatchers.IO) { windowsContents()?.let(::ClipEntry) }
+        override suspend fun setClipEntry(clipEntry: ClipEntry?) {
+            val content = clipEntry?.nativeClipEntry as? Transferable ?: return
+            withContext(Dispatchers.IO) { WindowsClipboard.write(content) }
+        }
+        override val nativeClipboard: androidx.compose.ui.platform.NativeClipboard
+            get() = error("No AWT clipboard in KittyTune")
+    }
+
     /** Copies a PNG image. Nucleus' Linux clipboard takes the bytes as they are, with no AWT image in between. */
-    fun setPng(png: ByteArray) = set(PngSelection(png))
+    fun setPng(png: ByteArray) = set(PngSelection(png, withAwtImage = !isWindows))
 
     /** A copied image as PNG bytes, or null when the clipboard holds none. */
     suspend fun readPng(): ByteArray? = read()?.let { t ->
@@ -98,9 +126,10 @@ object AppClipboard {
     /** The flavour Nucleus' Linux clipboard reads and writes images in, before falling back to an AWT image. */
     private val PNG_STREAM = DataFlavor("image/png; class=java.io.InputStream")
 
-    private class PngSelection(private val png: ByteArray) : Transferable {
-        override fun getTransferDataFlavors(): Array<DataFlavor> = arrayOf(PNG_STREAM, DataFlavor.imageFlavor)
-        override fun isDataFlavorSupported(flavor: DataFlavor?) = flavor == PNG_STREAM || flavor == DataFlavor.imageFlavor
+    private class PngSelection(private val png: ByteArray, private val withAwtImage: Boolean) : Transferable {
+        override fun getTransferDataFlavors(): Array<DataFlavor> =
+            if (withAwtImage) arrayOf(PNG_STREAM, DataFlavor.imageFlavor) else arrayOf(PNG_STREAM)
+        override fun isDataFlavorSupported(flavor: DataFlavor?) = flavor == PNG_STREAM || (withAwtImage && flavor == DataFlavor.imageFlavor)
         override fun getTransferData(flavor: DataFlavor?): Any = when (flavor) {
             PNG_STREAM -> java.io.ByteArrayInputStream(png)
             // Only asked for by AWT's own clipboard (Windows, macOS).
@@ -121,6 +150,48 @@ object AppClipboard {
             if (t.isDataFlavorSupported(DataFlavor.stringFlavor)) t.getTransferData(DataFlavor.stringFlavor) as? String else null
         }.getOrNull()
     }
+}
+
+/**
+ * Compose's desktop `LocalUriHandler` calls `java.awt.Desktop.browse`: AWT, and a crash in the native build (the
+ * Ko-fi button in About). Every window is given this one instead.
+ */
+object AppUriHandler : androidx.compose.ui.platform.UriHandler {
+    override fun openUri(uri: String) {
+        DesktopShell.open(uri)
+    }
+}
+
+/** The deprecated `LocalClipboardManager` over the Windows clipboard (Compose's desktop one is AWT's). */
+@Suppress("DEPRECATION")
+object WindowsClipboardManager : androidx.compose.ui.platform.ClipboardManager {
+    override fun setText(annotatedString: androidx.compose.ui.text.AnnotatedString) {
+        WindowsClipboard.write(annotatedString.text, null)
+    }
+
+    override fun getText(): androidx.compose.ui.text.AnnotatedString? =
+        WindowsClipboard.readText()?.let { androidx.compose.ui.text.AnnotatedString(it) }
+}
+
+/**
+ * The window-level locals that keep Compose away from AWT: links open through the OS shell and, on Windows, the
+ * clipboard is Win32's. Wraps the content of every KittyTune window.
+ */
+@Suppress("DEPRECATION")
+fun awtFreeLocals(): Array<androidx.compose.runtime.ProvidedValue<*>> =
+    if (System.getProperty("os.name").lowercase().contains("win")) {
+        arrayOf(
+            androidx.compose.ui.platform.LocalUriHandler provides AppUriHandler,
+            androidx.compose.ui.platform.LocalClipboard provides AppClipboard.windowsCompose,
+            androidx.compose.ui.platform.LocalClipboardManager provides WindowsClipboardManager,
+        )
+    } else {
+        arrayOf(androidx.compose.ui.platform.LocalUriHandler provides AppUriHandler)
+    }
+
+@androidx.compose.runtime.Composable
+fun ProvideAwtFreePlatform(content: @androidx.compose.runtime.Composable () -> Unit) {
+    androidx.compose.runtime.CompositionLocalProvider(*awtFreeLocals(), content = content)
 }
 
 /** Hands a URL, a file or a folder to the OS, the way a double-click in the file manager would. */
