@@ -391,6 +391,14 @@ nucleus {
                 },
             )
             maxHeapSize.set(if (desktopIsLinux || desktopIsMac) "384m" else "512m")
+            providers.gradleProperty("graalBuildHeap").orNull?.let { heap ->
+                require(Regex("[1-9][0-9]*[mMgG]").matches(heap)) { "graalBuildHeap must be a positive size such as 8g" }
+                buildArgs.add("-J-Xmx$heap")
+            }
+            providers.gradleProperty("graalBuildThreads").orNull?.let { threads ->
+                require((threads.toIntOrNull() ?: 0) > 0) { "graalBuildThreads must be positive" }
+                buildArgs.add("--parallelism=$threads")
+            }
             garbageCollector.set(dev.nucleusframework.desktop.application.dsl.NativeImageGarbageCollector.G1)
             autoIncludeResources.set(true)
             reflectionForProjectClasses.set(true)
