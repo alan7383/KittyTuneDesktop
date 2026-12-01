@@ -122,6 +122,37 @@ object NativeMigration {
         return target
     }
 
+    /**
+     * Where the JVM build leaves its [leftovers] for the native build, which removes them on its first start and
+     * deletes the file. This covers every way of getting to 2.x, including the ones this updater does not run:
+     * an AUR helper, or an installer downloaded by hand.
+     */
+    val handoffFile: File get() = File(com.alananasss.kittytune.core.AppDirs.dataDir, "jvm-leftovers.txt")
+
+    fun recordLeftoversForNativeBuild() {
+        runCatching { writeLeftoverList(handoffFile) }
+            .onFailure { com.alananasss.kittytune.utils.Logger.w("NativeMigration", "Could not record leftovers: ${it.message}") }
+    }
+
+    /**
+     * The pacman package that owns this installation when it is not upstream's own `kitty-tune`, such as the AUR's
+     * `kitty-tune-bin`, else null. Its maintainer wants it updated through an AUR helper: it conflicts with
+     * `kitty-tune` on purpose so that the in-app updater cannot replace it, and the migration screen says so
+     * instead of offering an install that would fail.
+     */
+    val foreignArchPackage: String? by lazy {
+        runCatching {
+            if (!System.getProperty("os.name", "").lowercase().contains("linux") || !File("/usr/bin/pacman").exists()) {
+                return@runCatching null
+            }
+            val launcher = listOfNotNull(System.getProperty("jpackage.app.path"), "/opt/kitty-tune/bin/KittyTune")
+                .map(::File).firstOrNull { it.exists() } ?: return@runCatching null
+            val process = ProcessBuilder("pacman", "-Qqo", launcher.absolutePath).redirectErrorStream(true).start()
+            val owner = process.inputStream.bufferedReader().readText().trim().lineSequence().firstOrNull().orEmpty()
+            owner.takeIf { process.waitFor() == 0 && it.isNotBlank() && it != "kitty-tune" && !it.contains(' ') }
+        }.getOrNull()
+    }
+
     /** Removes [leftovers] from this process, where nothing in them is still loaded (Linux, after the install). */
     fun removeNow(leftovers: List<Leftover> = leftovers()) {
         for (leftover in leftovers) {

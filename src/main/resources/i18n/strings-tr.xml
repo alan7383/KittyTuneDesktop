@@ -3839,5 +3839,7 @@
     <string name="native_migration_manual">Elle indir</string>
     <string name="native_migration_nix">NixOS\'ta KittyTune 2.0 yapılandırman üzerinden kurulur.</string>
     <string name="native_migration_open_release">Sürüm sayfasını aç</string>
+    <string name="native_migration_aur">KittyTune AUR\'dan kuruldu (%1$s). Bakımcısı onu orada güncelliyor: KittyTune 2.0\'ı almak için AUR yardımcını çalıştır (örneğin yay -Syu).</string>
+    <string name="native_migration_got_it">Anladım</string>
     <string name="native_migration_failed_dialog">KittyTune, 2.0 sürümüne geçişi tamamlayamadı. Ayrıntılar için aşağıdaki günlüğe bak ya da KittyTune 2.0\'ı GitHub\'dan indir.</string>
 </resources>

@@ -42,6 +42,7 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.CleaningServices
 import androidx.compose.material.icons.rounded.DesktopWindows
 import androidx.compose.material.icons.rounded.Eco
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.RocketLaunch
 import androidx.compose.material.icons.rounded.Shield
@@ -349,6 +350,7 @@ private fun MigrationActions(
 ) {
     val scope = rememberCoroutineScope()
     val onNix = remember { UpdateManager.isRunningOnNix() }
+    val aurPackage = remember { com.alananasss.kittytune.data.NativeMigration.foreignArchPackage }
     fun start() = scope.launch { UpdateManager.downloadUpdate() }
     fun openRelease() = com.alananasss.kittytune.core.openUrl(
         UpdateManager.releaseInfo?.releaseUrl ?: "https://github.com/alan7383/KittyTuneDesktop/releases"
@@ -400,7 +402,13 @@ private fun MigrationActions(
                 secondary = str("native_migration_manual") to { openRelease() },
                 primary = str("native_migration_retry") to { start() },
             )
-            else -> if (onNix) {
+            else -> if (aurPackage != null) {
+                ActionRow(
+                    message = str("native_migration_aur", aurPackage),
+                    icon = Icons.Rounded.Info,
+                    primary = str("native_migration_got_it") to onLater,
+                )
+            } else if (onNix) {
                 ActionRow(
                     message = str("native_migration_nix"),
                     secondary = str("native_migration_later") to onLater,

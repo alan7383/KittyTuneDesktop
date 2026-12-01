@@ -3837,5 +3837,7 @@
     <string name="native_migration_manual">Letöltés kézzel</string>
     <string name="native_migration_nix">NixOS-en a KittyTune 2.0 a konfigurációdon keresztül települ.</string>
     <string name="native_migration_open_release">Kiadási oldal megnyitása</string>
+    <string name="native_migration_aur">A KittyTune az AUR-ból lett telepítve (%1$s). A karbantartója ott frissíti: futtasd az AUR-segédedet (például yay -Syu), hogy megkapd a KittyTune 2.0-t.</string>
+    <string name="native_migration_got_it">Értem</string>
     <string name="native_migration_failed_dialog">A KittyTune nem tudta befejezni a váltást a 2.0-s verzióra. A részleteket lásd az alábbi naplóban, vagy töltsd le a KittyTune 2.0-t a GitHubról.</string>
 </resources>

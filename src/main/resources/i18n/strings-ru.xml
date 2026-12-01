@@ -3838,5 +3838,7 @@
     <string name="native_migration_manual">Скачать вручную</string>
     <string name="native_migration_nix">В NixOS KittyTune 2.0 устанавливается через вашу конфигурацию.</string>
     <string name="native_migration_open_release">Открыть страницу релиза</string>
+    <string name="native_migration_aur">KittyTune установлен из AUR (%1$s). Его сопровождающий обновляет пакет там: запустите свой AUR-помощник (например, yay -Syu), чтобы получить KittyTune 2.0.</string>
+    <string name="native_migration_got_it">Понятно</string>
     <string name="native_migration_failed_dialog">KittyTune не удалось завершить переход на версию 2.0. Подробности — в журнале ниже, или скачайте KittyTune 2.0 с GitHub.</string>
 </resources>

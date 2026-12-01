@@ -3919,5 +3919,7 @@
     <string name="native_migration_manual">Tải thủ công</string>
     <string name="native_migration_nix">Trên NixOS, KittyTune 2.0 được cài đặt qua cấu hình của bạn.</string>
     <string name="native_migration_open_release">Mở trang phát hành</string>
+    <string name="native_migration_aur">KittyTune được cài từ AUR (%1$s). Người duy trì cập nhật gói ở đó: hãy chạy trình hỗ trợ AUR của bạn (ví dụ yay -Syu) để nhận KittyTune 2.0.</string>
+    <string name="native_migration_got_it">Đã hiểu</string>
     <string name="native_migration_failed_dialog">KittyTune không thể hoàn tất việc chuyển sang phiên bản 2.0. Xem nhật ký bên dưới để biết chi tiết, hoặc tải KittyTune 2.0 từ GitHub.</string>
 </resources>

@@ -3837,5 +3837,7 @@
     <string name="native_migration_manual">Télécharger manuellement</string>
     <string name="native_migration_nix">Sur NixOS, KittyTune 2.0 s’installe depuis ta configuration.</string>
     <string name="native_migration_open_release">Ouvrir la page de la version</string>
+    <string name="native_migration_aur">KittyTune a été installé depuis l’AUR (%1$s). Son mainteneur le met à jour là-bas : lance ton helper AUR (par exemple yay -Syu) pour passer à KittyTune 2.0.</string>
+    <string name="native_migration_got_it">Compris</string>
     <string name="native_migration_failed_dialog">KittyTune n’a pas pu terminer le passage à la version 2.0. Ouvre le journal ci-dessous pour les détails, ou télécharge KittyTune 2.0 sur GitHub.</string>
 </resources>

@@ -187,6 +187,8 @@ object UpdateManager {
     }
 
     suspend fun checkOnStartup() {
+        // Tells the native build what to clean up, whichever way it ends up installed (see NativeMigration).
+        withContext(Dispatchers.IO) { NativeMigration.recordLeftoversForNativeBuild() }
         // The move to the native build is asked about even with automatic updates off: it is a one-time
         // prompt the person answers, never an install done behind their back.
         checkForUpdate(isManual = false, migrationOnly = !isAutoUpdateEnabled())
@@ -472,10 +474,7 @@ object UpdateManager {
                 osName.contains("nux") || osName.contains("nix") -> {
                     when {
                         file.name.endsWith(".pkg.tar.zst", ignoreCase = true) -> {
-                            // --ask=4 answers yes to "remove the conflicting package": the AUR's kitty-tune-bin
-                            // conflicts with kitty-tune, and --noconfirm alone answers no, so the update failed for
-                            // everyone who installed KittyTune from the AUR.
-                            arrayOf("pkexec", "pacman", "-U", "--noconfirm", "--ask=4", file.absolutePath)
+                            arrayOf("pkexec", "pacman", "-U", "--noconfirm", file.absolutePath)
                         }
                         file.name.endsWith(".deb", ignoreCase = true) -> {
                             arrayOf("pkexec", "dpkg", "-i", file.absolutePath)
