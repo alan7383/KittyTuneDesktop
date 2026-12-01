@@ -41,7 +41,7 @@ jobs:
           vmstat -w 15 > build/reports/native-build-memory.log &
           memory_monitor=$!
           trap 'kill "$memory_monitor" 2>/dev/null || true; tail -n 12 build/reports/native-build-memory.log' EXIT
-          bash gradlew createGraalvmNativeDistributable -PdesktopOnly=true -PgraalBuildHeap=8g -PgraalBuildThreads=2 -Pkotlin.compiler.execution.strategy=in-process --no-daemon --console=plain --no-configuration-cache
+          bash gradlew createGraalvmNativeDistributable -PdesktopOnly=true -PgraalBuildHeap=10g -PgraalBuildThreads=4 -Pkotlin.compiler.execution.strategy=in-process '-Dorg.gradle.jvmargs=-Xmx512m -Dfile.encoding=UTF-8' --no-daemon --console=plain --no-configuration-cache
       - name: Exercise the native app (MPRIS, tray, notifications over D-Bus)
         run: |
           dbus-run-session -- xvfb-run -a python3 scripts/check-linux-dbus.py build/compose/binaries/main/graalvm-app/kitty-tune --private-watcher
