@@ -46,7 +46,7 @@ class MprisServiceTest {
         fun Previous()
     }
 
-    data class Changed(val iface: String, val keys: Set<String>)
+    data class Changed(val iface: String, val keys: Set<String>, val volume: Double?)
 
     companion object {
         private val BUS_INSTANCE = "kittytune_test_${ProcessHandle.current().pid()}"
@@ -91,7 +91,8 @@ class MprisServiceTest {
                 onRate = { events.offer("rate:$it") },
                 busName = BUS,
             )
-            client = DBusConnectionBuilder.forSessionBus().build()
+            client = DBusConnectionBuilder.forSessionBus().withShared(false)
+                .receivingThreadConfig().withSignalThreadCount(1).connectionConfig().build()
             props = client.getRemoteObject(BUS, PATH, Properties::class.java, false)
             player = client.getRemoteObject(BUS, PATH, PlayerCalls::class.java, false)
 
@@ -101,7 +102,8 @@ class MprisServiceTest {
                     .withInterface("org.freedesktop.DBus.Properties")
                     .withMember("PropertiesChanged").build(),
                 DBusSigHandler<Properties.PropertiesChanged> { s ->
-                    changed.offer(Changed(s.interfaceName, s.propertiesChanged.keys.toSet()))
+                    changed.offer(Changed(s.interfaceName, s.propertiesChanged.keys.toSet(),
+                        s.propertiesChanged["Volume"]?.value as? Double))
                 },
             )
             client.addSigHandler(
@@ -439,8 +441,18 @@ class MprisServiceTest {
         service.updateMedia(track(), playing = false, positionMs = 0L)
         assertEquals("Stopped", props.Get(PLAYER, "PlaybackStatus") as String)
 
-        // Paused-prepare of the next track: still Stopped. The new Metadata is
-        // announced, but PlaybackStatus must not be re-announced.
+        // Drain setup and Stop signals before observing the next track.
+        service.updateVolume(0.12345)
+        val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
+        while (true) {
+            val remaining = deadline - System.nanoTime()
+            assertTrue("timed out waiting for the signal boundary", remaining > 0)
+            val signal = changed.poll(remaining, TimeUnit.NANOSECONDS)
+            assertTrue("timed out waiting for the signal boundary", signal != null)
+            if (signal?.volume == 0.12345) break
+        }
+
+        // Paused-prepare changes Metadata without re-announcing PlaybackStatus.
         changed.clear()
         val next = track(id = 2L)
         service.updateMedia(next, playing = false, positionMs = 0L)
