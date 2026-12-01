@@ -6,12 +6,10 @@ import com.alananasss.kittytune.core.BoundedCache
 import com.alananasss.kittytune.ui.ImageLoaderFactory
 import okhttp3.OkHttpClient
 import okhttp3.Request
-import java.awt.image.BufferedImage
-import java.io.ByteArrayInputStream
+import com.alananasss.kittytune.core.image.ArgbImage
+import com.alananasss.kittytune.core.image.SkiaImages
 import java.io.File
 import java.util.concurrent.TimeUnit
-import javax.imageio.ImageIO
-import javax.imageio.stream.ImageInputStream
 import kotlin.math.max
 import kotlin.math.min
 
@@ -47,61 +45,28 @@ object ArtworkPalette {
      */
     private const val PALETTE_MAX_DECODE = 256
 
-    private fun decodeSubsampled(stream: ImageInputStream?): BufferedImage? {
-        if (stream == null) return null
-        return stream.use { input ->
-            val readers = ImageIO.getImageReaders(input)
-            if (!readers.hasNext()) return null
-            val reader = readers.next()
-            try {
-                reader.input = input
-                var subsample = 1
-                val w = reader.getWidth(0)
-                val h = reader.getHeight(0)
-                if (w > 0 && h > 0) {
-                    val longest = max(w, h)
-                    if (longest > PALETTE_MAX_DECODE) {
-                        subsample = (longest + PALETTE_MAX_DECODE - 1) / PALETTE_MAX_DECODE
-                    }
-                }
-                val param = reader.defaultReadParam
-                if (subsample > 1) param.setSourceSubsampling(subsample, subsample, 0, 0)
-                reader.read(0, param)
-            } finally {
-                reader.dispose()
-            }
-        }
-    }
-
-    private fun loadFromCoilDiskCache(url: String): BufferedImage? = runCatching {
+    private fun loadFromCoilDiskCache(url: String): ArgbImage? = runCatching {
         val diskCache = ImageLoaderFactory.diskCache ?: return null
         diskCache.openSnapshot(url)?.use { snapshot ->
-            val file = snapshot.data.toFile()
-            if (file.isFile) decodeSubsampled(ImageIO.createImageInputStream(file)) else null
+            SkiaImages.decodeArgb(snapshot.data.toFile(), PALETTE_MAX_DECODE)
         }
     }.getOrNull()
 
     /**
-     * The artwork as pixels for colour extraction, decoded at extraction scale via
-     * [javax.imageio.ImageReadParam.setSourceSubsampling] — the decoder produces the subsampled
-     * image directly instead of materialising the full-resolution bitmap and throwing it away.
+     * The artwork as pixels for colour extraction, shrunk to [PALETTE_MAX_DECODE] on its longest edge. Decoded with
+     * Skia rather than ImageIO, which loaded AWT's native library on the first track of every start.
      */
-    fun load(url: String): BufferedImage? = try {
-        val input: ImageInputStream? = if (url.startsWith("http")) {
+    fun load(url: String): ArgbImage? = try {
+        if (url.startsWith("http")) {
             val req = Request.Builder().url(url).build()
-            // Read the bytes while the response is open. Creating the ImageInputStream from the
-            // response's stream and then closing the response (the old code did exactly that)
-            // left every artwork undecodable, so the dynamic theme silently kept its old seed.
+            // Read the bytes while the response is open (closing it first left every artwork undecodable).
             val bytes = httpClient.newCall(req).execute().use { response ->
                 if (response.isSuccessful) response.body?.bytes() else null
             }
-            bytes?.takeIf { it.isNotEmpty() }?.let {
-                ImageIO.createImageInputStream(ByteArrayInputStream(it))
-            }
+            SkiaImages.decodeArgb(bytes, PALETTE_MAX_DECODE)
         } else {
-            File(url).takeIf { it.isFile }?.let { ImageIO.createImageInputStream(it) }
+            SkiaImages.decodeArgb(File(url), PALETTE_MAX_DECODE)
         }
-        decodeSubsampled(input)
     } catch (_: Exception) {
         null
     }
@@ -120,7 +85,7 @@ object ArtworkPalette {
 
         val bitmap = loadFromCoilDiskCache(url)
             ?: localFallbackFile?.takeIf { it.isFile }?.let { file ->
-                runCatching { decodeSubsampled(ImageIO.createImageInputStream(file)) }.getOrNull()
+                runCatching { SkiaImages.decodeArgb(file, PALETTE_MAX_DECODE) }.getOrNull()
             }
             ?: load(url)
             ?: return null
@@ -128,7 +93,7 @@ object ArtworkPalette {
         if (localFallbackFile != null && !localFallbackFile.exists()) {
             runCatching {
                 localFallbackFile.parentFile?.mkdirs()
-                ImageIO.write(bitmap, "jpg", localFallbackFile)
+                SkiaImages.write(SkiaImages.fromArgb(bitmap), localFallbackFile, SkiaImages.Format.JPEG)
             }
         }
 
@@ -158,7 +123,7 @@ object ArtworkPalette {
      * The artwork's dominant colour, pushed light or dark so text stays legible on top of it.
      * For a backdrop, where contrast is the whole point.
      */
-    fun dominantColor(image: BufferedImage, preferLight: Boolean): Color =
+    fun dominantColor(image: ArgbImage, preferLight: Boolean): Color =
         dominant(image, clampValueTo = if (preferLight) 0.65f else null, clampDown = !preferLight)
 
     /**
@@ -169,7 +134,7 @@ object ArtworkPalette {
      * pre-lightened colour meant the style was working from something that was no longer the
      * cover's colour, and the styles that stay faithful to the seed suffered most (issue #33).
      */
-    fun dominantSeed(image: BufferedImage): Color = dominant(image, clampValueTo = null, clampDown = false)
+    fun dominantSeed(image: ArgbImage): Color = dominant(image, clampValueTo = null, clampDown = false)
 
     /**
      * Several of the artwork's colours rather than one, for the full player's moving background (issue #33).
@@ -201,7 +166,7 @@ object ArtworkPalette {
      *
      * Ordered brightest first, because the caller draws them in that order and the last one is the ground.
      */
-    fun meshPalette(image: BufferedImage, count: Int = 5): List<Color> {
+    fun meshPalette(image: ArgbImage, count: Int = 5): List<Color> {
         val buckets = histogram(image)
         if (buckets.isEmpty()) return emptyList()
 
@@ -297,13 +262,11 @@ object ArtworkPalette {
     }
 
     /** The colour histogram both [dominant] and [meshPalette] read, bucketed by hue, saturation and value. */
-    private fun histogram(image: BufferedImage): Map<Int, IntArray> {
+    private fun histogram(image: ArgbImage): Map<Int, IntArray> {
         val w = min(image.width, 64)
         val h = min(image.height, 64)
-        val scaled = BufferedImage(w, h, BufferedImage.TYPE_INT_RGB)
-        val g = scaled.createGraphics()
-        g.drawImage(image, 0, 0, w, h, null)
-        g.dispose()
+        val scaled = if (w == image.width && h == image.height) image
+        else SkiaImages.toArgb(SkiaImages.scaled(SkiaImages.fromArgb(image), w, h, background = 0xFF000000.toInt()))
 
         val buckets = HashMap<Int, IntArray>()
         for (y in 0 until h) {
@@ -323,7 +286,7 @@ object ArtworkPalette {
         return buckets
     }
 
-    private fun dominant(image: BufferedImage, clampValueTo: Float?, clampDown: Boolean): Color {
+    private fun dominant(image: ArgbImage, clampValueTo: Float?, clampDown: Boolean): Color {
         val buckets = histogram(image)
         if (buckets.isEmpty()) return Color(0xFF1E1E1E)
 
