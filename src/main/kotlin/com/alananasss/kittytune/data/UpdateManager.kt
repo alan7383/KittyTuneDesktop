@@ -203,7 +203,17 @@ object UpdateManager {
             releaseInfo = release
             val remoteVersion = release.versionName.replace("v", "")
 
-            if (isNewerVersion(currentVersion, remoteVersion)) {
+            val aurPackage = foreignArchPackage
+            if (isNewerVersion(currentVersion, remoteVersion) && aurPackage != null) {
+                // Installed from the AUR: its maintainer ships the update there, and the package conflicts with
+                // kitty-tune on purpose, so installing ours would fail. Never offer it; say where it comes from.
+                _status.value = UpdateStatus.IDLE
+                if (isManual) {
+                    com.alananasss.kittytune.core.Toaster.show(
+                        com.alananasss.kittytune.core.str("update_aur_managed", aurPackage)
+                    )
+                }
+            } else if (isNewerVersion(currentVersion, remoteVersion)) {
                 _status.value = UpdateStatus.AVAILABLE
                 _isDialogVisible.value = true
             } else {
@@ -893,6 +903,23 @@ object UpdateManager {
         } else {
             _isDialogVisible.value = false
         }
+    }
+
+    /**
+     * The pacman package that owns this installation when it is not upstream's own `kitty-tune`, such as the AUR's
+     * `kitty-tune-bin`, else null. That package conflicts with `kitty-tune` on purpose: its maintainer wants it
+     * updated through an AUR helper, so the in-app updater stays out of its way.
+     */
+    val foreignArchPackage: String? by lazy {
+        runCatching {
+            if (!System.getProperty("os.name", "").lowercase().contains("linux") || !File("/usr/bin/pacman").exists()) {
+                return@runCatching null
+            }
+            val executable = com.alananasss.kittytune.core.AppLocation.executable ?: return@runCatching null
+            val process = ProcessBuilder("pacman", "-Qqo", executable.absolutePath).redirectErrorStream(true).start()
+            val owner = process.inputStream.bufferedReader().readText().trim().lineSequence().firstOrNull().orEmpty()
+            owner.takeIf { process.waitFor() == 0 && it.isNotBlank() && it != "kitty-tune" && !it.contains(' ') }
+        }.getOrNull()
     }
 
     /** The highest stable release newer than [currentVersion] that has files to install, or null. */

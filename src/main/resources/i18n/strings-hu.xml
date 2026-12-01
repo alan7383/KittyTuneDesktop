@@ -3266,6 +3266,7 @@
     <!-- macOS menus and updates -->
     <string name="menu_go">Ugrás</string>
     <string name="menu_window">Ablak</string>
+    <string name="update_aur_managed">A KittyTune az AUR-ból lett telepítve (%1$s): frissítsd az AUR-segédeddel, például yay -Syu.</string>
     <string name="update_mac_manual">A frissítés befejezéséhez nyisd meg a lemezképet, és másold a KittyTune-t az Alkalmazások mappába.</string>
     <string name="update_mac_failed">A KittyTune nem tudta telepíteni a frissítést. A részletekért nyisd meg a frissítési naplót.</string>
     <string name="pref_pause_listen_history">Hallgatási előzmények szüneteltetése</string>
