@@ -539,7 +539,7 @@ fun PlayerBar(
                         onClick = onOpenLyrics,
                     ) {
                         Icon(
-                            painter = androidx.compose.ui.res.painterResource("icons/lyrics.svg"),
+                            painter = com.alananasss.kittytune.ui.common.appPainterResource("icons/lyrics.svg"),
                             contentDescription = "Lyrics",
                             // Lit while the lyrics are open, like any toggle, not whenever a track has them.
                             tint = if (vm.showLyricsSheet) MaterialTheme.colorScheme.primary

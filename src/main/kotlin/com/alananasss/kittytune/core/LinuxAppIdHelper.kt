@@ -29,6 +29,22 @@ object LinuxAppIdHelper {
     @Volatile
     private var applied = false
 
+    private interface GLib : com.sun.jna.Library {
+        fun g_set_prgname(name: String)
+    }
+
+    /**
+     * Names the program for GTK, before anything initialises it. The windows are GTK windows, and GTK takes their
+     * Wayland app_id and X11 WM_CLASS from the program name, which is the executable's name ("KittyTune") unless set:
+     * Nucleus' own startup.wm.class only reaches AWT windows. Without this the native build's windows did not match
+     * kittytune.desktop, so docks and taskbars showed them without their launcher.
+     */
+    fun setProgramName(appId: String = APP_ID) {
+        if (!System.getProperty("os.name").orEmpty().lowercase().contains("linux")) return
+        runCatching { com.sun.jna.Native.load("glib-2.0", GLib::class.java).g_set_prgname(appId) }
+            .onFailure { println("[LinuxAppIdHelper] g_set_prgname failed: ${it.message}") }
+    }
+
     fun apply(appId: String = APP_ID) {
         if (applied) return
         val os = System.getProperty("os.name")?.lowercase().orEmpty()

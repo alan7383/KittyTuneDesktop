@@ -734,7 +734,10 @@ object LikeRepository {
 
     /** Applies the loaded list to [_likedTracks], normalising likedAt and filtering the blacklist. */
     private fun populateFromLoaded(loaded: List<Track>) {
-        val restored = prepareStoredLikes(loaded, getBlacklist(), System.currentTimeMillis())
+        // Several thousand likes repeat their artists and a handful of strings: shared, not copied (RAM).
+        val restored = prepareStoredLikes(
+            com.alananasss.kittytune.domain.TrackCompaction.compact(loaded), getBlacklist(), System.currentTimeMillis(),
+        )
         _likedTracks.value = restored.tracks
         isReady = true
 

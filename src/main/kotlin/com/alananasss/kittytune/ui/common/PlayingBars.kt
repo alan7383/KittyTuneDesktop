@@ -29,7 +29,8 @@ import com.alananasss.kittytune.core.LocalWindowSeen
  */
 @Composable
 fun PlayingBars(isPlaying: Boolean, modifier: Modifier = Modifier, color: Color = Color.White) {
-    val shouldAnimate = isPlaying && LocalWindowSeen.current
+    // Like the seek bar's wave: half the ambient rate (on the same ticks), still while another app has the focus.
+    val shouldAnimate = isPlaying && LocalWindowSeen.current && com.alananasss.kittytune.core.LocalWindowFocused.current
     val heights = remember { List(BAR_PERIODS_MS.size) { i -> mutableFloatStateOf(PAUSED_BAR_HEIGHTS[i]) } }
     val ambientClock = LocalAmbientClock.current
     LaunchedEffect(shouldAnimate, ambientClock) {
@@ -37,9 +38,9 @@ fun PlayingBars(isPlaying: Boolean, modifier: Modifier = Modifier, color: Color 
             heights.forEachIndexed { i, h -> h.floatValue = PAUSED_BAR_HEIGHTS[i] }
             return@LaunchedEffect
         }
-        val start = withAmbientFrameNanos(ambientClock) { it }
+        val start = com.alananasss.kittytune.ui.common.withSlowAmbientFrameNanos(ambientClock) { it }
         while (true) {
-            withAmbientFrameNanos(ambientClock) { now ->
+            com.alananasss.kittytune.ui.common.withSlowAmbientFrameNanos(ambientClock) { now ->
                 val elapsedMs = (now - start) / 1_000_000.0
                 BAR_PERIODS_MS.forEachIndexed { i, period -> heights[i].floatValue = bounceAt(elapsedMs, period) }
             }

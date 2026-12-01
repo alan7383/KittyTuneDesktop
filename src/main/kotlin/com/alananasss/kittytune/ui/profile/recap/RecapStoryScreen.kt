@@ -79,10 +79,10 @@ import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asSkiaBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
-import androidx.compose.ui.graphics.toAwtImage
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.isAltPressed
@@ -108,10 +108,7 @@ import com.alananasss.kittytune.data.stats.ReportTrack
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.awt.datatransfer.DataFlavor
-import java.awt.datatransfer.Transferable
 import java.io.File
-import javax.imageio.ImageIO
 
 /** The keys the story takes over from the player while it is open. */
 private val STORY_KEYS = setOf(Key.Spacebar, Key.DirectionLeft, Key.DirectionRight)
@@ -443,8 +440,8 @@ private suspend fun shareRecap(bitmap: ImageBitmap?, recap: ListeningRecap, capt
             val dir = File(System.getProperty("java.io.tmpdir"), "kittytune-recaps").apply { mkdirs() }
             val file = File(dir, "recap-${recap.period.id}.png")
             if (bitmap != null) {
-                val awt = bitmap.toAwtImage()
-                file.outputStream().use { out -> ImageIO.write(awt, "png", out) }
+                val image = org.jetbrains.skia.Image.makeFromBitmap(bitmap.asSkiaBitmap())
+                file.writeBytes(com.alananasss.kittytune.core.image.SkiaImages.encode(image, com.alananasss.kittytune.core.image.SkiaImages.Format.PNG))
             }
             // Open in the default image viewer so the user can save or drag it anywhere.
             if (file.exists()) {
@@ -452,12 +449,7 @@ private suspend fun shareRecap(bitmap: ImageBitmap?, recap: ListeningRecap, capt
             }
             // And drop the path on the clipboard so a chat/mail paste just works.
             runCatching {
-                val transfer = object : Transferable {
-                    override fun getTransferDataFlavors() = arrayOf(DataFlavor.stringFlavor)
-                    override fun isDataFlavorSupported(flavor: DataFlavor?) = flavor == DataFlavor.stringFlavor
-                    override fun getTransferData(flavor: DataFlavor?): Any = "$caption\n${file.absolutePath}"
-                }
-                com.alananasss.kittytune.core.AppClipboard.set(transfer)
+                com.alananasss.kittytune.core.AppClipboard.setText("$caption\n${file.absolutePath}")
             }
         }
     }

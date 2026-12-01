@@ -80,6 +80,42 @@ object AppClipboard {
         }
     }
 
+    /** Copies a PNG image. Nucleus' Linux clipboard takes the bytes as they are, with no AWT image in between. */
+    fun setPng(png: ByteArray) = set(PngSelection(png))
+
+    /** A copied image as PNG bytes, or null when the clipboard holds none. */
+    suspend fun readPng(): ByteArray? = read()?.let { t ->
+        runCatching {
+            when {
+                t.isDataFlavorSupported(PNG_STREAM) -> (t.getTransferData(PNG_STREAM) as? java.io.InputStream)?.use { it.readBytes() }
+                // Windows and macOS: their clipboard is still AWT's (Nucleus has a native one on Linux only).
+                t.isDataFlavorSupported(DataFlavor.imageFlavor) -> (t.getTransferData(DataFlavor.imageFlavor) as? java.awt.Image)?.let(::awtImageToPng)
+                else -> null
+            }
+        }.getOrNull()
+    }
+
+    /** The flavour Nucleus' Linux clipboard reads and writes images in, before falling back to an AWT image. */
+    private val PNG_STREAM = DataFlavor("image/png; class=java.io.InputStream")
+
+    private class PngSelection(private val png: ByteArray) : Transferable {
+        override fun getTransferDataFlavors(): Array<DataFlavor> = arrayOf(PNG_STREAM, DataFlavor.imageFlavor)
+        override fun isDataFlavorSupported(flavor: DataFlavor?) = flavor == PNG_STREAM || flavor == DataFlavor.imageFlavor
+        override fun getTransferData(flavor: DataFlavor?): Any = when (flavor) {
+            PNG_STREAM -> java.io.ByteArrayInputStream(png)
+            // Only asked for by AWT's own clipboard (Windows, macOS).
+            DataFlavor.imageFlavor -> javax.imageio.ImageIO.read(java.io.ByteArrayInputStream(png))
+            else -> throw java.awt.datatransfer.UnsupportedFlavorException(flavor)
+        }
+    }
+
+    private fun awtImageToPng(image: java.awt.Image): ByteArray? {
+        val buffered = image as? java.awt.image.BufferedImage ?: java.awt.image.BufferedImage(
+            image.getWidth(null).coerceAtLeast(1), image.getHeight(null).coerceAtLeast(1), java.awt.image.BufferedImage.TYPE_INT_ARGB,
+        ).also { it.createGraphics().apply { drawImage(image, 0, 0, null); dispose() } }
+        return java.io.ByteArrayOutputStream().also { javax.imageio.ImageIO.write(buffered, "png", it) }.toByteArray()
+    }
+
     suspend fun readText(): String? = read()?.let { t ->
         runCatching {
             if (t.isDataFlavorSupported(DataFlavor.stringFlavor)) t.getTransferData(DataFlavor.stringFlavor) as? String else null

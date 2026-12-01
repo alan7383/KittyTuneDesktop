@@ -142,7 +142,7 @@ class KittyPetTest {
 
     @Test
     fun photoAnalysisOfAPlainGingerCat() {
-        val img = BufferedImage(200, 200, BufferedImage.TYPE_INT_ARGB)
+        val img = com.alananasss.kittytune.core.image.ArgbImage(200, 200)
         for (y in 0 until 200) for (x in 0 until 200) {
             val inside = (x - 100) * (x - 100) + (y - 100) * (y - 100) < 80 * 80
             img.setRGB(x, y, if (inside) 0xFFE8963C.toInt() else 0xFF203040.toInt())

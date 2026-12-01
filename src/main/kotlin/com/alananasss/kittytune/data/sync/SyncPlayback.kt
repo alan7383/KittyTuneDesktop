@@ -122,13 +122,37 @@ object SyncPlayback {
     fun current(): PlaybackSnapshot? = _latest.value.takeIf { enabled }
 
     private fun save(snapshot: PlaybackSnapshot) {
-        prefs.putString(KEY, ConnectWire.serializeSnapshot(snapshot))
+        writeSnapshotFile(ConnectWire.serializeSnapshot(snapshot))
         _latest.value = snapshot
     }
 
     private fun load(): PlaybackSnapshot? = runCatching {
-        prefs.getString(KEY, null)?.let(ConnectWire::deserializeSnapshot)
+        readSnapshotFile()?.let(ConnectWire::deserializeSnapshot)
     }.getOrNull()?.takeIf(::isValid)
+
+    /**
+     * The snapshot (a whole queue, hundreds of KB of JSON) has a file of its own. In the shared `sync_state` store
+     * it stayed in RAM as a string for the life of the process, next to the parsed copy in [_latest], and every
+     * small change to that store (a peer's marks, a pairing) rewrote it.
+     */
+    private val snapshotFile by lazy { java.io.File(com.alananasss.kittytune.core.AppDirs.dataDir, "sync_playback.json") }
+
+    private fun writeSnapshotFile(json: String) {
+        runCatching {
+            val tmp = java.io.File(snapshotFile.parentFile, "sync_playback.json.tmp")
+            tmp.writeText(json)
+            com.alananasss.kittytune.core.AtomicFiles.replace(tmp, snapshotFile)
+        }
+        if (prefs.contains(KEY)) prefs.remove(KEY)
+    }
+
+    private fun readSnapshotFile(): String? {
+        prefs.getString(KEY, null)?.let { legacy ->
+            writeSnapshotFile(legacy)
+            return legacy
+        }
+        return runCatching { snapshotFile.takeIf { it.exists() }?.readText() }.getOrNull()
+    }
 
     private fun isValid(snapshot: PlaybackSnapshot?): Boolean = runCatching {
         snapshot != null && snapshot.deviceId.isNotBlank() && snapshot.queue.isNotEmpty() &&

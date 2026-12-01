@@ -2,9 +2,7 @@
     
     import com.alananasss.kittytune.core.Application
     import com.alananasss.kittytune.core.str
-    import java.awt.image.BufferedImage
     import java.util.Base64
-    import javax.imageio.ImageIO
     import com.alananasss.kittytune.core.Toaster
         import androidx.compose.runtime.getValue
     import androidx.compose.runtime.mutableStateListOf
@@ -735,32 +733,15 @@
             }
         }
     
-        private fun jpegBytes(image: BufferedImage, quality: Float): ByteArray {
-            // Encode a BufferedImage to JPEG (desktop replacement for Bitmap.compress).
-            val rgb = if (image.type == BufferedImage.TYPE_INT_RGB) image else {
-                BufferedImage(image.width, image.height, BufferedImage.TYPE_INT_RGB).also { out ->
-                    val g = out.createGraphics()
-                    g.drawImage(image, 0, 0, java.awt.Color.BLACK, null)
-                    g.dispose()
-                }
-            }
-            val baos = ByteArrayOutputStream()
-            val writer = ImageIO.getImageWritersByFormatName("jpeg").next()
-            val param = writer.defaultWriteParam.apply {
-                compressionMode = javax.imageio.ImageWriteParam.MODE_EXPLICIT
-                compressionQuality = quality
-            }
-            ImageIO.createImageOutputStream(baos).use { ios ->
-                writer.output = ios
-                writer.write(null, javax.imageio.IIOImage(rgb, null, null), param)
-            }
-            writer.dispose()
-            return baos.toByteArray()
-        }
+        private fun jpegBytes(image: org.jetbrains.skia.Image, quality: Float): ByteArray =
+            // Over black, as before: JPEG has no transparency.
+            com.alananasss.kittytune.core.image.SkiaImages.encode(
+                image, com.alananasss.kittytune.core.image.SkiaImages.Format.JPEG, (quality * 100).toInt(), 0xFF000000.toInt(),
+            )
 
         private fun base64(bytes: ByteArray): String = Base64.getEncoder().encodeToString(bytes)
 
-        fun updateAvatarFromBitmap(bitmap: BufferedImage) {
+        fun updateAvatarFromBitmap(bitmap: org.jetbrains.skia.Image) {
             viewModelScope.launch {
                 isLoading = true
                 try {
@@ -783,7 +764,7 @@
             }
         }
 
-        fun updateBannerFromBitmap(bitmap: BufferedImage) {
+        fun updateBannerFromBitmap(bitmap: org.jetbrains.skia.Image) {
             viewModelScope.launch {
                 isLoading = true
                 try {
@@ -811,7 +792,7 @@
          * opens a native file chooser (Swing, off the compose thread), loads the
          * image and feeds it into the existing upload path.
          */
-        private fun pickImage(onPicked: (BufferedImage) -> Unit) {
+        private fun pickImage(onPicked: (org.jetbrains.skia.Image) -> Unit) {
             viewModelScope.launch(Dispatchers.IO) {
                 try {
                     // The system's own dialog (Windows 11 style on Windows), not the Swing one with the Java icon.
@@ -819,7 +800,7 @@
                         str("profile_edit"),
                         com.alananasss.kittytune.core.NativeFileDialog.FileType("Images", listOf("jpg", "jpeg", "png", "webp", "bmp")),
                     ) ?: return@launch
-                    val image = ImageIO.read(file) ?: run {
+                    val image = com.alananasss.kittytune.core.image.SkiaImages.decode(file) ?: run {
                         Toaster.show(str("profile_update_error", file.name))
                         return@launch
                     }
@@ -830,8 +811,8 @@
             }
         }
 
-        var avatarToCrop by mutableStateOf<BufferedImage?>(null)
-        var bannerToCrop by mutableStateOf<BufferedImage?>(null)
+        var avatarToCrop by mutableStateOf<org.jetbrains.skia.Image?>(null)
+        var bannerToCrop by mutableStateOf<org.jetbrains.skia.Image?>(null)
 
         fun pickAndUploadAvatar() = pickImage { avatarToCrop = it }
 

@@ -5,12 +5,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.Request
-import java.awt.RenderingHints
-import java.awt.image.BufferedImage
 import java.io.ByteArrayInputStream
 import java.util.Collections
 import java.util.concurrent.ConcurrentHashMap
-import javax.imageio.ImageIO
 
 /**
  * A small difference hash for cover art, used by the verified-track filter.
@@ -65,18 +62,8 @@ object CoverFingerprint {
      * Hashes [image] into the same 64-bit layout used by [fingerprint]. Exposed so other artwork
      * comparisons (and tests) can reuse the exact layout.
      */
-    fun fromImage(image: BufferedImage): Long {
-        val scaled = BufferedImage(HASH_WIDTH, HASH_HEIGHT, BufferedImage.TYPE_INT_RGB)
-        val graphics = scaled.createGraphics()
-        try {
-            graphics.setRenderingHint(
-                RenderingHints.KEY_INTERPOLATION,
-                RenderingHints.VALUE_INTERPOLATION_BILINEAR,
-            )
-            graphics.drawImage(image, 0, 0, HASH_WIDTH, HASH_HEIGHT, null)
-        } finally {
-            graphics.dispose()
-        }
+    fun fromImage(image: org.jetbrains.skia.Image): Long {
+        val scaled = com.alananasss.kittytune.core.image.SkiaImages.toArgb(com.alananasss.kittytune.core.image.SkiaImages.scaled(image, HASH_WIDTH, HASH_HEIGHT, background = 0xFF000000.toInt()))
 
         val luminance = IntArray(HASH_WIDTH * HASH_HEIGHT)
         for (y in 0 until HASH_HEIGHT) {
@@ -112,7 +99,7 @@ object CoverFingerprint {
             if (!response.isSuccessful) return@use null
             val bytes = response.body?.bytes() ?: return@use null
             if (bytes.isEmpty() || bytes.size > MAX_BYTES) return@use null
-            val image = ImageIO.read(ByteArrayInputStream(bytes)) ?: return@use null
+            val image = com.alananasss.kittytune.core.image.SkiaImages.decode(bytes) ?: return@use null
             fromImage(image)
         }
     }

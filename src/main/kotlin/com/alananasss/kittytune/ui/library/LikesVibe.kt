@@ -256,7 +256,7 @@ private suspend fun swatchesOf(tracks: List<Track>): List<Swatch> = coroutineSco
     colored.mapNotNull { (track, color) ->
         val hsb = FloatArray(3)
         val argb = color.toArgb()
-        java.awt.Color.RGBtoHSB((argb shr 16) and 0xFF, (argb shr 8) and 0xFF, argb and 0xFF, hsb)
+        com.alananasss.kittytune.core.Hsb.fromRgb((argb shr 16) and 0xFF, (argb shr 8) and 0xFF, argb and 0xFF, hsb)
         if (hsb[1] < MIN_SATURATION || hsb[2] < MIN_BRIGHTNESS) null else Triple(track, color, (hsb[0] * HUE_BUCKETS).toInt() % HUE_BUCKETS)
     }
         .groupBy { it.third }
@@ -273,7 +273,7 @@ private suspend fun swatchesOf(tracks: List<Track>): List<Swatch> = coroutineSco
         .sortedBy { swatch ->
             val hsb = FloatArray(3)
             val argb = swatch.color.toArgb()
-            java.awt.Color.RGBtoHSB((argb shr 16) and 0xFF, (argb shr 8) and 0xFF, argb and 0xFF, hsb)
+            com.alananasss.kittytune.core.Hsb.fromRgb((argb shr 16) and 0xFF, (argb shr 8) and 0xFF, argb and 0xFF, hsb)
             hsb[0]
         }
 }

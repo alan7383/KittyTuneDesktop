@@ -3348,6 +3348,7 @@
     <!-- macOS menus and updates -->
     <string name="menu_go">Đi</string>
     <string name="menu_window">Cửa sổ</string>
+    <string name="update_aur_managed">KittyTune được cài từ AUR (%1$s): hãy cập nhật bằng trình hỗ trợ AUR, ví dụ yay -Syu.</string>
     <string name="update_mac_manual">Mở ảnh đĩa và sao chép KittyTune vào thư mục Ứng dụng để hoàn tất cập nhật.</string>
     <string name="update_mac_failed">KittyTune không thể cài đặt bản cập nhật. Mở nhật ký cập nhật để xem chi tiết.</string>
     <string name="pref_pause_listen_history">Tạm dừng lịch sử nghe</string>

@@ -7,22 +7,31 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import com.alananasss.kittytune.core.LocalWindowSeen
 import com.alananasss.kittytune.ui.common.LocalAmbientClock
-import com.alananasss.kittytune.ui.common.withAmbientFrameNanos
+import com.alananasss.kittytune.ui.common.withSlowAmbientFrameNanos
 
-/** Keeps the last drawn phase when the slider stops receiving frames. */
+/**
+ * Keeps the last drawn phase when the slider stops receiving frames.
+ *
+ * The wave is what keeps a playing window redrawing: every step of its phase repaints the whole window, and that
+ * repaint (Skia and the GPU driver, not Compose) is nearly all the CPU the app spends while music plays. So it
+ * moves at half the ambient pulse (~15 steps a second, plenty for a drift of a few pixels a second), and only
+ * while the window has the focus: with another app in front, the user is looking at that app, and the wave holds
+ * still until they come back. The playhead keeps moving either way.
+ */
 @Composable
 internal fun rememberSliderWavePhase(moving: Boolean, speedPx: Float, wavelengthPx: Float): FloatState {
     val phase = remember { mutableFloatStateOf(0f) }
     val isSeen = LocalWindowSeen.current
+    val focused = com.alananasss.kittytune.core.LocalWindowFocused.current
     val clock = LocalAmbientClock.current
-    LaunchedEffect(moving, isSeen, speedPx, wavelengthPx, clock) {
-        if (!moving || !isSeen) return@LaunchedEffect
-        var previous = withAmbientFrameNanos(clock) { it }
+    LaunchedEffect(moving, isSeen, focused, speedPx, wavelengthPx, clock) {
+        if (!moving || !isSeen || !focused) return@LaunchedEffect
+        var previous = withSlowAmbientFrameNanos(clock) { it }
         while (true) {
-            withAmbientFrameNanos(clock) { now ->
+            withSlowAmbientFrameNanos(clock) { now ->
                 // A stalled renderer can miss the visibility change. Skip the gap in that case too.
                 val elapsed = now - previous
-                if (elapsed in 1L..100_000_000L) {
+                if (elapsed in 1L..200_000_000L) {
                     phase.floatValue = (phase.floatValue + elapsed / 1_000_000_000f * speedPx) % wavelengthPx
                 }
                 previous = now

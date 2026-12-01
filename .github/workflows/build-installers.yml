@@ -245,7 +245,7 @@ jobs:
           sed -i 's/^[[:space:]]*//' arch_build/pkg/.PKGINFO
 
           cd arch_build/pkg
-          tar -cf - .PKGINFO * | zstd -19 -T0 -q - -o ../../kitty-tune-${VERSION}-1-${{ matrix.pkgarch }}.pkg.tar.zst
+          tar --owner=0 --group=0 --numeric-owner -cf - .PKGINFO * | zstd -19 -T0 -q - -o ../../kitty-tune-${VERSION}-1-${{ matrix.pkgarch }}.pkg.tar.zst
           cd ../..
 
       - name: Verify packaged Linux D-Bus integration
@@ -370,6 +370,10 @@ jobs:
           name: ${{ github.ref_type == 'tag' && github.ref_name || 'KittyTune Desktop v1.0.20' }}
           draft: false
           prerelease: false
+          # The native 2.x line never takes GitHub's "latest" flag: it stays on the 1.9 JVM bridge, because 1.8 and
+          # older only read /releases/latest and cannot install a native package themselves. 2.x finds its own
+          # updates from the release list (UpdateManager.newestRelease).
+          make_latest: "false"
           body_path: CHANGELOG_RELEASE.md
           files: ./release-files/*
         env:

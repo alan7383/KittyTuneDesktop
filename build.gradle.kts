@@ -16,7 +16,7 @@ plugins {
 }
 
 group = "com.alananasss"
-version = "1.8.0"
+version = "2.0.0"
 
 val desktopIsWindows = System.getProperty("os.name").startsWith("Windows", ignoreCase = true)
 val desktopIsLinux = System.getProperty("os.name").startsWith("Linux", ignoreCase = true)
@@ -54,6 +54,12 @@ dependencies {
     // Nucleus: native windows through Tao (no AWT window, native Wayland), tray without AWT.
     // 3.0 line: the AWT backend is gone, and it is the one built against Compose 1.13 (Nucleus reaches into
     // Compose internals, so its version has to match the Compose UI version exactly).
+    // GraalVM's public image API, only for RuntimeOptions (NativeHeapTuning): present in the executable, never
+    // called on the JVM, so it is not shipped as a dependency.
+    compileOnly("org.graalvm.sdk:nativeimage:25.0.1")
+    // Substitutions (@TargetClass) that keep library code off AWT in the native image: see
+    // src/main/java/com/alananasss/kittytune/nativeimage. Never on the runtime classpath.
+    compileOnly("org.graalvm.nativeimage:svm:25.0.1")
     val nucleusVersion = "3.0.0-dev-202611222143"
     implementation("dev.nucleusframework:nucleus.nucleus-application:$nucleusVersion")
     implementation("dev.nucleusframework:nucleus.decorated-window-tao:$nucleusVersion")
@@ -264,6 +270,8 @@ nucleus {
             packageVersion = project.version.toString()
             description = "KittyTune"
             vendor = "KittyTune"
+            // electron-builder refuses to build a .deb without a homepage and a maintainer with an e-mail address.
+            homepage = "https://github.com/alan7383/KittyTuneDesktop"
             cleanupNativeLibs = true
 
             // "Open with KittyTune" and the music entry in the OS's default-apps settings. Neither
@@ -303,6 +311,45 @@ nucleus {
                 menuGroup = "AudioVideo"
                 appCategory = "AudioVideo;Audio;Music;Player;"
                 packageName = "kitty-tune"
+                debMaintainer = "alan7383 <75907296+alan7383@users.noreply.github.com>"
+                // The window's Wayland app_id / X11 WM_CLASS in every package: Nucleus bakes this into the executable
+                // (nucleus/nucleus-app.properties) and reads it before main(), so it wins over the property the app sets.
+                // It also goes into the .deb/.rpm desktop entry, which otherwise announced the main class. One identity,
+                // matching kittytune.desktop (Arch, AppImage, and the entries the app writes itself).
+                startupWMClass = "kittytune"
+                // What the native executable and the libraries beside it link to (readelf NEEDED, minus what ships
+                // in the package), as sonames so the same .rpm resolves on Fedora and openSUSE alike. electron-builder's
+                // default list is Electron's (nss, libXScrnSaver...) and lacked ALSA: on a minimal openSUSE KittyTune
+                // started without libasound, so without sound. Regenerate when a native library is added.
+                rpmRequires = listOf(
+                    "libasound.so.2()(64bit)",
+                    "libcairo.so.2()(64bit)",
+                    "libc.so.6()(64bit)",
+                    "libdbus-1.so.3()(64bit)",
+                    "libfontconfig.so.1()(64bit)",
+                    "libfreetype.so.6()(64bit)",
+                    "libgcc_s.so.1()(64bit)",
+                    "libgdk-3.so.0()(64bit)",
+                    "libgdk_pixbuf-2.0.so.0()(64bit)",
+                    "libgio-2.0.so.0()(64bit)",
+                    "libglib-2.0.so.0()(64bit)",
+                    "libGL.so.1()(64bit)",
+                    "libgobject-2.0.so.0()(64bit)",
+                    "libgtk-3.so.0()(64bit)",
+                    "libm.so.6()(64bit)",
+                    "libpango-1.0.so.0()(64bit)",
+                    "libstdc++.so.6()(64bit)",
+                    "libsystemd.so.0()(64bit)",
+                    "libX11.so.6()(64bit)",
+                    "libxcb-shm.so.0()(64bit)",
+                    "libxcb.so.1()(64bit)",
+                    "libXext.so.6()(64bit)",
+                    "libXi.so.6()(64bit)",
+                    "libXrender.so.1()(64bit)",
+                    "libXtst.so.6()(64bit)",
+                    "libz.so.1()(64bit)",
+                    "xdg-utils",
+                )
                 iconFile.set(project.file("src/main/resources/icons/kittytune_linux.png"))
             }
 

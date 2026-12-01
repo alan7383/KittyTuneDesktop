@@ -12,7 +12,6 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.utf16CodePoint
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import com.alananasss.kittytune.ui.theme.withUiScale
@@ -149,15 +148,22 @@ private fun declareAppIdentity() {
 
 @OptIn(androidx.compose.ui.InternalComposeUiApi::class, androidx.compose.ui.ExperimentalComposeUiApi::class)
 fun main(args: Array<String>) {
+    // First: on macOS the native build starts this thread (which then runs the event loop) without a
+    // context class loader, and every thread created from it inherits that. See AppClassLoader.
+    com.alananasss.kittytune.core.AppClassLoader.ensureOnCurrentThread()
     // Before anything reads a library path: the native build loads its libraries from beside the program.
     com.alananasss.kittytune.core.NativeRuntime.configure()
     declareAppIdentity()
+    // Before GTK starts: the window identity docks match against kittytune.desktop.
+    com.alananasss.kittytune.core.LinuxAppIdHelper.setProgramName()
     // The Windows cache preparation script runs this with a disposable guest profile.
     val trainStartupCache = System.getProperty("kittytune.trainStartupCache") == "true"
     com.alananasss.kittytune.utils.StartupTimeline.mark("main() entered")
     // Before anything heavy loads: a second launch only has to wake the first one up.
     // Arguments are files the OS asked us to open ("Open with", a double-click on an associated file).
     if (!com.alananasss.kittytune.core.SingleInstance.acquire(args.toList())) return
+    com.alananasss.kittytune.core.StateTrace.installIfRequested()
+    com.alananasss.kittytune.core.NativeHeapTuning.narrowAfterStartup()
     com.alananasss.kittytune.core.PerformanceSettings.applyAtStartup()
     if (!trainStartupCache && System.getProperty("os.name").startsWith("Windows", ignoreCase = true)) {
         com.alananasss.kittytune.core.ProtocolHandlerInstaller.registerAsync()
@@ -196,6 +202,8 @@ fun main(args: Array<String>) {
     // KittyTune keeps its own single-instance lock (it also forwards files and kittytune:// links), so
     // Nucleus' is off.
     dev.nucleusframework.application.nucleusApplication(args, enableSingleInstance = false) {
+        // The thread composing the windows, in case Nucleus ever composes on another one than main().
+        com.alananasss.kittytune.core.AppClassLoader.ensureOnCurrentThread()
         // kittytune:// and sc:// arriving as Apple events while the app runs (macOS). Windows and Linux hand
         // them over as arguments to a second launch, which SingleInstance forwards.
         onDeepLink { uri -> com.alananasss.kittytune.data.MacSoundCloudOAuth.handleUri(uri.toString()) }
@@ -521,12 +529,15 @@ fun main(args: Array<String>) {
             val currentDensity = LocalDensity.current
             val customDensity = currentDensity.withUiScale(uiScale)
 
-            val windowSeen = com.alananasss.kittytune.core.rememberWindowSeen(window, isWindowVisible)
+            val windowSeenFlow = com.alananasss.kittytune.core.rememberWindowSeenFlow(window, isWindowVisible)
+            val windowSeen by windowSeenFlow.collectAsState()
             com.alananasss.kittytune.core.TrimMemoryWhileHidden(window, isWindowVisible)
 
             CompositionLocalProvider(
                 LocalDensity provides customDensity,
                 com.alananasss.kittytune.core.LocalWindowSeen provides windowSeen,
+                com.alananasss.kittytune.core.LocalWindowSeenFlow provides windowSeenFlow,
+                com.alananasss.kittytune.core.LocalWindowFocused provides com.alananasss.kittytune.core.rememberWindowFocused(window),
             ) {
                 KittyTuneTheme {
                     if (showMacAbout) {
@@ -734,7 +745,7 @@ private fun ThemedTitleBarEffect(window: dev.nucleusframework.application.Nucleu
 internal data class ScreenMetricsDp(
     val screenWidthDp: Int,
     val screenHeightDp: Int,
-    val usableBoundsDp: java.awt.Rectangle,
+    val usableBoundsDp: com.alananasss.kittytune.core.ScreenRect,
     val scaleX: Float,
     val scaleY: Float,
 )
@@ -751,7 +762,7 @@ internal fun getScreenMetricsDp(
     return ScreenMetricsDp(
         screenWidthDp = screen.width,
         screenHeightDp = screen.height,
-        usableBoundsDp = java.awt.Rectangle(usable.x, usable.y, usable.width.coerceAtLeast(600), usable.height.coerceAtLeast(400)),
+        usableBoundsDp = com.alananasss.kittytune.core.ScreenRect(usable.x, usable.y, usable.width.coerceAtLeast(600), usable.height.coerceAtLeast(400)),
         scaleX = scale,
         scaleY = scale,
     )
@@ -772,8 +783,8 @@ internal fun clampFloatingBounds(
     requestedH: Int,
     requestedX: Int?,
     requestedY: Int?,
-    usable: java.awt.Rectangle,
-): java.awt.Rectangle {
+    usable: com.alananasss.kittytune.core.ScreenRect,
+): com.alananasss.kittytune.core.ScreenRect {
     val minW = minOf(960, usable.width)
     val minH = minOf(600, usable.height)
     val w = requestedW.coerceIn(minW, usable.width)
@@ -790,5 +801,5 @@ internal fun clampFloatingBounds(
     if (y + h > usableMaxY) y = usableMaxY - h
     if (y < usable.y) y = usable.y
 
-    return java.awt.Rectangle(x, y, w, h)
+    return com.alananasss.kittytune.core.ScreenRect(x, y, w, h)
 }

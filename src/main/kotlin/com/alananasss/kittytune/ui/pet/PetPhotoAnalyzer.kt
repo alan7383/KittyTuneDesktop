@@ -1,7 +1,7 @@
 package com.alananasss.kittytune.ui.pet
 
-import java.awt.RenderingHints
-import java.awt.image.BufferedImage
+import com.alananasss.kittytune.core.image.ArgbImage
+import com.alananasss.kittytune.core.image.SkiaImages
 import kotlin.math.atan2
 import kotlin.math.cbrt
 import kotlin.math.hypot
@@ -64,7 +64,7 @@ object PetPhotoAnalyzer {
         fun isCat(c: Lab): Boolean = centers.indices.minBy { c.dist(centers[it]) } in catClusters
     }
 
-    fun analyze(source: BufferedImage, marks: PetLandmarks = PetLandmarks.DEFAULT): PetPhotoResult {
+    fun analyze(source: ArgbImage, marks: PetLandmarks = PetLandmarks.DEFAULT): PetPhotoResult {
         val g = analyzeGlobal(source)
         val n = 256
         val img = scaled(source, n, n)
@@ -99,7 +99,7 @@ object PetPhotoAnalyzer {
         "......................",
     )
 
-    private fun analyzeCoat(img: BufferedImage, n: Int, m: PetLandmarks, g: Global): PetPhotoResult {
+    private fun analyzeCoat(img: ArgbImage, n: Int, m: PetLandmarks, g: Global): PetPhotoResult {
         val hw = PetCoatPresets.HEAD_W
         val hh = PetCoatPresets.HEAD_H
 
@@ -247,7 +247,7 @@ object PetPhotoAnalyzer {
     }
 
     /** Median colour of a fur patch, ignoring pupils, nostrils, irises and the pink nose when possible. */
-    private fun sample(img: BufferedImage, x: Double, y: Double, radius: Double): Lab? {
+    private fun sample(img: ArgbImage, x: Double, y: Double, radius: Double): Lab? {
         val all = ArrayList<Lab>()
         val r = radius.toInt()
         for (yy in (y - r).toInt()..(y + r).toInt()) for (xx in (x - r).toInt()..(x + r).toInt()) {
@@ -262,7 +262,7 @@ object PetPhotoAnalyzer {
     // ---------------------------------------------------------------------------------------
     // global pass
 
-    private fun analyzeGlobal(source: BufferedImage): Global {
+    private fun analyzeGlobal(source: ArgbImage): Global {
         val n = 64
         val small = scaled(source, n, n)
         val labs = ArrayList<Lab>(n * n)
@@ -360,15 +360,8 @@ object PetPhotoAnalyzer {
     // helpers
 
     /** Bilinear resize, the desktop stand-in for Android's createScaledBitmap(..., filter = true). */
-    internal fun scaled(source: BufferedImage, w: Int, h: Int): BufferedImage {
-        val out = BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB)
-        val g = out.createGraphics()
-        g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR)
-        g.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY)
-        g.drawImage(source, 0, 0, w, h, null)
-        g.dispose()
-        return out
-    }
+    internal fun scaled(source: ArgbImage, w: Int, h: Int): ArgbImage =
+        SkiaImages.toArgb(SkiaImages.scaled(SkiaImages.fromArgb(source), w, h))
 
     private fun mean(items: List<Lab>): Lab {
         if (items.isEmpty()) return Lab(70.0, 0.0, 0.0)

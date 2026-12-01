@@ -1,5 +1,6 @@
 package com.alananasss.kittytune.ui.profile
 
+import com.alananasss.kittytune.ui.common.appPainterResource
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
@@ -17,7 +18,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalUriHandler
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -81,7 +81,7 @@ fun AboutDialog(
                         contentAlignment = Alignment.Center
                     ) {
                         androidx.compose.foundation.Image(
-                            painter = appIcon ?: painterResource("icons/kittytune.png"),
+                            painter = appIcon ?: appPainterResource("icons/kittytune.png"),
                             contentDescription = null,
                             modifier = Modifier.fillMaxSize().scale(0.8f)
                         )
@@ -177,7 +177,7 @@ fun AboutDialog(
                                 )
                                 Spacer(Modifier.width(6.dp))
                                 Icon(
-                                    painter = painterResource("drawable/ic_kofi_symbol.xml"),
+                                    painter = appPainterResource("drawable/ic_kofi_symbol.xml"),
                                     contentDescription = null,
                                     modifier = Modifier.size(18.dp),
                                     tint = Color.Unspecified
@@ -201,7 +201,7 @@ fun AboutDialog(
                                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
                             ) {
                                 Icon(
-                                    painter = painterResource("drawable/ic_kofi_logo.xml"),
+                                    painter = appPainterResource("drawable/ic_kofi_logo.xml"),
                                     contentDescription = str("about_kofi_btn"),
                                     modifier = Modifier.width(52.dp).height(14.dp),
                                     tint = Color.Unspecified
@@ -256,7 +256,7 @@ fun AboutDialog(
                             { shape ->
                                 SettingsItem(
                                     shape = shape,
-                                    mark = painterResource("drawable/ic_discord.xml"),
+                                    mark = appPainterResource("drawable/ic_discord.xml"),
                                     title = str("about_discord"),
                                     onClick = { uriHandler.openUri("https://discord.gg/thyHQH9jV9") }
                                 )

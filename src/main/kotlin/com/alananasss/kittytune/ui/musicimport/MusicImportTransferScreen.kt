@@ -78,7 +78,7 @@ private fun SyncingState(viewModel: MusicImportTransferViewModel) {
         if (platform != null) {
             val visual = platform.visual()
             Icon(
-                painter = androidx.compose.ui.res.painterResource(visual.logoRes),
+                painter = com.alananasss.kittytune.ui.common.appPainterResource(visual.logoRes),
                 contentDescription = null,
                 tint = androidx.compose.ui.graphics.Color.Unspecified,
                 modifier = Modifier.size(72.dp)

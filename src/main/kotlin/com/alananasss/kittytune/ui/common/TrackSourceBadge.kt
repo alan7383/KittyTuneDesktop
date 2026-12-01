@@ -19,7 +19,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -120,7 +119,7 @@ fun TrackSourceBadge(
                 if (effectiveStyle == TrackSourceBadgeStyle.ICON_AND_TEXT || effectiveStyle == TrackSourceBadgeStyle.ICON_ONLY) {
                     if (sourceType.iconRes != null) {
                         val resourceExists = remember(sourceType.iconRes) {
-                            Thread.currentThread().contextClassLoader.getResource(sourceType.iconRes) != null
+                            com.alananasss.kittytune.core.AppClassLoader.current().getResource(sourceType.iconRes) != null
                         }
                         if (resourceExists) {
                             val effectiveTint = when (sourceType) {
@@ -139,7 +138,7 @@ fun TrackSourceBadge(
                                 else -> 11.dp
                             }
                             Icon(
-                                painter = painterResource(sourceType.iconRes),
+                                painter = appPainterResource(sourceType.iconRes),
                                 contentDescription = sourceType.displayName,
                                 tint = effectiveTint,
                                 modifier = Modifier.size(width = pillWidth, height = pillHeight)
@@ -207,7 +206,7 @@ fun TrackSourceCoverBadge(
             ) {
                 if (sourceType.iconRes != null) {
                     val resourceExists = remember(sourceType.iconRes) {
-                        Thread.currentThread().contextClassLoader.getResource(sourceType.iconRes) != null
+                        com.alananasss.kittytune.core.AppClassLoader.current().getResource(sourceType.iconRes) != null
                     }
                     if (resourceExists) {
                         val effectiveTint = when (sourceType) {
@@ -226,7 +225,7 @@ fun TrackSourceCoverBadge(
                             else -> iconSize
                         }
                         Icon(
-                            painter = painterResource(sourceType.iconRes),
+                            painter = appPainterResource(sourceType.iconRes),
                             contentDescription = sourceType.displayName,
                             tint = effectiveTint,
                             modifier = Modifier.size(width = badgeWidth, height = badgeHeight)
@@ -291,7 +290,7 @@ fun TrackSourceInlineDot(
             Spacer(Modifier.width(6.dp))
             if (sourceType.iconRes != null) {
                 val resourceExists = remember(sourceType.iconRes) {
-                    Thread.currentThread().contextClassLoader.getResource(sourceType.iconRes) != null
+                    com.alananasss.kittytune.core.AppClassLoader.current().getResource(sourceType.iconRes) != null
                 }
                 if (resourceExists) {
                     val effectiveTint = if (iconTint != Color.Unspecified) {
@@ -304,7 +303,7 @@ fun TrackSourceInlineDot(
                         }
                     }
                     Icon(
-                        painter = painterResource(sourceType.iconRes),
+                        painter = appPainterResource(sourceType.iconRes),
                         contentDescription = sourceType.displayName,
                         tint = effectiveTint,
                         modifier = Modifier

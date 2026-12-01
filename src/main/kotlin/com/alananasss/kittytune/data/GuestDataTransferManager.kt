@@ -18,12 +18,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
-import java.awt.Color
-import java.awt.image.BufferedImage
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.util.Base64
-import javax.imageio.ImageIO
 
 data class GuestDataSummary(
     val likes: List<Track>,
@@ -184,18 +181,10 @@ object GuestDataTransferManager {
                                         originalCoverFile.copyTo(newCoverFile, overwrite = true)
                                         newLocalCoverPath = newCoverFile.absolutePath
 
-                                        val image = ImageIO.read(originalCoverFile)
+                                        val image = com.alananasss.kittytune.core.image.SkiaImages.decode(originalCoverFile)
                                         if (image != null) {
-                                            val rgbImage = if (image.type == BufferedImage.TYPE_INT_RGB) image else {
-                                                val converted = BufferedImage(image.width, image.height, BufferedImage.TYPE_INT_RGB)
-                                                val g = converted.createGraphics()
-                                                g.drawImage(image, 0, 0, Color.BLACK, null)
-                                                g.dispose()
-                                                converted
-                                            }
-                                            val baos = ByteArrayOutputStream()
-                                            ImageIO.write(rgbImage, "jpg", baos)
-                                            val base64 = Base64.getEncoder().encodeToString(baos.toByteArray())
+                                            val jpeg = com.alananasss.kittytune.core.image.SkiaImages.encode(image, com.alananasss.kittytune.core.image.SkiaImages.Format.JPEG, quality = 75, jpegBackground = 0xFF000000.toInt())
+                                            val base64 = Base64.getEncoder().encodeToString(jpeg)
                                             val artworkReq = ArtworkUploadRequest(imageData = base64)
                                             val artResponse = api.uploadPlaylistArtwork(
                                                 "soundcloud:playlists:$extractedId",

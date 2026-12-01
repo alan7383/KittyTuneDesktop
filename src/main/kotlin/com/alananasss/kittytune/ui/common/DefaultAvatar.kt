@@ -23,7 +23,7 @@ import org.xml.sax.InputSource
  */
 private val defaultAvatarVector: ImageVector by lazy {
     val stream = checkNotNull(
-        Thread.currentThread().contextClassLoader.getResourceAsStream(DEFAULT_AVATAR_RESOURCE)
+        com.alananasss.kittytune.core.AppClassLoader.current().getResourceAsStream(DEFAULT_AVATAR_RESOURCE)
     ) { "missing $DEFAULT_AVATAR_RESOURCE" }
     stream.use { loadXmlImageVector(InputSource(it), Density(1f)) }
 }

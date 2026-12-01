@@ -63,7 +63,11 @@ object BackupManager {
             val history = dao.getHistory().first()
             val stats = dao.getEventsAfter(0L)
             val likes = LikeRepository.likedTracks.value
-            val playerPrefsMap = Prefs.snapshot().toPlainMap()
+            // The saved Together rooms left prefs.json for a file of their own; backups keep the old key.
+            val playerPrefsMap = Prefs.snapshot().toPlainMap() +
+                listOfNotNull(com.alananasss.kittytune.data.together.TogetherSavedStore.exportJson()?.let {
+                    com.alananasss.kittytune.data.together.TogetherSavedStore.LEGACY_PREF_KEY to it
+                })
 
             val backupData = FullBackupData(
                 localTracks = tracks,
@@ -132,7 +136,9 @@ object BackupManager {
     }
 
     private fun restorePlayerPrefs(map: Map<String, Any?>) {
-        val entries = map.mapNotNull { (k, v) -> coerce(k, v)?.let { k to it } }.toMap()
+        val savedKey = com.alananasss.kittytune.data.together.TogetherSavedStore.LEGACY_PREF_KEY
+        (map[savedKey] as? String)?.let { com.alananasss.kittytune.data.together.TogetherSavedStore.importJson(it) }
+        val entries = map.filterKeys { it != savedKey }.mapNotNull { (k, v) -> coerce(k, v)?.let { k to it } }.toMap()
         Prefs.restore(entries)
     }
 

@@ -7,27 +7,33 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.graphics.shapes.RoundedPolygon
 import com.alananasss.kittytune.R
+import com.alananasss.kittytune.core.image.SkiaDraw
+import com.alananasss.kittytune.core.image.SkiaImages
 import com.alananasss.kittytune.core.str
 import com.alananasss.kittytune.data.stats.MusicPassport
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import java.awt.AlphaComposite
-import java.awt.BasicStroke
-import java.awt.Color
-import java.awt.Font
-import java.awt.GradientPaint
-import java.awt.Graphics2D
-import java.awt.LinearGradientPaint
-import java.awt.RenderingHints
-import java.awt.font.TextAttribute
-import java.awt.geom.AffineTransform
-import java.awt.geom.Ellipse2D
-import java.awt.geom.Line2D
-import java.awt.geom.Path2D
-import java.awt.geom.Point2D
-import java.awt.geom.Rectangle2D
-import java.awt.geom.RoundRectangle2D
-import java.awt.image.BufferedImage
+import org.jetbrains.skia.BlendMode
+import org.jetbrains.skia.Canvas
+import org.jetbrains.skia.ColorFilter
+import org.jetbrains.skia.ColorMatrix
+import org.jetbrains.skia.Data
+import org.jetbrains.skia.Font
+import org.jetbrains.skia.FontEdging
+import org.jetbrains.skia.FontMgr
+import org.jetbrains.skia.FontStyle
+import org.jetbrains.skia.Image
+import org.jetbrains.skia.Paint
+import org.jetbrains.skia.PaintMode
+import org.jetbrains.skia.PaintStrokeCap
+import org.jetbrains.skia.PaintStrokeJoin
+import org.jetbrains.skia.Path
+import org.jetbrains.skia.PathEffect
+import org.jetbrains.skia.RRect
+import org.jetbrains.skia.Rect
+import org.jetbrains.skia.SamplingMode
+import org.jetbrains.skia.Surface
+import org.jetbrains.skia.Typeface
 import java.io.File
 import java.net.URI
 import java.text.Normalizer
@@ -36,7 +42,6 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
-import javax.imageio.ImageIO
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.max
@@ -49,6 +54,8 @@ import kotlin.random.Random
  * security-printed paper, a header with expressive shapes and large bold typography, a photo with its
  * ghost copy, the holder's signature, citizenships as national genre flags, inked visa and achievement
  * stamps with authentic wear, and an ICAO 9303 machine-readable zone with real check digits.
+ *
+ * Painted with Skia (it was Java2D): the geometry, the fonts' tracking and the stamps' wear are the same.
  */
 object MusicPassportRender {
 
@@ -60,67 +67,81 @@ object MusicPassportRender {
     private const val RIGHT = 996f
     private const val MRZ_TOP = 1784f
 
-    private val PAPER = Color(246, 241, 230)
-    private val PAPER_DEEP = Color(236, 227, 209)
-    private val INK = Color(30, 27, 36)
-    private val INK_SOFT = Color(104, 98, 112)
+    private val PAPER = rgbInt(246, 241, 230)
+    private val PAPER_DEEP = rgbInt(236, 227, 209)
+    private val INK = rgbInt(30, 27, 36)
+    private val INK_SOFT = rgbInt(104, 98, 112)
+    private val WHITE = rgbInt(255, 255, 255)
 
-    private class Palette(val ink: Color, val tint: Color, val stampInks: Array<Color>)
+    private class Palette(val ink: Int, val tint: Int, val stampInks: IntArray)
 
-    private val baseSansFont: Font by lazy {
+    /** A face, a size, synthetic bold and tracking (extra space after each character, in ems), like an AWT Font. */
+    private class TextStyle(val typeface: Typeface?, val size: Float, val bold: Boolean, val tracking: Float, val italic: Boolean = false) {
+        val font: Font = Font(typeface, size).apply {
+            edging = FontEdging.ANTI_ALIAS
+            isSubpixel = true
+            isEmboldened = bold && typeface?.isBold != true
+            skewX = if (italic && typeface?.isItalic != true) -0.2f else 0f
+        }
+
+        fun resized(newSize: Float) = TextStyle(typeface, newSize, bold, tracking, italic)
+    }
+
+    private val mgr: FontMgr get() = FontMgr.default
+
+    private val baseSansFace: Typeface? by lazy {
         runCatching {
-            // From the file when there is one: the stream overload copies the whole font to a temporary file.
-            com.alananasss.kittytune.ui.theme.BundledFontFile.kittyTuneFlex?.let { Font.createFont(Font.TRUETYPE_FONT, it) }
-                ?: if (com.alananasss.kittytune.core.NativeImageFlag.ACTIVE) null
-                else MusicPassportRender::class.java.getResourceAsStream(R.font.kittytune_flex)?.use {
-                    Font.createFont(Font.TRUETYPE_FONT, it)
-                }
+            com.alananasss.kittytune.ui.theme.BundledFontFile.kittyTuneFlex?.let { mgr.makeFromFile(it.absolutePath) }
+                ?: MusicPassportRender::class.java.getResourceAsStream(R.font.kittytune_flex)?.use { mgr.makeFromData(Data.makeFromBytes(it.readBytes())) }
         }.getOrNull()
             ?: runCatching {
-                MusicPassportRender::class.java.getResourceAsStream("/fonts/sfprodisplaybold.ttf")?.use {
-                    Font.createFont(Font.TRUETYPE_FONT, it)
-                }
+                MusicPassportRender::class.java.getResourceAsStream("/fonts/sfprodisplaybold.ttf")?.use { mgr.makeFromData(Data.makeFromBytes(it.readBytes())) }
             }.getOrNull()
-            ?: Font("Segoe UI", Font.PLAIN, 12)
+            ?: firstFamily(listOf("Segoe UI", "sans-serif", "Helvetica Neue", "Arial"), FontStyle.NORMAL)
     }
 
-    private val baseMonoFont: Font by lazy {
-        val candidates = listOf("JetBrains Mono", "Consolas", "Courier New", "Menlo")
-        for (cand in candidates) {
-            val f = Font(cand, Font.BOLD, 12)
-            if (f.family.equals(cand, ignoreCase = true)) return@lazy f
+    private val baseMonoFace: Typeface? by lazy {
+        firstFamily(listOf("JetBrains Mono", "Consolas", "Courier New", "Menlo"), FontStyle.BOLD)
+            ?: firstFamily(listOf("monospace", "DejaVu Sans Mono", "Liberation Mono"), FontStyle.BOLD)
+    }
+
+    /** A handwriting face, or null to fall back to an italic serif. */
+    private val baseScriptFace: Typeface? by lazy {
+        firstFamily(listOf("Segoe Script", "Lucida Handwriting", "Snell Roundhand", "Brush Script MT"), FontStyle.NORMAL)
+    }
+
+    private val serifItalicFace: Typeface? by lazy {
+        firstFamily(listOf("serif", "Times New Roman", "DejaVu Serif", "Liberation Serif"), FontStyle.ITALIC)
+    }
+
+    /** The first of [families] the system actually has: an unknown name must not silently become the default face. */
+    private fun firstFamily(families: List<String>, style: FontStyle): Typeface? {
+        for (family in families) {
+            val face = mgr.matchFamilyStyle(family, style) ?: continue
+            if (family.contains('-') || face.familyName.equals(family, ignoreCase = true)) return face
         }
-        Font(Font.MONOSPACED, Font.BOLD, 12)
+        return null
     }
 
-    private val baseScriptFont: Font by lazy {
-        val candidates = listOf("Segoe Script", "Lucida Handwriting", "Snell Roundhand", "Brush Script MT")
-        for (cand in candidates) {
-            val f = Font(cand, Font.PLAIN, 12)
-            if (f.family.equals(cand, ignoreCase = true)) return@lazy f
-        }
-        Font(Font.SERIF, Font.ITALIC, 12)
-    }
-
-    suspend fun render(passport: MusicPassport): BufferedImage = withContext(Dispatchers.IO) {
+    suspend fun render(passport: MusicPassport): Image = withContext(Dispatchers.IO) {
         val portrait = passport.avatarUrl?.let { loadPortrait(it) }
         draw(passport, portrait)
     }
 
-    suspend fun renderBitmap(passport: MusicPassport): Pair<BufferedImage, ImageBitmap> = withContext(Dispatchers.IO) {
+    suspend fun renderBitmap(passport: MusicPassport): Pair<Image, ImageBitmap> = withContext(Dispatchers.IO) {
         val portrait = passport.avatarUrl?.let { loadPortrait(it) }
-        val awt = draw(passport, portrait)
-        awt to awt.toComposeImageBitmap()
+        val image = draw(passport, portrait)
+        image to image.toComposeImageBitmap()
     }
 
-    internal fun draw(passport: MusicPassport, portrait: BufferedImage? = null): BufferedImage {
-        val out = BufferedImage(WIDTH, HEIGHT, BufferedImage.TYPE_INT_ARGB)
-        val g = out.createGraphics()
-        try {
-            configureQuality(g)
+    internal fun draw(passport: MusicPassport, portrait: Image? = null): Image {
+        val surface = Surface.makeRasterN32Premul(WIDTH, HEIGHT)
+        surface.use {
+            val g = it.canvas
+            g.clear(0)
             val palette = paletteFor(passport.accentArgb)
             val title = runCatching { str("passport_title") }.getOrDefault("Music Passport")
-                .takeIf { it.isNotBlank() && it != "passport_title" } ?: "Music Passport"
+                .takeIf { t -> t.isNotBlank() && t != "passport_title" } ?: "Music Passport"
 
             drawPaper(g, palette)
             drawTitle(g, title, palette)
@@ -132,41 +153,109 @@ object MusicPassportRender {
             drawCitizenships(g, passport, palette)
             drawStamps(g, passport, palette)
             drawMrz(g, passport)
-        } finally {
-            g.dispose()
+            return it.makeImageSnapshot()
         }
-        return out
     }
 
-    private fun configureQuality(g: Graphics2D) {
-        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
-        g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON)
-        g.setRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS, RenderingHints.VALUE_FRACTIONALMETRICS_ON)
-        g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC)
-        g.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY)
-        g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE)
+    // ── Drawing primitives (what Graphics2D did) ───────────────────────────────────────────────
+
+    private fun fill(color: Int) = Paint().apply { this.color = color; isAntiAlias = true }
+
+    /** java.awt.BasicStroke(width): square caps and mitred joins unless told otherwise. */
+    private fun stroke(color: Int, width: Float, cap: PaintStrokeCap = PaintStrokeCap.SQUARE) = Paint().apply {
+        this.color = color
+        isAntiAlias = true
+        mode = PaintMode.STROKE
+        strokeWidth = width
+        strokeCap = cap
+        strokeJoin = PaintStrokeJoin.MITER
+        strokeMiter = 10f
+    }
+
+    /** java.awt.geom.RoundRectangle2D: its arcs are diameters, Skia's radii are half of them. */
+    private fun roundRect(x: Float, y: Float, w: Float, h: Float, arc: Float) = RRect.makeXYWH(x, y, w, h, arc / 2f)
+
+    private fun line(g: Canvas, x0: Float, y0: Float, x1: Float, y1: Float, paint: Paint) = g.drawLine(x0, y0, x1, y1, paint)
+
+    private fun sansFont(size: Float, bold: Boolean = false, tracking: Float = 0f) = TextStyle(baseSansFace, size, bold, tracking)
+
+    private fun monoFont(size: Float, tracking: Float = 0f) = TextStyle(baseMonoFace, size, bold = true, tracking = tracking)
+
+    private fun scriptFont(size: Float) =
+        baseScriptFace?.let { TextStyle(it, size, bold = false, tracking = 0f) } ?: TextStyle(serifItalicFace, size, bold = false, tracking = 0f, italic = true)
+
+    /** The font that draws [codePoint]: [style]'s own, or the system's fallback for a character it lacks. */
+    private fun fontFor(style: TextStyle, codePoint: Int): Font {
+        if ((style.font.typeface ?: Typeface.makeEmpty()).getUTF32Glyph(codePoint) != 0.toShort()) return style.font
+        val fallback = mgr.matchFamilyStyleCharacter(null, if (style.bold) FontStyle.BOLD else FontStyle.NORMAL, null, codePoint)
+            ?: return style.font
+        return Font(fallback, style.size).apply { edging = FontEdging.ANTI_ALIAS; isSubpixel = true }
+    }
+
+    /** Width of [text] as AWT measured it: every character's advance plus the tracking after it. */
+    private fun stringWidth(text: String, style: TextStyle): Float {
+        var width = 0f
+        var i = 0
+        while (i < text.length) {
+            val cp = text.codePointAt(i)
+            val ch = String(Character.toChars(cp))
+            width += fontFor(style, cp).measureTextWidth(ch) + style.tracking * style.size
+            i += Character.charCount(cp)
+        }
+        return width
+    }
+
+    private fun drawString(g: Canvas, text: String, x: Float, baseline: Float, style: TextStyle, color: Int) {
+        if (text.isEmpty()) return
+        val paint = fill(color)
+        if (style.tracking == 0f && (0 until text.length).all { (style.font.typeface ?: Typeface.makeEmpty()).getUTF32Glyph(text.codePointAt(it)) != 0.toShort() || Character.isLowSurrogate(text[it]) }) {
+            g.drawString(text, x, baseline, style.font, paint)
+            return
+        }
+        var cursor = x
+        var i = 0
+        while (i < text.length) {
+            val cp = text.codePointAt(i)
+            val ch = String(Character.toChars(cp))
+            val font = fontFor(style, cp)
+            g.drawString(ch, cursor, baseline, font, paint)
+            cursor += font.measureTextWidth(ch) + style.tracking * style.size
+            i += Character.charCount(cp)
+        }
+    }
+
+    /** [text] in a size between [style]'s and [minSize] that fits [maxWidth], ellipsized when even [minSize] does not. */
+    private fun fit(text: String, style: TextStyle, maxWidth: Float, minSize: Float): Pair<String, TextStyle> {
+        var cur = style
+        while (stringWidth(text, cur) > maxWidth && cur.size > minSize) cur = cur.resized(cur.size - 0.5f)
+        return ellipsize(text, cur, maxWidth) to cur
+    }
+
+    private fun ellipsize(text: String, style: TextStyle, maxWidth: Float): String {
+        if (stringWidth(text, style) <= maxWidth) return text
+        var cut = text.length
+        while (cut > 1 && stringWidth(text.take(cut) + "…", style) > maxWidth) cut--
+        return text.take(cut) + "…"
     }
 
     // ── Paper ───────────────────────────────────────────────────────────────────────────────────
 
-    private fun drawPaper(g: Graphics2D, p: Palette) {
-        g.paint = LinearGradientPaint(0f, 0f, 0f, H, floatArrayOf(0f, 1f), arrayOf(PAPER, PAPER_DEEP))
-        g.fill(Rectangle2D.Float(0f, 0f, W, H))
+    private fun drawPaper(g: Canvas, p: Palette) {
+        Paint().use { bg ->
+            bg.shader = SkiaDraw.linearGradient(0f, 0f, 0f, H, intArrayOf(PAPER, PAPER_DEEP), floatArrayOf(0f, 1f))
+            g.drawRect(Rect.makeWH(W, H), bg)
+        }
 
         // Large soft expressive shapes in the theme's tint, matching Android 1-to-1
-        g.color = withAlpha(p.tint, 120)
-        g.fill(polygonPath(MaterialShapes.Cookie12Sided, Rectangle2D.Float(690f, -170f, 500f, 500f), 14f))
-
-        g.color = withAlpha(p.tint, 70)
-        g.fill(polygonPath(MaterialShapes.Flower, Rectangle2D.Float(-150f, 1460f, 380f, 380f), -8f))
+        g.drawPath(polygonPath(MaterialShapes.Cookie12Sided, Rect.makeXYWH(690f, -170f, 500f, 500f), 14f), fill(withAlpha(p.tint, 120)))
+        g.drawPath(polygonPath(MaterialShapes.Flower, Rect.makeXYWH(-150f, 1460f, 380f, 380f), -8f), fill(withAlpha(p.tint, 70)))
 
         // Guilloché: the interlaced wave line-work real passports are printed with against forgery
-        g.stroke = BasicStroke(1.1f)
         for (family in 0..1) {
-            g.color = withAlpha(p.ink, if (family == 0) 20 else 12)
+            val paint = stroke(withAlpha(p.ink, if (family == 0) 20 else 12), 1.1f)
             for (i in 0 until 80) {
                 val y0 = -8f + i * 24f
-                val path = Path2D.Float()
+                val path = org.jetbrains.skia.PathBuilder()
                 var x = 0f
                 while (x <= W + 8f) {
                     val y = if (family == 0) {
@@ -177,15 +266,14 @@ object MusicPassportRender {
                     if (x == 0f) path.moveTo(x, y) else path.lineTo(x, y)
                     x += 8f
                 }
-                g.draw(path)
+                g.drawPath(path.detach(), paint)
             }
         }
 
         // Rosette watermark behind the details
-        g.color = withAlpha(p.ink, 20)
-        g.stroke = BasicStroke(1.2f)
+        val rosette = stroke(withAlpha(p.ink, 20), 1.2f)
         for (i in 0 until 26) {
-            val path = Path2D.Float()
+            val path = org.jetbrains.skia.PathBuilder()
             val r = 40f + i * 10f
             var a = 0.0
             while (a <= Math.PI * 2 + 0.01) {
@@ -195,117 +283,87 @@ object MusicPassportRender {
                 if (a == 0.0) path.moveTo(x, y) else path.lineTo(x, y)
                 a += Math.PI / 90
             }
-            g.draw(path)
+            g.drawPath(path.detach(), rosette)
         }
     }
 
     /** The document's own heading: an expressive emblem, the issuer, and the title in the app's type. */
-    private fun drawTitle(g: Graphics2D, title: String, p: Palette) {
-        val emblemRect = Rectangle2D.Float(LEFT, 72f, 112f, 112f)
-        g.color = p.ink
-        g.fill(polygonPath(MaterialShapes.Cookie9Sided, emblemRect, 0f))
+    private fun drawTitle(g: Canvas, title: String, p: Palette) {
+        g.drawPath(polygonPath(MaterialShapes.Cookie9Sided, Rect.makeXYWH(LEFT, 72f, 112f, 112f), 0f), fill(p.ink))
 
         // A vinyl record in the emblem
         val cx = LEFT + 56f
         val cy = 72f + 56f
-        g.color = PAPER
-        g.stroke = BasicStroke(3f)
-        g.draw(Ellipse2D.Float(cx - 30f, cy - 30f, 60f, 60f))
-        g.stroke = BasicStroke(1.5f)
-        g.color = withAlpha(PAPER, 170)
-        g.draw(Ellipse2D.Float(cx - 21f, cy - 21f, 42f, 42f))
-        g.color = PAPER
-        g.fill(Ellipse2D.Float(cx - 8f, cy - 8f, 16f, 16f))
+        g.drawCircle(cx, cy, 30f, stroke(PAPER, 3f))
+        g.drawCircle(cx, cy, 21f, stroke(withAlpha(PAPER, 170), 1.5f))
+        g.drawCircle(cx, cy, 8f, fill(PAPER))
 
         // App name & Document type
-        g.font = sansFont(24f, bold = true, tracking = 0.22f)
-        g.color = p.ink
-        g.drawString("KITTYTUNE", LEFT + 140f, 118f)
-
-        g.font = sansFont(19f, bold = true, tracking = 0.12f)
-        g.color = INK_SOFT
-        g.drawString("OFFICIAL LISTENING DOCUMENT", LEFT + 140f, 154f)
+        drawString(g, "KITTYTUNE", LEFT + 140f, 118f, sansFont(24f, bold = true, tracking = 0.22f), p.ink)
+        drawString(g, "OFFICIAL LISTENING DOCUMENT", LEFT + 140f, 154f, sansFont(19f, bold = true, tracking = 0.12f), INK_SOFT)
 
         // Main Title (PASSPORT / MUSIC PASSPORT) in big bold type, matching Android (96pt)
-        val headingFont = sansFont(96f, bold = true, tracking = -0.02f)
-        g.font = headingFont
-        g.color = INK
-        val titleText = fit(title, headingFont, RIGHT - LEFT, 52f, g)
-        g.drawString(titleText, LEFT, 296f)
+        val (titleText, titleFont) = fit(title, sansFont(96f, bold = true, tracking = -0.02f), RIGHT - LEFT, 52f)
+        drawString(g, titleText, LEFT, 296f, titleFont, INK)
     }
 
-    private fun drawHeaderRow(g: Graphics2D, passport: MusicPassport, p: Palette) {
-        g.color = withAlpha(p.ink, 80)
-        g.stroke = BasicStroke(2f)
-        g.draw(Line2D.Float(LEFT, 334f, RIGHT, 334f))
+    private fun drawHeaderRow(g: Canvas, passport: MusicPassport, p: Palette) {
+        line(g, LEFT, 334f, RIGHT, 334f, stroke(withAlpha(p.ink, 80), 2f))
 
         val labelFont = sansFont(19f, bold = true, tracking = 0.14f)
         val valueFont = sansFont(30f, bold = true)
         val cols = listOf(LEFT to ("TYPE" to "P"), 196f to ("CODE" to "KTN"), 340f to ("AUTHORITY" to "KITTYTUNE"))
         cols.forEach { (x, pair) ->
-            g.font = labelFont
-            g.color = p.ink
-            g.drawString(pair.first, x, 380f)
-            g.font = valueFont
-            g.color = INK
-            g.drawString(pair.second, x, 418f)
+            drawString(g, pair.first, x, 380f, labelFont, p.ink)
+            drawString(g, pair.second, x, 418f, valueFont, INK)
         }
 
-        g.font = labelFont
-        g.color = p.ink
         val passNoLabel = "PASSPORT NO."
-        val labelW = g.fontMetrics.stringWidth(passNoLabel)
-        g.drawString(passNoLabel, RIGHT - labelW, 380f)
+        drawString(g, passNoLabel, RIGHT - stringWidth(passNoLabel, labelFont).toInt(), 380f, labelFont, p.ink)
 
-        g.font = sansFont(30f, bold = true, tracking = 0.04f)
-        g.color = INK
-        val noW = g.fontMetrics.stringWidth(passport.passportNo)
-        g.drawString(passport.passportNo, RIGHT - noW, 418f)
+        val noFont = sansFont(30f, bold = true, tracking = 0.04f)
+        drawString(g, passport.passportNo, RIGHT - stringWidth(passport.passportNo, noFont).toInt(), 418f, noFont, INK)
 
-        g.color = withAlpha(p.ink, 80)
-        g.stroke = BasicStroke(2f)
-        g.draw(Line2D.Float(LEFT, 446f, RIGHT, 446f))
+        line(g, LEFT, 446f, RIGHT, 446f, stroke(withAlpha(p.ink, 80), 2f))
     }
 
-    private fun drawPhoto(g: Graphics2D, passport: MusicPassport, portrait: BufferedImage?, p: Palette) {
+    private fun drawPhoto(g: Canvas, passport: MusicPassport, portrait: Image?, p: Palette) {
         val photoX = LEFT
         val photoY = 476f
         val photoW = 300f
         val photoH = 360f
-        val shape = RoundRectangle2D.Float(photoX, photoY, photoW, photoH, 44f, 44f)
+        val shape = roundRect(photoX, photoY, photoW, photoH, 44f)
 
         // Drop shadow behind portrait
-        g.color = Color(0, 0, 0, 45)
-        g.fill(RoundRectangle2D.Float(photoX, photoY + 6f, photoW, photoH, 44f, 44f))
+        g.drawRRect(roundRect(photoX, photoY + 6f, photoW, photoH, 44f), fill(argbInt(45, 0, 0, 0)))
 
-        val savedClip = g.clip
-        g.clip(shape)
+        g.save()
+        g.clipRRect(shape, true)
         drawPortrait(g, photoX, photoY, photoW, photoH, passport, portrait, p, grayscale = false)
 
         // Holographic sheen across laminate
-        g.paint = LinearGradientPaint(
-            Point2D.Float(photoX, photoY),
-            Point2D.Float(photoX + photoW, photoY + photoH),
-            floatArrayOf(0.25f, 0.45f, 0.55f, 0.75f),
-            arrayOf(Color(255, 255, 255, 0), Color(255, 255, 255, 70), Color(170, 210, 255, 30), Color(255, 255, 255, 0)),
-        )
-        g.fill(Rectangle2D.Float(photoX, photoY, photoW, photoH))
-        g.clip = savedClip
+        Paint().use { sheen ->
+            sheen.shader = SkiaDraw.linearGradient(
+                photoX, photoY, photoX + photoW, photoY + photoH,
+                intArrayOf(argbInt(0, 255, 255, 255), argbInt(70, 255, 255, 255), argbInt(30, 170, 210, 255), argbInt(0, 255, 255, 255)),
+                floatArrayOf(0.25f, 0.45f, 0.55f, 0.75f),
+            )
+            g.drawRect(Rect.makeXYWH(photoX, photoY, photoW, photoH), sheen)
+        }
+        g.restore()
 
         // Photo border
-        g.color = withAlpha(INK, 55)
-        g.stroke = BasicStroke(2f)
-        g.draw(shape)
+        g.drawRRect(shape, stroke(withAlpha(INK, 55), 2f))
     }
 
     private fun drawPortrait(
-        g: Graphics2D,
+        g: Canvas,
         x: Float,
         y: Float,
         w: Float,
         h: Float,
         passport: MusicPassport,
-        avatar: BufferedImage?,
+        avatar: Image?,
         p: Palette,
         grayscale: Boolean,
     ) {
@@ -315,61 +373,48 @@ object MusicPassportRender {
             val dh = avatar.height * scale
             val dx = x + (w - dw) / 2f
             val dy = y + (h - dh) / 2f
-
-            if (grayscale) {
-                val gray = BufferedImage(avatar.width, avatar.height, BufferedImage.TYPE_INT_ARGB)
-                for (py in 0 until avatar.height) {
-                    for (px in 0 until avatar.width) {
-                        val argb = avatar.getRGB(px, py)
-                        val sa = (argb ushr 24) and 0xFF
-                        val r = (argb ushr 16) and 0xFF
-                        val gr = (argb ushr 8) and 0xFF
-                        val b = argb and 0xFF
-                        val lum = (0.299f * r + 0.587f * gr + 0.114f * b).toInt().coerceIn(0, 255)
-                        gray.setRGB(px, py, (sa shl 24) or (lum shl 16) or (lum shl 8) or lum)
-                    }
+            Paint().use { paint ->
+                if (grayscale) {
+                    // Rec. 601 luma, as the AWT version computed per pixel.
+                    paint.colorFilter = ColorFilter.makeMatrix(
+                        ColorMatrix(
+                            0.299f, 0.587f, 0.114f, 0f, 0f,
+                            0.299f, 0.587f, 0.114f, 0f, 0f,
+                            0.299f, 0.587f, 0.114f, 0f, 0f,
+                            0f, 0f, 0f, 1f, 0f,
+                        )
+                    )
                 }
-                val at = AffineTransform.getTranslateInstance(dx.toDouble(), dy.toDouble()).apply {
-                    scale(scale.toDouble(), scale.toDouble())
-                }
-                g.drawRenderedImage(gray, at)
-            } else {
-                val at = AffineTransform.getTranslateInstance(dx.toDouble(), dy.toDouble()).apply {
-                    scale(scale.toDouble(), scale.toDouble())
-                }
-                g.drawRenderedImage(avatar, at)
+                g.drawImageRect(
+                    avatar, Rect.makeWH(avatar.width.toFloat(), avatar.height.toFloat()), Rect.makeXYWH(dx, dy, dw, dh),
+                    SamplingMode.CATMULL_ROM, paint, true,
+                )
             }
         } else {
-            g.paint = LinearGradientPaint(
-                0f, y, 0f, y + h,
-                floatArrayOf(0f, 1f),
-                arrayOf(blendColor(p.ink, Color.WHITE, 0.25f), p.ink),
-            )
-            g.fill(Rectangle2D.Float(x, y, w, h))
+            Paint().use { bg ->
+                bg.shader = SkiaDraw.linearGradient(0f, y, 0f, y + h, intArrayOf(blendColor(p.ink, WHITE, 0.25f), p.ink), floatArrayOf(0f, 1f))
+                g.drawRect(Rect.makeXYWH(x, y, w, h), bg)
+            }
 
             val initial = passport.holderName.trim().take(1).uppercase(Locale.ROOT).ifEmpty { "♪" }
-            g.font = sansFont(h * 0.48f, bold = true)
-            g.color = Color.WHITE
-            val metrics = g.fontMetrics
-            val iw = metrics.stringWidth(initial)
-            g.drawString(initial, x + (w - iw) / 2f, y + h / 2f + (metrics.ascent - metrics.descent) / 2f - 4f)
+            val style = sansFont(h * 0.48f, bold = true)
+            val metrics = style.font.metrics
+            // AWT's ascent and descent: integers, ascent positive.
+            val ascent = kotlin.math.ceil(-metrics.ascent)
+            val descent = kotlin.math.ceil(metrics.descent)
+            val iw = stringWidth(initial, style).toInt()
+            drawString(g, initial, x + (w - iw) / 2f, y + h / 2f + (ascent - descent) / 2f - 4f, style, WHITE)
         }
     }
 
-    private fun drawFields(g: Graphics2D, passport: MusicPassport, portrait: BufferedImage?, p: Palette) {
+    private fun drawFields(g: Canvas, passport: MusicPassport, portrait: Image?, p: Palette) {
         val x = 424f
         val labelFont = sansFont(19f, bold = true, tracking = 0.14f)
 
         fun field(title: String, value: String, top: Float, size: Float, maxWidth: Float, fx: Float = x) {
-            g.font = labelFont
-            g.color = p.ink
-            g.drawString(title, fx, top)
-
-            val valueFont = sansFont(size, bold = true)
-            g.font = valueFont
-            g.color = INK
-            val text = fit(value, valueFont, maxWidth, size * 0.7f, g)
-            g.drawString(text, fx, top + size + 6f)
+            drawString(g, title, fx, top, labelFont, p.ink)
+            val (text, font) = fit(value, sansFont(size, bold = true), maxWidth, size * 0.7f)
+            drawString(g, text, fx, top + size + 6f, font, INK)
         }
 
         field("HOLDER", passport.holderName, 504f, 50f, RIGHT - x)
@@ -378,37 +423,26 @@ object MusicPassportRender {
         field("DATE OF ISSUE", stampDate(passport.issuedAtMs), 812f, 34f, 228f)
         field("EXPIRES", "NEVER", 812f, 34f, 200f, fx = 672f)
 
-        // Ghost portrait at 884f, 604f (width 96f, height 124f) with alpha 85
-        val ghostRect = RoundRectangle2D.Float(884f, 604f, 96f, 124f, 20f, 20f)
-        val savedClip = g.clip
-        val prevComp = g.composite
-        g.composite = AlphaComposite.getInstance(AlphaComposite.SRC_OVER, 0.35f)
-        g.clip(ghostRect)
+        // Ghost portrait at 884f, 604f (width 96f, height 124f), at 35 % opacity
+        val ghostRect = roundRect(884f, 604f, 96f, 124f, 20f)
+        g.saveLayer(Rect.makeXYWH(884f, 604f, 96f, 124f), Paint().apply { alpha = (0.35f * 255).toInt() })
+        g.clipRRect(ghostRect, true)
         drawPortrait(g, 884f, 604f, 96f, 124f, passport, portrait, p, grayscale = true)
-        g.composite = prevComp
-        g.clip = savedClip
+        g.restore()
     }
 
-    private fun drawSignature(g: Graphics2D, passport: MusicPassport, p: Palette) {
-        val sigFont = scriptFont(58f)
-        g.font = sigFont
-        g.color = withAlpha(INK, 225)
-        val sigText = fit(passport.holderName, sigFont, 280f, 36f, g)
-        g.drawString(sigText, LEFT + 14f, 904f)
+    private fun drawSignature(g: Canvas, passport: MusicPassport, p: Palette) {
+        val (sigText, sigFont) = fit(passport.holderName, scriptFont(58f), 280f, 36f)
+        drawString(g, sigText, LEFT + 14f, 904f, sigFont, withAlpha(INK, 225))
 
-        g.color = withAlpha(INK, 90)
-        g.stroke = BasicStroke(1.5f)
-        g.draw(Line2D.Float(LEFT, 918f, LEFT + 300f, 918f))
+        line(g, LEFT, 918f, LEFT + 300f, 918f, stroke(withAlpha(INK, 90), 1.5f))
 
-        g.font = sansFont(16f, bold = true, tracking = 0.14f)
-        g.color = p.ink
-        g.drawString("HOLDER'S SIGNATURE", LEFT, 946f)
+        drawString(g, "HOLDER'S SIGNATURE", LEFT, 946f, sansFont(16f, bold = true, tracking = 0.14f), p.ink)
     }
 
-    private fun drawFigures(g: Graphics2D, passport: MusicPassport, p: Palette) {
-        g.color = withAlpha(p.ink, 90)
-        g.stroke = BasicStroke(2f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER, 10f, floatArrayOf(10f, 8f), 0f)
-        g.draw(Line2D.Float(LEFT, 980f, RIGHT, 980f))
+    private fun drawFigures(g: Canvas, passport: MusicPassport, p: Palette) {
+        val dashed = stroke(withAlpha(p.ink, 90), 2f, PaintStrokeCap.BUTT).apply { pathEffect = PathEffect.makeDash(floatArrayOf(10f, 8f), 0f) }
+        line(g, LEFT, 980f, RIGHT, 980f, dashed)
 
         val nf = NumberFormat.getIntegerInstance()
         val figures = listOf(
@@ -418,37 +452,25 @@ object MusicPassportRender {
             nf.format(passport.longestStreakDays) to "DAY STREAK",
         )
         val cell = (RIGHT - LEFT) / figures.size
-        val divider = BasicStroke(1.5f)
         val labelFont = sansFont(19f, bold = true, tracking = 0.14f)
 
         figures.forEachIndexed { i, (value, name) ->
             val cx = LEFT + cell * i + cell / 2f
-            val numFont = sansFont(56f, bold = true)
-            g.font = numFont
-            g.color = INK
-            val fittedValue = fit(value, numFont, cell - 16f, 36f, g)
-            val vw = g.fontMetrics.stringWidth(fittedValue)
-            g.drawString(fittedValue, cx - vw / 2f, 1056f)
+            val (fittedValue, numFont) = fit(value, sansFont(56f, bold = true), cell - 16f, 36f)
+            val vw = stringWidth(fittedValue, numFont).toInt()
+            drawString(g, fittedValue, cx - vw / 2f, 1056f, numFont, INK)
 
-            g.font = labelFont
-            g.color = p.ink
-            val lw = g.fontMetrics.stringWidth(name)
-            g.drawString(name, cx - lw / 2f, 1092f)
+            val lw = stringWidth(name, labelFont).toInt()
+            drawString(g, name, cx - lw / 2f, 1092f, labelFont, p.ink)
 
-            if (i > 0) {
-                g.color = withAlpha(p.ink, 50)
-                g.stroke = divider
-                g.draw(Line2D.Float(LEFT + cell * i, 1012f, LEFT + cell * i, 1098f))
-            }
+            if (i > 0) line(g, LEFT + cell * i, 1012f, LEFT + cell * i, 1098f, stroke(withAlpha(p.ink, 50), 1.5f))
         }
     }
 
-    private fun drawCitizenships(g: Graphics2D, passport: MusicPassport, p: Palette) {
+    private fun drawCitizenships(g: Canvas, passport: MusicPassport, p: Palette) {
         drawSectionTitle(g, "CITIZENSHIPS", 1156f, p)
         if (passport.citizenships.isEmpty()) {
-            g.font = sansFont(28f, bold = false)
-            g.color = INK_SOFT
-            g.drawString("Citizenship pending — keep listening", LEFT, 1220f)
+            drawString(g, "Citizenship pending — keep listening", LEFT, 1220f, sansFont(28f, bold = false), INK_SOFT)
             return
         }
 
@@ -457,51 +479,40 @@ object MusicPassportRender {
             val x = LEFT + (i % 2) * colWidth
             val top = 1182f + (i / 2) * 94f
 
-            drawFlag(g, Rectangle2D.Float(x, top + 8f, 88f, 58f), c.genre)
+            drawFlag(g, Rect.makeXYWH(x, top + 8f, 88f, 58f), c.genre)
 
-            val nameFont = sansFont(32f, bold = true)
-            g.font = nameFont
-            g.color = INK
-            val genreText = fit(c.genre, nameFont, colWidth - 124f, 24f, g)
-            g.drawString(genreText, x + 108f, top + 36f)
+            val (genreText, nameFont) = fit(c.genre, sansFont(32f, bold = true), colWidth - 124f, 24f)
+            drawString(g, genreText, x + 108f, top + 36f, nameFont, INK)
 
-            val shareFont = sansFont(17f, bold = true, tracking = 0.14f)
-            g.font = shareFont
-            g.color = INK_SOFT
-            g.drawString("${c.sharePercent}% OF LISTENING", x + 108f, top + 66f)
+            drawString(g, "${c.sharePercent}% OF LISTENING", x + 108f, top + 66f, sansFont(17f, bold = true, tracking = 0.14f), INK_SOFT)
         }
     }
 
-    private fun drawFlag(g: Graphics2D, rect: Rectangle2D.Float, genre: String) {
+    private fun drawFlag(g: Canvas, rect: Rect, genre: String) {
         val (c1, c2, c3) = genreStripeColors(genre)
-        val colors = arrayOf(Color(c1), Color(c2), Color(c3))
+        val colors = intArrayOf(c1, c2, c3)
         val hash = genre.lowercase(Locale.ROOT).hashCode() and 0x7fffffff
         val horizontal = (hash / 360) % 2 == 0
-        val shape = RoundRectangle2D.Float(rect.x, rect.y, rect.width, rect.height, 14f, 14f)
+        val shape = roundRect(rect.left, rect.top, rect.width, rect.height, 14f)
 
-        val savedClip = g.clip
-        g.clip(shape)
+        g.save()
+        g.clipRRect(shape, true)
         colors.forEachIndexed { i, color ->
-            g.color = color
             if (horizontal) {
                 val h = rect.height / 3f
-                g.fill(Rectangle2D.Float(rect.x, rect.y + h * i, rect.width, h + 1f))
+                g.drawRect(Rect.makeXYWH(rect.left, rect.top + h * i, rect.width, h + 1f), fill(color))
             } else {
                 val w = rect.width / 3f
-                g.fill(Rectangle2D.Float(rect.x + w * i, rect.y, w + 1f, rect.height))
+                g.drawRect(Rect.makeXYWH(rect.left + w * i, rect.top, w + 1f, rect.height), fill(color))
             }
         }
-        g.paint = LinearGradientPaint(
-            0f, rect.y, 0f, rect.y + rect.height,
-            floatArrayOf(0f, 1f),
-            arrayOf(Color(255, 255, 255, 55), Color(0, 0, 0, 25)),
-        )
-        g.fill(rect)
-        g.clip = savedClip
+        Paint().use { gloss ->
+            gloss.shader = SkiaDraw.linearGradient(0f, rect.top, 0f, rect.bottom, intArrayOf(argbInt(55, 255, 255, 255), argbInt(25, 0, 0, 0)), floatArrayOf(0f, 1f))
+            g.drawRect(rect, gloss)
+        }
+        g.restore()
 
-        g.color = withAlpha(INK, 60)
-        g.stroke = BasicStroke(1.5f)
-        g.draw(shape)
+        g.drawRRect(shape, stroke(withAlpha(INK, 60), 1.5f))
     }
 
     internal fun genreStripeColors(genre: String): Triple<Int, Int, Int> {
@@ -526,14 +537,12 @@ object MusicPassportRender {
 
     // ── Stamps ──────────────────────────────────────────────────────────────────────────────────
 
-    private fun drawStamps(g: Graphics2D, passport: MusicPassport, p: Palette) {
+    private fun drawStamps(g: Canvas, passport: MusicPassport, p: Palette) {
         drawSectionTitle(g, "VISAS & ENTRY STAMPS", 1404f, p)
         val visas = passport.visas.take(3)
         val stamps = passport.stamps.take(4)
         if (visas.isEmpty() && stamps.isEmpty()) {
-            g.font = sansFont(28f, bold = false)
-            g.color = INK_SOFT
-            g.drawString("No stamps yet — your first trip awaits", LEFT, 1468f)
+            drawString(g, "No stamps yet — your first trip awaits", LEFT, 1468f, sansFont(28f, bold = false), INK_SOFT)
             return
         }
 
@@ -568,89 +577,67 @@ object MusicPassportRender {
         }
     }
 
-    private fun drawVisaStamp(g: Graphics2D, cx: Float, cy: Float, w: Float, h: Float, visa: MusicPassport.Visa, color: Color) {
-        val outer = RoundRectangle2D.Float(cx - w / 2f + 3f, cy - h / 2f + 3f, w - 6f, h - 6f, 28f, 28f)
-        g.color = color
-        g.stroke = BasicStroke(5f)
-        g.draw(outer)
+    private fun drawVisaStamp(g: Canvas, cx: Float, cy: Float, w: Float, h: Float, visa: MusicPassport.Visa, color: Int) {
+        val ox = cx - w / 2f + 3f
+        val oy = cy - h / 2f + 3f
+        val ow = w - 6f
+        val oh = h - 6f
+        g.drawRRect(roundRect(ox, oy, ow, oh, 28f), stroke(color, 5f))
 
-        val inner = RoundRectangle2D.Float(outer.x + 9f, outer.y + 9f, outer.width - 18f, outer.height - 18f, 16f, 16f)
-        g.stroke = BasicStroke(2f)
-        g.draw(inner)
+        val iw = ow - 18f
+        g.drawRRect(roundRect(ox + 9f, oy + 9f, iw, oh - 18f, 16f), stroke(color, 2f))
 
-        val room = inner.width - 24f
-        val nameFont = sansFont(36f, bold = true, tracking = 0.05f)
-        g.font = nameFont
-        val nameText = fit(visa.platform.uppercase(Locale.ROOT), nameFont, room, 22f, g)
-        val nw = g.fontMetrics.stringWidth(nameText)
-        g.drawString(nameText, cx - nw / 2f, cy - 8f)
+        val room = iw - 24f
+        val (nameText, nameFont) = fit(visa.platform.uppercase(Locale.ROOT), sansFont(36f, bold = true, tracking = 0.05f), room, 22f)
+        drawString(g, nameText, cx - stringWidth(nameText, nameFont).toInt() / 2f, cy - 8f, nameFont, color)
 
-        val smallFont = sansFont(15f, bold = true, tracking = 0.12f)
-        g.font = smallFont
-        val entryText = fit("ENTRY ${visa.since}", smallFont, room, 11f, g)
-        val ew = g.fontMetrics.stringWidth(entryText)
-        g.drawString(entryText, cx - ew / 2f, cy + 18f)
+        val (entryText, entryFont) = fit("ENTRY ${visa.since}", sansFont(15f, bold = true, tracking = 0.12f), room, 11f)
+        drawString(g, entryText, cx - stringWidth(entryText, entryFont).toInt() / 2f, cy + 18f, entryFont, color)
 
-        val countFont = sansFont(18f, bold = true, tracking = 0.08f)
-        g.font = countFont
-        val countText = fit("${compact(visa.discoveries)} TRACKS ADMITTED", countFont, room, 12f, g)
-        val cw = g.fontMetrics.stringWidth(countText)
-        g.drawString(countText, cx - cw / 2f, cy + 42f)
+        val (countText, countFont) = fit("${compact(visa.discoveries)} TRACKS ADMITTED", sansFont(18f, bold = true, tracking = 0.08f), room, 12f)
+        drawString(g, countText, cx - stringWidth(countText, countFont).toInt() / 2f, cy + 42f, countFont, color)
     }
 
-    private fun drawRoundStamp(g: Graphics2D, cx: Float, cy: Float, r: Float, stamp: MusicPassport.Stamp, color: Color) {
-        g.color = color
-        g.stroke = BasicStroke(5f)
-        g.draw(Ellipse2D.Float(cx - (r - 3f), cy - (r - 3f), (r - 3f) * 2f, (r - 3f) * 2f))
-
-        g.stroke = BasicStroke(2f)
-        g.draw(Ellipse2D.Float(cx - (r - 14f), cy - (r - 14f), (r - 14f) * 2f, (r - 14f) * 2f))
+    private fun drawRoundStamp(g: Canvas, cx: Float, cy: Float, r: Float, stamp: MusicPassport.Stamp, color: Int) {
+        g.drawCircle(cx, cy, r - 3f, stroke(color, 5f))
+        g.drawCircle(cx, cy, r - 14f, stroke(color, 2f))
 
         // Top arc text
-        val topFont = sansFont(17f, bold = true, tracking = 0.1f)
-        val topRadius = r - 31f
-        drawArcText(g, stamp.label.uppercase(Locale.ROOT), cx, cy, topRadius, top = true, topFont, color)
+        drawArcText(g, stamp.label.uppercase(Locale.ROOT), cx, cy, r - 31f, top = true, sansFont(17f, bold = true, tracking = 0.1f), color)
 
         // Bottom arc text
-        val bottomFont = sansFont(13f, bold = true, tracking = 0.32f)
-        val bottomRadius = r - 25f
-        drawArcText(g, "KITTYTUNE", cx, cy, bottomRadius, top = false, bottomFont, color)
+        drawArcText(g, "KITTYTUNE", cx, cy, r - 25f, top = false, sansFont(13f, bold = true, tracking = 0.32f), color)
 
         // Date between rules
         val half = r - 40f
-        g.stroke = BasicStroke(2f)
-        g.draw(Line2D.Float(cx - half, cy - 19f, cx + half, cy - 19f))
-        g.draw(Line2D.Float(cx - half, cy + 20f, cx + half, cy + 20f))
+        val rule = stroke(color, 2f)
+        line(g, cx - half, cy - 19f, cx + half, cy - 19f, rule)
+        line(g, cx - half, cy + 20f, cx + half, cy + 20f, rule)
 
         if (stamp.date.isNotBlank()) {
             val dateFont = sansFont(19f, bold = true, tracking = 0.02f)
-            g.font = dateFont
-            val dw = g.fontMetrics.stringWidth(stamp.date)
-            g.drawString(stamp.date, cx - dw / 2f, cy + 7f)
+            drawString(g, stamp.date, cx - stringWidth(stamp.date, dateFont).toInt() / 2f, cy + 7f, dateFont, color)
         } else {
-            g.font = sansFont(32f, bold = true)
-            val sw = g.fontMetrics.stringWidth("★")
-            g.drawString("★", cx - sw / 2f, cy + 12f)
+            val starFont = sansFont(32f, bold = true)
+            drawString(g, "★", cx - stringWidth("★", starFont).toInt() / 2f, cy + 12f, starFont, color)
         }
     }
 
     private fun drawArcText(
-        g: Graphics2D,
+        g: Canvas,
         text: String,
         cx: Float,
         cy: Float,
         radius: Float,
         top: Boolean,
-        font: Font,
-        color: Color,
+        font: TextStyle,
+        color: Int,
     ) {
         if (text.isEmpty() || radius <= 0f) return
-        g.font = font
-        g.color = color
-        val metrics = g.fontMetrics
-        val widths = FloatArray(text.length) { i -> metrics.stringWidth(text[i].toString()).toFloat() }
+        // Each character placed alone, as the AWT version measured them (whole pixels, no tracking).
+        val single = TextStyle(font.typeface, font.size, font.bold, 0f)
+        val widths = FloatArray(text.length) { i -> stringWidth(text[i].toString(), single).toInt().toFloat() }
         val totalWidth = widths.sum() + (text.length - 1) * 3f
-        val totalAngle = totalWidth / radius
 
         var cursor = 0f
         for (i in text.indices) {
@@ -659,89 +646,68 @@ object MusicPassportRender {
             val mid = cursor + w / 2f
             val offset = mid - totalWidth / 2f
             val angle = offset / radius
-            val savedTransform = g.transform
-            if (top) {
-                val rot = angle
-                g.translate(cx.toDouble(), cy.toDouble())
-                g.rotate(rot.toDouble())
-                g.translate(0.0, -radius.toDouble())
-                g.drawString(ch, -w / 2f, 4f)
-            } else {
-                val rot = -angle
-                g.translate(cx.toDouble(), cy.toDouble())
-                g.rotate(rot.toDouble())
-                g.translate(0.0, radius.toDouble())
-                g.drawString(ch, -w / 2f, 4f)
-            }
-            g.transform = savedTransform
+            g.save()
+            g.translate(cx, cy)
+            g.rotate(Math.toDegrees((if (top) angle else -angle).toDouble()).toFloat())
+            g.translate(0f, if (top) -radius else radius)
+            drawString(g, ch, -w / 2f, 4f, font, color)
+            g.restore()
             cursor += w + 3f
         }
     }
 
     private fun drawWorn(
-        g: Graphics2D,
+        g: Canvas,
         cx: Float,
         cy: Float,
         rotation: Float,
         w: Int,
         h: Int,
         seed: Int,
-        draw: (Graphics2D, Float, Float) -> Unit,
+        draw: (Canvas, Float, Float) -> Unit,
     ) {
         val pad = 14
         val lw = w + pad * 2
         val lh = h + pad * 2
-        val layer = BufferedImage(lw, lh, BufferedImage.TYPE_INT_ARGB)
-        val lc = layer.createGraphics()
-        try {
-            configureQuality(lc)
+        val layer = Surface.makeRasterN32Premul(lw, lh).use { surface ->
+            val lc = surface.canvas
+            lc.clear(0)
             draw(lc, lw / 2f, lh / 2f)
 
             // Random speck erosion
             val rnd = Random(seed)
-            lc.composite = AlphaComposite.Clear
+            val clear = Paint().apply { blendMode = BlendMode.CLEAR; isAntiAlias = true }
             repeat(w * h / 70) {
                 val rx = rnd.nextFloat() * lw
                 val ry = rnd.nextFloat() * lh
                 val rad = 0.6f + rnd.nextFloat() * 1.9f
-                lc.fill(Ellipse2D.Float(rx - rad, ry - rad, rad * 2f, rad * 2f))
+                lc.drawCircle(rx, ry, rad, clear)
             }
-        } finally {
-            lc.dispose()
+            surface.makeImageSnapshot()
         }
 
-        val saved = g.transform
-        g.rotate(Math.toRadians(rotation.toDouble()), cx.toDouble(), cy.toDouble())
-        val prevComp = g.composite
-        g.composite = AlphaComposite.getInstance(AlphaComposite.SRC_OVER, 0.90f)
-        g.drawImage(layer, (cx - lw / 2f).toInt(), (cy - lh / 2f).toInt(), null)
-        g.composite = prevComp
-        g.transform = saved
+        g.save()
+        g.rotate(rotation, cx, cy)
+        g.drawImage(layer, (cx - lw / 2f).toInt().toFloat(), (cy - lh / 2f).toInt().toFloat(), Paint().apply { alpha = (0.90f * 255).toInt() })
+        g.restore()
     }
 
     // ── Machine-readable zone ───────────────────────────────────────────────────────────────────
 
-    private fun drawMrz(g: Graphics2D, passport: MusicPassport) {
-        g.color = blendColor(PAPER_DEEP, INK, 0.05f)
-        g.fill(Rectangle2D.Float(0f, MRZ_TOP, W, H - MRZ_TOP))
-
-        g.color = withAlpha(INK, 40)
-        g.stroke = BasicStroke(1.5f)
-        g.draw(Line2D.Float(0f, MRZ_TOP, W, MRZ_TOP))
+    private fun drawMrz(g: Canvas, passport: MusicPassport) {
+        g.drawRect(Rect.makeXYWH(0f, MRZ_TOP, W, H - MRZ_TOP), fill(blendColor(PAPER_DEEP, INK, 0.05f)))
+        line(g, 0f, MRZ_TOP, W, MRZ_TOP, stroke(withAlpha(INK, 40), 1.5f))
 
         val (line1, line2) = mrzLines(passport)
         var size = 34f
         var mrzFont = monoFont(size, tracking = 0.06f)
-        g.font = mrzFont
-        while (g.fontMetrics.stringWidth(line1) > RIGHT - LEFT && size > 20f) {
+        while (stringWidth(line1, mrzFont) > RIGHT - LEFT && size > 20f) {
             size -= 0.5f
             mrzFont = monoFont(size, tracking = 0.06f)
-            g.font = mrzFont
         }
 
-        g.color = INK
-        g.drawString(line1, LEFT, MRZ_TOP + 58f)
-        g.drawString(line2, LEFT, MRZ_TOP + 108f)
+        drawString(g, line1, LEFT, MRZ_TOP + 58f, mrzFont, INK)
+        drawString(g, line2, LEFT, MRZ_TOP + 108f, mrzFont, INK)
     }
 
     /** Two 44-character lines laid out as a TD3 passport's, with ICAO 9303 check digits. */
@@ -785,9 +751,9 @@ object MusicPassportRender {
             .format(Instant.ofEpochMilli(ms).atZone(ZoneId.systemDefault()))
             .uppercase(Locale.ENGLISH)
 
-    private fun polygonPath(polygon: RoundedPolygon, target: Rectangle2D.Float, rotation: Float): Path2D.Float {
+    private fun polygonPath(polygon: RoundedPolygon, target: Rect, rotation: Float): Path {
         val cubics = polygon.cubics
-        if (cubics.isEmpty()) return Path2D.Float()
+        if (cubics.isEmpty()) return Path()
         var minX = Float.POSITIVE_INFINITY
         var minY = Float.POSITIVE_INFINITY
         var maxX = Float.NEGATIVE_INFINITY
@@ -803,8 +769,8 @@ object MusicPassportRender {
         val scale = min(target.width / bw, target.height / bh)
         val srcCx = (minX + maxX) / 2f
         val srcCy = (minY + maxY) / 2f
-        val dstCx = target.x + target.width / 2f
-        val dstCy = target.y + target.height / 2f
+        val dstCx = target.left + target.width / 2f
+        val dstCy = target.top + target.height / 2f
         val rad = Math.toRadians(rotation.toDouble())
         val cosA = cos(rad).toFloat()
         val sinA = sin(rad).toFloat()
@@ -812,17 +778,18 @@ object MusicPassportRender {
         fun mapX(x: Float, y: Float): Float = dstCx + ((x - srcCx) * scale) * cosA - ((y - srcCy) * scale) * sinA
         fun mapY(x: Float, y: Float): Float = dstCy + ((x - srcCx) * scale) * sinA + ((y - srcCy) * scale) * cosA
 
-        val path = Path2D.Float()
+        val path = org.jetbrains.skia.PathBuilder()
         cubics.forEachIndexed { i, c ->
             if (i == 0) path.moveTo(mapX(c.anchor0X, c.anchor0Y), mapY(c.anchor0X, c.anchor0Y))
-            path.curveTo(
+            path.cubicTo(
                 mapX(c.control0X, c.control0Y), mapY(c.control0X, c.control0Y),
                 mapX(c.control1X, c.control1Y), mapY(c.control1X, c.control1Y),
+                // mapY(anchor1Y, anchor1Y) as the original drew it: the shapes' look depends on it.
                 mapX(c.anchor1X, c.anchor1Y), mapY(c.anchor1Y, c.anchor1Y),
             )
         }
         path.closePath()
-        return path
+        return path.detach()
     }
 
     private fun paletteFor(accent: Int): Palette {
@@ -831,48 +798,26 @@ object MusicPassportRender {
         val hue = hsl[0]
         val sat = hsl[1]
         return Palette(
-            ink = Color(hsl(hue, sat.coerceIn(0.45f, 0.7f), 0.30f)),
-            tint = Color(hsl(hue, sat.coerceIn(0.35f, 0.6f), 0.84f)),
-            stampInks = arrayOf(
-                Color(hsl(hue, sat.coerceIn(0.5f, 0.75f), 0.36f)),
-                Color(176, 46, 54),
-                Color(36, 84, 160),
-                Color(30, 118, 84),
-                Color(112, 60, 150),
-                Color(184, 98, 34),
+            ink = hsl(hue, sat.coerceIn(0.45f, 0.7f), 0.30f),
+            tint = hsl(hue, sat.coerceIn(0.35f, 0.6f), 0.84f),
+            stampInks = intArrayOf(
+                hsl(hue, sat.coerceIn(0.5f, 0.75f), 0.36f),
+                rgbInt(176, 46, 54),
+                rgbInt(36, 84, 160),
+                rgbInt(30, 118, 84),
+                rgbInt(112, 60, 150),
+                rgbInt(184, 98, 34),
             ),
         )
     }
 
-    private fun drawSectionTitle(g: Graphics2D, text: String, baseline: Float, p: Palette) {
+    private fun drawSectionTitle(g: Canvas, text: String, baseline: Float, p: Palette) {
         val titleFont = sansFont(20f, bold = true, tracking = 0.2f)
-        g.font = titleFont
-        g.color = p.ink
-        g.drawString(text, LEFT, baseline)
+        drawString(g, text, LEFT, baseline, titleFont, p.ink)
 
-        val end = LEFT + g.fontMetrics.stringWidth(text) + 18f
-        g.color = withAlpha(p.ink, 70)
-        g.stroke = BasicStroke(2f)
-        g.draw(Line2D.Float(end, baseline - 7f, RIGHT, baseline - 7f))
+        val end = LEFT + stringWidth(text, titleFont).toInt() + 18f
+        line(g, end, baseline - 7f, RIGHT, baseline - 7f, stroke(withAlpha(p.ink, 70), 2f))
     }
-
-    private fun sansFont(size: Float, bold: Boolean = false, tracking: Float = 0f): Font {
-        var f = baseSansFont.deriveFont(if (bold) Font.BOLD else Font.PLAIN, size)
-        if (tracking != 0f) {
-            f = f.deriveFont(mapOf(TextAttribute.TRACKING to tracking))
-        }
-        return f
-    }
-
-    private fun monoFont(size: Float, tracking: Float = 0f): Font {
-        var f = baseMonoFont.deriveFont(Font.BOLD, size)
-        if (tracking != 0f) {
-            f = f.deriveFont(mapOf(TextAttribute.TRACKING to tracking))
-        }
-        return f
-    }
-
-    private fun scriptFont(size: Float): Font = baseScriptFont.deriveFont(Font.PLAIN, size)
 
     private fun compact(n: Int): String = when {
         n >= 1_000_000 -> "%.1fM".format(Locale.US, n / 1_000_000f)
@@ -880,50 +825,33 @@ object MusicPassportRender {
         else -> n.toString()
     }
 
-    private fun fit(text: String, font: Font, maxWidth: Float, minSize: Float, g: Graphics2D): String {
-        var curFont = font
-        while (g.getFontMetrics(curFont).stringWidth(text) > maxWidth && curFont.size2D > minSize) {
-            curFont = curFont.deriveFont(curFont.size2D - 0.5f)
-        }
-        g.font = curFont
-        return ellipsize(text, curFont, maxWidth, g)
-    }
-
-    private fun ellipsize(text: String, font: Font, maxWidth: Float, g: Graphics2D): String {
-        val fm = g.getFontMetrics(font)
-        if (fm.stringWidth(text) <= maxWidth) return text
-        var cut = text.length
-        while (cut > 1 && fm.stringWidth(text.take(cut) + "…") > maxWidth) cut--
-        return text.take(cut) + "…"
-    }
-
-    private fun loadPortrait(url: String): BufferedImage? = runCatching {
-        when {
-            url.startsWith("file://") -> ImageIO.read(File(URI(url)))
-            File(url).exists() -> ImageIO.read(File(url))
+    private fun loadPortrait(url: String): Image? = runCatching {
+        val bytes = when {
+            url.startsWith("file://") -> File(URI(url)).readBytes()
+            File(url).exists() -> File(url).readBytes()
             else -> {
                 val connection = URI(url).toURL().openConnection().apply {
                     setRequestProperty("User-Agent", "Mozilla/5.0")
                     connectTimeout = 8_000
                     readTimeout = 8_000
                 }
-                connection.getInputStream().use { ImageIO.read(it) }
+                connection.getInputStream().use { it.readBytes() }
             }
         }
+        SkiaImages.decode(bytes)
     }.getOrNull()
 
-    private fun withAlpha(c: Color, alpha: Int): Color = Color(c.red, c.green, c.blue, alpha.coerceIn(0, 255))
+    private fun withAlpha(c: Int, alpha: Int): Int = (alpha.coerceIn(0, 255) shl 24) or (c and 0xFFFFFF)
 
-    private fun blendColor(c1: Color, c2: Color, ratio: Float): Color {
+    private fun blendColor(c1: Int, c2: Int, ratio: Float): Int {
         val inv = (1f - ratio).coerceIn(0f, 1f)
         val rRatio = ratio.coerceIn(0f, 1f)
-        return Color(
-            (c1.red * inv + c2.red * rRatio).toInt().coerceIn(0, 255),
-            (c1.green * inv + c2.green * rRatio).toInt().coerceIn(0, 255),
-            (c1.blue * inv + c2.blue * rRatio).toInt().coerceIn(0, 255),
-            (c1.alpha * inv + c2.alpha * rRatio).toInt().coerceIn(0, 255),
-        )
+        fun ch(c: Int, shift: Int) = (c ushr shift) and 0xFF
+        fun mix(shift: Int) = (ch(c1, shift) * inv + ch(c2, shift) * rRatio).toInt().coerceIn(0, 255)
+        return (mix(24) shl 24) or (mix(16) shl 16) or (mix(8) shl 8) or mix(0)
     }
+
+    private fun argbInt(a: Int, r: Int, g: Int, b: Int): Int = (a shl 24) or (r shl 16) or (g shl 8) or b
 
     private fun rgbInt(r: Int, g: Int, b: Int): Int =
         (0xFF shl 24) or ((r and 0xFF) shl 16) or ((g and 0xFF) shl 8) or (b and 0xFF)

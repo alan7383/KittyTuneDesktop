@@ -1,6 +1,5 @@
 import androidx.compose.ui.graphics.Color
 import com.alananasss.kittytune.ui.player.ArtworkPalette
-import java.awt.image.BufferedImage
 import org.junit.Test
 import kotlin.test.assertTrue
 import kotlin.test.assertEquals
@@ -17,12 +16,12 @@ import kotlin.test.assertEquals
 class ArtworkMeshPaletteTest {
 
     /** A square filled from a list of colours, one horizontal band each. */
-    private fun cover(vararg bands: Int): BufferedImage {
+    private fun cover(vararg bands: Int): com.alananasss.kittytune.core.image.ArgbImage {
         val size = 64
-        val image = BufferedImage(size, size, BufferedImage.TYPE_INT_RGB)
+        val image = com.alananasss.kittytune.core.image.ArgbImage(size, size)
         for (y in 0 until size) {
             val band = bands[(y * bands.size) / size]
-            for (x in 0 until size) image.setRGB(x, y, band)
+            for (x in 0 until size) image.setRGB(x, y, band or (0xFF shl 24))
         }
         return image
     }
@@ -119,7 +118,7 @@ class ArtworkMeshPaletteTest {
     /** Nothing to read, nothing to invent — the caller has its own stand-in for that. */
     @Test
     fun `an image with no usable colour returns nothing`() {
-        val black = BufferedImage(8, 8, BufferedImage.TYPE_INT_RGB)
+        val black = com.alananasss.kittytune.core.image.ArgbImage(8, 8, IntArray(64) { 0xFF000000.toInt() })
         assertTrue(ArtworkPalette.meshPalette(black).isEmpty())
     }
 }
