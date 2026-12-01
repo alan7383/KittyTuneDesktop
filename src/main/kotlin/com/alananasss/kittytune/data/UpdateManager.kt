@@ -476,6 +476,9 @@ object UpdateManager {
                         file.name.endsWith(".pkg.tar.zst", ignoreCase = true) -> {
                             arrayOf("pkexec", "pacman", "-U", "--noconfirm", file.absolutePath)
                         }
+                        file.name.endsWith(".deb", ignoreCase = true) && isMigrating -> {
+                            arrayOf("pkexec", "/bin/sh", "-c", NativeMigration.DEB_MIGRATION_SCRIPT, "kittytune-migrate", file.absolutePath)
+                        }
                         file.name.endsWith(".deb", ignoreCase = true) -> {
                             arrayOf("pkexec", "dpkg", "-i", file.absolutePath)
                         }
@@ -486,7 +489,11 @@ object UpdateManager {
                                 File("/usr/bin/yum").exists() -> "yum"
                                 else -> "dnf"
                             }
-                            arrayOf("pkexec", rpmManager, "install", "-y", file.absolutePath)
+                            if (isMigrating) {
+                                arrayOf("pkexec", "/bin/sh", "-c", NativeMigration.RPM_MIGRATION_SCRIPT, "kittytune-migrate", file.absolutePath, rpmManager)
+                            } else {
+                                arrayOf("pkexec", rpmManager, "install", "-y", file.absolutePath)
+                            }
                         }
                         file.name.endsWith(".AppImage", ignoreCase = true) -> {
                             file.setExecutable(true, false)
@@ -758,8 +765,10 @@ object UpdateManager {
                     val jpackagePath = System.getProperty("jpackage.app.path")
                     val possibleBinPaths = mutableListOf<File>()
                     if (isMigrating) {
-                        // The native packages put the executable at the root of /opt/kitty-tune.
+                        // The native Arch package puts the executable at the root of /opt/kitty-tune, the native
+                        // .deb and .rpm (built by electron-builder) under /opt/KittyTune.
                         possibleBinPaths.add(File("/opt/kitty-tune/KittyTune"))
+                        possibleBinPaths.add(File("/opt/KittyTune/KittyTune"))
                         NativeMigration.removeNow()
                     }
                     jpackagePath?.let { p ->

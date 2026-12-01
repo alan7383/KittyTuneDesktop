@@ -153,6 +153,38 @@ object NativeMigration {
         }.getOrNull()
     }
 
+    /**
+     * Installs the native .deb (`$1`) as root, then removes the JVM package.
+     *
+     * The native .deb is built by electron-builder, which names it `kittytune` and installs it under /opt/KittyTune:
+     * dpkg sees a different package rather than an upgrade of `kitty-tune`, and would leave the JVM build installed
+     * beside it. apt resolves the new package's dependencies, which `dpkg -i` does not. The old package is only
+     * removed when the new one has another name, so a native package named `kitty-tune` is never removed by this.
+     */
+    const val DEB_MIGRATION_SCRIPT = """set -e
+new=${'$'}(dpkg-deb -f "${'$'}1" Package)
+if command -v apt-get >/dev/null 2>&1; then
+    DEBIAN_FRONTEND=noninteractive apt-get install -y "${'$'}1"
+else
+    dpkg -i "${'$'}1"
+fi
+if [ "${'$'}new" != kitty-tune ] && dpkg-query -W -f='${'$'}{Status}' kitty-tune 2>/dev/null | grep -q 'ok installed'; then
+    dpkg -P kitty-tune
+fi
+"""
+
+    /** The same for the native .rpm (`$1`), installed with the system's package manager (`$2`). */
+    const val RPM_MIGRATION_SCRIPT = """set -e
+new=${'$'}(rpm -qp --qf '%{NAME}' "${'$'}1")
+case "${'$'}2" in
+    zypper) zypper --non-interactive install --allow-unsigned-rpm "${'$'}1" ;;
+    *) "${'$'}2" install -y "${'$'}1" ;;
+esac
+if [ "${'$'}new" != kitty-tune ] && rpm -q kitty-tune >/dev/null 2>&1; then
+    rpm -e kitty-tune
+fi
+"""
+
     /** Removes [leftovers] from this process, where nothing in them is still loaded (Linux, after the install). */
     fun removeNow(leftovers: List<Leftover> = leftovers()) {
         for (leftover in leftovers) {
