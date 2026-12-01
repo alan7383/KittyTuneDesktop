@@ -170,3 +170,12 @@ Tested on CachyOS (native Wayland / Hyprland) in both JVM (`./gradlew run`) and 
 ## Known oddity (not native-specific as far as checked)
 
 Together: "Stop live session" turns the host into a listener of its own room, and "Stop listening" makes it host again.
+
+## Native build resources in CI
+
+The full locale dataset needs more than an 8 GiB Native Image builder heap on the hosted
+Linux runners. Linux and macOS package checks use a 10 GiB builder heap and four build
+threads. Tests and Kotlin compilation finish in a separate Gradle invocation before
+Native Image starts; the packaging invocation limits Gradle itself to 512 MiB. This keeps
+the compiler's retained heap out of the native build's memory budget. These settings
+affect the build processes only, not the packaged application's runtime heap or threads.
