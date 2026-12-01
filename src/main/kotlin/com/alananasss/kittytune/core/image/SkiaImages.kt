@@ -1,5 +1,6 @@
 package com.alananasss.kittytune.core.image
 
+import androidx.compose.ui.graphics.toComposeImageBitmap
 import java.io.File
 import org.jetbrains.skia.Bitmap
 import org.jetbrains.skia.Color as SkColor
@@ -26,7 +27,18 @@ class ArgbImage(val width: Int, val height: Int, val pixels: IntArray = IntArray
     fun setRGB(x: Int, y: Int, argb: Int) {
         pixels[y * width + x] = argb
     }
+
+    /** The [w]×[h] region at [x], [y], as a new image (what `BufferedImage.getSubimage` gave, copied). */
+    fun crop(x: Int, y: Int, w: Int, h: Int): ArgbImage {
+        require(x >= 0 && y >= 0 && w > 0 && h > 0 && x + w <= width && y + h <= height) { "Crop outside the image" }
+        val out = IntArray(w * h)
+        for (row in 0 until h) System.arraycopy(pixels, (y + row) * width + x, out, row * w, w)
+        return ArgbImage(w, h, out)
+    }
 }
+
+/** The pixels as an image Compose can draw. */
+fun ArgbImage.toComposeImageBitmap(): androidx.compose.ui.graphics.ImageBitmap = SkiaImages.fromArgb(this).toComposeImageBitmap()
 
 /**
  * Decoding, scaling and encoding images with Skia, which Compose already ships, instead of `javax.imageio` and

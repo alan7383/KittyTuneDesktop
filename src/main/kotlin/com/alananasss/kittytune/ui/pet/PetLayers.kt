@@ -2,7 +2,6 @@ package com.alananasss.kittytune.ui.pet
 
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.toComposeImageBitmap
-import java.awt.image.BufferedImage
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
@@ -205,8 +204,8 @@ internal object PetComposer {
     }
 
     fun toImage(pixels: IntArray, w: Int, h: Int): ImageBitmap {
-        val img = BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB)
-        img.setRGB(0, 0, w, h, pixels, 0, w)
-        return img.toComposeImageBitmap()
+        return com.alananasss.kittytune.core.image.SkiaImages.fromArgb(
+            com.alananasss.kittytune.core.image.ArgbImage(w, h, pixels),
+        ).toComposeImageBitmap()
     }
 }

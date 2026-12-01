@@ -61,7 +61,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
-import androidx.compose.ui.graphics.toComposeImageBitmap
+import com.alananasss.kittytune.core.image.toComposeImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -85,7 +85,9 @@ fun IvyUnlockScreen(settings: PetSettings, onAdopt: () -> Unit, onClose: () -> U
     BackHandler(onBack = onClose)
 
     val photo = remember {
-        PetSprites::class.java.getResourceAsStream("/pet/pet_ivy_photo.jpg")!!.use { javax.imageio.ImageIO.read(it) }
+        PetSprites::class.java.getResourceAsStream("/pet/pet_ivy_photo.jpg")!!.use {
+            com.alananasss.kittytune.core.image.SkiaImages.decodeArgb(it.readBytes(), Int.MAX_VALUE)!!
+        }
     }
     // the photo seen through bigger and bigger pixels
     val pixelSteps = remember(photo) {
