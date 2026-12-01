@@ -179,7 +179,7 @@ object UpdateManager {
     private const val AUTO_CHECK_COOLDOWN_MS = 15 * 60 * 1000L
 
     suspend fun checkForUpdate(isManual: Boolean = false) {
-        if (!isManual) {
+        if (!isManual && testFeedUrl == null) {
             val lastCheck = prefs.getLong(KEY_LAST_CHECK, 0L)
             val now = System.currentTimeMillis()
             if (now - lastCheck < AUTO_CHECK_COOLDOWN_MS) {
@@ -192,8 +192,12 @@ object UpdateManager {
         try {
             val currentVersion = AppUtils.getAppVersion().replace("v", "")
             // The highest stable release from the list, not /latest: that flag stays on the 1.9 bridge.
-            val release = runCatching { newestRelease(GithubClient.api.getReleases(), currentVersion) }.getOrNull()
-                ?: GithubClient.api.getLatestRelease()
+            val release = if (testFeedUrl != null) {
+                newestRelease(fetchTestFeed(testFeedUrl), currentVersion) ?: GithubRelease()
+            } else {
+                runCatching { newestRelease(GithubClient.api.getReleases(), currentVersion) }.getOrNull()
+                    ?: GithubClient.api.getLatestRelease()
+            }
 
             releaseInfo = release
             val remoteVersion = release.versionName.replace("v", "")
@@ -890,6 +894,21 @@ object UpdateManager {
         .fold(null as GithubRelease?) { best, release ->
             if (best == null || isNewerVersion(best.versionName.removePrefix("v"), release.versionName.removePrefix("v"))) release else best
         }
+
+    /**
+     * For testing updates before they are published: `KITTYTUNE_UPDATE_FEED` names a JSON file in the format of
+     * GitHub's release list (served over http, e.g. `python3 -m http.server`), read instead of GitHub. It also
+     * skips the check cooldown. See docs/update-path-validation.md.
+     */
+    private val testFeedUrl: String? = System.getenv("KITTYTUNE_UPDATE_FEED")?.trim()?.takeIf { it.isNotEmpty() }
+
+    private fun fetchTestFeed(url: String): List<GithubRelease> {
+        val request = Request.Builder().url(url).header("User-Agent", "KittyTuneDesktop").build()
+        client.newCall(request).execute().use { response ->
+            check(response.isSuccessful) { "Update feed answered HTTP ${response.code}" }
+            return com.google.gson.Gson().fromJson(response.body.string(), Array<GithubRelease>::class.java).toList()
+        }
+    }
 
     private fun isNewerVersion(current: String, remote: String): Boolean {
         return try {
