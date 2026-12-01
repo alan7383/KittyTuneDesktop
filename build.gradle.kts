@@ -309,6 +309,11 @@ nucleus {
                 appCategory = "AudioVideo;Audio;Music;Player;"
                 packageName = "kitty-tune"
                 debMaintainer = "alan7383 <75907296+alan7383@users.noreply.github.com>"
+                // Installed from the .deb/.rpm (Nucleus reads .nucleus-executable-type), the window's Wayland app_id
+                // and X11 WM_CLASS are "KittyTune", matching the KittyTune.desktop those packages install. Left to
+                // Nucleus, that desktop entry announced the main class instead, so GNOME, KDE and X11 docks could not
+                // pair the window with it. (The Arch package and the AppImage use kittytune / kittytune.desktop.)
+                startupWMClass = "KittyTune"
                 iconFile.set(project.file("src/main/resources/icons/kittytune_linux.png"))
             }
 
