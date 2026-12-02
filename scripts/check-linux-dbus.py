@@ -162,12 +162,17 @@ def main():
                 props.Set(PLAYER, "Volume", dbus.Double(0.37))
 
                 def volume_changed():
-                    """MPRIS volume setter to update the player"""
-                    return abs(float(props.Get(PLAYER, "Volume")) - 0.37) < 0.01
+                    """MPRIS and playerctl to observe the player's volume update"""
+                    exit_code = process.poll()
+                    if exit_code is not None:
+                        raise AssertionError(f"Launcher exited with {exit_code}")
+                    if abs(float(props.Get(PLAYER, "Volume")) - 0.37) >= 0.01:
+                        return False
+                    result = subprocess.check_output(["playerctl", "-p", "kittytune", "volume"],
+                                                     text=True, timeout=5)
+                    return abs(float(result.strip()) - 0.37) < 0.01
 
                 eventually(volume_changed, 10)
-                result = subprocess.check_output(["playerctl", "-p", "kittytune", "volume"], text=True)
-                assert abs(float(result.strip()) - 0.37) < 0.01, result
                 print("PASS: MPRIS properties, Pause, volume round-trip and playerctl", flush=True)
 
                 if args.playback:
