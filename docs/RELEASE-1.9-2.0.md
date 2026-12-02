@@ -47,8 +47,8 @@ Ne supprime pas `release/1.9` tant que des 1.x peuvent exister. Un correctif du 
   `pkg.sh` prend la plus haute version stable, plus « latest », et le `PKGBUILD` sait installer le `.deb` 1.x comme
   le `.deb` 2.x. Une install AUR n'est jamais mise à jour par l'app : la 1.9 et la 2.x disent d'utiliser le helper AUR.
 - **Nix** : `nix-release-update.yml` met à jour le paquet du flake à chaque release publiée (il tourne depuis
-  `master`). Vérifie l'état de la PR #165 (« keep releases installable during native migration ») avant de publier :
-  sans elle, la publication de la 1.9 peut repointer le paquet Nix natif vers le build JVM.
+  `master`). La PR #165 (« keep releases installable during native migration », commit `f0ab6fcb`) est fusionnée :
+  la publication de la 1.9 ne casse plus l'installation Nix pendant la migration.
 
 ## Avant de publier quoi que ce soit
 
