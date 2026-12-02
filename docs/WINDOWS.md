@@ -9,7 +9,7 @@ It loads Chrome's Linux Widevine CDM module directly on Windows without WSL,
 virtual machines, or administrator privileges. Decrypted audio samples flow
 directly into the audio engine as clear PCM, so equalizers, DSP effects,
 and offline caching work seamlessly on protected tracks.
-See [the native CDM sidecar guide](docs/SOUNDCLOUD_CDM_SIDECAR.md).
+See [the native CDM sidecar guide](SOUNDCLOUD_CDM_SIDECAR.md).
 
 The portable package uses the normal KittyTune profile in `%APPDATA%\KittyTune`
 and cache in `%LOCALAPPDATA%\KittyTuneCache`. It does not relocate settings into
