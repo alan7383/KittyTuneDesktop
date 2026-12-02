@@ -1530,8 +1530,7 @@ private fun MainAccountScreen(playerViewModel: PlayerViewModel) {
     }
 
     if (isBarFloating) {
-        val prefsSnapshot by com.alananasss.kittytune.core.Prefs.flow.collectAsState()
-        val floatLook = remember(prefsSnapshot) { playerPrefs.getFloatingBarLook() }
+        val floatLook = rememberFloatingBarLook()
         Box(Modifier.fillMaxSize().padding(horizontal = PANEL_GUTTER.dp).padding(bottom = floatLook.marginDp.dp), contentAlignment = Alignment.BottomCenter) {
             playerBar(Modifier.fillMaxWidth())
         }

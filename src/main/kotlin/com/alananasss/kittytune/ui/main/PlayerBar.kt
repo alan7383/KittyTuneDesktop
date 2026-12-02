@@ -861,9 +861,11 @@ private fun rememberPlayerBarStyle(): com.alananasss.kittytune.data.local.Player
 }
 
 @Composable
-private fun rememberFloatingBarLook(): com.alananasss.kittytune.data.local.FloatingBarLook {
-    val prefsSnapshot by com.alananasss.kittytune.core.Prefs.flow.collectAsState()
-    return remember(prefsSnapshot) { PlayerPreferences().getFloatingBarLook() }
+internal fun rememberFloatingBarLook(): com.alananasss.kittytune.data.local.FloatingBarLook {
+    val prefs = remember { PlayerPreferences() }
+    val look by remember(prefs) { prefs.floatingBarLookFlow() }
+        .collectAsState(initial = remember(prefs) { prefs.getFloatingBarLook() })
+    return look
 }
 
 @Composable
