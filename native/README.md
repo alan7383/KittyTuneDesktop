@@ -81,6 +81,11 @@ and `KittyTune.app` on macOS.
 Fast iteration: `-PgraalQuick=true` (`-Ob`). Reporting of every missing registration, even swallowed ones:
 `-PgraalDiag=true`.
 
+For memory-constrained builders, `-PgraalBuildHeap=8g -PgraalBuildThreads=2` limits the native-image compiler.
+These options do not change the application's heap limit or runtime thread count. Linux CI also uses
+`-Pkotlin.compiler.execution.strategy=in-process --no-daemon` so a separate Kotlin daemon does not remain
+resident when native-image starts.
+
 ## Configuration of the image
 
 - `config/trace-windows`: the tracing agent's output (`nativeImageConfigBaseDir`), applied on every system: the app's
@@ -165,3 +170,12 @@ Tested on CachyOS (native Wayland / Hyprland) in both JVM (`./gradlew run`) and 
 ## Known oddity (not native-specific as far as checked)
 
 Together: "Stop live session" turns the host into a listener of its own room, and "Stop listening" makes it host again.
+
+## Linux CI build memory
+
+The full ARM Native Image build exhausted an 8 GiB builder heap after prolonged GC.
+The Linux package checks now use a 10 GiB builder heap and four threads. Tests and
+Kotlin compilation finish in their own Gradle invocation first; the packaging
+invocation limits Gradle to 512 MiB so compiler memory is released before Native
+Image starts. These settings affect build processes only, not the app's runtime
+heap or audio processing.

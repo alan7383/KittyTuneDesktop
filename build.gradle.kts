@@ -391,6 +391,14 @@ nucleus {
                 },
             )
             maxHeapSize.set(if (desktopIsLinux || desktopIsMac) "384m" else "512m")
+            providers.gradleProperty("graalBuildHeap").orNull?.let { heap ->
+                require(Regex("[1-9][0-9]*[mMgG]").matches(heap)) { "graalBuildHeap must be a positive size such as 8g" }
+                buildArgs.add("-J-Xmx$heap")
+            }
+            providers.gradleProperty("graalBuildThreads").orNull?.let { threads ->
+                require((threads.toIntOrNull() ?: 0) > 0) { "graalBuildThreads must be positive" }
+                buildArgs.add("--parallelism=$threads")
+            }
             garbageCollector.set(dev.nucleusframework.desktop.application.dsl.NativeImageGarbageCollector.G1)
             autoIncludeResources.set(true)
             reflectionForProjectClasses.set(true)
@@ -417,6 +425,9 @@ nucleus {
             }
             if (desktopIsMac) {
                 buildArgs.add("-H:ConfigurationFileDirectories=${project.file("native/config/trace-macos").absolutePath}")
+            }
+            if (desktopIsLinux || desktopIsMac) {
+                buildArgs.addAll(sqliteNativeImageBuildArgs(layout.buildDirectory.dir("native/sqlite-export").get().asFile))
             }
             val graalGeneratedDir = layout.buildDirectory.dir("graalvm/generated").get().asFile
             buildArgs.addAll(
@@ -471,12 +482,14 @@ abstract class ExtractExternalNativesTask : DefaultTask() {
                 val bytedecoArch = if (isArm64) "linux-arm64" else "linux-x86_64"
                 val ortArch = if (isArm64) "linux-aarch64" else "linux-x64"
                 val jnaArch = if (isArm64) "linux-aarch64" else "linux-x86-64"
+                val sqliteArch = if (isArm64) "aarch64" else "x86_64"
                 listOf(
                     "org/bytedeco/ffmpeg/$bytedecoArch/",
                     "org/bytedeco/javacpp/$bytedecoArch/",
                     "org/bytedeco/tensorflowlite/$bytedecoArch/",
                     "ai/onnxruntime/native/$ortArch/",
                     "com/sun/jna/$jnaArch/",
+                    "org/sqlite/native/Linux/$sqliteArch/",
                 )
             }
             "macos" -> {
@@ -1008,6 +1021,11 @@ tasks.named<ProcessResources>("processResources") {
         }
     }
 }
+
+fun sqliteNativeImageBuildArgs(exportDirectory: File): List<String> = listOf(
+    "-Dorg.sqlite.lib.exportPath=" + exportDirectory.absolutePath,
+    "-H:ExcludeResources=org/sqlite/native/.*",
+)
 
 abstract class StripForeignNativesTask : DefaultTask() {
     companion object {

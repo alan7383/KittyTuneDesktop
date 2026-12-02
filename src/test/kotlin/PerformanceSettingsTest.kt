@@ -4,7 +4,7 @@ import org.junit.Test
 
 class PerformanceSettingsTest {
     private fun options(os: String = "Windows 11", values: Map<String, String> = emptyMap()) =
-        PerformanceSettings.read(os) { values[it] }
+        PerformanceSettings.read(os, "amd64") { values[it] }
 
     @Test fun defaultsPreserveExistingBudgetsAndRendering() {
         assertEquals(PerformanceOptions(), options())
@@ -25,7 +25,20 @@ class PerformanceSettingsTest {
     @Test fun openGlDoesNotPretendToSelectAnAdapter() {
         val selected = options(values = mapOf(PerformanceSettings.GPU to "DISCRETE", PerformanceSettings.RENDERER to "OPENGL"))
         assertFalse(PerformanceSettings.gpuPreferenceSupported(selected.renderer, "Windows 11"))
-        assertFalse(PerformanceSettings.startupProperties(selected, "Windows 11").containsKey("skiko.gpu.priority"))
+        assertFalse(PerformanceSettings.startupProperties(selected, "Windows 11", "amd64").containsKey("skiko.gpu.priority"))
+    }
+
+    @Test fun windowsFixtureDoesNotInheritArmHostArchitecture() {
+        val original = System.getProperty("os.arch")
+        try {
+            System.setProperty("os.arch", "aarch64")
+            val selected = options(values = mapOf(PerformanceSettings.RENDERER to "OPENGL"))
+            assertEquals(PerformanceRenderer.OPENGL, selected.renderer)
+            assertFalse(PerformanceSettings.startupProperties(selected, "Windows 11", "amd64")
+                .containsKey("skiko.gpu.priority"))
+        } finally {
+            if (original == null) System.clearProperty("os.arch") else System.setProperty("os.arch", original)
+        }
     }
 
     @Test fun unsupportedOrCorruptImportedSettingsFallBackSafely() {

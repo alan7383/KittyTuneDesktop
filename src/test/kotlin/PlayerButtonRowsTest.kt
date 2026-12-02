@@ -140,7 +140,7 @@ class PlayerButtonRowsTest {
         // that button carries. The lyrics one is a file rather than a Material icon, which is why
         // these are painters and not vectors.
         assertTrue(
-            design.contains("""mark = painterResource("icons/lyrics.svg")"""),
+            design.contains("""mark = appPainterResource("icons/lyrics.svg")"""),
             "The bar draws its lyrics button from a file, so the list must as well",
         )
         assertTrue(File("src/main/resources/icons/lyrics.svg").exists())

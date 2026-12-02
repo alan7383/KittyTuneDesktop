@@ -29,9 +29,12 @@ on:
 permissions:
   contents: read
 
+env:
+  GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
 jobs:
   oauth:
-    runs-on: macos-latest
+    runs-on: macos-15-intel
     timeout-minutes: 60
     env:
       MACOSX_DEPLOYMENT_TARGET: '12.0'
@@ -50,7 +53,8 @@ jobs:
           --tests MacDockIconTest --tests LyricsSpringPlacementTest --tests AppIconRuntimeTest
           --tests GraphicsDevicesTest --tests PerformanceSettingsTest --tests OnnxNativeLoadTest
           createGraalvmNativeDistributable packageGraalvmDmg
-          -PdesktopOnly=true --no-configuration-cache --console=plain
+          -PdesktopOnly=true -PgraalBuildHeap=8g -PgraalBuildThreads=2
+          -Pkotlin.compiler.execution.strategy=in-process --no-daemon --no-configuration-cache --console=plain
       - name: Check packaged native bundle, URL schemes, external dylibs, and helper
         run: |
           APP=build/compose/binaries/main/graalvm-app/KittyTune.app
