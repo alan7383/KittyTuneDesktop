@@ -1,6 +1,5 @@
 package com.alananasss.kittytune.core
 
-import java.awt.Toolkit
 import java.io.File
 import java.nio.file.Files
 
@@ -8,14 +7,13 @@ import java.nio.file.Files
  * Ensures the Linux window manager / compositor associates KittyTune windows
  * with the correct application ID ("kittytune"), icon, and .desktop launcher.
  *
- * In OpenJDK's XToolkit, the X11 `WM_CLASS` property is initialized by deriving
- * the class name from the bottom of the stack trace (e.g. `com-alananasss-kittytune-MainKt`),
- * and `sun.java2d.wm.className` is ignored by OpenJDK. Compositors like Hyprland/Wayland
- * (via XWayland) and desktop shells like Quickshell / end-4 dotfiles query `window.class` to
- * resolve app icons and window rules. Setting `XToolkit.awtAppClassName` to "kittytune"
- * causes all AWT/Compose windows to declare `WM_CLASS = "kittytune", "kittytune"`.
+ * The windows are Tao (GTK) windows: on Wayland the compositor pairs them with the launcher through
+ * the xdg_toplevel app_id, on X11 through `WM_CLASS`. Nucleus sends both from its app metadata, set
+ * here. Compositors like Hyprland and shells like Quickshell / end-4 dotfiles resolve icons and window
+ * rules from them.
  *
- * Also ensures that DISPLAY and XAUTHORITY are valid before AWT/Skiko connects to X11/Xwayland.
+ * Also ensures that DISPLAY and XAUTHORITY are valid for the windows that still go through
+ * XWayland (Nucleus' X11 popups).
  * Under modern Linux desktop environments (e.g. KDE Plasma / KWin, GNOME/Mutter, Hyprland),
  * Xwayland requires MIT-MAGIC-COOKIE authentication located in `/run/user/<uid>/xauth_*`.
  * If KittyTune is launched without XAUTHORITY in its inherited process environment (e.g. via
@@ -31,6 +29,22 @@ object LinuxAppIdHelper {
     @Volatile
     private var applied = false
 
+    private interface GLib : com.sun.jna.Library {
+        fun g_set_prgname(name: String)
+    }
+
+    /**
+     * Names the program for GTK, before anything initialises it. The windows are GTK windows, and GTK takes their
+     * Wayland app_id and X11 WM_CLASS from the program name, which is the executable's name ("KittyTune") unless set:
+     * Nucleus' own startup.wm.class only reaches AWT windows. Without this the native build's windows did not match
+     * kittytune.desktop, so docks and taskbars showed them without their launcher.
+     */
+    fun setProgramName(appId: String = APP_ID) {
+        if (!System.getProperty("os.name").orEmpty().lowercase().contains("linux")) return
+        runCatching { com.sun.jna.Native.load("glib-2.0", GLib::class.java).g_set_prgname(appId) }
+            .onFailure { println("[LinuxAppIdHelper] g_set_prgname failed: ${it.message}") }
+    }
+
     fun apply(appId: String = APP_ID) {
         if (applied) return
         val os = System.getProperty("os.name")?.lowercase().orEmpty()
@@ -40,30 +54,11 @@ object LinuxAppIdHelper {
         // 1. Ensure valid DISPLAY and XAUTHORITY before initializing any X11/AWT subsystem
         ensureX11Environment()
 
-        // 2. Early system properties for AWT / Skiko / toolkit hints
-        System.setProperty("sun.java2d.wm.className", appId)
-        System.setProperty("awt.app.class.name", appId)
-
-        // 3. Reflectively set sun.awt.X11.XToolkit.awtAppClassName
-        try {
-            Toolkit.getDefaultToolkit() // Initialize toolkit so XToolkit class is loaded
-            val xToolkitClass = runCatching { Class.forName("sun.awt.X11.XToolkit") }.getOrNull()
-            if (xToolkitClass != null) {
-                val field = runCatching { xToolkitClass.getDeclaredField("awtAppClassName") }.getOrNull()
-                if (field != null) {
-                    try {
-                        field.isAccessible = true
-                        field.set(null, appId)
-                        return
-                    } catch (_: Throwable) {
-                        // Reflection blocked by module system (--add-opens absent): use Unsafe fallback
-                        setViaUnsafe(xToolkitClass, field, appId)
-                    }
-                }
-            }
-        } catch (t: Throwable) {
-            println("[LinuxAppIdHelper] Could not set XToolkit.awtAppClassName: ${t.message}")
-        }
+        // 2. The window identity. Tao sends the Wayland app_id and the X11 WM_CLASS itself; it takes them
+        //    from Nucleus' app metadata, which a jpackage build (not packaged by the Nucleus plugin) supplies
+        //    through these properties. Compositors and docks match them against kittytune.desktop.
+        System.setProperty("nucleus.app.linux.desktop.entry.id", appId)
+        System.setProperty("nucleus.app.linux.startup.wm.class", appId)
     }
 
     private fun ensureX11Environment() {

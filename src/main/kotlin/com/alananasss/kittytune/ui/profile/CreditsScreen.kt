@@ -1,5 +1,6 @@
 package com.alananasss.kittytune.ui.profile
 
+import com.alananasss.kittytune.ui.common.appPainterResource
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -22,7 +23,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -271,7 +271,7 @@ internal fun CreditsContent(modifier: Modifier = Modifier) {
             // CTA Discord
             item {
                 ContributeActionCard(
-                    mark = painterResource("drawable/ic_discord.xml"),
+                    mark = appPainterResource("drawable/ic_discord.xml"),
                     title = str(R.string.about_credits_discord_title),
                     subtitle = str(R.string.about_credits_discord_desc),
                     badge = "Discord",

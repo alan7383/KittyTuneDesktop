@@ -31,8 +31,9 @@ class MacDockIconTest {
                 }
                 taskbar.iconImage = placeholder
                 AppIconRuntime.applyMacDockIcon(AppIconVariants.DEFAULT_KEY)
-                val artwork = ImageIO.read(javaClass.getResource("/icons/kittytune.png"))
-                val expected = IconEncoders.macOsIcon(artwork, maxOf(artwork.width, artwork.height).coerceAtMost(512))
+                val artwork = checkNotNull(IconEncoders.decodeSkia(javaClass.getResource("/icons/kittytune.png")!!.readBytes()))
+                val expectedSkia = IconEncoders.macOsIcon(artwork, maxOf(artwork.width, artwork.height).coerceAtMost(512))
+                val expected = ImageIO.read(IconEncoders.png(expectedSkia).inputStream())
                 val actual = thumbnail(taskbar.iconImage)
                 val source = thumbnail(expected)
                 // Inspect the interior to allow the OS to decorate the icon's outer edge.

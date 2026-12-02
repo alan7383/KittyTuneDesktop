@@ -53,6 +53,10 @@ class AmbientClock internal constructor() : MonotonicFrameClock {
 
     @Volatile
     private var windowSeen = true
+    @Volatile
+    private var composedSeen = true
+    @Volatile
+    private var liveSeen = true
     private var slowTick = false
 
     override suspend fun <R> withFrameNanos(onFrame: (frameTimeNanos: Long) -> R): R =
@@ -64,6 +68,21 @@ class AmbientClock internal constructor() : MonotonicFrameClock {
 
     /** Parks the ticker while nobody can see the window; see the class comment. Cheap and idempotent. */
     fun setWindowSeen(seen: Boolean) {
+        composedSeen = seen
+        update()
+    }
+
+    /**
+     * The window's live visibility ([com.alananasss.kittytune.core.LocalWindowSeenFlow]). A minimised window
+     * composes nothing, so [setWindowSeen] alone never heard of the minimise and the ticker went on at 33 Hz.
+     */
+    internal fun setLiveSeen(seen: Boolean) {
+        liveSeen = seen
+        update()
+    }
+
+    private fun update() {
+        val seen = composedSeen && liveSeen
         if (windowSeen == seen) return
         windowSeen = seen
         wakeUp.trySend(Unit)
@@ -111,6 +130,8 @@ fun ProvideAmbientClock(content: @Composable () -> Unit) {
     val seen = LocalWindowSeen.current
     // Before the ticker's first frame where possible; the ticker re-reads the flag on every lap anyway.
     SideEffect { clock.setWindowSeen(seen) }
+    val liveSeen = com.alananasss.kittytune.core.LocalWindowSeenFlow.current
+    LaunchedEffect(clock, liveSeen) { liveSeen.collect { clock.setLiveSeen(it) } }
     LaunchedEffect(clock) { clock.drive() }
     androidx.compose.runtime.CompositionLocalProvider(LocalAmbientClock provides clock, content = content)
 }

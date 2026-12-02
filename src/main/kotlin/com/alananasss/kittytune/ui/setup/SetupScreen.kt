@@ -1,6 +1,7 @@
 @file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 package com.alananasss.kittytune.ui.setup
 
+import com.alananasss.kittytune.ui.common.appPainterResource
 import androidx.compose.animation.*
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -32,7 +33,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -228,7 +228,7 @@ fun SetupScreen(onSetupComplete: () -> Unit, onCancel: (() -> Unit)? = null, ini
                                                     SetupNote(Icons.Rounded.Person, str("onboard_guest_mode"), str("onboard_guest_selected"))
                                                     FilledTonalButton(onClick = { soundCloudLogin = true }, shapes = ButtonDefaults.shapes(),
                                                         modifier = Modifier.heightIn(min = 56.dp), contentPadding = PaddingValues(horizontal = 24.dp)) {
-                                                        Icon(painterResource("icons/soundcloud.svg"), null, Modifier.size(28.dp, 18.dp))
+                                                        Icon(appPainterResource("icons/soundcloud.svg"), null, Modifier.size(28.dp, 18.dp))
                                                         Spacer(Modifier.width(12.dp)); Text(str("login_soundcloud"), style = MaterialTheme.typography.titleMedium)
                                                     }
                                                 }
@@ -461,7 +461,7 @@ internal fun AccountChoices(onSoundCloud: () -> Unit, onGuest: () -> Unit, sound
             ChoiceTile(soundCloudTitle, onSoundCloud, modifier.testTag("setupSoundCloud"),
                 container = cs.primaryContainer, contentColor = cs.onPrimaryContainer,
                 polygon = MaterialShapes.Cookie9Sided, badge = cs.primary) {
-                Icon(painterResource("icons/soundcloud.svg"), null, Modifier.size(32.dp, 20.dp), tint = cs.onPrimary)
+                Icon(appPainterResource("icons/soundcloud.svg"), null, Modifier.size(32.dp, 20.dp), tint = cs.onPrimary)
             }
         }
         val guest: @Composable (Modifier) -> Unit = { modifier ->
@@ -515,7 +515,7 @@ private fun SoundCloudAccountConfirmation(
                 }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Icon(painterResource("icons/soundcloud.svg"), null, Modifier.size(24.dp, 14.dp), tint = cs.onSurfaceVariant)
+                        Icon(appPainterResource("icons/soundcloud.svg"), null, Modifier.size(24.dp, 14.dp), tint = cs.onSurfaceVariant)
                         Text("SoundCloud", style = MaterialTheme.typography.labelLarge, color = cs.onSurfaceVariant)
                     }
                     if (profile != null) Text(profile.username.orEmpty(), style = MaterialTheme.typography.headlineMedium,

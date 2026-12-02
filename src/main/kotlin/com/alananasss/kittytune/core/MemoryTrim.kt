@@ -1,23 +1,17 @@
 package com.alananasss.kittytune.core
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.rememberUpdatedState
 import coil3.PlatformContext
 import coil3.SingletonImageLoader
 import com.sun.management.HotSpotDiagnosticMXBean
-import java.awt.Frame
-import java.awt.Window
-import java.awt.event.ComponentAdapter
-import java.awt.event.ComponentEvent
-import java.awt.event.WindowAdapter
-import java.awt.event.WindowEvent
 import java.lang.management.ManagementFactory
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 
 /** How long the window has to stay put away before its memory is given back, so a quick minimise costs nothing. */
 private const val TRIM_AFTER_HIDDEN_MS = 10_000L
@@ -31,52 +25,45 @@ private const val TRIM_AFTER_HIDDEN_MS = 10_000L
  * Only minimising and hiding count. A window merely covered by another is a click away and keeps its caches.
  */
 @Composable
-fun TrimMemoryWhileHidden(window: Window) {
-    var isPutAway by remember(window) { mutableStateOf(isPutAway(window)) }
-
-    DisposableEffect(window) {
-        fun recheck() {
-            isPutAway = isPutAway(window)
-        }
-        val windowListener = object : WindowAdapter() {
-            override fun windowIconified(e: WindowEvent) = recheck()
-            override fun windowDeiconified(e: WindowEvent) = recheck()
-            override fun windowStateChanged(e: WindowEvent) = recheck()
-        }
-        val componentListener = object : ComponentAdapter() {
-            override fun componentShown(e: ComponentEvent) = recheck()
-            override fun componentHidden(e: ComponentEvent) = recheck()
-        }
-        window.addWindowListener(windowListener)
-        window.addWindowStateListener(windowListener)
-        window.addComponentListener(componentListener)
-        onDispose {
-            window.removeWindowListener(windowListener)
-            window.removeWindowStateListener(windowListener)
-            window.removeComponentListener(componentListener)
-        }
-    }
-
-    LaunchedEffect(isPutAway) {
-        if (!isPutAway) {
-            restoreMemorySizing()
-            return@LaunchedEffect
-        }
-        delay(TRIM_AFTER_HIDDEN_MS)
-        // Read the window itself, not the state: this composes inside the window before it is first shown, so
-        // the state starts out "put away", and showing a window raises no componentShown for listeners added
-        // before it. Measured, that trimmed a visible window at every launch — covers dropped, and with the
-        // working-set trim the whole interface paged out under the user's cursor.
-        if (!isPutAway(window)) {
-            isPutAway = false
-            return@LaunchedEffect
-        }
-        releaseMemoryNow()
+fun TrimMemoryWhileHidden(window: dev.nucleusframework.application.NucleusWindow, visible: Boolean) {
+    TrackWindowShown(window, visible)
+    val currentVisible by rememberUpdatedState(visible)
+    // Worked out in one coroutine from flows and native queries, never from composition: a minimised window
+    // draws no frames, so it does not recompose either, and an effect keyed on "put away" would only restart
+    // once the window came back — the trim never ran while minimised. Tao's minimise callback is not reliable
+    // on every system either, so while the window has no focus (minimising always takes it) the system is
+    // asked directly once a second, as rememberWindowSeenFlow does.
+    LaunchedEffect(window) {
+        val shown = WindowShownRegistry.flowOf(window)
+        combine(shown, window.focusFlow) { s, f -> s && f }
+            .distinctUntilChanged()
+            .collectLatest { onScreenAndFocused ->
+                if (onScreenAndFocused) {
+                    restoreMemorySizing()
+                    return@collectLatest
+                }
+                var awaySince = -1L
+                var trimmed = false
+                while (true) {
+                    val putAway = !currentVisible || !window.isShowingOnScreen()
+                    val now = System.currentTimeMillis()
+                    if (!putAway) {
+                        if (trimmed) restoreMemorySizing()
+                        awaySince = -1L
+                        trimmed = false
+                    } else if (awaySince < 0) {
+                        awaySince = now
+                    } else if (!trimmed && now - awaySince >= TRIM_AFTER_HIDDEN_MS) {
+                        releaseMemoryNow()
+                        trimmed = true
+                    }
+                    delay(POLL_INTERVAL_MS)
+                }
+            }
     }
 }
 
-private fun isPutAway(window: Window): Boolean =
-    !window.isVisible || (window is Frame && (window.extendedState and Frame.ICONIFIED) != 0)
+private const val POLL_INTERVAL_MS = 1_000L
 
 /**
  * Hands back what can be rebuilt cheaply: the decoded covers, and every heap page the live data does not need.
@@ -93,6 +80,7 @@ private fun isPutAway(window: Window): Boolean =
  * decoding audio allocates next to nothing. [restoreMemorySizing] puts the defaults back on the way in.
  */
 fun releaseMemoryNow() {
+    com.alananasss.kittytune.utils.Logger.i("MemoryTrim", "Window put away: releasing memory")
     SingletonImageLoader.get(PlatformContext.INSTANCE).memoryCache?.clear()
     HeapSizing.tighten()
     System.gc()
@@ -115,6 +103,8 @@ fun releaseMemoryNow() {
 private object WorkingSet {
     private const val TRIM_DELAY_MS = 8_000L
     private val isWindows = System.getProperty("os.name", "").startsWith("Windows", ignoreCase = true)
+    private val isLinux = System.getProperty("os.name", "").lowercase().contains("linux")
+    private val isMac = System.getProperty("os.name", "").lowercase().let { it.contains("mac") || it.contains("darwin") }
 
     /** jna-platform's Kernel32 does not map this one. */
     private interface WorkingSetApi : com.sun.jna.win32.StdCallLibrary {
@@ -125,19 +115,24 @@ private object WorkingSet {
     private var pending: Thread? = null
 
     fun trimSoon() {
-        if (!isWindows || pending?.isAlive == true) return
+        if ((!isWindows && !isLinux && !isMac) || pending?.isAlive == true) return
         pending = Thread({
             try {
                 Thread.sleep(TRIM_DELAY_MS)
             } catch (_: InterruptedException) {
                 return@Thread // shown again before the trim: leave its pages where they are
             }
-            runCatching {
-                val api = com.sun.jna.Native.load("kernel32", WorkingSetApi::class.java)
-                // GetCurrentProcess() is the pseudo-handle -1, and (SIZE_T)-1 for both bounds is the documented
-                // way to empty the working set. SIZE_T is 64-bit on the only Windows we ship for.
-                api.SetProcessWorkingSetSize(com.sun.jna.Pointer(-1L), -1L, -1L)
-            }.onFailure { com.alananasss.kittytune.utils.Logger.w("MemoryTrim", "Working set trim failed: ${it.message}") }
+            if (isWindows) {
+                runCatching {
+                    val api = com.sun.jna.Native.load("kernel32", WorkingSetApi::class.java)
+                    // GetCurrentProcess() is the pseudo-handle -1, and (SIZE_T)-1 for both bounds is the documented
+                    // way to empty the working set. SIZE_T is 64-bit on the only Windows we ship for.
+                    api.SetProcessWorkingSetSize(com.sun.jna.Pointer(-1L), -1L, -1L)
+                }.onFailure { com.alananasss.kittytune.utils.Logger.w("MemoryTrim", "Working set trim failed: ${it.message}") }
+            } else {
+                // Reclaim native buffers freed by Cleaners / JavaCPP once the concurrent GC settles.
+                com.alananasss.kittytune.utils.NativeMemoryManager.trim()
+            }
         }, "working-set-trim").apply { isDaemon = true; start() }
     }
 
@@ -163,8 +158,10 @@ private object HeapSizing {
     private const val TIGHT_MIN_FREE = "5"
     private const val TIGHT_MAX_FREE = "15"
 
+    // HotSpot only: the shipped native image has no such bean (it is null there), see NativeYoungGen.
     private val bean: HotSpotDiagnosticMXBean? =
-        runCatching { ManagementFactory.getPlatformMXBean(HotSpotDiagnosticMXBean::class.java) }.getOrNull()
+        if (NativeImageFlag.ACTIVE) null
+        else runCatching { ManagementFactory.getPlatformMXBean(HotSpotDiagnosticMXBean::class.java) }.getOrNull()
     private val defaultMinFree = runCatching { bean?.getVMOption(MIN_FREE)?.value }.getOrNull()
     private val defaultMaxFree = runCatching { bean?.getVMOption(MAX_FREE)?.value }.getOrNull()
 
@@ -174,21 +171,53 @@ private object HeapSizing {
     @Synchronized
     fun tighten() {
         if (isTight) return
-        set(MIN_FREE, TIGHT_MIN_FREE)
-        set(MAX_FREE, TIGHT_MAX_FREE)
+        if (NativeImageFlag.ACTIVE) NativeYoungGen.tighten() else {
+            set(MIN_FREE, TIGHT_MIN_FREE)
+            set(MAX_FREE, TIGHT_MAX_FREE)
+        }
         isTight = true
     }
 
     @Synchronized
     fun restore() {
         if (!isTight) return
-        defaultMaxFree?.let { set(MAX_FREE, it) }
-        defaultMinFree?.let { set(MIN_FREE, it) }
+        if (NativeImageFlag.ACTIVE) NativeYoungGen.restore() else {
+            defaultMaxFree?.let { set(MAX_FREE, it) }
+            defaultMinFree?.let { set(MIN_FREE, it) }
+        }
         isTight = false
     }
 
     private fun set(name: String, value: String) {
         runCatching { bean?.setVMOption(name, value) }
             .onFailure { com.alananasss.kittytune.utils.Logger.w("MemoryTrim", "Could not set $name=$value: ${it.message}") }
+    }
+}
+
+/**
+ * The native image's counterpart of the free ratios. The shipped executable is a GraalVM native image with no
+ * HotSpot diagnostic bean, so tightening the ratios did nothing there and a minimised window kept every heap page
+ * (seen on macOS). Its Serial collector keeps free heap chunks around up to about the size of the young
+ * generation, so the young generation is narrowed while nobody is looking: the full collection that follows then
+ * unmaps the excess. A hidden player decoding audio allocates very little, so the small eden costs nothing.
+ * [NativeHeapTuning] changes the same option at runtime, which is how we know it can be changed.
+ */
+private object NativeYoungGen {
+    private const val OPTION = "MaxNewSize"
+    private const val HIDDEN_BYTES = 8L * 1024 * 1024
+    private var before: Long? = null
+
+    fun tighten() {
+        runCatching {
+            before = org.graalvm.nativeimage.RuntimeOptions.get<Long>(OPTION)
+            org.graalvm.nativeimage.RuntimeOptions.set(OPTION, HIDDEN_BYTES)
+        }.onFailure { com.alananasss.kittytune.utils.Logger.w("MemoryTrim", "Could not narrow $OPTION: ${it.message}") }
+    }
+
+    fun restore() {
+        val value = before ?: return
+        before = null
+        runCatching { org.graalvm.nativeimage.RuntimeOptions.set(OPTION, value) }
+            .onFailure { com.alananasss.kittytune.utils.Logger.w("MemoryTrim", "Could not restore $OPTION: ${it.message}") }
     }
 }

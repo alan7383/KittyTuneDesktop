@@ -15,7 +15,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
-import java.awt.Desktop
 import java.io.File
 import java.io.FileOutputStream
 import kotlin.math.max
@@ -71,9 +70,7 @@ object UpdateManager {
      * so background pacman/dpkg/rpm invocations are skipped.
      */
     fun isRunningOnNix(): Boolean {
-        val javaHome = System.getProperty("java.home", "")
-        val appPath = System.getProperty("jpackage.app.path", "")
-        val inNixStore = javaHome.contains("/nix/store") || appPath.contains("/nix/store")
+        val inNixStore = com.alananasss.kittytune.core.AppLocation.isInNixStore
         val hasNixOs = File("/etc/NIXOS").exists() || File("/run/current-system/nixos-version").exists()
         return inNixStore || hasNixOs
     }
@@ -172,6 +169,7 @@ object UpdateManager {
     }
 
     suspend fun checkOnStartup() {
+        withContext(Dispatchers.IO) { JvmLeftoverCleanup.runOnce() }
         if (isAutoUpdateEnabled()) {
             checkForUpdate(isManual = false)
         }
@@ -182,7 +180,7 @@ object UpdateManager {
     private const val AUTO_CHECK_COOLDOWN_MS = 15 * 60 * 1000L
 
     suspend fun checkForUpdate(isManual: Boolean = false) {
-        if (!isManual) {
+        if (!isManual && testFeedUrl == null) {
             val lastCheck = prefs.getLong(KEY_LAST_CHECK, 0L)
             val now = System.currentTimeMillis()
             if (now - lastCheck < AUTO_CHECK_COOLDOWN_MS) {
@@ -194,12 +192,28 @@ object UpdateManager {
 
         try {
             val currentVersion = AppUtils.getAppVersion().replace("v", "")
-            val release = GithubClient.api.getLatestRelease()
+            // The highest stable release from the list, not /latest: that flag stays on the 1.9 bridge.
+            val release = if (testFeedUrl != null) {
+                newestRelease(fetchTestFeed(testFeedUrl), currentVersion) ?: GithubRelease()
+            } else {
+                runCatching { newestRelease(GithubClient.api.getReleases(), currentVersion) }.getOrNull()
+                    ?: GithubClient.api.getLatestRelease()
+            }
 
             releaseInfo = release
             val remoteVersion = release.versionName.replace("v", "")
 
-            if (isNewerVersion(currentVersion, remoteVersion)) {
+            val aurPackage = foreignArchPackage
+            if (isNewerVersion(currentVersion, remoteVersion) && aurPackage != null) {
+                // Installed from the AUR: its maintainer ships the update there, and the package conflicts with
+                // kitty-tune on purpose, so installing ours would fail. Never offer it; say where it comes from.
+                _status.value = UpdateStatus.IDLE
+                if (isManual) {
+                    com.alananasss.kittytune.core.Toaster.show(
+                        com.alananasss.kittytune.core.str("update_aur_managed", aurPackage)
+                    )
+                }
+            } else if (isNewerVersion(currentVersion, remoteVersion)) {
                 _status.value = UpdateStatus.AVAILABLE
                 _isDialogVisible.value = true
             } else {
@@ -437,7 +451,14 @@ object UpdateManager {
                 osName.contains("nux") || osName.contains("nix") -> {
                     when {
                         file.name.endsWith(".pkg.tar.zst", ignoreCase = true) -> {
-                            arrayOf("pkexec", "pacman", "-U", "--noconfirm", file.absolutePath)
+                            // Up to 2.0 the Arch packages were archived by the CI user, so pacman installed
+                            // /opt/kitty-tune owned by uid 1001, and pacman never changes the owner of a directory
+                            // that already exists. Handing the folder back to root repairs those installations.
+                            arrayOf(
+                                "pkexec", "/bin/sh", "-c",
+                                "pacman -U --noconfirm \"$1\" && if [ -d /opt/kitty-tune ]; then chown -R root:root /opt/kitty-tune; fi",
+                                "kittytune-update", file.absolutePath,
+                            )
                         }
                         file.name.endsWith(".deb", ignoreCase = true) -> {
                             arrayOf("pkexec", "dpkg", "-i", file.absolutePath)
@@ -494,14 +515,12 @@ object UpdateManager {
     }
 
     internal fun resolveKittyTuneExe(): File? {
-        val jpackagePath = System.getProperty("jpackage.app-path") ?: System.getProperty("jpackage.app.path")
-        if (jpackagePath != null) {
-            val path = File(jpackagePath)
-            val launcher = if (path.isDirectory) File(path, "KittyTune.exe") else path
-            return launcher.takeIf { it.isAbsolute && it.isFile && it.name.equals("KittyTune.exe", ignoreCase = true) }
+        com.alananasss.kittytune.core.AppLocation.executable?.let { exe ->
+            return exe.takeIf { it.isFile && it.name.equals("KittyTune.exe", ignoreCase = true) }
         }
         val possibleExePaths = mutableListOf<File>()
         possibleExePaths.addAll(listOfNotNull(
+            File(System.getenv("LOCALAPPDATA") ?: "", "Programs/KittyTune/kittytune/KittyTune.exe"),
             File(System.getenv("LOCALAPPDATA") ?: "", "KittyTune/KittyTune.exe"),
             File(System.getenv("LOCALAPPDATA") ?: "", "Programs/KittyTune/KittyTune.exe"),
             File(System.getProperty("user.dir") ?: "", "KittyTune.exe"),
@@ -530,24 +549,24 @@ object UpdateManager {
         val installCmd = if (isMsi) {
             """
             Log "Executing msiexec..."
-            ${'$'}p = Start-Process -FilePath 'msiexec.exe' -ArgumentList @('/i', '"$escapedInstaller"', '/qn', 'REINSTALLMODE=amus', ('INSTALLDIR="{0}"' -f ${'$'}installDir), '/norestart', 'MSIINSTALLPERUSER=1', 'ALLUSERS=2', 'REBOOT=ReallySuppress', '/l*v', '"$escapedMsiLog"') -Wait -PassThru -WindowStyle Hidden
+            ${'$'}p = Start-Process -FilePath 'msiexec.exe' -ArgumentList @('/i', '"$escapedInstaller"', '/qn', 'REINSTALLMODE=amus', ('APPLICATIONFOLDER="{0}"' -f ${'$'}installDir), '/norestart', 'MSIINSTALLPERUSER=1', 'ALLUSERS=2', 'REBOOT=ReallySuppress', '/l*v', '"$escapedMsiLog"') -Wait -PassThru -WindowStyle Hidden
             Log "msiexec silent install finished with exit code ${'$'}(${'$'}p.ExitCode)"
 
             # Fallback 1: If exit code 1638 (same version already installed), retry with REINSTALL=ALL
             if (${'$'}p.ExitCode -eq 1638) {
                 Log "Detected exit code 1638 (same version). Retrying silent reinstall..."
-                ${'$'}p = Start-Process -FilePath 'msiexec.exe' -ArgumentList @('/i', '"$escapedInstaller"', 'REINSTALL=ALL', '/qn', 'REINSTALLMODE=amus', ('INSTALLDIR="{0}"' -f ${'$'}installDir), '/norestart', 'MSIINSTALLPERUSER=1', 'ALLUSERS=2', 'REBOOT=ReallySuppress', '/l*v', '"$escapedMsiLog"') -Wait -PassThru -WindowStyle Hidden
+                ${'$'}p = Start-Process -FilePath 'msiexec.exe' -ArgumentList @('/i', '"$escapedInstaller"', 'REINSTALL=ALL', '/qn', 'REINSTALLMODE=amus', ('APPLICATIONFOLDER="{0}"' -f ${'$'}installDir), '/norestart', 'MSIINSTALLPERUSER=1', 'ALLUSERS=2', 'REBOOT=ReallySuppress', '/l*v', '"$escapedMsiLog"') -Wait -PassThru -WindowStyle Hidden
                 Log "msiexec silent reinstall finished with exit code ${'$'}(${'$'}p.ExitCode)"
             }
 
             # Fallback 2: If silent install failed (e.g. 1603 due to UAC elevation required), retry with basic UI (/qb)
             if (${'$'}p.ExitCode -notin @(0, 3010, 1641)) {
                 Log "Silent install failed (${'$'}(${'$'}p.ExitCode)). Retrying with basic UI (/qb)..."
-                ${'$'}p = Start-Process -FilePath 'msiexec.exe' -ArgumentList @('/i', '"$escapedInstaller"', '/qb', 'REINSTALLMODE=amus', ('INSTALLDIR="{0}"' -f ${'$'}installDir), '/norestart', 'MSIINSTALLPERUSER=1', 'ALLUSERS=2', 'REBOOT=ReallySuppress', '/l*v', '"$escapedMsiLog"') -Wait -PassThru
+                ${'$'}p = Start-Process -FilePath 'msiexec.exe' -ArgumentList @('/i', '"$escapedInstaller"', '/qb', 'REINSTALLMODE=amus', ('APPLICATIONFOLDER="{0}"' -f ${'$'}installDir), '/norestart', 'MSIINSTALLPERUSER=1', 'ALLUSERS=2', 'REBOOT=ReallySuppress', '/l*v', '"$escapedMsiLog"') -Wait -PassThru
                 Log "msiexec basic UI install finished with exit code ${'$'}(${'$'}p.ExitCode)"
                 if (${'$'}p.ExitCode -eq 1638) {
                     Log "Retrying basic UI install with REINSTALL=ALL..."
-                    ${'$'}p = Start-Process -FilePath 'msiexec.exe' -ArgumentList @('/i', '"$escapedInstaller"', 'REINSTALL=ALL', '/qb', 'REINSTALLMODE=amus', ('INSTALLDIR="{0}"' -f ${'$'}installDir), '/norestart', 'MSIINSTALLPERUSER=1', 'ALLUSERS=2', 'REBOOT=ReallySuppress', '/l*v', '"$escapedMsiLog"') -Wait -PassThru
+                    ${'$'}p = Start-Process -FilePath 'msiexec.exe' -ArgumentList @('/i', '"$escapedInstaller"', 'REINSTALL=ALL', '/qb', 'REINSTALLMODE=amus', ('APPLICATIONFOLDER="{0}"' -f ${'$'}installDir), '/norestart', 'MSIINSTALLPERUSER=1', 'ALLUSERS=2', 'REBOOT=ReallySuppress', '/l*v', '"$escapedMsiLog"') -Wait -PassThru
                     Log "msiexec basic UI reinstall finished with exit code ${'$'}(${'$'}p.ExitCode)"
                 }
             }
@@ -555,7 +574,7 @@ object UpdateManager {
             # Fallback 3: Full interactive wizard if basic UI still failed
             if (${'$'}p.ExitCode -notin @(0, 3010, 1641)) {
                 Log "Basic UI install failed (${'$'}(${'$'}p.ExitCode)). Retrying with interactive installer..."
-                ${'$'}p = Start-Process -FilePath 'msiexec.exe' -ArgumentList @('/i', '"$escapedInstaller"', '/norestart', 'REINSTALLMODE=amus', ('INSTALLDIR="{0}"' -f ${'$'}installDir), 'MSIINSTALLPERUSER=1', 'ALLUSERS=2', 'REBOOT=ReallySuppress', '/l*v', '"$escapedMsiLog"') -Wait -PassThru
+                ${'$'}p = Start-Process -FilePath 'msiexec.exe' -ArgumentList @('/i', '"$escapedInstaller"', '/norestart', 'REINSTALLMODE=amus', ('APPLICATIONFOLDER="{0}"' -f ${'$'}installDir), 'MSIINSTALLPERUSER=1', 'ALLUSERS=2', 'REBOOT=ReallySuppress', '/l*v', '"$escapedMsiLog"') -Wait -PassThru
                 Log "msiexec interactive install finished with exit code ${'$'}(${'$'}p.ExitCode)"
             }
             """.trimIndent()
@@ -704,17 +723,8 @@ object UpdateManager {
                     }
                 }
                 osName.contains("nux") || osName.contains("nix") -> {
-                    val jpackagePath = System.getProperty("jpackage.app.path")
                     val possibleBinPaths = mutableListOf<File>()
-                    jpackagePath?.let { p ->
-                        val f = File(p)
-                        if (f.isFile) possibleBinPaths.add(f)
-                        else if (f.isDirectory) {
-                            listOf("bin/KittyTune", "bin/kitty-tune").forEach { sub ->
-                                File(f, sub).let { if (it.exists()) possibleBinPaths.add(it) }
-                            }
-                        }
-                    }
+                    com.alananasss.kittytune.core.AppLocation.executable?.let { possibleBinPaths.add(it) }
                     possibleBinPaths.addAll(listOfNotNull(
                         File("/opt/kitty-tune/bin/KittyTune"),
                         File("/opt/kitty-tune/bin/kitty-tune"),
@@ -804,10 +814,8 @@ object UpdateManager {
     private fun startMacUpdate(): Boolean {
         val dmg = requireNotNull(downloadedInstallerFile).canonicalFile
         require(dmg.isFile && dmg.extension.equals("dmg", ignoreCase = true))
-        val bundle = sequenceOf(System.getProperty("jpackage.app-path"), System.getProperty("java.home"))
-            .filterNotNull()
-            .flatMap { path -> generateSequence(File(path).canonicalFile) { it.parentFile } }
-            .firstOrNull { it.name.endsWith(".app") && File(it, "Contents/MacOS/KittyTune").isFile }
+        val bundle = com.alananasss.kittytune.core.AppLocation.macBundle?.canonicalFile
+            ?.takeIf { File(it, "Contents/MacOS/KittyTune").isFile }
 
         if (bundle == null || !bundle.parentFile.canWrite()) {
             // A development launch or a read-only installation needs the regular Finder workflow.
@@ -894,6 +902,46 @@ object UpdateManager {
             cancelDownload()
         } else {
             _isDialogVisible.value = false
+        }
+    }
+
+    /**
+     * The pacman package that owns this installation when it is not upstream's own `kitty-tune`, such as the AUR's
+     * `kitty-tune-bin`, else null. That package conflicts with `kitty-tune` on purpose: its maintainer wants it
+     * updated through an AUR helper, so the in-app updater stays out of its way.
+     */
+    val foreignArchPackage: String? by lazy {
+        runCatching {
+            if (!System.getProperty("os.name", "").lowercase().contains("linux") || !File("/usr/bin/pacman").exists()) {
+                return@runCatching null
+            }
+            val executable = com.alananasss.kittytune.core.AppLocation.executable ?: return@runCatching null
+            val process = ProcessBuilder("pacman", "-Qqo", executable.absolutePath).redirectErrorStream(true).start()
+            val owner = process.inputStream.bufferedReader().readText().trim().lineSequence().firstOrNull().orEmpty()
+            owner.takeIf { process.waitFor() == 0 && it.isNotBlank() && it != "kitty-tune" && !it.contains(' ') }
+        }.getOrNull()
+    }
+
+    /** The highest stable release newer than [currentVersion] that has files to install, or null. */
+    internal fun newestRelease(releases: List<GithubRelease>, currentVersion: String): GithubRelease? = releases
+        .filter { !it.draft && !it.prerelease && !it.assets.isNullOrEmpty() && it.versionName.isNotBlank() }
+        .filter { isNewerVersion(currentVersion, it.versionName.removePrefix("v")) }
+        .fold(null as GithubRelease?) { best, release ->
+            if (best == null || isNewerVersion(best.versionName.removePrefix("v"), release.versionName.removePrefix("v"))) release else best
+        }
+
+    /**
+     * For testing updates before they are published: `KITTYTUNE_UPDATE_FEED` names a JSON file in the format of
+     * GitHub's release list (served over http, e.g. `python3 -m http.server`), read instead of GitHub. It also
+     * skips the check cooldown. See docs/update-path-validation.md.
+     */
+    private val testFeedUrl: String? = System.getenv("KITTYTUNE_UPDATE_FEED")?.trim()?.takeIf { it.isNotEmpty() }
+
+    private fun fetchTestFeed(url: String): List<GithubRelease> {
+        val request = Request.Builder().url(url).header("User-Agent", "KittyTuneDesktop").build()
+        client.newCall(request).execute().use { response ->
+            check(response.isSuccessful) { "Update feed answered HTTP ${response.code}" }
+            return com.google.gson.Gson().fromJson(response.body.string(), Array<GithubRelease>::class.java).toList()
         }
     }
 

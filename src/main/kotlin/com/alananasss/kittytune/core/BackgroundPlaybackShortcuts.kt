@@ -4,7 +4,6 @@ import com.sun.jna.platform.win32.Kernel32
 import com.sun.jna.platform.win32.User32
 import com.sun.jna.platform.win32.WinDef
 import com.sun.jna.platform.win32.WinUser
-import java.awt.event.KeyEvent
 import kotlin.concurrent.thread
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
@@ -14,9 +13,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
 internal enum class PlaybackShortcut(val virtualKey: Int, val keyLabel: String, val actionLabel: String) {
-    PLAY_PAUSE(KeyEvent.VK_SPACE, "shortcut_key_space", "shortcut_play_pause"),
-    PREVIOUS(KeyEvent.VK_LEFT, "←", "shortcut_prev_track"),
-    NEXT(KeyEvent.VK_RIGHT, "→", "shortcut_next_track"),
+    PLAY_PAUSE(0x20, "shortcut_key_space", "shortcut_play_pause"),
+    PREVIOUS(0x25, "←", "shortcut_prev_track"),
+    NEXT(0x27, "→", "shortcut_next_track"),
 }
 
 internal object BackgroundPlaybackShortcuts {

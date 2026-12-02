@@ -2,74 +2,28 @@ package com.alananasss.kittytune.core
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import org.freedesktop.dbus.annotations.DBusInterfaceName
-import org.freedesktop.dbus.connections.impl.DBusConnectionBuilder
-import org.freedesktop.dbus.interfaces.DBusInterface
-import org.freedesktop.dbus.types.UInt32
-import org.freedesktop.dbus.types.Variant
-import java.awt.SystemTray
-import java.awt.TrayIcon
-import java.util.concurrent.TimeUnit
 
+/**
+ * "Someone joined your Together session", as a system notification.
+ *
+ * Through Nucleus on every system: a WinRT toast on Windows, UNUserNotificationCenter on macOS (it needs the
+ * app bundle, which the native .app is), the freedesktop notification service on Linux. No AWT tray balloon,
+ * no osascript, no D-Bus proxy of our own.
+ */
 internal object TogetherJoinNotification {
     private const val TITLE = "KittyTune Together"
 
-    suspend fun show(osName: String, message: String) {
-        when {
-            osName.contains("win") -> runCatching {
-                SystemTray.getSystemTray().trayIcons
-                    .firstOrNull { it.toolTip == "KittyTune" }
-                    ?.displayMessage(TITLE, message, TrayIcon.MessageType.NONE)
-            }
-            osName.contains("mac") -> withContext(Dispatchers.IO) { showOnMac(message) }
-            osName.contains("linux") || osName.contains("nix") -> withContext(Dispatchers.IO) {
-                showOnLinux(message)
-            }
-        }
-    }
+    @Volatile
+    private var ready = false
 
-    private fun showOnMac(message: String) {
+    @Suppress("UNUSED_PARAMETER")
+    suspend fun show(osName: String, message: String) = withContext(Dispatchers.IO) {
         runCatching {
-            // Pass the member name as an argument so it is never interpreted as AppleScript.
-            val process = ProcessBuilder(
-                "/usr/bin/osascript",
-                "-e", "on run argv",
-                "-e", "display notification (item 1 of argv) with title (item 2 of argv)",
-                "-e", "end run",
-                "--", message, TITLE,
-            ).redirectOutput(ProcessBuilder.Redirect.DISCARD)
-                .redirectError(ProcessBuilder.Redirect.DISCARD)
-                .start()
-            if (!process.waitFor(5, TimeUnit.SECONDS)) process.destroyForcibly()
-        }
-    }
-
-    private fun showOnLinux(message: String) {
-        runCatching {
-            val service = "org.freedesktop.Notifications"
-            DBusConnectionBuilder.forSessionBus().withShared(false).build().use { connection ->
-                val notifications = connection.getRemoteObject(
-                    service, "/org/freedesktop/Notifications", DesktopNotifications::class.java,
-                )
-                notifications.Notify(
-                    TITLE, UInt32(0), "", message, "", emptyList(),
-                    mapOf("suppress-sound" to Variant(true)), -1,
-                )
+            if (!ready) {
+                dev.nucleusframework.notification.common.NotificationManager.initialize()
+                ready = true
             }
-        }
+            dev.nucleusframework.notification.common.notification(title = TITLE, message = message).send()
+        }.onFailure { com.alananasss.kittytune.utils.Logger.w("TogetherJoinNotification", "Notification failed: $it") }
     }
-}
-
-@DBusInterfaceName("org.freedesktop.Notifications")
-internal interface DesktopNotifications : DBusInterface {
-    fun Notify(
-        appName: String,
-        replacesId: UInt32,
-        appIcon: String,
-        summary: String,
-        body: String,
-        actions: List<String>,
-        hints: Map<String, Variant<*>>,
-        expireTimeout: Int,
-    ): UInt32
 }

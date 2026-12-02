@@ -21,7 +21,21 @@ object SyncLog {
     private val prefs by lazy { NamedPrefs("sync_state") }
 
     private val maxSeqByDevice = HashMap<String, Long>()
-    private val eventIds = HashSet<String>()
+    /**
+     * Every event held, as device -> sequence numbers: the same set as the `deviceId#seq` strings it replaced, at a
+     * fraction of the memory (thousands of 60-byte strings, each repeating its device id).
+     */
+    private val eventIds = EventIndex()
+
+    private class EventIndex {
+        private val byDevice = HashMap<String, HashSet<Long>>()
+        var size = 0
+            private set
+        fun add(event: SyncEvent): Boolean =
+            byDevice.getOrPut(event.deviceId) { HashSet() }.add(event.seq).also { if (it) size++ }
+        operator fun contains(event: SyncEvent): Boolean = byDevice[event.deviceId]?.contains(event.seq) == true
+        fun clear() { byDevice.clear(); size = 0 }
+    }
     private var receivedMarks = emptyMap<String, Long>()
     private var loaded = false
 
@@ -34,6 +48,46 @@ object SyncLog {
      * once in [ensureLoaded] and extended in [write]. [all] returns a copy (audit Phase 5 IO gain).
      */
     private val eventCache = ArrayList<SyncEvent>()
+
+    /**
+     * Whether [eventCache] holds the log. It is dropped [RELEASE_AFTER_MS] after the last read: each event
+     * carries a whole track as JSON, and after a few months the log was ~12 MB of strings kept for a sync that
+     * reads them once every few minutes at most. The index ([eventIds], [maxSeqByDevice]) stays, so appends and
+     * merges never need the file; only [all] reads it back, once, when it is next asked for.
+     */
+    private var eventsCached = false
+    private var releaseTask: java.util.concurrent.ScheduledFuture<*>? = null
+    private val releaser by lazy {
+        java.util.concurrent.Executors.newSingleThreadScheduledExecutor { r ->
+            Thread(r, "sync-log-release").apply { isDaemon = true }
+        }
+    }
+    private const val RELEASE_AFTER_MS = 60_000L
+
+    private fun scheduleRelease() {
+        releaseTask?.cancel(false)
+        releaseTask = releaser.schedule({ releaseEvents() }, RELEASE_AFTER_MS, java.util.concurrent.TimeUnit.MILLISECONDS)
+    }
+
+    @Synchronized
+    private fun releaseEvents() {
+        eventCache.clear()
+        eventCache.trimToSize()
+        eventsCached = false
+    }
+
+    /** Reads the events back from the file after a release; the index is already complete. */
+    private fun ensureEvents() {
+        ensureLoaded()
+        if (!eventsCached) {
+            val seen = HashSet<String>()
+            if (file.exists()) {
+                file.forEachLine { line -> parse(line)?.let { if (seen.add(it.id)) eventCache.add(it) } }
+            }
+            eventsCached = true
+        }
+        scheduleRelease()
+    }
 
     /**
      * This install's identity, generated once.
@@ -62,6 +116,8 @@ object SyncLog {
         maxSeqByDevice.clear()
         eventIds.clear()
         eventCache.clear()
+        eventsCached = true
+        scheduleRelease()
         if (file.exists()) {
             file.forEachLine { line -> parse(line)?.let(::index) }
         }
@@ -74,10 +130,10 @@ object SyncLog {
     }
 
     private fun index(event: SyncEvent) {
-        if (!eventIds.add(event.id)) return
+        if (!eventIds.add(event)) return
         val known = maxSeqByDevice[event.deviceId]
         if (known == null || event.seq > known) maxSeqByDevice[event.deviceId] = event.seq
-        eventCache.add(event)
+        if (eventsCached) eventCache.add(event)
     }
 
     private fun parse(line: String): SyncEvent? {
@@ -93,14 +149,14 @@ object SyncLog {
      */
     @Synchronized
     fun all(): List<SyncEvent> {
-        ensureLoaded()
+        ensureEvents()
         return ArrayList(eventCache)
     }
 
     @Synchronized
     fun size(): Int {
         ensureLoaded()
-        return eventCache.size
+        return eventIds.size
     }
 
     /**
@@ -159,7 +215,7 @@ object SyncLog {
     fun merge(incoming: List<SyncEvent>): List<SyncEvent> {
         ensureLoaded()
         val candidates = SyncMerge.selectNew(incoming, receivedMarks, deviceId)
-        val fresh = candidates.filterNot { it.id in eventIds }
+        val fresh = candidates.filterNot { it in eventIds }
         if (fresh.isNotEmpty()) write(fresh)
         val next = SyncMerge.advance(receivedMarks, candidates)
         if (next != receivedMarks) {

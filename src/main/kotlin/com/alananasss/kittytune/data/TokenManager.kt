@@ -351,7 +351,7 @@ object TokenManager {
         prefs.setCachedUserId(0L)
         prefs.setCachedUsername(null)
         prefs.setCachedUserUploads(emptyList())
-        com.alananasss.kittytune.core.NamedPrefs("home_cache").clear()
+        com.alananasss.kittytune.ui.home.HomeCacheFiles.clear()
 
         scope.launch {
             try {

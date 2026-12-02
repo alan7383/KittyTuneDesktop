@@ -79,7 +79,6 @@ import coil3.compose.AsyncImage
 import com.alananasss.kittytune.core.str
 import com.alananasss.kittytune.data.together.Together
 import com.alananasss.kittytune.ui.common.rememberAmbientLoop
-import java.awt.Cursor
 import kotlinx.coroutines.delay
 import kotlin.math.PI
 import kotlin.math.abs
@@ -268,7 +267,7 @@ internal fun TogetherGroupItem(
                 if (onClick != null) {
                     Modifier
                         .hoverable(interactionSource)
-                        .pointerHoverIcon(PointerIcon(Cursor(Cursor.HAND_CURSOR)))
+                        .pointerHoverIcon(androidx.compose.ui.input.pointer.PointerIcon.Hand)
                         .clickable(
                             interactionSource = interactionSource,
                             indication = LocalIndication.current,
@@ -344,7 +343,7 @@ internal fun <T> TogetherSegmentedTabs(
                     onCheckedChange = { onSelect(option.value) },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .pointerHoverIcon(PointerIcon(Cursor(Cursor.HAND_CURSOR)))
+                        .pointerHoverIcon(androidx.compose.ui.input.pointer.PointerIcon.Hand)
                         .semantics { role = Role.Tab },
                     shapes = when (index) {
                         0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()

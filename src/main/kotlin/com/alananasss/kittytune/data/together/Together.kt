@@ -110,7 +110,6 @@ object Together {
         }
     }
 
-    private const val KEY_SAVED = "together_saved"
     private const val KEY_MEMBER_ID = "together_member_id"
     private const val KEY_NAME = "together_name"
     private const val KEY_LIVE_CODE = "together_live_code"
@@ -906,10 +905,10 @@ object Together {
         }
     }
 
-    private fun persistSaved() = Prefs.putString(KEY_SAVED, gson.toJson(_saved.value))
+    private fun persistSaved() = TogetherSavedStore.write(gson.toJson(_saved.value))
 
     private fun loadSaved(): List<Saved> = runCatching {
-        Prefs.getString(KEY_SAVED, null)?.let { gson.fromJson<List<Saved>>(it, object : TypeToken<List<Saved>>() {}.type) }
+        TogetherSavedStore.read()?.let { gson.fromJson<List<Saved>>(it, object : TypeToken<List<Saved>>() {}.type) }
     }.getOrNull().orEmpty()
 
     @androidx.annotation.VisibleForTesting
@@ -927,7 +926,7 @@ object Together {
         receiveJob?.cancel()
         receiveJob = null
         quickestTrip.clear()
-        Prefs.remove(KEY_SAVED)
+        TogetherSavedStore.clear()
         Prefs.remove(KEY_LIVE_CODE)
         Prefs.remove(KEY_HOST_LOCKED)
         _active.value = activeCode

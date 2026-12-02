@@ -30,18 +30,8 @@ import com.alananasss.kittytune.core.Toaster
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.awt.FileDialog
-import java.awt.Frame
-import java.awt.Image
-import java.awt.Toolkit
-import java.awt.datatransfer.DataFlavor
-import java.awt.datatransfer.StringSelection
-import java.awt.datatransfer.Transferable
-import java.awt.datatransfer.UnsupportedFlavorException
-import java.awt.image.BufferedImage
 import java.io.File
 import java.net.URI
-import javax.imageio.ImageIO
 import androidx.compose.material3.IconButtonDefaults
 
 object CoverViewerState {
@@ -60,18 +50,9 @@ object CoverViewerState {
     }
 }
 
-private class ImageTransferable(private val image: Image) : Transferable {
-    override fun getTransferDataFlavors(): Array<DataFlavor> = arrayOf(DataFlavor.imageFlavor)
-    override fun isDataFlavorSupported(flavor: DataFlavor?): Boolean = flavor == DataFlavor.imageFlavor
-    override fun getTransferData(flavor: DataFlavor?): Any {
-        if (flavor == DataFlavor.imageFlavor) return image
-        throw UnsupportedFlavorException(flavor)
-    }
-}
-
-private fun loadImageFromUrl(urlStr: String): BufferedImage? {
+private fun loadImageFromUrl(urlStr: String): org.jetbrains.skia.Image? {
     return try {
-        if (urlStr.startsWith("http://", ignoreCase = true) || urlStr.startsWith("https://", ignoreCase = true)) {
+        val bytes = if (urlStr.startsWith("http://", ignoreCase = true) || urlStr.startsWith("https://", ignoreCase = true)) {
             val connection = URI(urlStr).toURL().openConnection()
             connection.setRequestProperty(
                 "User-Agent",
@@ -79,19 +60,14 @@ private fun loadImageFromUrl(urlStr: String): BufferedImage? {
             )
             connection.connectTimeout = 10000
             connection.readTimeout = 15000
-            connection.getInputStream().use { input ->
-                ImageIO.read(input)
-            }
+            connection.getInputStream().use { it.readBytes() }
         } else if (urlStr.startsWith("file://", ignoreCase = true)) {
-            ImageIO.read(File(URI(urlStr)))
+            File(URI(urlStr)).readBytes()
         } else {
             val file = File(urlStr)
-            if (file.exists()) {
-                ImageIO.read(file)
-            } else {
-                ImageIO.read(URI(urlStr).toURL())
-            }
+            if (file.exists()) file.readBytes() else URI(urlStr).toURL().openStream().use { it.readBytes() }
         }
+        com.alananasss.kittytune.core.image.SkiaImages.decode(bytes)
     } catch (e: Exception) {
         e.printStackTrace()
         null
@@ -183,10 +159,7 @@ fun CoverViewerOverlay() {
                                                     try {
                                                         val image = loadImageFromUrl(targetUrl)
                                                         if (image != null) {
-                                                            Toolkit.getDefaultToolkit().systemClipboard.setContents(
-                                                                ImageTransferable(image),
-                                                                null
-                                                            )
+                                                            com.alananasss.kittytune.core.AppClipboard.setPng(com.alananasss.kittytune.core.image.SkiaImages.encode(image, com.alananasss.kittytune.core.image.SkiaImages.Format.PNG))
                                                             withContext(Dispatchers.Main) {
                                                                 Toaster.show(str("cover_image_copied"))
                                                             }
@@ -247,8 +220,7 @@ fun CoverViewerOverlay() {
                                     onClick = {
                                         isCopyMenuExpanded = false
                                         url?.let {
-                                            val selection = StringSelection(it)
-                                            Toolkit.getDefaultToolkit().systemClipboard.setContents(selection, selection)
+                                            com.alananasss.kittytune.core.AppClipboard.setText(it)
                                             Toaster.show(str("cover_copy_link"))
                                         }
                                     }
@@ -259,25 +231,15 @@ fun CoverViewerOverlay() {
                         // Bouton Télécharger
                         Button(
                             onClick = {
-                                url?.let { targetUrl ->
-                                    val dialog = FileDialog(null as Frame?, str("btn_download"), FileDialog.SAVE)
-                                    dialog.file = "cover.jpg"
-                                    dialog.isVisible = true
-                                    val file = dialog.files.firstOrNull()
+                                url?.let { targetUrl -> scope.launch {
+                                    val file = com.alananasss.kittytune.core.NativeFileDialog.saveFile(str("btn_download"), "cover.jpg", "jpg")
                                     if (file != null) {
                                         scope.launch(Dispatchers.IO) {
                                             try {
                                                 val image = loadImageFromUrl(targetUrl)
                                                 if (image != null) {
-                                                    val rgb = if (image.type == BufferedImage.TYPE_INT_RGB) image else {
-                                                        BufferedImage(image.width, image.height, BufferedImage.TYPE_INT_RGB).apply {
-                                                            createGraphics().apply {
-                                                                drawImage(image, 0, 0, java.awt.Color.WHITE, null)
-                                                                dispose()
-                                                            }
-                                                        }
-                                                    }
-                                                    ImageIO.write(rgb, "jpg", file)
+                                                    // Over white, as before: JPEG has no transparency.
+                                                    com.alananasss.kittytune.core.image.SkiaImages.write(image, file, com.alananasss.kittytune.core.image.SkiaImages.Format.JPEG, quality = 75, jpegBackground = 0xFFFFFFFF.toInt())
                                                     withContext(Dispatchers.Main) { Toaster.show(str("cover_saved")) }
                                                 } else {
                                                     withContext(Dispatchers.Main) { Toaster.show(str("cover_save_error")) }
@@ -288,7 +250,7 @@ fun CoverViewerOverlay() {
                                             }
                                         }
                                     }
-                                }
+                                } }
                             },
                             shapes = ButtonDefaults.shapes()
                         ) {

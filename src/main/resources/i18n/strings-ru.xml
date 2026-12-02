@@ -3267,6 +3267,7 @@
     <!-- macOS menus and updates -->
     <string name="menu_go">Переход</string>
     <string name="menu_window">Окно</string>
+    <string name="update_aur_managed">KittyTune установлен из AUR (%1$s): обновляйте его через AUR-помощник, например yay -Syu.</string>
     <string name="update_mac_manual">Чтобы завершить обновление, откройте образ диска и скопируйте KittyTune в папку «Программы».</string>
     <string name="update_mac_failed">KittyTune не удалось установить обновление. Подробности см. в журнале обновления.</string>
     <string name="pref_pause_listen_history">Не записывать историю прослушиваний</string>

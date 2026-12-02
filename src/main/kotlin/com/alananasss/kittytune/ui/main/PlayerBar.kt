@@ -63,7 +63,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material3.ripple
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
-import java.awt.Cursor
 import com.alananasss.kittytune.ui.common.ArtistLinkText
 import com.alananasss.kittytune.ui.common.Tip
 import com.alananasss.kittytune.ui.pet.PetPlacement
@@ -439,7 +438,7 @@ fun PlayerBar(
                             .clip(RoundedCornerShape(50))
                             .background(if (isBackHovered) sideHoverColor else sideIdleColor)
                             .hoverable(backInteractionSource)
-                            .pointerHoverIcon(PointerIcon(Cursor(Cursor.HAND_CURSOR)))
+                            .pointerHoverIcon(androidx.compose.ui.input.pointer.PointerIcon.Hand)
                             .clickable(
                                 interactionSource = backInteractionSource,
                                 indication = ripple()
@@ -460,7 +459,7 @@ fun PlayerBar(
                             .clip(RoundedCornerShape(50))
                             .background(if (isPlayPauseHovered) playHoverColor else MaterialTheme.colorScheme.primary)
                             .hoverable(playPauseInteractionSource)
-                            .pointerHoverIcon(PointerIcon(Cursor(Cursor.HAND_CURSOR)))
+                            .pointerHoverIcon(androidx.compose.ui.input.pointer.PointerIcon.Hand)
                             .clickable(
                                 interactionSource = playPauseInteractionSource,
                                 indication = ripple()
@@ -499,7 +498,7 @@ fun PlayerBar(
                             .clip(RoundedCornerShape(50))
                             .background(if (isNextHovered) sideHoverColor else sideIdleColor)
                             .hoverable(nextInteractionSource)
-                            .pointerHoverIcon(PointerIcon(Cursor(Cursor.HAND_CURSOR)))
+                            .pointerHoverIcon(androidx.compose.ui.input.pointer.PointerIcon.Hand)
                             .clickable(
                                 interactionSource = nextInteractionSource,
                                 indication = ripple()
@@ -540,7 +539,7 @@ fun PlayerBar(
                         onClick = onOpenLyrics,
                     ) {
                         Icon(
-                            painter = androidx.compose.ui.res.painterResource("icons/lyrics.svg"),
+                            painter = com.alananasss.kittytune.ui.common.appPainterResource("icons/lyrics.svg"),
                             contentDescription = "Lyrics",
                             // Lit while the lyrics are open, like any toggle, not whenever a track has them.
                             tint = if (vm.showLyricsSheet) MaterialTheme.colorScheme.primary
@@ -838,7 +837,7 @@ private fun ExpressiveToggleButton(
             .clip(RoundedCornerShape(corner))
             .background(container)
             .hoverable(interaction)
-            .pointerHoverIcon(PointerIcon(Cursor(Cursor.HAND_CURSOR)))
+            .pointerHoverIcon(androidx.compose.ui.input.pointer.PointerIcon.Hand)
             .clickable(interactionSource = interaction, indication = ripple(), onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
@@ -862,9 +861,11 @@ private fun rememberPlayerBarStyle(): com.alananasss.kittytune.data.local.Player
 }
 
 @Composable
-private fun rememberFloatingBarLook(): com.alananasss.kittytune.data.local.FloatingBarLook {
-    val prefsSnapshot by com.alananasss.kittytune.core.Prefs.flow.collectAsState()
-    return remember(prefsSnapshot) { PlayerPreferences().getFloatingBarLook() }
+internal fun rememberFloatingBarLook(): com.alananasss.kittytune.data.local.FloatingBarLook {
+    val prefs = remember { PlayerPreferences() }
+    val look by remember(prefs) { prefs.floatingBarLookFlow() }
+        .collectAsState(initial = remember(prefs) { prefs.getFloatingBarLook() })
+    return look
 }
 
 @Composable

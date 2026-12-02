@@ -1,7 +1,7 @@
 { lib
 , stdenv
 , fetchurl
-, dpkg
+, zstd
 , callPackage
 , curl
 , xdg-utils
@@ -35,11 +35,13 @@ let
   sources = {
     x86_64-linux = {
       arch = "amd64";
-      hash = "sha256-FxNMJKWutoo0WgQlIrKFiM6FqT05cGcd/9GrUzq7aT4=";
+      hash = "sha256-opzJcvlyh7Hsx7LolzMbZNB+nfSruBu8+hxJk663GfQ=";
+      pkgArch = "x86_64";
     };
     aarch64-linux = {
       arch = "arm64";
-      hash = "sha256-vskjRadheJFO0wHXlDgsZ2xhykafKe8FjorYAPMJ4R8=";
+      hash = "sha256-pIjqXpEXOwb+0E7bqCq9Ms+i6YAJrsQDhhhi0L7wFPU=";
+      pkgArch = "aarch64";
     };
   };
 
@@ -82,12 +84,13 @@ in stdenv.mkDerivation rec {
   passthru.nativeDemucs = nativeDemucs;
 
   src = fetchurl {
-    url = "https://github.com/alan7383/KittyTuneDesktop/releases/download/v${version}/kitty-tune_${version}_${currentSource.arch}.deb";
+    # The Arch package: the native app folder under /opt/kitty-tune, laid out by the release workflow itself.
+    url = "https://github.com/alan7383/KittyTuneDesktop/releases/download/v${version}/kitty-tune-${version}-1-${currentSource.pkgArch}.pkg.tar.zst";
     hash = currentSource.hash;
   };
 
   nativeBuildInputs = [
-    dpkg
+    zstd
     autoPatchelfHook
     makeWrapper
   ];
@@ -97,12 +100,13 @@ in stdenv.mkDerivation rec {
   # Allow build to succeed even if optional runtime dependencies loaded dynamically (dlopen) are absent during build
   autoPatchelfIgnoreMissingDeps = [ "*" ];
 
-  # Do not strip binaries to avoid breaking JNI bindings or JRE components
+  # The native image and the libraries beside it are already stripped; stripping again can break them.
   dontStrip = true;
 
   unpackPhase = ''
     runHook preUnpack
-    dpkg-deb -x "$src" source
+    mkdir source
+    tar --zstd -xf "$src" -C source
     runHook postUnpack
   '';
 
@@ -112,18 +116,27 @@ in stdenv.mkDerivation rec {
     mkdir -p "$out/opt"
     cp -r source/opt/kitty-tune "$out/opt/kitty-tune"
 
-    # Ensure executable permissions on jpackage launcher and bundled Java runtime
-    chmod +x "$out/opt/kitty-tune/bin/KittyTune"
-    if [ -d "$out/opt/kitty-tune/lib/runtime/bin" ]; then
-      chmod +x "$out/opt/kitty-tune/lib/runtime/bin/"* || true
+    appDir="$out/opt/kitty-tune"
+    if [ -f "$appDir/KittyTune" ]; then
+      launcher="$appDir/KittyTune"
+    else
+      # Published JVM releases still use jpackage's bin/ launcher.
+      launcher="$appDir/bin/KittyTune"
+    fi
+    test -f "$launcher"
+    chmod +x "$launcher"
+    if [ -d "$appDir/lib/runtime/bin" ]; then
+      chmod +x "$appDir/lib/runtime/bin/"*
     fi
 
     # Install application icons
     mkdir -p "$out/share/icons/hicolor/256x256/apps" "$out/share/pixmaps"
-    if [ -f "$out/opt/kitty-tune/lib/KittyTune.png" ]; then
-      cp "$out/opt/kitty-tune/lib/KittyTune.png" "$out/share/icons/hicolor/256x256/apps/kittytune.png"
-      cp "$out/opt/kitty-tune/lib/KittyTune.png" "$out/share/pixmaps/kittytune.png"
+    icon=source/usr/share/icons/hicolor/256x256/apps/kittytune.png
+    if [ ! -f "$icon" ]; then
+      icon="$appDir/lib/KittyTune.png"
     fi
+    cp "$icon" "$out/share/icons/hicolor/256x256/apps/kittytune.png"
+    cp "$icon" "$out/share/pixmaps/kittytune.png"
 
     # Install desktop entry
     mkdir -p "$out/share/applications"
@@ -160,7 +173,7 @@ EOF
 
     # Create binary wrapper with full dynamic library paths (Skiko, ALSA, GTK, X11, Wayland, PulseAudio)
     mkdir -p "$out/bin"
-    makeWrapper "$out/opt/kitty-tune/bin/KittyTune" "$out/bin/kitty-tune" \
+    makeWrapper "$launcher" "$out/bin/kitty-tune" \
       ${lib.optionalString (nativeDemucs != null) ''--set-default KITTYTUNE_DEMUCS "${nativeDemucs}/bin/demucs"''} \
       --prefix PATH : "${lib.makeBinPath [ curl xdg-utils desktop-file-utils ]}" \
       --set KITTYTUNE_CURL "${curl}/bin/curl" \

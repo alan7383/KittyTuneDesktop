@@ -147,11 +147,15 @@ class DesktopRenderTest {
         val lines = if (vertical) bitmap.width else bitmap.height
         val size = if (vertical) bitmap.height else bitmap.width
         return (0 until lines).any { line ->
-            val ink = (0 until size).filter { offset ->
+            val samples = IntArray(size) { offset ->
                 val pixel = if (vertical) bitmap.getRGB(line, offset) else bitmap.getRGB(offset, line)
-                (pixel and 0xFF) < 96
+                pixel and 0xFF
             }
-            ink.zipWithNext().count { (a, b) -> b - a >= 4 } >= 2
+            val ink = samples.indices.filter { samples[it] < 96 }
+            ink.zipWithNext().count { (a, b) ->
+                // CoreText stem-darkening on macOS narrows the 3 px counter opening on heavy Cyrillic ө to 2 clear px (b - a == 3).
+                b - a >= 3 && (a + 1 until b).any { samples[it] >= 200 }
+            } >= 2
         }
     }
 

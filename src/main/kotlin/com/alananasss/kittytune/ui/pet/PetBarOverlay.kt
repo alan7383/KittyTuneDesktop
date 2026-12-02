@@ -4,8 +4,6 @@ package com.alananasss.kittytune.ui.pet
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -43,6 +41,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import com.alananasss.kittytune.core.awaitSeen
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -77,15 +76,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.RepeatOne
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
-import java.awt.Cursor
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.random.Random
@@ -215,6 +210,13 @@ internal fun PetBarContent(
     forcedHint: PetHint? = null,
 ) {
     val density = LocalDensity.current
+    // Nobody can see the bar (minimised, closed to the tray, covered): the cat holds its pose and its brain
+    // sleeps. Each new frame redraws the whole window, so a hidden cat used to cost a full repaint a couple of
+    // times a second for as long as the app ran.
+    val seen = com.alananasss.kittytune.core.LocalWindowSeen.current
+    // The composed value above does not change while the window is minimised (nothing recomposes then): the
+    // loops below also wait on the live one.
+    val seenFlow = com.alananasss.kittytune.core.LocalWindowSeenFlow.current
     val version by PetConfig.version.collectAsState()
     val settings = remember(version) { PetConfig.load() }
     val state = PetState.snapshot
@@ -276,8 +278,10 @@ internal fun PetBarContent(
     val latestZone by rememberUpdatedState(zone)
     val latestButton by rememberUpdatedState(buttonSpot)
     val latestHabit by rememberUpdatedState(habit)
-    LaunchedEffect(Unit) {
+    LaunchedEffect(seen) {
+        if (!seen) return@LaunchedEffect
         while (true) {
+            seenFlow.awaitSeen()
             val now = System.currentTimeMillis()
             val s = PetState.snapshot
             val track = player?.track?.invoke()
@@ -313,10 +317,12 @@ internal fun PetBarContent(
     var facingRight by remember { mutableStateOf(false) }
     val target = scene.target
     val pace = scene.pace
-    LaunchedEffect(target, pace, travelPx) {
+    LaunchedEffect(target, pace, travelPx, seen) {
         val from = position.value
         val distanceDp = with(density) { (abs(target - from) * travelPx).toDp().value }
-        if (distanceDp < 3f || forcedActivity != null) {
+        if (distanceDp < 3f || forcedActivity != null || !seen) {
+            // Hidden: arrive at once rather than walk for nobody.
+            if (!seen && forcedActivity == null) position.snapTo(target)
             walking = false
             return@LaunchedEffect
         }
@@ -328,7 +334,19 @@ internal fun PetBarContent(
             PetPace.WALK -> WALK_DP_PER_S
         }
         try {
-            position.animateTo(target, tween((distanceDp / speed * 1000f).toInt().coerceAtLeast(120), easing = LinearEasing))
+            // One step per art pixel, timed to the pace. It is drawn snapped to whole art pixels anyway, so an
+            // animation on the window's frames (animateTo) only asked for 240 identical full-window frames a
+            // second on a 240 Hz display, every time it walked; this asks for one frame per pixel it moves.
+            val artPx = with(density) { PIXEL.toPx() }
+            val totalMs = (distanceDp / speed * 1000f).coerceAtLeast(120f)
+            val steps = ((abs(target - from) * travelPx) / artPx).roundToInt().coerceAtLeast(1)
+            val stepNs = (totalMs * 1_000_000f / steps).toLong()
+            val startedAt = System.nanoTime()
+            for (i in 1..steps) {
+                val waitMs = (startedAt + stepNs * i - System.nanoTime()) / 1_000_000L
+                if (waitMs > 0) delay(waitMs)
+                position.snapTo(from + (target - from) * i / steps)
+            }
         } finally {
             walking = false
             PetBarPlace.fraction = position.value
@@ -358,8 +376,10 @@ internal fun PetBarContent(
         pace == PetPace.STROLL -> 1.3f
         else -> 1f
     }
-    LaunchedEffect(activity, paceFactor) {
+    LaunchedEffect(activity, paceFactor, seen) {
+        if (!seen) return@LaunchedEffect
         while (true) {
+            seenFlow.awaitSeen()
             val count = latestFrames.images.size
             if (activity.isDance) {
                 val next = PetState.nextHeardBeat(minAheadMs = 30)
@@ -411,7 +431,7 @@ internal fun PetBarContent(
                 modifier = Modifier
                     .offset { IntOffset((x + catWpx / 2 - pawPx / 2).roundToInt(), (bar.top - origin.y - pawPx - 2).roundToInt()) }
                     .size(18.dp)
-                    .pointerHoverIcon(PointerIcon(Cursor(Cursor.HAND_CURSOR)))
+                    .pointerHoverIcon(androidx.compose.ui.input.pointer.PointerIcon.Hand)
                     .onPointerEvent(PointerEventType.Enter) { hovered = true }
                     .onPointerEvent(PointerEventType.Exit) { hovered = false }
                     .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { menuOpen = !menuOpen }
@@ -432,7 +452,7 @@ internal fun PetBarContent(
                     Modifier
                         .align(Alignment.BottomCenter)
                         .size(PIXEL * 30, PIXEL * 22)
-                        .pointerHoverIcon(PointerIcon(Cursor(Cursor.HAND_CURSOR)))
+                        .pointerHoverIcon(androidx.compose.ui.input.pointer.PointerIcon.Hand)
                         .onPointerEvent(PointerEventType.Enter) { hovered = true }
                         .onPointerEvent(PointerEventType.Exit) { hovered = false }
                         .onPointerEvent(PointerEventType.Press) { event ->
@@ -513,8 +533,11 @@ private fun HintBubble(hint: PetHint, onClick: () -> Unit) {
         PetHint.PREVIOUS -> Icons.Rounded.SkipPrevious to str("pet_hint_previous")
     }
     // A gentle bob, so a waiting suggestion is noticed without shouting.
-    val bob = rememberInfiniteTransition(label = "hintBob")
-    val dy by bob.animateFloat(0f, -3f, infiniteRepeatable(tween(900, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "dy")
+    // On the shared ambient pulse: an infinite transition here redrew the whole window at the display's rate for as
+    // long as the bubble waited, and kept doing so while the window was hidden.
+    val dy by com.alananasss.kittytune.ui.common.rememberAmbientLoop(
+        periodMs = 900, from = 0f, to = -3f, repeatMode = RepeatMode.Reverse, easing = FastOutSlowInEasing,
+    )
     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.graphicsLayer { translationY = dy * density }) {
         Surface(
             onClick = onClick,
@@ -522,7 +545,7 @@ private fun HintBubble(hint: PetHint, onClick: () -> Unit) {
             color = scheme.primaryContainer,
             contentColor = scheme.onPrimaryContainer,
             shadowElevation = 6.dp,
-            modifier = Modifier.pointerHoverIcon(PointerIcon(Cursor(Cursor.HAND_CURSOR))),
+            modifier = Modifier.pointerHoverIcon(androidx.compose.ui.input.pointer.PointerIcon.Hand),
         ) {
             Row(Modifier.padding(start = 8.dp, end = 12.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(24.dp).clip(CircleShape).background(scheme.primary), contentAlignment = Alignment.Center) {

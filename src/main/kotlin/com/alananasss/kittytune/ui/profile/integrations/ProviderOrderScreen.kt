@@ -1,5 +1,6 @@
 package com.alananasss.kittytune.ui.profile.integrations
 
+import com.alananasss.kittytune.ui.common.appPainterResource
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -18,7 +19,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.alananasss.kittytune.R
@@ -157,11 +157,11 @@ fun ProviderOrderScreen(
                                     modifier = Modifier.width(32.dp)
                                 )
                                 val resourceExists = remember(iconRes) {
-                                    Thread.currentThread().contextClassLoader.getResource(iconRes) != null
+                                    com.alananasss.kittytune.core.AppClassLoader.current().getResource(iconRes) != null
                                 }
                                 if (resourceExists) {
                                     Icon(
-                                        painter = painterResource(iconRes),
+                                        painter = appPainterResource(iconRes),
                                         contentDescription = null,
                                         tint = MaterialTheme.colorScheme.onSurface,
                                         modifier = Modifier.size(24.dp)

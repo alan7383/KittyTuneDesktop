@@ -38,20 +38,7 @@ import com.alananasss.kittytune.domain.getHighResAvatarUrl
 import com.alananasss.kittytune.domain.isDefaultAvatar
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import java.awt.Color as AwtColor
-import java.awt.Font
-import java.awt.GradientPaint
-import java.awt.RenderingHints
-import java.awt.Toolkit
-import java.awt.datatransfer.DataFlavor
-import java.awt.datatransfer.StringSelection
-import java.awt.datatransfer.Transferable
-import java.awt.datatransfer.UnsupportedFlavorException
-import java.awt.geom.Ellipse2D
-import java.awt.geom.RoundRectangle2D
-import java.awt.image.BufferedImage
 import java.net.URI
-import javax.imageio.ImageIO
 
 /** What the share card shows about an artist. */
 internal class ArtistShareCard(
@@ -73,7 +60,7 @@ private const val CARD_H = 560
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun ArtistShareDialog(card: ArtistShareCard, onDismiss: () -> Unit) {
-    var image by remember { mutableStateOf<BufferedImage?>(null) }
+    var image by remember { mutableStateOf<org.jetbrains.skia.Image?>(null) }
     LaunchedEffect(card) { image = withContext(Dispatchers.IO) { renderArtistCard(card) } }
     val bitmap = remember(image) { image?.toComposeImageBitmap() }
 
@@ -98,7 +85,7 @@ internal fun ArtistShareDialog(card: ArtistShareCard, onDismiss: () -> Unit) {
                 Button(
                     onClick = {
                         image?.let {
-                            Toolkit.getDefaultToolkit().systemClipboard.setContents(ImageTransferable(it), null)
+                            com.alananasss.kittytune.core.AppClipboard.setPng(com.alananasss.kittytune.core.image.SkiaImages.encode(it, com.alananasss.kittytune.core.image.SkiaImages.Format.PNG))
                             Toaster.show(str("artist_share_image_copied"))
                         }
                     },
@@ -108,7 +95,7 @@ internal fun ArtistShareDialog(card: ArtistShareCard, onDismiss: () -> Unit) {
                 ) { Text(str("artist_share_copy_image")) }
                 FilledTonalButton(
                     onClick = {
-                        StringSelection(card.link).let { Toolkit.getDefaultToolkit().systemClipboard.setContents(it, it) }
+                        com.alananasss.kittytune.core.AppClipboard.setText(card.link)
                         Toaster.confirm(str("artist_link_copied"))
                     },
                     shapes = ButtonDefaults.shapes(),
@@ -123,90 +110,123 @@ internal fun ArtistShareDialog(card: ArtistShareCard, onDismiss: () -> Unit) {
     )
 }
 
-private class ImageTransferable(private val image: BufferedImage) : Transferable {
-    override fun getTransferDataFlavors(): Array<DataFlavor> = arrayOf(DataFlavor.imageFlavor)
-    override fun isDataFlavorSupported(flavor: DataFlavor?) = flavor == DataFlavor.imageFlavor
-    override fun getTransferData(flavor: DataFlavor?): Any =
-        if (flavor == DataFlavor.imageFlavor) image else throw UnsupportedFlavorException(flavor)
-}
-
-/** Paints the card with plain Java2D: it needs no window, and what is copied is exactly what the dialog shows. */
-internal fun renderArtistCard(card: ArtistShareCard): BufferedImage {
-    val accent = AwtColor(card.accentArgb, false)
-    val dark = AwtColor(16, 16, 20)
-    val out = BufferedImage(CARD_W, CARD_H, BufferedImage.TYPE_INT_ARGB)
-    val g = out.createGraphics()
-    try {
-        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
-        g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON)
-        g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC)
-        g.clip = RoundRectangle2D.Float(0f, 0f, CARD_W.toFloat(), CARD_H.toFloat(), 48f, 48f)
-        g.paint = GradientPaint(0f, 0f, mix(dark, accent, 0.55f), CARD_W.toFloat(), CARD_H.toFloat(), mix(dark, accent, 0.12f))
-        g.fillRect(0, 0, CARD_W, CARD_H)
+/** Paints the card with Skia: it needs no window, and what is copied is exactly what the dialog shows. */
+internal fun renderArtistCard(card: ArtistShareCard): org.jetbrains.skia.Image {
+    val accent = card.accentArgb or (0xFF shl 24)
+    val dark = rgb(16, 16, 20)
+    val surface = org.jetbrains.skia.Surface.makeRasterN32Premul(CARD_W, CARD_H)
+    surface.use {
+        val canvas = it.canvas
+        canvas.clear(0)
+        canvas.save()
+        canvas.clipRRect(org.jetbrains.skia.RRect.makeXYWH(0f, 0f, CARD_W.toFloat(), CARD_H.toFloat(), 24f), true)
+        org.jetbrains.skia.Paint().use { bg ->
+            bg.shader = com.alananasss.kittytune.core.image.SkiaDraw.linearGradient(
+                0f, 0f, CARD_W.toFloat(), CARD_H.toFloat(), intArrayOf(mix(dark, accent, 0.55f), mix(dark, accent, 0.12f)),
+            )
+            canvas.drawRect(org.jetbrains.skia.Rect.makeWH(CARD_W.toFloat(), CARD_H.toFloat()), bg)
+        }
 
         val avatar = card.avatarUrl?.let(::loadImage)
         val size = 220
         val ax = 56
         val ay = 56
-        g.clip = Ellipse2D.Float(ax.toFloat(), ay.toFloat(), size.toFloat(), size.toFloat())
-        if (avatar != null) g.drawImage(avatar, ax, ay, size, size, null)
-        else { g.color = mix(dark, accent, 0.5f); g.fillRect(ax, ay, size, size) }
-        g.clip = null
+        canvas.save()
+        canvas.clipRRect(org.jetbrains.skia.RRect.makeOvalLTRB(ax.toFloat(), ay.toFloat(), (ax + size).toFloat(), (ay + size).toFloat()), true)
+        val avatarBox = org.jetbrains.skia.Rect.makeXYWH(ax.toFloat(), ay.toFloat(), size.toFloat(), size.toFloat())
+        if (avatar != null) {
+            canvas.drawImageRect(
+                avatar, org.jetbrains.skia.Rect.makeWH(avatar.width.toFloat(), avatar.height.toFloat()), avatarBox,
+                org.jetbrains.skia.SamplingMode.CATMULL_ROM, null, true,
+            )
+        } else {
+            org.jetbrains.skia.Paint().use { p -> p.color = mix(dark, accent, 0.5f); canvas.drawRect(avatarBox, p) }
+        }
+        canvas.restore()
 
         val textX = ax + size + 40
-        g.color = AwtColor.WHITE
-        g.font = Font("SansSerif", Font.BOLD, 54)
-        g.drawString(fit(g, card.name, CARD_W - textX - 48), textX, ay + 104)
-        card.followers?.let {
-            g.color = AwtColor(255, 255, 255, 190)
-            g.font = Font("SansSerif", Font.PLAIN, 28)
-            g.drawString(it, textX, ay + 160)
-        }
+        text(canvas, fit(card.name, CardFonts.bold(54f), CARD_W - textX - 48), textX, ay + 104, CardFonts.bold(54f), WHITE)
+        card.followers?.let { text(canvas, it, textX, ay + 160, CardFonts.plain(28f), argb(190, 255, 255, 255)) }
 
         var y = 350
-        g.color = accent.brighter()
-        g.font = Font("SansSerif", Font.BOLD, 22)
-        g.drawString(card.topTracks.takeIf { it.isNotEmpty() }?.let { "TOP" } ?: "", ax, y - 24)
+        text(canvas, card.topTracks.takeIf { it.isNotEmpty() }?.let { "TOP" } ?: "", ax, y - 24, CardFonts.bold(22f), brighter(accent))
         card.topTracks.take(3).forEachIndexed { i, title ->
-            g.color = accent
-            g.font = Font("SansSerif", Font.BOLD, 34)
-            g.drawString("${i + 1}", ax, y + 28)
-            g.color = AwtColor.WHITE
-            g.font = Font("SansSerif", Font.PLAIN, 34)
-            g.drawString(fit(g, title, CARD_W - ax - 48 - 56), ax + 56, y + 28)
+            text(canvas, "${i + 1}", ax, y + 28, CardFonts.bold(34f), accent)
+            text(canvas, fit(title, CardFonts.plain(34f), CARD_W - ax - 48 - 56), ax + 56, y + 28, CardFonts.plain(34f), WHITE)
             y += 60
         }
-        g.color = AwtColor(255, 255, 255, 120)
-        g.font = Font("SansSerif", Font.BOLD, 20)
-        g.drawString("KittyTune", CARD_W - 150, CARD_H - 28)
-    } finally {
-        g.dispose()
+        text(canvas, "KittyTune", CARD_W - 150, CARD_H - 28, CardFonts.bold(20f), argb(120, 255, 255, 255))
+        canvas.restore()
+        return it.makeImageSnapshot()
     }
-    return out
 }
 
-private fun mix(a: AwtColor, b: AwtColor, t: Float) = AwtColor(
-    (a.red + (b.red - a.red) * t).toInt(),
-    (a.green + (b.green - a.green) * t).toInt(),
-    (a.blue + (b.blue - a.blue) * t).toInt(),
-)
+private const val WHITE = 0xFFFFFFFF.toInt()
 
-/** [text] cut with an ellipsis so it fits in [maxWidth] pixels in the graphics' current font. */
-private fun fit(g: java.awt.Graphics2D, text: String, maxWidth: Int): String {
-    val metrics = g.fontMetrics
-    if (metrics.stringWidth(text) <= maxWidth) return text
+private fun argb(a: Int, r: Int, g: Int, b: Int) = (a shl 24) or (r shl 16) or (g shl 8) or b
+private fun rgb(r: Int, g: Int, b: Int) = argb(255, r, g, b)
+
+/** Straight interpolation of the channels, as the AWT colours were mixed. */
+private fun mix(a: Int, b: Int, t: Float): Int {
+    fun ch(c: Int, shift: Int) = (c shr shift) and 0xFF
+    fun m(shift: Int) = (ch(a, shift) + (ch(b, shift) - ch(a, shift)) * t).toInt()
+    return rgb(m(16), m(8), m(0))
+}
+
+/** java.awt.Color.brighter(): every channel divided by 0.7, with its floor for near-black channels. */
+private fun brighter(c: Int): Int {
+    var r = (c shr 16) and 0xFF
+    var g = (c shr 8) and 0xFF
+    var b = c and 0xFF
+    val i = (1.0 / (1.0 - 0.7)).toInt()
+    if (r == 0 && g == 0 && b == 0) return rgb(i, i, i)
+    if (r in 1 until i) r = i
+    if (g in 1 until i) g = i
+    if (b in 1 until i) b = i
+    return rgb(minOf((r / 0.7).toInt(), 255), minOf((g / 0.7).toInt(), 255), minOf((b / 0.7).toInt(), 255))
+}
+
+private fun text(canvas: org.jetbrains.skia.Canvas, value: String, x: Int, baseline: Int, font: org.jetbrains.skia.Font, color: Int) {
+    if (value.isEmpty()) return
+    org.jetbrains.skia.Paint().use { p ->
+        p.color = color
+        p.isAntiAlias = true
+        canvas.drawString(value, x.toFloat(), baseline.toFloat(), font, p)
+    }
+}
+
+/** [text] cut with an ellipsis so it fits in [maxWidth] pixels in [font]. */
+private fun fit(text: String, font: org.jetbrains.skia.Font, maxWidth: Int): String {
+    if (font.measureTextWidth(text) <= maxWidth) return text
     var end = text.length
-    while (end > 1 && metrics.stringWidth(text.substring(0, end) + "…") > maxWidth) end--
+    while (end > 1 && font.measureTextWidth(text.substring(0, end) + "…") > maxWidth) end--
     return text.substring(0, end).trimEnd() + "…"
 }
 
-private fun loadImage(url: String): BufferedImage? = runCatching {
+/** The system's sans-serif face, as the AWT "SansSerif" logical font resolved to. */
+internal object CardFonts {
+    private val families = arrayOf("sans-serif", "Segoe UI", "Helvetica Neue", "Arial", "DejaVu Sans", "Noto Sans")
+
+    private fun typeface(style: org.jetbrains.skia.FontStyle): org.jetbrains.skia.Typeface? {
+        val mgr = org.jetbrains.skia.FontMgr.default
+        for (family in families) mgr.matchFamilyStyle(family, style)?.let { return it }
+        return mgr.legacyMakeTypeface("", style)
+    }
+
+    private val boldFace by lazy { typeface(org.jetbrains.skia.FontStyle.BOLD) }
+    private val plainFace by lazy { typeface(org.jetbrains.skia.FontStyle.NORMAL) }
+
+    fun bold(size: Float) = org.jetbrains.skia.Font(boldFace, size).apply { edging = org.jetbrains.skia.FontEdging.ANTI_ALIAS; isSubpixel = true }
+    fun plain(size: Float) = org.jetbrains.skia.Font(plainFace, size).apply { edging = org.jetbrains.skia.FontEdging.ANTI_ALIAS; isSubpixel = true }
+}
+
+private fun loadImage(url: String): org.jetbrains.skia.Image? = runCatching {
     val connection = URI(url).toURL().openConnection().apply {
         setRequestProperty("User-Agent", "Mozilla/5.0")
         connectTimeout = 10_000
         readTimeout = 15_000
     }
-    connection.getInputStream().use { ImageIO.read(it) }
+    com.alananasss.kittytune.core.image.SkiaImages.decode(connection.getInputStream().use { it.readBytes() })
 }.getOrNull()
 
 /** The card for [user], with the songs the page already lists and the link the old share button copied. */

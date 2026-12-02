@@ -1,18 +1,22 @@
+# The installed copy is the native executable and the libraries beside it (no Java runtime, no jars).
+$KittyTuneRequiredFiles = @('nucleus_tao.dll', 'bin\skiko-windows-x64.dll')
+
 function Get-KittyTuneVersion([string]$Executable) {
-    if (![IO.File]::Exists($Executable)) { throw 'Installed launcher executable is missing.' }
-    $app = Join-Path ([IO.Path]::GetDirectoryName($Executable)) 'app'
-    $config = Join-Path $app 'KittyTune.cfg'
-    if (!(Test-Path -LiteralPath $config -PathType Leaf)) { throw 'Installed launcher configuration is missing.' }
-    $lines = @(Get-Content -LiteralPath $config -Encoding UTF8)
-    $version = @($lines | Where-Object { $_ -match '^java-options=-Djpackage\.app-version=' } | ForEach-Object { $_.Substring('java-options=-Djpackage.app-version='.Length) })
-    if ($version.Count -ne 1) { throw 'Cannot determine the installed application version.' }
-    $jars = @($lines | Where-Object { $_.StartsWith('app.classpath=') })
-    if (!$jars.Count) { throw 'Installed launcher classpath is missing.' }
-    foreach ($line in $jars) {
-        $jar = $line.Substring('app.classpath='.Length).Replace('$APPDIR', $app)
-        if (!(Test-Path -LiteralPath $jar -PathType Leaf)) { throw "Installed application file is missing: $jar" }
+    if (![IO.File]::Exists($Executable)) { throw 'Installed executable is missing.' }
+    $dir = [IO.Path]::GetDirectoryName($Executable)
+    foreach ($file in $KittyTuneRequiredFiles) {
+        $path = Join-Path $dir $file
+        if (!(Test-Path -LiteralPath $path -PathType Leaf)) { throw "Installed application file is missing: $path" }
     }
-    return $version[0].Trim()
+    $versionFile = Join-Path $dir 'version.txt'
+    if (Test-Path -LiteralPath $versionFile -PathType Leaf) {
+        $version = ([IO.File]::ReadAllText($versionFile)).Trim()
+        if ($version) { return $version }
+    }
+    $info = [Diagnostics.FileVersionInfo]::GetVersionInfo($Executable)
+    $version = @($info.ProductVersion, $info.FileVersion) | Where-Object { $_ -and $_.Trim() } | Select-Object -First 1
+    if (!$version) { throw 'Cannot determine the installed application version.' }
+    return $version.Trim()
 }
 
 function Get-KittyTuneVersionKey([string]$Version) {

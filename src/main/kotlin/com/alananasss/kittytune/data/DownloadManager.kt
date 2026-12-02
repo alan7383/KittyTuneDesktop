@@ -942,7 +942,7 @@ object DownloadManager {
                 tempAudioFile = File(AppDirs.audioCacheDir, "temp_${track.id}.$ext")
                 tempImageFile = File(AppDirs.audioCacheDir, "temp_art_${track.id}.jpg")
                 taggedAudioFile = File(AppDirs.audioCacheDir, "tagged_${track.id}.$ext")
-                val internalArtFile = File(AppDirs.imageCacheDir, "art_${track.id}.jpg")
+                val internalArtFile = File(AppDirs.downloadArtworkDir, "art_${track.id}.jpg")
 
                 if (!licenseToken.isNullOrBlank()) {
                     // Protected HLS: FFmpeg cannot fetch it — every fragment is CENC-encrypted and has
@@ -991,7 +991,7 @@ object DownloadManager {
                 // API filled in — picsum/avatars, the same heuristic the playlist cover uses) used to
                 // abort the whole track even though the audio was already on disk. Best-effort
                 // download, and the tag simply ships without an embedded image when it is missing.
-                val artworkUrl = track.fullResArtwork
+                val artworkUrl = track.catalogArtwork
                 val isRealArtwork = artworkUrl.isNotBlank() &&
                     !artworkUrl.contains("picsum") && !artworkUrl.contains("avatars")
                 if (isRealArtwork) {
@@ -1036,10 +1036,10 @@ object DownloadManager {
                     id = track.id,
                     title = track.title ?: str("untitled_track"),
                     artist = track.displayArtist.ifBlank { track.user?.username ?: str("unknown_artist") },
-                    artworkUrl = track.fullResArtwork,
+                    artworkUrl = artworkUrl,
                     duration = track.durationMs ?: 0L,
                     localAudioPath = audioPath,
-                    localArtworkPath = internalArtFile.absolutePath,
+                    localArtworkPath = internalArtFile.takeIf { it.isFile && it.length() > 0L }?.absolutePath.orEmpty(),
                     downloadedAt = creationTimestamp,
                     source = track.source,
                     permalinkUrl = track.permalinkUrl

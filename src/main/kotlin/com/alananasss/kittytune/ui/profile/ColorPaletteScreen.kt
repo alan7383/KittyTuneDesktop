@@ -1,6 +1,5 @@
 package com.alananasss.kittytune.ui.profile
 
-import java.awt.Color as AwtColor
 import androidx.compose.animation.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -971,12 +970,12 @@ private fun Int.toHsv(): FloatArray {
     val g = (this shr 8) and 0xFF
     val b = this and 0xFF
     val hsb = FloatArray(3)
-    AwtColor.RGBtoHSB(r, g, b, hsb)
+    com.alananasss.kittytune.core.Hsb.fromRgb(r, g, b, hsb)
     return floatArrayOf(hsb[0] * 360f, hsb[1], hsb[2])
 }
 
 private fun hsvToSeedArgb(hue: Float, saturation: Float, value: Float): Int =
-    AwtColor.HSBtoRGB(
+    com.alananasss.kittytune.core.Hsb.toRgb(
         (if (hue >= 360f) 0f else hue.coerceIn(0f, 360f)) / 360f,
         saturation.coerceIn(0f, 1f),
         value.coerceIn(0f, 1f)

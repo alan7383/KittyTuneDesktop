@@ -19,6 +19,44 @@ object OnnxHelper {
     @Volatile
     private var sharedEnv: OrtEnvironment? = null
 
+    /**
+     * Returns whether a native ONNX Runtime binary is available for the current OS/architecture
+     * (either via `onnxruntime.native.path` or bundled in `onnxruntime` JAR resources) without
+     * loading `OrtEnvironment`. Notably, `onnxruntime` 1.31.1 omits `osx-x64` (Intel macOS).
+     */
+    fun isNativeRuntimeAvailable(): Boolean {
+        val nativePath = System.getProperty("onnxruntime.native.path")
+        val jniLibName = System.mapLibraryName("onnxruntime4j_jni")
+        val coreLibName = System.mapLibraryName("onnxruntime")
+        if (!nativePath.isNullOrEmpty() &&
+            File(nativePath, jniLibName).isFile &&
+            File(nativePath, coreLibName).isFile
+        ) {
+            return true
+        }
+        val platformDir = currentOrtPlatformDir() ?: return false
+        val loader = OnnxHelper::class.java.classLoader ?: Thread.currentThread().contextClassLoader
+        return loader?.getResource("ai/onnxruntime/native/$platformDir/$jniLibName") != null
+    }
+
+    private fun currentOrtPlatformDir(): String? {
+        val os = System.getProperty("os.name", "").lowercase(Locale.ROOT)
+        val ortOs = when {
+            os.contains("win") -> "win"
+            os.contains("mac") || os.contains("darwin") -> "osx"
+            os.contains("nux") || os.contains("nix") -> "linux"
+            else -> return null
+        }
+        val arch = System.getProperty("os.arch", "").lowercase(Locale.ROOT)
+        val ortArch = when {
+            arch.startsWith("amd64") || arch.startsWith("x86_64") -> "x64"
+            arch.startsWith("aarch64") || arch.startsWith("arm64") -> "aarch64"
+            arch.startsWith("x86") -> "x86"
+            else -> arch
+        }
+        return "$ortOs-$ortArch"
+    }
+
     // No `init { ensureNativeLibrariesLoaded() }` here, and no eager call from the bootstrap: main()
     // touches this object at launch for disableNativeTelemetry(), and an init block turned that into
     // extracting onnxruntime.dll and creating an OrtEnvironment in every session, for a model most
@@ -63,6 +101,9 @@ object OnnxHelper {
         sharedEnv?.let { return it }
         return synchronized(lock) {
             sharedEnv ?: run {
+                check(isNativeRuntimeAvailable()) {
+                    "ONNX Runtime native library is not available for ${currentOrtPlatformDir() ?: "this platform"}"
+                }
                 disableNativeTelemetry()
                 ensureNativeLibrariesLoaded()
                 OrtEnvironment.getEnvironment().also {
@@ -71,6 +112,12 @@ object OnnxHelper {
                 }
             }
         }
+    }
+
+    /** Returns the shared [OrtEnvironment], or null cleanly when this platform lacks ONNX natives. */
+    fun getOrNullEnvironment(): OrtEnvironment? {
+        if (!isNativeRuntimeAvailable()) return null
+        return runCatching { getOrInitEnvironment() }.getOrNull()
     }
 
     /**
@@ -93,6 +140,7 @@ object OnnxHelper {
             if (!nativePath.isNullOrEmpty() && !File(nativePath, System.mapLibraryName("onnxruntime4j_jni")).exists()) {
                 System.clearProperty("onnxruntime.native.path")
             }
+            if (!isNativeRuntimeAvailable()) return
             nativeLoaded = true
             // Pre-warm the environment safely on the caller thread under the lock
             runCatching {

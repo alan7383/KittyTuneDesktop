@@ -821,10 +821,7 @@ private fun YandexTokenDialog(onDismiss: () -> Unit) {
                 Spacer(Modifier.height(8.dp))
                 TextButton(shapes = ButtonDefaults.shapes(),
                     onClick = {
-                        runCatching {
-                            java.awt.Desktop.getDesktop()
-                                .browse(java.net.URI(com.alananasss.kittytune.data.yandex.YandexMusicClient.TOKEN_HELP_URL))
-                        }
+                        com.alananasss.kittytune.core.openUrl(com.alananasss.kittytune.data.yandex.YandexMusicClient.TOKEN_HELP_URL)
                     }
                 ) { Text(str("pref_yandex_token_get")) }
 
@@ -871,7 +868,7 @@ private fun ServiceRow(
             Surface(shape = androidx.compose.foundation.shape.CircleShape, color = MaterialTheme.colorScheme.secondaryContainer, modifier = Modifier.size(42.dp)) {
                 Box(contentAlignment = Alignment.Center) {
                     if (iconRes != null) {
-                        Icon(androidx.compose.ui.res.painterResource(iconRes), contentDescription = null, tint = MaterialTheme.colorScheme.onSecondaryContainer, modifier = Modifier.size(22.dp))
+                        Icon(com.alananasss.kittytune.ui.common.appPainterResource(iconRes), contentDescription = null, tint = MaterialTheme.colorScheme.onSecondaryContainer, modifier = Modifier.size(22.dp))
                     } else {
                         Text(name.take(1), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSecondaryContainer)
                     }

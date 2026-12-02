@@ -1,5 +1,6 @@
 package com.alananasss.kittytune.ui.player
 
+import com.alananasss.kittytune.ui.common.appPainterResource
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
@@ -45,7 +46,6 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
@@ -392,9 +392,10 @@ private fun AutoEqBody(
     val focusManager = LocalFocusManager.current
     val errorMessage = str("equalizer_auto_error")
 
-    val openFilePicker: () -> Unit = {
+    val importTitle = str("equalizer_auto_import")
+    val openFilePicker: () -> Unit = { scope.launch {
         val file = NativeFileDialog.openFile(
-            title = str("equalizer_auto_import"),
+            title = importTitle,
             type = NativeFileDialog.FileType("GraphicEQ / Text", listOf("txt"))
         )
         if (file != null && file.exists()) {
@@ -414,7 +415,7 @@ private fun AutoEqBody(
                 }
             }
         }
-    }
+    } }
 
     LaunchedEffect(headphones?.key) {
         val device = headphones ?: return@LaunchedEffect
@@ -723,7 +724,7 @@ private fun HeadphoneThumbnail(
         ) {
             if (isInEar) {
                 Icon(
-                    painter = painterResource("drawable/ic_earbuds.xml"),
+                    painter = appPainterResource("drawable/ic_earbuds.xml"),
                     contentDescription = null,
                     tint = tint,
                     modifier = Modifier.size((size.value * 0.52f).dp)

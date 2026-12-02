@@ -1,4 +1,6 @@
-import org.jetbrains.compose.desktop.application.dsl.TargetFormat
+import dev.nucleusframework.desktop.application.dsl.TargetFormat
+import groovy.json.JsonOutput
+import groovy.json.JsonSlurper
 import java.io.FileOutputStream
 import java.nio.file.Files
 import java.util.zip.ZipEntry
@@ -8,47 +10,27 @@ import java.util.zip.ZipOutputStream
 plugins {
     kotlin("jvm") version "2.4.21"
     kotlin("plugin.serialization") version "2.4.21"
-    id("org.jetbrains.compose") version "1.12.2"
+    id("org.jetbrains.compose") version "1.13.0-rc01"
     id("org.jetbrains.kotlin.plugin.compose") version "2.4.21"
+    id("dev.nucleusframework") version "3.0.0-dev-202611222143"
 }
 
 group = "com.alananasss"
-version = "1.8.0"
+version = "2.0.0"
 
 val desktopIsWindows = System.getProperty("os.name").startsWith("Windows", ignoreCase = true)
 val desktopIsLinux = System.getProperty("os.name").startsWith("Linux", ignoreCase = true)
-// 0.157.0 fixes creation of the offscreen OpenGL context used by Linux floating windows.
-val linuxSkikoVersion = "0.157.0"
-val linuxSkikoRuntime = if (System.getProperty("os.arch") == "aarch64") {
-    "skiko-awt-runtime-linux-arm64"
-} else {
-    "skiko-awt-runtime-linux-x64"
-}
+val desktopIsMac = System.getProperty("os.name").lowercase().let { it.contains("mac") || it.contains("darwin") }
+/** The Skiko build Compose 1.13.0-rc01 and Nucleus 3.0 are compiled against. */
+val SKIKO_VERSION = "0.156.1"
 // Keep Windows app images separate by version, including when an older build is running.
 val desktopDistributionDirectory = layout.buildDirectory.dir(
     if (desktopIsWindows) "compose/binaries/${project.version}" else "compose/binaries"
 )
 
-/** Major version of the JDK the packaged runtime is built from (see `javaHome` in compose.desktop). */
-val PACKAGING_JDK = 25
-val packagingJdkHome: String by lazy {
-    javaToolchains.launcherFor {
-        languageVersion.set(JavaLanguageVersion.of(PACKAGING_JDK))
-        vendor.set(JvmVendorSpec.AZUL)
-    }.get().metadata.installationPath.asFile.absolutePath
-}
-
 repositories {
     google()
     mavenCentral()
-    if (desktopIsLinux) {
-        maven("https://packages.jetbrains.team/maven/p/cmp/dev") {
-            content {
-                includeVersion("org.jetbrains.skiko", "skiko-awt", linuxSkikoVersion)
-                includeVersion("org.jetbrains.skiko", linuxSkikoRuntime, linuxSkikoVersion)
-            }
-        }
-    }
     maven("https://central.sonatype.com/repository/maven-snapshots")
     maven("https://oss.sonatype.org/content/repositories/snapshots")
     maven("https://jitpack.io") {
@@ -69,9 +51,35 @@ dependencies {
     implementation("com.github.z-huang.InnerTune:lrclib:0.5.10")
     implementation("com.github.houbb:opencc4j:1.14.0")
     implementation(compose.desktop.currentOs)
-    if (desktopIsLinux) {
-        implementation("org.jetbrains.skiko:skiko-awt:$linuxSkikoVersion")
-        runtimeOnly("org.jetbrains.skiko:$linuxSkikoRuntime:$linuxSkikoVersion")
+    // Nucleus: native windows through Tao (no AWT window, native Wayland), tray without AWT.
+    // 3.0 line: the AWT backend is gone, and it is the one built against Compose 1.13 (Nucleus reaches into
+    // Compose internals, so its version has to match the Compose UI version exactly).
+    // GraalVM's public image API, only for RuntimeOptions (NativeHeapTuning): present in the executable, never
+    // called on the JVM, so it is not shipped as a dependency.
+    compileOnly("org.graalvm.sdk:nativeimage:25.0.1")
+    // Substitutions (@TargetClass) that keep library code off AWT in the native image: see
+    // src/main/java/com/alananasss/kittytune/nativeimage. Never on the runtime classpath.
+    compileOnly("org.graalvm.nativeimage:svm:25.0.1")
+    val nucleusVersion = "3.0.0-dev-202611222143"
+    implementation("dev.nucleusframework:nucleus.nucleus-application:$nucleusVersion")
+    implementation("dev.nucleusframework:nucleus.decorated-window-tao:$nucleusVersion")
+    implementation("dev.nucleusframework:nucleus.tray:$nucleusVersion")
+    implementation("dev.nucleusframework:nucleus.notification-common:$nucleusVersion")
+    implementation("dev.nucleusframework:nucleus.menu-macos:$nucleusVersion")
+    // Native file pickers (IFileDialog, NSOpenPanel, the XDG portal), parented to Tao windows by Nucleus.
+    implementation("io.github.vinceglb:filekit-dialogs:0.17.1")
+    // Compose 1.13 stopped bringing Skiko's native library through `currentOs`. One Skiko for every system, the
+    // one Compose and Nucleus are built against: a different one fails at the first window (NoSuchMethodError).
+    // (Linux used to pin 0.157 for AWT's offscreen GLX context; Tao renders without it.)
+    run {
+        val name = System.getProperty("os.name").lowercase()
+        val skikoOs = when {
+            name.contains("win") -> "windows"
+            name.contains("mac") || name.contains("darwin") -> "macos"
+            else -> "linux"
+        }
+        val skikoArch = if (System.getProperty("os.arch") in listOf("aarch64", "arm64")) "arm64" else "x64"
+        runtimeOnly("org.jetbrains.skiko:skiko-awt-runtime-$skikoOs-$skikoArch:$SKIKO_VERSION")
     }
     implementation("com.mocharealm.accompanist:lyrics-ui:1.0.19") {
         if (!desktopIsWindows) {
@@ -80,7 +88,7 @@ dependencies {
         }
     }
     implementation("com.mocharealm.accompanist:lyrics-core:0.5.1")
-    implementation("org.jetbrains.compose.material3:material3:1.13.0-beta02")
+    implementation("org.jetbrains.compose.material3:material3:1.13.0-rc01")
     implementation(compose.materialIconsExtended)
     implementation(compose.components.resources)
 
@@ -90,7 +98,6 @@ dependencies {
     implementation("io.github.alexzhirkevich:compottie:2.3.3")
 
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0")
-    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-swing:1.11.0")
 
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0")
 
@@ -176,7 +183,9 @@ dependencies {
     implementation("net.java.dev.jna:jna-platform:5.19.1")
 
     implementation("com.github.hypfvieh:dbus-java-core:5.2.2")
-    implementation("com.github.hypfvieh:dbus-java-transport-jnr-unixsocket:5.2.2")
+    // The JDK's own Unix domain sockets (JEP 380). The jnr-unixsocket transport generated bytecode at run time
+    // through jnr-ffi, which a native image cannot do; FileKit's XDG portal uses this transport too.
+    implementation("com.github.hypfvieh:dbus-java-transport-native-unixsocket:5.2.2")
 
     testImplementation(kotlin("test"))
     testImplementation("junit:junit:4.13.2")
@@ -234,168 +243,18 @@ tasks.withType<JavaExec>().configureEach {
     providers.environmentVariable("WAYLAND_DISPLAY").orNull?.let { environment("WAYLAND_DISPLAY", it) }
 }
 
-compose.desktop {
+nucleus {
     application {
         mainClass = "com.alananasss.kittytune.MainKt"
-        val localJdk21 = File(System.getProperty("user.home"), ".gradle/jdks/eclipse_adoptium-21-amd64-linux.2")
-        if (localJdk21.exists()) {
-            javaHome = localJdk21.absolutePath
-        } else {
-            // The runtime shipped in the packages is a JDK 25, whatever JDK runs Gradle: compact object headers
-            // and SoftMaxHeapSize below only exist from there, and the code still compiles to 21 bytecode.
-            // Provisioned by Gradle (foojay) so a local build and CI ship the same runtime with nothing to
-            // install. Zulu rather than Temurin because Temurin 25 no longer ships `jmods` (JEP 493), and the
-            // ProGuard step reads the JDK's classes from there: without them it sees no java.* class at all.
-            javaHome = packagingJdkHome
-        }
-
-        // Grants what the app already does, so the JDK stops warning about it on every launch:
-        // sqlite-jdbc loads its native library, and Gson writes final fields when it
-        // deserializes our data classes. Both are integrity-by-default warnings today and hard
-        // errors in a later JDK, so declaring them now is also what keeps the app running then.
-        // Gated on the build JDK because the packaged runtime is built from it, and an older
-        // one would refuse to start on an option it does not know.
-        val buildJdk = if (localJdk21.exists()) 21 else PACKAGING_JDK
-        if (buildJdk >= 24) jvmArgs += "--enable-native-access=ALL-UNNAMED"
-        // JEP 500's option only exists from JDK 26; a JDK 25 launcher refuses to start on it.
-        if (buildJdk >= 26) jvmArgs += "--enable-final-field-mutation=ALL-UNNAMED"
-        // jffi, pulled in by the D-Bus transport, reaches into sun.misc.Unsafe for memory
-        // access. Nothing we can fix from here — the flag is the JDK's own way to say "known,
-        // stop printing it", and it also keeps that code working once the default flips to
-        // deny. The day Unsafe actually goes, jnr needs a release either way.
-        if (buildJdk >= 24) jvmArgs += "--sun-misc-unsafe-memory-access=allow"
-        jvmArgs += "--add-opens=java.desktop/sun.awt.X11=ALL-UNNAMED"
-        jvmArgs += "-DORT_DISABLE_TELEMETRY=1"
-
-        // Memory, and why an audio app cares about the collector it gets (issue #33).
-        //
-        // Reported as "500 MB at launch, 1000 MB later, sometimes 4000 MB, and the song freezes for
-        // an instant and then stops". Without -Xmx the JVM sets the ceiling to a quarter of physical
-        // RAM, so on a 16 GB machine it will happily grow to 4 GB before collecting in earnest —
-        // which is exactly the number reported.
-        //
-        // The freeze and the stop are one event. A stop-the-world collection of a multi-gigabyte
-        // heap takes long enough to starve the decode loop, the output line runs dry, and playback
-        // stops. G1 is named explicitly rather than left to ergonomics because a machine the JVM
-        // judges "client class" gets SerialGC, whose full collections are the longest of the lot,
-        // and a pause target tells it to work in short increments instead of one long sweep.
-        //
-        // 512 MB, down from the 2 GB this ceiling used to allow. That 2 GB was never sized for
-        // what the app needed to stay alive — it was headroom for the drift it used to accumulate:
-        // native DSP state leaked per crossfade, karaoke stems held whole in the heap, the likes
-        // library as one resident JSON string, a sync log with no end, and a doubled image cache.
-        // Those are fixed in code now rather than tolerated in memory (issue #33), and what
-        // legitimately lives on the heap is the UI state, a liked library that reaches tens of
-        // megabytes for tens of thousands of tracks, bounded caches, and the transient churn of a
-        // track change. 512 MB accommodates that with G1 room to evacuate into; being close to the
-        // live set is also itself the pressure that makes the collector work rather than let the
-        // committed heap wander up to wherever the ceiling allows.
-        jvmArgs += "-Xmx512m"
-        // The size G1 aims at day to day: expand past it only under real allocation pressure, and
-        // give the expansion back once it passes. G1 honours this from JDK 24 (JDK-8302927); a
-        // runtime built from an older JDK ignores the option rather than refusing to start, which
-        // is why it is gated like the flags above. With the periodic concurrent cycle below it
-        // keeps the committed heap near the live set without buying the number back in full-GC
-        // pauses the way the free-ratio flags once did.
-        if (buildJdk >= 24) jvmArgs += "-XX:SoftMaxHeapSize=384m"
-        jvmArgs += "-XX:+UseG1GC"
-        jvmArgs += "-XX:MaxGCPauseMillis=50"
-        // Measured idle on the home screen with native memory tracking (issue #66), 505 MB private at the
-        // start of this: the rest of G1's footprint is per-thread. Two workers and one marking thread
-        // instead of one per core took its bookkeeping from 56 to 39 MB; at the few hundred megabytes of heap
-        // this app has, a young pause with two workers is still a few milliseconds against the output line's
-        // 200 ms buffer. SerialGC and ParallelGC were measured too: Serial saves more, but its full
-        // collections stop the world, which is the stutter G1 was chosen to end, and Parallel saves nothing.
-        jvmArgs += "-XX:ParallelGCThreads=2"
-        jvmArgs += "-XX:ConcGCThreads=1"
-        // The concurrent-mark stack is committed up front at MarkStackSize entries of 8 bytes, and the default of
-        // 4M entries is 32 MB — most of the "GC" line in native memory tracking, measured at 38 MB, for a heap whose
-        // live set is around a hundred megabytes. 256K entries brought that line to 8 MB with no other change
-        // (fresh profile, idle: 417 → 392 MB private). It is a starting size, not a limit: on overflow G1 doubles
-        // the stack up to MarkStackSizeMax and carries on, so a large library costs a resize, never a failure.
-        jvmArgs += "-XX:MarkStackSize=262144"
-        // How much time G1 may spend collecting before it grows the heap instead: 1/(1+N), so 20% rather than the
-        // default 12's 8%. Growth is G1's answer to the allocation rate, and an animating interface allocates in
-        // bursts that the default met by committing more young regions and keeping them. Measured while listening
-        // with the full player open: 146 MB committed instead of 179, for the same CPU time over three minutes
-        // (74 s against 76 s) — the extra young collections are a few milliseconds each on two workers.
-        jvmArgs += "-XX:GCTimeRatio=4"
-        // Start small and grow on demand. The default first commit is 1/64 of physical RAM, 256 MB on a
-        // 16 GB machine, for an app whose live data at idle is about 45 MB.
-        jvmArgs += "-Xms16m"
-        // 8-byte object headers instead of 12 (JEP 519, a product option from JDK 25): every object in the
-        // heap gets smaller, measured at about 15 MB less heap at idle and more with a large library.
-        if (buildJdk >= 25) jvmArgs += "-XX:+UseCompactObjectHeaders"
-        // Give the pages back, but never by stopping the world (issue #33).
-        //
-        // This used to also carry `-XX:MinHeapFreeRatio=10 -XX:MaxHeapFreeRatio=30`, to stop the system
-        // monitor showing 266 MB committed against 80 MB live. Three diagnostic logs from the reporter say
-        // plainly what that cost, and it is the bug he has been describing all along:
-        //
-        //   G1 Old Generation: 2 collections, 67 ms      (up 1 min)
-        //   G1 Old Generation: 20 collections, 540 ms    (up 10 min)
-        //   G1 Old Generation: 40 collections, 1104 ms   (up 22 min)
-        //
-        // Two *full*, stop-the-world collections a minute, from the first minute, in every session in
-        // every log. A healthy G1 application does none at all: the whole point of the collector is that
-        // old-generation work happens concurrently. Squeezing committed memory to within 30% of live
-        // leaves G1 no room to evacuate into, and when a concurrent cycle cannot keep up the fallback is a
-        // full compacting pause. So the flag that was meant to make the memory number look honest was
-        // buying it with a pause twice a minute, forever.
-        //
-        // At an 80 MB live set those pauses are 25 ms and nobody notices, which is why they were measured
-        // as harmless. At the 1.2 GB the same log later reaches, the same policy produced thirteen of them
-        // in nine minutes at 200 to 411 ms each — "the song stops for a millisecond and then continues,
-        // several times per song", and once "froze 1 sec". Two a minute is several per song exactly.
-        //
-        // What is left is the half that was already pauseless. A periodic cycle is what triggers an
-        // uncommit at all — a player sitting idle never allocates hard enough to collect on its own — and
-        // pinned to a *concurrent* cycle it hands memory back at the end of the cycle without a pause. It
-        // gives back less than the ratios did. Giving back less is the right trade against an audible gap,
-        // and the number in the system monitor is not what anybody is listening to.
-        jvmArgs += "-XX:G1PeriodicGCInterval=60000"
-        jvmArgs += "-XX:+G1PeriodicGCInvokesConcurrent"
-        // And if anything asks for a collection by hand, it is served concurrently rather than as a full
-        // pause. The app asks for one itself once it has been minimised for a while (TrimMemoryWhileHidden),
-        // to hand the heap back while nobody is looking; this flag is what keeps that, or a dependency
-        // doing the same, from reintroducing the pause that took three diagnostic builds to find. (The diagnostic build's own class histogram is unaffected — a
-        // heap inspection still collects for real, which is what makes its numbers live ones.)
-        jvmArgs += "-XX:+ExplicitGCInvokesConcurrent"
-        // Thousands of tracks repeat the same artist names, genres and CDN prefixes. Deduplicating
-        // those strings costs a background pass and gives back real memory here.
-        jvmArgs += "-XX:+UseStringDeduplication"
-        // Skia's GPU resource cache defaults to 256 MB of textures and render targets, which it fills
-        // and keeps. Everything this app draws is covers and flat UI, re-uploaded in microseconds from
-        // the decoded copies Coil already holds, so a quarter of that is plenty. Measured over six
-        // minutes of track changes: steady state ~710 MB instead of ~760 MB private memory.
-        jvmArgs += "-Dskiko.gpu.resourceCacheLimit=67108864"
-
-        /**
-         * Where the memory actually goes, on demand: `./gradlew packageReleaseMsi -PmemDiag`.
-         *
-         * The heap is capped at 512 MB above, so any number the system monitor shows beyond a few
-         * hundred megabytes is somewhere the heap cannot account for, and no figure a task manager
-         * shows can say where. Native memory tracking can, but the JVM only collects it when asked
-         * at startup, so it takes a build of its own. `MemoryDiagnostics` reads the result from
-         * inside the process and writes it to a file, so nobody has to install a JDK or open a
-         * terminal to send it back.
-         *
-         * Deliberately not on by default: tracking costs a few percent and a little memory of its
-         * own, which is a poor trade for everyone who is not currently being asked about it.
-         */
-        if (project.hasProperty("memDiag")) {
-            jvmArgs += "-XX:NativeMemoryTracking=summary"
-            jvmArgs += "-Dkittytune.memlog=true"
-        }
-
-
-        buildTypes.release.proguard {
-            isEnabled.set(true)
-            configurationFiles.from(project.file("proguard-rules.pro"))
-        }
+        // KittyTune ships as a GraalVM native executable only (graalvm { } below): no JVM in any package. These
+        // options apply to development runs (`./gradlew run`), which are a plain JVM; the shipped executable gets
+        // its heap ceiling and collector from graalvm { maxHeapSize, garbageCollector } and its system
+        // properties from NativeRuntime.configure().
+        jvmArgs("-Xmx512m", "-XX:+UseG1GC", "-DORT_DISABLE_TELEMETRY=1", "--enable-native-access=ALL-UNNAMED")
 
         nativeDistributions {
             outputBaseDir.set(desktopDistributionDirectory)
+            appResourcesRootDir.set(layout.buildDirectory.dir("generated/app-resources"))
             targetFormats(
                 TargetFormat.Dmg,
                 TargetFormat.Msi,
@@ -411,36 +270,9 @@ compose.desktop {
             packageVersion = project.version.toString()
             description = "KittyTune"
             vendor = "KittyTune"
-
-            modules(
-                // Required by runtime dependencies (Compose suggestRuntimeModules). A Gradle run
-                // has the full JDK, so missing modules otherwise surface only in the packaged app.
-                "java.compiler",
-                "java.instrument",
-                "java.scripting",
-                "jdk.dynalink",
-                "java.management",
-                "java.net.http",
-                "java.sql",
-                "java.naming",
-                "java.prefs",
-                // The diagnostic command MBean and the OS memory bean live here. Included in every
-                // build so the diagnostic one differs from a release by launcher flags alone, which
-                // is what makes what it measures worth anything (issue #33).
-                "jdk.management",
-                "jdk.httpserver",
-                "jdk.jfr",
-                "jdk.unsupported",
-                "jdk.unsupported.desktop",
-                // Day and month names in any language but English. Without it the trimmed runtime only
-                // knows the root locale, so the listening stats read "Mon Tue" and "October" in Russian
-                // while a run from the full JDK looked fine (issue #66).
-                "jdk.localedata",
-                // dbus-java loads UnixSystem reflectively for EXTERNAL authentication. jdeps
-                // cannot infer it: keep these explicit in every trimmed runtime (issue #107).
-                "jdk.security.auth",
-                "java.security.jgss"
-            )
+            // electron-builder refuses to build a .deb without a homepage and a maintainer with an e-mail address.
+            homepage = "https://github.com/alan7383/KittyTuneDesktop"
+            cleanupNativeLibs = true
 
             // "Open with KittyTune" and the music entry in the OS's default-apps settings. Neither
             // Windows nor the Linux desktops hand over an existing default without the user saying
@@ -464,7 +296,9 @@ compose.desktop {
                 menu = true
                 menuGroup = "KittyTune"
                 dirChooser = true
-                perUserInstall = true
+                msi {
+                    perMachine = false
+                }
                 upgradeUuid = "6f8d30e5-7971-4a7b-a19c-49fb1e5b1234"
                 iconFile.set(project.file("src/main/resources/icons/kittytune.ico"))
             }
@@ -477,6 +311,45 @@ compose.desktop {
                 menuGroup = "AudioVideo"
                 appCategory = "AudioVideo;Audio;Music;Player;"
                 packageName = "kitty-tune"
+                debMaintainer = "alan7383 <75907296+alan7383@users.noreply.github.com>"
+                // The window's Wayland app_id / X11 WM_CLASS in every package: Nucleus bakes this into the executable
+                // (nucleus/nucleus-app.properties) and reads it before main(), so it wins over the property the app sets.
+                // It also goes into the .deb/.rpm desktop entry, which otherwise announced the main class. One identity,
+                // matching kittytune.desktop (Arch, AppImage, and the entries the app writes itself).
+                startupWMClass = "kittytune"
+                // What the native executable and the libraries beside it link to (readelf NEEDED, minus what ships
+                // in the package), as sonames so the same .rpm resolves on Fedora and openSUSE alike. electron-builder's
+                // default list is Electron's (nss, libXScrnSaver...) and lacked ALSA: on a minimal openSUSE KittyTune
+                // started without libasound, so without sound. Regenerate when a native library is added.
+                rpmRequires = listOf(
+                    "libasound.so.2()(64bit)",
+                    "libcairo.so.2()(64bit)",
+                    "libc.so.6()(64bit)",
+                    "libdbus-1.so.3()(64bit)",
+                    "libfontconfig.so.1()(64bit)",
+                    "libfreetype.so.6()(64bit)",
+                    "libgcc_s.so.1()(64bit)",
+                    "libgdk-3.so.0()(64bit)",
+                    "libgdk_pixbuf-2.0.so.0()(64bit)",
+                    "libgio-2.0.so.0()(64bit)",
+                    "libglib-2.0.so.0()(64bit)",
+                    "libGL.so.1()(64bit)",
+                    "libgobject-2.0.so.0()(64bit)",
+                    "libgtk-3.so.0()(64bit)",
+                    "libm.so.6()(64bit)",
+                    "libpango-1.0.so.0()(64bit)",
+                    "libstdc++.so.6()(64bit)",
+                    "libsystemd.so.0()(64bit)",
+                    "libX11.so.6()(64bit)",
+                    "libxcb-shm.so.0()(64bit)",
+                    "libxcb.so.1()(64bit)",
+                    "libXext.so.6()(64bit)",
+                    "libXi.so.6()(64bit)",
+                    "libXrender.so.1()(64bit)",
+                    "libXtst.so.6()(64bit)",
+                    "libz.so.1()(64bit)",
+                    "xdg-utils",
+                )
                 iconFile.set(project.file("src/main/resources/icons/kittytune_linux.png"))
             }
 
@@ -500,9 +373,425 @@ compose.desktop {
                     """.trimIndent()
                 }
                 appCategory = "public.app-category.music"
-                // Without this jpackage bundles its own generic Java icon, and the variant
-                // switcher then has nothing recognisable to fall back to.
+                // The bundle icon; the variant switcher falls back to it.
                 iconFile.set(project.file("src/main/resources/icons/kittytune.icns"))
+            }
+        }
+
+        graalvm {
+            isEnabled.set(true)
+            imageName.set("KittyTune")
+            javaLanguageVersion.set(25)
+            march.set(dev.nucleusframework.desktop.application.dsl.NativeImageMarch.COMPATIBILITY)
+            optimization.set(
+                if (providers.gradleProperty("graalQuick").orNull == "true") {
+                    dev.nucleusframework.desktop.application.dsl.NativeImageOptimization.QUICK_BUILD
+                } else {
+                    dev.nucleusframework.desktop.application.dsl.NativeImageOptimization.LEVEL_2
+                },
+            )
+            maxHeapSize.set(if (desktopIsLinux || desktopIsMac) "384m" else "512m")
+            providers.gradleProperty("graalBuildHeap").orNull?.let { heap ->
+                require(Regex("[1-9][0-9]*[mMgG]").matches(heap)) { "graalBuildHeap must be a positive size such as 8g" }
+                buildArgs.add("-J-Xmx$heap")
+            }
+            providers.gradleProperty("graalBuildThreads").orNull?.let { threads ->
+                require((threads.toIntOrNull() ?: 0) > 0) { "graalBuildThreads must be positive" }
+                buildArgs.add("--parallelism=$threads")
+            }
+            garbageCollector.set(dev.nucleusframework.desktop.application.dsl.NativeImageGarbageCollector.G1)
+            autoIncludeResources.set(true)
+            reflectionForProjectClasses.set(true)
+            toolchain {
+                distribution.set(dev.nucleusframework.desktop.application.dsl.GraalvmDistribution.COMMUNITY)
+                val graalvmHomeProp = providers.gradleProperty("graalvmHome").orNull
+                if (!graalvmHomeProp.isNullOrBlank()) {
+                    installDir.set(file(graalvmHomeProp))
+                }
+            }
+            windows {
+                bundleCRuntime.set(true)
+            }
+            // The tracing agent's output, recorded on Windows. Most of it is not Windows-specific (the app's own
+            // reflection, Gson, the libraries); entries for classes another system's JDK lacks are skipped by
+            // native-image. Each system can add its own trace under native/config (see native/README.md).
+            // Note: runWithNativeAgent merges what it records into this directory; restore it and keep a new
+            // system's trace in its own directory instead.
+            nativeImageConfigBaseDir.set(layout.projectDirectory.dir("native/config/trace-windows"))
+            // Linux's own tracing session: the JavaCPP/ffmpeg, SQLite and JNA libraries are resources named per
+            // system (linux-x86_64/*.so), which the Windows trace cannot list.
+            if (System.getProperty("os.name").lowercase().contains("linux")) {
+                buildArgs.add("-H:ConfigurationFileDirectories=${project.file("native/config/trace-linux").absolutePath}")
+            }
+            if (desktopIsMac) {
+                buildArgs.add("-H:ConfigurationFileDirectories=${project.file("native/config/trace-macos").absolutePath}")
+            }
+            if (desktopIsLinux || desktopIsMac) {
+                buildArgs.addAll(sqliteNativeImageBuildArgs(layout.buildDirectory.dir("native/sqlite-export").get().asFile))
+            }
+            val graalGeneratedDir = layout.buildDirectory.dir("graalvm/generated").get().asFile
+            buildArgs.addAll(
+                "-H:IncludeLocales=en,fr,de,hu,pt,ru,tr,vi",
+                "--enable-url-protocols=http,https",
+                "-H:+ReportExceptionStackTraces",
+                "-H:ConfigurationFileDirectories=${project.file("native/config/static/config-gson").absolutePath}",
+                "-H:ConfigurationFileDirectories=${project.file("native/config/static/config-net").absolutePath}",
+                "-H:ConfigurationFileDirectories=${project.file("native/config/static/config-nucleus").absolutePath}",
+                "-H:ConfigurationFileDirectories=${project.file("native/config/static/config-dbus").absolutePath}",
+                "-H:ConfigurationFileDirectories=${graalGeneratedDir.resolve("app").absolutePath}",
+                "-H:ConfigurationFileDirectories=${graalGeneratedDir.resolve("jna").absolutePath}",
+                "-H:ConfigurationFileDirectories=${graalGeneratedDir.resolve("lib").absolutePath}",
+            )
+            if (providers.gradleProperty("graalDiag").orNull == "true") {
+                buildArgs.addAll(
+                    "-H:ThrowMissingRegistrationErrors=",
+                    "-R:MissingRegistrationReportingMode=Warn",
+                    "-H:MissingRegistrationWarnContextLines=14",
+                )
+            }
+        }
+    }
+}
+
+abstract class ExtractExternalNativesTask : DefaultTask() {
+    @get:InputFiles
+    @get:Classpath
+    abstract val runtimeJars: ConfigurableFileCollection
+
+    @get:Input
+    abstract val targetPlatform: Property<String>
+
+    @get:Input
+    abstract val osArch: Property<String>
+
+    @get:OutputDirectory
+    abstract val outputDir: DirectoryProperty
+
+    @TaskAction
+    fun execute() {
+        val out = outputDir.get().asFile
+        out.deleteRecursively()
+        out.mkdirs()
+
+        val arch = osArch.get().lowercase()
+        val isArm64 = arch.contains("aarch64") || arch.contains("arm64")
+        val platform = targetPlatform.get()
+
+        val prefixes = when (platform) {
+            "linux" -> {
+                val bytedecoArch = if (isArm64) "linux-arm64" else "linux-x86_64"
+                val ortArch = if (isArm64) "linux-aarch64" else "linux-x64"
+                val jnaArch = if (isArm64) "linux-aarch64" else "linux-x86-64"
+                val sqliteArch = if (isArm64) "aarch64" else "x86_64"
+                listOf(
+                    "org/bytedeco/ffmpeg/$bytedecoArch/",
+                    "org/bytedeco/javacpp/$bytedecoArch/",
+                    "org/bytedeco/tensorflowlite/$bytedecoArch/",
+                    "ai/onnxruntime/native/$ortArch/",
+                    "com/sun/jna/$jnaArch/",
+                    "org/sqlite/native/Linux/$sqliteArch/",
+                )
+            }
+            "macos" -> {
+                val bytedecoArch = if (isArm64) "macosx-arm64" else "macosx-x86_64"
+                val ortArch = if (isArm64) "osx-aarch64" else "osx-x64"
+                val jnaArch = if (isArm64) "darwin-aarch64" else "darwin-x86-64"
+                val sqliteArch = if (isArm64) "aarch64" else "x86_64"
+                listOf(
+                    "org/bytedeco/ffmpeg/$bytedecoArch/",
+                    "org/bytedeco/javacpp/$bytedecoArch/",
+                    "org/bytedeco/tensorflowlite/$bytedecoArch/",
+                    "ai/onnxruntime/native/$ortArch/",
+                    "com/sun/jna/$jnaArch/",
+                    "org/sqlite/native/Mac/$sqliteArch/",
+                )
+            }
+            else -> emptyList()
+        }
+
+        for (jar in runtimeJars.files) {
+            if (!jar.isFile || !jar.name.endsWith(".jar")) continue
+            ZipFile(jar).use { zip ->
+                val entries = zip.entries()
+                while (entries.hasMoreElements()) {
+                    val entry = entries.nextElement()
+                    if (entry.isDirectory) continue
+                    val name = entry.name
+                    if (name.contains(".dSYM/")) continue
+                    val isMatchingLib = when (platform) {
+                        "linux" -> name.contains(".so")
+                        "macos" -> name.endsWith(".dylib") || name.endsWith(".jnilib")
+                        else -> false
+                    }
+                    if (!isMatchingLib || prefixes.none { name.startsWith(it) }) continue
+                    val target = File(out, name.substringAfterLast('/'))
+                    zip.getInputStream(entry).use { input ->
+                        target.outputStream().use { output -> input.copyTo(output) }
+                    }
+                    target.setReadable(true, false)
+                    target.setExecutable(true, false)
+                }
+            }
+        }
+
+        if (platform == "linux") {
+            val hasPatchelf = runCatching {
+                ProcessBuilder("patchelf", "--version").redirectErrorStream(true).start().waitFor() == 0
+            }.getOrDefault(false)
+            if (hasPatchelf) {
+                out.listFiles()?.filter { it.isFile && it.name.contains(".so") }?.forEach { so ->
+                    val cmd = if (so.name == "libonnxruntime4j_jni.so") {
+                        listOf("patchelf", "--set-rpath", "\$ORIGIN", "--replace-needed", "libonnxruntime.so.1", "libonnxruntime.so", so.absolutePath)
+                    } else {
+                        listOf("patchelf", "--set-rpath", "\$ORIGIN", so.absolutePath)
+                    }
+                    runToolChecked(cmd, "patchelf", so.name)
+                }
+            }
+        } else if (platform == "macos") {
+            out.listFiles()?.filter { it.isFile && (it.name.endsWith(".dylib") || it.name.endsWith(".jnilib")) }?.forEach { lib ->
+                val otoolDeps = runCatching {
+                    val proc = ProcessBuilder("otool", "-L", lib.absolutePath).redirectErrorStream(true).start()
+                    val text = proc.inputStream.bufferedReader().readText()
+                    if (proc.waitFor() == 0) text else ""
+                }.getOrDefault("")
+                if (!otoolDeps.contains("@rpath/")) return@forEach
+
+                val hasLoaderRpath = runCatching {
+                    val proc = ProcessBuilder("otool", "-l", lib.absolutePath).redirectErrorStream(true).start()
+                    val text = proc.inputStream.bufferedReader().readText()
+                    proc.waitFor() == 0 && text.contains("@loader_path")
+                }.getOrDefault(false)
+                val needsOrtRename = lib.name == "libonnxruntime4j_jni.dylib" && otoolDeps.contains("@rpath/libonnxruntime.1.dylib")
+                if (hasLoaderRpath && !needsOrtRename) return@forEach
+
+                runToolChecked(listOf("codesign", "--remove-signature", lib.absolutePath), "codesign", lib.name)
+                if (!hasLoaderRpath) {
+                    runToolChecked(listOf("install_name_tool", "-add_rpath", "@loader_path", lib.absolutePath), "install_name_tool", lib.name)
+                }
+                if (needsOrtRename) {
+                    runToolChecked(
+                        listOf("install_name_tool", "-change", "@rpath/libonnxruntime.1.dylib", "@loader_path/libonnxruntime.dylib", lib.absolutePath),
+                        "install_name_tool",
+                        lib.name,
+                    )
+                }
+                runToolChecked(listOf("codesign", "--force", "--sign", "-", lib.absolutePath), "codesign", lib.name)
+            }
+        }
+    }
+
+    private fun runToolChecked(cmd: List<String>, tool: String, fileName: String) {
+        val proc = ProcessBuilder(cmd).redirectErrorStream(true).start()
+        val log = proc.inputStream.bufferedReader().readText()
+        if (proc.waitFor() != 0) {
+            logger.warn("$tool failed for $fileName: ${log.trim()}")
+        }
+    }
+}
+
+val prepareLinuxExternalNatives = tasks.register<ExtractExternalNativesTask>("prepareLinuxExternalNatives") {
+    group = "distribution"
+    description = "Extracts Linux native libraries beside the executable instead of embedding them in the GraalVM heap."
+    enabled = desktopIsLinux
+    runtimeJars.from(configurations.named("runtimeClasspath"))
+    targetPlatform.set("linux")
+    osArch.set(System.getProperty("os.arch"))
+    outputDir.set(layout.buildDirectory.dir("generated/app-resources/linux"))
+}
+
+val prepareMacExternalNatives = tasks.register<ExtractExternalNativesTask>("prepareMacExternalNatives") {
+    group = "distribution"
+    description = "Extracts macOS native libraries into Contents/MacOS instead of embedding them in the GraalVM heap."
+    enabled = desktopIsMac
+    runtimeJars.from(configurations.named("runtimeClasspath"))
+    targetPlatform.set("macos")
+    osArch.set(System.getProperty("os.arch"))
+    outputDir.set(layout.buildDirectory.dir("generated/app-resources/macos"))
+}
+
+val prepareBundledAppResources = tasks.register<Copy>("prepareBundledAppResources") {
+    group = "distribution"
+    description = "Stages external font files into appResourcesRootDir without duplicating them in source control."
+    from(layout.projectDirectory.dir("src/main/resources/fonts")) {
+        include("kittytune_flex.ttf", "OFL-KittyTuneFlex.txt")
+    }
+    into(layout.buildDirectory.dir("generated/app-resources/common/fonts"))
+}
+
+tasks.matching {
+    it.name != "prepareBundledAppResources" &&
+        it.name != "prepareLinuxExternalNatives" &&
+        it.name != "prepareMacExternalNatives" &&
+        it.name.contains("AppResources")
+}.configureEach {
+    dependsOn(prepareBundledAppResources)
+    if (desktopIsLinux) dependsOn(prepareLinuxExternalNatives)
+    if (desktopIsMac) dependsOn(prepareMacExternalNatives)
+}
+
+tasks.matching { it.name == "runGraalvmNative" }.configureEach {
+    val fontsSrc = layout.projectDirectory.dir("src/main/resources/fonts").asFile
+    val fontsDst = layout.buildDirectory.dir("compose/tmp/main/graalvm/nativeCompile/fonts").get().asFile
+    val libsDirName = if (desktopIsMac) "macos" else "linux"
+    val externalLibsSrc = layout.buildDirectory.dir("generated/app-resources/$libsDirName").get().asFile
+    val externalLibsDst = layout.buildDirectory.dir("compose/tmp/main/graalvm/nativeCompile").get().asFile
+    if (desktopIsLinux) dependsOn(prepareLinuxExternalNatives)
+    if (desktopIsMac) dependsOn(prepareMacExternalNatives)
+    doFirst {
+        fontsDst.mkdirs()
+        listOf("kittytune_flex.ttf", "OFL-KittyTuneFlex.txt").forEach { name ->
+            fontsSrc.resolve(name).copyTo(fontsDst.resolve(name), overwrite = true)
+        }
+        if ((desktopIsLinux || desktopIsMac) && externalLibsSrc.isDirectory) {
+            externalLibsDst.mkdirs()
+            externalLibsSrc.listFiles()?.filter { it.isFile }?.forEach { lib ->
+                lib.copyTo(externalLibsDst.resolve(lib.name), overwrite = true)
+            }
+        }
+    }
+}
+
+val generateGraalvmExtraMetadata = tasks.register("generateGraalvmExtraMetadata") {
+    group = "nucleus"
+    description = "Generate app, JNA, and reflection metadata beyond static bytecode analysis."
+    val appJar = tasks.named<Jar>("jar").flatMap { it.archiveFile }
+    val classpathFile = layout.buildDirectory.file("native/classpath.txt")
+    val scriptsDir = layout.projectDirectory.dir("native/generators")
+    val outDir = layout.buildDirectory.dir("graalvm/generated")
+    dependsOn("jar", "writeNativeClasspath")
+    inputs.file(appJar)
+    inputs.file(classpathFile)
+    inputs.dir(scriptsDir)
+    outputs.dir(outDir)
+    doLast {
+        val baseOut = outDir.get().asFile
+        val pythonCmd = if (System.getProperty("os.name").lowercase().contains("win")) "python" else "python3"
+        val generators = scriptsDir.asFile
+        fun runPy(script: String, arg: String, target: String) {
+            val targetDir = baseOut.resolve(target)
+            targetDir.mkdirs()
+            val proc = ProcessBuilder(pythonCmd, generators.resolve(script).absolutePath, arg, targetDir.absolutePath)
+                .redirectErrorStream(true)
+                .start()
+            val log = proc.inputStream.bufferedReader().readText()
+            val exit = proc.waitFor()
+            if (log.isNotBlank()) logger.lifecycle(log.trimEnd())
+            if (exit != 0) error("$script failed with exit code $exit")
+        }
+        runPy("gen_app_reflect.py", appJar.get().asFile.absolutePath, "app")
+        runPy("gen_jna.py", classpathFile.get().asFile.absolutePath, "jna")
+        runPy("gen_lib_reflect.py", classpathFile.get().asFile.absolutePath, "lib")
+    }
+}
+
+// No AWT at run time, on any OS. The clipboard is the OS's own (WindowsClipboard, MacClipboard, Nucleus' GTK one
+// on Linux), links open through the OS shell (AppUriHandler) and Compose's cursors are substituted
+// (Target_..._PointerIcon_desktopKt), so nothing loads libawt. Nucleus would still copy the AWT libraries and, for
+// them, HotSpot's own libjvm (15 MB on Windows): libawt links libjava, which links libjvm. Skiko only dlopens
+// libjawt for its AWT layer, which Tao windows never use. None of them is ever loaded, so none is shipped.
+// AWT's event classes stay (Compose carries input in them), their native library does not: see
+// src/main/java/.../nativeimage/AwtWithoutNativeLibrary.java. The sound library (jsound), copied by the same tasks,
+// is javax.sound's and depends on neither libawt nor libjvm: it is kept, or playback finds no output line.
+tasks.matching {
+    it.name in setOf("copyGraalvmJvmDll", "copyGraalvmJawtToBin", "copyGraalvmJawtToLib", "copyGraalvmJvmSo")
+}.configureEach {
+    enabled = false
+}
+tasks.matching { it.name in setOf("copyGraalvmAwtDlls", "copyGraalvmAwtDylibs", "copyGraalvmAwtSoLibs") }.configureEach {
+    (this as Copy).exclude { entry ->
+        val name = entry.name.lowercase()
+        !name.contains("jsound") && listOf(
+            "awt", "java.", "libjava.", "jvm", "jawt", "fontmanager", "freetype", "javajpeg", "lcms", "mlib_image",
+            "splashscreen", "javaaccessbridge",
+        ).any { name.contains(it) }
+    }
+}
+
+// Every MSI keeps the user's taskbar pin across upgrades: see packaging/windows/keep-taskbar-pin.ps1.
+tasks.matching { it.name in setOf("packageGraalvmMsi", "packageMsi", "packageReleaseMsi") }.configureEach {
+    val pinScript = layout.projectDirectory.file("packaging/windows/keep-taskbar-pin.ps1").asFile
+    doLast {
+        outputs.files.asFileTree.matching { include("**/*.msi") }.forEach { msi ->
+            val proc = ProcessBuilder(
+                "powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
+                "-File", pinScript.absolutePath, "-Msi", msi.absolutePath,
+            ).redirectErrorStream(true).start()
+            val log = proc.inputStream.bufferedReader().readText()
+            if (log.isNotBlank()) logger.lifecycle(log.trimEnd())
+            check(proc.waitFor() == 0) { "keep-taskbar-pin.ps1 failed for $msi" }
+        }
+    }
+}
+
+tasks.matching { it.name == "unpackGraalvmNucleusNatives" }.configureEach {
+    val nucleusAppJar = layout.buildDirectory.dir("compose/tmp/main/graalvm/nucleus-natives").get().asFile.resolve("app.jar")
+    val isLinux = desktopIsLinux
+    val isMac = desktopIsMac
+    doLast {
+        if (nucleusAppJar.isFile) {
+            StripForeignNativesTask.stripJarEntries(nucleusAppJar, logger) {
+                StripForeignNativesTask.shouldKeepGraalvmResource(it, isLinux, isMac)
+            }
+        }
+    }
+}
+
+tasks.matching { it.name == "nativeImageCompile" }.configureEach {
+    dependsOn(generateGraalvmExtraMetadata)
+    val graalTmp = layout.buildDirectory.dir("compose/tmp/main/graalvm").get().asFile
+    val isLinux = desktopIsLinux
+    val isMac = desktopIsMac
+    val nonFlexFontGlobs = (layout.projectDirectory.dir("src/main/resources/fonts").asFile.listFiles() ?: emptyArray())
+        .filter { it.isFile && it.name != "kittytune_flex.ttf" }
+        .map { "\"glob\": \"fonts/${it.name}\"" }
+        .sorted()
+    doFirst {
+        // Shipped beside the executable (BundledFontFile and externalized native libs); prevent
+        // auto-included/static globs and app.jar from pulling them into the native-image heap.
+        val nucleusAppJar = graalTmp.resolve("nucleus-natives/app.jar")
+        if (nucleusAppJar.isFile) {
+            val needsStrip = ZipFile(nucleusAppJar).use { zip ->
+                val entries = zip.entries()
+                var strip = false
+                while (entries.hasMoreElements()) {
+                    if (!StripForeignNativesTask.shouldKeepGraalvmResource(entries.nextElement().name, isLinux, isMac)) {
+                        strip = true
+                        break
+                    }
+                }
+                strip
+            }
+            if (needsStrip) {
+                StripForeignNativesTask.stripJarEntries(nucleusAppJar, logger) {
+                    StripForeignNativesTask.shouldKeepGraalvmResource(it, isLinux, isMac)
+                }
+            }
+        }
+        val projMeta = graalTmp.resolve("projectResources/reachability-metadata.json")
+        if (projMeta.isFile) {
+            val replacement = if (nonFlexFontGlobs.isEmpty()) "" else nonFlexFontGlobs.joinToString(",\n        ") { "{\n            $it\n        }" }
+            val original = projMeta.readText()
+            val updated = original.replace(
+                Regex("""\{\s*"glob":\s*"fonts/\*\*"\s*\}"""),
+                replacement
+            )
+            if (updated != original) projMeta.writeText(updated)
+        }
+        val staticMeta = graalTmp.resolve("staticAnalysis/reachability-metadata.json")
+        if (staticMeta.isFile) {
+            @Suppress("UNCHECKED_CAST")
+            val parsed = JsonSlurper().parse(staticMeta) as MutableMap<String, Any?>
+            val resources = (parsed["resources"] as? List<*>)
+            if (resources != null) {
+                val filtered = resources.filter { entry ->
+                    val glob = (entry as? Map<*, *>)?.get("glob") as? String
+                    glob == null || StripForeignNativesTask.shouldKeepGraalvmResource(glob, isLinux, isMac)
+                }
+                if (filtered.size != resources.size) {
+                    parsed["resources"] = filtered
+                    staticMeta.writeText(JsonOutput.prettyPrint(JsonOutput.toJson(parsed)) + "\n")
+                }
             }
         }
     }
@@ -733,42 +1022,44 @@ tasks.named<ProcessResources>("processResources") {
     }
 }
 
+fun sqliteNativeImageBuildArgs(exportDirectory: File): List<String> = listOf(
+    "-Dorg.sqlite.lib.exportPath=" + exportDirectory.absolutePath,
+    "-H:ExcludeResources=org/sqlite/native/.*",
+)
+
 abstract class StripForeignNativesTask : DefaultTask() {
-    @get:Internal
-    abstract val targetDirectory: DirectoryProperty
-
-    @get:Internal
-    abstract val targetDirectories: ListProperty<Directory>
-
-    @TaskAction
-    fun execute() {
-        val singleDir = targetDirectory.orNull?.asFile
-        val multiDirs = targetDirectories.orNull?.map { it.asFile } ?: emptyList()
-        val allDirs = (listOfNotNull(singleDir) + multiDirs).filter { it.exists() }.distinct()
-        if (allDirs.isEmpty()) return
-
-        val osName = System.getProperty("os.name").lowercase()
-        val osArch = System.getProperty("os.arch").lowercase()
-        val isWin = osName.contains("win")
-        val isMac = osName.contains("mac")
-        val isArm64 = osArch.contains("aarch64") || osArch.contains("arm64")
-
-        val targetOnnxSubdir = when {
-            isWin -> "ai/onnxruntime/native/win-x64/"
-            isMac && isArm64 -> "ai/onnxruntime/native/osx-aarch64/"
-            !isWin && !isMac && isArm64 -> "ai/onnxruntime/native/linux-aarch64/"
-            else -> "ai/onnxruntime/native/linux-x64/"
+    companion object {
+        fun shouldKeepGraalvmResource(name: String, isLinux: Boolean, isMac: Boolean = false): Boolean {
+            if (name == "fonts/kittytune_flex.ttf") return false
+            if (name.contains(".dSYM/")) return false
+            if (isLinux) {
+                if (name.startsWith("META-INF/native-image/linux-") && name.endsWith("/resource-config.json")) return false
+                val isExternalLinuxNative =
+                    (name.startsWith("org/bytedeco/ffmpeg/linux-") && name.contains(".so")) ||
+                        (name.startsWith("org/bytedeco/javacpp/linux-") && name.contains(".so")) ||
+                        (name.startsWith("org/bytedeco/tensorflowlite/linux-") && name.contains(".so")) ||
+                        (name.startsWith("ai/onnxruntime/native/linux-") && name.contains(".so")) ||
+                        (name.startsWith("com/sun/jna/linux-") && name.contains(".so")) ||
+                        (name.startsWith("libskiko-linux-") && name.endsWith(".so")) ||
+                        (name.startsWith("nucleus/native/linux-") && name.endsWith(".so"))
+                return !isExternalLinuxNative
+            }
+            if (isMac) {
+                if (name.startsWith("META-INF/native-image/macosx-") && name.endsWith("/resource-config.json")) return false
+                val isExternalMacNative =
+                    (name.startsWith("org/bytedeco/ffmpeg/macosx-") && (name.endsWith(".dylib") || name.endsWith("/ffmpeg") || name.endsWith("/ffprobe"))) ||
+                        (name.startsWith("org/bytedeco/javacpp/macosx-") && name.endsWith(".dylib")) ||
+                        (name.startsWith("org/bytedeco/tensorflowlite/macosx-") && name.endsWith(".dylib")) ||
+                        (name.startsWith("ai/onnxruntime/native/osx-") && name.endsWith(".dylib")) ||
+                        (name.startsWith("com/sun/jna/darwin-") && (name.endsWith(".jnilib") || name.endsWith(".dylib"))) ||
+                        (name.startsWith("libskiko-macos-") && name.endsWith(".dylib")) ||
+                        (name.startsWith("nucleus/native/darwin-") && name.endsWith(".dylib"))
+                return !isExternalMacNative
+            }
+            return true
         }
 
-        val targetSqliteSubdir = when {
-            isWin -> "org/sqlite/native/Windows/x86_64/"
-            isMac && isArm64 -> "org/sqlite/native/Mac/aarch64/"
-            isMac -> "org/sqlite/native/Mac/x86_64/"
-            !isWin && !isMac && isArm64 -> "org/sqlite/native/Linux/aarch64/"
-            else -> "org/sqlite/native/Linux/x86_64/"
-        }
-
-        fun stripJar(jarFile: File, predicate: (String) -> Boolean) {
+        fun stripJarEntries(jarFile: File, logger: org.gradle.api.logging.Logger, predicate: (String) -> Boolean) {
             val tmp = File(jarFile.parentFile, jarFile.name + ".tmp")
             try {
                 ZipFile(jarFile).use { zipIn ->
@@ -791,51 +1082,66 @@ abstract class StripForeignNativesTask : DefaultTask() {
                 tmp.delete()
             }
         }
+    }
+
+    @get:Internal
+    abstract val targetDirectory: DirectoryProperty
+
+    @get:Internal
+    abstract val targetDirectories: ListProperty<Directory>
+
+    @TaskAction
+    fun execute() {
+        val singleDir = targetDirectory.orNull?.asFile
+        val multiDirs = targetDirectories.orNull?.map { it.asFile } ?: emptyList()
+        val allDirs = (listOfNotNull(singleDir) + multiDirs).filter { it.exists() }.distinct()
+        if (allDirs.isEmpty()) return
+
+        val osName = System.getProperty("os.name").lowercase()
+        val osArch = System.getProperty("os.arch").lowercase()
+        val isWin = osName.contains("win")
+        val isMac = osName.contains("mac")
+        val isArm64 = osArch.contains("aarch64") || osArch.contains("arm64")
+
+        val targetOnnxSubdir = when {
+            isWin -> "ai/onnxruntime/native/win-x64/"
+            isMac && isArm64 -> "ai/onnxruntime/native/osx-aarch64/"
+            isMac -> "ai/onnxruntime/native/osx-x64/"
+            !isWin && !isMac && isArm64 -> "ai/onnxruntime/native/linux-aarch64/"
+            else -> "ai/onnxruntime/native/linux-x64/"
+        }
+
+        val targetSqliteSubdir = when {
+            isWin -> "org/sqlite/native/Windows/x86_64/"
+            isMac && isArm64 -> "org/sqlite/native/Mac/aarch64/"
+            isMac -> "org/sqlite/native/Mac/x86_64/"
+            !isWin && !isMac && isArm64 -> "org/sqlite/native/Linux/aarch64/"
+            else -> "org/sqlite/native/Linux/x86_64/"
+        }
 
         for (dir in allDirs) {
             dir.walkTopDown().filter { file -> file.isFile && file.name.startsWith("onnxruntime-") && file.name.endsWith(".jar") }.forEach { jar ->
-                stripJar(jar) { name -> !name.startsWith("ai/onnxruntime/native/") || name.startsWith(targetOnnxSubdir) }
+                stripJarEntries(jar, logger) { name ->
+                    !name.contains(".dSYM/") && (!name.startsWith("ai/onnxruntime/native/") || name.startsWith(targetOnnxSubdir))
+                }
             }
 
             dir.walkTopDown().filter { file -> file.isFile && file.name.startsWith("sqlite-jdbc-") && file.name.endsWith(".jar") }.forEach { jar ->
-                stripJar(jar) { name -> !name.startsWith("org/sqlite/native/") || name.startsWith(targetSqliteSubdir) }
+                stripJarEntries(jar, logger) { name -> !name.startsWith("org/sqlite/native/") || name.startsWith(targetSqliteSubdir) }
             }
         }
     }
 }
 
-val stripForeignNativesProguard = tasks.register<StripForeignNativesTask>("stripForeignNativesProguard") {
-    description = "Strips foreign native binaries from ProGuard output JARs before packaging."
-    targetDirectory.set(layout.buildDirectory.dir("compose/tmp/main-release/proguard"))
-    dependsOn("proguardReleaseJars")
-}
-
-val stripForeignNativesDistributable = tasks.register<StripForeignNativesTask>("stripForeignNativesDistributable") {
-    description = "Strips foreign native binaries from unpacked release app distributions."
-    targetDirectory.set(desktopDistributionDirectory.map { it.dir("main-release/app") })
-}
-
-val stripForeignNativesDistributableMain = tasks.register<StripForeignNativesTask>("stripForeignNativesDistributableMain") {
-    description = "Strips foreign native binaries from unpacked debug app distributions."
-    targetDirectory.set(desktopDistributionDirectory.map { it.dir("main/app") })
-}
-
-tasks.matching { it.name == "proguardReleaseJars" }.configureEach {
-    finalizedBy(stripForeignNativesProguard)
-}
-
-tasks.matching { it.name == "createDistributable" }.configureEach {
-    finalizedBy(stripForeignNativesDistributableMain)
-}
-
-tasks.matching { it.name == "createReleaseDistributable" }.configureEach {
-    finalizedBy(stripForeignNativesDistributable)
-}
-
-tasks.withType<org.jetbrains.compose.desktop.application.tasks.AbstractJPackageTask>().configureEach {
-    if (name.startsWith("packageRelease") || name == "createReleaseDistributable") {
-        dependsOn(stripForeignNativesProguard)
+/** The self-contained native app folder createGraalvmNativeDistributable writes (KittyTune.app on macOS). */
+val graalvmAppDirectory = desktopDistributionDirectory.map {
+    val os = System.getProperty("os.name").lowercase()
+    val folder = when {
+        os.contains("mac") -> "KittyTune.app"
+        os.contains("win") -> "KittyTune"
+        else -> "kitty-tune"
     }
+    it.dir("main/graalvm-app/$folder")
 }
 
 abstract class EmbedMacNowPlayingHelperTask : DefaultTask() {
@@ -844,161 +1150,93 @@ abstract class EmbedMacNowPlayingHelperTask : DefaultTask() {
     abstract val helperAppDirectory: DirectoryProperty
 
     @get:Internal
-    abstract val desktopDistributionDir: DirectoryProperty
-
-    @get:Internal
-    abstract val buildDir: DirectoryProperty
+    abstract val appBundle: DirectoryProperty
 
     @TaskAction
     fun execute() {
-        val osName = System.getProperty("os.name").lowercase()
-        if (!osName.contains("mac")) return
+        if (!System.getProperty("os.name").lowercase().contains("mac")) return
         val helperApp = helperAppDirectory.orNull?.asFile ?: return
-        if (!helperApp.exists()) return
-
-        val baseDir = desktopDistributionDir.orNull?.asFile ?: return
-        val bDir = buildDir.orNull?.asFile ?: return
-        val appDirs = listOf(
-            File(baseDir, "main/app/KittyTune.app"),
-            File(baseDir, "main-release/app/KittyTune.app"),
-            File(bDir, "compose/binaries/main/app/KittyTune.app"),
-            File(bDir, "compose/binaries/main-release/app/KittyTune.app")
-        ).distinct()
-
-        for (app in appDirs) {
-            if (app.exists()) {
-                val helpersDir = File(app, "Contents/Helpers")
-                helpersDir.mkdirs()
-                val targetHelper = File(helpersDir, "KittyTune-NowPlaying-Helper.app")
-                val proc = ProcessBuilder("ditto", helperApp.absolutePath, targetHelper.absolutePath).start()
-                proc.waitFor()
-            }
+        val app = appBundle.orNull?.asFile ?: return
+        if (!helperApp.exists() || !app.exists()) return
+        val helpersDir = File(app, "Contents/Helpers").apply { mkdirs() }
+        val target = File(helpersDir, "KittyTune-NowPlaying-Helper.app")
+        val proc = ProcessBuilder("ditto", helperApp.absolutePath, target.absolutePath).redirectErrorStream(true).start()
+        val output = proc.inputStream.bufferedReader().readText()
+        if (proc.waitFor() != 0) throw GradleException("Embedding the Now Playing helper failed:\n$output")
+        for (cmd in listOf(
+            listOf("codesign", "--force", "--deep", "--sign", "-", target.absolutePath),
+            listOf("codesign", "--force", "--sign", "-", app.absolutePath),
+        )) {
+            val sign = ProcessBuilder(cmd).redirectErrorStream(true).start()
+            val signOut = sign.inputStream.bufferedReader().readText()
+            if (sign.waitFor() != 0) throw GradleException("Re-signing bundle after embedding helper failed:\n$signOut")
         }
     }
 }
 
 val embedMacNowPlayingHelper = tasks.register<EmbedMacNowPlayingHelperTask>("embedMacNowPlayingHelper") {
-    description = "Embeds the macOS Now Playing helper into the packaged KittyTune.app bundle."
-    val osName = System.getProperty("os.name").lowercase()
-    val isMac = osName.contains("mac")
+    description = "Embeds the macOS Now Playing helper into the native KittyTune.app bundle."
+    val isMac = System.getProperty("os.name").lowercase().contains("mac")
     enabled = isMac
-    if (isMac) {
-        dependsOn(compileMacNowPlayingHelper)
-    }
+    if (isMac) dependsOn(compileMacNowPlayingHelper)
+    mustRunAfter(tasks.matching { it.name == "packageGraalvmNative" || it.name == "createGraalvmNativeDistributable" })
     helperAppDirectory.set(layout.buildDirectory.dir("macos-nowplaying/KittyTune-NowPlaying-Helper.app"))
-    desktopDistributionDir.set(desktopDistributionDirectory)
-    buildDir.set(layout.buildDirectory)
-}
-
-tasks.matching { it.name in listOf("createDistributable", "createReleaseDistributable") }.configureEach {
-    if (System.getProperty("os.name").lowercase().contains("mac")) {
-        finalizedBy(embedMacNowPlayingHelper)
-    }
+    appBundle.set(graalvmAppDirectory)
 }
 
 /**
- * Opts the Windows launcher into the segment heap (scripts/enable-segment-heap.ps1 has the why).
- *
- * jpackage's KittyTune.exe hosts the JVM in-process, so its manifest decides the allocator behind every native
- * allocation the app makes. Patched in the app image, which is what both the MSI (jpackage --app-image) and the
- * portable zip are built from.
+ * Opts the Windows executable into the segment heap (scripts/enable-segment-heap.ps1 has the why): every native
+ * allocation of the app (Skia, ANGLE/Direct3D, FFmpeg, the CRT behind all of them) goes through the process heap,
+ * whose allocator the executable's manifest decides.
  */
 abstract class EnableSegmentHeapTask : DefaultTask() {
     @get:InputFile
     abstract val script: RegularFileProperty
 
     @get:Internal
-    abstract val distributionDir: DirectoryProperty
+    abstract val appDirectory: DirectoryProperty
 
     @TaskAction
     fun execute() {
-        val base = distributionDir.get().asFile
-        val exes = listOf("main/app/KittyTune/KittyTune.exe", "main-release/app/KittyTune/KittyTune.exe")
-            .map { File(base, it) }.filter { it.isFile }
-        for (exe in exes) {
-            // powershell.exe -File binds one value per named parameter, even for string[].
-            val command = listOf("powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
-                "-File", script.get().asFile.absolutePath, "-Executable", exe.absolutePath)
-            val process = ProcessBuilder(command).redirectErrorStream(true).start()
-            val output = process.inputStream.bufferedReader().readText()
-            if (process.waitFor() != 0) throw GradleException("Enabling the segment heap failed:\n$output")
-            logger.lifecycle(output.trim())
-        }
+        val exe = File(appDirectory.get().asFile, "KittyTune.exe")
+        if (!exe.isFile) return
+        // powershell.exe -File binds one value per named parameter, even for string[].
+        val command = listOf("powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
+            "-File", script.get().asFile.absolutePath, "-Executable", exe.absolutePath)
+        val process = ProcessBuilder(command).redirectErrorStream(true).start()
+        val output = process.inputStream.bufferedReader().readText()
+        if (process.waitFor() != 0) throw GradleException("Enabling the segment heap failed:\n$output")
+        logger.lifecycle(output.trim())
     }
 }
 
 val enableSegmentHeap = tasks.register<EnableSegmentHeapTask>("enableSegmentHeap") {
-    description = "Opts the packaged Windows launcher into the segment heap."
+    description = "Opts the native Windows executable into the segment heap."
     enabled = desktopIsWindows
     script.set(layout.projectDirectory.file("scripts/enable-segment-heap.ps1"))
-    distributionDir.set(desktopDistributionDirectory)
-    // Never patch an image that is still being written or stripped.
-    mustRunAfter(stripForeignNativesDistributable, stripForeignNativesDistributableMain)
+    appDirectory.set(graalvmAppDirectory)
 }
 
-tasks.withType<org.jetbrains.compose.desktop.application.tasks.AbstractJPackageTask>().configureEach {
-    if (desktopIsWindows && name in listOf("createDistributable", "createReleaseDistributable")) {
+tasks.matching { it.name == "createGraalvmNativeDistributable" }.configureEach {
+    if (desktopIsWindows) {
         finalizedBy(enableSegmentHeap)
+        // The installed version, read by the updater script and the portable zip check.
         val packagedVersion = project.version.toString()
+        val appDir = graalvmAppDirectory
         inputs.property("readableVersion", packagedVersion)
-        doLast {
-            val appImage = destinationDir.get().asFile.resolve("KittyTune")
-            appImage.resolve("version.txt").writeText("$packagedVersion\n", Charsets.UTF_8)
-        }
+        doLast { appDir.get().asFile.resolve("version.txt").writeText("$packagedVersion\n", Charsets.UTF_8) }
     }
+    if (System.getProperty("os.name").lowercase().contains("mac")) finalizedBy(embedMacNowPlayingHelper)
 }
 
-tasks.withType<org.jetbrains.compose.desktop.application.tasks.AbstractJPackageTask>().configureEach {
-    if (desktopIsWindows && name in listOf("packageMsi", "packageReleaseMsi")) {
-        val imageName = if (name == "packageReleaseMsi") "createReleaseDistributable" else "createDistributable"
-        val image = tasks.named<org.jetbrains.compose.desktop.application.tasks.AbstractJPackageTask>(imageName)
-        dependsOn(image)
-        appImage.set(image.flatMap { it.destinationDir.dir("KittyTune") })
-    }
-}
-
-tasks.matching { it.name == "zipWindowsPortable" || (it.name.startsWith("package") && it.name.endsWith("Msi")) }.configureEach {
+// Every installer is built from the finished app folder: patched manifest, version file, embedded helper.
+val graalvmInstallerTasks = setOf(
+    "packageGraalvmMsi", "packageGraalvmDmg", "packageGraalvmDeb", "packageGraalvmRpm", "packageGraalvmAppImage",
+    "packageGraalvmNativeDistributionForCurrentOS",
+)
+tasks.matching { it.name in graalvmInstallerTasks }.configureEach {
     if (desktopIsWindows) dependsOn(enableSegmentHeap)
-}
-
-if (desktopIsWindows) {
-    tasks.register<Exec>("optimizeWindowsStartup") {
-        description = "Prepares a Java AOT startup cache for the unpacked Windows release image."
-        group = "distribution"
-        dependsOn("createReleaseDistributable", stripForeignNativesDistributable, enableSegmentHeap)
-        val script = layout.projectDirectory.file("scripts/optimize-windows-startup.ps1")
-        val image = desktopDistributionDirectory.get().dir("main-release/app/KittyTune").asFile
-        commandLine("pwsh.exe", "-NoProfile", "-File", script.asFile.absolutePath,
-            "-AppImage", image.absolutePath, "-JavaHome", packagingJdkHome)
-    }
-}
-
-tasks.withType<org.jetbrains.compose.desktop.application.tasks.AbstractProguardTask>().configureEach {
-    val localJdk21 = File(System.getProperty("user.home"), ".gradle/jdks/eclipse_adoptium-21-amd64-linux.2")
-    // ProGuard reads the packaged JDK's jmods as its library classes, so it has to be that same JDK.
-    javaHome.set(if (localJdk21.exists()) localJdk21.absolutePath else packagingJdkHome)
-    maxHeapSize.set("2048m")
-}
-
-tasks.withType<org.jetbrains.compose.desktop.application.tasks.AbstractJLinkTask>().configureEach {
-    runCatching {
-        @Suppress("UNCHECKED_CAST")
-        val stripProp = this::class.java.methods.firstOrNull { it.name.startsWith("getStripDebug") }?.invoke(this) as? org.gradle.api.provider.Property<Boolean>
-        stripProp?.set(true)
-        @Suppress("UNCHECKED_CAST")
-        val noHeadersProp = this::class.java.methods.firstOrNull { it.name.startsWith("getNoHeaderFiles") }?.invoke(this) as? org.gradle.api.provider.Property<Boolean>
-        noHeadersProp?.set(true)
-        @Suppress("UNCHECKED_CAST")
-        val noManProp = this::class.java.methods.firstOrNull { it.name.startsWith("getNoManPages") }?.invoke(this) as? org.gradle.api.provider.Property<Boolean>
-        noManProp?.set(true)
-        @Suppress("UNCHECKED_CAST")
-        val stripCmdsProp = this::class.java.methods.firstOrNull { it.name.startsWith("getStripNativeCommands") }?.invoke(this) as? org.gradle.api.provider.Property<Boolean>
-        stripCmdsProp?.set(true)
-        @Suppress("UNCHECKED_CAST")
-        val compressProp = this::class.java.methods.firstOrNull { it.name.startsWith("getCompressionLevel") }?.invoke(this) as? org.gradle.api.provider.Property<Any>
-        val zipLevel = Class.forName("org.jetbrains.compose.desktop.application.internal.RuntimeCompressionLevel").enumConstants?.firstOrNull { it.toString() == "ZIP" }
-        if (zipLevel != null) compressProp?.set(zipLevel)
-    }
+    if (System.getProperty("os.name").lowercase().contains("mac")) dependsOn(embedMacNowPlayingHelper)
 }
 
 tasks.register<JavaExec>("runProtectedTracksDemo") {
@@ -1036,7 +1274,7 @@ tasks.register<Test>("headlessTest") {
             "*DiscordPresenceTest", "TogetherDiscordPartyTest", "*TogetherReactionsTest", "*TogetherReactionPresentationTest",
             "*AudioFxPresetTest",
             "PlayerButtonRowsTest", "PlayheadClockTest", "WheelSeekTest", "PlayingBarsTest", "*WslSidecarSetupTest", "*WslUninstallRenderTest", "*ProtectedTracksNoticeTest", "*ProtectedTracksCardsRenderTest", "*MixQueuePlannerTest", "*MixRenderTest", "*AudioPathRenderTest", "*LyricsSweepRenderTest", "*ShareCardTest",
-            "OnnxNativeLoadTest", "ToolWindowStyleRaiseToFrontTest", "*SoundCloudOAuthTest", "ClearStreamFilesTest", "ThemePersistenceTest", "SetupOnboardingTest",
+            "OnnxNativeLoadTest", "FloatingComposeWindowTest", "*SoundCloudOAuthTest", "ClearStreamFilesTest", "ThemePersistenceTest", "SetupOnboardingTest",
             "*WindowsProtectedPlaybackTest", "*WindowsProtectedMediaTest",
             "Issue93BugfixesTest.testWindowsUpdaterScriptConstruction*", "InstallerProcessTest", "*ChromeCdmArchiveTest", "KittyTuneProcessesTest", "*SidecarLockOrderTest",
             "*HlsOpeningTest", "*WindowsHeadphoneDetectionTest", "*LazyAudioEngineTest", "*LocalMediaScanIndexTest", "PerformanceSettingsTest", "GraphicsDevicesTest", "PerformanceGraphicsRenderTest"
@@ -1045,11 +1283,10 @@ tasks.register<Test>("headlessTest") {
 }
 
 tasks.register<Zip>("zipWindowsPortable") {
-    description = "Packages a Windows app with its Java runtime; no installer or system Java required."
+    description = "Packages the native Windows app as a zip; no installer, no Java."
     group = "distribution"
-    dependsOn("createReleaseDistributable")
-    dependsOn(stripForeignNativesDistributable)
-    from(desktopDistributionDirectory.map { it.dir("main-release/app") })
+    dependsOn("createGraalvmNativeDistributable", enableSegmentHeap)
+    from(graalvmAppDirectory) { into("KittyTune") }
     destinationDirectory.set(layout.projectDirectory.dir("release"))
     archiveFileName.set("KittyTune-${project.version}-Windows-Portable-x64.zip")
     entryCompression = ZipEntryCompression.DEFLATED
@@ -1098,4 +1335,14 @@ tasks.register("writeNativeClasspath") {
         val entries = listOf(appJar.get().asFile) + runtime.files
         out.get().asFile.apply { parentFile.mkdirs(); writeText(entries.joinToString("\n") { it.absolutePath }) }
     }
+}
+
+// The classpath of `run`, one file, so the app can be started with a plain `java -cp @file` (tests, profiling).
+tasks.register("writeRunClasspath") {
+    description = "Writes the runtime classpath (classes + dependencies) to build/run-classpath.txt."
+    dependsOn("classes")
+    val cp: FileCollection = sourceSets.main.get().runtimeClasspath
+    val out = layout.buildDirectory.file("run-classpath.txt")
+    outputs.file(out)
+    doLast { out.get().asFile.writeText(cp.files.joinToString(File.pathSeparator)) }
 }

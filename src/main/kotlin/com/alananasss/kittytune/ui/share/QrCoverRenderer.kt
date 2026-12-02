@@ -18,7 +18,6 @@ import org.jetbrains.skia.Rect
 import org.jetbrains.skia.SamplingMode
 import org.jetbrains.skia.Shader
 import org.jetbrains.skia.Surface
-import java.awt.image.BufferedImage
 import kotlin.math.abs
 
 /**
@@ -57,8 +56,9 @@ object QrCoverRenderer {
     enum class CoverCodeStyle { SOLID, HALFTONE }
 
     /** Halftone needs a cover with room to push dots both ways: judged by its share of mid-tones. */
-    fun chooseStyle(cover: BufferedImage?): CoverCodeStyle {
-        val image = cover ?: return CoverCodeStyle.SOLID
+    fun chooseStyle(cover: Image?): CoverCodeStyle {
+        val image = cover?.let { com.alananasss.kittytune.core.image.SkiaImages.toArgb(com.alananasss.kittytune.core.image.SkiaImages.fitWithin(it, 256)) }
+            ?: return CoverCodeStyle.SOLID
         return try {
             val stepX = (image.width / SAMPLE_STEPS).coerceAtLeast(1)
             val stepY = (image.height / SAMPLE_STEPS).coerceAtLeast(1)
@@ -87,7 +87,7 @@ object QrCoverRenderer {
     /** Renders [content] as a QR code textured with [cover]; null when it cannot be encoded. */
     fun render(
         content: String,
-        cover: BufferedImage?,
+        cover: Image?,
         sizePx: Int,
         style: CoverCodeStyle = chooseStyle(cover),
     ): ImageBitmap? {
@@ -98,7 +98,7 @@ object QrCoverRenderer {
             Logger.w(TAG, "Could not encode '$content' as a QR code: ${e.message}")
             return null
         } ?: return null
-        val coverImage = cover?.let { toSkiaImage(it) }
+        val coverImage = cover
         val modules = matrix.width
         val total = modules + QUIET_ZONE * 2
         return if (style == CoverCodeStyle.HALFTONE && coverImage != null) {
@@ -222,11 +222,4 @@ object QrCoverRenderer {
         )
     }
 
-    private fun toSkiaImage(image: BufferedImage): Image {
-        val bytes = java.io.ByteArrayOutputStream().use { out ->
-            javax.imageio.ImageIO.write(image, "png", out)
-            out.toByteArray()
-        }
-        return Image.makeFromEncoded(bytes)
-    }
 }

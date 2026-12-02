@@ -80,10 +80,10 @@ class LinuxDesktopIdentityTest {
             val data = File(root, "data")
             LinuxDesktopIdentity.install(File(data, "applications"), emptyList(), "kitty-tune", "default")
             val icons = File(data, "icons/hicolor/96x96/apps").apply { mkdirs() }
-            val source = javax.imageio.ImageIO.read(checkNotNull(javaClass.getResource("/icons/kittytune.png")))
+            val source = checkNotNull(com.alananasss.kittytune.core.IconEncoders.decodeSkia(checkNotNull(javaClass.getResource("/icons/kittytune.png")).readBytes()))
             val scaled = com.alananasss.kittytune.core.IconEncoders.scaled(source, 96)
             val expected = File(icons, "kittytune.png")
-            javax.imageio.ImageIO.write(scaled, "png", expected)
+            expected.writeBytes(com.alananasss.kittytune.core.IconEncoders.png(scaled))
             expected.copyTo(File(icons, "kittytune-default.png"))
             val qml = File(root, "shell.qml").apply {
                 writeText(checkNotNull(this@LinuxDesktopIdentityTest.javaClass.getResource("/mpris/desktop-icon.qml")).readText())

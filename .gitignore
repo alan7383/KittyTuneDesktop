@@ -25,6 +25,7 @@ kotlin-js-store/
 !scripts/check-linux-dbus.py
 !scripts/fonts/*.py
 scripts/fonts/__pycache__/
+native/generators/__pycache__/
 *.ps1
 !src/main/resources/updater/*.ps1
 !src/test/resources/smtc-probe.ps1

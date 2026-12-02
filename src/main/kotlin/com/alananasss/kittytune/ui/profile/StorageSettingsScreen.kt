@@ -15,6 +15,8 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import coil3.PlatformContext
+import coil3.SingletonImageLoader
 import coil3.compose.AsyncImage
 import com.alananasss.kittytune.core.AppDirs
 import com.alananasss.kittytune.data.isUserLocalMedia
@@ -74,7 +76,7 @@ fun StorageCachePage() {
             withContext(Dispatchers.IO) {
                 audioCacheBytes = AudioCache.sizeBytes()
                 analysisCacheBytes = WaveformRepository.cacheSizeBytes()
-                imageCacheBytes = AppDirs.sizeOf(AppDirs.imageCacheDir)
+                imageCacheBytes = SingletonImageLoader.get(PlatformContext.INSTANCE).diskCache?.size ?: 0L
             }
         }
     }
@@ -137,8 +139,7 @@ fun StorageCachePage() {
                 CleanableRow(shape, "storage_cache_images", formatBytes(imageCacheBytes), Icons.Rounded.Image) {
                     scope.launch {
                         withContext(Dispatchers.IO) {
-                            AppDirs.imageCacheDir.listFiles()?.forEach { it.deleteRecursively() }
-                            AppDirs.imageCacheDir.mkdirs()
+                            SingletonImageLoader.get(PlatformContext.INSTANCE).diskCache?.clear()
                         }
                         refreshSizes()
                     }
@@ -213,12 +214,12 @@ fun StorageDownloadsPage() {
                     highlightKey = "pref_storage_location",
                     subtitle = downloadLocation,
                     icon = Icons.Rounded.FolderOpen,
-                    onClick = {
+                    onClick = { com.alananasss.kittytune.core.NativeFileDialog.launch {
                         pickDirectory(str("pref_storage_location_change"), File(downloadLocation))?.let { chosen ->
                             prefs.saveDownloadLocation(chosen.absolutePath)
                             downloadLocation = chosen.absolutePath
                         }
-                    },
+                    } },
                 )
             },
             { shape ->
@@ -253,13 +254,13 @@ fun StorageBackupPage() {
                     highlightKey = "storage_backup_create",
                     subtitle = str("storage_backup_create_sub"),
                     icon = Icons.Rounded.Backup,
-                    onClick = {
-                        val target = pickSaveFile(str("storage_backup_create"), BackupManager.getBackupFileName()) ?: return@SettingsItem
+                    onClick = { scope.launch {
+                        val target = pickSaveFile(str("storage_backup_create"), BackupManager.getBackupFileName()) ?: return@launch
                         scope.launch {
                             backupMessage = runCatching { BackupManager.createBackup(target) }
                                 .fold({ str("storage_backup_done", target.name) }, { str("storage_backup_failed", it.message ?: "") })
                         }
-                    },
+                    } },
                 )
             },
             { shape ->
@@ -269,13 +270,13 @@ fun StorageBackupPage() {
                     highlightKey = "storage_backup_restore",
                     subtitle = str("storage_backup_restore_sub"),
                     icon = Icons.Rounded.Restore,
-                    onClick = {
-                        val source = pickOpenFile(str("storage_backup_restore")) ?: return@SettingsItem
+                    onClick = { scope.launch {
+                        val source = pickOpenFile(str("storage_backup_restore")) ?: return@launch
                         scope.launch {
                             backupMessage = runCatching { BackupManager.restoreBackup(source) }
                                 .fold({ str("storage_backup_restored") }, { str("storage_backup_failed", it.message ?: "") })
                         }
-                    },
+                    } },
                 )
             },
         ),
@@ -328,7 +329,10 @@ private fun DownloadsDialog(tracks: List<LocalTrack>, onDismiss: () -> Unit) {
                             val size = if (file.exists()) formatBytes(file.length()) else "—"
                             Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                                 AsyncImage(
-                                    model = track.artworkUrl.ifBlank { track.localArtworkPath },
+                                    model = remember(track.localArtworkPath, track.artworkUrl) {
+                                        track.localArtworkPath.takeIf { it.isNotBlank() && File(it).isFile }
+                                            ?: track.artworkUrl
+                                    },
                                     contentDescription = null,
                                     contentScale = ContentScale.Crop,
                                     modifier = Modifier.size(44.dp).clip(RoundedCornerShape(8.dp)),
@@ -359,35 +363,14 @@ private fun formatBytes(bytes: Long): String = when {
     else -> String.format(java.util.Locale.US, "%.2f GB", bytes / (1024f * 1024f * 1024f))
 }
 
-private fun pickDirectory(title: String, initial: File?): File? {
-    if (com.alananasss.kittytune.core.NativeFileDialog.isWindowsHost) return com.alananasss.kittytune.core.NativeFileDialog.openFolder(title)
-    val chooser = javax.swing.JFileChooser().apply {
-        dialogTitle = title
-        fileSelectionMode = javax.swing.JFileChooser.DIRECTORIES_ONLY
-        isAcceptAllFileFilterUsed = false
-        initial?.let { currentDirectory = if (it.isDirectory) it else it.parentFile }
-    }
-    return if (chooser.showOpenDialog(null) == javax.swing.JFileChooser.APPROVE_OPTION) chooser.selectedFile else null
-}
+private suspend fun pickDirectory(title: String, initial: File?): File? =
+    com.alananasss.kittytune.core.NativeFileDialog.openFolder(title, initial?.let { if (it.isDirectory) it else it.parentFile })
 
-private fun pickSaveFile(title: String, defaultName: String): File? {
-    val chooser = javax.swing.JFileChooser().apply {
-        dialogTitle = title
-        selectedFile = File(defaultName)
-    }
-    return if (chooser.showSaveDialog(null) == javax.swing.JFileChooser.APPROVE_OPTION) chooser.selectedFile else null
-}
+private suspend fun pickSaveFile(title: String, defaultName: String): File? =
+    com.alananasss.kittytune.core.NativeFileDialog.saveFile(title, defaultName, defaultName.substringAfterLast('.', "").ifBlank { null })
 
-private fun pickOpenFile(title: String): File? {
-    if (com.alananasss.kittytune.core.NativeFileDialog.isWindowsHost) {
-        return com.alananasss.kittytune.core.NativeFileDialog.openFile(
-            title,
-            com.alananasss.kittytune.core.NativeFileDialog.FileType(title, listOf(com.alananasss.kittytune.core.NativeFileDialog.ANY_FILE)),
-        )
-    }
-    val chooser = javax.swing.JFileChooser().apply {
-        dialogTitle = title
-        fileSelectionMode = javax.swing.JFileChooser.FILES_ONLY
-    }
-    return if (chooser.showOpenDialog(null) == javax.swing.JFileChooser.APPROVE_OPTION) chooser.selectedFile else null
-}
+private suspend fun pickOpenFile(title: String): File? =
+    com.alananasss.kittytune.core.NativeFileDialog.openFile(
+        title,
+        com.alananasss.kittytune.core.NativeFileDialog.FileType(title, listOf(com.alananasss.kittytune.core.NativeFileDialog.ANY_FILE)),
+    )

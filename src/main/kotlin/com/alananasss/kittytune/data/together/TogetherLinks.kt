@@ -2,7 +2,6 @@ package com.alananasss.kittytune.data.together
 
 import com.alananasss.kittytune.core.Toaster
 import com.alananasss.kittytune.core.str
-import java.awt.Toolkit
 import java.awt.datatransfer.DataFlavor
 import java.awt.datatransfer.StringSelection
 import java.net.URLDecoder
@@ -138,7 +137,7 @@ object TogetherLinks {
     fun copyCode(code: String) {
         val formatted = TogetherWire.displayCode(code)
         runCatching {
-            Toolkit.getDefaultToolkit().systemClipboard.setContents(StringSelection(formatted), null)
+            com.alananasss.kittytune.core.AppClipboard.set(StringSelection(formatted))
             Toaster.show(str("together_code_copied"))
         }
     }
@@ -146,7 +145,7 @@ object TogetherLinks {
     fun copyInviteLink(code: String) {
         val url = inviteUrl(code)
         runCatching {
-            Toolkit.getDefaultToolkit().systemClipboard.setContents(StringSelection(url), null)
+            com.alananasss.kittytune.core.AppClipboard.set(StringSelection(url))
             Toaster.show(str("together_link_copied"))
         }
     }
@@ -156,15 +155,13 @@ object TogetherLinks {
         val display = TogetherWire.displayCode(code)
         val message = str("together_share_message", url, display)
         runCatching {
-            Toolkit.getDefaultToolkit().systemClipboard.setContents(StringSelection(message), null)
+            com.alananasss.kittytune.core.AppClipboard.set(StringSelection(message))
             Toaster.show(str("together_link_copied"))
         }
     }
 
-    fun readClipboardInviteCode(): String? = runCatching {
-        val clipboard = Toolkit.getDefaultToolkit().systemClipboard
-        if (!clipboard.isDataFlavorAvailable(DataFlavor.stringFlavor)) return null
-        val text = clipboard.getData(DataFlavor.stringFlavor) as? String ?: return null
+    suspend fun readClipboardInviteCode(): String? = runCatching {
+        val text = com.alananasss.kittytune.core.AppClipboard.readText() ?: return null
         extractCode(text, allowRawCode = false)
     }.getOrNull()
 }

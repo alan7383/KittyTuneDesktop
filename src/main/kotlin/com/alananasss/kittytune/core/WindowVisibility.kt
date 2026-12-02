@@ -1,23 +1,22 @@
 package com.alananasss.kittytune.core
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import com.sun.jna.platform.win32.User32
 import com.sun.jna.platform.win32.WinDef
 import com.sun.jna.platform.win32.WinUser
-import java.awt.Frame
-import java.awt.Window
-import java.awt.event.ComponentAdapter
-import java.awt.event.ComponentEvent
-import java.awt.event.WindowAdapter
-import java.awt.event.WindowEvent
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 
 /**
  * Whether anyone can currently see the window this composition is in.
@@ -28,6 +27,50 @@ import kotlinx.coroutines.delay
  */
 val LocalWindowSeen = compositionLocalOf { true }
 
+/**
+ * The same answer as [LocalWindowSeen], live: it changes even while the window composes nothing.
+ *
+ * A minimised window draws no frames, and so recomposes nothing either: a [LocalWindowSeen] going false at that
+ * moment never reaches the effects keyed on it, and everything it was meant to park (the ambient pulse, the
+ * pet, the playhead) went on running for as long as the window stayed minimised. Loops that tick on their own
+ * wait on this instead.
+ */
+val LocalWindowSeenFlow = staticCompositionLocalOf<StateFlow<Boolean>> { MutableStateFlow(true) }
+
+/**
+ * Whether the window has the keyboard focus (from Nucleus's own focus flow). Decorations that are pleasant but
+ * costly, like the moving wave of the seek bar, hold still while another app is in front.
+ */
+val LocalWindowFocused = compositionLocalOf { true }
+
+/**
+ * [window]'s focus as Nucleus reports it, corrected once at start-up on Windows.
+ *
+ * Nucleus starts the flow at "active" and only changes it on a focus event, so a window that never came to the
+ * front (opened behind another app, or from the tray) read as focused until the user clicked it.
+ */
+@Composable
+fun rememberWindowFocused(window: dev.nucleusframework.application.NucleusWindow): Boolean {
+    val focused = remember(window) { androidx.compose.runtime.mutableStateOf(window.focusFlow.value) }
+    LaunchedEffect(window) {
+        launch { window.focusFlow.collect { focused.value = it } }
+        if (isWindows) {
+            delay(1_000)
+            val ours = window.hwnd()
+            if (ours != null && window.focusFlow.value) {
+                val foreground = runCatching { User32.INSTANCE.GetForegroundWindow() }.getOrNull()
+                if (foreground != null && foreground != ours) focused.value = false
+            }
+        }
+    }
+    return focused.value
+}
+
+/** Suspends until the window can be seen again (at once when it can). */
+suspend fun StateFlow<Boolean>.awaitSeen() {
+    if (!value) first { it }
+}
+
 private const val RECHECK_INTERVAL_MS = 1_000L
 
 /**
@@ -36,53 +79,40 @@ private const val RECHECK_INTERVAL_MS = 1_000L
  * Losing focus is *not* enough to count as hidden: with two monitors the player commonly sits on one
  * while the user works on the other. Hidden means minimised, closed to the tray, or — on Windows — the
  * foreground window sits above this one in z-order and covers it completely.
+ *
+ * Worked out in one coroutine from flows rather than from composition, so that it keeps up while the window
+ * draws nothing (see [LocalWindowSeenFlow]). Provide both: `LocalWindowSeen provides flow.collectAsState()`.
  */
 @Composable
-fun rememberWindowSeen(window: Window): Boolean {
-    var seen by remember(window) { mutableStateOf(true) }
-
-    DisposableEffect(window) {
-        fun recheck() {
-            seen = isSeen(window)
-        }
-        val windowListener = object : WindowAdapter() {
-            override fun windowIconified(e: WindowEvent) = recheck()
-            override fun windowDeiconified(e: WindowEvent) = recheck()
-            override fun windowActivated(e: WindowEvent) = recheck()
-            override fun windowDeactivated(e: WindowEvent) = recheck()
-            override fun windowStateChanged(e: WindowEvent) = recheck()
-        }
-        val componentListener = object : ComponentAdapter() {
-            override fun componentShown(e: ComponentEvent) = recheck()
-            override fun componentHidden(e: ComponentEvent) = recheck()
-        }
-        window.addWindowListener(windowListener)
-        window.addWindowStateListener(windowListener)
-        window.addComponentListener(componentListener)
-        onDispose {
-            window.removeWindowListener(windowListener)
-            window.removeWindowStateListener(windowListener)
-            window.removeComponentListener(componentListener)
-        }
-    }
-
-    // Another app being moved over us or maximised raises no event on our side, so while we are in the
-    // background the answer is refreshed once a second. A handful of Win32 calls, nothing more.
+fun rememberWindowSeenFlow(window: dev.nucleusframework.application.NucleusWindow, visible: Boolean = true): StateFlow<Boolean> {
+    TrackWindowShown(window, visible)
+    val seen = remember(window) { MutableStateFlow(true) }
     LaunchedEffect(window) {
-        while (true) {
-            delay(RECHECK_INTERVAL_MS)
-            seen = isSeen(window)
+        val shown = WindowShownRegistry.flowOf(window)
+        val notCovered = MutableStateFlow(true)
+        coroutineScope {
+            // Another app being moved over us or maximised raises no event on our side, so while we are in the
+            // background the answer is refreshed once a second. A handful of Win32 calls, nothing more. Minimising
+            // takes the focus away, so this is also what notices a minimise every callback missed.
+            launch {
+                combine(shown, window.focusFlow) { s, f -> s && !f }
+                    .distinctUntilChanged()
+                    .collectLatest { inBackground ->
+                        if (!inBackground) {
+                            notCovered.value = true
+                            return@collectLatest
+                        }
+                        while (true) {
+                            notCovered.value = !window.isMinimizedNow() && !isCoveredByForegroundWindow(window)
+                            delay(RECHECK_INTERVAL_MS)
+                        }
+                    }
+            }
+            combine(shown, window.focusFlow, notCovered) { s, f, nc -> s && (f || nc) }
+                .collect { seen.value = it }
         }
     }
-
     return seen
-}
-
-private fun isSeen(window: Window): Boolean {
-    if (!window.isShowing) return false
-    if (window is Frame && (window.extendedState and Frame.ICONIFIED) != 0) return false
-    if (window.isActive) return true
-    return !isCoveredByForegroundWindow(window)
 }
 
 private val isWindows = System.getProperty("os.name").lowercase().contains("win")
@@ -93,11 +123,11 @@ private val isWindows = System.getProperty("os.name").lowercase().contains("win"
  * only overlaps, leaves the player visible. The desktop is never "above": it sits at the bottom of
  * the z-order even while it has focus, which the walk below accounts for.
  */
-private fun isCoveredByForegroundWindow(window: Window): Boolean {
+private fun isCoveredByForegroundWindow(window: dev.nucleusframework.application.NucleusWindow): Boolean {
     if (!isWindows) return false
     return runCatching {
         val user32 = User32.INSTANCE
-        val ours = WinDef.HWND(com.sun.jna.Native.getWindowPointer(window))
+        val ours = window.hwnd() ?: return false
         val foreground = user32.GetForegroundWindow() ?: return false
         if (foreground == ours || !user32.IsWindowVisible(foreground)) return false
         if (!isAbove(foreground, ours)) return false

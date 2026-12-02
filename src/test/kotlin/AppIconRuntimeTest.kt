@@ -8,6 +8,11 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 class AppIconRuntimeTest {
+    /** The fixture is drawn with AWT (fine in a JVM test); the code under test works on Skia images. */
+    private fun BufferedImage.skia(): org.jetbrains.skia.Image =
+        org.jetbrains.skia.Image.makeFromEncoded(java.io.ByteArrayOutputStream().also { javax.imageio.ImageIO.write(this, "png", it) }.toByteArray())
+
+    private fun org.jetbrains.skia.Image.argb() = com.alananasss.kittytune.core.image.SkiaImages.toArgb(this)
 
     @Test
     fun fillTransparentCorners_makesCornersFullyOpaqueWithMatchingColor() {
@@ -24,7 +29,7 @@ class AppIconRuntimeTest {
         assertEquals(0, cornerAlphaBefore, "Corner should be transparent initially")
 
         // Fill corners
-        val filled = AppIconRuntime.fillTransparentCorners(source)
+        val filled = AppIconRuntime.fillTransparentCornersSkia(source.skia()).argb()
 
         // After fill: all 4 corners must be fully opaque
         val corners = listOf(
@@ -54,9 +59,10 @@ class AppIconRuntimeTest {
         g.fillRect(0, 0, size, size)
         g.dispose()
 
-        val result = AppIconRuntime.fillTransparentCorners(source)
+        val skia = source.skia()
+        val result = AppIconRuntime.fillTransparentCornersSkia(skia)
         // Should return the exact same instance because all corners are already opaque
-        assertTrue(result === source, "Should not allocate a new image when already opaque")
+        assertTrue(result === skia, "Should not allocate a new image when already opaque")
     }
 
     @Test

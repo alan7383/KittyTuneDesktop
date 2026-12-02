@@ -113,10 +113,10 @@ object SingleInstance {
                         val lines = client.getInputStream().readNBytes(MAX_MESSAGE_BYTES)
                             .toString(StandardCharsets.UTF_8).lines().filter { it.isNotBlank() }
                         when (lines.firstOrNull()) {
-                            SHOW_COMMAND -> java.awt.EventQueue.invokeLater { MainWindowRaiser.raise() }
+                            SHOW_COMMAND -> UiThread.post { MainWindowRaiser.raise() }
                             OPEN_COMMAND -> {
                                 TogetherUriRequests.dispatchIncomingArgs(lines.drop(1))
-                                java.awt.EventQueue.invokeLater { MainWindowRaiser.raise() }
+                                UiThread.post { MainWindowRaiser.raise() }
                             }
                         }
                     }

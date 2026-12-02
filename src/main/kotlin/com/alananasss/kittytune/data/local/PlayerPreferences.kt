@@ -1570,6 +1570,9 @@ class PlayerPreferences {
         Prefs.getString("volume_slider_style", null)?.let { runCatching { PlayerSliderStyle.valueOf(it) }.getOrNull() }
     fun setVolumeSliderStyle(style: PlayerSliderStyle?) = Prefs.putString("volume_slider_style", style?.name)
 
+    fun floatingBarLookFlow(): Flow<FloatingBarLook> =
+        Prefs.flow.map { getFloatingBarLook() }.distinctUntilChanged()
+
     /** How the floating player bar is drawn; see [FloatingBarLook]. */
     fun getFloatingBarLook(): FloatingBarLook = FloatingBarLook(
         cornerDp = Prefs.getInt("floating_bar_corner", FloatingBarLook.DEFAULT.cornerDp),

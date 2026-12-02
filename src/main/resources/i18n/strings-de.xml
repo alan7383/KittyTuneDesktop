@@ -3487,6 +3487,7 @@
     <!-- macOS menus and updates -->
     <string name="menu_go">Gehe zu</string>
     <string name="menu_window">Fenster</string>
+    <string name="update_aur_managed">KittyTune wurde aus dem AUR installiert (%1$s): Aktualisiere es mit deinem AUR-Helper, zum Beispiel yay -Syu.</string>
     <string name="update_mac_manual">Öffne das Disk-Image und kopiere KittyTune in den Ordner „Programme“, um das Update abzuschließen.</string>
     <string name="update_mac_failed">KittyTune konnte das Update nicht installieren. Öffne das Update-Protokoll für weitere Details.</string>
     <string name="pref_pause_listen_history">Hörverlauf pausieren</string>

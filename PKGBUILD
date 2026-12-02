@@ -1,17 +1,22 @@
 # Maintainer: alan7383 <https://github.com/alan7383/KittyTuneDesktop>
 pkgname=kitty-tune-bin
-pkgver=1.0.0
+pkgver=1.8.0
 pkgrel=1
 pkgdesc="KittyTune Desktop Music Player"
-arch=('x86_64')
+arch=('x86_64' 'aarch64')
 url="https://github.com/alan7383/KittyTuneDesktop"
 license=('custom')
-depends=('java-runtime>=17' 'hicolor-icon-theme' 'alsa-lib' 'gtk3')
+# A GraalVM native executable: no Java runtime needed.
+depends=('hicolor-icon-theme' 'alsa-lib' 'gtk3' 'dbus')
 provides=('kitty-tune')
 conflicts=('kitty-tune')
-source=("https://github.com/alan7383/KittyTuneDesktop/releases/download/v${pkgver}/kitty-tune_${pkgver}-1_amd64.deb")
-sha256sums=('SKIP')
+options=('!strip')
+source_x86_64=("https://github.com/alan7383/KittyTuneDesktop/releases/download/v${pkgver}/kitty-tune-${pkgver}-1-x86_64.pkg.tar.zst")
+source_aarch64=("https://github.com/alan7383/KittyTuneDesktop/releases/download/v${pkgver}/kitty-tune-${pkgver}-1-aarch64.pkg.tar.zst")
+noextract=("kitty-tune-${pkgver}-1-${CARCH}.pkg.tar.zst")
+sha256sums_x86_64=('SKIP')
+sha256sums_aarch64=('SKIP')
 
 package() {
-    tar -xf data.tar.* -C "${pkgdir}"
+    bsdtar -xf "kitty-tune-${pkgver}-1-${CARCH}.pkg.tar.zst" -C "${pkgdir}" --exclude .PKGINFO
 }

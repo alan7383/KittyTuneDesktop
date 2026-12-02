@@ -1,5 +1,10 @@
 name: Build & Release All Universal Installers (Windows, macOS, Linux)
 
+# KittyTune ships as a GraalVM native executable on every system (Nucleus/Tao windows, no JVM in any package).
+# native-image does not cross-compile: each system builds its own image. The Nucleus Gradle plugin downloads
+# GraalVM CE itself; it needs the platform's C toolchain (MSVC, Xcode command line tools, GCC), Python for the
+# metadata generators in native/generators and Node.js for the installers (electron-builder).
+
 on:
   push:
     tags:
@@ -8,9 +13,22 @@ on:
   workflow_dispatch:
     inputs:
       macos_only:
-        description: 'Build only the macOS DMGs (arm64 + Intel)'
+        description: 'Build only the macOS DMGs'
         type: boolean
-        default: true
+        default: false
+      macos_arch:
+        description: 'macOS architecture to build on manual dispatch'
+        type: choice
+        options:
+          - all
+          - arm64
+          - x64
+        default: 'all'
+
+env:
+  GRADLE_OPTS: -Dorg.gradle.jvmargs=-Xmx4g
+  # The GraalVM CE download goes through the GitHub releases API: authenticated, it is not rate limited.
+  GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
 jobs:
   build-windows:
@@ -22,18 +40,23 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v7
 
-      - name: Set up JDK 21
+      - name: Set up JDK 21 (runs Gradle)
         uses: actions/setup-java@v6
         with:
           distribution: 'temurin'
           java-version: '21'
 
+      - name: Set up Node.js (installers)
+        uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+
       - name: Grant execute permission for gradlew
         run: git update-index --chmod=+x gradlew
         shell: bash
 
-      - name: Build Windows MSI & Portable App
-        run: .\gradlew.bat packageReleaseMsi zipWindowsPortable -PdesktopOnly=true --max-workers=2
+      - name: Build native image, MSI and portable zip
+        run: .\gradlew.bat packageGraalvmMsi zipWindowsPortable -PdesktopOnly=true --max-workers=2 --no-configuration-cache
 
       - name: Get Windows package version
         id: get_version
@@ -45,7 +68,9 @@ jobs:
       - name: Prepare Windows Distribution Binaries
         run: |
           mkdir dist-win
-          Get-ChildItem -Path "build\compose\binaries\${{ steps.get_version.outputs.VERSION }}\main-release\msi\*.msi" | ForEach-Object { Copy-Item $_.FullName -Destination "dist-win\KittyTune-${{ steps.get_version.outputs.VERSION }}-x64.msi" }
+          $msi = Get-ChildItem -Path "build\compose\binaries" -Recurse -Filter *.msi | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+          if (-not $msi) { throw 'no MSI was built' }
+          Copy-Item $msi.FullName -Destination "dist-win\KittyTune-${{ steps.get_version.outputs.VERSION }}-x64.msi"
           Copy-Item -LiteralPath "release\KittyTune-${{ steps.get_version.outputs.VERSION }}-Windows-Portable-x64.zip" -Destination dist-win
         shell: powershell
 
@@ -56,18 +81,13 @@ jobs:
           path: dist-win/*
 
   build-macos:
-    # One DMG per architecture: the bundled JDK and native libraries are those of the build machine,
-    # so an Apple Silicon build does not open on an Intel Mac ("not supported on this Mac").
+    # One DMG per architecture: a native image runs on the architecture it was built on.
     name: Build macOS Installer (.dmg, ${{ matrix.arch }})
     runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - arch: arm64
-            runner: macos-latest
-          - arch: x64
-            runner: macos-15-intel
+        include: ${{ fromJson(inputs.macos_arch == 'x64' && '[{"arch":"x64","runner":"macos-15-intel"}]' || inputs.macos_arch == 'arm64' && '[{"arch":"arm64","runner":"macos-latest"}]' || '[{"arch":"arm64","runner":"macos-latest"},{"arch":"x64","runner":"macos-15-intel"}]') }}
     env:
       # Native helpers (Swift, the DSP) target macOS 12+, not the runner's own version
       MACOSX_DEPLOYMENT_TARGET: '12.0'
@@ -76,20 +96,26 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v7
 
-      - name: Set up JDK 21
+      - name: Set up JDK 21 (runs Gradle)
         uses: actions/setup-java@v6
         with:
           distribution: 'temurin'
           java-version: '21'
           cache: 'gradle'
 
+      - name: Set up Node.js (installers)
+        uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+
       - name: Grant execute permission for gradlew and scripts
         run: |
           chmod +x gradlew
           chmod +x scripts/*.sh 2>/dev/null || true
 
-      - name: Build macOS DMG Package with Now Playing
-        run: bash scripts/build-macos-nowplaying.sh --dmg
+      # The Now Playing helper is compiled and embedded into KittyTune.app by the build (embedMacNowPlayingHelper).
+      - name: Build native image and DMG
+        run: ./gradlew createGraalvmNativeDistributable packageGraalvmDmg -PdesktopOnly=true --no-configuration-cache
 
       - name: Get version from tag
         id: get_version
@@ -105,12 +131,9 @@ jobs:
         run: |
           mkdir -p dist-mac
           VERSION="${{ steps.get_version.outputs.VERSION }}"
-          if [ -f "dist-mac/KittyTune-${VERSION}.dmg" ]; then
-            echo "DMG created at dist-mac/KittyTune-${VERSION}.dmg"
-          elif [ -d "build/compose/binaries/main-release/dmg" ]; then
-            cp build/compose/binaries/main-release/dmg/*.dmg "dist-mac/KittyTune-${VERSION}.dmg"
-          fi
-          mv "dist-mac/KittyTune-${VERSION}.dmg" "dist-mac/KittyTune-${VERSION}-${{ matrix.arch }}.dmg"
+          DMG=$(find build/compose/binaries -name '*.dmg' -print0 | xargs -0 ls -t | head -n 1)
+          test -n "$DMG" || { echo "no DMG was built"; exit 1; }
+          cp "$DMG" "dist-mac/KittyTune-${VERSION}-${{ matrix.arch }}.dmg"
 
       - name: Upload macOS Artifacts
         uses: actions/upload-artifact@v7
@@ -118,35 +141,53 @@ jobs:
           name: KittyTune-macOS-${{ matrix.arch }}
           path: dist-mac/*
 
-  build-linux-x64:
-    name: Build Linux x64 Packages (.deb, .rpm, .pkg.tar.zst, .AppImage)
+  build-linux:
+    name: Build Linux ${{ matrix.arch }} Packages (.deb, .rpm, .pkg.tar.zst, .AppImage)
     if: github.event_name != 'workflow_dispatch' || !inputs.macos_only
-    runs-on: ubuntu-24.04
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x64
+            runner: ubuntu-24.04
+            pkgarch: x86_64
+            appimagetool: appimagetool-x86_64.AppImage
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+            pkgarch: aarch64
+            appimagetool: appimagetool-aarch64.AppImage
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
 
-      - name: Install packaging tools (rpm, fakeroot, zstd, file)
+      # GCC, zlib and patchelf build the image; GTK, D-Bus and X11 headers are what Tao links against;
+      # the rest is packaging and the D-Bus package check.
+      - name: Install build and packaging tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y rpm fakeroot zstd binutils file python3-dbus python3-gi dbus-x11 xvfb xauth playerctl libasound2t64 libgl1 libegl1
+          sudo apt-get install -y build-essential zlib1g-dev patchelf rpm fakeroot zstd binutils file \
+            libgtk-3-dev libdbus-1-dev libglib2.0-dev libx11-dev libarchive-tools \
+            python3-dbus python3-gi dbus-x11 xvfb xauth playerctl libasound2t64 libgl1 libegl1
 
-      - name: Set up JDK 21
+      - name: Set up JDK 21 (runs Gradle)
         uses: actions/setup-java@v6
         with:
           distribution: 'temurin'
           java-version: '21'
           cache: 'gradle'
 
+      - name: Set up Node.js (installers)
+        uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
 
-      - name: Debug Icon
-        run: ls -la src/main/resources/icons/ || true
-
-      - name: Build Debian & RPM Packages
-        run: ./gradlew packageReleaseDeb packageReleaseRpm
+      - name: Build native image, DEB and RPM
+        run: ./gradlew createGraalvmNativeDistributable packageGraalvmDeb packageGraalvmRpm -PdesktopOnly=true --no-configuration-cache
 
       - name: Get version from tag or build file
         id: get_version
@@ -157,294 +198,109 @@ jobs:
             echo "VERSION=$(grep -m 1 '^version = ' build.gradle.kts | cut -d '"' -f 2)" >> $GITHUB_OUTPUT
           fi
 
-      - name: Create Arch Linux x64 Package (.pkg.tar.zst)
+      # The Arch package and the AppImage are laid out from the native app folder itself, under the same
+      # /opt/kitty-tune prefix the earlier packages used. bin/KittyTune stays as a link for launchers,
+      # desktop files and scripts written for the old layout.
+      - name: Create Arch Linux Package (.pkg.tar.zst)
         run: |
           VERSION=${{ steps.get_version.outputs.VERSION }}
-          mkdir -p arch_build/pkg
-          DEB_FILE=$(find build -name "*.deb" | head -n 1)
-          ar x "$DEB_FILE"
-          tar -xf data.tar.* -C arch_build/pkg
-          
-          # Strip foreign native binaries from onnxruntime and sqlite-jdbc
-          python3 -c '
-          import zipfile, os, glob
-          lib_dir = "arch_build/pkg/opt/kitty-tune/lib/app"
-          for f in glob.glob(os.path.join(lib_dir, "onnxruntime-*.jar")):
-              tmp = f + ".tmp"
-              with zipfile.ZipFile(f, "r") as zin, zipfile.ZipFile(tmp, "w", compression=zipfile.ZIP_DEFLATED) as zout:
-                  for item in zin.infolist():
-                      if item.filename.startswith("ai/onnxruntime/native/") and not item.filename.startswith("ai/onnxruntime/native/linux-x64/"):
-                          continue
-                      zout.writestr(item, zin.read(item.filename))
-              os.replace(tmp, f)
-          for f in glob.glob(os.path.join(lib_dir, "sqlite-jdbc-*.jar")):
-              tmp = f + ".tmp"
-              with zipfile.ZipFile(f, "r") as zin, zipfile.ZipFile(tmp, "w", compression=zipfile.ZIP_DEFLATED) as zout:
-                  for item in zin.infolist():
-                      if item.filename.startswith("org/sqlite/native/") and not item.filename.startswith("org/sqlite/native/Linux/x86_64/"):
-                          continue
-                      zout.writestr(item, zin.read(item.filename))
-              os.replace(tmp, f)
-          '
-          mkdir -p arch_build/pkg/DEBIAN
-          tar -xf control.tar.* -C arch_build/pkg/DEBIAN
-          dpkg-deb --root-owner-group -Zxz -b arch_build/pkg "$DEB_FILE"
-          rm -rf arch_build/pkg/DEBIAN
-          rm -f debian-binary control.tar.* data.tar.*
-          
-          mkdir -p arch_build/pkg/usr/share/applications
-          mkdir -p arch_build/pkg/usr/share/icons/hicolor/256x256/apps
-          
-          cat << 'DESKTOP' > arch_build/pkg/usr/share/applications/kitty-tune.desktop
+          APP=build/compose/binaries/main/graalvm-app/kitty-tune
+          test -x "$APP/KittyTune" || { echo "no native app folder at $APP"; exit 1; }
+          rm -rf arch_build && mkdir -p arch_build/pkg/opt/kitty-tune
+          cp -a "$APP/." arch_build/pkg/opt/kitty-tune/
+          mkdir -p arch_build/pkg/opt/kitty-tune/bin
+          ln -sf ../KittyTune arch_build/pkg/opt/kitty-tune/bin/KittyTune
+          mkdir -p arch_build/pkg/usr/bin arch_build/pkg/usr/share/applications arch_build/pkg/usr/share/icons/hicolor/256x256/apps
+          ln -sf /opt/kitty-tune/KittyTune arch_build/pkg/usr/bin/kitty-tune
+
+          cat << 'DESKTOP' > arch_build/pkg/usr/share/applications/kittytune.desktop
           [Desktop Entry]
           Name=KittyTune
-          Exec=/opt/kitty-tune/bin/KittyTune %U
+          Exec=/opt/kitty-tune/KittyTune %U
           Icon=kittytune
           Type=Application
-          Categories=AudioVideo;Audio;
-          MimeType=x-scheme-handler/kittytune;
+          Categories=AudioVideo;Audio;Music;Player;
+          MimeType=x-scheme-handler/kittytune;x-scheme-handler/sc;audio/mpeg;audio/flac;audio/mp4;audio/aac;audio/ogg;audio/opus;audio/wav;
+          StartupWMClass=kittytune
           DESKTOP
-          
-          cp arch_build/pkg/opt/kitty-tune/lib/KittyTune.png arch_build/pkg/usr/share/icons/hicolor/256x256/apps/kittytune.png
-          
+          sed -i 's/^[[:space:]]*//' arch_build/pkg/usr/share/applications/kittytune.desktop
+
+          cp src/main/resources/icons/kittytune_linux.png arch_build/pkg/usr/share/icons/hicolor/256x256/apps/kittytune.png
+
           cat << PKGEOF > arch_build/pkg/.PKGINFO
           pkgname = kitty-tune
           pkgver = ${VERSION}-1
           pkgdesc = KittyTune Desktop Music Player
           url = https://github.com/alan7383/KittyTuneDesktop
-          builddate = REPLACE_BUILDDATE
+          builddate = $(date +%s)
           packager = GitHub Actions <actions@github.com>
-          size = REPLACE_SIZE
-          arch = x86_64
+          size = $(du -sk arch_build/pkg | cut -f1)
+          arch = ${{ matrix.pkgarch }}
           license = custom
-          depend = java-runtime>=17
           depend = hicolor-icon-theme
           depend = alsa-lib
           depend = gtk3
+          depend = dbus
           PKGEOF
-          
-          PKG_SIZE=$(du -sk arch_build/pkg | cut -f1)
-          PKG_DATE=$(date +%s)
-          sed -i "s/REPLACE_SIZE/$PKG_SIZE/" arch_build/pkg/.PKGINFO
-          sed -i "s/REPLACE_BUILDDATE/$PKG_DATE/" arch_build/pkg/.PKGINFO
-          
+          sed -i 's/^[[:space:]]*//' arch_build/pkg/.PKGINFO
+
           cd arch_build/pkg
-          tar -cf - .PKGINFO * | zstd -19 -T0 -q - -o ../../kitty-tune-${VERSION}-1-x86_64.pkg.tar.zst
+          tar --owner=0 --group=0 --numeric-owner -cf - .PKGINFO * | zstd -19 -T0 -q - -o ../../kitty-tune-${VERSION}-1-${{ matrix.pkgarch }}.pkg.tar.zst
           cd ../..
 
-      # Test the final Arch archive, which also supplies the AppImage payload.
-      # The DEB and RPM use the same Gradle runtime image.
-      - name: Verify packaged Linux x64 D-Bus integration
-        run: bash scripts/check-linux-package.sh "kitty-tune-${{ steps.get_version.outputs.VERSION }}-1-x86_64.pkg.tar.zst"
+      - name: Verify packaged Linux D-Bus integration
+        run: bash scripts/check-linux-package.sh "kitty-tune-${{ steps.get_version.outputs.VERSION }}-1-${{ matrix.pkgarch }}.pkg.tar.zst"
 
-      - name: Create Linux x64 AppImage Package (.AppImage)
+      - name: Create Linux AppImage Package (.AppImage)
         run: |
           VERSION=${{ steps.get_version.outputs.VERSION }}
-          mkdir -p appdir/usr/bin
-          cp -r arch_build/pkg/* appdir/
+          rm -rf appdir && mkdir -p appdir
+          cp -a arch_build/pkg/. appdir/
+          rm -f appdir/.PKGINFO
 
           cat << 'EOF' | sed 's/^[[:space:]]*//' > appdir/AppRun
           #!/bin/sh
           HERE="$(dirname "$(readlink -f "$0")")"
-          export PATH="${HERE}/usr/bin:${HERE}/opt/kitty-tune/bin:${PATH}"
-          export LD_LIBRARY_PATH="${HERE}/usr/lib:${HERE}/opt/kitty-tune/lib:${LD_LIBRARY_PATH}"
-          exec "${HERE}/opt/kitty-tune/bin/KittyTune" "$@"
+          exec "${HERE}/opt/kitty-tune/KittyTune" "$@"
           EOF
           chmod +x appdir/AppRun
 
-          cp appdir/usr/share/applications/kitty-tune.desktop appdir/kitty-tune.desktop
-          sed -i 's|^Exec=.*|Exec=KittyTune %U|' appdir/kitty-tune.desktop
+          cp appdir/usr/share/applications/kittytune.desktop appdir/kittytune.desktop
+          sed -i 's|^Exec=.*|Exec=kitty-tune %U|' appdir/kittytune.desktop
           cp appdir/usr/share/icons/hicolor/256x256/apps/kittytune.png appdir/kittytune.png
-          cp appdir/usr/share/icons/hicolor/256x256/apps/kittytune.png appdir/KittyTune.png
-          cp appdir/usr/share/icons/hicolor/256x256/apps/kittytune.png appdir/.DirIcon
-          ln -sf ../../opt/kitty-tune/bin/KittyTune appdir/usr/bin/KittyTune
+          cp appdir/kittytune.png appdir/.DirIcon
+          ln -sf ../../opt/kitty-tune/KittyTune appdir/usr/bin/kitty-tune
 
-          wget -q -O appimagetool.AppImage https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
+          wget -q -O appimagetool.AppImage https://github.com/AppImage/appimagetool/releases/download/continuous/${{ matrix.appimagetool }}
           chmod +x appimagetool.AppImage
           ./appimagetool.AppImage --appimage-extract
-          ARCH=x86_64 ./squashfs-root/AppRun -n appdir "KittyTune-${VERSION}-x86_64.AppImage"
+          ARCH=${{ matrix.pkgarch }} ./squashfs-root/AppRun -n appdir "KittyTune-${VERSION}-${{ matrix.pkgarch }}.AppImage"
           rm -rf squashfs-root appimagetool.AppImage appdir
 
-      - name: Prepare Linux x64 Distribution Binaries
-        run: |
-          mkdir -p dist-linux-x64
-          find build -name "*.deb" -exec cp {} dist-linux-x64/ \;
-          find build -name "*.rpm" -exec cp {} dist-linux-x64/ \;
-          cp KittyTune-*-x86_64.AppImage dist-linux-x64/ 2>/dev/null || true
-          cp kitty-tune-*-x86_64.pkg.tar.zst dist-linux-x64/ 2>/dev/null || true
-
-      - name: Upload Linux x64 Packages
-        uses: actions/upload-artifact@v7
-        with:
-          name: KittyTune-Linux-x64
-          path: dist-linux-x64/*
-
-  build-linux-arm64:
-    name: Build Linux ARM64 Packages (.deb, .rpm, .pkg.tar.zst, .AppImage)
-    if: github.event_name != 'workflow_dispatch' || !inputs.macos_only
-    runs-on: ubuntu-24.04-arm
-
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v7
-
-      - name: Install packaging tools (rpm, fakeroot, zstd, file)
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y rpm fakeroot zstd binutils file python3-dbus python3-gi dbus-x11 xvfb xauth playerctl libasound2t64 libgl1 libegl1
-
-      - name: Set up JDK 21
-        uses: actions/setup-java@v6
-        with:
-          distribution: 'temurin'
-          java-version: '21'
-          cache: 'gradle'
-
-      - name: Grant execute permission for gradlew
-        run: chmod +x gradlew
-
-      - name: Debug Icon
-        run: ls -la src/main/resources/icons/ || true
-
-      - name: Build Debian & RPM Packages
-        run: ./gradlew packageReleaseDeb packageReleaseRpm
-
-      - name: Get version from tag or build file
-        id: get_version
-        run: |
-          if [[ "${{ github.ref }}" == refs/tags/* ]]; then
-            echo "VERSION=$(echo ${{ github.ref_name }} | sed 's/^v//')" >> $GITHUB_OUTPUT
-          else
-            echo "VERSION=$(grep -m 1 '^version = ' build.gradle.kts | cut -d '"' -f 2)" >> $GITHUB_OUTPUT
-          fi
-
-      - name: Create Arch Linux ARM64 Package (.pkg.tar.zst)
+      - name: Prepare Linux Distribution Binaries
         run: |
           VERSION=${{ steps.get_version.outputs.VERSION }}
-          mkdir -p arch_build_arm/pkg
-          DEB_FILE=$(find build -name "*.deb" | head -n 1)
-          ar x "$DEB_FILE"
-          tar -xf data.tar.* -C arch_build_arm/pkg
-          
-          # Strip foreign native binaries from onnxruntime and sqlite-jdbc
-          python3 -c '
-          import zipfile, os, glob
-          lib_dir = "arch_build_arm/pkg/opt/kitty-tune/lib/app"
-          for f in glob.glob(os.path.join(lib_dir, "onnxruntime-*.jar")):
-              tmp = f + ".tmp"
-              with zipfile.ZipFile(f, "r") as zin, zipfile.ZipFile(tmp, "w", compression=zipfile.ZIP_DEFLATED) as zout:
-                  for item in zin.infolist():
-                      if item.filename.startswith("ai/onnxruntime/native/") and not item.filename.startswith("ai/onnxruntime/native/linux-aarch64/"):
-                          continue
-                      zout.writestr(item, zin.read(item.filename))
-              os.replace(tmp, f)
-          for f in glob.glob(os.path.join(lib_dir, "sqlite-jdbc-*.jar")):
-              tmp = f + ".tmp"
-              with zipfile.ZipFile(f, "r") as zin, zipfile.ZipFile(tmp, "w", compression=zipfile.ZIP_DEFLATED) as zout:
-                  for item in zin.infolist():
-                      if item.filename.startswith("org/sqlite/native/") and not item.filename.startswith("org/sqlite/native/Linux/aarch64/"):
-                          continue
-                      zout.writestr(item, zin.read(item.filename))
-              os.replace(tmp, f)
-          '
-          mkdir -p arch_build_arm/pkg/DEBIAN
-          tar -xf control.tar.* -C arch_build_arm/pkg/DEBIAN
-          dpkg-deb --root-owner-group -Zxz -b arch_build_arm/pkg "$DEB_FILE"
-          rm -rf arch_build_arm/pkg/DEBIAN
-          rm -f debian-binary control.tar.* data.tar.*
-          
-          mkdir -p arch_build_arm/pkg/usr/share/applications
-          mkdir -p arch_build_arm/pkg/usr/share/icons/hicolor/256x256/apps
-          
-          cat << 'DESKTOP' > arch_build_arm/pkg/usr/share/applications/kitty-tune.desktop
-          [Desktop Entry]
-          Name=KittyTune
-          Exec=/opt/kitty-tune/bin/KittyTune %U
-          Icon=kittytune
-          Type=Application
-          Categories=AudioVideo;Audio;
-          MimeType=x-scheme-handler/kittytune;
-          DESKTOP
-          
-          cp arch_build_arm/pkg/opt/kitty-tune/lib/KittyTune.png arch_build_arm/pkg/usr/share/icons/hicolor/256x256/apps/kittytune.png
-          
-          cat << PKGEOF > arch_build_arm/pkg/.PKGINFO
-          pkgname = kitty-tune
-          pkgver = ${VERSION}-1
-          pkgdesc = KittyTune Desktop Music Player
-          url = https://github.com/alan7383/KittyTuneDesktop
-          builddate = REPLACE_BUILDDATE
-          packager = GitHub Actions <actions@github.com>
-          size = REPLACE_SIZE
-          arch = aarch64
-          license = custom
-          depend = java-runtime>=17
-          depend = hicolor-icon-theme
-          depend = alsa-lib
-          depend = gtk3
-          PKGEOF
-          
-          PKG_SIZE=$(du -sk arch_build_arm/pkg | cut -f1)
-          PKG_DATE=$(date +%s)
-          sed -i "s/REPLACE_SIZE/$PKG_SIZE/" arch_build_arm/pkg/.PKGINFO
-          sed -i "s/REPLACE_BUILDDATE/$PKG_DATE/" arch_build_arm/pkg/.PKGINFO
-          
-          cd arch_build_arm/pkg
-          tar -cf - .PKGINFO * | zstd -19 -T0 -q - -o ../../kitty-tune-${VERSION}-1-aarch64.pkg.tar.zst
-          cd ../..
+          DEBARCH=$([ "${{ matrix.arch }}" = "x64" ] && echo amd64 || echo arm64)
+          mkdir -p dist-linux
+          # Same names as the earlier releases: the updater, the AUR package and the Nix package look for them.
+          DEB=$(find build/compose/binaries -name '*.deb' | head -n 1)
+          RPM=$(find build/compose/binaries -name '*.rpm' | head -n 1)
+          test -n "$DEB" && cp "$DEB" "dist-linux/kitty-tune_${VERSION}_${DEBARCH}.deb"
+          test -n "$RPM" && cp "$RPM" "dist-linux/kitty-tune-${VERSION}-1.${{ matrix.pkgarch }}.rpm"
+          cp KittyTune-*-${{ matrix.pkgarch }}.AppImage dist-linux/
+          cp kitty-tune-*-${{ matrix.pkgarch }}.pkg.tar.zst dist-linux/
 
-      # Test the final Arch archive, which also supplies the AppImage payload.
-      # The DEB and RPM use the same Gradle runtime image.
-      - name: Verify packaged Linux ARM64 D-Bus integration
-        run: bash scripts/check-linux-package.sh "kitty-tune-${{ steps.get_version.outputs.VERSION }}-1-aarch64.pkg.tar.zst"
-
-      - name: Create Linux ARM64 AppImage Package (.AppImage)
-        run: |
-          VERSION=${{ steps.get_version.outputs.VERSION }}
-          mkdir -p appdir_arm/usr/bin
-          cp -r arch_build_arm/pkg/* appdir_arm/
-
-          cat << 'EOF' | sed 's/^[[:space:]]*//' > appdir_arm/AppRun
-          #!/bin/sh
-          HERE="$(dirname "$(readlink -f "$0")")"
-          export PATH="${HERE}/usr/bin:${HERE}/opt/kitty-tune/bin:${PATH}"
-          export LD_LIBRARY_PATH="${HERE}/usr/lib:${HERE}/opt/kitty-tune/lib:${LD_LIBRARY_PATH}"
-          exec "${HERE}/opt/kitty-tune/bin/KittyTune" "$@"
-          EOF
-          chmod +x appdir_arm/AppRun
-
-          cp appdir_arm/usr/share/applications/kitty-tune.desktop appdir_arm/kitty-tune.desktop
-          sed -i 's|^Exec=.*|Exec=KittyTune %U|' appdir_arm/kitty-tune.desktop
-          cp appdir_arm/usr/share/icons/hicolor/256x256/apps/kittytune.png appdir_arm/kittytune.png
-          cp appdir_arm/usr/share/icons/hicolor/256x256/apps/kittytune.png appdir_arm/KittyTune.png
-          cp appdir_arm/usr/share/icons/hicolor/256x256/apps/kittytune.png appdir_arm/.DirIcon
-          ln -sf ../../opt/kitty-tune/bin/KittyTune appdir_arm/usr/bin/KittyTune
-
-          wget -q -O appimagetool.AppImage https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-aarch64.AppImage
-          chmod +x appimagetool.AppImage
-          ./appimagetool.AppImage --appimage-extract
-          ARCH=aarch64 ./squashfs-root/AppRun -n appdir_arm "KittyTune-${VERSION}-aarch64.AppImage"
-          rm -rf squashfs-root appimagetool.AppImage appdir_arm
-
-      - name: Prepare Linux ARM64 Distribution Binaries
-        run: |
-          mkdir -p dist-linux-arm64
-          find build -name "*.deb" -exec cp {} dist-linux-arm64/ \;
-          find build -name "*.rpm" -exec cp {} dist-linux-arm64/ \;
-          cp KittyTune-*-aarch64.AppImage dist-linux-arm64/ 2>/dev/null || true
-          cp kitty-tune-*-aarch64.pkg.tar.zst dist-linux-arm64/ 2>/dev/null || true
-
-      - name: Upload Linux ARM64 Packages
+      - name: Upload Linux Packages
         uses: actions/upload-artifact@v7
         with:
-          name: KittyTune-Linux-arm64
-          path: dist-linux-arm64/*
+          name: KittyTune-Linux-${{ matrix.arch }}
+          path: dist-linux/*
 
   release:
     name: Publish Universal GitHub Release
     # only for a pushed tag: a manual run just leaves its installers as artifacts
     if: startsWith(github.ref, 'refs/tags/')
-    needs: [build-windows, build-macos, build-linux-x64, build-linux-arm64]
+    needs: [build-windows, build-macos, build-linux]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -514,6 +370,10 @@ jobs:
           name: ${{ github.ref_type == 'tag' && github.ref_name || 'KittyTune Desktop v1.0.20' }}
           draft: false
           prerelease: false
+          # The native 2.x line never takes GitHub's "latest" flag: it stays on the 1.9 JVM bridge, because 1.8 and
+          # older only read /releases/latest and cannot install a native package themselves. 2.x finds its own
+          # updates from the release list (UpdateManager.newestRelease).
+          make_latest: "false"
           body_path: CHANGELOG_RELEASE.md
           files: ./release-files/*
         env:

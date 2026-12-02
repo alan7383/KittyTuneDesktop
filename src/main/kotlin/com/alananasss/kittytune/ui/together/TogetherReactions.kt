@@ -52,7 +52,6 @@ import com.alananasss.kittytune.data.together.TogetherReaction
 import com.alananasss.kittytune.data.together.TogetherReactionEvent
 import com.alananasss.kittytune.ui.common.clearance
 import com.alananasss.kittytune.ui.common.rememberPlayerBarOverlap
-import javax.imageio.ImageIO
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -74,7 +73,7 @@ private val reactionBitmaps by lazy {
     TogetherReaction.entries.associateWith { reaction ->
         val path = "/together/reactions/${reaction.wireId}.png"
         val stream = checkNotNull(TogetherReaction::class.java.getResourceAsStream(path)) { "Missing $path" }
-        stream.use { ImageIO.read(it).toComposeImageBitmap() }
+        stream.use { checkNotNull(com.alananasss.kittytune.core.image.SkiaImages.decode(it.readBytes())) { "Bad $path" }.toComposeImageBitmap() }
     }
 }
 

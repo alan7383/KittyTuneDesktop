@@ -440,7 +440,8 @@
         @SerializedName("reveal_comments") val revealComments: Boolean? = null,
         @SerializedName("display_stats") val displayStats: Boolean? = null,
         val playCount: Long? = null,
-        val artists: List<com.alananasss.kittytune.data.spotify.SpotifyArtistRef>? = null
+        val artists: List<com.alananasss.kittytune.data.spotify.SpotifyArtistRef>? = null,
+        @Transient val localArtworkUri: String? = null
     ) {
         companion object {
             fun PublisherMetadata(
@@ -526,13 +527,21 @@
             get() = fullDurationMs?.takeIf { it > 0L } ?: durationMs
 
         val fullResArtwork: String
+            get() = localArtworkUri ?: catalogArtwork
+
+        internal val catalogArtwork: String
             get() {
-                if (artworkUrl != null) return artworkUrl.replace("large", "t500x500")
+                if (artworkUrl != null) {
+                    return if (artworkUrl.startsWith("http://") || artworkUrl.startsWith("https://")) {
+                        artworkUrl.replace("large", "t500x500")
+                    } else artworkUrl
+                }
                 return user?.avatarUrl.getHighResAvatarUrl() ?: "https://picsum.photos/200"
             }
 
         val thumbnailUrl: String
             get() {
+                localArtworkUri?.let { return it }
                 val base = artworkUrl?.takeIf { it.isNotBlank() }
                     ?: user?.avatarUrl?.takeIf { it.isNotBlank() }
                 return resolveThumbnailUrl(base)

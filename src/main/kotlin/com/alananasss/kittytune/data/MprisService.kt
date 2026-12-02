@@ -20,7 +20,6 @@ import org.freedesktop.dbus.interfaces.DBusInterface
 import org.freedesktop.dbus.interfaces.Properties
 import org.freedesktop.dbus.messages.DBusSignal
 import org.freedesktop.dbus.types.Variant
-import java.awt.EventQueue
 import java.io.Closeable
 import java.io.File
 import java.net.URI
@@ -150,7 +149,7 @@ class MprisService(
 
         if (track != null && previousTrackId == track.id && (movedBackward || jumpedForward)) {
             lastSeekedSignalMs = now
-            send(MprisPlayerInterface.Seeked(OBJECT_PATH, clamped * 1000L))
+            send { MprisPlayerInterface.Seeked(OBJECT_PATH, clamped * 1000L) }
         }
     }
 
@@ -193,7 +192,7 @@ class MprisService(
         lastUpdateTimeMs = now
         if (emitSeeked) {
             lastSeekedSignalMs = now
-            send(MprisPlayerInterface.Seeked(OBJECT_PATH, clamped * 1000L))
+            send { MprisPlayerInterface.Seeked(OBJECT_PATH, clamped * 1000L) }
         }
     }
 
@@ -210,7 +209,7 @@ class MprisService(
         if (driftMs >= maxDriftMs) {
             positionAtUpdateMs = clamped
             lastUpdateTimeMs = System.currentTimeMillis()
-            send(MprisPlayerInterface.Seeked(OBJECT_PATH, clamped * 1000L))
+            send { MprisPlayerInterface.Seeked(OBJECT_PATH, clamped * 1000L) }
         }
     }
 
@@ -259,7 +258,7 @@ class MprisService(
         positionAtUpdateMs = clamped
         lastUpdateTimeMs = now
         lastSeekedSignalMs = now
-        send(MprisPlayerInterface.Seeked(OBJECT_PATH, clamped * 1000L))
+        send { MprisPlayerInterface.Seeked(OBJECT_PATH, clamped * 1000L) }
         dispatchAction { onSeek(clamped) }
     }
 
@@ -268,13 +267,15 @@ class MprisService(
     }
 
     private fun sendPlayerPropertiesChanged(changed: Map<String, Variant<*>>) {
-        send(Properties.PropertiesChanged(OBJECT_PATH, PLAYER_INTERFACE, HashMap(changed), ArrayList()))
+        send { Properties.PropertiesChanged(OBJECT_PATH, PLAYER_INTERFACE, HashMap(changed), ArrayList()) }
     }
 
-    private fun send(message: DBusSignal) {
+    private inline fun send(buildMessage: () -> DBusSignal) {
         val conn = connection ?: return
-        runCatching { conn.sendMessage(message) }
-            .onFailure { e -> println("MPRIS: signal ${message.name} failed: ${e.message}") }
+        runCatching {
+            val message = buildMessage()
+            conn.sendMessage(message)
+        }.onFailure { e -> println("MPRIS: signal failed: ${e.message}") }
     }
 
     private fun playbackStatus(): String = when {
@@ -367,7 +368,7 @@ class MprisService(
         override fun isRemote(): Boolean = false
 
         override fun Raise() {
-            if (EventQueue.isDispatchThread()) onRaise() else EventQueue.invokeLater(onRaise)
+            com.alananasss.kittytune.core.UiThread.post(onRaise)
         }
         override fun Quit() = Unit
 
@@ -428,7 +429,7 @@ class MprisService(
             isPlaying = false
             announcedPlaybackStatus = "Stopped"
             sendPlayerPropertiesChanged(mapOf("PlaybackStatus" to Variant("Stopped", "s")))
-            if (previousPosition != 0L) send(MprisPlayerInterface.Seeked(OBJECT_PATH, 0L))
+            if (previousPosition != 0L) send { MprisPlayerInterface.Seeked(OBJECT_PATH, 0L) }
             dispatchAction(onStop)
         }
 
@@ -625,11 +626,7 @@ class MprisService(
             val album = track.displayAlbumTitle
             if (!album.isNullOrBlank()) meta["xesam:album"] = Variant(album, "s")
             track.permalinkUrl?.takeIf { it.isNotBlank() }?.let { meta["xesam:url"] = Variant(it, "s") }
-            // Local covers must remain literal paths: the SoundCloud size substitution in
-            // fullResArtwork would also rename files/directories containing "large".
-            val artwork = track.artworkUrl?.takeIf { File(it).isAbsolute || it.startsWith("file:") }
-                ?: track.fullResArtwork
-            (artworkUri(artwork) ?: fallbackArtworkUri)?.let { meta["mpris:artUrl"] = Variant(it, "s") }
+            (artworkUri(track.fullResArtwork) ?: fallbackArtworkUri)?.let { meta["mpris:artUrl"] = Variant(it, "s") }
             val effectiveDurationMs = durationMsOverride ?: track.effectiveFullDurationMs ?: track.durationMs
             effectiveDurationMs?.takeIf { it > 0 }?.let { meta["mpris:length"] = Variant(it * 1000L, "x") }
             return meta

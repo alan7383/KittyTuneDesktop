@@ -3,6 +3,7 @@ package com.alananasss.kittytune.ui.theme
 import com.alananasss.kittytune.R
 import com.alananasss.kittytune.core.AppDirs
 import java.io.File
+import java.net.JarURLConnection
 
 /**
  * The bundled variable font as a file on disk, never as a byte array.
@@ -32,9 +33,11 @@ internal object BundledFontFile {
 
     private fun extract(resource: String, name: String): File? {
         val connection = BundledFontFile::class.java.getResource(resource)?.openConnection() ?: return null
-        // The size in the file name: a font changed by an update never reuses a stale copy.
+        // Equal-sized font revisions still need separate cache files.
         val size = connection.contentLengthLong
-        val target = File(AppDirs.cacheDir, "fonts/${name.substringBeforeLast('.')}-$size.ttf")
+        val revision = (connection as? JarURLConnection)?.jarEntry?.crc?.takeIf { it >= 0 }
+            ?: connection.lastModified
+        val target = File(AppDirs.cacheDir, "fonts/${name.substringBeforeLast('.')}-$size-$revision.ttf")
         if (target.isFile && target.length() == size) return target
         target.parentFile.mkdirs()
         val partial = File(target.parentFile, "${target.name}.${ProcessHandle.current().pid()}.tmp")
