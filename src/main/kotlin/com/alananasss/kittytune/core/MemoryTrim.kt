@@ -6,6 +6,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import coil3.PlatformContext
 import coil3.SingletonImageLoader
+import com.alananasss.kittytune.utils.Logger
 import com.sun.management.HotSpotDiagnosticMXBean
 import java.lang.management.ManagementFactory
 import kotlinx.coroutines.delay
@@ -66,27 +67,33 @@ fun TrimMemoryWhileHidden(window: dev.nucleusframework.application.NucleusWindow
 private const val POLL_INTERVAL_MS = 1_000L
 
 /**
- * Hands back what can be rebuilt cheaply: the decoded covers, and every heap page the live data does not need.
+ * Clears decoded covers, then collects the heap and releases unused native allocations.
  *
- * The covers in Coil's memory cache are native memory the heap limit never sees, and they come back from the
- * disk cache in milliseconds. The heap is the larger part: G1 only shrinks it at the end of a collection
- * cycle, and only down to about three times the live data (`MaxHeapFreeRatio`, 70% free by default) — so a
- * collection alone, measured, gave back nothing at all. While nobody is looking the ratio is tightened, then a
- * cycle is requested. That cycle runs concurrently (the app is launched with `-XX:+ExplicitGCInvokesConcurrent`),
- * so music playing in the background never waits on it.
- *
- * The tight ratio is only safe out of sight. Kept on while the interface allocates it was what forced G1 into
- * full, stop-the-world collections twice a minute (see build.gradle.kts), and a hidden player that is only
- * decoding audio allocates next to nothing. [restoreMemorySizing] puts the defaults back on the way in.
+ * The native image caps the Serial GC's free chunk reserve for the collection only. On HotSpot,
+ * the free ratios stay tightened until [restoreMemorySizing] gives the visible window its headroom back.
  */
 fun releaseMemoryNow() {
-    com.alananasss.kittytune.utils.Logger.i("MemoryTrim", "Window put away: releasing memory")
+    Logger.i("MemoryTrim", "Window put away: releasing memory")
     SingletonImageLoader.get(PlatformContext.INSTANCE).memoryCache?.clear()
-    HeapSizing.tighten()
-    System.gc()
+    if (NativeImageFlag.ACTIVE) {
+        val committedBefore = if (Logger.isDebug) committedHeapMiB() else null
+        NativeHeapTuning.collectIdleHeap()
+        if (committedBefore != null) {
+            committedHeapMiB()?.let { committedAfter ->
+                Logger.i("MemoryTrim", "Committed Java heap: $committedBefore -> $committedAfter MiB")
+            }
+        }
+    } else {
+        HeapSizing.tighten()
+        System.gc()
+    }
     com.alananasss.kittytune.utils.NativeMemoryManager.trim()
     WorkingSet.trimSoon()
 }
+
+private fun committedHeapMiB(): Long? = runCatching {
+    ManagementFactory.getMemoryMXBean().heapMemoryUsage.committed / (1024 * 1024)
+}.getOrNull()
 
 /**
  * Hands the physical pages of a put-away window back to Windows.
@@ -97,8 +104,7 @@ fun releaseMemoryNow() {
  * needs RAM, or back to us in a soft fault if we touch them first. Music playing in the tray faults back the
  * few pages the decoder uses within a second; the rest only returns when the window is shown again.
  *
- * Delayed because the collection [releaseMemoryNow] asks for runs concurrently: trimming before it finishes
- * would only have the collector fault the heap straight back in.
+ * The delay gives concurrent collection and native reference cleanup time to finish.
  */
 private object WorkingSet {
     private const val TRIM_DELAY_MS = 8_000L
@@ -128,7 +134,7 @@ private object WorkingSet {
                     // GetCurrentProcess() is the pseudo-handle -1, and (SIZE_T)-1 for both bounds is the documented
                     // way to empty the working set. SIZE_T is 64-bit on the only Windows we ship for.
                     api.SetProcessWorkingSetSize(com.sun.jna.Pointer(-1L), -1L, -1L)
-                }.onFailure { com.alananasss.kittytune.utils.Logger.w("MemoryTrim", "Working set trim failed: ${it.message}") }
+                }.onFailure { Logger.w("MemoryTrim", "Working set trim failed: ${it.message}") }
             } else {
                 // Reclaim native buffers freed by Cleaners / JavaCPP once the concurrent GC settles.
                 com.alananasss.kittytune.utils.NativeMemoryManager.trim()
@@ -142,10 +148,10 @@ private object WorkingSet {
     }
 }
 
-/** Gives G1 its usual headroom back, for an interface that is about to allocate again. */
+/** Cancels pending reclamation and restores the HotSpot heap ratios for the visible window. */
 fun restoreMemorySizing() {
     WorkingSet.cancel()
-    HeapSizing.restore()
+    if (!NativeImageFlag.ACTIVE) HeapSizing.restore()
 }
 
 /**
@@ -158,10 +164,9 @@ private object HeapSizing {
     private const val TIGHT_MIN_FREE = "5"
     private const val TIGHT_MAX_FREE = "15"
 
-    // HotSpot only: the shipped native image has no such bean (it is null there), see NativeYoungGen.
-    private val bean: HotSpotDiagnosticMXBean? =
-        if (NativeImageFlag.ACTIVE) null
-        else runCatching { ManagementFactory.getPlatformMXBean(HotSpotDiagnosticMXBean::class.java) }.getOrNull()
+    private val bean = runCatching {
+        ManagementFactory.getPlatformMXBean(HotSpotDiagnosticMXBean::class.java)
+    }.getOrNull()
     private val defaultMinFree = runCatching { bean?.getVMOption(MIN_FREE)?.value }.getOrNull()
     private val defaultMaxFree = runCatching { bean?.getVMOption(MAX_FREE)?.value }.getOrNull()
 
@@ -171,53 +176,21 @@ private object HeapSizing {
     @Synchronized
     fun tighten() {
         if (isTight) return
-        if (NativeImageFlag.ACTIVE) NativeYoungGen.tighten() else {
-            set(MIN_FREE, TIGHT_MIN_FREE)
-            set(MAX_FREE, TIGHT_MAX_FREE)
-        }
+        set(MIN_FREE, TIGHT_MIN_FREE)
+        set(MAX_FREE, TIGHT_MAX_FREE)
         isTight = true
     }
 
     @Synchronized
     fun restore() {
         if (!isTight) return
-        if (NativeImageFlag.ACTIVE) NativeYoungGen.restore() else {
-            defaultMaxFree?.let { set(MAX_FREE, it) }
-            defaultMinFree?.let { set(MIN_FREE, it) }
-        }
+        defaultMaxFree?.let { set(MAX_FREE, it) }
+        defaultMinFree?.let { set(MIN_FREE, it) }
         isTight = false
     }
 
     private fun set(name: String, value: String) {
         runCatching { bean?.setVMOption(name, value) }
-            .onFailure { com.alananasss.kittytune.utils.Logger.w("MemoryTrim", "Could not set $name=$value: ${it.message}") }
-    }
-}
-
-/**
- * The native image's counterpart of the free ratios. The shipped executable is a GraalVM native image with no
- * HotSpot diagnostic bean, so tightening the ratios did nothing there and a minimised window kept every heap page
- * (seen on macOS). Its Serial collector keeps free heap chunks around up to about the size of the young
- * generation, so the young generation is narrowed while nobody is looking: the full collection that follows then
- * unmaps the excess. A hidden player decoding audio allocates very little, so the small eden costs nothing.
- * [NativeHeapTuning] changes the same option at runtime, which is how we know it can be changed.
- */
-private object NativeYoungGen {
-    private const val OPTION = "MaxNewSize"
-    private const val HIDDEN_BYTES = 8L * 1024 * 1024
-    private var before: Long? = null
-
-    fun tighten() {
-        runCatching {
-            before = org.graalvm.nativeimage.RuntimeOptions.get<Long>(OPTION)
-            org.graalvm.nativeimage.RuntimeOptions.set(OPTION, HIDDEN_BYTES)
-        }.onFailure { com.alananasss.kittytune.utils.Logger.w("MemoryTrim", "Could not narrow $OPTION: ${it.message}") }
-    }
-
-    fun restore() {
-        val value = before ?: return
-        before = null
-        runCatching { org.graalvm.nativeimage.RuntimeOptions.set(OPTION, value) }
-            .onFailure { com.alananasss.kittytune.utils.Logger.w("MemoryTrim", "Could not restore $OPTION: ${it.message}") }
+            .onFailure { Logger.w("MemoryTrim", "Could not set $name=$value: ${it.message}") }
     }
 }

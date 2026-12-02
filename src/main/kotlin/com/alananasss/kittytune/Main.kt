@@ -163,7 +163,6 @@ fun main(args: Array<String>) {
     // Arguments are files the OS asked us to open ("Open with", a double-click on an associated file).
     if (!com.alananasss.kittytune.core.SingleInstance.acquire(args.toList())) return
     com.alananasss.kittytune.core.StateTrace.installIfRequested()
-    com.alananasss.kittytune.core.NativeHeapTuning.narrowAfterStartup()
     com.alananasss.kittytune.core.PerformanceSettings.applyAtStartup()
     if (!trainStartupCache && System.getProperty("os.name").startsWith("Windows", ignoreCase = true)) {
         com.alananasss.kittytune.core.ProtocolHandlerInstaller.registerAsync()
