@@ -14,6 +14,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Before
@@ -77,6 +78,7 @@ class AiDetectionManagerTest {
         previousPrefs = Prefs.snapshot()
         val prefs = PlayerPreferences()
         prefs.aiSelectedModel = AiModelType.ARTIFACTNET
+        prefs.aiShowBadge = true
         prefs.aiGpuAccelerationEnabled = false
         prefs.aiSelectedGpuId = GpuDevice.ID_CPU
         prefs.aiScoreThreshold = 0.70f
@@ -475,6 +477,33 @@ class AiDetectionManagerTest {
         assertEquals(0.963f, AiDetectionManager.getPeakScore(), 0.001f)
         assertEquals(0.963f, AiDetectionManager.result.value?.score ?: 0f, 0.001f)
         assertTrue(AiDetectionManager.isAiConfirmed())
+    }
+
+    @Test
+    fun disabledProcessorDoesNotAnalyzeAnAlreadyLoadedModel() {
+        assumeOnnxRuntime()
+        assertTrue(AiDetectionManager.isModelLoaded())
+        AiDetectionManager.resetResult()
+        val prefs = PlayerPreferences().apply {
+            aiShowBadge = false
+            aiAutoSkip = false
+        }
+        val processor = AiDetectionAudioProcessor()
+        try {
+            processor.setPreferences(prefs)
+            processor.configure(AudioFormat(44100, 2))
+            processor.resetForNewTrack()
+            val pcm = sine440(sr = 44100, durationSec = 4)
+            repeat(2) {
+                val input = ByteBuffer.wrap(pcm)
+                processor.queueInput(input)
+                assertFalse(input.hasRemaining())
+                assertEquals(-1, processor.getOutput().mismatch(ByteBuffer.wrap(pcm)))
+            }
+            assertNull("Disabled detection must not submit a checkpoint", AiDetectionManager.result.value)
+        } finally {
+            processor.reset()
+        }
     }
 
     @Test
