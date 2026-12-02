@@ -13,6 +13,7 @@ Run repository commands from the repository root unless a guide says otherwise.
 
 - [MPRIS](MPRIS.md)
 - [Linux D-Bus validation](linux-dbus-validation.md)
+- [Linux memory trim validation](linux-memory-trim-validation.md)
 - [Linux update selection](linux-update-selection.md)
 - [Update path validation](update-path-validation.md)
 - [macOS desktop integration](macos-desktop-integration.md)
