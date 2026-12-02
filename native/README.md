@@ -183,7 +183,8 @@ heap or audio processing.
 ## Formatting locales
 
 Native builds include the eight app languages plus Italian, Japanese, Arabic and
-Chinese for system-default formatting. This is a bounded list, not IncludeAllLocales.
+Chinese for system-default formatting, plus the Egyptian Arabic regional variant
+for its decimal separator. This is a bounded list, not IncludeAllLocales.
 The native locale probe compares January names and decimal separators with the JVM
 for all twelve language groups and records executable size and compilation time.
 Other system locales retain the JDK/native-image fallback behavior.
