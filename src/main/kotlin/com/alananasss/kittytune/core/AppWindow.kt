@@ -50,6 +50,91 @@ fun NucleusWindow.isMinimizedNow(): Boolean {
 }
 
 private const val WS_MINIMIZE = 0x20000000
+private const val WS_POPUP = 0x80000000.toInt()
+private const val WS_CAPTION = 0x00C00000
+private const val WS_SYSMENU = 0x00080000
+private const val WS_MINIMIZEBOX = 0x00020000
+private const val WS_MAXIMIZEBOX = 0x00010000
+private const val NATIVE_CAPTION = WS_CAPTION or WS_SYSMENU or WS_MINIMIZEBOX or WS_MAXIMIZEBOX
+
+/**
+ * Takes the native caption off a borderless window (Windows only; a no-op elsewhere or when already done).
+ *
+ * Tao creates undecorated windows with WS_CAPTION and hides the title bar by drawing over it. When such a window
+ * is activated (a click, the start of a drag) Windows repaints its own non-client area first, and the classic
+ * caption ("KittyTune Mini Player" and its close box) shows for a moment. A popup-style window has no caption
+ * for Windows to paint, and dragging by HTCAPTION hit-tests still works on it.
+ */
+fun NucleusWindow.removeNativeCaption() {
+    val hwnd = hwnd() ?: return
+    runCatching { NoNonClientPaint.install(hwnd) }
+    runCatching {
+        val user32 = User32.INSTANCE
+        val style = user32.GetWindowLong(hwnd, WinUser.GWL_STYLE)
+        if (style and NATIVE_CAPTION == 0 && style and WS_POPUP != 0) return
+        user32.SetWindowLong(hwnd, WinUser.GWL_STYLE, (style and NATIVE_CAPTION.inv()) or WS_POPUP)
+        user32.SetWindowPos(
+            hwnd, null, 0, 0, 0, 0,
+            WinUser.SWP_NOMOVE or WinUser.SWP_NOSIZE or WinUser.SWP_NOZORDER or WinUser.SWP_NOACTIVATE or WinUser.SWP_FRAMECHANGED,
+        )
+    }
+}
+
+/**
+ * Keeps Windows from painting a non-client area over a borderless window.
+ *
+ * Even without a caption style, DefWindowProc repaints the non-client area when the window is activated
+ * (WM_NCACTIVATE) and on WM_NCPAINT, and over Tao's transparent surface that shows as the classic title bar for a
+ * moment. The window is subclassed (SetWindowSubclass, on the thread that owns it: Tao's loop, where composition
+ * effects run): WM_NCACTIVATE goes on with lParam -1, which tells DefWindowProc not to repaint, and WM_NCPAINT is
+ * dropped. Every other message goes to Tao unchanged.
+ */
+private object NoNonClientPaint {
+    private const val WM_NCPAINT = 0x0085
+    private const val WM_NCACTIVATE = 0x0086
+    private const val WM_NCDESTROY = 0x0082
+    private val SUBCLASS_ID = com.sun.jna.platform.win32.BaseTSD.ULONG_PTR(0x4B54_4E43) // "KTNC"
+
+    interface SubclassProc : com.sun.jna.win32.StdCallLibrary.StdCallCallback {
+        fun callback(
+            hWnd: WinDef.HWND, uMsg: Int, wParam: WinDef.WPARAM, lParam: WinDef.LPARAM,
+            uIdSubclass: com.sun.jna.platform.win32.BaseTSD.ULONG_PTR, dwRefData: com.sun.jna.platform.win32.BaseTSD.ULONG_PTR,
+        ): WinDef.LRESULT
+    }
+
+    @Suppress("FunctionName")
+    private interface Comctl32 : com.sun.jna.win32.StdCallLibrary {
+        fun SetWindowSubclass(hWnd: WinDef.HWND, pfnSubclass: SubclassProc, uIdSubclass: com.sun.jna.platform.win32.BaseTSD.ULONG_PTR, dwRefData: com.sun.jna.platform.win32.BaseTSD.ULONG_PTR): Boolean
+        fun RemoveWindowSubclass(hWnd: WinDef.HWND, pfnSubclass: SubclassProc, uIdSubclass: com.sun.jna.platform.win32.BaseTSD.ULONG_PTR): Boolean
+        fun DefSubclassProc(hWnd: WinDef.HWND, uMsg: Int, wParam: WinDef.WPARAM, lParam: WinDef.LPARAM): WinDef.LRESULT
+    }
+
+    private val comctl32 by lazy { com.sun.jna.Native.load("comctl32", Comctl32::class.java) }
+    private val installed = java.util.Collections.synchronizedSet(HashSet<Long>())
+
+    /** One callback for every window, held here so it is never collected while Windows can call it. */
+    private val proc = object : SubclassProc {
+        override fun callback(
+            hWnd: WinDef.HWND, uMsg: Int, wParam: WinDef.WPARAM, lParam: WinDef.LPARAM,
+            uIdSubclass: com.sun.jna.platform.win32.BaseTSD.ULONG_PTR, dwRefData: com.sun.jna.platform.win32.BaseTSD.ULONG_PTR,
+        ): WinDef.LRESULT = when (uMsg) {
+            WM_NCPAINT -> WinDef.LRESULT(0)
+            WM_NCACTIVATE -> comctl32.DefSubclassProc(hWnd, uMsg, wParam, WinDef.LPARAM(-1))
+            WM_NCDESTROY -> {
+                installed.remove(Pointer.nativeValue(hWnd.pointer))
+                comctl32.RemoveWindowSubclass(hWnd, this, SUBCLASS_ID)
+                comctl32.DefSubclassProc(hWnd, uMsg, wParam, lParam)
+            }
+            else -> comctl32.DefSubclassProc(hWnd, uMsg, wParam, lParam)
+        }
+    }
+
+    fun install(hwnd: WinDef.HWND) {
+        val key = Pointer.nativeValue(hwnd.pointer)
+        if (!installed.add(key)) return
+        if (!comctl32.SetWindowSubclass(hwnd, proc, SUBCLASS_ID, com.sun.jna.platform.win32.BaseTSD.ULONG_PTR(0))) installed.remove(key)
+    }
+}
 
 /** Whether the window is on screen: shown and not minimised. */
 fun NucleusWindow.isShowingOnScreen(): Boolean {

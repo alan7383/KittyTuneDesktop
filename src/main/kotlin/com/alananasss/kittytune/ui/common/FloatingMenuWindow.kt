@@ -1,5 +1,6 @@
 package com.alananasss.kittytune.ui.common
 
+import com.alananasss.kittytune.core.removeNativeCaption
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
@@ -149,6 +150,12 @@ private fun WaylandFloatingMenu(request: FloatingMenuRequest) {
             },
         ) {
             val window = nucleusWindow
+            androidx.compose.runtime.LaunchedEffect(window) {
+                repeat(4) {
+                    window.removeNativeCaption()
+                    kotlinx.coroutines.delay(150)
+                }
+            }
             androidx.compose.runtime.LaunchedEffect(window) {
                 var hadFocus = false
                 window.focusFlow.collect { focused ->

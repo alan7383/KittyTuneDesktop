@@ -1,5 +1,6 @@
 package com.alananasss.kittytune.ui.common
 
+import com.alananasss.kittytune.core.removeNativeCaption
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
@@ -59,6 +60,14 @@ internal fun FloatingComposeWindow(
         },
     ) {
         val native = nucleusWindow
+        // Borderless: no native caption for Windows to flash when the window is clicked or dragged. Tao may set
+        // the styles again when it shows the window, hence a few passes on each show.
+        androidx.compose.runtime.LaunchedEffect(native, visible) {
+            repeat(4) {
+                native.removeNativeCaption()
+                kotlinx.coroutines.delay(150)
+            }
+        }
         val scope = androidx.compose.runtime.remember(native) {
             object : FloatingWindowScope {
                 override val window: NucleusWindow = native
