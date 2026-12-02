@@ -672,13 +672,34 @@ val generateGraalvmExtraMetadata = tasks.register("generateGraalvmExtraMetadata"
     }
 }
 
-// Windows: no AWT at run time. The clipboard is Win32's (WindowsClipboard), links open through ShellExecute
-// (AppUriHandler) and Compose's cursors are substituted (Target_..._PointerIcon_desktopKt), so nothing loads
-// awt.dll. Nucleus would still copy the AWT DLLs and, for them, HotSpot's own jvm.dll (15 MB): awt.dll imports
-// java.dll, which imports jvm.dll. None of them is ever loaded, so none of them is shipped.
-if (desktopIsWindows) {
-    tasks.matching { it.name in setOf("copyGraalvmAwtDlls", "copyGraalvmJvmDll", "copyGraalvmJawtToBin") }.configureEach {
-        enabled = false
+// No AWT at run time, on any OS. The clipboard is the OS's own (WindowsClipboard, MacClipboard, Nucleus' GTK one
+// on Linux), links open through the OS shell (AppUriHandler) and Compose's cursors are substituted
+// (Target_..._PointerIcon_desktopKt), so nothing loads libawt. Nucleus would still copy the AWT libraries and, for
+// them, HotSpot's own libjvm (15 MB on Windows): libawt links libjava, which links libjvm. Skiko only dlopens
+// libjawt for its AWT layer, which Tao windows never use. None of them is ever loaded, so none is shipped.
+tasks.matching {
+    it.name in setOf(
+        "copyGraalvmAwtDlls", "copyGraalvmJvmDll", "copyGraalvmJawtToBin", // Windows
+        "copyGraalvmAwtDylibs", "copyGraalvmJawtToLib", // macOS
+        "copyGraalvmAwtSoLibs", "copyGraalvmJvmSo", // Linux
+    )
+}.configureEach {
+    enabled = false
+}
+
+// Every MSI keeps the user's taskbar pin across upgrades: see packaging/windows/keep-taskbar-pin.ps1.
+tasks.matching { it.name in setOf("packageGraalvmMsi", "packageMsi", "packageReleaseMsi") }.configureEach {
+    val pinScript = layout.projectDirectory.file("packaging/windows/keep-taskbar-pin.ps1").asFile
+    doLast {
+        outputs.files.asFileTree.matching { include("**/*.msi") }.forEach { msi ->
+            val proc = ProcessBuilder(
+                "powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
+                "-File", pinScript.absolutePath, "-Msi", msi.absolutePath,
+            ).redirectErrorStream(true).start()
+            val log = proc.inputStream.bufferedReader().readText()
+            if (log.isNotBlank()) logger.lifecycle(log.trimEnd())
+            check(proc.waitFor() == 0) { "keep-taskbar-pin.ps1 failed for $msi" }
+        }
     }
 }
 
