@@ -54,7 +54,7 @@ Connect your SoundCloud account full two-way synchronization: your likes, playli
 | Music discovery | My Wave personalized endless radio, ShazamKit song recognition, and collectible Music Passport |
 | Android & Desktop synchronized playback | Control your Music no matter where you go, completely wirelessly!
 
- <sub><sup>To synchronize playback between paired Android and desktop devices, see the [Connect guide](CONNECT.md).</sup></sub>
+ <sub><sup>To synchronize playback between paired Android and desktop devices, see the [Connect guide](docs/CONNECT.md).</sup></sub>
 
 </details>
 
@@ -177,7 +177,7 @@ Pre-built binaries for Linux, Windows, and macOS are available on the [releases 
 | Debian / Ubuntu / Mint | Debian package (`.deb`) | `sudo apt install ./kitty-tune_*_amd64.deb` |
 | Fedora / RHEL | RPM package (`.rpm`) | `sudo dnf install ./kitty-tune-*.rpm` |
 | openSUSE / SUSE | RPM package (`.rpm`) | `sudo zypper install ./kitty-tune-*.rpm` |
-| Windows x64 | Portable ZIP with bundled Java runtime | [Windows guide](WINDOWS.md) |
+| Windows x64 | Portable ZIP with bundled Java runtime | [Windows guide](docs/WINDOWS.md) |
 
 ## Windows and macOS
 
@@ -188,7 +188,7 @@ Download pre-compiled binaries from the [releases](https://github.com/alan7383/K
 * Windows: MSI installer or portable ZIP archive
 * MacOS: DMG disk image
 
-Detailed Windows build and runtime notes are available in the [Windows guide](WINDOWS.md).
+Detailed Windows build and runtime notes are available in the [Windows guide](docs/WINDOWS.md).
 
 </details>
 
@@ -337,6 +337,8 @@ cd KittyTuneDesktop
 # Package binary for your operating system
 ./gradlew packageDistributionForCurrentOS
 ```
+
+Additional guides and development notes are listed in the [documentation index](docs/README.md).
 
 # Credits and license
 
