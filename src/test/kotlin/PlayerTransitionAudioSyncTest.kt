@@ -1,13 +1,21 @@
 package com.alananasss.kittytune
 
 import com.alananasss.kittytune.audio.AudioEngine
+import com.alananasss.kittytune.data.playbackKey
+import com.alananasss.kittytune.domain.Track
 import com.alananasss.kittytune.media.MediaItem
 import com.alananasss.kittytune.media.Player
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.net.InetAddress
+import java.net.ServerSocket
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import kotlin.concurrent.thread
 
 /**
  * Tests verifying that track transitions, stop, and queue actions never leak previous audio
@@ -135,5 +143,66 @@ class PlayerTransitionAudioSyncTest {
         player.cancelCrossfade()
         assertFalse(player.isCrossfadingOut)
         player.release()
+    }
+
+    @Test
+    fun manualSelectionRetiresBothDecksWhileThePrebufferedStreamIsStillOpening() {
+        val player = Player()
+        val requestOpened = CountDownLatch(1)
+        val nextRequestOpened = CountDownLatch(1)
+        val sendResponse = CountDownLatch(1)
+        try {
+            ServerSocket(0, 1, InetAddress.getByName("127.0.0.1")).use { server ->
+                thread(isDaemon = true) {
+                    runCatching {
+                        server.accept().use {
+                            requestOpened.countDown()
+                            server.accept().use {
+                                nextRequestOpened.countDown()
+                                sendResponse.await(10, TimeUnit.SECONDS)
+                            }
+                        }
+                    }
+                }
+                val baseUrl = "http://127.0.0.1:${server.localPort}"
+                val outgoing = MediaItem.Builder().setMediaId("1").setUri("$baseUrl/outgoing.wav").build()
+                val incoming = Track(id = 2, title = "Prebuffered", artworkUrl = null, durationMs = null, user = null, source = "local")
+                val item = MediaItem.Builder().setMediaId("2").setTrack(incoming)
+                    .setUri("$baseUrl/incoming.wav").build()
+                player.setMediaItem(outgoing)
+                val oldDeck = player.activeEngine
+
+                player.prebufferTransition(item, incoming)
+                assertTrue("The prebuffer should open the stream", requestOpened.await(5, TimeUnit.SECONDS))
+                val prebufferDeadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(2)
+                while (!player.isPrebuffered(incoming) && System.nanoTime() < prebufferDeadline) Thread.sleep(5)
+                assertTrue(player.isPrebuffered(incoming))
+                val selection = MediaItem.Builder().setMediaId("2").setTrack(incoming).build()
+                player.crossfadeToMediaItem(selection, 0L, 6000L)
+                val mixDeck = player.activeEngine
+                assertEquals(item.uri, mixDeck.currentUrl)
+                assertEquals(incoming.playbackKey(), player.crossfadePlayback.value?.incomingTrack)
+
+                player.stop()
+                assertFalse(player.isCrossfadingOut)
+                assertNull(player.crossfadePlayback.value)
+                assertNull(oldDeck.currentUrl)
+                assertNull(mixDeck.currentUrl)
+                assertNotSame("The next track must not wait on the stopped stream's decoder", mixDeck, player.activeEngine)
+
+                val next = MediaItem.Builder().setMediaId("3").setUri("$baseUrl/next.wav").build()
+                player.setMediaItem(next)
+                player.prepare()
+                player.play()
+                assertTrue("The next track should open before the interrupted stream responds",
+                    nextRequestOpened.await(2, TimeUnit.SECONDS))
+                assertEquals(next.uri, player.activeEngine.currentUrl)
+                assertEquals(player.volume, player.activeEngine.getVolume(), 0.01f)
+                sendResponse.countDown()
+            }
+        } finally {
+            sendResponse.countDown()
+            player.release()
+        }
     }
 }

@@ -167,8 +167,11 @@ internal fun StatsHeader(
     val isNarrow = maxWidth < 560.dp
     val combineControls = maxWidth >= 780.dp
     Column(Modifier.fillMaxWidth().padding(start = if (isNarrow) 16.dp else 24.dp, end = if (isNarrow) 8.dp else 16.dp, top = 12.dp, bottom = 8.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f, fill = isNarrow)) {
                 Text(
                     str("listening_stats_title"),
                     style = if (isNarrow) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineMedium,
@@ -181,6 +184,7 @@ internal fun StatsHeader(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+            if (!isNarrow) Spacer(Modifier.width(16.dp))
             Box {
                 if (isNarrow) {
                     FilledTonalIconButton(shapes = IconButtonDefaults.shapes(), onClick = { styleMenu = true }) {
@@ -223,20 +227,18 @@ internal fun StatsHeader(
             Surface(
                 shape = RoundedCornerShape(22.dp),
                 color = MaterialTheme.colorScheme.surfaceContainerLow,
-                modifier = Modifier.fillMaxWidth(),
             ) {
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(6.dp),
+                    modifier = Modifier.padding(6.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     PeriodSelectorGroup(
                         period = period,
                         isNarrow = false,
+                        fillMaxWidth = false,
                         onSelect = onSelect,
-                        modifier = Modifier.widthIn(min = 380.dp, max = 560.dp),
                     )
-                    Spacer(Modifier.weight(1f))
                     if (period != ReportPeriod.ALL_TIME) {
                         PeriodNavigatorBar(
                             report = report,
@@ -248,7 +250,7 @@ internal fun StatsHeader(
                             onNext = onNext,
                             onReset = onReset,
                             containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                            modifier = Modifier.widthIn(min = 260.dp, max = 380.dp),
+                            modifier = Modifier.weight(1f, fill = false).widthIn(min = 240.dp, max = 320.dp),
                         )
                     } else if (report != null) {
                         Surface(
@@ -310,13 +312,14 @@ private fun PeriodSelectorGroup(
     isNarrow: Boolean,
     onSelect: (ReportPeriod) -> Unit,
     modifier: Modifier = Modifier,
+    fillMaxWidth: Boolean = true,
 ) {
     com.alananasss.kittytune.ui.common.ExpressiveConnectedButtonGroup(
         options = ReportPeriod.entries,
         selectedOption = period,
         onOptionSelected = onSelect,
         modifier = modifier,
-        fillMaxWidth = true,
+        fillMaxWidth = fillMaxWidth,
         contentPadding = if (isNarrow) PaddingValues(horizontal = 6.dp) else null,
         labelProvider = { value ->
             Text(

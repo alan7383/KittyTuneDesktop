@@ -209,7 +209,11 @@ class FeedViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             try {
                 val result = if (previous) api.unfollowUser(id) else api.followUser(id)
-                if (!result.isSuccessful) followState[id] = previous
+                if (!result.isSuccessful) {
+                    followState[id] = previous
+                } else {
+                    com.alananasss.kittytune.data.DownloadManager.refreshFollowings()
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {

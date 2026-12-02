@@ -72,6 +72,27 @@ def master_locations():
                 locations.append({"opsz": opsz, "wdth": width, "wght": weight, "ROND": 100})
                 locations.append({"opsz": opsz, "wdth": width, "wght": weight, "slnt": -10})
 
+    # Condensed display bowls and multi-stem letters need intermediate
+    # outlines when width, size and weight are changed together.
+    for opsz, width, roundness in (
+        (72, 100, 100),
+        (144, 25, 0), (144, 25, 100), (144, 65, 100),
+        (144, 100, 0), (144, 100, 100), (144, 151, 100),
+    ):
+        locations.extend(
+            {"opsz": opsz, "wdth": width, "ROND": roundness, "wght": weight}
+            for weight in (550, 700, 900, 950, 1000)
+        )
+    locations.extend(
+        {"opsz": 14, "ROND": 100, "GRAD": 100, "wght": weight}
+        for weight in (250, 550, 700, 900, 1000)
+    )
+    for slant in (0, -10):
+        locations.extend(
+            {"opsz": 144, "wdth": 25, "ROND": 100, "GRAD": 100, "slnt": slant, "wght": weight}
+            for weight in (1, 400, 550, 700, 900, 950, 1000)
+        )
+
     defaults = {"opsz": 18, "wdth": 100, "wght": 400, "GRAD": 0, "ROND": 0, "slnt": 0}
     deduped, seen = [], set()
     for loc in locations:

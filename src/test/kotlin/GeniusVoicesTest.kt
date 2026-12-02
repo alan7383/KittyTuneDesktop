@@ -8,6 +8,20 @@ import kotlin.test.assertNull
 /** Who sings which line, from a Genius page's section headers and formatting (issue #66). */
 class GeniusVoicesTest {
 
+    @Test
+    fun unmatchedLyricsCannotConfirmASecondVoice() {
+        val lines = listOf(
+            LyricLine("Frost covers every window", 1_000L, 2_000L),
+            LyricLine("Jagged cliffs disappear", 2_000L, 3_000L),
+        )
+        val page = listOf(
+            GeniusVoices.PageLine("Frost covers every window", listOf("A")),
+            GeniusVoices.PageLine("Midnight music in a desert", listOf("B")),
+        )
+
+        assertNull(GeniusVoices.voicesFor(lines, page, creditedArtists = listOf("A")))
+    }
+
     private fun lines(vararg texts: String) = texts.mapIndexed { i, t -> LyricLine(t, i * 1_000L, i * 1_000L + 900) }
 
     @Test

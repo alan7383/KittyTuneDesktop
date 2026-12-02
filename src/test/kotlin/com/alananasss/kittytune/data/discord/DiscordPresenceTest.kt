@@ -113,7 +113,82 @@ class DiscordPresenceTest {
         assertEquals(2, song.getInt("status_display_type"))
         val soundCloud = discordActivity(track, null, false, 0, 180_000, DiscordStatusDisplay.SOUNDCLOUD)
         assertEquals("SoundCloud", soundCloud.getString("name"))
+        assertEquals(1, soundCloud.getInt("status_display_type"))
+        assertEquals("Track title — The artist", soundCloud.getString("details"))
+        assertEquals("SoundCloud", soundCloud.getString("state"))
         assertEquals("pause", soundCloud.getJSONObject("assets").getString("small_image"))
+
+        val singleChar = discordActivity(
+            track.copy(title = "X", user = User(id = 2, username = "V", avatarUrl = null)),
+            null, true, 0, 180_000, DiscordStatusDisplay.ARTIST,
+        )
+        assertTrue(singleChar.getString("details").length >= 2)
+        assertTrue(singleChar.getString("state").length >= 2)
+    }
+
+    @Test
+    fun anonymousModeHidesTrackMetadataAndTracksCumulativeListeningTime() {
+        val prevLang = com.alananasss.kittytune.core.Strings.appLanguage
+        com.alananasss.kittytune.core.Strings.appLanguage = "en"
+        try {
+            val clock = DiscordAnonymousClock()
+            assertEquals(90L, clock.startTimestampSec(90_000L))
+            // Listen 10s (90s -> 100s), pause for 50s (100s -> 150s), listen another 15s (150s -> 165s):
+            // 25s cumulative listening at t=165s means startSec = 140s.
+            clock.onPaused(100_000L)
+            val resumedStart = clock.startTimestampSec(150_000L)
+            assertEquals(140L, resumedStart)
+            assertEquals(140L, clock.startTimestampSec(165_000L))
+
+            val track = Track(
+                id = 1, title = "Secret Song", artworkUrl = "https://example.org/secret-cover.png", durationMs = 240_000,
+                user = User(id = 2, username = "Secret Artist", avatarUrl = null), permalinkUrl = "https://example.org/secret-track",
+            )
+            val anonymousPlaying = discordActivity(
+                track = track,
+                contextName = "Secret Playlist",
+                isPlaying = true,
+                positionMs = 45_000L,
+                durationMs = 240_000L,
+                mode = DiscordStatusDisplay.SONG,
+                liveInviteUrl = "https://example.org/live",
+                party = DiscordActivityParty("party-id", listOf(2, 16)),
+                showCover = true,
+                showTimestamps = true,
+                showLinks = true,
+                effectsSummary = "Bass Boost",
+                anonymous = true,
+                anonymousStartSec = 140L,
+                nowMs = 165_000L,
+            )
+            val json = anonymousPlaying.toString()
+            assertFalse(json.contains("Secret Song") || json.contains("Secret Artist") || json.contains("Secret Playlist") || json.contains("Bass Boost") || json.contains("secret-cover") || json.contains("secret-track"))
+            assertEquals(2, anonymousPlaying.getInt("type"))
+            assertEquals("KittyTune", anonymousPlaying.getString("name"))
+            assertEquals(0, anonymousPlaying.getInt("status_display_type"))
+            assertEquals("Listening to music", anonymousPlaying.getString("details"))
+            assertEquals("Anonymous mode", anonymousPlaying.getString("state"))
+            assertEquals("logo", anonymousPlaying.getJSONObject("assets").getString("large_image"))
+            assertEquals("KittyTune", anonymousPlaying.getJSONObject("assets").getString("large_text"))
+            assertEquals(140L, anonymousPlaying.getJSONObject("timestamps").getLong("start"))
+            assertFalse(anonymousPlaying.getJSONObject("timestamps").has("end"))
+            assertFalse(anonymousPlaying.has("buttons"))
+            assertFalse(anonymousPlaying.has("party"))
+
+            val anonymousBrowsing = discordBrowsingActivity(
+                DiscordBrowsingContext(DiscordBrowsingKind.SEARCHING, "secret search"),
+                DiscordStatusDisplay.ARTIST,
+                showSearchQuery = true,
+                showTimestamps = true,
+                anonymous = true,
+                sessionStartSec = 500L,
+            )
+            assertFalse(anonymousBrowsing.toString().contains("secret search"))
+            assertEquals("Listening to music", anonymousBrowsing.getString("details"))
+            assertEquals(500L, anonymousBrowsing.getJSONObject("timestamps").getLong("start"))
+        } finally {
+            com.alananasss.kittytune.core.Strings.appLanguage = prevLang
+        }
     }
 
     @Test

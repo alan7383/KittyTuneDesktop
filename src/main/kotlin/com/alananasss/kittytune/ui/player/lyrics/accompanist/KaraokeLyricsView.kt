@@ -160,7 +160,7 @@ fun KaraokeLyricsView(
     activeScale: Float = 1.00f,
     // The top-to-bottom sweep for line-timed lines; ignored for word-timed karaoke lines.
     lineSweepEnabled: Boolean = false,
-    // What to draw over long instrumental gaps (dots / circle / note+wave / nothing).
+    // What to draw over long instrumental gaps (dots / circle / note / nothing).
     interludeIndicatorStyle: com.alananasss.kittytune.data.local.InstrumentalIndicatorStyle =
         com.alananasss.kittytune.data.local.InstrumentalIndicatorStyle.DOTS
 ) {
@@ -619,17 +619,21 @@ fun KaraokeLyricsView(
                                                 defaults = breathingDotsDefaults,
                                                 modifier = Modifier.padding(vertical = 12.dp)
                                             )
-                                            // The circle and note+wave indicators take the dots' place over the gap.
+                                            // The circle and note indicators take the dots' place over the gap.
                                             else -> com.alananasss.kittytune.ui.player.lyrics.InstrumentalGapIndicator(
                                                 kind = if (interludeIndicatorStyle == com.alananasss.kittytune.data.local.InstrumentalIndicatorStyle.CIRCLE)
                                                     com.alananasss.kittytune.ui.player.lyrics.InstrumentalIndicatorStyleKind.CIRCLE
-                                                else com.alananasss.kittytune.ui.player.lyrics.InstrumentalIndicatorStyleKind.NOTE_WAVE,
+                                                else com.alananasss.kittytune.ui.player.lyrics.InstrumentalIndicatorStyleKind.NOTE,
                                                 startMs = (previousLine?.end ?: 0).toLong(),
                                                 endMs = (if (showDotsIntro) firstLine!!.start else line.start).toLong(),
                                                 positionProvider = { timeProvider().toLong() },
                                                 accentColor = textColor,
-                                                contentColor = textColor.copy(alpha = 0.6f),
-                                                modifier = Modifier.padding(vertical = 12.dp)
+                                                contentColor = textColor.copy(alpha = textColor.alpha * 0.45f),
+                                                modifier = if (interludeIndicatorStyle == com.alananasss.kittytune.data.local.InstrumentalIndicatorStyle.NOTE_WAVE) {
+                                                    Modifier.align(itemHorizontalAlignment + Alignment.Top)
+                                                } else {
+                                                    Modifier.padding(vertical = 12.dp)
+                                                }
                                             )
                                         }
                                     }

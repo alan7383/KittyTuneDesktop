@@ -57,6 +57,7 @@ import androidx.compose.material.icons.rounded.Timeline
 import androidx.compose.material.icons.rounded.Widgets
 import androidx.compose.material.icons.rounded.ViewModule
 import androidx.compose.material.icons.rounded.Flag
+import androidx.compose.material.icons.rounded.Pets
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalIconButton
@@ -118,6 +119,7 @@ internal enum class GameId(val titleKey: String, val subtitleKey: String, val ic
     MINES("arcade_mines", "arcade_mines_sub", Icons.Rounded.Flag),
     BRICKS("arcade_bricks", "arcade_bricks_sub", Icons.Rounded.SportsBaseball),
     MERGE("arcade_merge", "arcade_merge_sub", Icons.Rounded.Tag),
+    RUNNER("arcade_runner", "arcade_runner_sub", Icons.Rounded.Pets),
 }
 
 /** Best scores of the arcade games (the snake keeps its own, older store). */
@@ -211,6 +213,7 @@ internal fun ArcadeHost(playerViewModel: PlayerViewModel) {
     ) {
         ArcadeScreen(
             current = ArcadeLauncher.current,
+            player = playerViewModel,
             onSelect = { game ->
                 if (game == GameId.SNAKE) {
                     // The snake eats songs: it plays from the wave, in its own window.
@@ -242,6 +245,7 @@ internal fun ArcadeScreen(
     onBack: () -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier.widthIn(max = 1100.dp).fillMaxWidth(0.94f).heightIn(max = 900.dp).fillMaxHeight(0.94f),
+    player: PlayerViewModel? = null,
 ) {
     val scheme = MaterialTheme.colorScheme
     val focus = remember { FocusRequester() }
@@ -287,6 +291,7 @@ internal fun ArcadeScreen(
                         GameId.BRICKS -> BricksGame()
                         GameId.MERGE -> MergeGame()
                         GameId.STACK -> StackGame()
+                        GameId.RUNNER -> LyricRunGame(player)
                         GameId.SNAKE -> Unit
                     }
                 }
@@ -309,6 +314,7 @@ private fun lookOf(game: GameId): GameLook {
         GameId.STACK -> GameLook(s.tertiaryContainer, s.onTertiaryContainer, s.tertiary, MaterialShapes.Cookie6Sided.toShape())
         GameId.BRICKS -> GameLook(s.surfaceContainerHighest, s.onSurface, s.primary, MaterialShapes.Pill.toShape())
         GameId.MERGE -> GameLook(s.secondaryContainer, s.onSecondaryContainer, s.tertiary, MaterialShapes.Cookie4Sided.toShape())
+        GameId.RUNNER -> GameLook(s.tertiaryContainer, s.onTertiaryContainer, s.primary, MaterialShapes.Sunny.toShape())
     }
 }
 
@@ -317,6 +323,7 @@ internal fun bestSummary(game: GameId): String? = when (game) {
     GameId.BLOCKS -> GameRecords.best(BLOCKS_BEST).takeIf { it > 0 }?.let { str("game_best", it) }
     GameId.BRICKS -> GameRecords.best(BRICKS_BEST).takeIf { it > 0 }?.let { str("game_best", it) }
     GameId.MERGE -> GameRecords.best(MERGE_BEST).takeIf { it > 0 }?.let { str("game_best", it) }
+    GameId.RUNNER -> GameRecords.best(RUNNER_BEST).takeIf { it > 0 }?.let { str("game_best", it) }
     GameId.STACK -> GameRecords.best(STACK_BEST).takeIf { it > 0 }?.let { str("game_best", it) }
     GameId.MINES -> GameRecords.best(minesBestKey(MinesLevel.EASY)).takeIf { it > 0 }?.let { str("arcade_best_time", formatClock(it)) }
 }
@@ -365,7 +372,7 @@ private fun ArcadeHub(onSelect: (GameId) -> Unit, onClose: () -> Unit) {
                     maxItemsInEachRow = columns,
                 ) {
                     // The newest games first; the snake, which needs songs, closes the list.
-                    listOf(GameId.BLOCKS, GameId.STACK, GameId.BRICKS, GameId.MINES, GameId.MERGE, GameId.SNAKE).forEachIndexed { index, game ->
+                    listOf(GameId.RUNNER, GameId.BLOCKS, GameId.STACK, GameId.BRICKS, GameId.MINES, GameId.MERGE, GameId.SNAKE).forEachIndexed { index, game ->
                         GameCard(game, totals[game] ?: 0L, index, Modifier.width(cardWidth)) { onSelect(game) }
                     }
                 }

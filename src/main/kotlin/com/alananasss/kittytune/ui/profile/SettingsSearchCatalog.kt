@@ -681,6 +681,7 @@ internal fun buildSettingsSearchCatalog(os: String): List<SettingsSearchEntry> =
     }
     controls(MISC_DISCORD.place) {
         control("discord_enable_rpc", highlightKey = "pref_discord")
+        control("discord_anonymous_mode_title", "discord_anonymous_mode_desc", aliases = listOf("discord", "anonymous", "private", "privacy", "anonyme", "аноним"))
         control("pref_discord_status_display")
         control("discord_show_song_title", "discord_show_song_desc", aliases = listOf("discord", "track", "song"))
         control("discord_show_browsing_title", "discord_show_browsing_desc", aliases = listOf("discord", "browsing", "search", "navigation", "recherche"))
@@ -812,18 +813,25 @@ internal fun SettingsSearchEntry.targetKey(prefs: PlayerPreferences, player: Pla
         else -> highlightKey
     }
     "sync_now", "sync_devices" -> if (SyncPeers.all().isEmpty()) "sync_pair_device" else highlightKey
-    "pref_discord_status_display", "discord_show_song_title", "discord_show_browsing_title",
-    "discord_hide_paused_title", "discord_show_timestamps_title", "discord_show_cover_title",
-    "discord_show_links_title", "discord_title_parsing_title", "discord_show_effects_title",
-    "discord_listen_along_title", "discord_auto_live_title" ->
+    "discord_anonymous_mode_title", "discord_show_song_title", "discord_show_browsing_title",
+    "discord_hide_paused_title", "discord_show_timestamps_title" ->
         if (prefs.getDiscordRpcEnabled()) highlightKey else "pref_discord"
+    "pref_discord_status_display", "discord_show_cover_title",
+    "discord_show_links_title", "discord_title_parsing_title", "discord_show_effects_title",
+    "discord_listen_along_title", "discord_auto_live_title" -> when {
+        !prefs.getDiscordRpcEnabled() -> "pref_discord"
+        prefs.getDiscordAnonymousMode() -> "discord_anonymous_mode_title"
+        else -> highlightKey
+    }
     "discord_show_search_query_title" -> when {
         !prefs.getDiscordRpcEnabled() -> "pref_discord"
+        prefs.getDiscordAnonymousMode() -> "discord_anonymous_mode_title"
         !prefs.getDiscordShowBrowsing() -> "discord_show_browsing_title"
         else -> highlightKey
     }
     "together_copy_link", "together_reset_link" -> when {
         !prefs.getDiscordRpcEnabled() -> "pref_discord"
+        prefs.getDiscordAnonymousMode() -> "discord_anonymous_mode_title"
         !prefs.getDiscordListenAlongEnabled() -> "discord_listen_along_title"
         else -> highlightKey
     }

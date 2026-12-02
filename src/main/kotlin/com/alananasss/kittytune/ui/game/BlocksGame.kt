@@ -77,21 +77,9 @@ internal const val BLOCKS_BEST = "blocks_best"
 
 private const val N = BlocksEngine.SIZE
 
-/** The seven jewel colours of the pieces, nudged toward the theme so they sit in it. */
+/** The seven piece colours: the arcade's tonal palette, the same family as the 2048 tiles. */
 @Composable
-internal fun blockPalette(): List<Color> {
-    val scheme = MaterialTheme.colorScheme
-    val dark = scheme.surface.luminanceApprox() < 0.5f
-    val hues = floatArrayOf(352f, 24f, 46f, 140f, 188f, 222f, 274f)
-    return remember(scheme.primary, dark) {
-        hues.map { h ->
-            val base = Color.hsv(h, if (dark) 0.72f else 0.78f, if (dark) 0.97f else 0.92f)
-            lerp(base, scheme.primary, 0.05f)
-        }
-    }
-}
-
-private fun Color.luminanceApprox(): Float = 0.2126f * red + 0.7152f * green + 0.0722f * blue
+internal fun blockPalette(): List<Color> = arcadePalette()
 
 private class Particle(val x: Float, val y: Float, val vx: Float, val vy: Float, val color: Color, val size: Float, val spin: Float)
 
@@ -264,7 +252,7 @@ internal fun BlocksGame() {
                 val shakeNow = if (sinceClear < 380f) shake * (1f - sinceClear / 380f) * sin(sinceClear / 22f) else 0f
 
                 translate(left = shakeNow) {
-                    drawBoardFrame(boardLeft, boardTop, boardSize, cell, scheme.surfaceContainerLowest, scheme.surfaceContainerHigh, engine.combo, t)
+                    drawBoardFrame(boardLeft, boardTop, boardSize, cell, scheme.surfaceContainerHighest, scheme.surfaceContainer, scheme.tertiary, engine.combo, t)
 
                     // Highlight what the dragged piece would complete, in its own colour.
                     val dragged = engine.tray.getOrNull(dragSlot)
@@ -544,14 +532,13 @@ private fun NewBestBanner(anchor: Offset) {
 
 // ─── Drawing ────────────────────────────────────────────────────────────────────────────
 
-private fun DrawScope.drawBoardFrame(left: Float, top: Float, size: Float, cell: Float, bg: Color, slot: Color, combo: Int, now: Long) {
+private fun DrawScope.drawBoardFrame(left: Float, top: Float, size: Float, cell: Float, bg: Color, slot: Color, rim: Color, combo: Int, now: Long) {
     val pad = cell * 0.16f
     drawRoundRect(bg, Offset(left - pad, top - pad), Size(size + pad * 2, size + pad * 2), CornerRadius(cell * 0.5f))
-    // A rainbow rim while a streak runs, a little brighter with every combo.
+    // A tonal rim while a streak runs, a little thicker with every combo.
     if (combo >= 3) {
-        val colors = listOf(Color(0xFFFF6B8B), Color(0xFFFFB86B), Color(0xFFFFE36B), Color(0xFF7BE495), Color(0xFF6BC8FF), Color(0xFFB08BFF), Color(0xFFFF6B8B))
         drawRoundRect(
-            Brush.sweepGradient(colors, Offset(left + size / 2, top + size / 2)),
+            rim,
             Offset(left - pad, top - pad), Size(size + pad * 2, size + pad * 2), CornerRadius(cell * 0.5f),
             style = Stroke(width = cell * (0.06f + 0.015f * min(combo, 8))),
             alpha = 0.9f,
@@ -563,25 +550,19 @@ private fun DrawScope.drawBoardFrame(left: Float, top: Float, size: Float, cell:
     }
 }
 
-/** One jelly block: a light-to-dark body, a lighter inner face and a gloss in the corner. */
+/**
+ * One tile, flat like the 2048 board: a single tonal block with soft corners. [glow] lays a light state layer
+ * over it (a line about to clear).
+ */
 internal fun DrawScope.drawBlockTile(topLeft: Offset, cell: Float, color: Color, scale: Float = 1f, alpha: Float = 1f, glow: Boolean = false) {
     val s = cell * scale
     val o = topLeft + Offset((cell - s) / 2f, (cell - s) / 2f)
-    val inset = s * 0.05f
+    val inset = s * 0.06f
     val size = s - inset * 2
     val origin = o + Offset(inset, inset)
-    val r = CornerRadius(size * 0.2f)
-    if (glow) drawRoundRect(Color.White.copy(alpha = 0.35f * alpha), origin - Offset(inset, inset), Size(size + inset * 2, size + inset * 2), CornerRadius(size * 0.26f))
-    drawRoundRect(
-        Brush.verticalGradient(listOf(lerp(color, Color.White, 0.22f), lerp(color, Color.Black, 0.22f)), origin.y, origin.y + size),
-        origin, Size(size, size), r, alpha = alpha,
-    )
-    val face = size * 0.16f
-    drawRoundRect(
-        Brush.verticalGradient(listOf(lerp(color, Color.White, 0.12f), color), origin.y + face, origin.y + size - face),
-        origin + Offset(face, face * 0.8f), Size(size - face * 2, size - face * 2), CornerRadius(size * 0.12f), alpha = alpha,
-    )
-    drawRoundRect(Color.White.copy(alpha = 0.45f * alpha), origin + Offset(size * 0.14f, size * 0.1f), Size(size * 0.26f, size * 0.1f), CornerRadius(size * 0.05f))
+    val r = CornerRadius(size * 0.24f)
+    drawRoundRect(color, origin, Size(size, size), r, alpha = alpha)
+    if (glow) drawRoundRect(Color.White.copy(alpha = 0.32f * alpha), origin, Size(size, size), r)
 }
 
 private fun DrawScope.drawPiece(piece: BlockPiece, center: Offset, cell: Float, color: Color, alpha: Float = 1f, shadow: Boolean = false) {

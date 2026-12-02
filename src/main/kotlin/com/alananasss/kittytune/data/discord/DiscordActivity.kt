@@ -35,6 +35,37 @@ internal data class DiscordBrowsingContext(
     val detail: String? = null,
 )
 
+/**
+ * Tracks how long the user has actively been listening in Anonymous Mode across pauses and track
+ * changes, so Discord displays cumulative elapsed listening time without revealing track length.
+ */
+internal class DiscordAnonymousClock(
+    private val clockMs: () -> Long = System::currentTimeMillis,
+) {
+    private var accumulatedMs = 0L
+    private var playingSinceMs: Long? = null
+
+    @Synchronized
+    fun reset() {
+        accumulatedMs = 0L
+        playingSinceMs = null
+    }
+
+    @Synchronized
+    fun onPaused(nowMs: Long = clockMs()) {
+        val started = playingSinceMs ?: return
+        accumulatedMs += (nowMs - started).coerceAtLeast(0L)
+        playingSinceMs = null
+    }
+
+    @Synchronized
+    fun startTimestampSec(nowMs: Long = clockMs()): Long {
+        val started = playingSinceMs ?: nowMs.also { playingSinceMs = it }
+        val elapsedMs = accumulatedMs + (nowMs - started).coerceAtLeast(0L)
+        return ((nowMs - elapsedMs) / 1_000L).coerceAtLeast(1L)
+    }
+}
+
 internal fun discordActivity(
     track: Track,
     contextName: String?,
@@ -49,8 +80,20 @@ internal fun discordActivity(
     showLinks: Boolean = true,
     titleParsing: Boolean = false,
     effectsSummary: String? = null,
+    anonymous: Boolean = false,
+    anonymousStartSec: Long? = null,
     nowMs: Long = System.currentTimeMillis(),
 ): JSONObject {
+    if (anonymous) {
+        return anonymousTrackActivity(
+            mode = mode,
+            isPlaying = isPlaying,
+            positionMs = positionMs,
+            showTimestamps = showTimestamps,
+            anonymousStartSec = anonymousStartSec,
+            nowMs = nowMs,
+        )
+    }
     val parsed = if (titleParsing) {
         parseDiscordTrackTitle(track.title, track.displayArtist)
     } else {
@@ -59,16 +102,25 @@ internal fun discordActivity(
     val title = activityText(parsed.title, "Unknown Title")
     val artist = activityText(parsed.artist ?: track.displayArtist, "Unknown Artist")
     val statusDisplay = when (mode) {
-        DiscordStatusDisplay.ARTIST -> 1 // State
+        DiscordStatusDisplay.SOUNDCLOUD, DiscordStatusDisplay.ARTIST -> 1 // State
         DiscordStatusDisplay.SONG -> 2 // Details
-        else -> 0 // Application name
+        DiscordStatusDisplay.ACTIVITY -> 0 // Application name
+    }
+    val details = when (mode) {
+        DiscordStatusDisplay.SOUNDCLOUD -> activityText("$title — $artist", title)
+        else -> title
+    }
+    val state = when (mode) {
+        DiscordStatusDisplay.SOUNDCLOUD -> "SoundCloud"
+        DiscordStatusDisplay.ARTIST -> artist
+        else -> activityText("by $artist", artist)
     }
     val activity = JSONObject()
         .put("type", 2) // Listening
         .put("name", if (mode == DiscordStatusDisplay.SOUNDCLOUD) "SoundCloud" else "KittyTune")
         .put("status_display_type", statusDisplay)
-        .put("details", title)
-        .put("state", if (mode == DiscordStatusDisplay.ARTIST) artist else activityText("by $artist", artist))
+        .put("details", details)
+        .put("state", state)
 
     if (showTimestamps && isPlaying && durationMs > 0) {
         val start = (nowMs - positionMs.coerceIn(0L, durationMs)) / 1_000
@@ -119,13 +171,69 @@ internal fun discordActivity(
     return activity
 }
 
+private fun anonymousTrackActivity(
+    mode: DiscordStatusDisplay,
+    isPlaying: Boolean,
+    positionMs: Long,
+    showTimestamps: Boolean,
+    anonymousStartSec: Long?,
+    nowMs: Long,
+): JSONObject {
+    val pausedLabel = str("discord_rpc_state_paused")
+    val state = when {
+        !isPlaying -> activityText(pausedLabel, "Paused")
+        mode == DiscordStatusDisplay.SOUNDCLOUD -> "SoundCloud"
+        else -> activityText(str("discord_rpc_anonymous_state"), "Anonymous mode")
+    }
+    val activity = JSONObject()
+        .put("type", 2) // Listening
+        .put("name", if (mode == DiscordStatusDisplay.SOUNDCLOUD) "SoundCloud" else "KittyTune")
+        .put("status_display_type", if (mode == DiscordStatusDisplay.SOUNDCLOUD && isPlaying) 1 else 0)
+        .put("details", activityText(str("discord_rpc_anonymous_listening"), "Listening to music"))
+        .put("state", state)
+
+    if (showTimestamps && isPlaying) {
+        val start = anonymousStartSec ?: ((nowMs - positionMs.coerceAtLeast(0L)) / 1_000L).coerceAtLeast(1L)
+        activity.put("timestamps", JSONObject().put("start", start))
+    }
+
+    val assets = JSONObject()
+        .put("large_image", "logo")
+        .put("large_text", "KittyTune")
+    if (!isPlaying) {
+        assets.put("small_image", "pause")
+            .put("small_text", activityText(pausedLabel, "Paused"))
+    }
+    activity.put("assets", assets)
+    return activity
+}
+
 internal fun discordBrowsingActivity(
     context: DiscordBrowsingContext,
     mode: DiscordStatusDisplay,
     showSearchQuery: Boolean = true,
     showTimestamps: Boolean = true,
+    anonymous: Boolean = false,
     sessionStartSec: Long = System.currentTimeMillis() / 1_000,
 ): JSONObject {
+    if (anonymous) {
+        val activity = JSONObject()
+            .put("type", 2)
+            .put("name", if (mode == DiscordStatusDisplay.SOUNDCLOUD) "SoundCloud" else "KittyTune")
+            .put("status_display_type", if (mode == DiscordStatusDisplay.SOUNDCLOUD) 1 else 0)
+            .put("details", activityText(str("discord_rpc_anonymous_listening"), "Listening to music"))
+            .put("state", if (mode == DiscordStatusDisplay.SOUNDCLOUD) "SoundCloud" else activityText(str("discord_rpc_anonymous_state"), "Anonymous mode"))
+            .put(
+                "assets",
+                JSONObject()
+                    .put("large_image", "logo")
+                    .put("large_text", "KittyTune"),
+            )
+        if (showTimestamps && sessionStartSec > 0) {
+            activity.put("timestamps", JSONObject().put("start", sessionStartSec))
+        }
+        return activity
+    }
     val (details, state, smallImage, smallText) = when (context.kind) {
         DiscordBrowsingKind.SEARCHING -> {
             val query = context.detail?.trim()?.takeIf { showSearchQuery && it.isNotEmpty() }
@@ -246,12 +354,13 @@ internal fun discordBrowsingActivity(
         )
     }
 
+    val useSoundCloudState = mode == DiscordStatusDisplay.SOUNDCLOUD
     val activity = JSONObject()
         .put("type", 2) // Listening
-        .put("name", if (mode == DiscordStatusDisplay.SOUNDCLOUD) "SoundCloud" else "KittyTune")
-        .put("status_display_type", 0)
-        .put("details", activityText(details, "Browsing"))
-        .put("state", activityText(state, "KittyTune"))
+        .put("name", if (useSoundCloudState) "SoundCloud" else "KittyTune")
+        .put("status_display_type", if (useSoundCloudState) 1 else 0)
+        .put("details", if (useSoundCloudState) activityText("$details — $state", details) else activityText(details, "Browsing"))
+        .put("state", if (useSoundCloudState) "SoundCloud" else activityText(state, "KittyTune"))
         .put(
             "assets",
             JSONObject()
@@ -274,8 +383,12 @@ private data class Quad(
     val smallText: String,
 )
 
-private fun activityText(text: String?, fallback: String): String =
-    clipText(text?.trim()?.takeIf(String::isNotEmpty) ?: fallback, 128)
+private fun activityText(text: String?, fallback: String): String {
+    val cleaned = text?.trim()?.takeIf(String::isNotEmpty) ?: fallback
+    // Discord IPC SET_ACTIVITY rejects details/state shorter than 2 characters with error 4000.
+    val padded = if (cleaned.length == 1) "$cleaned " else cleaned
+    return clipText(padded, 128)
+}
 
 private fun clipText(text: String, max: Int): String = if (text.length <= max) {
     text

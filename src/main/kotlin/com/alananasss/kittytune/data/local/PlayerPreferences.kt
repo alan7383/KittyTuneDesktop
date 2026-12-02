@@ -270,6 +270,7 @@ class PlayerPreferences {
         const val KEY_KARAOKE_GPU_ACCELERATION = "karaoke_gpu_acceleration_enabled"
         const val KEY_KARAOKE_SELECTED_GPU = "karaoke_selected_gpu_id"
         const val KEY_KARAOKE_AUTO_SEPARATE = "karaoke_auto_separate_enabled"
+        val likedSpotifyArtistsVersion = kotlinx.coroutines.flow.MutableStateFlow(0)
         private const val KEY_LEGACY_PINNED_AUDIO_FX = "pinned_audio_fx_list_v1"
         private const val KEY_PINNED_AUDIO_FX = "pinned_audio_fx_list_v2"
         private const val KEY_SOUNDCLOUD_HISTORY_SYNC = "soundcloud_history_sync_enabled"
@@ -384,6 +385,7 @@ class PlayerPreferences {
         private const val KEY_DISCORD_TITLE_PARSING = "discord_title_parsing"
         private const val KEY_DISCORD_SHOW_EFFECTS = "discord_show_effects"
         private const val KEY_DISCORD_SHOW_SEARCH_QUERY = "discord_show_search_query"
+        private const val KEY_DISCORD_ANONYMOUS = "discord_anonymous_mode"
 
         val PLAYER_BAR_BUTTONS_DEFAULT =
             setOf(
@@ -853,6 +855,7 @@ class PlayerPreferences {
             KEY_DISCORD_TITLE_PARSING,
             KEY_DISCORD_SHOW_EFFECTS,
             KEY_DISCORD_SHOW_SEARCH_QUERY,
+            KEY_DISCORD_ANONYMOUS,
         ).map(settings::get)
     }.distinctUntilChanged()
 
@@ -888,6 +891,9 @@ class PlayerPreferences {
 
     fun getDiscordShowSearchQuery(): Boolean = Prefs.getBoolean(KEY_DISCORD_SHOW_SEARCH_QUERY, true)
     fun setDiscordShowSearchQuery(enabled: Boolean) = Prefs.putBoolean(KEY_DISCORD_SHOW_SEARCH_QUERY, enabled)
+
+    fun getDiscordAnonymousMode(): Boolean = Prefs.getBoolean(KEY_DISCORD_ANONYMOUS, false)
+    fun setDiscordAnonymousMode(enabled: Boolean) = Prefs.putBoolean(KEY_DISCORD_ANONYMOUS, enabled)
 
     /** The line being sung, on one row above the player bar's transport (issue #66). */
     fun getWaveMode(): String = Prefs.getString(KEY_WAVE_MODE, "BALANCED") ?: "BALANCED"
@@ -2477,6 +2483,7 @@ class PlayerPreferences {
             true
         }
         Prefs.putStringSet("liked_spotify_artists", current)
+        likedSpotifyArtistsVersion.value++
         return isNowLiked
     }
 

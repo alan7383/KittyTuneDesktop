@@ -5,6 +5,7 @@ package com.alananasss.kittytune.ui.main
 import androidx.compose.ui.input.pointer.onPointerEvent
 
 import com.alananasss.kittytune.ui.common.notePointerPresses
+import com.alananasss.kittytune.ui.profile.openArtistRelease
 import androidx.compose.animation.*
 import androidx.compose.animation.core.VisibilityThreshold
 import androidx.compose.animation.togetherWith
@@ -1240,6 +1241,22 @@ private fun MainAccountScreen(playerViewModel: PlayerViewModel) {
                                     navController.navigate("playlist_detail/$playlistId")
                                 },
                                 playerViewModel = playerViewModel
+                            )
+                        }
+                        composable("artist_releases") {
+                            com.alananasss.kittytune.ui.profile.AllReleasesScreen(
+                                title = str("home_from_your_artists"),
+                                releases = com.alananasss.kittytune.ui.profile.rememberVisibleArtistReleases(homeViewModel.artistReleases),
+                                onBack = { navController.popBackStack() },
+                                onOpen = { release ->
+                                    playerViewModel.openArtistRelease(
+                                        release,
+                                        com.alananasss.kittytune.ui.player.PlaybackContext(
+                                            displayText = str("home_from_your_artists"),
+                                            navigationId = "artist_releases",
+                                        ),
+                                    )
+                                },
                             )
                         }
                         composable("genre_detail/{genreName}/{genreQuery}") { backStackEntry ->

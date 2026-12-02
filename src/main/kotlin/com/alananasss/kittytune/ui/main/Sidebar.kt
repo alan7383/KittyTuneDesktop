@@ -63,7 +63,6 @@ import com.alananasss.kittytune.ui.common.pressScale
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -768,13 +767,7 @@ fun LibraryPanel(
  *
  * Hidden ones are dropped, and one with an imported icon carries its path instead of a vector.
  *
- * With the dynamic theme on, each tile is a flat container role — primary, secondary, tertiary —
- * with its matching `on` colour for the icon. Flat and tonal is what Material 3 does; the earlier
- * gradient from a role to its own container read as cheap next to everything around it, and with
- * three roles drawn from one seed the three tiles came out nearly the same colour. The containers
- * sit further apart in hue and much closer to the surface, so they read as a set (issue #33).
- *
- * With it off they keep the exact purple, green and blue gradients they have always had.
+ * The dynamic theme gives these tiles tonal fills. The fixed theme uses a gradient for each tile.
  */
 @Composable
 private fun rememberFixedLibraryTiles(): List<LibEntry> {
@@ -830,16 +823,17 @@ private fun rememberFixedLibraryTiles(): List<LibEntry> {
             )
         }
         if (PlayerPreferences.LIBRARY_TILE_TOGETHER !in hidden) {
+            val look = sharedPlaylistTileLook(scheme)
             add(
                 LibEntry(
                     key = "pin_together",
-                    title = str("together_title"),
+                    title = str(look.labelKey),
                     subtitle = str("together_library_subtitle"),
-                    icon = Icons.Rounded.Groups,
+                    icon = look.icon,
                     iconPath = togetherIcon,
-                    gradient = if (themed) null else listOf(Color(0xFFFF7A1A), Color(0xFFFFB27A)),
-                    flatColor = if (themed) scheme.tertiaryContainer else null,
-                    iconTint = if (themed) scheme.onTertiaryContainer else Color.White,
+                    gradient = if (themed) null else look.gradient,
+                    flatColor = if (themed) look.flat else null,
+                    iconTint = if (themed) look.onFlat else Color.White,
                     destination = "together",
                     isPinned = true,
                 )

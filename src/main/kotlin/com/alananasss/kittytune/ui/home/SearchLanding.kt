@@ -219,13 +219,22 @@ internal fun HomeChartSection(viewModel: ChartsViewModel, playerViewModel: Playe
 internal fun FromYourArtistsSection(
     releases: List<ArtistRelease>,
     playerViewModel: PlayerViewModel,
+    onSeeAll: (() -> Unit)? = null,
 ) {
     val visible = rememberVisibleArtistReleases(releases)
     if (visible.isEmpty()) return
 
     val title = str("home_from_your_artists")
     Column {
-        LandingHeader(title, action = null)
+        InlineSectionHeader(
+            title = title,
+            subtitle = str("home_releases_order"),
+            titleStyle = MaterialTheme.typography.headlineSmall,
+            actionTooltip = str("btn_see_all"),
+            arrowSize = 26.dp,
+            onAction = onSeeAll,
+            modifier = Modifier.padding(start = CONTENT_PADDING, end = CONTENT_PADDING, top = 4.dp, bottom = 8.dp),
+        )
         ArtistReleaseStrip(
             releases = visible,
             onOpen = { release ->

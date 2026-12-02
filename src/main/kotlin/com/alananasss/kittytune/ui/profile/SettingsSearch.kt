@@ -239,13 +239,16 @@ private fun settingsSearchSwitches(prefs: PlayerPreferences, player: PlayerViewM
     toggle("pref_verified_filter", prefs.getVerifiedFilterEnabled(), prefs::setVerifiedFilterEnabled)
     toggle("discord_enable_rpc", prefs.getDiscordRpcEnabled(), prefs::setDiscordRpcEnabled)
     if (prefs.getDiscordRpcEnabled()) {
-        toggle("discord_listen_along_title", prefs.getDiscordListenAlongEnabled()) {
-            prefs.setDiscordListenAlongEnabled(it)
-            player.updateDiscordPresence()
-        }
-        toggle("discord_auto_live_title", prefs.getDiscordAutoLiveEnabled()) {
-            prefs.setDiscordAutoLiveEnabled(it)
-            player.updateDiscordPresence()
+        toggle("discord_anonymous_mode_title", prefs.getDiscordAnonymousMode(), prefs::setDiscordAnonymousMode)
+        if (!prefs.getDiscordAnonymousMode()) {
+            toggle("discord_listen_along_title", prefs.getDiscordListenAlongEnabled()) {
+                prefs.setDiscordListenAlongEnabled(it)
+                player.updateDiscordPresence()
+            }
+            toggle("discord_auto_live_title", prefs.getDiscordAutoLiveEnabled()) {
+                prefs.setDiscordAutoLiveEnabled(it)
+                player.updateDiscordPresence()
+            }
         }
     }
     if (prefs.aiAutoSkip) {

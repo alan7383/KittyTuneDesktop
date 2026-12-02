@@ -14,6 +14,7 @@ import com.alananasss.kittytune.ui.theme.SoundTuneTheme
 import com.alananasss.kittytune.ui.theme.getDynamicTypography
 import com.alananasss.kittytune.ui.theme.withUiScale
 import java.awt.Font
+import java.awt.image.BufferedImage
 import java.io.File
 import java.time.LocalDate
 import javax.imageio.ImageIO
@@ -65,9 +66,68 @@ class DesktopRenderTest {
                         SkiaFont(heavy, 44f).use { font ->
                             for ((letter, vertical) in listOf("Ф" to false, "ф" to false, "ө" to true, "ꚛ" to false)) {
                                 assertTrue("$letter at weight $weight, roundness $roundness",
-                                    hasTwoOpenings(font, letter, vertical))
+                                    hasInkOpenings(renderGlyph(font, letter, 100, 80, 58f), vertical))
                             }
                         }
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun displayEfBowlGetsHeavierWithWeight() {
+        val size = 256f
+        val baseline = 245f
+        Data.makeFromBytes(flexFontBytes()).use { data ->
+            checkNotNull(FontMgr.default.makeFromData(data)).use { typeface ->
+                fun strokesAt(weight: Float, letter: String, heightInEm: Float): List<Int> {
+                    val settings = arrayOf(
+                        FontVariation("wght", weight), FontVariation("opsz", 144f),
+                        FontVariation("wdth", 25f), FontVariation("ROND", 100f),
+                    )
+                    return checkNotNull(typeface.makeClone(settings)).use { variant ->
+                        SkiaFont(variant, size).use { font ->
+                            val bitmap = renderGlyph(font, letter, 320, 320, baseline)
+                            val row = (baseline - size * heightInEm / 2f).toInt()
+                            val strokes = mutableListOf<Int>()
+                            var width = 0
+                            for (x in 0 until bitmap.width) {
+                                if ((bitmap.getRGB(x, row) and 0xFF) < 128) {
+                                    width++
+                                } else if (width > 0) {
+                                    strokes.add(width)
+                                    width = 0
+                                }
+                            }
+                            strokes
+                        }
+                    }
+                }
+                for ((letter, height) in listOf("Ф" to 0.716f, "ф" to 0.51f)) {
+                    val black = strokesAt(900f, letter, height)
+                    val extraBlack = strokesAt(1000f, letter, height)
+                    assertEquals("$letter at weight 900", 3, black.size)
+                    assertEquals("$letter at weight 1000", 3, extraBlack.size)
+                    assertTrue("$letter bowl walls must grow: $black → $extraBlack",
+                        extraBlack.first() > black.first() && extraBlack.last() > black.last())
+                }
+            }
+        }
+    }
+
+    @Test
+    fun textEfLeavesRoomForBothCounters() {
+        Data.makeFromBytes(flexFontBytes()).use { data ->
+            checkNotNull(FontMgr.default.makeFromData(data)).use { typeface ->
+                val settings = arrayOf(
+                    FontVariation("wght", 900f), FontVariation("opsz", 14f), FontVariation("ROND", 100f),
+                )
+                checkNotNull(typeface.makeClone(settings)).use { variant ->
+                    SkiaFont(variant, 256f).use { font ->
+                        val outline = renderGlyph(font, "ф", 320, 320, 245f)
+                        assertTrue("Each counter needs at least 1.5 px of room at a 16 px text size",
+                            hasInkOpenings(outline, vertical = false, minimumGap = 24))
                     }
                 }
             }
@@ -132,18 +192,7 @@ class DesktopRenderTest {
         checkNotNull(DesktopRenderTest::class.java.getResourceAsStream(R.font.kittytune_flex))
             .use { it.readBytes() }
 
-    private fun hasTwoOpenings(font: SkiaFont, letter: String, vertical: Boolean): Boolean {
-        val bitmap = Surface.makeRasterN32Premul(100, 80).use { surface ->
-            surface.canvas.clear(Color.WHITE)
-            Paint().use { paint ->
-                paint.color = Color.BLACK
-                paint.isAntiAlias = true
-                surface.canvas.drawString(letter, 18f, 58f, font, paint)
-            }
-            surface.makeImageSnapshot().use { image ->
-                image.encodeToData(EncodedImageFormat.PNG)!!.use { ImageIO.read(it.bytes.inputStream()) }
-            }
-        }
+    private fun hasInkOpenings(bitmap: BufferedImage, vertical: Boolean, minimumGap: Int = 3): Boolean {
         val lines = if (vertical) bitmap.width else bitmap.height
         val size = if (vertical) bitmap.height else bitmap.width
         return (0 until lines).any { line ->
@@ -153,11 +202,24 @@ class DesktopRenderTest {
             }
             val ink = samples.indices.filter { samples[it] < 96 }
             ink.zipWithNext().count { (a, b) ->
-                // CoreText stem-darkening on macOS narrows the 3 px counter opening on heavy Cyrillic ө to 2 clear px (b - a == 3).
-                b - a >= 3 && (a + 1 until b).any { samples[it] >= 200 }
+                // CoreText can narrow the opening on heavy Cyrillic ө to two clear pixels.
+                b - a >= minimumGap && (a + 1 until b).any { samples[it] >= 200 }
             } >= 2
         }
     }
+
+    private fun renderGlyph(font: SkiaFont, letter: String, width: Int, height: Int, baseline: Float) =
+        Surface.makeRasterN32Premul(width, height).use { surface ->
+            surface.canvas.clear(Color.WHITE)
+            Paint().use { paint ->
+                paint.color = Color.BLACK
+                paint.isAntiAlias = true
+                surface.canvas.drawString(letter, 18f, baseline, font, paint)
+            }
+            surface.makeImageSnapshot().use { image ->
+                image.encodeToData(EncodedImageFormat.PNG)!!.use { ImageIO.read(it.bytes.inputStream()) }
+            }
+        }
 
     @Test
     fun russianListeningStatsCardShowsDurationsWithoutDots() {
@@ -169,8 +231,8 @@ class DesktopRenderTest {
                 HomeStatsDays.Day(start.plusDays(index.toLong()), minutes * 60_000L)
             }
             val stats = HomeStatsSummary(days.sumOf { it.listenedMs }, 245, 31, null, days)
-            assertEquals("13 ч 0 м", listenedLabel(stats.listenedMs))
-            assertEquals("42 м", listenedLabel(42 * 60_000L))
+            assertEquals("13ч 0м", listenedLabel(stats.listenedMs))
+            assertEquals("42м", listenedLabel(42 * 60_000L))
             val scene = ImageComposeScene(width = 476, height = 194) {
                 SoundTuneTheme(
                     themeMode = AppThemeMode.DARK, dynamicColor = false, pureBlack = false,

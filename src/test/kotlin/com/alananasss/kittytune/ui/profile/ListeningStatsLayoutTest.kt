@@ -148,6 +148,40 @@ class ListeningStatsLayoutTest {
                     onArtistClick = {},
                 )
             }
+
+            // Also verify 800dp Russian header + controls don't clip or push to the far right
+            Strings.appLanguage = "ru"
+            val narrowWideScene = ImageComposeScene(width = 800, height = 220, density = Density(1f)) {
+                SoundTuneTheme(themeMode = AppThemeMode.DARK, dynamicColor = false, keyColor = 0xFF537BCC.toInt()) {
+                    Surface(color = MaterialTheme.colorScheme.background) {
+                        StatsHeader(
+                            report = report,
+                            period = ReportPeriod.MONTH,
+                            periodOffset = 0,
+                            canGoBack = true,
+                            canGoForward = false,
+                            style = StatsStyle.OVERVIEW,
+                            onSelect = {},
+                            onPrevious = {},
+                            onNext = {},
+                            onReset = {},
+                            onStyle = {},
+                            onPrivacy = {},
+                        )
+                    }
+                }
+            }
+            try {
+                SwingUtilities.invokeAndWait {
+                    narrowWideScene.render(1_000_000_000L).use { image ->
+                        checkNotNull(image.encodeToData(EncodedImageFormat.PNG)).use { data ->
+                            File(output, "stats-header-800-ru.png").writeBytes(data.bytes)
+                        }
+                    }
+                }
+            } finally {
+                SwingUtilities.invokeAndWait { narrowWideScene.close() }
+            }
         } finally {
             Strings.appLanguage = previousLanguage
         }

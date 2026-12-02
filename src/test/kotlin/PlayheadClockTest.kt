@@ -2,15 +2,17 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.ImageComposeScene
 import com.alananasss.kittytune.core.LocalWindowSeen
-import com.alananasss.kittytune.ui.player.slider.MixTransition
+import com.alananasss.kittytune.data.PlaybackTrackKey
+import com.alananasss.kittytune.media.CrossfadePlayback
 import com.alananasss.kittytune.ui.player.slider.PlayheadClock
+import com.alananasss.kittytune.ui.player.slider.rememberMixTransition
 import com.alananasss.kittytune.ui.player.slider.rememberSmoothPlayhead
 import com.alananasss.kittytune.ui.player.slider.rememberSliderWavePhase
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -54,16 +56,38 @@ class PlayheadClockTest {
 
     @Test
     fun `restoring during a mix skips the old track glide`() {
-        val fade = mutableFloatStateOf(0f)
-        val mixing = mutableStateOf(false)
-        val mix = MixTransition(fade, mutableFloatStateOf(0f), mutableFloatStateOf(1f), mixing)
-        assertEquals(0.9f, mix.shownFraction(0.9f, "old", isSeen = true))
-        mix.shownFraction(0.95f, "old", isSeen = false)
+        val outgoing = PlaybackTrackKey("local", "outgoing")
+        val incoming = PlaybackTrackKey("local", "incoming")
+        val fade = MutableStateFlow<CrossfadePlayback?>(null)
+        var seen by mutableStateOf(true)
+        var track by mutableStateOf(outgoing)
+        var reported by mutableStateOf(0.9f)
+        var displayed = 0f
+        val scene = ImageComposeScene(width = 1, height = 1) {
+            CompositionLocalProvider(LocalWindowSeen provides seen) {
+                val mix = rememberMixTransition(isLocal = true, liveMix = fade)
+                val shown = mix.shownFraction(reported, track)
+                SideEffect { displayed = shown }
+            }
+        }
+        try {
+            scene.render(0L).close()
+            assertEquals(0.9f, displayed)
+            seen = false
+            scene.render(frameNanos).close()
 
-        mixing.value = true
-        fade.floatValue = 0.3f
-        assertEquals(0.1f, mix.shownFraction(0.1f, "new", isSeen = true))
-        assertEquals(0.11f, mix.shownFraction(0.11f, "new", isSeen = true))
+            fade.value = CrossfadePlayback(1L, incoming, progress = 0.3f)
+            track = incoming
+            reported = 0.1f
+            seen = true
+            scene.render(2 * frameNanos).close()
+            assertEquals(0.1f, displayed)
+            reported = 0.11f
+            scene.render(3 * frameNanos).close()
+            assertEquals(0.11f, displayed)
+        } finally {
+            scene.close()
+        }
     }
 
     @Test

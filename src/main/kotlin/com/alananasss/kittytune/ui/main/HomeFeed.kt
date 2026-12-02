@@ -132,7 +132,7 @@ internal fun HomeFeed(
         }
 
         if (showHomeListeningStats) {
-            item(key = "stats") { Box(Modifier.padding(horizontal = HOME_PADDING)) { ListeningStatsCard(navController) } }
+            item(key = "stats") { Box(Modifier.padding(horizontal = HOME_PADDING)) { ListeningStatsCard(navController, playerViewModel) } }
         }
 
         if (showHomeCharts) {
@@ -151,7 +151,13 @@ internal fun HomeFeed(
         }
 
         if (vm.artistReleases.isNotEmpty()) {
-            item(key = "from_artists") { com.alananasss.kittytune.ui.home.FromYourArtistsSection(vm.artistReleases, playerViewModel) }
+            item(key = "from_artists") {
+                com.alananasss.kittytune.ui.home.FromYourArtistsSection(
+                    releases = vm.artistReleases,
+                    playerViewModel = playerViewModel,
+                    onSeeAll = { navController.navigate("artist_releases") },
+                )
+            }
         }
 
         if (showHomeYourMix) {

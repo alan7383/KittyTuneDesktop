@@ -40,6 +40,7 @@ fun DiscordSettingsScreen(playerViewModel: PlayerViewModel) {
     Prefs.flow.collectAsState().value
     val enabled = prefs.getDiscordRpcEnabled()
     val statusDisplay = prefs.getDiscordStatusDisplay()
+    val anonymousMode = prefs.getDiscordAnonymousMode()
     val showSong = prefs.getDiscordShowSong()
     val showBrowsing = prefs.getDiscordShowBrowsing()
     val hidePaused = prefs.getDiscordHidePaused()
@@ -104,11 +105,24 @@ fun DiscordSettingsScreen(playerViewModel: PlayerViewModel) {
             add { shape ->
                 SettingsItem(
                     shape = shape,
-                    title = str("pref_discord_status_display"),
-                    highlightKey = "pref_discord_status_display",
-                    subtitle = str(statusDisplay.labelKey()),
-                    onClick = { showStatusDialog = true },
+                    title = str("discord_anonymous_mode_title"),
+                    highlightKey = "discord_anonymous_mode_title",
+                    subtitle = str("discord_anonymous_mode_desc"),
+                    hasSwitch = true,
+                    switchState = anonymousMode,
+                    onSwitchChange = prefs::setDiscordAnonymousMode,
                 )
+            }
+            if (!anonymousMode) {
+                add { shape ->
+                    SettingsItem(
+                        shape = shape,
+                        title = str("pref_discord_status_display"),
+                        highlightKey = "pref_discord_status_display",
+                        subtitle = str(statusDisplay.labelKey()),
+                        onClick = { showStatusDialog = true },
+                    )
+                }
             }
             add { shape ->
                 SettingsItem(
@@ -132,7 +146,7 @@ fun DiscordSettingsScreen(playerViewModel: PlayerViewModel) {
                     onSwitchChange = prefs::setDiscordShowBrowsing,
                 )
             }
-            if (showBrowsing) {
+            if (showBrowsing && !anonymousMode) {
                 add { shape ->
                     SettingsItem(
                         shape = shape,
@@ -167,94 +181,96 @@ fun DiscordSettingsScreen(playerViewModel: PlayerViewModel) {
                     onSwitchChange = prefs::setDiscordShowTimestamps,
                 )
             }
-            add { shape ->
-                SettingsItem(
-                    shape = shape,
-                    title = str("discord_show_cover_title"),
-                    highlightKey = "discord_show_cover_title",
-                    subtitle = str("discord_show_cover_desc"),
-                    hasSwitch = true,
-                    switchState = showCover,
-                    onSwitchChange = prefs::setDiscordShowCover,
-                )
-            }
-            add { shape ->
-                SettingsItem(
-                    shape = shape,
-                    title = str("discord_show_links_title"),
-                    highlightKey = "discord_show_links_title",
-                    subtitle = str("discord_show_links_desc"),
-                    hasSwitch = true,
-                    switchState = showLinks,
-                    onSwitchChange = prefs::setDiscordShowLinks,
-                )
-            }
-            add { shape ->
-                SettingsItem(
-                    shape = shape,
-                    title = str("discord_title_parsing_title"),
-                    highlightKey = "discord_title_parsing_title",
-                    subtitle = str("discord_title_parsing_desc"),
-                    hasSwitch = true,
-                    switchState = titleParsing,
-                    onSwitchChange = prefs::setDiscordTitleParsing,
-                )
-            }
-            add { shape ->
-                SettingsItem(
-                    shape = shape,
-                    title = str("discord_show_effects_title"),
-                    highlightKey = "discord_show_effects_title",
-                    subtitle = str("discord_show_effects_desc"),
-                    hasSwitch = true,
-                    switchState = showEffects,
-                    onSwitchChange = prefs::setDiscordShowEffects,
-                )
-            }
-            add { shape ->
-                SettingsItem(
-                    shape = shape,
-                    title = str("discord_listen_along_title"),
-                    highlightKey = "discord_listen_along_title",
-                    subtitle = str("discord_listen_along_desc"),
-                    hasSwitch = true,
-                    switchState = listenAlongEnabled,
-                    onSwitchChange = prefs::setDiscordListenAlongEnabled,
-                )
-            }
-            add { shape ->
-                SettingsItem(
-                    shape = shape,
-                    title = str("discord_auto_live_title"),
-                    highlightKey = "discord_auto_live_title",
-                    subtitle = str("discord_auto_live_desc"),
-                    hasSwitch = true,
-                    switchState = prefs.getDiscordAutoLiveEnabled(),
-                    onSwitchChange = prefs::setDiscordAutoLiveEnabled,
-                )
-            }
-            if (listenAlongEnabled) {
-                val liveCode = Together.personalLiveCode
+            if (!anonymousMode) {
                 add { shape ->
                     SettingsItem(
                         shape = shape,
-                        title = str("together_copy_link"),
-                        highlightKey = "together_copy_link",
-                        subtitle = TogetherLinks.inviteUrl(liveCode),
-                        onClick = { TogetherLinks.copyInviteLink(liveCode) },
+                        title = str("discord_show_cover_title"),
+                        highlightKey = "discord_show_cover_title",
+                        subtitle = str("discord_show_cover_desc"),
+                        hasSwitch = true,
+                        switchState = showCover,
+                        onSwitchChange = prefs::setDiscordShowCover,
                     )
                 }
                 add { shape ->
                     SettingsItem(
                         shape = shape,
-                        title = str("together_reset_link"),
-                        highlightKey = "together_reset_link",
-                        subtitle = str("together_reset_link_desc"),
-                        onClick = {
-                            TogetherLinks.copyInviteLink(Together.regeneratePersonalLiveCode())
-                            playerViewModel.updateDiscordPresence()
-                        },
+                        title = str("discord_show_links_title"),
+                        highlightKey = "discord_show_links_title",
+                        subtitle = str("discord_show_links_desc"),
+                        hasSwitch = true,
+                        switchState = showLinks,
+                        onSwitchChange = prefs::setDiscordShowLinks,
                     )
+                }
+                add { shape ->
+                    SettingsItem(
+                        shape = shape,
+                        title = str("discord_title_parsing_title"),
+                        highlightKey = "discord_title_parsing_title",
+                        subtitle = str("discord_title_parsing_desc"),
+                        hasSwitch = true,
+                        switchState = titleParsing,
+                        onSwitchChange = prefs::setDiscordTitleParsing,
+                    )
+                }
+                add { shape ->
+                    SettingsItem(
+                        shape = shape,
+                        title = str("discord_show_effects_title"),
+                        highlightKey = "discord_show_effects_title",
+                        subtitle = str("discord_show_effects_desc"),
+                        hasSwitch = true,
+                        switchState = showEffects,
+                        onSwitchChange = prefs::setDiscordShowEffects,
+                    )
+                }
+                add { shape ->
+                    SettingsItem(
+                        shape = shape,
+                        title = str("discord_listen_along_title"),
+                        highlightKey = "discord_listen_along_title",
+                        subtitle = str("discord_listen_along_desc"),
+                        hasSwitch = true,
+                        switchState = listenAlongEnabled,
+                        onSwitchChange = prefs::setDiscordListenAlongEnabled,
+                    )
+                }
+                add { shape ->
+                    SettingsItem(
+                        shape = shape,
+                        title = str("discord_auto_live_title"),
+                        highlightKey = "discord_auto_live_title",
+                        subtitle = str("discord_auto_live_desc"),
+                        hasSwitch = true,
+                        switchState = prefs.getDiscordAutoLiveEnabled(),
+                        onSwitchChange = prefs::setDiscordAutoLiveEnabled,
+                    )
+                }
+                if (listenAlongEnabled) {
+                    val liveCode = Together.personalLiveCode
+                    add { shape ->
+                        SettingsItem(
+                            shape = shape,
+                            title = str("together_copy_link"),
+                            highlightKey = "together_copy_link",
+                            subtitle = TogetherLinks.inviteUrl(liveCode),
+                            onClick = { TogetherLinks.copyInviteLink(liveCode) },
+                        )
+                    }
+                    add { shape ->
+                        SettingsItem(
+                            shape = shape,
+                            title = str("together_reset_link"),
+                            highlightKey = "together_reset_link",
+                            subtitle = str("together_reset_link_desc"),
+                            onClick = {
+                                TogetherLinks.copyInviteLink(Together.regeneratePersonalLiveCode())
+                                playerViewModel.updateDiscordPresence()
+                            },
+                        )
+                    }
                 }
             }
         }

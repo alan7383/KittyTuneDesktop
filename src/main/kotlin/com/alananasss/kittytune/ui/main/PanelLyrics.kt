@@ -221,7 +221,9 @@ private fun PanelSyncedLyrics(
         )
 
         val isDuetActive = vm.isDuetActiveForTrack(vm.uiCurrentTrack, isFullScreen = effectiveStyle.isFullScreen, isSidebar = !effectiveStyle.isFullScreen)
-        val hasDuetLayout = remember(lines, isDuetActive) { isDuetActive && hasDuetSecondSinger(lines) }
+        val hasDuetLayout by remember(lines, isDuetActive) {
+            derivedStateOf { isDuetActive && hasDuetSecondSinger(lines) }
+        }
 
         LazyColumn(
             Modifier.fillMaxSize().revealWhenPlaced(listState, activeIndex, contentKey = lines.size to lines.firstOrNull()?.startTime).stopAtLastLine(listState),

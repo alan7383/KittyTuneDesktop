@@ -1,10 +1,13 @@
 package com.alananasss.kittytune
 
-import com.alananasss.kittytune.audio.automix.AutomixManager
+import androidx.compose.runtime.mutableStateOf
+import com.alananasss.kittytune.data.PlaybackTrackKey
 import com.alananasss.kittytune.media.CROSSFADE_SPAN_END
 import com.alananasss.kittytune.media.CROSSFADE_SPAN_START
+import com.alananasss.kittytune.media.CrossfadePlayback
 import com.alananasss.kittytune.media.equalPowerIn
 import com.alananasss.kittytune.media.equalPowerOut
+import com.alananasss.kittytune.ui.player.slider.MixTransition
 import org.junit.Test
 import java.io.File
 import kotlin.test.assertEquals
@@ -20,18 +23,55 @@ class CrossfadeRampsTest {
     private val sample = List(101) { it / 100f }
 
     @Test
-    fun testEnginePublishesItsOwnProgress() {
-        val player = source("media/PlayerCompat.kt")
-        assertTrue(
-            player.contains("AutomixManager.setMixProgress(progress)"),
-            "The loop already had the progress; it has to publish it rather than be re-derived",
-        )
-        // The fade ends by every route: finished, interrupted, or the track ended underneath it.
-        assertTrue(player.contains("AutomixManager.setMixProgress(0f)"), "A fade that is over must say so")
-        assertTrue(
-            AutomixManager.mixProgress.value >= 0f && AutomixManager.mixProgress.value <= 1f,
-            "The published progress is a fraction, not a millisecond",
-        )
+    fun playheadGlidesOnlyForTheMatchingLiveFade() {
+        val outgoing = PlaybackTrackKey("soundcloud", "1")
+        val incoming = PlaybackTrackKey("soundcloud", "2")
+        val selected = PlaybackTrackKey("local", "2")
+        val playback = mutableStateOf<CrossfadePlayback?>(null)
+        val beatsLeft = mutableStateOf<Int?>(4)
+        val mix = MixTransition(playback, beatsLeft, mutableStateOf(0.8f), mutableStateOf(1f))
+
+        assertEquals(0.94f, mix.shownFraction(0.94f, outgoing))
+        assertTrue(mix.glowIntensity() > 0f)
+        beatsLeft.value = null
+        playback.value = CrossfadePlayback(1L, incoming)
+        assertEquals(0.94f, mix.shownFraction(0.02f, incoming))
+        playback.value = CrossfadePlayback(1L, incoming, progress = 0.4f)
+        mix.follow(playback.value!!, 0.1f)
+        assertTrue(mix.shownFraction(0.03f, incoming) in 0.03f..0.93f)
+        assertTrue(mix.glowIntensity() > 0f)
+
+        assertEquals(0.05f, mix.shownFraction(0.05f, selected))
+        assertEquals(0f, mix.glowIntensity())
+        playback.value = null
+        assertEquals(0.06f, mix.shownFraction(0.06f, selected))
+        assertEquals(0f, mix.glowIntensity())
+    }
+
+    @Test
+    fun cancelledCountdownAndFadeClearWithoutWaitingForAnimation() {
+        val outgoing = PlaybackTrackKey("soundcloud", "1")
+        val incoming = PlaybackTrackKey("soundcloud", "2")
+        val playback = mutableStateOf<CrossfadePlayback?>(null)
+        val beatsLeft = mutableStateOf<Int?>(1)
+        val mix = MixTransition(playback, beatsLeft, mutableStateOf(1f), mutableStateOf(1f))
+
+        mix.shownFraction(0.99f, outgoing)
+        assertTrue(mix.glowIntensity() > 0f)
+        beatsLeft.value = null
+        assertEquals(0.02f, mix.shownFraction(0.02f, incoming))
+        assertEquals(0f, mix.glowIntensity())
+
+        playback.value = CrossfadePlayback(1L, outgoing, progress = 0.45f)
+        mix.follow(playback.value!!, 0.1f)
+        mix.shownFraction(0.8f, outgoing)
+        assertTrue(mix.glowIntensity() > 0f)
+        playback.value = null
+        assertEquals(0.81f, mix.shownFraction(0.81f, outgoing))
+        assertEquals(0f, mix.glowIntensity())
+        playback.value = CrossfadePlayback(2L, incoming)
+        mix.shownFraction(0.03f, incoming)
+        assertEquals(0f, mix.glowIntensity())
     }
 
     /**

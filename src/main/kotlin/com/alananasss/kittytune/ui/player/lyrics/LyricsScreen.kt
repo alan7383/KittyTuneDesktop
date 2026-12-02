@@ -324,6 +324,10 @@ import kotlin.math.roundToInt
         // rule, which is why this lives in one place (issue #33).
         val readingByHand = FollowActiveLine(listState, activeIndex, centred = true, contentKey = lyrics.size to lyrics.firstOrNull()?.startTime)
         val focusIndex = rememberFocusLine(listState, activeIndex, readingByHand)
+        val isDuetActive = viewModel.isDuetActiveForTrack(viewModel.uiCurrentTrack)
+        val hasDuetLayout by remember(lyrics, isDuetActive) {
+            derivedStateOf { isDuetActive && hasDuetSecondSinger(lyrics) }
+        }
     
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
             val screenHeight = maxHeight
@@ -375,9 +379,6 @@ import kotlin.math.roundToInt
                         else -> Alignment.CenterHorizontally
                     }
 
-                    // For duet lines, override alignment per singer (normal style, no bubbles)
-                    val isDuetActive = viewModel.isDuetActiveForTrack(viewModel.uiCurrentTrack)
-                    val hasDuetLayout = remember(lyrics, isDuetActive) { isDuetActive && hasDuetSecondSinger(lyrics) }
                     val effectiveSinger = line.effectiveDuetSinger(hasDuetLayout)
 
                     val lineTextAlign = when (effectiveSinger) {

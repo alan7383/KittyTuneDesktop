@@ -401,7 +401,7 @@ internal fun BricksGame() {
                 ) {
                     @Suppress("UNUSED_EXPRESSION") engine.rev
                     val t = now
-                    drawRect(Brush.verticalGradient(listOf(scheme.surfaceContainerLowest, scheme.surfaceContainer)))
+                    drawRect(scheme.surfaceContainerHighest)
                     // The danger line: where the wall must not arrive.
                     val dangerY = (BricksEngine.ROWS - 1) * unit
                     drawLine(scheme.error.copy(alpha = 0.35f), Offset(0f, dangerY), Offset(size.width, dangerY), unit * 0.03f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(unit * 0.15f, unit * 0.12f)))
@@ -427,11 +427,11 @@ internal fun BricksGame() {
                         val inset = unit * (BricksEngine.GAP + 0.02f * punch)
                         val o = Offset(gx * unit + inset, gy * unit + inset)
                         val s = Size(unit - inset * 2, unit - inset * 2)
-                        drawRoundRect(
-                            Brush.verticalGradient(listOf(lerp(base, Color.White, 0.18f + 0.4f * punch), lerp(base, Color.Black, 0.18f)), o.y, o.y + s.height),
-                            o, s, CornerRadius(unit * 0.2f),
-                        )
-                        val layout = measurer.measure("$v", numberStyle.copy(color = Color.White))
+                        // Flat tonal bricks, as on the 2048 board; a hit flashes a light state layer.
+                        drawRoundRect(base, o, s, CornerRadius(unit * 0.24f))
+                        if (punch > 0f) drawRoundRect(Color.White.copy(alpha = 0.4f * punch), o, s, CornerRadius(unit * 0.24f))
+                        val ink = if (k < 0.5f) lerp(scheme.onPrimary, scheme.onTertiary, k * 2f) else lerp(scheme.onTertiary, scheme.onError, (k - 0.5f) * 2f)
+                        val layout = measurer.measure("$v", numberStyle.copy(color = ink))
                         drawText(layout, topLeft = Offset(o.x + (s.width - layout.size.width) / 2f, o.y + (s.height - layout.size.height) / 2f))
                     }
 

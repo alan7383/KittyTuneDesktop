@@ -204,6 +204,7 @@ object TTMLParser {
                     startTime = line.timing.startMs / MILLIS_PER_SECOND,
                     endTime = line.timing.endMs / MILLIS_PER_SECOND,
                     words = mainWords + backgroundWords,
+                    isBackground = line.main.text.isBlank(),
                     agent = line.agent?.id,
                     providerRomanizedText = romanization?.text?.normalizedText(),
                     providerRomanizedWords =

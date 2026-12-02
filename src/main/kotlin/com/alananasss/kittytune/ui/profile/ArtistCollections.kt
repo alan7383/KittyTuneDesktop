@@ -263,15 +263,24 @@ internal fun AllReleasesScreen(
             modifier = Modifier.padding(innerPadding).fillMaxSize(),
         ) {
             item(span = { GridItemSpan(maxLineSpan) }, key = "sort") {
-                ExpressiveConnectedButtonGroup(
-                    options = listOf(true, false),
-                    selectedOption = newestFirst,
-                    onOptionSelected = { newestFirst = it },
-                    modifier = Modifier.wrapContentWidth(Alignment.Start).widthIn(max = 260.dp),
-                    fillMaxWidth = true,
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                    labelProvider = { Text(str(if (it) "sort_newest" else "sort_oldest")) },
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    ExpressiveConnectedButtonGroup(
+                        options = listOf(true, false),
+                        selectedOption = newestFirst,
+                        onOptionSelected = { newestFirst = it },
+                        modifier = Modifier.wrapContentWidth(Alignment.Start).widthIn(max = 360.dp),
+                        fillMaxWidth = true,
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                        labelProvider = { Text(str(if (it) "sort_newest" else "sort_oldest")) },
+                    )
+                    if (newestFirst && ordered.size > 1) {
+                        Text(
+                            text = str("all_releases_scroll_hint"),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
             }
             items(ordered, key = { it.key }) { release ->
                 ArtistReleaseTile(release, today, { onOpen(release) })

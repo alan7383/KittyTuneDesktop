@@ -1,3 +1,6 @@
+import com.alananasss.kittytune.ui.player.lyrics.LyricLine
+import com.alananasss.kittytune.ui.player.lyrics.LyricsUtils
+import com.alananasss.kittytune.ui.player.lyrics.buildSyncedLyrics
 import com.mocharealm.accompanist.lyrics.core.model.SyncedLyrics
 import com.mocharealm.accompanist.lyrics.core.model.karaoke.KaraokeAlignment
 import com.mocharealm.accompanist.lyrics.core.model.karaoke.KaraokeLine
@@ -6,6 +9,7 @@ import com.mocharealm.accompanist.lyrics.core.model.synced.SyncedLine
 import org.junit.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
 
 class AccompanistLyricsTest {
     @Test
@@ -300,7 +304,12 @@ class AccompanistLyricsTest {
         )
 
         val duetLyrics = com.alananasss.kittytune.ui.player.lyrics.buildSyncedLyrics(
-            listOf(line),
+            listOf(line, line.copy(
+                text = "The other lead singer",
+                startTime = 6_000L,
+                endTime = 7_000L,
+                singer = com.alananasss.kittytune.ui.player.lyrics.LyricSinger.SINGER_1,
+            )),
             isWordSynced = false,
             isDuetEnabled = true
         )
@@ -326,6 +335,36 @@ class AccompanistLyricsTest {
             kotlin.test.assertNull(layout.charLayouts)
             kotlin.test.assertNull(layout.charOriginalBounds)
         }
+    }
+
+    @Test
+    fun testSoloAgentV2AndUntaggedLyricsUseOneAlignment() {
+        val lines = listOf(
+            LyricLine("Untagged verse", 1_000L, 2_000L),
+            LyricLine("Same singer in the chorus", 2_000L, 3_000L, agent = "v2"),
+        )
+        val lyrics = buildSyncedLyrics(lines, isWordSynced = false, isDuetEnabled = true)
+
+        assertEquals(lines.map { it.text }, lyrics.lines.map { (it as SyncedLine).content })
+    }
+
+    @Test
+    fun testTtmlBackingVocalKeepsTheSoloAlignment() {
+        val lines = LyricsUtils.parseTtml(
+            """
+                <tt xmlns="http://www.w3.org/ns/ttml" xmlns:ttm="http://www.w3.org/ns/ttml#metadata">
+                    <body><div>
+                        <p begin="1s" end="2s" ttm:agent="v1">The lead line</p>
+                        <p begin="2s" end="3s" ttm:agent="v2"><span ttm:role="x-bg">An echo</span></p>
+                    </div></body>
+                </tt>
+            """.trimIndent(),
+            totalDurationMs = 3_000L,
+        )
+        assertTrue(lines[1].isBackground)
+        val lyrics = buildSyncedLyrics(lines, isWordSynced = false, isDuetEnabled = true)
+
+        assertEquals(listOf("The lead line", "An echo"), lyrics.lines.map { (it as SyncedLine).content })
     }
 
     @Test

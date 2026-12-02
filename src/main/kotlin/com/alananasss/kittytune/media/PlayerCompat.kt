@@ -19,6 +19,10 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -115,6 +119,9 @@ class MediaItem private constructor(
     }
 }
 
+/** The incoming recording and the gain ramp of the same live transition. */
+internal data class CrossfadePlayback(val id: Long, val incomingTrack: PlaybackTrackKey?, val progress: Float = 0f)
+
 class Player {
 
     interface Listener {
@@ -188,6 +195,9 @@ class Player {
     private var transitionId = 0L
 
     @Volatile var isCrossfadingOut = false
+    private val _crossfadePlayback = MutableStateFlow<CrossfadePlayback?>(null)
+    internal val crossfadePlayback = _crossfadePlayback.asStateFlow()
+
     var lastEffectsState: AudioEffectsState? = null
         private set
     var lastEqualizerState: EqualizerState? = null
@@ -203,20 +213,15 @@ class Player {
 
     private data class PrebufferedTransition(
         val engine: AudioEngine,
-        val item: MediaItem,
         val trackKey: PlaybackTrackKey,
         val plan: AutomixPlan?,
-        val url: String,
-        val headers: Map<String, String>,
         /** Wall-clock ms when the prebuffer was stored, for TTL eviction. */
         val createdAtMs: Long = System.currentTimeMillis(),
     )
 
     @Volatile
     private var prebufferedTransition: PrebufferedTransition? = null
-    /** True while prebufferTransition's coroutine is preparing an engine but hasn't stored it yet. */
-    @Volatile
-    private var prebufferInFlight: Boolean = false
+    private var prebufferJob: Job? = null
     private var crossfadeJob: Job? = null
 
     /**
@@ -228,100 +233,83 @@ class Player {
     private val prebufferTtlJob: Job = scope.launch {
         while (isActive) {
             delay(PREBUFFER_TTL_CHECK_MS)
-            val pb = prebufferedTransition ?: continue
-            if (System.currentTimeMillis() - pb.createdAtMs > PREBUFFER_TTL_MS) {
-                releasePrebuffered()
+            val expired = synchronized(this@Player) {
+                prebufferedTransition?.takeIf { it.isExpired() }?.also { prebufferedTransition = null }
             }
+            stopAndRelease(expired?.engine)
         }
     }
 
+    private fun PrebufferedTransition.isExpired() = System.currentTimeMillis() - createdAtMs > PREBUFFER_TTL_MS
+
+    private fun PrebufferedTransition.matches(trackKey: PlaybackTrackKey?) =
+        this.trackKey == trackKey && !isExpired() &&
+            (engine.state == AudioEngine.State.READY || engine.state == AudioEngine.State.BUFFERING)
+
     fun isPrebuffered(track: Track): Boolean {
-        val pb = prebufferedTransition ?: return false
-        // TTL check: a prebuffer older than PREBUFFER_TTL_MS is stale (the user didn't skip to it)
-        // — release it and report not-prebuffered so the caller re-resolves if needed.
-        if (System.currentTimeMillis() - pb.createdAtMs > PREBUFFER_TTL_MS) {
-            releasePrebuffered()
-            return false
-        }
-        return pb.trackKey == track.playbackKey() && pb.engine.state != AudioEngine.State.IDLE
+        return prebufferedTransition?.matches(track.playbackKey()) == true
     }
 
     fun releasePrebuffered() {
         // Taking the reference and clearing the slot must be one step: a crossfade adopting the
         // prebuffer at the same instant would otherwise have its engine stopped from under it.
         val pb = synchronized(this) {
+            prebufferJob?.cancel()
+            prebufferJob = null
             prebufferedTransition.also { prebufferedTransition = null }
         } ?: return
         stopAndRelease(pb.engine)
     }
 
     fun prebufferTransition(item: MediaItem, nextTrack: Track, automixPlan: AutomixPlan? = null) {
-        if (isCrossfadingOut) return
-        // Hold the lock across the check-then-launch so two near-simultaneous calls for different
-        // tracks can't both pass the isPrebuffered check and both create engines. The loser would
-        // otherwise overwrite prebufferedTransition, orphaning the first engine (and its native
-        // DSP handle, which GC can't free — see issue #33 RAM drift).
-        synchronized(this) {
-            if (isCrossfadingOut) return
-            if (isPrebuffered(nextTrack)) return
-            // Mark the slot as in-flight so a concurrent prebufferTransition for a different track
-            // doesn't try to start a second engine alongside this one.
-            if (prebufferInFlight) return
-            prebufferInFlight = true
-        }
+        val previous = synchronized(this) {
+            if (isCrossfadingOut || prebufferJob?.isActive == true || isPrebuffered(nextTrack)) return
+            val stale = prebufferedTransition
+            prebufferedTransition = null
+            prebufferJob = scope.launch {
+                var candidate: AudioEngine? = null
+                try {
+                    val rawUrl = item.uri?.takeIf {
+                        if (it.startsWith("metrofuse-deezer://")) true
+                        else if (SignedUrl.isNetworkUrl(it)) !SignedUrl.isExpired(it)
+                        else if (it.startsWith("file:")) runCatching { java.io.File(java.net.URI(it)).exists() }.getOrDefault(false)
+                        else java.io.File(it).exists()
+                    } ?: withContext(Dispatchers.IO) { StreamResolver.resolveStream(nextTrack) } ?: return@launch
 
-        scope.launch {
-            try {
-                // If a previous prebuffer exists for a different track, release it before we even
-                // resolve the new URL. Previously the old engine was just dereferenced and never
-                // stop()+release()'d, leaking ~1.5-2 MB per orphan (native ebur128 + limiter + the
-                // AiDetectionAudioProcessor's 800 KB preallocated buffer + FFmpeg contexts).
-                releasePrebuffered()
-
-                val rawUrl = item.uri?.takeIf {
-                    if (it.startsWith("metrofuse-deezer://")) true
-                    else if (SignedUrl.isNetworkUrl(it)) !SignedUrl.isExpired(it)
-                    else if (it.startsWith("file:")) runCatching { java.io.File(java.net.URI(it)).exists() }.getOrDefault(false)
-                    else java.io.File(it).exists()
-                } ?: withContext(Dispatchers.IO) { StreamResolver.resolveStream(nextTrack) }
-
-                if (rawUrl == null) return@launch
-
-                val url = if (rawUrl.startsWith("metrofuse-deezer://")) {
-                    com.alananasss.kittytune.audio.providers.deezer.DeezerAudioProxy.getPlayableUrlFromDeezerUri(rawUrl)
-                } else {
-                    rawUrl
-                }
-                val headers = buildHeaders(nextTrack)
-
-                val engine = AudioEngine()
-                lastEffectsState?.let { engine.applyEffects(it) }
-                lastEqualizerState?.let { engine.applyEqualizer(it) }
-
-                if (automixPlan != null && (automixPlan.tempoRatio != 1f || automixPlan.pitchRatio != 1f)) {
-                    engine.setStretcherRatio(automixPlan.tempoRatio, automixPlan.pitchRatio)
-                }
-
-                val startPos = automixPlan?.incomingStartMs ?: 0L
-                engine.setVolume(0f)
-                engine.setMediaItem(url, headers, startPos, nextTrack.id)
-                engine.prepare()
-
-                // Re-check under the lock: if crossfadeToMediaItem adopted or released a prebuffer
-                // while we were preparing, our engine is now stale — release it and bail.
-                synchronized(this) {
-                    prebufferInFlight = false
-                    if (isCrossfadingOut || prebufferedTransition != null) {
-                        runCatching { engine.stop(); engine.release() }
-                        return@launch
+                    val url = if (rawUrl.startsWith("metrofuse-deezer://")) {
+                        com.alananasss.kittytune.audio.providers.deezer.DeezerAudioProxy.getPlayableUrlFromDeezerUri(rawUrl)
+                    } else {
+                        rawUrl
                     }
-                    prebufferedTransition = PrebufferedTransition(engine, item, nextTrack.playbackKey(), automixPlan, url, headers)
+                    val headers = buildHeaders(nextTrack)
+                    val cached = com.alananasss.kittytune.data.TrackLoudnessRepository.getLoudness(nextTrack.id)
+                    if (!isActive) return@launch
+
+                    val engine = createEngine().also { candidate = it }
+                    if (cached != null) engine.setTrackLoudness(cached.integratedLufs, cached.truePeakDb)
+                    if (automixPlan != null) engine.setStretcherRatio(automixPlan.tempoRatio, automixPlan.pitchRatio)
+
+                    val startPos = automixPlan?.incomingStartMs ?: 0L
+                    engine.setVolume(0f)
+                    engine.setMediaItem(url, headers, startPos, nextTrack.id)
+                    engine.prepare()
+
+                    synchronized(this@Player) {
+                        if (!isActive || fadingEngine != null) return@launch
+                        prebufferedTransition = PrebufferedTransition(engine, nextTrack.playbackKey(), automixPlan)
+                        candidate = null
+                    }
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    // The transition can still load the stream on demand.
+                } finally {
+                    stopAndRelease(candidate)
                 }
-            } catch (_: Exception) {
-                synchronized(this) { prebufferInFlight = false }
-                // Ignore prebuffering error, fallback to normal load on transition
             }
+            stale
         }
+        stopAndRelease(previous?.engine)
     }
 
     var playWhenReady: Boolean = false
@@ -397,7 +385,9 @@ class Player {
         eng.silenceSkip.onLongSilence = {
             com.alananasss.kittytune.audio.silence.SkipSilence.onLongSilence(silenceTarget, eng.silenceSkip)
         }
-        eng.onPlayingChanged = { playing -> listeners.forEach { it.onIsPlayingChanged(playing) } }
+        eng.onPlayingChanged = { playing ->
+            if (eng === activeEngine) listeners.forEach { it.onIsPlayingChanged(playing) }
+        }
         eng.onStateChanged = stateChanged@{ st ->
             if (eng !== activeEngine) return@stateChanged
             val mapped = when (st) {
@@ -414,7 +404,8 @@ class Player {
                 listeners.forEach { it.onPlayerError(err) }
             }
         }
-        eng.onCompletion = {
+        eng.onCompletion = completion@{
+            if (eng !== activeEngine) return@completion
             val trackId = currentMediaItem?.track?.id ?: com.alananasss.kittytune.data.MusicManager.currentTrack?.id
             trackId?.let { id ->
                 val lufs = eng.getIntegratedLoudness()
@@ -452,53 +443,33 @@ class Player {
         eng.onSourceFormat = null
     }
 
-    /** Starts a transition and returns its id. See [transitionId]. */
-    private fun beginTransition(): Long = synchronized(this) { ++transitionId }
-
-    /** Invalidates the transition in flight without starting another one. */
-    private fun invalidateTransition(): Long = synchronized(this) { ++transitionId }
-
     private fun isCurrentTransition(id: Long): Boolean = transitionId == id
-
-    /** Releases an engine that no longer belongs to the active/fading pair. */
-    private fun releaseIfOrphaned(engine: AudioEngine?) {
-        if (engine == null) return
-        val orphan = synchronized(this) {
-            engine !== activeEngine && engine !== fadingEngine
-        }
-        if (orphan) stopAndRelease(engine)
-    }
 
     private fun stopAndRelease(engine: AudioEngine?) {
         if (engine == null) return
         try {
-            engine.stop()
             engine.release()
         } catch (_: Exception) {
         }
+    }
+
+    private fun createEngine() = AudioEngine().also { engine ->
+        lastEffectsState?.let(engine::applyEffects)
+        lastEqualizerState?.let(engine::applyEqualizer)
+        engine.setTrackGainDb(trackGainDb)
+        engine.setVolume(volumeAmplitude)
     }
 
     fun addListener(l: Listener) { if (!listeners.contains(l)) listeners.add(l) }
     fun removeListener(l: Listener) { listeners.remove(l) }
 
     fun setMediaItemUrl(url: String, headers: Map<String, String>, startPositionMs: Long = 0L) {
+        interruptCrossfade(replaceActive = true)
         activeEngine.setMediaItem(url, headers, startPositionMs, currentMediaItem?.track?.id)
     }
 
     fun setMediaItem(item: MediaItem, startPositionMs: Long = 0L) {
-        // A direct load supersedes any crossfade. Invalidating first waits for a transition that
-        // is currently inside its engine-setup section, so it cannot start playing after us.
-        invalidateTransition()
-        crossfadeJob?.cancel()
-        releasePrebuffered()
-        val previousFade = synchronized(this) {
-            isCrossfadingOut = false
-            AutomixManager.setIsAutomixing(false)
-            AutomixManager.clearPlan()
-            AutomixManager.setMixProgress(0f)
-            fadingEngine.also { fadingEngine = null }
-        }
-        stopAndRelease(previousFade)
+        val transition = interruptCrossfade(replaceActive = true)
 
         synchronized(this) {
             items.clear()
@@ -540,7 +511,7 @@ class Player {
             activeEngine.stop()
         }
 
-        loadCurrent(startPositionMs, false, 0L)
+        loadCurrent(startPositionMs, transition)
         listeners.forEach { it.onMediaItemTransition(currentMediaItem, MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED) }
     }
 
@@ -556,7 +527,6 @@ class Player {
         lateinit var newEngine: AudioEngine
         var effectivePlan: AutomixPlan? = null
         var isAdopted = false
-        var pre: PrebufferedTransition? = null
         val enginesToRelease = mutableListOf<AudioEngine>()
 
         // Swap the state under the same monitor the transition setup uses. A superseded job can
@@ -566,52 +536,61 @@ class Player {
             transition = ++transitionId
             crossfadeJob?.cancel()
             resolveJob?.cancel()
+            prebufferJob?.cancel()
+            prebufferJob = null
+
+            val outgoingTrackId = currentMediaItem?.track?.id?.toString()
+            effectivePlan = automixPlan?.takeIf {
+                it.currentId == outgoingTrackId && it.nextId == item.track?.id?.toString()
+            }
 
             items.clear()
             items.add(item)
             currentIndex = 0
 
             // The previous fade is over the moment another transition begins.
-            fadingEngine?.let { enginesToRelease.add(it) }
+            fadingEngine?.let {
+                it.setVolume(0f)
+                enginesToRelease.add(it)
+                activeEngine.setVolume(volumeAmplitude)
+                activeEngine.resetDuckMix()
+                activeEngine.resetMixSweep()
+                activeEngine.setStretcherRatio(1f, 1f)
+            }
             fadingEngine = null
 
             oldEngine = activeEngine
             unbindEngine(oldEngine)
 
             val targetTrackKey = item.track?.playbackKey()
-            pre = prebufferedTransition?.takeIf { it.trackKey == targetTrackKey }
+            val pre = prebufferedTransition?.takeIf { it.matches(targetTrackKey) }
             isAdopted = pre != null
             if (!isAdopted) {
-                // Skip during crossfade: the prebuffered engine was warmed up for a
-                // different track. Dropping the reference alone keeps its decoder, line
-                // and DSP state alive until GC (which never frees the native DSP handle) —
-                // stop+release it explicitly instead (issue #33 RAM drift).
                 prebufferedTransition?.let { enginesToRelease.add(it.engine) }
             }
             prebufferedTransition = null
 
-            newEngine = pre?.engine ?: AudioEngine()
-            effectivePlan = pre?.plan ?: automixPlan
+            newEngine = pre?.engine ?: createEngine()
+            if (isAdopted) {
+                lastEffectsState?.let(newEngine::applyEffects)
+                lastEqualizerState?.let(newEngine::applyEqualizer)
+            }
+            newEngine.setVolume(0f)
+            newEngine.setStretcherRatio(effectivePlan?.tempoRatio ?: 1f, effectivePlan?.pitchRatio ?: 1f)
+            val desiredStart = effectivePlan?.incomingStartMs ?: startPositionMs
+            if (pre != null && desiredStart != (pre.plan?.incomingStartMs ?: 0L)) {
+                newEngine.seekTo(desiredStart)
+            }
 
-            bindEngine(newEngine)
             activeEngine = newEngine
+            bindEngine(newEngine)
             fadingEngine = oldEngine
             isCrossfadingOut = true
 
-            // A superseded fade leaves these flags behind if only the old job is allowed to clear
-            // them. The transition that replaces it owns the state now, so reset the mix here.
-            AutomixManager.setMixProgress(0f)
+            _crossfadePlayback.value = CrossfadePlayback(transition, targetTrackKey)
             AutomixManager.setMixBeatsLeft(null)
             AutomixManager.setIsAutomixing(effectivePlan != null)
             if (effectivePlan == null) AutomixManager.clearPlan()
-
-            if (!isAdopted) {
-                lastEffectsState?.let { newEngine.applyEffects(it) }
-                lastEqualizerState?.let { newEngine.applyEqualizer(it) }
-                if (effectivePlan != null && (effectivePlan.tempoRatio != 1f || effectivePlan.pitchRatio != 1f)) {
-                    newEngine.setStretcherRatio(effectivePlan.tempoRatio, effectivePlan.pitchRatio)
-                }
-            }
         }
 
         enginesToRelease.forEach(::stopAndRelease)
@@ -629,8 +608,6 @@ class Player {
             crossfadeDurationMs = crossfadeDurationMs,
             effectivePlan = effectivePlan,
             isAdopted = isAdopted,
-            preUrl = pre?.url,
-            preHeaders = pre?.headers,
             pairPlan = pairPlan.takeIf { effectivePlan == null && it?.isAuto == false },
         )
     }
@@ -644,8 +621,6 @@ class Player {
         crossfadeDurationMs: Long,
         effectivePlan: AutomixPlan?,
         isAdopted: Boolean,
-        preUrl: String?,
-        preHeaders: Map<String, String>?,
         pairPlan: com.alananasss.kittytune.audio.automix.TransitionPlan? = null,
     ) {
         synchronized(this) {
@@ -667,14 +642,11 @@ class Player {
                         if (!isActive || !isCurrentTransition(transitionId)) return@launch
 
                         if (rawUrl == null) {
-                            synchronized(this@Player) {
-                                if (!isCurrentTransition(transitionId)) return@launch
-                                if (fadingEngine === oldEngine) fadingEngine = null
-                                oldEngine.stop()
-                                oldEngine.release()
-                                isCrossfadingOut = false
+                            withContext(Dispatchers.Main) {
+                                if (!isCurrentTransition(transitionId)) return@withContext
+                                interruptCrossfade()
+                                listeners.forEach { it.onPlaybackStateChanged(STATE_ENDED) }
                             }
-                            listeners.forEach { it.onPlaybackStateChanged(STATE_ENDED) }
                             return@launch
                         }
                         val url = if (rawUrl.startsWith("metrofuse-deezer://")) {
@@ -726,17 +698,13 @@ class Player {
                         if (playWhenReady) newEngine.play()
                     }
 
-                    if (!isAdopted) {
-                        var waitCount = 0
-                        while (newEngine.state == AudioEngine.State.BUFFERING &&
-                            waitCount < 50 && isActive && isCurrentTransition(transitionId)
-                        ) {
-                            delay(100)
-                            waitCount++
-                        }
+                    var waitCount = 0
+                    while (newEngine.state == AudioEngine.State.BUFFERING && waitCount < 50) {
+                        delay(100)
+                        waitCount++
                     }
 
-                    if (!isActive || !isCurrentTransition(transitionId) || fadingEngine !== oldEngine) return@launch
+                    if (newEngine.state != AudioEngine.State.READY || !isCurrentTransition(transitionId)) return@launch
 
                     // The tempo the Mix presets quantize to, and the length a saved pair plan asks for in bars
                     // when there is no automix plan to carry it (a manual skip or a plain crossfade).
@@ -768,16 +736,7 @@ class Player {
 
                     val bassDuckingEnabled = PlayerPreferences().getAutomixBassDuckingEnabled()
 
-                    if (actualCrossfadeMs <= 0L) {
-                        synchronized(this@Player) {
-                            if (!isCurrentTransition(transitionId)) return@launch
-                            newEngine.setVolume(targetVolume)
-                            if (fadingEngine === oldEngine) fadingEngine = null
-                            oldEngine.stop()
-                            oldEngine.release()
-                        }
-                        AutomixManager.setMixProgress(0f)
-                    } else {
+                    if (actualCrossfadeMs > 0L) {
                         val steps = (actualCrossfadeMs / 15L).toInt().coerceIn(50, 800)
                         val delayMs = (actualCrossfadeMs / steps).coerceAtLeast(5L)
                         val mixBeats = com.alananasss.kittytune.audio.automix.CrossfadeShaper.beatsFor(actualCrossfadeMs, mixBpm, mixStyle)
@@ -787,13 +746,6 @@ class Player {
                             if (!isActive || !isCurrentTransition(transitionId)) break
                             if (fadingEngine !== oldEngine) break
 
-                            var bufferWait = 0
-                            while (!newEngine.isPlaying && isActive && isCurrentTransition(transitionId) &&
-                                newEngine.state == AudioEngine.State.BUFFERING && bufferWait < 50
-                            ) {
-                                delay(100)
-                                bufferWait++
-                            }
                             // Paused mid-fade: hold the fade where it is, so it resumes rather than having finished
                             // in silence.
                             var pauseWait = 0
@@ -804,10 +756,7 @@ class Player {
 
                             if (!isActive || !isCurrentTransition(transitionId) || fadingEngine !== oldEngine) break
 
-                            if (oldEngine.state == AudioEngine.State.ENDED || oldEngine.state == AudioEngine.State.IDLE) {
-                                newEngine.setVolume(targetVolume)
-                                break
-                            }
+                            if (oldEngine.state == AudioEngine.State.ENDED || oldEngine.state == AudioEngine.State.IDLE) break
 
                             val progress = i.toFloat() / steps
                             // A Mix style (or a hand-drawn Custom seam) shapes every control of both decks; a
@@ -818,68 +767,46 @@ class Player {
                             val fadeOut = controls?.fadeOut ?: equalPowerOut(CROSSFADE_SPAN_START, CROSSFADE_SPAN_END, progress)
                             val fadeIn = controls?.fadeIn ?: equalPowerIn(CROSSFADE_SPAN_START, CROSSFADE_SPAN_END, progress)
 
-                            // The artwork is lit by this, so the glow and the mix are the same event
-                            // rather than two things that usually happen together.
-                            AutomixManager.setMixProgress(progress)
+                            synchronized(this@Player) {
+                                if (!isActive || !isCurrentTransition(transitionId)) return@launch
+                                newEngine.setVolume(targetVolume * fadeIn)
+                                oldEngine.setVolume(targetVolume * fadeOut)
+                                _crossfadePlayback.value = _crossfadePlayback.value?.copy(progress = progress)
 
-                            // Re-check ownership right before touching the engines. A second
-                            // crossfadeToMediaItem call may have run between the top-of-loop check
-                            // and here (the delay(100) / delay(50) above suspend). If so, the second
-                            // call has already released oldEngine (or claimed newEngine as its fading
-                            // engine) — calling setVolume on a released engine is a no-op (defensive
-                            // in AudioEngine), but racing setVolume on a newEngine that a second
-                            // crossfade has already claimed as its fadingEngine is audible as a brief
-                            // level jump (issue #76 audio glitch).
-                            if (!isActive || !isCurrentTransition(transitionId) || fadingEngine !== oldEngine) break
-
-                            newEngine.setVolume(targetVolume * fadeIn)
-                            oldEngine.setVolume(targetVolume * fadeOut)
-
-                            if (controls != null) {
-                                oldEngine.setDuckMix(controls.duckOut)
-                                newEngine.setDuckMix(controls.duckIn)
-                                oldEngine.setMixSweep(controls.sweepModeOut, controls.sweepHzOut, controls.sweepQ)
-                                newEngine.setMixSweep(controls.sweepModeIn, controls.sweepHzIn, controls.sweepQ)
-                                if (controls.speedOut != outgoingSpeed) {
-                                    // MELT: the outgoing record slows down, speed and pitch together.
-                                    outgoingSpeed = controls.speedOut
-                                    oldEngine.setStretcherRatio(outgoingSpeed, outgoingSpeed)
+                                if (controls != null) {
+                                    oldEngine.setDuckMix(controls.duckOut)
+                                    newEngine.setDuckMix(controls.duckIn)
+                                    oldEngine.setMixSweep(controls.sweepModeOut, controls.sweepHzOut, controls.sweepQ)
+                                    newEngine.setMixSweep(controls.sweepModeIn, controls.sweepHzIn, controls.sweepQ)
+                                    if (controls.speedOut != outgoingSpeed) {
+                                        // MELT: the outgoing record slows down, speed and pitch together.
+                                        outgoingSpeed = controls.speedOut
+                                        oldEngine.setStretcherRatio(outgoingSpeed, outgoingSpeed)
+                                    }
+                                } else if (effectivePlan != null && bassDuckingEnabled) {
+                                    oldEngine.setDuckMix(equalPowerIn(0.45f, 1f, progress))
+                                    newEngine.setDuckMix(1f - equalPowerIn(0f, 0.55f, progress))
                                 }
-                            } else if (effectivePlan != null && bassDuckingEnabled) {
-                                oldEngine.setDuckMix(equalPowerIn(0.45f, 1f, progress))
-                                newEngine.setDuckMix(1f - equalPowerIn(0f, 0.55f, progress))
                             }
 
                             delay(delayMs)
                         }
                     }
                 } finally {
-                    val ownedNow = synchronized(this@Player) {
+                    val retired = synchronized(this@Player) {
                         if (!isCurrentTransition(transitionId)) {
-                            false
+                            // The replacement owns both deck references and has already detached the old one.
+                            null
                         } else {
-                            // The incoming engine is still ours: give it the full gain and retire the
-                            // outgoing one. Doing this under the transition lock keeps a skip that
-                            // lands at this exact moment from seeing half-cleared state.
-                            if (fadingEngine === oldEngine) {
-                                newEngine.setVolume(volumeAmplitude)
-                                fadingEngine = null
-                            }
-                            oldEngine.resetDuckMix()
+                            newEngine.setVolume(volumeAmplitude)
+                            oldEngine.setVolume(0f)
                             newEngine.resetDuckMix()
-                            oldEngine.resetMixSweep()
                             newEngine.resetMixSweep()
-                            try {
-                                oldEngine.setVolume(0f)
-                                oldEngine.stop()
-                                oldEngine.release()
-                            } catch (_: Exception) {
-                            }
+                            fadingEngine = null
+                            crossfadeJob = null
+                            clearMixPlayback()
 
                             if (effectivePlan != null) {
-                                AutomixManager.setIsAutomixing(false)
-                                AutomixManager.clearPlan()
-
                                 val releaseBpm = AutomixManager.automixDebugInfo.value?.inBpm ?: 0f
                                 val releaseSchedule = if (effectivePlan.tempoSyncEnabled && effectivePlan.tempoRatio != 1f) {
                                     com.alananasss.kittytune.audio.automix.MixTransitionPresets.tempoReleaseSchedule(
@@ -898,11 +825,10 @@ class Player {
                                         for ((index, step) in releaseSchedule.withIndex()) {
                                             delay((step.atMs - previousAtMs).coerceAtLeast(0L))
                                             previousAtMs = step.atMs
-                                            if (!isActive || !isCurrentTransition(transitionId)) break
                                             val frac = if (releaseSchedule.size == 1) 1f else index.toFloat() / lastIndex
-                                            newEngine.setStretcherRatio(step.speed, startPitch + frac * (1f - startPitch))
+                                            if (!applyCrossfadeTempo(transitionId, newEngine, step.speed, startPitch + frac * (1f - startPitch))) return@launch
                                         }
-                                        if (isCurrentTransition(transitionId)) newEngine.setStretcherRatio(1f, 1f)
+                                        applyCrossfadeTempo(transitionId, newEngine, 1f, 1f)
                                     }
                                 } else if (effectivePlan.tempoRatio != 1f || effectivePlan.pitchRatio != 1f) {
                                     // Back to the track's own tempo and key, in steps too small to hear. Ten jumps of a
@@ -913,41 +839,19 @@ class Player {
                                         val startPitch = effectivePlan.pitchRatio
                                         for (step in 1..STRETCH_RAMP_STEPS) {
                                             delay(STRETCH_RAMP_STEP_MS)
-                                            if (!isActive || !isCurrentTransition(transitionId)) break
                                             val frac = FastOutSlowInEasing.transform(step.toFloat() / STRETCH_RAMP_STEPS)
                                             val curTempo = startTempo + frac * (1f - startTempo)
                                             val curPitch = startPitch + frac * (1f - startPitch)
-                                            newEngine.setStretcherRatio(curTempo, curPitch)
+                                            if (!applyCrossfadeTempo(transitionId, newEngine, curTempo, curPitch)) return@launch
                                         }
-                                        if (isCurrentTransition(transitionId)) newEngine.setStretcherRatio(1f, 1f)
+                                        applyCrossfadeTempo(transitionId, newEngine, 1f, 1f)
                                     }
                                 }
                             }
-                            // Every exit from the loop above lands here, including a fade cut short or a track
-                            // that ended underneath it. Leaving the artwork lit for a mix that is over would be
-                            // worse than never lighting it.
-                            isCrossfadingOut = false
-                            AutomixManager.setMixProgress(0f)
-                            true
+                            oldEngine
                         }
                     }
-
-                    if (!ownedNow) {
-                        // A newer transition owns the active/fading pair now, or this transition was cancelled.
-                        // Since this transition's coroutine is exiting, oldEngine has no coroutine fading it out
-                        // anymore. If it is still fadingEngine or not active, stop and release it so it cannot
-                        // decode in the background at full volume (issue #95).
-                        val toRelease = mutableListOf<AudioEngine>()
-                        synchronized(this@Player) {
-                            if (fadingEngine === oldEngine) {
-                                fadingEngine = null
-                                isCrossfadingOut = false
-                            }
-                            if (activeEngine !== oldEngine) toRelease.add(oldEngine)
-                            if (activeEngine !== newEngine) toRelease.add(newEngine)
-                        }
-                        toRelease.forEach(::stopAndRelease)
-                    }
+                    stopAndRelease(retired)
                 }
             }
         }
@@ -970,55 +874,69 @@ class Player {
         fadingEngine?.pause()
     }
 
-    /**
-     * Aborts any crossfade in flight, stopping and releasing the outgoing deck immediately,
-     * resetting mix progress, and restoring full volume to [activeEngine].
-     */
+    private fun applyCrossfadeTempo(id: Long, engine: AudioEngine, tempo: Float, pitch: Float): Boolean = synchronized(this) {
+        if (!isCurrentTransition(id)) return false
+        engine.setStretcherRatio(tempo, pitch)
+        true
+    }
+
+    private fun clearMixPlayback() {
+        _crossfadePlayback.value = null
+        AutomixManager.setIsAutomixing(false)
+        AutomixManager.clearPlan()
+        isCrossfadingOut = false
+    }
+
     fun cancelCrossfade() {
+        interruptCrossfade()
+    }
+
+    private fun interruptCrossfade(replaceActive: Boolean = false): Long {
+        val transition: Long
         val enginesToRelease = mutableListOf<AudioEngine>()
         synchronized(this) {
-            invalidateTransition()
+            transition = ++transitionId
             crossfadeJob?.cancel()
             crossfadeJob = null
             resolveJob?.cancel()
             resolveJob = null
-            releasePrebuffered()
-            isCrossfadingOut = false
-            AutomixManager.setMixProgress(0f)
-            AutomixManager.setIsAutomixing(false)
-            AutomixManager.clearPlan()
-            activeEngine.setVolume(volumeAmplitude)
-            fadingEngine?.let { enginesToRelease.add(it) }
+            prebufferJob?.cancel()
+            prebufferJob = null
+            prebufferedTransition?.let { enginesToRelease.add(it.engine) }
+            prebufferedTransition = null
+            if (replaceActive && (fadingEngine != null || activeEngine.state == AudioEngine.State.BUFFERING)) {
+                // An interrupted mix or unopened stream may have a worker blocked in a read.
+                // Give a direct selection a decoder that can start independently of it.
+                unbindEngine(activeEngine)
+                activeEngine.setVolume(0f)
+                enginesToRelease.add(activeEngine)
+                activeEngine = createEngine()
+                bindEngine(activeEngine)
+            } else {
+                activeEngine.setVolume(volumeAmplitude)
+                activeEngine.resetDuckMix()
+                activeEngine.resetMixSweep()
+                activeEngine.setStretcherRatio(1f, 1f)
+            }
+            fadingEngine?.let {
+                it.setVolume(0f)
+                enginesToRelease.add(it)
+            }
             fadingEngine = null
+            clearMixPlayback()
         }
         enginesToRelease.forEach(::stopAndRelease)
+        return transition
     }
 
     fun stop() {
-        // Invalidate first: a transition inside its setup section is allowed to finish before
-        // this returns, and its stale finally cannot mistake itself for the current owner.
-        invalidateTransition()
-        crossfadeJob?.cancel()
-        resolveJob?.cancel()
-        releasePrebuffered()
-        val previousFade = synchronized(this) {
-            isCrossfadingOut = false
-            fadingEngine.also { fadingEngine = null }
-        }
-        stopAndRelease(previousFade)
+        interruptCrossfade(replaceActive = true)
         activeEngine.stop()
     }
 
     fun release() {
-        invalidateTransition()
-        crossfadeJob?.cancel()
-        resolveJob?.cancel()
-        releasePrebuffered()
-        val previousFade = synchronized(this) {
-            isCrossfadingOut = false
-            fadingEngine.also { fadingEngine = null }
-        }
-        stopAndRelease(previousFade)
+        interruptCrossfade()
+        scope.cancel()
         activeEngine.release()
     }
 
@@ -1030,25 +948,15 @@ class Player {
 
     fun seekTo(mediaItemIndex: Int, positionMs: Long) {
         if (mediaItemIndex in items.indices) {
+            val transition = interruptCrossfade(replaceActive = true)
             currentIndex = mediaItemIndex
-            loadCurrent(positionMs, false, 0L)
+            loadCurrent(positionMs, transition)
             listeners.forEach { it.onMediaItemTransition(currentMediaItem, MEDIA_ITEM_TRANSITION_REASON_AUTO) }
         }
     }
 
-    private fun loadCurrent(startPositionMs: Long, isCrossfade: Boolean, crossfadeDurationMs: Long) {
+    private fun loadCurrent(startPositionMs: Long, transition: Long) {
         val item = currentMediaItem ?: return
-        val transition = beginTransition()
-        crossfadeJob?.cancel()
-        resolveJob?.cancel()
-
-        // A direct load to an index is not a mix: retire any outgoing fade immediately rather
-        // than leaving both tracks audible until the new URL has resolved.
-        val previousFade = synchronized(this) {
-            isCrossfadingOut = false
-            fadingEngine.also { fadingEngine = null }
-        }
-        stopAndRelease(previousFade)
 
         resolveJob = scope.launch {
             val rawUrl = item.uri?.takeIf {
@@ -1063,9 +971,6 @@ class Player {
                 synchronized(this@Player) {
                     if (!isCurrentTransition(transition)) return@launch
                     activeEngine.stop()
-                    fadingEngine?.stop()
-                    fadingEngine?.release()
-                    fadingEngine = null
                 }
                 listeners.forEach { it.onPlaybackStateChanged(STATE_ENDED) }
                 return@launch
@@ -1103,10 +1008,6 @@ class Player {
                 } else {
                     engine.clearTrackLoudness()
                 }
-
-                fadingEngine?.stop()
-                fadingEngine?.release()
-                fadingEngine = null
 
                 engine.setVolume(volumeAmplitude)
                 engine.setTrackGainDb(trackGainDb)

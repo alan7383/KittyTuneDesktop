@@ -373,35 +373,52 @@ def _draw_ze_pair(d):
     d.put("з", p)
 
 
+def _text_counter_minimum(metrics, minimum):
+    """Fade the clearance needed at UI sizes into the display drawing."""
+    return minimum * min(1.0, max(0.0, (36.0 - metrics.opsz) / 18.0))
+
+
 def _draw_ef(d, cap):
     """Draw Ф / ф with genuine Google Sans O/o circularity, lightness, and open counters."""
     m = d.metrics
-    wt = min(max((m.wght - 400.0) / 500.0, 0.0), 1.2)
+    heavy = max(0.0, (m.wght - 400.0) / 600.0)
+    condensed = max(0.0, (100.0 - m.wdth) / 75.0)
+    display = max(0.0, (m.opsz - 36.0) / 108.0)
+    stem = m.stem(cap) * ((0.93 if cap else 0.90) - 0.07 * heavy)
+    native_wall = m.O_side if cap else m.o_side
+    side = native_wall * ((0.92 if cap else 0.89) - (0.09 + 0.10 * condensed) * heavy)
+    top = (m.O_top if cap else m.o_top) * (0.87 - 0.10 * heavy)
 
     if cap:
         native_o = d.native("O", upright=True)
-        left, bottom, right, top = native_o.bounds()
-        bowl_w = (right - left) * (1.01 - 0.015 * min(wt, 1.0))
-        bowl_h = (top - bottom) * 0.835
-        bearing = (native_o.advance - bowl_w) * 0.50
-        display = max(0.0, (m.opsz - 36.0) / 108.0)
-        condensed = max(0.0, (100.0 - m.wdth) / 75.0)
+        left, bottom, right, upper = native_o.bounds()
+        native_width = right - left
+        natural_width = native_width * (1.01 - 0.015 * heavy)
+        bowl_h = (upper - bottom) * 0.835
+        bearing = (native_o.advance - natural_width) * 0.50
         bearing += display * (22.0 + 14.0 * condensed)
-        p = d.letter(True, width=bowl_w, left=bearing, right=bearing, ref="O")
+        top = min(top, bowl_h * 0.32)
+    else:
+        native_width = m.o_adv - 2.0 * m.o_lsb
+        natural_width = native_width * (1.035 - 0.045 * heavy)
+        bearing = m.o_lsb * 1.12
 
-        wall_fac = 0.92 - 0.17 * min(wt, 1.1)
-        stem_fac = 0.93 - 0.13 * min(wt, 1.1)
-        top_fac = 0.87 - 0.13 * min(wt, 1.1)
-        sw = min(m.H_stem * stem_fac, p.width * 0.31)
-        avail_w = max(24.0, p.width - sw)
-        min_gap = max(18.0, avail_w * 0.20)
-        wall_s = min(m.O_side * wall_fac, max(10.0, (avail_w - 2.0 * min_gap) * 0.5))
-        wall_t = min(m.O_top * top_fac, bowl_h * 0.33)
+    # Leave room for two counters by widening the bowl when needed. Squeezing
+    # the outer walls as the central stem grows reversed their weight progression.
+    counter = max(
+        114.0 - 42.0 * display,
+        0.32 * (native_width - 2.0 * native_wall),
+        _text_counter_minimum(m, 164.0 if cap else 220.0),
+    )
+    bowl_w = max(natural_width, stem + 2.0 * (side + counter))
+    ref = "O" if cap else "o"
+    p = d.letter(cap, width=bowl_w, left=bearing, right=bearing, ref=ref)
 
+    if cap:
         # Keep O's native curves and give its counter room for the additional stem.
         for contour, width, height in (
             (native_o.contours[0], bowl_w, bowl_h),
-            (native_o.contours[1], bowl_w - 2.0 * wall_s, bowl_h - 2.0 * wall_t),
+            (native_o.contours[1], bowl_w - 2.0 * side, bowl_h - 2.0 * top),
         ):
             oval = Outline(0, [contour])
             l, b, r, t = oval.bounds()
@@ -410,41 +427,26 @@ def _draw_ef(d, cap):
                 sx=sx, sy=sy, dx=p.mid - (l + r) * 0.50 * sx,
                 dy=m.cap_h * 0.50 - (b + t) * 0.50 * sy,
             ))
-        tip_radius = sw * 0.50 * (0.18 + 0.82 * m.roundness)
+        tip_radius = stem * 0.50 * (0.18 + 0.82 * m.roundness)
         p.stem(
-            p.mid - sw * 0.5,
+            p.mid - stem * 0.5,
             bottom=-m.rond_ov_cap,
             top=m.cap_h + m.rond_ov_cap,
-            weight=sw / p.v,
+            weight=stem / p.v,
             top_r=tip_radius,
             bottom_r=tip_radius,
         )
         d.put("Ф", p)
     else:
         mp = m.squircle_params(cap=False)
-        o_w = max(m.n_stem * 2.2, m.o_adv - 2.0 * m.o_lsb)
-        bowl_w = o_w * (1.035 - 0.055 * min(wt, 1.1))
-        lsb = rsb = m.o_lsb * 1.12
-        adv = bowl_w + lsb + rsb
-        p = _make_letter(d, False, adv, lsb, rsb, ref="o")
-
-        wall_fac = 0.89 - 0.12 * min(wt, 1.1)
-        stem_fac = 0.90 - 0.13 * min(wt, 1.1)
-        top_fac = 0.87 - 0.12 * min(wt, 1.1)
-        sw = min(m.n_stem * stem_fac, p.width * 0.31)
-        avail_w = max(24.0, p.width - sw)
-        min_gap = max(18.0, avail_w * 0.15)
-        wall_s = min(m.o_side * wall_fac, max(10.0, (avail_w - 2.0 * min_gap) * 0.5))
-        wall_t = m.o_top * top_fac
-
         p.squircle(
             p.left,
             -m.low_ov,
             p.right,
             m.x_h + m.low_ov,
-            wall_side=wall_s,
-            wall_top=wall_t,
-            wall_bot=wall_t,
+            wall_side=side,
+            wall_top=top,
+            wall_bot=top,
             kx=mp["kx"] * 0.96,
             ky=mp["ky"] * 0.98,
             ikx=mp["ikx"] * 0.96,
@@ -452,17 +454,17 @@ def _draw_ef(d, cap):
             cap=False,
         )
         p.stem(
-            p.mid - sw * 0.5,
+            p.mid - stem * 0.5,
             bottom=m.desc_y - m.rond_ov_low,
             top=m.cap_h + m.rond_ov_cap,
-            weight=sw / p.v,
+            weight=stem / p.v,
         )
         d.put("ф", p)
 
 
 def _draw_yer_bowl(
     p, m, stem_x, right, top, *, cap, stem_w=None, draw_spine=False, stroke_scale=1.0,
-    min_counter_width=None,
+    min_counter_width=None, min_counter_height=0.0,
 ):
     """Attach a flat-base B/b-style curved bowl with B_mid heavy-weight modulation."""
     sw = m.stem(cap) if stem_w is None else stem_w
@@ -473,6 +475,9 @@ def _draw_yer_bowl(
     else:
         mod = m.B_mid / max(m.B_top, 1.0)
         top_bar = bot_bar = m.o_top * 0.92 * (0.35 + 0.65 * mod)
+    bar_scale = stroke_scale
+    if min_counter_height:
+        bar_scale = min(bar_scale, (top - min_counter_height) / max(1.0, top_bar + bot_bar))
     p.curved_bowl(
         stem_x,
         0.0,
@@ -480,8 +485,8 @@ def _draw_yer_bowl(
         top,
         stem_w=sw,
         wall=wall * stroke_scale,
-        top_bar=top_bar * stroke_scale,
-        bot_bar=bot_bar * stroke_scale,
+        top_bar=top_bar * bar_scale,
+        bot_bar=bot_bar * bar_scale,
         flat_base=True,
         top_ov=0.0,
         spine_top_r=0.0,
@@ -489,6 +494,15 @@ def _draw_yer_bowl(
         draw_spine=draw_spine,
         min_counter_width=min_counter_width,
     )
+
+
+def _reserve_yer_counter(p, stem_x, right, stem, wall, opening):
+    """Increase the advance only when the bowl cannot fit a text-size counter."""
+    if not opening:
+        return right
+    widened = max(right, stem_x + stem + wall + opening)
+    p.outline.advance += widened - right
+    return widened
 
 
 def _draw_yers(d, cap):
@@ -500,6 +514,9 @@ def _draw_yers(d, cap):
     rond_ov = m.rond_ov(cap)
     rond_r = sw * 0.50 * m.roundness
     bowl_top = ch * (0.635 if cap else 0.680)
+    opening = _text_counter_minimum(m, 180.0 if cap else 218.0)
+    opening_height = _text_counter_minimum(m, 235.0 if cap else 250.0)
+    wall = (m.B_rwall_bot if cap else m.o_side * 0.94) * 0.88
 
     # Ь / ь
     adv = m.B_adv * 1.00 if cap else m.o_adv * 0.89
@@ -515,9 +532,11 @@ def _draw_yers(d, cap):
         sharp_corners=(3,),
     )
     soft_top = bowl_top + ch * 0.024 if cap else bowl_top
+    right = _reserve_yer_counter(p, p.left, p.right, sw, wall, opening)
     _draw_yer_bowl(
-        p, m, p.left, p.right, soft_top, cap=cap, stem_w=sw,
+        p, m, p.left, right, soft_top, cap=cap, stem_w=sw,
         stroke_scale=0.94 if cap else 1.0,
+        min_counter_width=opening, min_counter_height=opening_height,
     )
     d.set_anchor_x("Ь" if cap else "ь", p.left + sw * 1.15)
     d.put("Ь" if cap else "ь", p)
@@ -548,7 +567,11 @@ def _draw_yers(d, cap):
         corner_radii=(bar_r, bar_r, 0.0, 0.0),
         sharp_corners=(2, 3),
     )
-    _draw_yer_bowl(p, m, stem_x, p.right, bowl_top, cap=cap, stem_w=sw)
+    right = _reserve_yer_counter(p, stem_x, p.right, sw, wall, opening)
+    _draw_yer_bowl(
+        p, m, stem_x, right, bowl_top, cap=cap, stem_w=sw,
+        min_counter_width=opening, min_counter_height=opening_height,
+    )
     # Bring the whole glyph left after trimming so the shorter flag keeps its optical bearing.
     shift = flag_trim * 0.48
     p.outline = p.outline.transform(dx=-shift)
@@ -568,6 +591,7 @@ def _draw_yers(d, cap):
     bowl_r = max(p.left + sw_y * 2.2, p.right - sw_y - reference_gap)
     open_gap = p.right - sw_y - bowl_r
     gap = max(open_gap * 0.58, min(open_gap * 0.84, 44.0))
+    bowl_r = _reserve_yer_counter(p, p.left, bowl_r, sw_y, wall * 0.90, opening)
     stem_left = bowl_r + gap
     p.stem(
         p.left,
@@ -582,10 +606,11 @@ def _draw_yers(d, cap):
     display = max(0.0, (m.opsz - 36.0) / 108.0)
     condensed = max(0.0, (100.0 - m.wdth) / 75.0)
     counter_fraction += (1.0 - counter_fraction) * 0.28 * display * condensed
-    counter_width = (bowl_r - p.left - sw_y) * counter_fraction
+    counter_width = max(opening, (bowl_r - p.left - sw_y) * counter_fraction)
     _draw_yer_bowl(
         p, m, p.left, bowl_r, bowl_top, cap=cap, stem_w=sw_y,
         stroke_scale=0.90, min_counter_width=counter_width,
+        min_counter_height=opening_height,
     )
     p.stem(stem_left, bottom=-rond_ov, top=ch + rond_ov, weight=sw_y / p.v)
     p.outline.advance -= open_gap - gap
@@ -810,6 +835,9 @@ def _draw_serbian_dje_tshe(d, cap, hook):
         adv = m.H_adv * 0.87
         lsb = d.sb(58.0, True)
         rsb = m.H_lsb * 0.65
+        if not hook:
+            inset = max((adv - lsb - rsb) * 0.19, sw * 0.85)
+            adv = max(adv, lsb + rsb + inset + sw * 1.96 + max(72.0, sw * 0.30))
         p = _make_letter(d, True, adv, lsb, rsb, ref="H")
         stem_x = p.left + max(p.width * 0.19, sw * 0.85)
         top_h = m.H_bar
@@ -828,7 +856,7 @@ def _draw_serbian_dje_tshe(d, cap, hook):
         arch_top = ch * 0.68
         if not hook:
             p.curved_arch(
-                stem_x + sw,
+                stem_x + sw * 0.94,
                 0.0,
                 p.right,
                 arch_top,
@@ -869,6 +897,9 @@ def _draw_serbian_dje_tshe(d, cap, hook):
         adv = m.n_adv * 0.96
         lsb = d.sb(54.0, False)
         rsb = m.n_lsb * 0.82
+        if not hook:
+            inset = max((adv - lsb - rsb) * 0.14, sw * 0.55)
+            adv = max(adv, lsb + rsb + inset + 2.0 * sw + max(64.0, sw * 0.30))
         p = _make_letter(d, False, adv, lsb, rsb, ref="n")
         stem_x = p.left + max(p.width * 0.14, sw * 0.55)
         p.stem(stem_x, bottom=-rond_ov, top=ch + m.rond_ov_cap, weight=sw / p.v)
@@ -890,7 +921,7 @@ def _draw_serbian_dje_tshe(d, cap, hook):
 
         if not hook:
             p.curved_arch(
-                stem_x + sw,
+                stem_x + sw * 0.94,
                 0.0,
                 p.right,
                 xh,

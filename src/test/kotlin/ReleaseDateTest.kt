@@ -52,4 +52,13 @@ class ReleaseDateTest {
         assertEquals("Sep 9, 2025", ReleaseDate.shortText("2025-09-09", en))
         assertEquals("", ReleaseDate.shortText(null, en))
     }
+
+    @Test
+    fun `shortFormat shortens card dates such as Sep 15, 2025`() {
+        assertEquals("Sep 15, 2025", ReleaseDate.shortFormat(LocalDate.of(2025, 9, 15), en))
+        assertEquals("Sep 15, 2026", ReleaseDate.shortFormat(LocalDate.of(2026, 9, 15), en))
+        assertEquals("15 сент. 2025", ReleaseDate.shortFormat(LocalDate.of(2025, 9, 15), ru))
+        assertEquals("15 sept. 2025", ReleaseDate.shortFormat(LocalDate.of(2025, 9, 15), Locale.forLanguageTag("fr")))
+        assertEquals("15. Sept. 2025", ReleaseDate.shortFormat(LocalDate.of(2025, 9, 15), Locale.forLanguageTag("de")))
+    }
 }

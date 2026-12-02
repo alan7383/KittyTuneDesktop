@@ -294,7 +294,7 @@ internal fun MinesGame() {
         Spacer(Modifier.height(14.dp))
 
         val measurer = rememberTextMeasurer()
-        val numberColors = listOf(scheme.primary, Color(0xFF3FA34D), scheme.error, scheme.tertiary, Color(0xFFB0521E), Color(0xFF168C8C), scheme.onSurface, scheme.outline)
+        val numberColors = listOf(scheme.primary, scheme.tertiary, scheme.error, scheme.secondary, lerp(scheme.tertiary, scheme.error, 0.5f), lerp(scheme.primary, scheme.tertiary, 0.5f), scheme.onSurface, scheme.outline)
         BoxWithConstraints(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
             val e = engine
             val cell = min(constraints.maxWidth.toFloat() / e.cols, constraints.maxHeight.toFloat() / e.rows)
@@ -369,7 +369,6 @@ internal fun MinesGame() {
                             val tile = Size(s.width - shrink, s.height - shrink)
                             val to = o + Offset(shrink / 2, shrink / 2)
                             drawRoundRect(lerp(base, scheme.surfaceContainerLow, openProgress), to, tile, r, alpha = 1f - openProgress * 0.5f)
-                            drawRoundRect(Color.White.copy(alpha = 0.07f * (1f - openProgress)), to + Offset(tile.width * 0.12f, tile.height * 0.08f), Size(tile.width * 0.76f, tile.height * 0.14f), CornerRadius(tile.height * 0.07f))
                             if (e.flagged[i]) {
                                 val pop = flagAt[i]?.let { ((t - it) / 220f).coerceIn(0f, 1f) } ?: 1f
                                 val wrong = e.state == MinesState.LOST && !e.mines[i]
@@ -438,5 +437,4 @@ private fun DrawScope.drawMine(c: Offset, radius: Float, color: Color) {
         drawLine(color, c, c + Offset(kotlin.math.cos(a) * radius * 1.45f, kotlin.math.sin(a) * radius * 1.45f), radius * 0.28f, StrokeCap.Round)
     }
     drawCircle(color, radius, c)
-    drawCircle(Color.White.copy(alpha = 0.55f), radius * 0.28f, c + Offset(-radius * 0.35f, -radius * 0.35f))
 }

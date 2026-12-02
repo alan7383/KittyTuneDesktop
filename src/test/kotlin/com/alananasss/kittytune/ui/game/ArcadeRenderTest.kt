@@ -13,6 +13,8 @@ import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.unit.Density
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.unit.dp
 import com.alananasss.kittytune.core.Strings
 import org.jetbrains.skia.EncodedImageFormat
 import org.junit.Test
@@ -84,4 +86,64 @@ class ArcadeRenderTest {
             frames()
         }
     }
+    @Test fun runnerNoSong() = render("runner-no-song", GameId.RUNNER)
+
+    /** Lyric Run fed a made-up song: the screen at [atMs] into it, run started (or not), the cat on the words. */
+    private fun renderRun(name: String, atMs: Long, dark: Boolean = true, start: Boolean = true, auto: Boolean = false, w: Int = 1000, h: Int = 760, frames: Int = 50) {
+        val previous = Strings.appLanguage
+        Strings.appLanguage = "fr"
+        var time = 0L
+        fun line(start: Long, vararg words: String, wordMs: Long = 330L): com.alananasss.kittytune.ui.player.lyrics.LyricLine {
+            var at = start
+            val timed = words.map { com.alananasss.kittytune.ui.player.lyrics.LyricWord(it, at, at + wordMs).also { at += wordMs } }
+            return com.alananasss.kittytune.ui.player.lyrics.LyricLine(words.joinToString(" "), start, at, timed)
+        }
+        val lines = buildList {
+            var t = 1_000L
+            repeat(3) { r ->
+                add(line(t, "walking", "down", "the", "street$r")); t += 2_200L
+                add(line(t, "lights", "are", "fading", "out$r")); t += 2_200L
+                add(line(t, "we", "run", "run", "tonight")); t += 2_000L
+                add(line(t, "under", "the", "neon", "light!")); t += 2_000L
+                if (r == 0) t += 6_000L
+            }
+        }
+        val feed = RunFeed(1L, "Neon Night", lines, 40_000L, playing = true, loading = false, position = { atMs + time / 1_000_000L }, onPlay = {}, onSkip = {})
+        val scene = ImageComposeScene(width = w, height = h, density = Density(1f)) {
+            MaterialTheme(colorScheme = if (dark) darkColorScheme() else lightColorScheme()) {
+                androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().padding(16.dp)) { LyricRunScreen(feed) }
+            }
+        }
+        try {
+            repeat(5) {
+                time += 16_000_000L
+                scene.render(time).close()
+            }
+            if (auto) {
+                // The auto toggle sits left of the restart button, top right.
+                scene.sendPointerEvent(PointerEventType.Press, Offset(w - 16f - 52f - 10f - 26f, 44f))
+                scene.sendPointerEvent(PointerEventType.Release, Offset(w - 16f - 52f - 10f - 26f, 44f))
+            } else if (start) {
+                // A tap on the stage starts the run, like the Dino's first jump.
+                scene.sendPointerEvent(PointerEventType.Press, Offset(60f, h - 90f))
+                scene.sendPointerEvent(PointerEventType.Release, Offset(60f, h - 90f))
+            }
+            repeat(frames) {
+                time += 16_000_000L
+                scene.render(time).close()
+            }
+            val out = File("build/previews/arcade-$name.png").apply { parentFile.mkdirs() }
+            scene.render(time).use { img -> img.encodeToData(EncodedImageFormat.PNG)!!.use { out.writeBytes(it.bytes) } }
+        } finally {
+            scene.close()
+            Strings.appLanguage = previous
+        }
+    }
+
+    @Test fun runnerReady() = renderRun("runner-ready", 3_000, start = false)
+    @Test fun runnerReadyPhone() = renderRun("runner-ready-phone", 3_000, start = false, dark = false, w = 420, h = 860)
+    @Test fun runner() = renderRun("runner", 3_200, frames = 60)
+    @Test fun runnerChorus() = renderRun("runner-chorus", 5_200, auto = true, frames = 70)
+    @Test fun runnerLight() = renderRun("runner-light", 3_400, dark = false, w = 420, h = 860, auto = true)
+    @Test fun runnerFloat() = renderRun("runner-float", 10_500, auto = true)
 }

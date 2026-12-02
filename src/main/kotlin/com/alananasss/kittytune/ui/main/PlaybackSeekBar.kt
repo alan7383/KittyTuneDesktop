@@ -12,9 +12,9 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import com.alananasss.kittytune.core.LocalWindowSeen
 import com.alananasss.kittytune.core.Prefs
 import com.alananasss.kittytune.data.local.PlayerPreferences
+import com.alananasss.kittytune.data.playbackKey
 import com.alananasss.kittytune.ui.player.PlayerViewModel
 import com.alananasss.kittytune.ui.player.slider.PlayerSlider
 import com.alananasss.kittytune.ui.player.slider.rememberMixTransition
@@ -32,11 +32,11 @@ internal fun PlaybackSeekBar(
     val preferences = remember { PlayerPreferences() }
     val sliderStyle = remember(prefsSnapshot) { preferences.getPlayerSliderStyle() }
     val seekWheelSeconds = remember(prefsSnapshot) { preferences.getSeekWheelSeconds() }
-    val trackKey = viewModel.uiCurrentTrack?.id
+    val trackKey = viewModel.uiCurrentTrack?.playbackKey()
     val clip = viewModel.uiClipWindow
     val isRemote = viewModel.isRemotePlayback
     val duration = (clip?.lengthMs ?: viewModel.uiDuration).coerceAtLeast(0L)
-    fun isCurrentTrack() = trackKey == viewModel.uiCurrentTrack?.id &&
+    fun isCurrentTrack() = trackKey == viewModel.uiCurrentTrack?.playbackKey() &&
         clip == viewModel.uiClipWindow && isRemote == viewModel.isRemotePlayback
     fun shownOf(songMs: Long) = clip?.toShown(songMs) ?: songMs
     fun songOf(shownMs: Long) = clip?.toSong(shownMs) ?: shownMs
@@ -77,12 +77,12 @@ internal fun PlaybackSeekBar(
     playheadMs = playhead
     val position = (wheel.shownMs ?: preview ?: playhead).coerceIn(0L, duration)
     drawnMs = position
-    val mix = rememberMixTransition()
+    val mix = rememberMixTransition(isLocal = !isRemote)
     val fraction = fractionOf(position)
     val shownFraction = if (preview != null || wheel.isActive) {
         fraction.also { mix.noteShown(it, trackKey) }
     } else {
-        mix.shownFraction(fraction, trackKey, isSeen = LocalWindowSeen.current)
+        mix.shownFraction(fraction, trackKey)
     }
 
     content(position, duration) { modifier ->

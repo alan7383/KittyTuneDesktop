@@ -101,8 +101,8 @@ private fun String?.releaseTitleKey(): String? =
     this?.trim()?.takeIf { it.isNotEmpty() }?.lowercase()?.replace(RELEASE_TITLE_SPACES, " ")
 
 /** Fetch details only when the album listing did not include all of its track IDs. */
-internal suspend fun SoundCloudApi.loadReleaseAlbums(artistId: Long): List<Playlist>? {
-    val listing = fetchReleaseData { getUserAlbums(artistId).collection.filterNotNull() } ?: return null
+internal suspend fun SoundCloudApi.loadReleaseAlbums(artistId: Long, limit: Int = 50): List<Playlist>? {
+    val listing = fetchReleaseData { getUserAlbums(artistId, limit = limit).collection.filterNotNull() } ?: return null
     val records = listing.filter { it.id > 0L && it.isRealAlbum && (it.user == null || it.user.id == artistId) }
         .distinctBy { it.id }
     return records.chunked(4).flatMap { batch ->

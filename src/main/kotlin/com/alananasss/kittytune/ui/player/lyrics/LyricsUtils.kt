@@ -49,9 +49,25 @@ internal fun LyricLine.resolvedRawSinger(): LyricSinger =
         else -> LyricSinger.DEFAULT
     }
 
-/** Only treat a track as a left-vs-right duet when a second singer actually appears; solo TTML tracks tag everything `v1`. */
-internal fun hasDuetSecondSinger(lines: List<LyricLine>): Boolean =
-    lines.any { it.resolvedRawSinger() == LyricSinger.SINGER_2 }
+internal fun LyricLine.isLeadVocal(): Boolean =
+    !isInstrumental && !isBackground && text.isNotBlank() &&
+        (words.isEmpty() || words.any { !it.isBackground && it.text.isNotBlank() })
+
+/** Require separately attributed lead lines on each side before changing the song's alignment. */
+internal fun hasDuetSecondSinger(lines: List<LyricLine>): Boolean {
+    var hasFirst = false
+    var hasSecond = false
+    for (line in lines) {
+        if (!line.isLeadVocal()) continue
+        when (line.resolvedRawSinger()) {
+            LyricSinger.SINGER_1 -> hasFirst = true
+            LyricSinger.SINGER_2 -> hasSecond = true
+            else -> Unit
+        }
+        if (hasFirst && hasSecond) return true
+    }
+    return false
+}
 
 internal fun LyricLine.effectiveDuetSinger(hasDuetLayout: Boolean): LyricSinger =
     if (hasDuetLayout) resolvedRawSinger() else LyricSinger.DEFAULT

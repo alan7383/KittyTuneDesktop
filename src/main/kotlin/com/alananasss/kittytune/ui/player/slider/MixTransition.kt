@@ -1,25 +1,21 @@
 package com.alananasss.kittytune.ui.player.slider
 
-import com.alananasss.kittytune.core.awaitSeen
-import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -30,245 +26,148 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
 import com.alananasss.kittytune.audio.automix.AutomixManager
+import com.alananasss.kittytune.core.LocalWindowSeen
+import com.alananasss.kittytune.core.LocalWindowSeenFlow
+import com.alananasss.kittytune.core.awaitSeen
+import com.alananasss.kittytune.data.MusicManager
+import com.alananasss.kittytune.data.PlaybackTrackKey
+import com.alananasss.kittytune.media.CrossfadePlayback
+import kotlin.math.exp
 import kotlin.math.pow
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.flow.StateFlow
 
 /** The countdown starts this many beats before a mix; see the automix loop in PlayerViewModel. */
 private const val COUNTDOWN_BEATS = 16
 
-/** How long the bar holds the old track's spot while the next one buffers, before giving up on a mix. */
-private const val WAIT_FOR_MIX_NANOS = 8_000_000_000L
-
-/** How long the bar takes to reach the real position when a mix ends before its fade does. */
-private const val CATCH_UP_NANOS = 450_000_000L
-
-/** A bar left at or past this fraction, then landing before [LANDED_NEAR_START], slides back instead of jumping. */
-private const val JUMPED_FROM_END = 0.85f
-private const val LANDED_NEAR_START = 0.15f
-
-/** How long the slide back from the end takes. */
-private const val JUMP_BACK_NANOS = 750_000_000L
-
 /** How closely the bar follows the crossfade's published progress: the time constant of the follow, in seconds. */
 private const val PROGRESS_FOLLOW_SECONDS = 0.07f
 
-/** How often an idle bar checks whether a glide has begun; no frames are asked for in between. */
-private const val IDLE_CHECK_MS = 64L
-
 /**
- * A mix, told by the seek bar instead of a label under the track name (issue #66).
- *
- * Counting down to it, a glow spreads from the playhead towards the end of the bar, reaching it on the last
- * beat. When the mix starts the next track takes over the player and its playhead is near zero; instead of
- * jumping there, the bar stays where the old track was and glides back as the fade runs, landing on the real
- * position when the old track has faded out.
- *
- * The bar used to jump twice on the way: to the new track's position while it buffered (the fade had not
- * started, so nothing said a mix was on), then to the very end when the fade began. Now the glide starts from
- * wherever the bar was at the track change, and a fade cut short is caught up with instead of snapped to.
- *
- * Driven by the same numbers the audio uses ([AutomixManager.mixProgress] is published by the crossfade loop
- * itself), so what the eye sees and what the ear hears are one event. A plain crossfade gets the same glide.
+ * The countdown lights the current playhead. Once the incoming track takes over, its playhead
+ * glides for as long as the corresponding audio transition owns it.
  */
 @Stable
 class MixTransition internal constructor(
-    private val progress: State<Float>,
+    private val playback: State<CrossfadePlayback?>,
+    private val beatsLeft: State<Int?>,
     private val countdown: State<Float>,
     private val beatPulse: State<Float>,
-    private val automixing: State<Boolean>,
+    private val enabled: Boolean = true,
 ) {
-    // Bookkeeping, not state: it is read and written while the bar computes what to draw, and every value
-    // here follows from the inputs of that same call, so nothing needs to recompose when it changes.
-    private var lastTrackKey: Any? = NO_TRACK
-    private var wasSeen = true
+    private var lastTrackKey: PlaybackTrackKey? = null
     private var lastShown = 0f
     private var glideFrom: Float? = null
-    private var switchedAtNanos = 0L
-    private var sawFade = false
-    private var catchUpFrom: Float? = null
-    private var catchUpAtNanos = 0L
-    private var catchUpNanos = CATCH_UP_NANOS
-    private var catchUpEasing: Easing = FastOutSlowInEasing
-
-    /** Bumped every frame while the bar glides, so the bar is redrawn between the player's position reports. */
-    internal val frameTick = mutableLongStateOf(0L)
-
-    /** Whether the bar is drawn somewhere other than the real position and needs frames to get there. */
-    internal val isGliding: Boolean get() = glideFrom != null || catchUpFrom != null
+    private var glideId: Long? = null
+    private var smoothed by mutableStateOf<CrossfadePlayback?>(null)
 
     /**
-     * Tells the bar where it is drawn while the reader drags it, when [shownFraction] is not asked: otherwise the
-     * next track change glides from wherever the bar was before the drag began, which showed as a short step
-     * left, a run back to the end, and then the slide (issue #66).
+     * Record the playhead while dragging so a subsequent mix starts from the position the user saw.
      */
-    fun noteShown(fraction: Float, trackKey: Any? = lastTrackKey) {
+    internal fun noteShown(fraction: Float, trackKey: PlaybackTrackKey? = lastTrackKey) {
         lastTrackKey = trackKey
         lastShown = fraction
         glideFrom = null
-        catchUpFrom = null
+        glideId = null
     }
 
-    /** Whether anything about a mix is on screen: the countdown, the fade, or the glide home. Frames are asked for while it is. */
-    val isActive: Boolean get() = isGliding || progress.value > 0f || countdown.value > 0f
-
-    /** Whether the bar is gliding home after a track change, as opposed to counting down to one. */
-    val isMixing: Boolean get() = glideFrom != null || progress.value > 0f
-
-    /** How far the countdown has come, 0 sixteen beats out and 1 on the last beat. */
-    internal val countdownFraction: Float get() = countdown.value
-
-    /**
-     * Where the bar should show the playhead of the track identified by [trackKey]: the real [actualFraction],
-     * except around a mix, when it glides from where the old track was to the new track's position.
-     */
-    fun shownFraction(actualFraction: Float, trackKey: Any?, isSeen: Boolean): Float {
-        val resumed = !wasSeen && isSeen
-        wasSeen = isSeen
-        if (!isSeen || resumed) {
-            noteShown(actualFraction, trackKey)
-            return actualFraction
-        }
-        frameTick.longValue
-        val now = System.nanoTime()
-        val fade = progress.value
+    internal fun shownFraction(actualFraction: Float, trackKey: PlaybackTrackKey?): Float {
+        val fade = if (enabled && trackKey != null) playback.value?.takeIf { it.incomingTrack == trackKey } else null
         if (trackKey != lastTrackKey) {
-            val mixAround = automixing.value || countdown.value > 0f || fade > 0f
-            if (lastTrackKey !== NO_TRACK && mixAround) {
-                glideFrom = lastShown
-                switchedAtNanos = now
-                sawFade = false
-                catchUpFrom = null
-            } else if (lastTrackKey !== NO_TRACK && lastShown >= JUMPED_FROM_END && actualFraction <= LANDED_NEAR_START) {
-                // Dragged or clicked to the very end, which moves on to the next track: the bar slides back from
-                // where it was left instead of jumping to the start.
-                glideFrom = null
-                startCatchUp(now, JUMP_BACK_NANOS, FastOutSlowInEasing)
-            } else {
-                glideFrom = null
-            }
+            glideFrom = lastShown.takeIf { lastTrackKey != null && fade != null }
+            glideId = fade?.id
             lastTrackKey = trackKey
         }
 
         val from = glideFrom
-        val shown = when {
-            from == null -> catchUp(actualFraction, now)
-            fade > 0f -> {
-                sawFade = true
-                lerp(from, actualFraction, FastOutSlowInEasing.transform(fade))
-            }
-            // Still buffering the next track: keep the old spot rather than show its position early.
-            !sawFade && now - switchedAtNanos < WAIT_FOR_MIX_NANOS -> from
-            else -> {
-                // The fade is over, or never came. Finish the trip smoothly from wherever the bar is.
-                glideFrom = null
-                startCatchUp(now, CATCH_UP_NANOS, FastOutSlowInEasing)
-                catchUp(actualFraction, now)
-            }
-        }
-        lastShown = shown
-        return shown
-    }
-
-    private fun startCatchUp(now: Long, nanos: Long, easing: Easing) {
-        catchUpFrom = lastShown
-        catchUpAtNanos = now
-        catchUpNanos = nanos
-        catchUpEasing = easing
-    }
-
-    private fun catchUp(actualFraction: Float, now: Long): Float {
-        val from = catchUpFrom ?: return actualFraction
-        val t = (now - catchUpAtNanos).toFloat() / catchUpNanos
-        if (t >= 1f) {
-            catchUpFrom = null
+        if (from == null || fade == null || glideId != fade.id) {
+            noteShown(actualFraction, trackKey)
             return actualFraction
         }
-        return lerp(from, actualFraction, catchUpEasing.transform(t))
+        val eased = FastOutSlowInEasing.transform(progressOf(fade))
+        return lerp(from, actualFraction, eased).also { lastShown = it }
     }
+
+    internal fun follow(fade: CrossfadePlayback, seconds: Float) {
+        val previous = smoothed?.takeIf { it.id == fade.id }?.progress ?: fade.progress
+        smoothed = fade.copy(progress = lerp(previous, fade.progress, 1f - exp(-seconds / PROGRESS_FOLLOW_SECONDS)))
+    }
+
+    private fun progressOf(fade: CrossfadePlayback) = smoothed?.takeIf { it.id == fade.id }?.progress ?: fade.progress
 
     /** How strongly the glow shows, 0..1. */
     internal fun glowIntensity(): Float {
-        val fade = progress.value
-        if (fade > 0f) {
-            // Flares in over the first tenth, then dims as the bar comes home.
+        if (!enabled || lastTrackKey == null) return 0f
+        val live = playback.value
+        if (live != null) {
+            if (live.incomingTrack != lastTrackKey) return 0f
+            val fade = progressOf(live)
             val rise = (fade / 0.1f).coerceAtMost(1f)
             return rise * (1f - fade).pow(0.6f)
         }
-        if (glideFrom != null) return 0.8f
+        if (beatsLeft.value == null) return 0f
         // Breathes with the beat, as a smooth swell: the beat clock is a ramp that starts over on every beat, and drawn as it
         // is it made the glow jump brighter once a beat.
         val swell = 0.5f + 0.5f * kotlin.math.cos((1f - beatPulse.value) * 2f * Math.PI.toFloat())
         return FastOutSlowInEasing.transform(countdown.value) * (0.88f + 0.12f * swell)
     }
-
-    private companion object {
-        val NO_TRACK = Any()
-    }
 }
 
 @Composable
-fun rememberMixTransition(): MixTransition {
-    val published = AutomixManager.mixProgress.collectAsState()
-    // What the bar uses is the published progress followed frame by frame: the crossfade publishes in steps, and a bar drawn
-    // straight from them moved in the same steps, which read as stuttering ("— - - — -") on a glide that should be one slide.
-    val progress = remember { androidx.compose.runtime.mutableStateOf(0f) }
-    val automixing = AutomixManager.isAutomixing.collectAsState()
-    val beatsLeft by AutomixManager.mixBeatsLeft.collectAsState()
+internal fun rememberMixTransition(
+    isLocal: Boolean,
+    liveMix: StateFlow<CrossfadePlayback?> = MusicManager.player.crossfadePlayback,
+): MixTransition {
+    val playback = liveMix.collectAsState()
+    val mixId by remember(playback) { derivedStateOf { playback.value?.id } }
+    val beatsLeft = AutomixManager.mixBeatsLeft.collectAsState()
     val debug by AutomixManager.automixDebugInfo.collectAsState()
+    val enabled = isLocal && LocalWindowSeen.current
+    val seenFlow = LocalWindowSeenFlow.current
+    val beats = beatsLeft.value.takeIf { enabled }
 
     // 0 sixteen beats out, 1 on the last one; eased so the change between beats is not a step.
     val countdown = animateFloatAsState(
-        targetValue = beatsLeft?.let { 1f - (it - 1).toFloat() / COUNTDOWN_BEATS }?.coerceIn(0f, 1f) ?: 0f,
-        animationSpec = tween(400, easing = FastOutSlowInEasing),
+        targetValue = beats?.let { 1f - (it - 1).toFloat() / COUNTDOWN_BEATS }?.coerceIn(0f, 1f) ?: 0f,
+        animationSpec = if (beats == null) snap() else tween(400, easing = FastOutSlowInEasing),
         label = "mixCountdown",
     )
     val beatMs = debug?.outBpm?.takeIf { it > 0f }?.let { 60_000f / it }?.toInt()?.coerceIn(250, 1000) ?: 500
     // Runs only through the countdown. An infinite transition asked for a frame sixty times a second for as long as the
     // player was open, mixing or not, which is the steady cost the heavy full-screen player did not need.
     val beatPulse = remember { mutableFloatStateOf(1f) }
-    val counting = beatsLeft != null
-    val isSeen = com.alananasss.kittytune.core.LocalWindowSeen.current
-    LaunchedEffect(counting, beatMs, isSeen) {
-        if (!counting || !isSeen) {
+    val counting = beats != null
+    LaunchedEffect(counting, beatMs, seenFlow) {
+        if (!counting) {
             beatPulse.floatValue = 1f
             return@LaunchedEffect
         }
         val startedAt = System.nanoTime()
         while (isActive) {
+            seenFlow.awaitSeen()
             withFrameNanos { now ->
                 val phase = ((now - startedAt) / 1_000_000L % beatMs).toFloat() / beatMs
                 beatPulse.floatValue = 1f - phase
             }
         }
     }
-    val mix = remember(progress, countdown, beatPulse, automixing) {
-        MixTransition(progress, countdown, beatPulse, automixing)
+    val mix = remember(enabled, playback) {
+        MixTransition(playback, beatsLeft, countdown, beatPulse, enabled)
     }
-    // The player reports its position four times a second and the fade publishes its progress as it goes,
-    // but neither keeps time while the bar catches up after a mix: those steps
-    // were drawn as jumps. Frames are asked for only while such a glide runs.
-    val seenFlow = com.alananasss.kittytune.core.LocalWindowSeenFlow.current
-    LaunchedEffect(mix, isSeen) {
+    LaunchedEffect(mix, mixId, seenFlow) {
+        val id = mixId ?: return@LaunchedEffect
+        if (!enabled) return@LaunchedEffect
         var last = 0L
         while (isActive) {
-            val target = published.value
-            if ((mix.isActive || target > 0f) && isSeen) {
-                withFrameNanos { now ->
-                    val dt = if (last == 0L) 0f else ((now - last) / 1_000_000_000f).coerceAtMost(0.1f)
-                    last = now
-                    val current = progress.value
-                    progress.value = when {
-                        target <= 0f -> 0f
-                        else -> current + (target - current) * (1f - kotlin.math.exp(-dt / PROGRESS_FOLLOW_SECONDS))
-                    }
-                    mix.frameTick.longValue = now
-                }
-            } else {
+            if (!seenFlow.value) {
                 last = 0L
-                delay(IDLE_CHECK_MS)
-                // Live visibility: a minimised window recomposes nothing, so isSeen alone never parks this.
                 seenFlow.awaitSeen()
+            }
+            withFrameNanos { now ->
+                val fade = playback.value?.takeIf { it.id == id } ?: return@withFrameNanos
+                val dt = if (last == 0L) 0f else ((now - last) / 1_000_000_000f).coerceIn(0f, 0.1f)
+                last = now
+                mix.follow(fade, dt)
             }
         }
     }

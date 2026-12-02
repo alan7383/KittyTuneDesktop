@@ -433,12 +433,15 @@ def _draw_zhe_branches(p, m, stem_w, weight):
     half_width = p.width * 0.5
     overshoot_x = min(stem_w * 0.16, half_width * 0.08) * m.roundness * weight
     span = half_width + overshoot_x
-    diagonal = min(stem_w * ((0.90 if p.cap else 0.85) - 0.21 * weight), span * 0.32)
-    tip_width = min(diagonal * hypot(span, waist) / waist, span * 0.60)
+    # Follow the stroke weight of X/x away from the central join. Preserve a
+    # smaller amount of thinning where the branches and stem share ink.
+    contrast = 0.96 - 0.09 * weight if p.cap else 0.91 - 0.055 * weight
+    diagonal = min(stem_w * contrast, span * 0.38)
+    tip_width = min(diagonal * hypot(span, waist) / waist, span * (0.60 if p.cap else 0.58))
     tip_x = p.mid + span
     root_x = p.mid + stem_w * 0.22
     joint = (p.mid + stem_w * 0.50 + diagonal * 0.22, waist)
-    join_half = min(diagonal * 0.65, waist * 0.23)
+    join_half = min(diagonal * 0.61, waist * 0.23)
     roots = [(root_x, waist + join_half), (root_x, waist - join_half)]
 
     terminals = []

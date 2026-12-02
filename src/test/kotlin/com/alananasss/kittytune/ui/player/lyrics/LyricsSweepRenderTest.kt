@@ -1,11 +1,15 @@
 package com.alananasss.kittytune.ui.player.lyrics
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -19,13 +23,70 @@ import com.alananasss.kittytune.data.local.AppThemeMode
 import com.alananasss.kittytune.data.local.InstrumentalIndicatorStyle
 import com.alananasss.kittytune.ui.theme.SoundTuneTheme
 import com.alananasss.kittytune.ui.theme.getDynamicTypography
+import org.jetbrains.skia.Bitmap
 import org.jetbrains.skia.EncodedImageFormat
 import org.junit.Assume.assumeTrue
 import org.junit.Test
 import java.io.File
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 /** Renders a half-sung line with the Sweep animation and the three gap indicators to build/previews. */
 class LyricsSweepRenderTest {
+
+    @Test
+    fun noteFillsWithPlaybackAndFollowsSeeks() {
+        val position = mutableLongStateOf(0L)
+        val scene = ImageComposeScene(width = 160, height = 80, density = Density(1f)) {
+            Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
+                InstrumentalGapIndicator(
+                    kind = InstrumentalIndicatorStyleKind.NOTE,
+                    startMs = 1_000L,
+                    endMs = 11_000L,
+                    positionProvider = { position.longValue },
+                    accentColor = Color.White,
+                    contentColor = Color.Gray,
+                )
+            }
+        }
+        try {
+            var timeNs = 0L
+            fun colorsAt(ms: Long): Pair<Int, Int> {
+                position.longValue = ms
+                timeNs += 16_666_667L
+                return scene.render(timeNs).use { image ->
+                    Bitmap.makeFromImage(image).use { bitmap ->
+                        var litPixels = 0
+                        var notePixels = 0
+                        for (y in 0 until bitmap.height) {
+                            for (x in 0 until bitmap.width) {
+                                val brightness = (bitmap.getColor(x, y) shr 16) and 0xFF
+                                if (brightness > 60) {
+                                    assertTrue(x in 62 until 98, "The fill stays inside the icon's width")
+                                    notePixels++
+                                }
+                                if (brightness > 240) litPixels++
+                            }
+                        }
+                        litPixels to notePixels
+                    }
+                }
+            }
+
+            val (before, visibleNote) = colorsAt(0L)
+            val (during, _) = colorsAt(5_500L)
+            val (filled, _) = colorsAt(10_800L)
+
+            assertTrue(visibleNote > 0, "The gray note is visible before the gap")
+            assertEquals(0, before)
+            assertTrue(during in 1 until filled, "The note is partially lit halfway through the gap")
+            assertTrue(filled > visibleNote * 0.8f, "The note fills before vocals resume")
+            assertEquals(0, colorsAt(11_300L).first)
+            assertEquals(during, colorsAt(5_500L).first)
+        } finally {
+            scene.close()
+        }
+    }
 
     @Test
     fun sweepAndIndicators() {

@@ -93,17 +93,9 @@ internal const val STACK_BEST = "stack_best"
 private const val DAS = 0.16f
 private const val ARR = 0.045f
 
-/** The guideline colours of the seven pieces (cyan I, yellow O, purple T, green S, red Z, blue J, orange L). */
+/** The seven pieces in the arcade's tonal palette, the same family as the 2048 tiles. */
 @Composable
-private fun stackPalette(): List<Color> {
-    val scheme = MaterialTheme.colorScheme
-    val dark = scheme.surface.red + scheme.surface.green + scheme.surface.blue < 1.5f
-    return remember(scheme.primary, dark) {
-        floatArrayOf(188f, 48f, 282f, 130f, 354f, 222f, 28f).map { h ->
-            lerp(Color.hsv(h, if (dark) 0.72f else 0.8f, if (dark) 0.97f else 0.92f), scheme.primary, 0.04f)
-        }
-    }
-}
+private fun stackPalette(): List<Color> = arcadePalette()
 
 /** What the player is holding down, for auto-repeat (DAS / ARR) and soft drop. */
 private class Held {
@@ -309,7 +301,7 @@ private fun Well(engine: StackEngine, palette: List<Color>, cell: Float, now: Lo
         // A short jolt for four lines at once.
         val jolt = if (clear != null && clear.rows.size >= 4 && sinceClear < 300f) cell * 0.12f * (1f - sinceClear / 300f) * sin(sinceClear / 18f) else 0f
         translate(top = jolt) {
-            drawRoundRect(scheme.surfaceContainerLowest, Offset.Zero, size, CornerRadius(cell * 0.4f))
+            drawRoundRect(scheme.surfaceContainerHighest, Offset.Zero, size, CornerRadius(cell * 0.4f))
             for (y in 0 until StackEngine.H - hidden) for (x in 0 until StackEngine.W) {
                 drawRoundRect(scheme.surfaceContainer, Offset(x * cell + cell * 0.08f, y * cell + cell * 0.08f), Size(cell * 0.84f, cell * 0.84f), CornerRadius(cell * 0.18f))
             }

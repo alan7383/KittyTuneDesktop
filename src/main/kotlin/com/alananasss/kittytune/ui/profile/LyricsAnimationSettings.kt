@@ -54,7 +54,7 @@ private fun indicatorLabel(style: InstrumentalIndicatorStyle): String = when (st
     InstrumentalIndicatorStyle.OFF -> str("pref_instrumental_off")
 }
 
-/** What long instrumental gaps in the lyrics show: the note with its wave, a countdown circle, dots, or nothing. */
+/** What long instrumental gaps in the lyrics show: the filling note, a countdown circle, dots, or nothing. */
 @Composable
 fun InstrumentalIndicatorSettingItem(shape: Shape) {
     val prefs = remember { PlayerPreferences() }

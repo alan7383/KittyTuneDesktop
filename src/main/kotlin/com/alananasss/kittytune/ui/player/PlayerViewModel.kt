@@ -51,6 +51,7 @@ import com.alananasss.kittytune.domain.*
 import com.alananasss.kittytune.ui.player.lyrics.LyricLine
 import com.alananasss.kittytune.ui.player.lyrics.LyricsUtils
 import com.alananasss.kittytune.ui.player.lyrics.LyricSinger
+import com.alananasss.kittytune.ui.player.lyrics.isLeadVocal
 import com.google.gson.Gson
 import kotlinx.coroutines.*
 import kotlinx.coroutines.sync.withLock
@@ -2011,6 +2012,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         com.alananasss.kittytune.data.discord.DiscordBrowsingKind.HOME
     )
     private var discordBrowsingStartSec: Long = System.currentTimeMillis() / 1_000L
+    private val discordAnonymousClock = com.alananasss.kittytune.data.discord.DiscordAnonymousClock()
     internal val discordPresenceStatus get() = discordRpc.status
     internal fun discordConnectionLog() = discordRpc.copyLog()
     var showLiveListenDialog by mutableStateOf(false)
@@ -2740,6 +2742,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         val track = currentTrack
         discordJob?.cancel()
         if (!playerPrefs.getDiscordRpcEnabled()) {
+            discordAnonymousClock.reset()
             discordRpc.setActivity(null)
             return
         }
@@ -2747,9 +2750,14 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         val showBrowsing = playerPrefs.getDiscordShowBrowsing()
         val hidePaused = playerPrefs.getDiscordHidePaused()
         val showTimestamps = playerPrefs.getDiscordShowTimestamps()
+        val anonymousMode = playerPrefs.getDiscordAnonymousMode()
         val mode = playerPrefs.getDiscordStatusDisplay()
 
-        if (track != null && isPlaying && playerPrefs.getDiscordAutoLiveEnabled() &&
+        if (!anonymousMode || track == null || !showSong) {
+            if (!anonymousMode || track == null) discordAnonymousClock.reset() else discordAnonymousClock.onPaused()
+        }
+
+        if (!anonymousMode && track != null && isPlaying && playerPrefs.getDiscordAutoLiveEnabled() &&
             discordRpc.status.value == DiscordPresenceStatus.READY && Together.active.value == null
         ) {
             startLiveListenAlong()
@@ -2759,15 +2767,22 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         val showingTrack = track != null && (isPlaying || !showBrowsing) && showSong
         if (showingTrack && track != null) {
             if (!isPlaying && hidePaused) {
+                discordAnonymousClock.onPaused()
                 discordRpc.setActivity(null)
                 return
+            }
+            val anonymousStartSec = if (anonymousMode && isPlaying) {
+                discordAnonymousClock.startTimestampSec()
+            } else {
+                discordAnonymousClock.onPaused()
+                null
             }
             // Debounce playback/seek bursts and sample the final position once the player settles.
             discordJob = viewModelScope.launch {
                 delay(500.milliseconds)
                 val effectiveDuration = duration.takeIf { it > 0L } ?: track.effectiveFullDurationMs ?: 0L
-                val liveCode = Together.active.value?.takeIf { playerPrefs.getDiscordListenAlongEnabled() }
-                val fxSummary = if (playerPrefs.getDiscordShowEffects()) {
+                val liveCode = if (anonymousMode) null else Together.active.value?.takeIf { playerPrefs.getDiscordListenAlongEnabled() }
+                val fxSummary = if (!anonymousMode && playerPrefs.getDiscordShowEffects()) {
                     com.alananasss.kittytune.data.discord.summarizeDiscordEffects(effectsState, equalizerState)
                 } else {
                     null
@@ -2786,9 +2801,12 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
                     showLinks = playerPrefs.getDiscordShowLinks(),
                     titleParsing = playerPrefs.getDiscordTitleParsing(),
                     effectsSummary = fxSummary,
+                    anonymous = anonymousMode,
+                    anonymousStartSec = anonymousStartSec,
                 ))
             }
         } else if (showBrowsing) {
+            discordAnonymousClock.onPaused()
             discordJob = viewModelScope.launch {
                 delay(300.milliseconds)
                 discordRpc.setActivity(
@@ -2797,11 +2815,13 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
                         mode = mode,
                         showSearchQuery = playerPrefs.getDiscordShowSearchQuery(),
                         showTimestamps = showTimestamps,
+                        anonymous = anonymousMode,
                         sessionStartSec = discordBrowsingStartSec,
                     )
                 )
             }
         } else {
+            discordAnonymousClock.onPaused()
             discordRpc.setActivity(null)
         }
     }
@@ -3181,8 +3201,8 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         isLyricsLoading = false
     }
 
-    /** Who sings each line, per track, as worked out from Genius: an empty list when Genius could not tell. */
-    private val lyricVoicesCache = com.alananasss.kittytune.core.BoundedCache<Long, List<LyricSinger>>(64)
+    /** Genius attributes voices to a particular recording and sequence of lead lyrics. */
+    private val lyricVoicesCache = com.alananasss.kittytune.core.BoundedCache<Pair<PlaybackTrackKey, List<String?>>, List<LyricSinger>>(64)
     private var lyricVoicesJob: Job? = null
 
     /**
@@ -3192,13 +3212,16 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
      */
     private fun refineLyricVoices(track: Track) {
         lyricVoicesJob?.cancel()
-        if (!isDuetViewEnabled || lyricsLines.isEmpty()) return
+        if (lyricsLines.isEmpty() || isTrackDuetBlacklisted(track.id)) return
+        if (!isDuetViewEnabled && !lyricsFullScreenDuetViewEnabled && !lyricsSidebarDuetViewEnabled) return
         val lines = lyricsLines.toList()
+        val trackKey = track.playbackKey()
         lyricVoicesJob = viewModelScope.launch(Dispatchers.IO) {
-            val voices = lyricVoicesCache[track.id] ?: findLyricVoices(track, lines).also { lyricVoicesCache[track.id] = it }
+            val key = trackKey to lines.map { line -> line.text.takeIf { line.isLeadVocal() } }
+            val voices = lyricVoicesCache[key] ?: findLyricVoices(track, lines).also { lyricVoicesCache[key] = it }
             if (voices.size != lines.size) return@launch
             withContext(Dispatchers.Main) {
-                if (uiCurrentTrack?.id != track.id || lyricsLines.toList() != lines) return@withContext
+                if (uiCurrentTrack?.playbackKey() != trackKey || lyricsLines.toList() != lines) return@withContext
                 val voiced = lines.mapIndexed { i, line -> line.copy(singer = voices[i], agent = null) }
                 lyricsLines.clear()
                 lyricsLines.addAll(voiced)
@@ -4932,29 +4955,30 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
             _queue.removeAt(index)
             _originalQueue.removeAll { it.id == candidate.id }
             queueState = _queue.toList()
-            playTrackAtIndex(index, addToHistory, isCrossfade, autoPlay)
+            playTrackAtIndex(index, addToHistory, isCrossfade, autoPlay, startAtPositionMs)
             return
         }
         if (startAtPositionMs != null) pendingSeekPosition = null
         val startPosition = startAtPositionMs ?: 0L
         preloadJob?.cancel()
+        prebufferJob?.cancel()
+        playJob?.cancel()
+        progressUpdateJob?.cancel()
         currentQueueIndex = index
         val trackToPlay = _queue[index]
         consecutivePlayerErrors = 0
         failedPlaybackKey = null
 
-        val canCrossfade = isCrossfade && MusicManager.isPrebuffered(trackToPlay)
-        if (!canCrossfade) {
-            MusicManager.cancelCrossfade()
-            MusicManager.stop()
-            isPlaying = false
-        } else {
-            MusicManager.cancelCrossfade()
-        }
-
+        val canCrossfade = isCrossfade && autoPlay && startPosition == 0L && player.isPlaying && player.isReadyForPlayback &&
+            player.crossfadePlayback.value == null && MusicManager.isPrebuffered(trackToPlay)
         playWhenReady = autoPlay
         MusicManager.playWhenReadyRequested = autoPlay
         MusicManager.isLoadingTrack = true
+        if (!canCrossfade) {
+            MusicManager.stop()
+            isPlaying = false
+        }
+
         isLoading = true; duration = trackToPlay.effectiveFullDurationMs ?: trackToPlay.durationMs ?: 0L; currentPosition = startPosition
         beginListenSession(trackToPlay, startPosition)
         // Alongside the session rather than anywhere else, so "played" means the same to the queue as
@@ -4967,7 +4991,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         currentTrack = trackToPlay; MusicManager.currentTrack = trackToPlay
         currentStreamSource = trackToPlay.source
 
-        playRobustly(index, autoPlay = autoPlay, startPosition = startPosition, isCrossfade = isCrossfade)
+        playRobustly(index, autoPlay = autoPlay, startPosition = startPosition, isCrossfade = canCrossfade)
         refillWaveIfLow()
         togetherNextOffset = 0
         com.alananasss.kittytune.data.together.Together.onHostPlaybackChanged()
@@ -5078,6 +5102,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         }
 
         if (!manual && !playerPrefs.getContinuousPlaybackEnabled()) {
+            MusicManager.cancelCrossfade()
             MusicManager.player.pause()
             MusicManager.player.seekTo(0)
             currentPosition = 0L
@@ -5087,13 +5112,14 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         }
 
 
+        val blend = isCrossfade && !(manual && isMixPendingOrPlaying())
         val nextIndex = currentQueueIndex + 1
 
         if (nextIndex < _queue.size) {
-            playTrackAtIndex(nextIndex, addToHistory = false, isCrossfade = isCrossfade, autoPlay = autoPlay)
+            playTrackAtIndex(nextIndex, addToHistory = false, isCrossfade = blend, autoPlay = autoPlay)
         } else {
             if (repeatMode == RepeatMode.ALL) {
-                playTrackAtIndex(0, addToHistory = false, isCrossfade = isCrossfade, autoPlay = autoPlay)
+                playTrackAtIndex(0, addToHistory = false, isCrossfade = blend, autoPlay = autoPlay)
             } else {
                 val autoPlayEnabled = playerPrefs.getAutoplayEnabled()
                 val radioKind = RadioEligibility.radioKind(currentTrack)
@@ -5121,7 +5147,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
 
                         val newNextIndex = currentQueueIndex + 1
                         if (newNextIndex < _queue.size) {
-                            playTrackAtIndex(newNextIndex, addToHistory = false, isCrossfade = isCrossfade, autoPlay = autoPlay)
+                            playTrackAtIndex(newNextIndex, addToHistory = false, isCrossfade = blend, autoPlay = autoPlay)
                         } else {
                             MusicManager.cancelCrossfade()
                             MusicManager.player.pause()
@@ -5141,6 +5167,8 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
             }
         }
     }
+
+    private fun isMixPendingOrPlaying() = MusicManager.isCrossfadingOut || mixBeatsLeft.value != null
 
     private suspend fun fetchAndPlayYoutubeRadio() {
         val lastTrack = currentTrack ?: return
@@ -5451,7 +5479,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
             currentTrack?.let { checkAndTriggerKaraokeSeparation(it) }
         } else {
             if (currentTrack != null) flushListenSession("SKIP_PREVIOUS")
-            playTrackAtIndex(prev, addToHistory = false, isCrossfade = isCrossfade, autoPlay = autoPlay)
+            playTrackAtIndex(prev, addToHistory = false, isCrossfade = isCrossfade && !isMixPendingOrPlaying(), autoPlay = autoPlay)
         }
         // Restarts and rewinds emit no engine state change when paused: refresh the baseline.
         updateMprisMedia()
@@ -7276,7 +7304,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
 
                         val shouldRunBeatAnalysis = (automixEnabled || debugOverlayEnabled) && currTrack != null
                         if (shouldRunBeatAnalysis) {
-                            if (now - lastAutomixCheckTime > 2000L) {
+                            if (now - lastAutomixCheckTime > 2000L && !MusicManager.isCrossfadingOut) {
                                 lastAutomixCheckTime = now
                                 com.alananasss.kittytune.audio.automix.AutomixManager.maybeAnalyzeBeat(currTrack, com.alananasss.kittytune.audio.automix.BeatAnalysisPriority.IMMEDIATE)
                                 if (nextTrack != null) {
@@ -7939,33 +7967,25 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
                 .setTrack(trackToPlay)
                 .build()
             playJob?.cancel()
-            playJob = viewModelScope.launch(Dispatchers.Main) {
+            playJob = viewModelScope.launch(Dispatchers.Main.immediate) {
                 try {
                     // A skip may have replaced this load while it was resolving. The newer
                     // selection owns the player now; starting this one would play two tracks.
                     if (currentQueueIndex != index || currentTrack?.playbackKey() != selectedKey) return@launch
                     val shouldPlay = autoPlay && MusicManager.playWhenReadyRequested && playWhenReady
                     if (shouldPlay) {
-                        isLoading = false
-                        isPlaying = true
-                        currentPosition = MusicManager.player.currentPosition.coerceAtLeast(0L)
-                        if (MusicManager.player.duration > 0) duration = MusicManager.player.duration
-                        startProgressUpdate()
                         val crossfadeDurationMs = playerPrefs.getCrossfadeDuration() * 1000L
                         val automixPlan = if (playerPrefs.getAutomixEnabled()) com.alananasss.kittytune.audio.automix.AutomixManager.currentAutomixPlan else null
                         MusicManager.crossfadeToMediaItem(emptyItem, startPosition, crossfadeDurationMs, automixPlan, savedPairPlanTo(trackToPlay))
-                        MusicManager.applyEffects(effectsState)
+                        isLoading = MusicManager.player.isLoading
+                        isPlaying = MusicManager.player.isPlaying
+                        currentPosition = MusicManager.player.currentPosition.coerceAtLeast(0L)
+                        if (MusicManager.player.duration > 0) duration = MusicManager.player.duration
+                        startProgressUpdate()
                         preloadNextTrack(index + 1)
                     } else {
-                        MusicManager.cancelCrossfade()
-                        MusicManager.player.playWhenReady = false
-                        MusicManager.player.setMediaItem(emptyItem, startPosition)
-                        MusicManager.player.prepare()
-                        MusicManager.player.pause()
-                        isLoading = false
-                        isPlaying = false
-                        currentPosition = startPosition
-                        progressUpdateJob?.cancel()
+                        playRobustly(index, autoPlay = autoPlay, startPosition = startPosition)
+                        return@launch
                     }
                     MusicManager.isLoadingTrack = false
                 } catch (cancelled: kotlinx.coroutines.CancellationException) {
@@ -8069,14 +8089,13 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
                     queueChunkingJob?.cancel()
 
                     val shouldPlay = autoPlay && MusicManager.playWhenReadyRequested && playWhenReady
-                    MusicManager.player.playWhenReady = shouldPlay
                     val crossfadeDurationMs = playerPrefs.getCrossfadeDuration() * 1000L
                     val automixPlan = if (playerPrefs.getAutomixEnabled()) com.alananasss.kittytune.audio.automix.AutomixManager.currentAutomixPlan else null
                     if (shouldPlay && isCrossfade && (automixPlan != null || crossfadeDurationMs > 0) && MusicManager.player.isPlaying && startPosition == 0L) {
                         MusicManager.crossfadeToMediaItem(newMediaItem, startPosition, crossfadeDurationMs, automixPlan, savedPairPlanTo(trackToPlay))
                         startProgressUpdate()
                     } else {
-                        if (isCrossfade) MusicManager.cancelCrossfade()
+                        if (!shouldPlay) MusicManager.player.playWhenReady = false
                         MusicManager.player.setMediaItem(newMediaItem, startPosition)
                         MusicManager.player.prepare()
                         if (shouldPlay) {
@@ -8085,12 +8104,12 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
                             MusicManager.player.pause()
                             progressUpdateJob?.cancel()
                         }
+                        MusicManager.applyEffects(effectsState)
                     }
-                    isLoading = false
-                    isPlaying = shouldPlay
+                    isLoading = MusicManager.player.isLoading
+                    isPlaying = MusicManager.player.isPlaying
                     MusicManager.isLoadingTrack = false
 
-                    MusicManager.applyEffects(effectsState)
                     preloadNextTrack(index + 1)
                 } catch (cancelled: kotlinx.coroutines.CancellationException) {
                     throw cancelled

@@ -34,6 +34,8 @@ import com.alananasss.kittytune.ui.common.SettingsItem
 import com.alananasss.kittytune.ui.common.SettingsSwitch
 import com.alananasss.kittytune.ui.common.getSettingsShape
 import com.alananasss.kittytune.ui.common.settingHighlight
+import com.alananasss.kittytune.ui.library.LibraryTileLook
+import com.alananasss.kittytune.ui.library.sharedPlaylistTileLook
 import com.alananasss.kittytune.ui.main.SidebarDestinations
 import sh.calvin.reorderable.ReorderableColumn
 import androidx.compose.material3.IconButtonDefaults
@@ -186,8 +188,7 @@ private fun LibraryTilesEditor(prefs: PlayerPreferences) {
             listOf(Color(0xFF7C4DFF), Color(0xFFB388FF)), scheme.primaryContainer, scheme.onPrimaryContainer),
         LibraryTileLook(PlayerPreferences.LIBRARY_TILE_DOWNLOADS, "lib_downloads", Icons.Rounded.DownloadForOffline,
             listOf(Color(0xFF00C853), Color(0xFF69F0AE)), scheme.secondaryContainer, scheme.onSecondaryContainer),
-        LibraryTileLook(PlayerPreferences.LIBRARY_TILE_TOGETHER, "together_title", Icons.Rounded.Groups,
-            listOf(Color(0xFFFF7A1A), Color(0xFFFFB27A)), scheme.tertiaryContainer, scheme.onTertiaryContainer),
+        sharedPlaylistTileLook(scheme),
         LibraryTileLook(PlayerPreferences.LIBRARY_TILE_LOCAL, "lib_local_media", Icons.Rounded.FolderOpen,
             listOf(Color(0xFF0091EA), Color(0xFF40C4FF)), scheme.tertiaryContainer, scheme.onTertiaryContainer),
     )
@@ -255,15 +256,6 @@ private fun LibraryTilesEditor(prefs: PlayerPreferences) {
         )
     }
 }
-
-private class LibraryTileLook(
-    val key: String,
-    val labelKey: String,
-    val icon: ImageVector,
-    val gradient: List<Color>,
-    val flat: Color,
-    val onFlat: Color,
-)
 
 /** One tile drawn the way the library draws it: the icon, or the imported image, over its fill. */
 @Composable

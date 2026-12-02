@@ -49,7 +49,7 @@ internal fun ArtistReleaseStrip(
         fadeColor = MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
         items(releases, key = { it.key }) { release ->
-            ArtistReleaseTile(release, today, { onOpen(release) }, Modifier.width(156.dp))
+            ArtistReleaseTile(release, today, { onOpen(release) }, Modifier.width(178.dp))
         }
     }
 }
@@ -155,7 +155,7 @@ internal fun ReleaseFreshnessBadge(freshness: ReleaseFreshness?, modifier: Modif
 
 @Composable
 internal fun formatReleaseDay(day: LocalDate, today: LocalDate): String =
-    ReleaseDate.format(day, today, com.alananasss.kittytune.core.Strings.locale())
+    ReleaseDate.shortFormat(day, com.alananasss.kittytune.core.Strings.locale())
 
 @Composable
 internal fun rememberVisibleArtistReleases(releases: List<ArtistRelease>): List<ArtistRelease> {
