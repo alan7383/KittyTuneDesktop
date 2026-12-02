@@ -1081,3 +1081,20 @@ tasks.register<JavaExec>("runTogetherInterop") {
         environment("LOCALAPPDATA", profile)
     }
 }
+
+// Every MSI keeps the user's taskbar pin across upgrades: see packaging/windows/keep-taskbar-pin.ps1. The 1.8.0
+// updater installs this package over 1.8.0, whose removal unpins KittyTune; the script puts the pin back.
+tasks.matching { it.name in setOf("packageMsi", "packageReleaseMsi") }.configureEach {
+    val pinScript = layout.projectDirectory.file("packaging/windows/keep-taskbar-pin.ps1").asFile
+    doLast {
+        outputs.files.asFileTree.matching { include("**/*.msi") }.forEach { msi ->
+            val proc = ProcessBuilder(
+                "powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
+                "-File", pinScript.absolutePath, "-Msi", msi.absolutePath,
+            ).redirectErrorStream(true).start()
+            val log = proc.inputStream.bufferedReader().readText()
+            if (log.isNotBlank()) logger.lifecycle(log.trimEnd())
+            check(proc.waitFor() == 0) { "keep-taskbar-pin.ps1 failed for $msi" }
+        }
+    }
+}
