@@ -29,6 +29,9 @@ for n in z.namelist():
     if not n.endswith('.class') or not n.startswith('com/alananasss/'): continue
     cls = n[:-6].replace('/', '.')
     if re.search(r'\$\d', cls) or 'ComposableSingletons' in cls or '$lambda' in cls: continue
+    # GraalVM substitutions (@TargetClass) stand for the class they replace, never for themselves: registering
+    # one would register its target, and an abstract target (java.awt.Component...) cannot be unsafe-allocated.
+    if cls.startswith('com.alananasss.kittytune.nativeimage.'): continue
     if b'Lretrofit2/http/' in z.read(n): proxies.append(cls)
     names.append(cls)
 os.makedirs(outdir, exist_ok=True)

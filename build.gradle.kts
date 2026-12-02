@@ -677,14 +677,22 @@ val generateGraalvmExtraMetadata = tasks.register("generateGraalvmExtraMetadata"
 // (Target_..._PointerIcon_desktopKt), so nothing loads libawt. Nucleus would still copy the AWT libraries and, for
 // them, HotSpot's own libjvm (15 MB on Windows): libawt links libjava, which links libjvm. Skiko only dlopens
 // libjawt for its AWT layer, which Tao windows never use. None of them is ever loaded, so none is shipped.
+// AWT's event classes stay (Compose carries input in them), their native library does not: see
+// src/main/java/.../nativeimage/AwtWithoutNativeLibrary.java. The sound library (jsound), copied by the same tasks,
+// is javax.sound's and depends on neither libawt nor libjvm: it is kept, or playback finds no output line.
 tasks.matching {
-    it.name in setOf(
-        "copyGraalvmAwtDlls", "copyGraalvmJvmDll", "copyGraalvmJawtToBin", // Windows
-        "copyGraalvmAwtDylibs", "copyGraalvmJawtToLib", // macOS
-        "copyGraalvmAwtSoLibs", "copyGraalvmJvmSo", // Linux
-    )
+    it.name in setOf("copyGraalvmJvmDll", "copyGraalvmJawtToBin", "copyGraalvmJawtToLib", "copyGraalvmJvmSo")
 }.configureEach {
     enabled = false
+}
+tasks.matching { it.name in setOf("copyGraalvmAwtDlls", "copyGraalvmAwtDylibs", "copyGraalvmAwtSoLibs") }.configureEach {
+    (this as Copy).exclude { entry ->
+        val name = entry.name.lowercase()
+        !name.contains("jsound") && listOf(
+            "awt", "java.", "libjava.", "jvm", "jawt", "fontmanager", "freetype", "javajpeg", "lcms", "mlib_image",
+            "splashscreen", "javaaccessbridge",
+        ).any { name.contains(it) }
+    }
 }
 
 // Every MSI keeps the user's taskbar pin across upgrades: see packaging/windows/keep-taskbar-pin.ps1.
