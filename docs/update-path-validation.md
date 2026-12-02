@@ -53,13 +53,15 @@ Règles :
 - **1.8.0** (publiée) : `gh release download v1.8.0 -R alan7383/KittyTuneDesktop -p '<motif>' -D kt-validation/1.8.0`
   avec le bon motif : `*x64.msi` (Windows), `*-x64.dmg` ou `*-arm64.dmg` (macOS), `*amd64.deb` / `*x86_64.rpm` /
   `*.pkg.tar.zst` / `*.AppImage` (Linux, selon l'architecture).
-- **1.9.0** (branche `master`) et **2.x** (branche `nucleus-v2`) : les installeurs viennent d'un lancement manuel
+- **1.9.0** (branche `release/1.9`) et **2.x** (branche `master`) : les installeurs viennent d'un lancement manuel
   du workflow, qui construit sans publier. Si l'utilisateur ne t'a pas donné les IDs de run :
-  `gh run list -R alan7383/KittyTuneDesktop --workflow build-installers.yml --branch master --limit 5`
-  (idem `--branch nucleus-v2`), prends le dernier run **réussi**, puis
+  `gh run list -R alan7383/KittyTuneDesktop --workflow build-installers.yml --branch release/1.9 --limit 5`
+  (idem `--branch master`), prends le dernier run **réussi**, puis
   `gh run download <id> -R alan7383/KittyTuneDesktop -D kt-validation/<version>`.
+  Avant le 2 décembre 2026, la 1.9 se construisait depuis `master` et la 2.x depuis `nucleus-v2` : un run de cette
+  époque reste valable (ex. 1.9.0 : run 46776723683 ; 2.x : run 46789356731).
   S'il n'y en a pas, demande à l'utilisateur de lancer
-  `gh workflow run build-installers.yml -R alan7383/KittyTuneDesktop --ref master -f macos_only=false` (et `--ref nucleus-v2 -f macos_only=false`).
+  `gh workflow run build-installers.yml -R alan7383/KittyTuneDesktop --ref release/1.9 -f macos_only=false` (et `--ref master -f macos_only=false`).
   Sans `-f macos_only=false`, le lancement manuel ne construit que les DMG macOS.
 - Relève la version exacte de la 2.x depuis le nom de l'installeur (ex. `KittyTune-2.0.0-x64.msi`) : c'est le
   `tag_name` du flux de l'étape 4.
