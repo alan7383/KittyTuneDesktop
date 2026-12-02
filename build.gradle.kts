@@ -431,7 +431,7 @@ nucleus {
             }
             val graalGeneratedDir = layout.buildDirectory.dir("graalvm/generated").get().asFile
             buildArgs.addAll(
-                "-H:IncludeLocales=en,fr,de,hu,pt,ru,tr,vi",
+                "-H:IncludeLocales=en,fr,de,hu,pt,ru,tr,vi,it,ja,ar,zh,ar-EG",
                 "--enable-url-protocols=http,https",
                 "-H:+ReportExceptionStackTraces",
                 "-H:ConfigurationFileDirectories=${project.file("native/config/static/config-gson").absolutePath}",

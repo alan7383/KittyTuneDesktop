@@ -179,3 +179,15 @@ Kotlin compilation finish in their own Gradle invocation first; the packaging
 invocation limits Gradle to 512 MiB so compiler memory is released before Native
 Image starts. These settings affect build processes only, not the app's runtime
 heap or audio processing.
+
+## Formatting locales
+
+Native builds include the eight app languages plus Italian, Japanese, Arabic and
+Chinese for system-default formatting, plus the Egyptian Arabic regional variant
+for its decimal separator. This is a bounded list, not IncludeAllLocales.
+Other system locales retain the JDK/native-image fallback behavior.
+
+The macOS package check runs tests and native packaging in separate Gradle processes.
+Packaging uses a 10 GiB Native Image builder heap, four builder threads and a 512 MiB
+Gradle heap; this avoids retaining the Kotlin compiler heap during native compilation.
+These limits do not change the application's runtime memory settings.
