@@ -35,12 +35,12 @@ let
   sources = {
     x86_64-linux = {
       arch = "amd64";
-      hash = "sha256-FxNMJKWutoo0WgQlIrKFiM6FqT05cGcd/9GrUzq7aT4=";
+      hash = "sha256-opzJcvlyh7Hsx7LolzMbZNB+nfSruBu8+hxJk663GfQ=";
       pkgArch = "x86_64";
     };
     aarch64-linux = {
       arch = "arm64";
-      hash = "sha256-vskjRadheJFO0wHXlDgsZ2xhykafKe8FjorYAPMJ4R8=";
+      hash = "sha256-pIjqXpEXOwb+0E7bqCq9Ms+i6YAJrsQDhhhi0L7wFPU=";
       pkgArch = "aarch64";
     };
   };
@@ -116,13 +116,27 @@ in stdenv.mkDerivation rec {
     mkdir -p "$out/opt"
     cp -r source/opt/kitty-tune "$out/opt/kitty-tune"
 
-    # The native executable (GraalVM): no Java runtime in the package.
-    chmod +x "$out/opt/kitty-tune/KittyTune"
+    appDir="$out/opt/kitty-tune"
+    if [ -f "$appDir/KittyTune" ]; then
+      launcher="$appDir/KittyTune"
+    else
+      # Published JVM releases still use jpackage's bin/ launcher.
+      launcher="$appDir/bin/KittyTune"
+    fi
+    test -f "$launcher"
+    chmod +x "$launcher"
+    if [ -d "$appDir/lib/runtime/bin" ]; then
+      chmod +x "$appDir/lib/runtime/bin/"*
+    fi
 
     # Install application icons
     mkdir -p "$out/share/icons/hicolor/256x256/apps" "$out/share/pixmaps"
-    cp source/usr/share/icons/hicolor/256x256/apps/kittytune.png "$out/share/icons/hicolor/256x256/apps/kittytune.png"
-    cp source/usr/share/icons/hicolor/256x256/apps/kittytune.png "$out/share/pixmaps/kittytune.png"
+    icon=source/usr/share/icons/hicolor/256x256/apps/kittytune.png
+    if [ ! -f "$icon" ]; then
+      icon="$appDir/lib/KittyTune.png"
+    fi
+    cp "$icon" "$out/share/icons/hicolor/256x256/apps/kittytune.png"
+    cp "$icon" "$out/share/pixmaps/kittytune.png"
 
     # Install desktop entry
     mkdir -p "$out/share/applications"
@@ -159,7 +173,7 @@ EOF
 
     # Create binary wrapper with full dynamic library paths (Skiko, ALSA, GTK, X11, Wayland, PulseAudio)
     mkdir -p "$out/bin"
-    makeWrapper "$out/opt/kitty-tune/KittyTune" "$out/bin/kitty-tune" \
+    makeWrapper "$launcher" "$out/bin/kitty-tune" \
       ${lib.optionalString (nativeDemucs != null) ''--set-default KITTYTUNE_DEMUCS "${nativeDemucs}/bin/demucs"''} \
       --prefix PATH : "${lib.makeBinPath [ curl xdg-utils desktop-file-utils ]}" \
       --set KITTYTUNE_CURL "${curl}/bin/curl" \
