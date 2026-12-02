@@ -57,7 +57,7 @@ jobs:
       - name: Build GraalVM native DMG
         run: >-
           bash gradlew createGraalvmNativeDistributable packageGraalvmDmg
-          -PdesktopOnly=true -PgraalBuildHeap=10g -PgraalBuildThreads=4
+          -PdesktopOnly=true
           -Pkotlin.compiler.execution.strategy=in-process
           '-Dorg.gradle.jvmargs=-Xmx512m -Dfile.encoding=UTF-8'
           --no-daemon --no-configuration-cache --console=plain

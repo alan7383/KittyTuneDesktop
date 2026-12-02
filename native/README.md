@@ -188,6 +188,6 @@ for its decimal separator. This is a bounded list, not IncludeAllLocales.
 Other system locales retain the JDK/native-image fallback behavior.
 
 The macOS package check runs tests and native packaging in separate Gradle processes.
-Packaging uses a 10 GiB Native Image builder heap, four builder threads and a 512 MiB
-Gradle heap; this avoids retaining the Kotlin compiler heap during native compilation.
+Packaging limits Gradle to a 512 MiB heap so the Kotlin compiler heap is not retained
+while Native Image uses GraalVM's CI default memory budget (~75% of runner RAM).
 These limits do not change the application's runtime memory settings.
