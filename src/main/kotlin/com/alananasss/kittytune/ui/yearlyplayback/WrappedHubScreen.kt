@@ -8,14 +8,15 @@ package com.alananasss.kittytune.ui.yearlyplayback
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -23,16 +24,20 @@ import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -84,12 +89,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.alananasss.kittytune.core.BackHandler
 import com.alananasss.kittytune.core.Prefs
@@ -105,6 +115,7 @@ import com.alananasss.kittytune.domain.User
 import com.alananasss.kittytune.ui.common.ExpressiveConnectedButtonGroup
 import com.alananasss.kittytune.ui.common.LocalMainNavigationVisible
 import com.alananasss.kittytune.ui.common.pressScale
+import com.alananasss.kittytune.ui.common.rememberAmbientLoop
 import java.util.Calendar
 
 data class ArchiveWrappedYear(
@@ -117,7 +128,7 @@ data class ArchiveWrappedYear(
     val playlistUrn: String,
 )
 
-private data class WrappedPreviewPeek(
+internal data class WrappedPreviewPeek(
     val topTrackTitle: String?,
     val topTrackArtist: String?,
     val topTrackArt: String?,
@@ -153,8 +164,8 @@ fun WrappedHubButton(
         shapes = ButtonDefaults.shapes(),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
         colors = ButtonDefaults.filledTonalButtonColors(
-            containerColor = MaterialTheme.colorScheme.primaryContainer,
-            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+            containerColor = MaterialTheme.colorScheme.secondaryContainer,
+            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
         ),
         modifier = modifier
             .fillMaxWidth()
@@ -164,13 +175,13 @@ fun WrappedHubButton(
             Modifier
                 .size(36.dp)
                 .clip(MaterialShapes.SoftBurst.toShape())
-                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.20f)),
+                .background(MaterialTheme.colorScheme.secondary.copy(alpha = 0.20f)),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
                 imageVector = Icons.Rounded.Celebration,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
+                tint = MaterialTheme.colorScheme.secondary,
                 modifier = Modifier.size(20.dp),
             )
         }
@@ -186,7 +197,7 @@ fun WrappedHubButton(
             Text(
                 text = str("yearly_playback_hub_subtitle"),
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.78f),
+                color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.78f),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -261,182 +272,184 @@ internal fun WrappedAnnouncementBannerCard(
     Surface(
         onClick = onOpenWrapped,
         shape = RoundedCornerShape(28.dp),
-        color = scheme.primaryContainer,
-        contentColor = scheme.onPrimaryContainer,
+        color = scheme.secondaryContainer,
+        contentColor = scheme.onSecondaryContainer,
+        border = BorderStroke(1.dp, scheme.secondary.copy(alpha = 0.22f)),
         modifier = modifier
             .fillMaxWidth()
+            .clip(RoundedCornerShape(28.dp))
             .pointerHoverIcon(PointerIcon.Hand),
     ) {
-        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-            val isCompact = maxWidth < 560.dp
+        Box(modifier = Modifier.fillMaxWidth()) {
+            WrappedHeroAmbientDecor(
+                accentColor = scheme.secondary,
+                burstSize = 156.dp,
+                burstOffsetX = 32.dp,
+                burstOffsetY = (-36).dp,
+                alpha = 0.11f,
+            )
 
-            if (isCompact) {
-                Box(modifier = Modifier.fillMaxWidth()) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 18.dp, vertical = 16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth().padding(end = 36.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                val isCompact = maxWidth < 560.dp
+
+                if (isCompact) {
+                    Box(modifier = Modifier.fillMaxWidth()) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 18.dp, vertical = 16.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
-                            WrappedScallopedBadge(
-                                spec = WrappedWaveSpec.Cookie12,
-                                containerColor = scheme.primary,
-                                modifier = Modifier.size(48.dp),
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(end = 36.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
                             ) {
-                                Text(
-                                    text = "'${year.toString().takeLast(2)}",
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.Black,
-                                    color = scheme.onPrimary,
-                                )
+                                WrappedScallopedBadge(
+                                    spec = WrappedWaveSpec.Cookie12,
+                                    containerColor = scheme.secondary,
+                                    modifier = Modifier.size(48.dp),
+                                ) {
+                                    Text(
+                                        text = "'${year.toString().takeLast(2)}",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Black,
+                                        color = scheme.onSecondary,
+                                    )
+                                }
+
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(5.dp),
+                                ) {
+                                    Text(
+                                        text = str("yearly_playback_in_prep_title", year.toString()),
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    WrappedStatusPill(
+                                        label = str("yearly_playback_live_badge"),
+                                        containerColor = scheme.onSecondaryContainer.copy(alpha = 0.10f),
+                                        contentColor = scheme.onSecondaryContainer,
+                                        accentColor = scheme.secondary,
+                                        large = false,
+                                    )
+                                }
                             }
 
-                            Column(
-                                modifier = Modifier.weight(1f),
+                            Text(
+                                text = str("yearly_playback_ready_desc", year.toString()),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = scheme.onSecondaryContainer.copy(alpha = 0.85f),
+                                maxLines = 3,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+
+                            Button(
+                                onClick = onOpenWrapped,
+                                shapes = ButtonDefaults.shapes(),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = scheme.secondary,
+                                    contentColor = scheme.onSecondary,
+                                ),
+                                modifier = Modifier.pointerHoverIcon(PointerIcon.Hand),
+                            ) {
+                                Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text(str("yearly_playback_home_cta"), fontWeight = FontWeight.Bold, maxLines = 1)
+                            }
+                        }
+
+                        IconButton(
+                            onClick = onDismiss,
+                            shapes = IconButtonDefaults.shapes(),
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .padding(top = 10.dp, end = 10.dp)
+                                .size(34.dp)
+                                .pointerHoverIcon(PointerIcon.Hand),
+                        ) {
+                            Icon(
+                                Icons.Rounded.Close,
+                                contentDescription = str("yearly_playback_home_dismiss"),
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                    }
+                } else {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    ) {
+                        WrappedScallopedBadge(
+                            spec = WrappedWaveSpec.Cookie12,
+                            containerColor = scheme.secondary,
+                            modifier = Modifier.size(56.dp),
+                        ) {
+                            Text(
+                                text = "'${year.toString().takeLast(2)}",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Black,
+                                color = scheme.onSecondary,
+                            )
+                        }
+
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 verticalArrangement = Arrangement.spacedBy(4.dp),
+                                itemVerticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Text(
                                     text = str("yearly_playback_in_prep_title", year.toString()),
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.ExtraBold,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis,
                                 )
-                                Surface(
-                                    shape = CircleShape,
-                                    color = scheme.tertiaryContainer,
-                                    contentColor = scheme.onTertiaryContainer,
-                                ) {
-                                    Text(
-                                        text = str("yearly_playback_live_badge"),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        fontWeight = FontWeight.Bold,
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-                                    )
-                                }
+                                WrappedStatusPill(
+                                    label = str("yearly_playback_live_badge"),
+                                    containerColor = scheme.onSecondaryContainer.copy(alpha = 0.10f),
+                                    contentColor = scheme.onSecondaryContainer,
+                                    accentColor = scheme.secondary,
+                                    large = false,
+                                )
                             }
+                            Text(
+                                text = str("yearly_playback_ready_desc", year.toString()),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = scheme.onSecondaryContainer.copy(alpha = 0.85f),
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
                         }
-
-                        Text(
-                            text = str("yearly_playback_ready_desc", year.toString()),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = scheme.onPrimaryContainer.copy(alpha = 0.85f),
-                            maxLines = 3,
-                            overflow = TextOverflow.Ellipsis,
-                        )
 
                         Button(
                             onClick = onOpenWrapped,
                             shapes = ButtonDefaults.shapes(),
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = scheme.primary,
-                                contentColor = scheme.onPrimary,
+                                containerColor = scheme.secondary,
+                                contentColor = scheme.onSecondary,
                             ),
                             modifier = Modifier.pointerHoverIcon(PointerIcon.Hand),
                         ) {
                             Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(6.dp))
+                            Spacer(Modifier.width(4.dp))
                             Text(str("yearly_playback_home_cta"), fontWeight = FontWeight.Bold, maxLines = 1)
                         }
-                    }
 
-                    IconButton(
-                        onClick = onDismiss,
-                        shapes = IconButtonDefaults.shapes(),
-                        modifier = Modifier
-                            .align(Alignment.TopEnd)
-                            .padding(top = 10.dp, end = 10.dp)
-                            .size(34.dp)
-                            .pointerHoverIcon(PointerIcon.Hand),
-                    ) {
-                        Icon(
-                            Icons.Rounded.Close,
-                            contentDescription = str("yearly_playback_home_dismiss"),
-                            modifier = Modifier.size(18.dp),
-                        )
-                    }
-                }
-            } else {
-                Row(
-                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(16.dp),
-                ) {
-                    WrappedScallopedBadge(
-                        spec = WrappedWaveSpec.Cookie12,
-                        containerColor = scheme.primary,
-                        modifier = Modifier.size(56.dp),
-                    ) {
-                        Text(
-                            text = "'${year.toString().takeLast(2)}",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Black,
-                            color = scheme.onPrimary,
-                        )
-                    }
-
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(4.dp),
-                            itemVerticalAlignment = Alignment.CenterVertically,
+                        IconButton(
+                            onClick = onDismiss,
+                            shapes = IconButtonDefaults.shapes(),
+                            modifier = Modifier.size(34.dp).pointerHoverIcon(PointerIcon.Hand),
                         ) {
-                            Text(
-                                text = str("yearly_playback_in_prep_title", year.toString()),
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.ExtraBold,
+                            Icon(
+                                Icons.Rounded.Close,
+                                contentDescription = str("yearly_playback_home_dismiss"),
+                                modifier = Modifier.size(18.dp),
                             )
-                            Surface(
-                                shape = CircleShape,
-                                color = scheme.tertiaryContainer,
-                                contentColor = scheme.onTertiaryContainer,
-                            ) {
-                                Text(
-                                    text = str("yearly_playback_live_badge"),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                                )
-                            }
                         }
-                        Text(
-                            text = str("yearly_playback_ready_desc", year.toString()),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = scheme.onPrimaryContainer.copy(alpha = 0.85f),
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-
-                    Button(
-                        onClick = onOpenWrapped,
-                        shapes = ButtonDefaults.shapes(),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = scheme.primary,
-                            contentColor = scheme.onPrimary,
-                        ),
-                        modifier = Modifier.pointerHoverIcon(PointerIcon.Hand),
-                    ) {
-                        Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text(str("yearly_playback_home_cta"), fontWeight = FontWeight.Bold, maxLines = 1)
-                    }
-
-                    IconButton(
-                        onClick = onDismiss,
-                        shapes = IconButtonDefaults.shapes(),
-                        modifier = Modifier.size(34.dp).pointerHoverIcon(PointerIcon.Hand),
-                    ) {
-                        Icon(
-                            Icons.Rounded.Close,
-                            contentDescription = str("yearly_playback_home_dismiss"),
-                            modifier = Modifier.size(18.dp),
-                        )
                     }
                 }
             }
@@ -671,7 +684,7 @@ private fun YearlyPlaybackData.toPreviewPeek(): WrappedPreviewPeek {
 }
 
 @Composable
-private fun FeaturedWrappedHeroCard(
+internal fun FeaturedWrappedHeroCard(
     year: Int,
     target: YearlyPlaybackTarget,
     isChecking: Boolean,
@@ -681,148 +694,170 @@ private fun FeaturedWrappedHeroCard(
     previewPeek: WrappedPreviewPeek?,
     onLaunchStory: () -> Unit,
     onOpenPlaylist: (String) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val scheme = MaterialTheme.colorScheme
     Surface(
         shape = RoundedCornerShape(32.dp),
-        color = if (isStoryAvailable) scheme.primaryContainer else scheme.surfaceContainerHigh,
-        contentColor = if (isStoryAvailable) scheme.onPrimaryContainer else scheme.onSurface,
-        modifier = Modifier.fillMaxWidth(),
+        color = if (isStoryAvailable) scheme.secondaryContainer else scheme.surfaceContainerHigh,
+        contentColor = if (isStoryAvailable) scheme.onSecondaryContainer else scheme.onSurface,
+        border = if (isStoryAvailable) BorderStroke(1.dp, scheme.secondary.copy(alpha = 0.24f)) else null,
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(32.dp)),
     ) {
-        BoxWithConstraints(Modifier.fillMaxWidth().padding(24.dp)) {
-            val isWide = maxWidth >= 680.dp && previewPeek != null && isStoryAvailable
-            val mainContent: @Composable (Modifier) -> Unit = { m ->
-                Column(m, verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        WrappedScallopedBadge(
-                            spec = WrappedWaveSpec.Cookie12,
-                            containerColor = if (isStoryAvailable) scheme.primary else scheme.primaryContainer,
-                            modifier = Modifier.size(64.dp),
-                        ) {
-                            Text(
-                                text = "'${year.toString().takeLast(2)}",
-                                style = MaterialTheme.typography.titleLarge,
-                                fontWeight = FontWeight.Black,
-                                color = if (isStoryAvailable) scheme.onPrimary else scheme.onPrimaryContainer,
-                            )
-                        }
+        Box(modifier = Modifier.fillMaxWidth()) {
+            WrappedHeroAmbientDecor(
+                accentColor = if (isStoryAvailable) scheme.secondary else scheme.onSurfaceVariant,
+                burstSize = 250.dp,
+                burstOffsetX = 48.dp,
+                burstOffsetY = (-68).dp,
+                alpha = if (isStoryAvailable) 0.13f else 0.05f,
+                showSecondaryLobe = isStoryAvailable,
+            )
 
-                        if (isStoryAvailable) {
-                            Surface(
-                                shape = CircleShape,
-                                color = scheme.tertiaryContainer,
-                                contentColor = scheme.onTertiaryContainer,
+            BoxWithConstraints(Modifier.fillMaxWidth().padding(28.dp)) {
+                val isWide = maxWidth >= 680.dp && previewPeek != null && isStoryAvailable
+                val mainContent: @Composable (Modifier) -> Unit = { m ->
+                    Column(m, verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            WrappedScallopedBadge(
+                                spec = WrappedWaveSpec.Cookie12,
+                                containerColor = if (isStoryAvailable) scheme.secondary else scheme.secondaryContainer,
+                                modifier = Modifier.size(62.dp),
                             ) {
                                 Text(
-                                    text = str("yearly_playback_live_badge"),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                    text = "'${year.toString().takeLast(2)}",
+                                    style = MaterialTheme.typography.titleLarge,
+                                    fontWeight = FontWeight.Black,
+                                    color = if (isStoryAvailable) scheme.onSecondary else scheme.onSecondaryContainer,
+                                )
+                            }
+
+                            if (isStoryAvailable) {
+                                WrappedStatusPill(
+                                    label = str("yearly_playback_live_badge"),
+                                    containerColor = scheme.onSecondaryContainer.copy(alpha = 0.11f),
+                                    contentColor = scheme.onSecondaryContainer,
+                                    accentColor = scheme.secondary,
+                                    large = true,
                                 )
                             }
                         }
-                    }
 
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(
-                            text = str("yearly_playback_in_prep_title", year.toString()),
-                            style = MaterialTheme.typography.headlineMedium,
-                            fontWeight = FontWeight.Black,
-                        )
-                        Text(
-                            text = str(
-                                if (isStoryAvailable) "yearly_playback_ready_desc" else "yearly_playback_in_prep_desc",
-                                year.toString(),
-                            ),
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = (if (isStoryAvailable) scheme.onPrimaryContainer else scheme.onSurfaceVariant).copy(alpha = 0.85f),
-                        )
-                    }
-
-                    when {
-                        isStoryAvailable && isPlaylistAvailable -> {
-                            WrappedStoryPlaylistSplitButton(
-                                onLaunchStory = onLaunchStory,
-                                onOpenPlaylist = { onOpenPlaylist(playlistUrn) },
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(
+                                text = str("yearly_playback_in_prep_title", year.toString()),
+                                style = MaterialTheme.typography.headlineLarge.copy(letterSpacing = (-0.5).sp),
+                                fontWeight = FontWeight.Black,
+                            )
+                            Text(
+                                text = str(
+                                    if (isStoryAvailable) "yearly_playback_ready_desc" else "yearly_playback_in_prep_desc",
+                                    year.toString(),
+                                ),
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = (if (isStoryAvailable) scheme.onSecondaryContainer else scheme.onSurfaceVariant).copy(alpha = 0.86f),
+                                modifier = Modifier.widthIn(max = 520.dp),
                             )
                         }
-                        isStoryAvailable -> {
-                            Button(
-                                onClick = onLaunchStory,
-                                shapes = ButtonDefaults.shapesFor(50.dp),
-                                contentPadding = ButtonDefaults.contentPaddingFor(50.dp),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = scheme.primary,
-                                    contentColor = scheme.onPrimary,
-                                ),
-                                modifier = Modifier.height(50.dp).pointerHoverIcon(PointerIcon.Hand),
-                            ) {
-                                Icon(Icons.Rounded.PlayArrow, null, modifier = Modifier.size(20.dp))
-                                Spacer(Modifier.width(8.dp))
-                                Text(str("yearly_playback_launch_story"), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+
+                        when {
+                            isStoryAvailable && isPlaylistAvailable -> {
+                                WrappedStoryPlaylistSplitButton(
+                                    onLaunchStory = onLaunchStory,
+                                    onOpenPlaylist = { onOpenPlaylist(playlistUrn) },
+                                    containerColor = scheme.secondary,
+                                    contentColor = scheme.onSecondary,
+                                    heroSize = true,
+                                )
                             }
-                        }
-                        isPlaylistAvailable -> {
-                            FilledTonalButton(
-                                onClick = { onOpenPlaylist(playlistUrn) },
-                                shapes = ButtonDefaults.shapes(),
-                                modifier = Modifier.pointerHoverIcon(PointerIcon.Hand),
-                            ) {
-                                Icon(Icons.Rounded.Headphones, null, modifier = Modifier.size(18.dp))
-                                Spacer(Modifier.width(8.dp))
-                                Text(str("yearly_playback_view_playlist"), fontWeight = FontWeight.Bold)
+                            isStoryAvailable -> {
+                                Button(
+                                    onClick = onLaunchStory,
+                                    shapes = ButtonDefaults.shapesFor(50.dp),
+                                    contentPadding = ButtonDefaults.contentPaddingFor(50.dp),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = scheme.secondary,
+                                        contentColor = scheme.onSecondary,
+                                    ),
+                                    modifier = Modifier.height(50.dp).pointerHoverIcon(PointerIcon.Hand),
+                                ) {
+                                    Icon(Icons.Rounded.PlayArrow, null, modifier = Modifier.size(20.dp))
+                                    Spacer(Modifier.width(8.dp))
+                                    Text(str("yearly_playback_launch_story"), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                                }
                             }
-                        }
-                        else -> {
-                            Surface(
-                                shape = RoundedCornerShape(16.dp),
-                                color = scheme.surfaceContainerHighest,
-                                modifier = Modifier.fillMaxWidth(),
-                            ) {
-                                Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        Icon(
-                                            imageVector = if (isChecking) Icons.Rounded.AutoAwesome else Icons.Rounded.Schedule,
-                                            contentDescription = null,
-                                            tint = scheme.primary,
-                                            modifier = Modifier.size(18.dp),
-                                        )
-                                        Text(
-                                            text = str(if (isChecking) "yearly_playback_checking_status" else "yearly_playback_in_prep_status"),
-                                            style = MaterialTheme.typography.labelLarge,
-                                            color = scheme.onSurfaceVariant,
-                                        )
-                                    }
-                                    if (isChecking) {
-                                        LinearWavyProgressIndicator(modifier = Modifier.fillMaxWidth())
+                            isPlaylistAvailable -> {
+                                FilledTonalButton(
+                                    onClick = { onOpenPlaylist(playlistUrn) },
+                                    shapes = ButtonDefaults.shapes(),
+                                    colors = ButtonDefaults.filledTonalButtonColors(
+                                        containerColor = scheme.secondaryContainer,
+                                        contentColor = scheme.onSecondaryContainer,
+                                    ),
+                                    modifier = Modifier.pointerHoverIcon(PointerIcon.Hand),
+                                ) {
+                                    Icon(Icons.Rounded.Headphones, null, modifier = Modifier.size(18.dp))
+                                    Spacer(Modifier.width(8.dp))
+                                    Text(str("yearly_playback_view_playlist"), fontWeight = FontWeight.Bold)
+                                }
+                            }
+                            else -> {
+                                Surface(
+                                    shape = RoundedCornerShape(16.dp),
+                                    color = scheme.surfaceContainerHighest,
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) {
+                                    Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            Icon(
+                                                imageVector = if (isChecking) Icons.Rounded.AutoAwesome else Icons.Rounded.Schedule,
+                                                contentDescription = null,
+                                                tint = scheme.secondary,
+                                                modifier = Modifier.size(18.dp),
+                                            )
+                                            Text(
+                                                text = str(if (isChecking) "yearly_playback_checking_status" else "yearly_playback_in_prep_status"),
+                                                style = MaterialTheme.typography.labelLarge,
+                                                color = scheme.onSurfaceVariant,
+                                            )
+                                        }
+                                        if (isChecking) {
+                                            LinearWavyProgressIndicator(
+                                                color = scheme.secondary,
+                                                trackColor = scheme.secondary.copy(alpha = 0.24f),
+                                                modifier = Modifier.fillMaxWidth(),
+                                            )
+                                        }
                                     }
                                 }
                             }
                         }
                     }
                 }
-            }
 
-            if (isWide) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(24.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    mainContent(Modifier.weight(1.1f))
-                    FeaturedPreviewMosaic(
-                        peek = previewPeek,
-                        year = year,
-                        onClick = onLaunchStory,
-                        modifier = Modifier.weight(0.9f),
-                    )
+                if (isWide) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(28.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        mainContent(Modifier.weight(1.08f))
+                        FeaturedPreviewMosaic(
+                            peek = previewPeek,
+                            year = year,
+                            onClick = onLaunchStory,
+                            modifier = Modifier.weight(0.92f),
+                        )
+                    }
+                } else {
+                    mainContent(Modifier.fillMaxWidth())
                 }
-            } else {
-                mainContent(Modifier.fillMaxWidth())
             }
         }
     }
@@ -840,59 +875,90 @@ private fun FeaturedPreviewMosaic(
     Surface(
         onClick = onClick,
         interactionSource = interaction,
-        shape = RoundedCornerShape(24.dp),
-        color = scheme.surfaceBright.copy(alpha = 0.85f),
+        shape = RoundedCornerShape(28.dp),
+        color = scheme.surfaceContainer,
         contentColor = scheme.onSurface,
-        border = BorderStroke(1.dp, scheme.outlineVariant.copy(alpha = 0.4f)),
+        border = BorderStroke(1.dp, scheme.outlineVariant.copy(alpha = 0.28f)),
         modifier = modifier.pressScale(interaction, 0.985f).pointerHoverIcon(PointerIcon.Hand),
     ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Box(
-                    Modifier
-                        .size(56.dp)
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(scheme.primaryContainer),
-                    contentAlignment = Alignment.Center,
+        Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Surface(
+                shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp, bottomStart = 8.dp, bottomEnd = 8.dp),
+                color = scheme.surfaceContainerHigh,
+                contentColor = scheme.onSurface,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Row(
+                    modifier = Modifier.padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    Icon(Icons.Rounded.MusicNote, null, tint = scheme.onPrimaryContainer)
-                    peek.topTrackArt?.let { url ->
-                        AsyncImage(model = url, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                    Box(
+                        Modifier
+                            .size(56.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(scheme.secondaryContainer),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(Icons.Rounded.MusicNote, null, tint = scheme.onSecondaryContainer)
+                        peek.topTrackArt?.let { url ->
+                            AsyncImage(model = url, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                        }
                     }
-                }
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        text = str("yearly_playback_top_tracks_label"),
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = scheme.primary,
-                    )
-                    Text(
-                        text = peek.topTrackTitle ?: year.toString(),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.ExtraBold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    peek.topTrackArtist?.let {
-                        Text(it, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = str("yearly_playback_top_tracks_label"),
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = scheme.secondary,
+                        )
+                        Text(
+                            text = peek.topTrackTitle ?: year.toString(),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.ExtraBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        peek.topTrackArtist?.let {
+                            Text(
+                                text = it,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = scheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
                     }
                 }
             }
 
             Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+                val hasHours = peek.hoursLabel != null
                 Surface(
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(
+                        topStart = 8.dp,
+                        topEnd = 8.dp,
+                        bottomStart = 20.dp,
+                        bottomEnd = if (hasHours) 8.dp else 20.dp,
+                    ),
                     color = scheme.surfaceContainerHigh,
-                    modifier = Modifier.weight(1f),
+                    contentColor = scheme.onSurface,
+                    modifier = Modifier.weight(1f).fillMaxHeight(),
                 ) {
-                    Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 11.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
                         Box(
-                            Modifier.size(34.dp).clip(MaterialShapes.Flower.toShape()).background(scheme.secondaryContainer),
+                            Modifier
+                                .size(38.dp)
+                                .clip(MaterialShapes.Flower.toShape())
+                                .background(scheme.secondaryContainer),
                             contentAlignment = Alignment.Center,
                         ) {
                             Icon(Icons.Rounded.Person, null, tint = scheme.onSecondaryContainer, modifier = Modifier.size(18.dp))
@@ -900,22 +966,47 @@ private fun FeaturedPreviewMosaic(
                                 AsyncImage(model = url, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                             }
                         }
-                        Column(Modifier.weight(1f)) {
-                            Text(str("yearly_playback_top_artists_label"), style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant, maxLines = 1)
-                            Text(peek.topArtistName ?: "SoundCloud", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                            Text(
+                                text = str("yearly_playback_top_artists_label"),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = scheme.onSurfaceVariant,
+                                maxLines = 1,
+                            )
+                            Text(
+                                text = peek.topArtistName ?: "SoundCloud",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
                         }
                     }
                 }
 
                 peek.hoursLabel?.let { hrs ->
                     Surface(
-                        shape = RoundedCornerShape(16.dp),
-                        color = scheme.tertiaryContainer,
-                        contentColor = scheme.onTertiaryContainer,
+                        shape = RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp, bottomStart = 8.dp, bottomEnd = 20.dp),
+                        color = scheme.secondary,
+                        contentColor = scheme.onSecondary,
+                        modifier = Modifier.fillMaxHeight(),
                     ) {
-                        Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), horizontalAlignment = Alignment.End) {
-                            Text(hrs, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Black)
-                            Text(str("yearly_playback_hours_label"), style = MaterialTheme.typography.labelSmall)
+                        Column(
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center,
+                        ) {
+                            Text(
+                                text = hrs,
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.Black,
+                            )
+                            Text(
+                                text = str("yearly_playback_hours_label"),
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = scheme.onSecondary.copy(alpha = 0.85f),
+                            )
                         }
                     }
                 }
@@ -925,36 +1016,147 @@ private fun FeaturedPreviewMosaic(
 }
 
 @Composable
+private fun BoxScope.WrappedHeroAmbientDecor(
+    accentColor: Color,
+    burstSize: androidx.compose.ui.unit.Dp,
+    burstOffsetX: androidx.compose.ui.unit.Dp,
+    burstOffsetY: androidx.compose.ui.unit.Dp,
+    alpha: Float,
+    showSecondaryLobe: Boolean = false,
+) {
+    val rot = rememberAmbientLoop(periodMs = 36_000, from = 0f, to = 360f)
+    Box(Modifier.matchParentSize()) {
+        Canvas(Modifier.matchParentSize()) {
+            val radius = maxOf(size.width, size.height) * 0.65f
+            val center = Offset(size.width * 0.86f, size.height * 0.18f)
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(accentColor.copy(alpha = alpha * 0.85f), Color.Transparent),
+                    center = center,
+                    radius = radius,
+                ),
+                radius = radius,
+                center = center,
+            )
+        }
+        Box(
+            Modifier
+                .align(Alignment.TopEnd)
+                .offset(x = burstOffsetX, y = burstOffsetY)
+                .size(burstSize)
+                .graphicsLayer { rotationZ = rot.value }
+                .clip(MaterialShapes.SoftBurst.toShape())
+                .background(accentColor.copy(alpha = alpha)),
+        )
+        if (showSecondaryLobe) {
+            Box(
+                Modifier
+                    .align(Alignment.BottomStart)
+                    .offset(x = (-42).dp, y = 46.dp)
+                    .size(144.dp)
+                    .graphicsLayer { rotationZ = -rot.value * 0.65f }
+                    .clip(MaterialShapes.Flower.toShape())
+                    .background(accentColor.copy(alpha = alpha * 0.65f)),
+            )
+        }
+    }
+}
+
+@Composable
+private fun WrappedStatusPill(
+    label: String,
+    containerColor: Color,
+    contentColor: Color,
+    accentColor: Color,
+    large: Boolean,
+) {
+    Surface(
+        shape = CircleShape,
+        color = containerColor,
+        contentColor = contentColor,
+        border = BorderStroke(1.dp, accentColor.copy(alpha = 0.28f)),
+    ) {
+        Row(
+            modifier = Modifier.padding(
+                horizontal = if (large) 12.dp else 9.dp,
+                vertical = if (large) 6.dp else 3.dp,
+            ),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(if (large) 6.dp else 4.dp),
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.AutoAwesome,
+                contentDescription = null,
+                tint = accentColor,
+                modifier = Modifier.size(if (large) 14.dp else 12.dp),
+            )
+            Text(
+                text = label,
+                style = if (large) MaterialTheme.typography.labelMedium else MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Bold,
+            )
+        }
+    }
+}
+
+@Composable
 private fun WrappedStoryPlaylistSplitButton(
     onLaunchStory: () -> Unit,
     onOpenPlaylist: () -> Unit,
+    containerColor: Color = MaterialTheme.colorScheme.secondary,
+    contentColor: Color = MaterialTheme.colorScheme.onSecondary,
+    heroSize: Boolean = false,
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
     val splitColors = ButtonDefaults.filledTonalButtonColors(
-        containerColor = MaterialTheme.colorScheme.primary,
-        contentColor = MaterialTheme.colorScheme.onPrimary,
+        containerColor = containerColor,
+        contentColor = contentColor,
     )
+    val chevronRotation by animateFloatAsState(
+        targetValue = if (menuExpanded) 180f else 0f,
+        animationSpec = spring(dampingRatio = 0.7f, stiffness = 500f),
+        label = "splitChevron",
+    )
+    val targetHeight = if (heroSize) 48.dp else SplitButtonDefaults.SmallContainerHeight
     Box {
         SplitButtonLayout(
             leadingButton = {
                 SplitButtonDefaults.LeadingButton(
                     onClick = onLaunchStory,
+                    shapes = SplitButtonDefaults.leadingButtonShapesFor(targetHeight),
+                    contentPadding = SplitButtonDefaults.leadingButtonContentPaddingFor(targetHeight),
                     colors = splitColors,
-                    modifier = Modifier.pointerHoverIcon(PointerIcon.Hand),
+                    modifier = Modifier.height(targetHeight).pointerHoverIcon(PointerIcon.Hand),
                 ) {
-                    Icon(Icons.Rounded.PlayArrow, null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text(str("yearly_playback_launch_story"), fontWeight = FontWeight.Bold)
+                    Icon(
+                        imageVector = Icons.Rounded.PlayArrow,
+                        contentDescription = null,
+                        modifier = Modifier.size(if (heroSize) 20.dp else 18.dp),
+                    )
+                    Spacer(Modifier.width(if (heroSize) 8.dp else 6.dp))
+                    Text(
+                        text = str("yearly_playback_launch_story"),
+                        style = if (heroSize) MaterialTheme.typography.labelLarge else MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
+                    )
                 }
             },
             trailingButton = {
                 SplitButtonDefaults.TrailingButton(
                     checked = menuExpanded,
                     onCheckedChange = { menuExpanded = it },
+                    shapes = SplitButtonDefaults.trailingButtonShapesFor(targetHeight),
+                    contentPadding = SplitButtonDefaults.trailingButtonContentPaddingFor(targetHeight),
                     colors = splitColors,
-                    modifier = Modifier.pointerHoverIcon(PointerIcon.Hand),
+                    modifier = Modifier.height(targetHeight).pointerHoverIcon(PointerIcon.Hand),
                 ) {
-                    Icon(Icons.Rounded.ArrowDropDown, contentDescription = str("yearly_playback_view_playlist"), modifier = Modifier.size(20.dp))
+                    Icon(
+                        imageVector = Icons.Rounded.ArrowDropDown,
+                        contentDescription = str("yearly_playback_view_playlist"),
+                        modifier = Modifier
+                            .size(if (heroSize) 22.dp else 20.dp)
+                            .graphicsLayer { rotationZ = chevronRotation },
+                    )
                 }
             },
         )
@@ -966,7 +1168,7 @@ private fun WrappedStoryPlaylistSplitButton(
         ) {
             DropdownMenuItem(
                 text = { Text(str("yearly_playback_view_playlist")) },
-                leadingIcon = { Icon(Icons.Rounded.Headphones, null, modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary) },
+                leadingIcon = { Icon(Icons.Rounded.Headphones, null, modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.secondary) },
                 onClick = {
                     menuExpanded = false
                     onOpenPlaylist()
@@ -1006,7 +1208,7 @@ private fun ArchiveYearExpressiveCard(
 
     val (badgeBg, badgeFg) = when {
         !isCardActive -> scheme.surfaceContainerHighest to scheme.onSurfaceVariant
-        item.hasInteractiveStory -> scheme.primaryContainer to scheme.onPrimaryContainer
+        item.hasInteractiveStory -> scheme.secondary to scheme.onSecondary
         else -> scheme.secondaryContainer to scheme.onSecondaryContainer
     }
 
@@ -1113,6 +1315,10 @@ private fun ArchiveYearExpressiveCard(
                     Button(
                         onClick = onLaunchStory,
                         shapes = ButtonDefaults.shapes(),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = scheme.secondary,
+                            contentColor = scheme.onSecondary,
+                        ),
                         modifier = Modifier.pointerHoverIcon(PointerIcon.Hand),
                     ) {
                         Icon(Icons.Rounded.PlayArrow, null, modifier = Modifier.size(16.dp))

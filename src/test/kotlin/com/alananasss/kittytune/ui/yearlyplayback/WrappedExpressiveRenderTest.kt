@@ -186,6 +186,35 @@ class WrappedExpressiveRenderTest {
                 WrappedHubButton(onClick = {})
             }
         }
+        val samplePeek = WrappedPreviewPeek(
+            topTrackTitle = "serrure 667 X drums",
+            topTrackArtist = "kilyaaaan",
+            topTrackArt = null,
+            topArtistName = "Падонок 15 улицы",
+            topArtistArt = null,
+            hoursLabel = "424",
+        )
+        listOf(
+            Triple("wrapped-hub-hero-indigo-dark", AppThemeMode.DARK, 0xFF4F5FFF.toInt()),
+            Triple("wrapped-hub-hero-indigo-light", AppThemeMode.LIGHT, 0xFF4F5FFF.toInt()),
+            Triple("wrapped-hub-hero-orange-dark", AppThemeMode.DARK, 0xFFFF6B35.toInt()),
+        ).forEach { (name, mode, keyColor) ->
+            renderOffscreen(name, width = 980, height = 360, mode = mode, keyColor = keyColor) {
+                Box(Modifier.padding(24.dp)) {
+                    FeaturedWrappedHeroCard(
+                        year = 2026,
+                        target = YearlyPlaybackTarget.FAN,
+                        isChecking = false,
+                        isStoryAvailable = true,
+                        isPlaylistAvailable = true,
+                        playlistUrn = "soundcloud:playlists:777888",
+                        previewPeek = samplePeek,
+                        onLaunchStory = {},
+                        onOpenPlaylist = {},
+                    )
+                }
+            }
+        }
     }
 
     @Test
@@ -429,6 +458,7 @@ class WrappedExpressiveRenderTest {
         height: Int,
         density: Float = 1f,
         mode: AppThemeMode = AppThemeMode.DARK,
+        keyColor: Int = 0xFFFF6B35.toInt(),
         content: @Composable () -> Unit,
     ) {
         val previous = Strings.appLanguage
@@ -439,7 +469,7 @@ class WrappedExpressiveRenderTest {
                     themeMode = mode,
                     dynamicColor = false,
                     pureBlack = false,
-                    keyColor = 0xFFFF6B35.toInt(),
+                    keyColor = keyColor,
                     colorStyle = "Expressive",
                     typography = getDynamicTypography(true, 400, 100f, 0f, 0f, 0f, 14f),
                 ) {
