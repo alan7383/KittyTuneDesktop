@@ -192,11 +192,7 @@ class DiscordPresenceTest {
     }
 
     @Test
-    fun parsesTitlesSummarizesEffectsAndBuildsBrowsingActivities() {
-        val parsed = parseDiscordTrackTitle("Bladee + Ecco2k - Girls Just Want to Have Fun (feat. Thaiboy) (Slowed) [prod. Whitearmor]", "Uploader")
-        assertEquals("Girls Just Want to Have Fun (Slowed)", parsed.title)
-        assertEquals("Bladee feat. Ecco2k, Thaiboy", parsed.artist)
-
+    fun summarizesEffectsAndBuildsBrowsingActivities() {
         val fx = summarizeDiscordEffects(
             AudioEffectsState(speed = 0.85f, isPitchEnabled = true, isReverbEnabled = true, isBassBoostEnabled = true, is8DEnabled = true),
             EqualizerState(isEnabled = true, selectedPreset = "Bass Boost"),

@@ -690,7 +690,6 @@ internal fun buildSettingsSearchCatalog(os: String): List<SettingsSearchEntry> =
         control("discord_show_timestamps_title", "discord_show_timestamps_desc", aliases = listOf("discord", "timestamp", "time", "duration"))
         control("discord_show_cover_title", "discord_show_cover_desc", aliases = listOf("discord", "cover", "artwork", "pochette"))
         control("discord_show_links_title", "discord_show_links_desc", aliases = listOf("discord", "link", "button", "soundcloud"))
-        control("discord_title_parsing_title", "discord_title_parsing_desc", aliases = listOf("discord", "title", "parsing", "feat", "artist"))
         control("discord_show_effects_title", "discord_show_effects_desc", aliases = listOf("discord", "effects", "fx", "bass boost", "pitch", "slowed", "nightcore", "reverb", "eq"))
         control(
             "discord_listen_along_title",
@@ -817,7 +816,7 @@ internal fun SettingsSearchEntry.targetKey(prefs: PlayerPreferences, player: Pla
     "discord_hide_paused_title", "discord_show_timestamps_title" ->
         if (prefs.getDiscordRpcEnabled()) highlightKey else "pref_discord"
     "pref_discord_status_display", "discord_show_cover_title",
-    "discord_show_links_title", "discord_title_parsing_title", "discord_show_effects_title",
+    "discord_show_links_title", "discord_show_effects_title",
     "discord_listen_along_title", "discord_auto_live_title" -> when {
         !prefs.getDiscordRpcEnabled() -> "pref_discord"
         prefs.getDiscordAnonymousMode() -> "discord_anonymous_mode_title"

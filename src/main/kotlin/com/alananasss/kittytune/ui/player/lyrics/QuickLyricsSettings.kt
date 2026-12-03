@@ -126,6 +126,7 @@ fun QuickLyricsSettingsDialog(
         com.alananasss.kittytune.ui.profile.LyricsProviderOrderDialog(
             prefs = viewModel.playerPrefs,
             onDismiss = { showSourceOrder = false },
+            onOrderSaved = { viewModel.reloadLyrics() },
         )
     }
 

@@ -2799,7 +2799,6 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
                     showCover = playerPrefs.getDiscordShowCover(),
                     showTimestamps = showTimestamps,
                     showLinks = playerPrefs.getDiscordShowLinks(),
-                    titleParsing = playerPrefs.getDiscordTitleParsing(),
                     effectsSummary = fxSummary,
                     anonymous = anonymousMode,
                     anonymousStartSec = anonymousStartSec,
@@ -3035,8 +3034,15 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         val romanized: Boolean,
     )
 
+    private fun lyricsOrderSignature(): String {
+        val ordered = playerPrefs.getLyricsProviderOrder()
+            .filter { playerPrefs.getLyricsProviderEnabled(it) }
+            .ifEmpty { DefaultLyricsProviderOrder }
+        return "${lyricsProvider.name}:" + ordered.joinToString(",") { it.name }
+    }
+
     private fun currentLyricsVariant() = LyricsVariant(
-        providerPreference = lyricsProvider.name,
+        providerPreference = lyricsOrderSignature(),
         translationLang =
             if (anyTranslationEnabled) playerPrefs.getLyricsTranslationLang() else null,
         romanized = anyRomanizationEnabled,
@@ -3314,6 +3320,44 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         }
     }
 
+    private suspend fun searchKuGouCandidate(
+        target: LyricsMatcher.Target,
+        trackDurationMs: Long,
+    ): LyricsCandidate? {
+        val candidates = LyricsMatcher.generateCandidatePairs(target.title, target.artist).take(3)
+        for ((candTitle, candArtist) in candidates) {
+            if (!currentCoroutineContext().isActive) return null
+            val match = com.alananasss.kittytune.data.lyrics.clients.KuGouClient.searchMatch(
+                title = candTitle,
+                artist = candArtist,
+                durationSeconds = (trackDurationMs / 1000).toInt(),
+                target = target,
+            ).getOrNull() ?: continue
+            if (match.metadataVerified && !LyricsMatcher.isAcceptable(match.title, match.artist, target)) continue
+            val parsed = LyricsUtils.parseLyricsContent(match.lyrics, trackDurationMs)
+            val plain = if (parsed.isEmpty()) match.lyrics else null
+            val score = if (match.metadataVerified) {
+                LyricsMatcher.score(match.title, match.artist, match.durationSec, target)
+            } else {
+                // Metadata missing from API and LRC tags: usable only if no strong verified source answers.
+                0.70f
+            }
+            val titleSim = if (match.metadataVerified) {
+                LyricsMatcher.titleSimilarity(match.title, target)
+            } else {
+                0.70f
+            }
+            return LyricsCandidate(
+                lines = parsed,
+                plain = plain,
+                provider = PreferredLyricsProvider.KUGOU.name,
+                matchScore = score,
+                titleSimilarity = titleSim,
+            )
+        }
+        return null
+    }
+
     private suspend fun searchGenericProviderCandidate(
         prefProvider: PreferredLyricsProvider,
         target: LyricsMatcher.Target,
@@ -3334,19 +3378,33 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
                     duration = (trackDurationMs / 1000).toInt(),
                 )
                 val raw = result.getOrNull()?.takeIf { it.isNotBlank() } ?: continue
+                val lrcMeta = LyricsMatcher.extractLrcHeaderMetadata(raw)
+                val effectiveTitle = lrcMeta?.first?.takeIf { it.isNotBlank() } ?: candTitle
+                val effectiveArtist = lrcMeta?.second?.takeIf { it.isNotBlank() } ?: candArtist
+                if (lrcMeta != null && lrcMeta.first.isNotBlank() &&
+                    !LyricsMatcher.isAcceptable(lrcMeta.first, lrcMeta.second, target)
+                ) {
+                    continue
+                }
                 val parsed = LyricsUtils.parseLyricsContent(raw, trackDurationMs)
                 // A TTML payload that failed to parse is unusable: showing the raw <tt> markup
                 // is worse than letting the next provider answer.
                 if (parsed.isEmpty() && LyricsUtils.looksLikeTtml(raw)) continue
                 val plain = if (parsed.isEmpty()) raw else null
-                val matchScore = LyricsMatcher.score(candTitle, candArtist, (trackDurationMs / 1000.0), target)
-                val titleSim = LyricsMatcher.titleSimilarity(candTitle, target)
+                var matchScore = LyricsMatcher.score(effectiveTitle, effectiveArtist, (trackDurationMs / 1000.0), target)
+                var titleSim = LyricsMatcher.titleSimilarity(effectiveTitle, target)
+                // Providers that do not expose candidate metadata in their response (e.g. HTML scrapers)
+                // must not outrank metadata-verified strong matches unless their own LRC header confirms it.
+                if (lrcMeta == null && prefProvider == PreferredLyricsProvider.MEGALOBIZ) {
+                    matchScore = matchScore.coerceAtMost(0.72f)
+                    titleSim = titleSim.coerceAtMost(0.72f)
+                }
                 return LyricsCandidate(
                     lines = parsed,
                     plain = plain,
                     provider = prefProvider.name,
-                    matchScore = matchScore.coerceAtLeast(0.85f),
-                    titleSimilarity = titleSim.coerceAtLeast(0.85f),
+                    matchScore = matchScore,
+                    titleSimilarity = titleSim,
                 )
             } catch (e: Exception) {
                 // Continue to next candidate pair
@@ -3440,6 +3498,9 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
                     providerId, target, trackDurationMs, track.id.toString(), track.publisherMetadata?.albumTitle,
                 )
             }
+            PreferredLyricsProvider.KUGOU -> {
+                searchKuGouCandidate(target, trackDurationMs)
+            }
             PreferredLyricsProvider.GENIUS -> {
                 null
             }
@@ -3460,12 +3521,15 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
                 withTimeoutOrNull(LYRICS_SOURCE_TIMEOUT_MS) { runCatching { candidateFrom(providerId) }.getOrNull() }
             }
         }.awaitAll()
-        val preferred = orderedProviders.withIndex().associate { (i, p) -> p to i }
         var best: LyricsCandidate? = answers.withIndex()
-            .mapNotNull { (i, c) -> c?.takeIf { it.isUsable }?.let { i to it } }
+            .mapNotNull { (i, c) ->
+                c?.takeIf { it.isUsable }?.let { candidate ->
+                    val bonus = LyricsMatcher.priorityBonus(i, orderedProviders.size)
+                    i to candidate.copy(providerBonus = bonus)
+                }
+            }
             .maxWithOrNull(
                 compareBy<Pair<Int, LyricsCandidate>> { (_, c) -> if (c.matchScore >= LyricsMatcher.CONFIDENT_MATCH) 1 else 0 }
-                    .thenBy { (_, c) -> c.syncTier }
                     .thenBy { (_, c) -> c.rank }
                     .thenByDescending { (i, _) -> i }
             )?.second
@@ -3522,12 +3586,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
                     (altTitle != null && LyricsMatcher.isAcceptable(altTitle, result.artistName, target))
                 if (!isAcceptable) return@mapNotNull null
 
-                val parsed = LyricsUtils.parseLrcLibPayload(
-                    syncedLyrics = result.syncedLyrics,
-                    lyricsfile = result.lyricsfile,
-                    plainLyrics = result.plainLyrics,
-                    totalDurationMs = trackDurationMs,
-                )
+                val parsed = LyricsUtils.parseLrcLibPayload(result, trackDurationMs)
                 LyricsCandidate(
                     lines = parsed.lines,
                     plain = parsed.plain,
@@ -3727,12 +3786,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
 
     private suspend fun processLyricsResponse(response: LrcLibResponse?, trackDuration: Long) {
         val parsed = if (response != null) {
-            LyricsUtils.parseLrcLibPayload(
-                syncedLyrics = response.syncedLyrics,
-                lyricsfile = response.lyricsfile,
-                plainLyrics = response.plainLyrics,
-                totalDurationMs = trackDuration,
-            )
+            LyricsUtils.parseLrcLibPayload(response, trackDuration)
         } else {
             LyricsUtils.ParsedLrcLibLyrics(emptyList(), null, null)
         }
@@ -3902,7 +3956,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
             if (result.rawContent != null) {
                 val parsedLines = LyricsUtils.parseLyricsContent(result.rawContent, duration)
                 finalLines = if (result.provider.equals("LRCLIB", ignoreCase = true)) {
-                    LyricsUtils.stripWordTimings(parsedLines)
+                    LyricsUtils.validateLrcLibWordTimings(parsedLines)
                 } else {
                     parsedLines
                 }
@@ -3917,12 +3971,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
                     "LRCLIB" -> {
                         try {
                             val lrcData = LrcLibClient.api.getLyricsById(result.id.toLong())
-                            val parsed = LyricsUtils.parseLrcLibPayload(
-                                syncedLyrics = lrcData.syncedLyrics,
-                                lyricsfile = lrcData.lyricsfile,
-                                plainLyrics = lrcData.plainLyrics,
-                                totalDurationMs = duration,
-                            )
+                            val parsed = LyricsUtils.parseLrcLibPayload(lrcData, duration)
                             finalLines = parsed.lines
                             finalPlain = parsed.plain
                         } catch (e: Exception) {

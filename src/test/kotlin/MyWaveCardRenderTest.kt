@@ -1,6 +1,8 @@
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -41,7 +43,10 @@ class MyWaveCardRenderTest {
                         ) {
                             MyWaveCardContent(WaveMode.FAVORITES, false, false, false, null, {}, {})
                             MyWaveCardContent(WaveMode.DISCOVER, true, true, false, track, {}, {})
-                            androidx.compose.foundation.layout.Box(Modifier.width(560.dp)) { MyWaveCardContent(WaveMode.BALANCED, false, false, false, null, {}, {}) }
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Box(Modifier.width(410.dp)) { MyWaveCardContent(WaveMode.BALANCED, false, false, false, null, {}, {}) }
+                                Box(Modifier.width(550.dp)) { MyWaveCardContent(WaveMode.POPULAR, false, false, false, null, {}, {}) }
+                            }
                         }
                     }
                 }

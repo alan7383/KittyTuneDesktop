@@ -3,6 +3,7 @@ package com.alananasss.kittytune.ui.player.lyrics
 import androidx.compose.runtime.Immutable
 import com.alananasss.kittytune.data.lyrics.parsers.QRCParser
 import com.alananasss.kittytune.data.lyrics.parsers.TTMLParser
+import com.alananasss.kittytune.data.network.LrcLibResponse
 import com.mpatric.mp3agic.Mp3File
 import org.yaml.snakeyaml.Yaml
 import java.io.File
@@ -682,48 +683,49 @@ object LyricsUtils {
         val rawContent: String?,
     )
 
-    /** Drops per-word timings so phrase-synced providers cannot render broken word highlighting. */
-    fun stripWordTimings(lines: List<LyricLine>): List<LyricLine> =
-        if (lines.none { it.words.isNotEmpty() }) {
-            lines
-        } else {
-            lines.map { if (it.words.isEmpty()) it else it.copy(words = emptyList()) }
-        }
+    /** Keeps word timings only when they cover the text in order and within the line's time range. */
+    internal fun validateLrcLibWordTimings(lines: List<LyricLine>): List<LyricLine> = lines.map { line ->
+        val words = line.words
+        if (words.isEmpty()) return@map line
 
-    /**
-     * Parses an LrcLib response strictly as line-by-line or plain lyrics.
-     *
-     * LrcLib only provides phrase-level timings; word entries inside community `lyricsfile` YAML
-     * payloads (or enhanced LRC tags) are ignored/stripped so LrcLib never masquerades as word-synced.
-     */
+        val usable = words.count { it.text.isNotBlank() } >= 2 &&
+            words.joinToString("") { it.text }.trim() == line.text.trim() &&
+            words.all { it.startTime >= line.startTime && it.endTime > it.startTime && it.endTime <= line.endTime } &&
+            words.zipWithNext().all { (word, next) -> word.endTime <= next.startTime }
+        if (usable) line else line.copy(words = emptyList())
+    }
+
+    internal fun parseLrcLibPayload(response: LrcLibResponse, totalDurationMs: Long): ParsedLrcLibLyrics =
+        parseLrcLibPayload(
+            syncedLyrics = response.syncedLyrics,
+            lyricsfile = response.lyricsfile,
+            plainLyrics = response.plainLyrics,
+            totalDurationMs = totalDurationMs,
+            hasWordSync = response.hasWordSync,
+        )
+
+    /** LRCLIB returns Lyricsfile alongside its legacy LRC. Prefer validated word timings when present. */
     fun parseLrcLibPayload(
         syncedLyrics: String?,
         lyricsfile: String?,
         plainLyrics: String?,
         totalDurationMs: Long,
+        hasWordSync: Boolean? = null,
     ): ParsedLrcLibLyrics {
         val syncedRaw = syncedLyrics?.takeIf { it.isNotBlank() }
-        val syncedLines = syncedRaw?.let { parseLyricsContent(it, totalDurationMs) }.orEmpty()
+        val syncedLines = syncedRaw?.let { validateLrcLibWordTimings(parseLyricsContent(it, totalDurationMs)) }.orEmpty()
         val yamlRaw = lyricsfile?.takeIf { it.isNotBlank() }
         val plain = plainLyrics?.takeIf { it.isNotBlank() }
             ?: yamlRaw?.let { extractPlainLyricsFromYaml(it) }
+        val yamlLines = yamlRaw?.takeIf { hasWordSync != false || syncedLines.isEmpty() }
+            ?.let { validateLrcLibWordTimings(parseLyricsContent(it, totalDurationMs)) }.orEmpty()
 
-        val lines: List<LyricLine>
-        val chosenRaw: String?
-        if (syncedLines.isNotEmpty()) {
-            lines = stripWordTimings(syncedLines)
-            chosenRaw = syncedRaw
-        } else {
-            val yamlLines = yamlRaw?.let { parseLyricsContent(it, totalDurationMs) }.orEmpty()
-            if (yamlLines.isNotEmpty()) {
-                lines = stripWordTimings(yamlLines)
-                chosenRaw = yamlRaw
-            } else {
-                lines = emptyList()
-                chosenRaw = plain ?: syncedRaw
-            }
+        return when {
+            yamlLines.any { it.words.isNotEmpty() } -> ParsedLrcLibLyrics(yamlLines, plain, yamlRaw)
+            syncedLines.isNotEmpty() -> ParsedLrcLibLyrics(syncedLines, plain, syncedRaw)
+            yamlLines.isNotEmpty() -> ParsedLrcLibLyrics(yamlLines, plain, yamlRaw)
+            else -> ParsedLrcLibLyrics(emptyList(), plain, plain ?: syncedRaw)
         }
-        return ParsedLrcLibLyrics(lines = lines, plain = plain, rawContent = chosenRaw)
     }
 
     private data class ParsedYamlWord(

@@ -2,11 +2,13 @@ package com.alananasss.kittytune.ui.player
 
 import com.alananasss.kittytune.data.LyricsMatcher
 import com.alananasss.kittytune.data.local.PlayerPreferences
+import com.alananasss.kittytune.data.lyrics.clients.KuGouClient
 import com.alananasss.kittytune.data.lyrics.clients.SimpMusicClient
 import com.alananasss.kittytune.data.lyrics.providers.LyricsProviders
 import com.alananasss.kittytune.data.lyrics.providers.PreferredLyricsProvider
 import com.alananasss.kittytune.data.network.GeniusClient
 import com.alananasss.kittytune.data.network.LrcLibClient
+import com.alananasss.kittytune.data.network.LrcLibResponse
 import com.alananasss.kittytune.data.network.MusixmatchClient
 import com.alananasss.kittytune.ui.player.lyrics.LyricsUtils
 import kotlinx.coroutines.async
@@ -53,6 +55,7 @@ internal object ManualLyricsSearch {
                 PreferredLyricsProvider.GENIUS -> searchGenius(variant)
                 PreferredLyricsProvider.MUSIXMATCH -> searchMusixmatch(variant)
                 PreferredLyricsProvider.SIMPMUSIC -> searchSimpMusic(variant, track.durationMs)
+                PreferredLyricsProvider.KUGOU -> searchKuGou(variant, track)
                 else -> searchByTitle(provider, variant, track)
             }
         }.getOrDefault(emptyList())
@@ -173,13 +176,15 @@ internal object ManualLyricsSearch {
     }
 
     private suspend fun searchLrcLib(query: String, track: LyricsSearchTrack): List<UnifiedLyricResult> =
-        LrcLibClient.api.searchLyrics(query).map { hit ->
-            val parsed = LyricsUtils.parseLrcLibPayload(
-                syncedLyrics = hit.syncedLyrics,
-                lyricsfile = hit.lyricsfile,
-                plainLyrics = hit.plainLyrics,
-                totalDurationMs = track.durationMs,
-            )
+        searchLrcLibWithFallbacks(
+            query = query,
+            track = track,
+            searchByQuery = { q -> runCatching { LrcLibClient.api.searchLyrics(q) }.getOrDefault(emptyList()) },
+            searchStructured = { trackName, artistName ->
+                runCatching { LrcLibClient.api.searchLyricsStructured(trackName, artistName) }.getOrDefault(emptyList())
+            },
+        ).map { hit ->
+            val parsed = LyricsUtils.parseLrcLibPayload(hit, track.durationMs)
             val plainPreview = parsed.plain ?: parsed.rawContent?.takeUnless { LyricsUtils.isYamlContent(it) }
             UnifiedLyricResult(
                 id = hit.id.toString(),
@@ -188,12 +193,114 @@ internal object ManualLyricsSearch {
                 albumName = hit.albumName,
                 durationSec = hit.duration,
                 hasLineSync = parsed.lines.isNotEmpty(),
-                hasWordSync = false,
+                hasWordSync = parsed.lines.any { it.words.isNotEmpty() },
                 provider = "LRCLIB",
                 rawContent = parsed.rawContent,
                 previewText = plainPreview?.let { cleanPreview(it) }.orEmpty(),
             )
         }
+
+    /**
+     * LrcLib's `/api/search?q=` uses strict token matching: a SoundCloud uploader handle, bracketed
+     * video tag, or `Artist - Title` dash inside a manual query can return zero rows even when the
+     * song exists. Falls back through cleaned/structured queries before dropping uploader noise.
+     */
+    internal suspend fun searchLrcLibWithFallbacks(
+        query: String,
+        track: LyricsSearchTrack,
+        searchByQuery: suspend (String) -> List<LrcLibResponse>,
+        searchStructured: suspend (trackName: String, artistName: String) -> List<LrcLibResponse>,
+    ): List<LrcLibResponse> {
+        val direct = searchByQuery(query)
+        if (direct.isNotEmpty()) return direct
+
+        val cleanedQuery = LyricsMatcher.cleanNoiseAndBrackets(query)
+        if (cleanedQuery.isNotBlank() && cleanedQuery != query) {
+            val hits = searchByQuery(cleanedQuery)
+            if (hits.isNotEmpty()) return hits
+        }
+
+        val (qArtist, qTitle) = LyricsMatcher.splitArtistAndTitle(query, "")
+        if (qArtist.isNotBlank() && qTitle.isNotBlank() && qTitle != query) {
+            val forward = searchStructured(qTitle, qArtist)
+            if (forward.isNotEmpty()) return forward
+            val reversed = searchStructured(qArtist, qTitle)
+            if (reversed.isNotEmpty()) return reversed
+        }
+
+        if (track.title.isNotBlank()) {
+            val (parsedArtist, parsedTitle) = LyricsMatcher.splitArtistAndTitle(track.title, track.artist)
+            val cleanTitle = LyricsMatcher.cleanNoiseAndBrackets(parsedTitle).ifBlank { parsedTitle }
+            val normQuery = LyricsMatcher.normalize(query)
+            val normUploader = LyricsMatcher.normalize(track.artist)
+            val normTrackTitle = LyricsMatcher.normalize(cleanTitle)
+            val matchesTrackContext = (normUploader.isNotEmpty() && normUploader in normQuery) ||
+                (normTrackTitle.isNotEmpty() && normTrackTitle in normQuery)
+
+            if (matchesTrackContext && cleanTitle.isNotBlank()) {
+                val trackTarget = LyricsMatcher.Target(
+                    title = cleanTitle,
+                    artist = parsedArtist.ifBlank { track.artist },
+                    durationMs = track.durationMs,
+                    alternativeTitles = listOfNotNull(track.title, parsedTitle).filter { it.isNotBlank() },
+                    alternativeArtists = listOfNotNull(parsedArtist, track.artist).filter { it.isNotBlank() },
+                )
+                if (parsedArtist.isNotBlank()) {
+                    val structured = searchStructured(cleanTitle, parsedArtist)
+                    if (structured.isNotEmpty()) return structured
+                }
+                val titleHits = searchByQuery(cleanTitle)
+                val matchedTitleHits = titleHits.filter { hit ->
+                    val hitTitle = hit.trackName?.takeIf { it.isNotBlank() } ?: hit.name
+                    LyricsMatcher.isAcceptable(hitTitle, hit.artistName, trackTarget)
+                }
+                if (matchedTitleHits.isNotEmpty()) return matchedTitleHits
+                if (titleHits.isNotEmpty()) return titleHits
+            }
+        }
+
+        return emptyList()
+    }
+
+    private suspend fun searchKuGou(query: String, track: LyricsSearchTrack): List<UnifiedLyricResult> {
+        val (parsedArtist, parsedTitle) = LyricsMatcher.splitArtistAndTitle(track.title, track.artist)
+        val matchesCurrentTrack = LyricsMatcher.normalize(query) == LyricsMatcher.normalize("$parsedTitle $parsedArtist")
+        val target = LyricsMatcher.Target(
+            title = if (matchesCurrentTrack) parsedTitle else query,
+            artist = if (matchesCurrentTrack) parsedArtist else "",
+            durationMs = track.durationMs,
+        )
+        val pairs = if (matchesCurrentTrack) {
+            LyricsMatcher.generateCandidatePairs(parsedTitle, parsedArtist)
+        } else {
+            LyricsMatcher.generateCandidatePairs(query, track.artist)
+        }.take(3)
+        for ((candTitle, candArtist) in pairs) {
+            if (candTitle.isBlank()) continue
+            val match = KuGouClient.searchMatch(
+                title = candTitle,
+                artist = candArtist,
+                durationSeconds = (track.durationMs / 1000L).toInt(),
+                target = if (matchesCurrentTrack) target else null,
+            ).getOrNull() ?: continue
+            val lines = LyricsUtils.parseLyricsContent(match.lyrics, track.durationMs)
+            return listOf(
+                UnifiedLyricResult(
+                    id = "${match.title}|${match.artist}|${match.durationSec}",
+                    name = match.title.ifBlank { candTitle },
+                    artistName = match.artist.ifBlank { candArtist },
+                    albumName = track.album,
+                    durationSec = if (match.durationSec > 0.0) match.durationSec else track.durationMs / 1000.0,
+                    hasLineSync = lines.isNotEmpty(),
+                    hasWordSync = lines.any { it.words.size > 1 },
+                    provider = PreferredLyricsProvider.KUGOU.displayName,
+                    rawContent = match.lyrics,
+                    previewText = cleanPreview(match.lyrics),
+                )
+            )
+        }
+        return emptyList()
+    }
 
     private suspend fun searchGenius(query: String): List<UnifiedLyricResult> =
         GeniusClient.search(query).map {

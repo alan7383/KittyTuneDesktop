@@ -370,6 +370,7 @@ fun PlaylistDetailScreen(
     // header line offers the picker instead of silently opening the first one.
     var playlistArtists by remember { mutableStateOf<List<com.alananasss.kittytune.data.spotify.SpotifyArtistRef>>(emptyList()) }
     var isLoading by remember { mutableStateOf(true) }
+    var isPlaybackUnavailable by remember(playlistId) { mutableStateOf(false) }
     var hasSavedRadio by remember(playlistId) { mutableStateOf(false) }
     var defaultIcon by remember { mutableStateOf<ImageVector?>(null) }
 
@@ -1266,7 +1267,10 @@ fun PlaylistDetailScreen(
                                     else -> api.getPlaylist(currentIdLong)
                                 }
                             } catch (e: Exception) {
-                                if (e is retrofit2.HttpException && e.code() == 404 && currentIdLong > 0L) {
+                                if (isSystemPlaylistRoute && cleanIdStr.contains("your-playback") && e is retrofit2.HttpException && e.code() == 404) {
+                                    isPlaybackUnavailable = true
+                                    null
+                                } else if (e is retrofit2.HttpException && e.code() == 404 && currentIdLong > 0L) {
                                     val fallbackPermalink = localFallback?.permalinkUrl ?: playlistPermalinkUrl ?: ""
                                     when {
                                         fallbackPermalink.contains("track-stations") -> api.getTrackStation(currentIdLong)
@@ -1287,52 +1291,54 @@ fun PlaylistDetailScreen(
                                     throw e
                                 }
                             }
-                            isAlbum = playlistObj.isRealAlbum
+                            if (playlistObj != null) {
+                                isAlbum = playlistObj.isRealAlbum
 
-                            playlistTitle = playlistObj.title.takeIf { !it.isNullOrBlank() } ?: playlistTitle
-                            playlistUser = playlistObj.user ?: playlistUser
-                            isUserCreated = (playlistUser?.id != 0L && playlistUser?.id == playerViewModel.currentUserId) ||
-                                (playerViewModel.currentUser != null && playlistUser?.username == playerViewModel.currentUser?.username)
+                                playlistTitle = playlistObj.title.takeIf { !it.isNullOrBlank() } ?: playlistTitle
+                                playlistUser = playlistObj.user ?: playlistUser
+                                isUserCreated = (playlistUser?.id != 0L && playlistUser?.id == playerViewModel.currentUserId) ||
+                                    (playerViewModel.currentUser != null && playlistUser?.username == playerViewModel.currentUser?.username)
 
-                            val rawOnlineArt = if (isUserCreated) {
-                                val validCustom = playlistObj.artworkUrl?.takeIf { !it.contains("avatars") && !it.contains("default_avatar") }
-                                val validCalc = playlistObj.calculatedArtworkUrl?.takeIf { !it.contains("avatars") && !it.contains("default_avatar") }
-                                validCustom ?: validCalc ?: ""
-                            } else {
-                                playlistObj.fullResArtwork
-                            }
-                            if (rawOnlineArt.isNotBlank() && !rawOnlineArt.contains("picsum")) {
-                                playlistCover = rawOnlineArt
-                            }
-                            playlistSharing = playlistObj.sharing
-                            playlistDescription = playlistObj.description
-                            playlistUrn = playlistObj.urn
-                            playlistGenre = playlistObj.genre
-                            playlistTagList = playlistObj.tagList
-                            playlistSetType = playlistObj.setType
-                            playlistReleaseDate = playlistObj.releaseDate
-                            playlistPermalink = playlistObj.permalink
-                            playlistPermalinkUrl = playlistObj.permalinkUrl.takeIf { !it.isNullOrBlank() }
-                                ?: if (isArtistStation) "https://soundcloud.com/discover/sets/artist-stations:$currentIdLong"
-                                else if (isTrackStation) "https://soundcloud.com/discover/sets/track-stations:$currentIdLong"
-                                else null
-
-                            val rawPlaylistTracks = playlistObj.tracks ?: emptyList()
-                            val incompleteIds = rawPlaylistTracks.filter { it.title.isNullOrBlank() || it.user == null }.map { it.id }
-
-                            if (incompleteIds.isNotEmpty()) {
-                                val fetchedTracksMap = mutableMapOf<Long, Track>()
-                                incompleteIds.chunked(50).forEach { batchIds ->
-                                    try {
-                                        val fetched = api.getTracksByIds(batchIds.joinToString(","))
-                                        fetched.forEach { fetchedTracksMap[it.id] = it }
-                                    } catch (e: Exception) { e.printStackTrace() }
+                                val rawOnlineArt = if (isUserCreated) {
+                                    val validCustom = playlistObj.artworkUrl?.takeIf { !it.contains("avatars") && !it.contains("default_avatar") }
+                                    val validCalc = playlistObj.calculatedArtworkUrl?.takeIf { !it.contains("avatars") && !it.contains("default_avatar") }
+                                    validCustom ?: validCalc ?: ""
+                                } else {
+                                    playlistObj.fullResArtwork
                                 }
-                                newTracks.addAll(rawPlaylistTracks.map { track ->
-                                    if (track.title.isNullOrBlank() || track.user == null) fetchedTracksMap[track.id] ?: track else track
-                                })
-                            } else {
-                                newTracks.addAll(rawPlaylistTracks)
+                                if (rawOnlineArt.isNotBlank() && !rawOnlineArt.contains("picsum")) {
+                                    playlistCover = rawOnlineArt
+                                }
+                                playlistSharing = playlistObj.sharing
+                                playlistDescription = playlistObj.description
+                                playlistUrn = playlistObj.urn
+                                playlistGenre = playlistObj.genre
+                                playlistTagList = playlistObj.tagList
+                                playlistSetType = playlistObj.setType
+                                playlistReleaseDate = playlistObj.releaseDate
+                                playlistPermalink = playlistObj.permalink
+                                playlistPermalinkUrl = playlistObj.permalinkUrl.takeIf { !it.isNullOrBlank() }
+                                    ?: if (isArtistStation) "https://soundcloud.com/discover/sets/artist-stations:$currentIdLong"
+                                    else if (isTrackStation) "https://soundcloud.com/discover/sets/track-stations:$currentIdLong"
+                                    else null
+
+                                val rawPlaylistTracks = playlistObj.tracks ?: emptyList()
+                                val incompleteIds = rawPlaylistTracks.filter { it.title.isNullOrBlank() || it.user == null }.map { it.id }
+
+                                if (incompleteIds.isNotEmpty()) {
+                                    val fetchedTracksMap = mutableMapOf<Long, Track>()
+                                    incompleteIds.chunked(50).forEach { batchIds ->
+                                        try {
+                                            val fetched = api.getTracksByIds(batchIds.joinToString(","))
+                                            fetched.forEach { fetchedTracksMap[it.id] = it }
+                                        } catch (e: Exception) { e.printStackTrace() }
+                                    }
+                                    newTracks.addAll(rawPlaylistTracks.map { track ->
+                                        if (track.title.isNullOrBlank() || track.user == null) fetchedTracksMap[track.id] ?: track else track
+                                    })
+                                } else {
+                                    newTracks.addAll(rawPlaylistTracks)
+                                }
                             }
                         }
                     }
@@ -2080,7 +2086,14 @@ fun PlaylistDetailScreen(
                     !isYoutubeRadio
 
                 if (isReallyEmpty) {
-                    item { EmptyPlaylistView(playlistId = playlistId, isUserCreated = isUserCreated, isEmptySearch = playlistSearchQuery.isNotEmpty()) }
+                    item {
+                        EmptyPlaylistView(
+                            playlistId = playlistId,
+                            isUserCreated = isUserCreated,
+                            isEmptySearch = playlistSearchQuery.isNotEmpty(),
+                            isPlaybackUnavailable = isPlaybackUnavailable,
+                        )
+                    }
                 } else {
                     if (isYoutubeRadio && rawTracks.isEmpty()) {
                         item {
@@ -3096,10 +3109,12 @@ fun TrackCompactItem(
 fun EmptyPlaylistView(
     playlistId: String,
     isUserCreated: Boolean,
-    isEmptySearch: Boolean = false
+    isEmptySearch: Boolean = false,
+    isPlaybackUnavailable: Boolean = false,
 ) {
     val (kaomoji, title, subtitle) = when {
         isEmptySearch -> Triple(str("empty_playlist_search_kaomoji"), str("empty_playlist_search_title"), str("empty_playlist_search_subtitle"))
+        isPlaybackUnavailable -> Triple(str("empty_playlist_generic_kaomoji"), str("yearly_playback_playlist_404_title"), str("yearly_playback_playlist_404_desc"))
         playlistId == "downloads" -> Triple(str("empty_downloads_kaomoji"), str("empty_downloads_title"), str("empty_downloads_subtitle"))
         isUserCreated -> Triple(str("empty_user_playlist_kaomoji"), str("empty_user_playlist_title"), str("empty_user_playlist_subtitle"))
         else -> Triple(str("empty_playlist_generic_kaomoji"), str("empty_playlist_generic"), "")

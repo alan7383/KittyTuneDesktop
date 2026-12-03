@@ -459,6 +459,18 @@ class HlsStreamAdapter(
         return if (match >= 0) match else segments.lastIndex
     }
 
+    /**
+     * Track-timeline start (ms) of the HLS segment from which [getInputStream] begins reading for
+     * [positionMs]. Used by [AudioEngine] to convert segment-relative PTS (e.g. MP3/ADTS HLS) back
+     * into track time on seek and recovery.
+     */
+    @Synchronized
+    internal fun segmentStartTimeMs(positionMs: Long): Long {
+        if (segments.isEmpty()) return 0L
+        val idx = startIndexFor(positionMs)
+        return segments.getOrNull(idx)?.startTimeMs ?: totalDurationMs
+    }
+
     private fun resolveUrl(base: String, rel: String): String {
         return URL(URL(base), rel).toString()
     }

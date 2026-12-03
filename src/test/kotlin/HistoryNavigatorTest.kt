@@ -11,10 +11,8 @@ import kotlin.test.assertTrue
 /**
  * Back and forward on the mouse's side buttons (issue #33).
  *
- * Back is the navigation library's own; forward is not, because Navigation Compose keeps a back stack
- * and nothing else. So the forward list is ours, and the interesting question is not when it grows but
- * when it has to be thrown away: you cannot go forward to a page you have just navigated away from
- * towards somewhere else. That rule is what these tests hold in place.
+ * Back returns through settings and the app's route stack. The forward list keeps popped routes
+ * until the user navigates somewhere new.
  */
 class HistoryNavigatorTest {
 
@@ -61,11 +59,33 @@ class HistoryNavigatorTest {
     }
 
     @Test
-    fun `back leaves settings even after browsing several panes`() {
+    fun `back returns from audio subpages to the audio category`() {
         navigator()
         visit("settings")
         val start = SettingsNavigation.current
-        val lastPane = SettingsPlace(SettingsCategory.INTERFACE, listOf(SettingsSubPage.THEMES))
+        val audio = SettingsPlace(SettingsCategory.AUDIO)
+        try {
+            SettingsNavigation.go(audio)
+            for (page in listOf(SettingsSubPage.AUDIO_PLAYBACK, SettingsSubPage.AUDIO_QUALITY)) {
+                SettingsNavigation.go(page.place)
+
+                nav.back()
+
+                assertEquals(listOf("home", "settings"), stack.toList())
+                assertEquals(audio, SettingsNavigation.current)
+                assertFalse(nav.canGoForward)
+            }
+        } finally {
+            SettingsNavigation.go(start)
+        }
+    }
+
+    @Test
+    fun `back leaves settings from a category after browsing several categories`() {
+        navigator()
+        visit("settings")
+        val start = SettingsNavigation.current
+        val lastPane = SettingsPlace(SettingsCategory.INTERFACE)
         try {
             SettingsNavigation.go(SettingsPlace(SettingsCategory.AUDIO))
             SettingsNavigation.go(SettingsPlace(SettingsCategory.SYNC))

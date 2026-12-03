@@ -17,6 +17,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 
 import androidx.savedstate.read
 import com.alananasss.kittytune.ui.player.PlayerViewModel
+import com.alananasss.kittytune.ui.profile.SettingsNavigation
 import com.alananasss.kittytune.ui.profile.settingsBackDestination
 
 /**
@@ -25,9 +26,8 @@ import com.alananasss.kittytune.ui.profile.settingsBackDestination
  * "I think you need to add a back and forward button, using the side buttons of the mouse: mouse
  * button 4 is back, mouse button 5 is forward."
  *
- * Back is the navigation library's own. Forward is not: Navigation Compose keeps a back stack and
- * nothing else, so once an entry is popped it is gone. This holds the routes it popped, and offers
- * them back in the order a browser would.
+ * Back walks up within the current settings category before popping an app route. Navigation Compose
+ * drops popped routes, so this keeps them for Forward in the order a browser would.
  *
  * What clears that forward list is the part worth getting right. Any navigation the reader makes
  * themselves invalidates it — you cannot go forward to a page you have just navigated away from
@@ -56,12 +56,15 @@ class HistoryNavigator internal constructor(
     /** Set around our own navigations, so the observer can tell them from the reader's. */
     internal var moving = false
 
-    val canGoBack: Boolean get() = isLyricsOpen() || hasPrevious()
+    val canGoBack: Boolean get() = isLyricsOpen() || hasPrevious() || canGoUpInSettings(currentRoute())
 
     val canGoForward: Boolean get() = forward.isNotEmpty()
 
     /** How many entries are waiting, for tests and for anything that wants to show the trail. */
     val forwardSize: Int get() = forward.size
+
+    private fun canGoUpInSettings(route: String?): Boolean =
+        route == "settings" && SettingsNavigation.current.subPage != null
 
     fun back() {
         if (isLyricsOpen()) {
@@ -72,8 +75,12 @@ class HistoryNavigator internal constructor(
             moving = false
             return
         }
-        if (!hasPrevious()) return
         val leaving = currentRoute() ?: return
+        if (canGoUpInSettings(leaving)) {
+            SettingsNavigation.up()
+            return
+        }
+        if (!hasPrevious()) return
         moving = true
         if (pop()) {
             forward.add(leaving)
@@ -224,6 +231,7 @@ fun Modifier.mouseHistoryButtons(navigator: HistoryNavigator): Modifier =
                 lastAtMs = now
 
                 when {
+                    isBack && com.alananasss.kittytune.core.DesktopBackDispatcher.onOverlayBack() -> Unit
                     panelHandles -> if (isBack) PanelHistory.goBack() else PanelHistory.goForward()
                     isBack -> navigator.back()
                     else -> navigator.forward()

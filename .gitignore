@@ -30,6 +30,7 @@ native/generators/__pycache__/
 !src/main/resources/updater/*.ps1
 !src/test/resources/smtc-probe.ps1
 !scripts/build-native-windows.ps1
+!scripts/build-native-rive.ps1
 !scripts/build-windows.ps1
 !scripts/optimize-windows-startup.ps1
 !scripts/build-native-cdm.ps1

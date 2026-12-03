@@ -47,7 +47,6 @@ fun DiscordSettingsScreen(playerViewModel: PlayerViewModel) {
     val showTimestamps = prefs.getDiscordShowTimestamps()
     val showCover = prefs.getDiscordShowCover()
     val showLinks = prefs.getDiscordShowLinks()
-    val titleParsing = prefs.getDiscordTitleParsing()
     val showEffects = prefs.getDiscordShowEffects()
     val showSearchQuery = prefs.getDiscordShowSearchQuery()
     val listenAlongEnabled = prefs.getDiscordListenAlongEnabled()
@@ -202,17 +201,6 @@ fun DiscordSettingsScreen(playerViewModel: PlayerViewModel) {
                         hasSwitch = true,
                         switchState = showLinks,
                         onSwitchChange = prefs::setDiscordShowLinks,
-                    )
-                }
-                add { shape ->
-                    SettingsItem(
-                        shape = shape,
-                        title = str("discord_title_parsing_title"),
-                        highlightKey = "discord_title_parsing_title",
-                        subtitle = str("discord_title_parsing_desc"),
-                        hasSwitch = true,
-                        switchState = titleParsing,
-                        onSwitchChange = prefs::setDiscordTitleParsing,
                     )
                 }
                 add { shape ->

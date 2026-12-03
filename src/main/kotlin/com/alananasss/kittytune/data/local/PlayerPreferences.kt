@@ -382,7 +382,6 @@ class PlayerPreferences {
         private const val KEY_DISCORD_SHOW_TIMESTAMPS = "discord_show_timestamps"
         private const val KEY_DISCORD_SHOW_COVER = "discord_show_cover"
         private const val KEY_DISCORD_SHOW_LINKS = "discord_show_links"
-        private const val KEY_DISCORD_TITLE_PARSING = "discord_title_parsing"
         private const val KEY_DISCORD_SHOW_EFFECTS = "discord_show_effects"
         private const val KEY_DISCORD_SHOW_SEARCH_QUERY = "discord_show_search_query"
         private const val KEY_DISCORD_ANONYMOUS = "discord_anonymous_mode"
@@ -852,7 +851,6 @@ class PlayerPreferences {
             KEY_DISCORD_SHOW_TIMESTAMPS,
             KEY_DISCORD_SHOW_COVER,
             KEY_DISCORD_SHOW_LINKS,
-            KEY_DISCORD_TITLE_PARSING,
             KEY_DISCORD_SHOW_EFFECTS,
             KEY_DISCORD_SHOW_SEARCH_QUERY,
             KEY_DISCORD_ANONYMOUS,
@@ -882,9 +880,6 @@ class PlayerPreferences {
 
     fun getDiscordShowLinks(): Boolean = Prefs.getBoolean(KEY_DISCORD_SHOW_LINKS, true)
     fun setDiscordShowLinks(enabled: Boolean) = Prefs.putBoolean(KEY_DISCORD_SHOW_LINKS, enabled)
-
-    fun getDiscordTitleParsing(): Boolean = Prefs.getBoolean(KEY_DISCORD_TITLE_PARSING, true)
-    fun setDiscordTitleParsing(enabled: Boolean) = Prefs.putBoolean(KEY_DISCORD_TITLE_PARSING, enabled)
 
     fun getDiscordShowEffects(): Boolean = Prefs.getBoolean(KEY_DISCORD_SHOW_EFFECTS, true)
     fun setDiscordShowEffects(enabled: Boolean) = Prefs.putBoolean(KEY_DISCORD_SHOW_EFFECTS, enabled)

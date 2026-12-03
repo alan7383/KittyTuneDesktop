@@ -16,29 +16,45 @@ import androidx.compose.ui.unit.dp
  * registered enabled handler — same semantics as Android's back dispatcher.
  */
 object DesktopBackDispatcher {
-    private class Entry(var enabled: Boolean, var callback: () -> Unit)
+    private class Entry(var enabled: Boolean, var isNavigationFallback: Boolean, var callback: () -> Unit)
 
     private val stack = ArrayDeque<Any>()
     private val entries = HashMap<Any, Entry>()
 
-    internal fun register(key: Any, enabled: Boolean, callback: () -> Unit) {
+    internal fun register(key: Any, enabled: Boolean, isNavigationFallback: Boolean = false, callback: () -> Unit) {
         val e = entries[key]
         if (e != null) {
             val wasEnabled = e.enabled
             e.enabled = enabled
+            e.isNavigationFallback = isNavigationFallback
             e.callback = callback
             if (enabled && !wasEnabled) {
                 stack.remove(key)
                 stack.addLast(key)
             }
         } else {
-            entries[key] = Entry(enabled, callback).also { stack.addLast(key) }
+            entries[key] = Entry(enabled, isNavigationFallback, callback).also { stack.addLast(key) }
         }
     }
 
     internal fun unregister(key: Any) {
         entries.remove(key)
         stack.remove(key)
+    }
+
+    /**
+     * Dispatches back to the most recent enabled overlay/search/dialog handler (ignoring page-level
+     * navigation fallbacks so mouse Back can still walk tabs/history when no overlay is open).
+     */
+    internal fun onOverlayBack(): Boolean {
+        for (key in stack.reversed()) {
+            val e = entries[key] ?: continue
+            if (e.enabled && !e.isNavigationFallback) {
+                e.callback()
+                return true
+            }
+        }
+        return false
     }
 
     /** Returns true if a handler consumed the back event. */
@@ -55,10 +71,10 @@ object DesktopBackDispatcher {
 }
 
 @Composable
-fun BackHandler(enabled: Boolean = true, onBack: () -> Unit) {
+fun BackHandler(enabled: Boolean = true, isNavigationFallback: Boolean = false, onBack: () -> Unit) {
     val currentOnBack by rememberUpdatedState(onBack)
     val key = remember { Any() }
-    DesktopBackDispatcher.register(key, enabled) { currentOnBack() }
+    DesktopBackDispatcher.register(key, enabled, isNavigationFallback) { currentOnBack() }
     DisposableEffect(key) {
         onDispose { DesktopBackDispatcher.unregister(key) }
     }

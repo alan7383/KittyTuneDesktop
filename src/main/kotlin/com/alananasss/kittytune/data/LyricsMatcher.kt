@@ -397,6 +397,31 @@ object LyricsMatcher {
     /** Characters an artist credit keeps; the rest of an uploaded name is decoration. */
     private val ARTIST_DECORATION = Regex("""[^\p{L}\p{Nd}\s\-&'$]""")
 
+    /**
+     * Tie-breaking nudge for the user's configured provider order, in `[0f, MAX_PROVIDER_PRIORITY_BONUS]`.
+     * Stays smaller than meaningful match-quality differences so an exact match still beats a weak one,
+     * while deciding ties and near-ties in the order the listener chose.
+     */
+    const val MAX_PROVIDER_PRIORITY_BONUS = 0.08f
+
+    fun priorityBonus(providerIndex: Int, totalProviders: Int): Float {
+        if (totalProviders <= 1 || providerIndex < 0) return 0f
+        val clamped = providerIndex.coerceIn(0, totalProviders - 1)
+        val maxIdx = (totalProviders - 1).coerceAtLeast(1)
+        return ((maxIdx - clamped).toFloat() / maxIdx) * MAX_PROVIDER_PRIORITY_BONUS
+    }
+
+    /** What the search looks like once punctuation, brackets and trailing credits are stripped for FTS matching. */
+    private val LRC_TAG_TITLE = Regex("""(?im)^\[ti:([^\]]*)]""")
+    private val LRC_TAG_ARTIST = Regex("""(?im)^\[ar:([^\]]*)]""")
+
+    fun extractLrcHeaderMetadata(raw: String): Pair<String, String>? {
+        val title = LRC_TAG_TITLE.find(raw)?.groupValues?.getOrNull(1)?.trim().orEmpty()
+        val artist = LRC_TAG_ARTIST.find(raw)?.groupValues?.getOrNull(1)?.trim().orEmpty()
+        if (title.isBlank() && artist.isBlank()) return null
+        return title to artist
+    }
+
     private val BRACKETED_ASIDE = Regex("""(?i)\[.*?]|\(.*?\)""")
 
     private val TRAILING_CREDIT = Regex("""(?i)\s+(w/|feat\.?|ft\.?|prod\.?|x(?=\s)).*""")

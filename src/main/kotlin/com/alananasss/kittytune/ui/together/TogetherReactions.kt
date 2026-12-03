@@ -1,6 +1,8 @@
 package com.alananasss.kittytune.ui.together
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
@@ -10,7 +12,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -56,9 +58,11 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 
 internal val REACTION_OVERLAY_WIDTH = 104.dp
-private val REACTION_OVERLAY_HEIGHT = 296.dp
 private const val MAX_FLOATING_REACTIONS = 24
-private const val REACTION_RISE_DP_PER_MS = 0.24f
+private const val REACTION_RISE_DP_PER_MS = 0.28f
+private const val REACTION_FADE_IN_PORTION = 0.12f
+private const val REACTION_FADE_OUT_START = 0.84f
+private val ReactionRiseEasing = CubicBezierEasing(0.3f, 0f, 0.7f, 1f)
 
 // Different starting speeds and directions keep bursts from stacking on the same path.
 private val reactionTrajectories = listOf(
@@ -146,20 +150,20 @@ internal fun TogetherReactionOverlay(
     LaunchedEffect(code) {
         var nextId = 0L
         Together.reactions.collect { event ->
-            if (event.code != code) return@collect
-            if (floating.size == MAX_FLOATING_REACTIONS) floating.removeAt(0)
+            // Let reactions already in flight finish when a burst fills the overlay.
+            if (event.code != code || floating.size >= MAX_FLOATING_REACTIONS) return@collect
             floating.add(FloatingReaction(nextId++, event))
         }
     }
 
     BoxWithConstraints(
-        modifier.width(REACTION_OVERLAY_WIDTH).height(REACTION_OVERLAY_HEIGHT).clipToBounds().clearAndSetSemantics {},
+        modifier.width(REACTION_OVERLAY_WIDTH).fillMaxHeight().clipToBounds().clearAndSetSemantics {},
     ) {
         val iconSize = minOf(40.dp, (maxWidth - 12.dp).coerceAtLeast(0.dp))
         val nameHeight = with(LocalDensity.current) { nicknameStyle.lineHeight.toDp() } + 8.dp
         val cardHeight = iconSize + nameHeight
-        val rise = (maxHeight - cardHeight - 12.dp).coerceIn(0.dp, 228.dp)
-        val baseDurationMs = (rise.value / REACTION_RISE_DP_PER_MS).roundToInt().coerceIn(240, 950)
+        val rise = (maxHeight - cardHeight - 12.dp).coerceAtLeast(0.dp)
+        val baseDurationMs = (rise.value / REACTION_RISE_DP_PER_MS).roundToInt().coerceIn(1_800, 3_600)
         val spread = ((maxWidth - iconSize) / 2f - 4.dp).coerceAtLeast(0.dp)
         val startX = minOf(10.dp, spread)
 
@@ -180,13 +184,18 @@ internal fun TogetherReactionOverlay(
                         .graphicsLayer {
                             val fraction = progress.value
                             val outward = if (startsOnRight) 1f else -1f
-                            val spreadProgress = (fraction * 8f).coerceAtMost(1f)
+                            val spreadProgress = FastOutSlowInEasing.transform((fraction / 0.24f).coerceAtMost(1f))
                             translationX = outward * (startX.toPx() * (1f - spreadProgress) + endX.toPx() * spreadProgress)
-                            val liftOff = (1f - fraction * 14f).coerceAtLeast(0f)
-                            val riseProgress = fraction * (1f + trajectory.riseBias * (1f - fraction))
-                            translationY = 14.dp.toPx() * liftOff - rise.toPx() * riseProgress
-                            alpha = minOf(fraction * 20f, (1f - fraction) * 5f, 1f)
-                            scaleX = 0.8f + minOf(fraction * 3f, 0.2f)
+                            val flightProgress = ReactionRiseEasing.transform(fraction)
+                            val riseProgress = flightProgress * (1f + trajectory.riseBias * (1f - flightProgress))
+                            translationY = -rise.toPx() * riseProgress
+
+                            val fadeIn = FastOutSlowInEasing.transform((fraction / REACTION_FADE_IN_PORTION).coerceAtMost(1f))
+                            val fadeOutProgress = ((riseProgress - REACTION_FADE_OUT_START) / (1f - REACTION_FADE_OUT_START))
+                                .coerceIn(0f, 1f)
+                            val fadeOut = FastOutSlowInEasing.transform(fadeOutProgress)
+                            alpha = fadeIn * (1f - fadeOut)
+                            scaleX = 0.8f + 0.2f * fadeIn
                             scaleY = scaleX
                         }
                         .widthIn(max = cardWidth),

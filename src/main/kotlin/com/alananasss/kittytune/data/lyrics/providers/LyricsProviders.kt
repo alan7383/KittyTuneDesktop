@@ -11,6 +11,7 @@ import com.alananasss.kittytune.data.network.GeniusClient
 import com.alananasss.kittytune.data.network.LrcLibClient
 import com.alananasss.kittytune.data.network.MusixmatchClient
 import com.alananasss.kittytune.data.LyricsMatcher
+import com.alananasss.kittytune.ui.player.lyrics.LyricsUtils
 import com.zionhuang.innertube.YouTube
 import com.zionhuang.innertube.models.SongItem
 import java.util.Locale
@@ -101,16 +102,13 @@ object LrcLibLyricsProvider : LyricsProvider {
             )
         }.getOrNull()
 
-        val synced = direct?.syncedLyrics?.takeIf { it.isNotBlank() }
-        val plain = direct?.plainLyrics?.takeIf { it.isNotBlank() }
-
-        if (synced != null) return@runCatching synced
-        if (plain != null) return@runCatching plain
+        val durationMs = duration * 1000L
+        val directLyrics = direct?.let { LyricsUtils.parseLrcLibPayload(it, durationMs).rawContent }
+        if (directLyrics != null) return@runCatching directLyrics
 
         val search = LrcLibClient.api.searchLyrics("$artist $title".trim())
         val match = search.firstOrNull() ?: throw IllegalStateException("Lyrics not found on LrcLib")
-        match.syncedLyrics?.takeIf { it.isNotBlank() }
-            ?: match.plainLyrics?.takeIf { it.isNotBlank() }
+        LyricsUtils.parseLrcLibPayload(match, durationMs).rawContent
             ?: throw IllegalStateException("Lyrics not found on LrcLib")
     }
 }

@@ -143,16 +143,17 @@ import kotlin.math.roundToInt
             )
         }
 
-        BackHandler {
-            if (viewModel.isSearchingLyrics) {
-                viewModel.isSearchingLyrics = false
-            } else {
-                onClose()
-            }
+        BackHandler(enabled = viewModel.isSearchingLyrics) {
+            viewModel.isSearchingLyrics = false
         }
         BackHandler(enabled = viewModel.showLyricsOffsetControls && !viewModel.isSearchingLyrics) {
             viewModel.showLyricsOffsetControls = false
         }
+        BackHandler(
+            enabled = !viewModel.isSearchingLyrics && !viewModel.showLyricsOffsetControls,
+            isNavigationFallback = true,
+            onBack = onClose,
+        )
 
         Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainerLow)) {
 

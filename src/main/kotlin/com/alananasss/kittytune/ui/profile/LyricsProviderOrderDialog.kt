@@ -43,7 +43,11 @@ import androidx.compose.material3.ButtonDefaults
  * offer only a choice between Musixmatch and LrcLib (issue #66).
  */
 @Composable
-fun LyricsProviderOrderDialog(prefs: PlayerPreferences, onDismiss: () -> Unit) {
+fun LyricsProviderOrderDialog(
+    prefs: PlayerPreferences,
+    onDismiss: () -> Unit,
+    onOrderSaved: () -> Unit = {},
+) {
     var currentOrder by remember { mutableStateOf(prefs.getLyricsProviderOrder().toMutableList()) }
     var currentEnabled by remember {
         mutableStateOf(PreferredLyricsProvider.entries.associateWith { prefs.getLyricsProviderEnabled(it) })
@@ -119,6 +123,8 @@ fun LyricsProviderOrderDialog(prefs: PlayerPreferences, onDismiss: () -> Unit) {
             TextButton(shapes = ButtonDefaults.shapes(), onClick = {
                 prefs.setLyricsProviderOrder(currentOrder)
                 currentEnabled.forEach { (provider, enabled) -> prefs.setLyricsProviderEnabled(provider, enabled) }
+                com.alananasss.kittytune.data.LyricsCache.clear()
+                onOrderSaved()
                 onDismiss()
             }) {
                 Text(str("btn_save", "Save"))

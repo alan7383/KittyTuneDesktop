@@ -7,7 +7,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -22,7 +21,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
@@ -128,9 +126,9 @@ internal fun MyWaveCardContent(
                 Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     WaveIntro(
                         isActive, isPlayingWave, isLoading, track, onPlay, onArcade,
-                        Modifier.fillMaxWidth().height(184.dp).padding(start = 12.dp, top = 12.dp),
+                        Modifier.fillMaxWidth().height(168.dp).padding(start = 12.dp, top = 12.dp),
                     )
-                    ModeStrip(mode, isPlayingWave, onSelectMode)
+                    ModeGrid(mode, isPlayingWave, onSelectMode, Modifier.fillMaxWidth().height(176.dp))
                 }
             }
         }
@@ -219,7 +217,7 @@ private fun WaveIntro(
     }
 }
 
-/** The four modes as a two-by-two grid of large toggle tiles, on a wide card. */
+/** The four modes as a two-by-two grid of large toggle tiles. */
 @Composable
 private fun ModeGrid(selected: WaveMode, isPlayingWave: Boolean, onSelect: (WaveMode) -> Unit, modifier: Modifier) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(TILE_GAP)) {
@@ -229,19 +227,6 @@ private fun ModeGrid(selected: WaveMode, isPlayingWave: Boolean, onSelect: (Wave
                     ModeTile(mode, mode == selected, isPlayingWave, onSelect, Modifier.weight(1f).fillMaxHeight())
                 }
             }
-        }
-    }
-}
-
-/** The same tiles in one scrolling row, for a narrow window. */
-@Composable
-private fun ModeStrip(selected: WaveMode, isPlayingWave: Boolean, onSelect: (WaveMode) -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(TILE_GAP),
-    ) {
-        WaveMode.entries.forEach { mode ->
-            ModeTile(mode, mode == selected, isPlayingWave, onSelect, Modifier.width(136.dp).height(96.dp))
         }
     }
 }

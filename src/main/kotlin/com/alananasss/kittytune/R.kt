@@ -913,6 +913,10 @@ object R {
         const val ic_logo_youtube_music = "drawable/ic_logo_youtube_music.xml"
         const val ic_logo_spotify = "drawable/ic_logo_spotify.xml"
         const val ic_logo_soundcloud = "drawable/ic_logo_soundcloud.xml"
+        const val ic_logo_soundcloud_light = "drawable/ic_logo_soundcloud_light.xml"
+        const val ic_kittytune_logo_tight = "drawable/ic_kittytune_logo_tight.xml"
+        const val ic_actions_share_light = "drawable/ic_actions_share_light.xml"
+        const val ic_actions_close_light = "drawable/ic_actions_close_light.xml"
         const val ic_soundcloud = "drawable/ic_soundcloud.xml"
     }
     object raw {

@@ -221,6 +221,10 @@ private fun MainAccountScreen(playerViewModel: PlayerViewModel) {
                     kind = com.alananasss.kittytune.data.discord.DiscordBrowsingKind.RECAPS
                     detail = null
                 }
+                route.startsWith("wrapped_hub") || route.startsWith("yearly_playback") -> {
+                    kind = com.alananasss.kittytune.data.discord.DiscordBrowsingKind.WRAPPED
+                    detail = null
+                }
                 route.startsWith("equalizer") -> {
                     kind = com.alananasss.kittytune.data.discord.DiscordBrowsingKind.EQUALIZER
                     detail = null
@@ -293,6 +297,8 @@ private fun MainAccountScreen(playerViewModel: PlayerViewModel) {
                 destinationId == "recognition" -> "recognition"
                 destinationId == "recognition_history" -> "recognition_history"
                 destinationId == "credits" -> "credits"
+                destinationId == "wrapped_hub" -> "wrapped_hub"
+                destinationId.startsWith("yearly_playback") -> destinationId
                 destinationId == "together" -> "together_home"
                 destinationId.startsWith("together:") -> "together/${destinationId.removePrefix("together:")}"
                 destinationId.startsWith("edit_track:") -> "edit_track/${destinationId.removePrefix("edit_track:")}"
@@ -303,6 +309,7 @@ private fun MainAccountScreen(playerViewModel: PlayerViewModel) {
                 destinationId.startsWith("tag:") -> "tag/${destinationId.removePrefix("tag:")}"
                 destinationId.startsWith("track_detail:") -> "track_detail/${destinationId.removePrefix("track_detail:")}"
                 destinationId.startsWith("playlist_fans/") -> destinationId
+                destinationId.startsWith("soundcloud:system-playlists:") -> wrappedPlaylistDetailRoute(destinationId)
                 else -> "playlist_detail/${java.net.URLEncoder.encode(destinationId, "UTF-8")}"
             }
 
@@ -500,6 +507,7 @@ private fun MainAccountScreen(playerViewModel: PlayerViewModel) {
     com.alananasss.kittytune.core.BackHandler(
         enabled = com.alananasss.kittytune.ui.profile.isSettingsRoute(backStackEntry?.destination?.route) &&
             historyNavigator.canGoBack,
+        isNavigationFallback = true,
         onBack = historyNavigator::back,
     )
 
@@ -936,6 +944,7 @@ private fun MainAccountScreen(playerViewModel: PlayerViewModel) {
                                             id == "recognition_history" -> navController.navigate("recognition_history")
                                             id == "listening_stats" -> navController.navigate("listening_stats")
                                             id == "music_passport" -> navController.navigate("music_passport")
+                                            id == "wrapped_hub" && playerViewModel.currentUserId != 0L -> navController.navigate("wrapped_hub")
                                             id == "settings" -> navController.navigate("settings")
                                             id.startsWith("profile:") -> {
                                                 val target = id.removePrefix("profile:")
@@ -1009,7 +1018,66 @@ private fun MainAccountScreen(playerViewModel: PlayerViewModel) {
                             com.alananasss.kittytune.ui.profile.recap.RecapsScreen(
                                 onBackClick = { navController.popBackStack() },
                                 onOpenRecap = { id -> navController.navigate("recap/$id") },
+                                onOpenWrappedHub = {
+                                    if (playerViewModel.currentUserId != 0L) navController.navigate("wrapped_hub")
+                                },
+                                showWrappedBanner = playerViewModel.currentUserId != 0L,
                             )
+                        }
+                        composable("wrapped_hub") {
+                            if (playerViewModel.currentUserId == 0L) {
+                                PlaceholderScreen(com.alananasss.kittytune.core.str("nav_login"))
+                            } else {
+                                com.alananasss.kittytune.ui.yearlyplayback.WrappedHubScreen(
+                                    user = playerViewModel.currentUser,
+                                    isGuest = false,
+                                    onBackClick = { navController.popBackStack() },
+                                    onLaunchStory = { yr, tgt ->
+                                        navController.navigate("yearly_playback?year=$yr&target=${tgt.name}")
+                                    },
+                                    onOpenPlaylist = { rawUrn ->
+                                        navController.navigate(wrappedPlaylistDetailRoute(rawUrn))
+                                    },
+                                )
+                            }
+                        }
+                        composable(
+                            route = "yearly_playback?year={year}&target={target}",
+                            arguments = listOf(
+                                androidx.navigation.navArgument("year") {
+                                    type = androidx.navigation.NavType.IntType
+                                    defaultValue = 2026
+                                },
+                                androidx.navigation.navArgument("target") {
+                                    type = androidx.navigation.NavType.StringType
+                                    defaultValue = com.alananasss.kittytune.data.yearlyplayback.YearlyPlaybackTarget.FAN.name
+                                },
+                            ),
+                        ) { backStackEntry ->
+                            if (playerViewModel.currentUserId == 0L) {
+                                PlaceholderScreen(com.alananasss.kittytune.core.str("nav_login"))
+                            } else {
+                                val year = backStackEntry.arguments?.let { args ->
+                                    runCatching { args.read { getInt("year") } }.getOrNull()
+                                } ?: 2026
+                                val targetName = backStackEntry.arguments?.let { args ->
+                                    runCatching { args.read { getString("target") } }.getOrNull()
+                                } ?: com.alananasss.kittytune.data.yearlyplayback.YearlyPlaybackTarget.FAN.name
+                                val target = runCatching {
+                                    com.alananasss.kittytune.data.yearlyplayback.YearlyPlaybackTarget.valueOf(targetName)
+                                }.getOrDefault(com.alananasss.kittytune.data.yearlyplayback.YearlyPlaybackTarget.FAN)
+                                com.alananasss.kittytune.ui.yearlyplayback.YearlyPlaybackScreen(
+                                    onClose = { navController.popBackStack() },
+                                    onOpenStats = { navController.navigate("listening_stats") },
+                                    onOpenPassport = { navController.navigate("music_passport") },
+                                    onNavigateToPlaylist = { rawUrn ->
+                                        navController.navigate(wrappedPlaylistDetailRoute(rawUrn))
+                                    },
+                                    playerViewModel = playerViewModel,
+                                    year = year,
+                                    target = target,
+                                )
+                            }
                         }
                         composable(
                             route = "recap/{id}",
@@ -1122,6 +1190,7 @@ private fun MainAccountScreen(playerViewModel: PlayerViewModel) {
                                         id == "recognition_history" -> navController.navigate("recognition_history")
                                         id == "listening_stats" -> navController.navigate("listening_stats")
                                         id == "music_passport" -> navController.navigate("music_passport")
+                                        id == "wrapped_hub" && playerViewModel.currentUserId != 0L -> navController.navigate("wrapped_hub")
                                         id == "settings" -> navController.navigate("settings")
                                         id.startsWith("profile:") -> {
                                             val target = id.removePrefix("profile:")
@@ -1617,6 +1686,13 @@ private fun MainAccountScreen(playerViewModel: PlayerViewModel) {
         )
     }
 
+    if (playerViewModel.isSearchingLyrics && !playerViewModel.showLyricsSheet && !playerViewModel.isLyricsFullScreen) {
+        com.alananasss.kittytune.ui.player.lyrics.SearchLyricsDialog(
+            viewModel = playerViewModel,
+            onDismiss = { playerViewModel.isSearchingLyrics = false },
+        )
+    }
+
     // The whole window, above everything — the sidebar, the player bar, the lot (issue #33).
     //
     // "Quand on ouvre les lyrics, ça remet comme avant mais tu mets un bouton plein écran […] et elle prend
@@ -1821,4 +1897,17 @@ private fun isSameRoute(navController: androidx.navigation.NavController, target
         }
         else -> pattern == targetRoute
     }
+}
+
+private fun wrappedPlaylistDetailRoute(rawId: String): String {
+    val normalized = when {
+        rawId.startsWith("system_playlist:") -> rawId
+        rawId.startsWith("soundcloud:system-playlists:") -> "system_playlist:$rawId"
+        rawId.startsWith("soundcloud:playlists:") -> {
+            val suffix = rawId.removePrefix("soundcloud:playlists:")
+            if (suffix.toLongOrNull() != null) suffix else "system_playlist:$rawId"
+        }
+        else -> rawId
+    }
+    return "playlist_detail/${java.net.URLEncoder.encode(normalized, "UTF-8")}"
 }

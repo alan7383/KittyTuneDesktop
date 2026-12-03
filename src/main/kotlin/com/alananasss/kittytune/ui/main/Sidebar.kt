@@ -405,6 +405,11 @@ private fun ProfileMenu(
             onDismiss()
             onAbout()
         }
+        if (!isGuest) ProfileMenuItem(str("yearly_playback_title"), androidx.compose.material.icons.Icons.Rounded.Celebration) {
+            onDismiss()
+            playerViewModel.showLyricsSheet = false
+            navController.navigate("wrapped_hub")
+        }
         ProfileMenuItem(str("profile_menu_settings"), Icons.Rounded.Settings) {
             onDismiss()
             playerViewModel.showLyricsSheet = false

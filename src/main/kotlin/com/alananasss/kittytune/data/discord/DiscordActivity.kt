@@ -20,6 +20,7 @@ internal enum class DiscordBrowsingKind {
     STATS,
     PASSPORT,
     RECAPS,
+    WRAPPED,
     EQUALIZER,
     TOGETHER,
     PROFILE,
@@ -78,7 +79,6 @@ internal fun discordActivity(
     showCover: Boolean = true,
     showTimestamps: Boolean = true,
     showLinks: Boolean = true,
-    titleParsing: Boolean = false,
     effectsSummary: String? = null,
     anonymous: Boolean = false,
     anonymousStartSec: Long? = null,
@@ -94,13 +94,8 @@ internal fun discordActivity(
             nowMs = nowMs,
         )
     }
-    val parsed = if (titleParsing) {
-        parseDiscordTrackTitle(track.title, track.displayArtist)
-    } else {
-        ParsedDiscordTrack(track.title ?: "", track.displayArtist)
-    }
-    val title = activityText(parsed.title, "Unknown Title")
-    val artist = activityText(parsed.artist ?: track.displayArtist, "Unknown Artist")
+    val title = activityText(track.title, "Unknown Title")
+    val artist = activityText(track.displayArtist, "Unknown Artist")
     val statusDisplay = when (mode) {
         DiscordStatusDisplay.SOUNDCLOUD, DiscordStatusDisplay.ARTIST -> 1 // State
         DiscordStatusDisplay.SONG -> 2 // Details
@@ -295,6 +290,12 @@ internal fun discordBrowsingActivity(
         DiscordBrowsingKind.RECAPS -> Quad(
             str("discord_rpc_browsing_recaps"),
             str("discord_rpc_browsing_recaps_state"),
+            "reading",
+            str("discord_rpc_browsing_label"),
+        )
+        DiscordBrowsingKind.WRAPPED -> Quad(
+            str("discord_rpc_browsing_wrapped"),
+            str("discord_rpc_browsing_wrapped_state"),
             "reading",
             str("discord_rpc_browsing_label"),
         )

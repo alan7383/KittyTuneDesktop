@@ -317,7 +317,12 @@ private fun UpcomingCard(period: RecapPeriod, modifier: Modifier = Modifier) {
  * one shows four or five without any custom logic.
  */
 @Composable
-fun RecapsScreen(onBackClick: () -> Unit, onOpenRecap: (String) -> Unit) {
+fun RecapsScreen(
+    onBackClick: () -> Unit,
+    onOpenRecap: (String) -> Unit,
+    onOpenWrappedHub: () -> Unit = {},
+    showWrappedBanner: Boolean = false,
+) {
     val viewModel: RecapsViewModel = viewModel { RecapsViewModel() }
     var filter by rememberSaveable { mutableStateOf(RecapFilter.ALL) }
 
@@ -368,6 +373,13 @@ fun RecapsScreen(onBackClick: () -> Unit, onOpenRecap: (String) -> Unit) {
             horizontalArrangement = Arrangement.spacedBy(14.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
+            if (showWrappedBanner) {
+                item(span = { GridItemSpan(maxLineSpan) }, key = "wrapped_banner") {
+                    com.alananasss.kittytune.ui.yearlyplayback.WrappedHubButton(
+                        onClick = onOpenWrappedHub,
+                    )
+                }
+            }
             item(span = { GridItemSpan(maxLineSpan) }, key = "filter") {
                 ExpressiveConnectedButtonGroup(
                     options = RecapFilter.entries,

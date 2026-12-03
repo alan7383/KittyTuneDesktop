@@ -7,12 +7,17 @@ import com.alananasss.kittytune.ui.player.lyrics.LyricWord
 import com.alananasss.kittytune.ui.player.lyrics.LyricsUtils
 import org.junit.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 class LrcLibLineSyncTest {
 
-    private val brokenWordYaml = """
+    private val lineSyncedLrc = """
+        [00:19.93] О-о-о, о-о-очень рваные джинсы
+        [00:24.00] Second line
+    """.trimIndent()
+
+    private val wordSyncedYaml = """
         version: '1.0'
         lines:
           - text: О-о-о, о-о-очень рваные джинсы
@@ -27,51 +32,67 @@ class LrcLibLineSyncTest {
                 start_ms: 20950
               - text: о-о-очень рваные джинсы
                 start_ms: 21400
+          - text: Second line
+            start_ms: 24000
+            end_ms: 27000
         plain: |-
           О-о-о, о-о-очень рваные джинсы
+          Second line
     """.trimIndent()
 
     @Test
-    fun `LrcLib prefers line-synced LRC and never emits word timings`() {
-        val syncedLrc = """
-            [00:19.93] О-о-о, о-о-очень рваные джинсы
-            [00:24.00] Детка, ты любишь рваные джинсы
-        """.trimIndent()
-
+    fun `LrcLib prefers real Lyricsfile word timings over legacy line timings`() {
         val parsed = LyricsUtils.parseLrcLibPayload(
-            syncedLyrics = syncedLrc,
-            lyricsfile = brokenWordYaml,
+            syncedLyrics = lineSyncedLrc,
+            lyricsfile = wordSyncedYaml,
             plainLyrics = null,
             totalDurationMs = 180_000L,
         )
 
         val sung = parsed.lines.filterNot { it.isInstrumental }
         assertEquals(2, sung.size)
-        assertTrue(parsed.lines.all { it.words.isEmpty() }, "LrcLib must only keep line timings")
-        assertEquals(syncedLrc, parsed.rawContent)
-        assertEquals(LyricsMatcher.SYNC_TIER_LINE, LyricsMatcher.syncTier(parsed.lines, parsed.plain))
+        assertEquals(4, sung.first().words.size)
+        assertTrue(sung.last().words.isEmpty())
+        assertEquals(wordSyncedYaml, parsed.rawContent)
+        assertEquals(LyricsMatcher.SYNC_TIER_WORD, LyricsMatcher.syncTier(parsed.lines, parsed.plain))
     }
 
     @Test
-    fun `LrcLib fallback to YAML lyricsfile preserves line timings but strips words`() {
+    fun `LrcLib falls back to line timings for invalid word intervals`() {
+        val invalidIntervals = wordSyncedYaml.replace("start_ms: 20400", "start_ms: 19930")
         val parsed = LyricsUtils.parseLrcLibPayload(
             syncedLyrics = null,
-            lyricsfile = brokenWordYaml,
+            lyricsfile = invalidIntervals,
             plainLyrics = null,
             totalDurationMs = 180_000L,
         )
 
         val sung = parsed.lines.filterNot { it.isInstrumental }
-        assertEquals(1, sung.size)
+        assertEquals(2, sung.size)
         assertEquals("О-о-о, о-о-очень рваные джинсы", sung[0].text)
         assertEquals(19_930L, sung[0].startTime)
         assertEquals(23_888L, sung[0].endTime)
-        assertTrue(parsed.lines.all { it.words.isEmpty() }, "LrcLib YAML fallback must strip word timings")
+        assertTrue(parsed.lines.all { it.words.isEmpty() })
         assertEquals(LyricsMatcher.SYNC_TIER_LINE, LyricsMatcher.syncTier(parsed.lines, parsed.plain))
     }
 
     @Test
-    fun `LrcLib strips enhanced LRC word tags from syncedLyrics`() {
+    fun `word timestamps for incomplete text cannot take precedence over line-synced LRC`() {
+        val incompleteWords = wordSyncedYaml.replace("text: о-о-очень рваные джинсы", "text: different")
+        val parsed = LyricsUtils.parseLrcLibPayload(
+            syncedLyrics = lineSyncedLrc,
+            lyricsfile = incompleteWords,
+            plainLyrics = null,
+            totalDurationMs = 180_000L,
+            hasWordSync = true,
+        )
+
+        assertEquals(lineSyncedLrc, parsed.rawContent)
+        assertEquals(LyricsMatcher.SYNC_TIER_LINE, LyricsMatcher.syncTier(parsed.lines, parsed.plain))
+    }
+
+    @Test
+    fun `LrcLib retains valid enhanced LRC word timestamps`() {
         val enhancedLrc = "[00:10.00]Hello <00:10.50>world\n[00:12.00]Next line"
 
         val parsed = LyricsUtils.parseLrcLibPayload(
@@ -83,16 +104,16 @@ class LrcLibLineSyncTest {
 
         val sung = parsed.lines.filterNot { it.isInstrumental }
         assertEquals(2, sung.size)
-        assertTrue(parsed.lines.all { it.words.isEmpty() })
-        assertEquals(LyricsMatcher.SYNC_TIER_LINE, LyricsMatcher.syncTier(parsed.lines, parsed.plain))
+        assertEquals(listOf(LyricWord("Hello ", 10_000L, 10_500L), LyricWord("world", 10_500L, 12_000L)), sung.first().words)
+        assertEquals(LyricsMatcher.SYNC_TIER_WORD, LyricsMatcher.syncTier(parsed.lines, parsed.plain))
     }
 
     @Test
     fun `custom uploaded YAML preserves word timings and infers missing end_ms from next word`() {
-        val parsed = LyricsUtils.parseLyricsContent(brokenWordYaml, 180_000L)
+        val parsed = LyricsUtils.parseLyricsContent(wordSyncedYaml, 180_000L)
         val sung = parsed.filterNot { it.isInstrumental }
 
-        assertEquals(1, sung.size)
+        assertEquals(2, sung.size)
         val words = sung[0].words
         assertEquals(4, words.size)
         assertEquals(19_930L to 20_400L, words[0].startTime to words[0].endTime)
@@ -102,27 +123,17 @@ class LrcLibLineSyncTest {
     }
 
     @Test
-    fun `cache sanitization strips legacy LRCLIB word timings without touching Musixmatch`() {
-        val word = LyricWord("Hello ", 1_000L, 1_500L)
-        val line = LyricLine("Hello world", 1_000L, 3_000L, listOf(word))
+    fun `caching LRCLIB lyrics retains both word timestamps`() {
+        val words = listOf(LyricWord("One ", 1_000L, 1_500L), LyricWord("two", 1_500L, 3_000L))
+        val line = LyricLine("One two", 1_000L, 3_000L, words)
+        val id = -7_668_123L
 
-        val lrcLibSanitized = LyricsCache.Entry(found = true, lines = listOf(line), provider = "LRCLIB").sanitized()
-        assertTrue(lrcLibSanitized.lines.single().words.isEmpty())
-
-        val mxmSanitized = LyricsCache.Entry(found = true, lines = listOf(line), provider = "MUSIXMATCH").sanitized()
-        assertEquals(listOf(word), mxmSanitized.lines.single().words)
-
-        val lrcResult = UnifiedLyricResult(
-            id = "7668123",
-            name = "Рваные джинсы",
-            artistName = "Элджей",
-            albumName = null,
-            durationSec = 180.0,
-            hasLineSync = lrcLibSanitized.lines.isNotEmpty(),
-            hasWordSync = false,
-            provider = "LRCLIB",
-        )
-        assertEquals(LyricsMatcher.SYNC_TIER_LINE, ManualLyricsSearch.syncTier(lrcResult))
-        assertFalse(lrcResult.hasWordSync)
+        try {
+            LyricsCache.put(id, LyricsCache.Entry(found = true, lines = listOf(line), provider = "LRCLIB"))
+            val cached = assertNotNull(LyricsCache.get(id, providerPreference = null, translationLang = null, romanized = false))
+            assertEquals(words, cached.lines.single().words)
+        } finally {
+            LyricsCache.invalidate(id)
+        }
     }
 }

@@ -119,6 +119,12 @@ internal fun HomeFeed(
                     bottomSpacing = 16.dp,
                 )
             }
+            com.alananasss.kittytune.ui.yearlyplayback.HomeWrappedAnnouncementCard(
+                userId = playerViewModel.currentUserId.takeIf { it > 0L }?.toString().orEmpty(),
+                isGuest = playerViewModel.currentUserId == 0L,
+                onOpenWrapped = { navController.navigate("wrapped_hub") },
+                modifier = Modifier.padding(horizontal = HOME_PADDING),
+            )
             if (showHomeMyWave) {
                 MyWaveCard(playerViewModel, Modifier.padding(horizontal = HOME_PADDING))
             }

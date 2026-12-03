@@ -34,6 +34,22 @@ const val TRACK_GAIN_MIN_DB = -12f
 const val TRACK_GAIN_MAX_DB = 6f
 
 /**
+ * When opening a non-fMP4 HLS stream (such as MP3 or ADTS segments) mid-track, FFmpeg starts
+ * `grabber.timestamp` at `0` rather than at the segment's track time, whereas fMP4 fragments
+ * with `tfdt` report the global timestamp directly. Returns [originMs] when timestamps
+ * reset near zero so seek pruning and progress tracking stay aligned with track time.
+ */
+internal fun resolveHlsTimestampOffsetMs(
+    isHls: Boolean,
+    originMs: Long,
+    firstFrameRawTsUs: Long,
+): Long {
+    if (!isHls || originMs <= 1_000L) return 0L
+    val firstRawMs = firstFrameRawTsUs / 1000L
+    return if (firstRawMs < originMs - 1_500L) originMs else 0L
+}
+
+/**
  * @param isolated a deck that plays outside the player (the transition editor's preview): it never touches the
  *   app-wide state the playing track owns, so no AI-detection tap, no AI verdict reset, no karaoke hand-over.
  */
@@ -1009,6 +1025,12 @@ class AudioEngine(private val isolated: Boolean = false) {
         return freshUrl?.takeIf { it.isNotEmpty() }
     }
 
+    private data class RecoveryResult(
+        val grabber: FFmpegFrameGrabber?,
+        val url: String?,
+        val hlsTimestampOffsetMs: Long = 0L,
+    )
+
     private fun recoverStream(
         workerId: Long,
         oldGrabber: FFmpegFrameGrabber?,
@@ -1017,7 +1039,7 @@ class AudioEngine(private val isolated: Boolean = false) {
         resumePosMs: Long,
         maxAttempts: Int = Int.MAX_VALUE,
         shouldRecover: () -> Boolean = { true },
-    ): Pair<FFmpegFrameGrabber?, String?> {
+    ): RecoveryResult {
         oldGrabber?.releaseUnlockedQuietly()
 
         var currentUrlToTry = url
@@ -1040,6 +1062,9 @@ class AudioEngine(private val isolated: Boolean = false) {
                 newG = createGrabber(workerId, currentUrlToTry, headers, resumePosMs)
                 newG.startUnlocked()
                 val isHls = currentUrlToTry.contains(".m3u8")
+                val originMs = if (isHls) {
+                    hlsAdapter?.takeIf { it.playlistUrl == currentUrlToTry }?.segmentStartTimeMs(resumePosMs) ?: 0L
+                } else 0L
                 val resumeTargetTs = if (resumePosMs > 0) resumePosMs * 1000L else 0L
                 if (!isHls && resumeTargetTs > 0) {
                     try {
@@ -1047,11 +1072,12 @@ class AudioEngine(private val isolated: Boolean = false) {
                     } catch (_: Exception) {}
                 }
                 var f = try { newG.grabSamples() } catch (_: Exception) { null }
+                val offsetMs = if (f != null) resolveHlsTimestampOffsetMs(isHls, originMs, newG.timestamp) else 0L
                 if (resumeTargetTs > 0 && f != null) {
                     var droppedCount = 0
                     var lastTs = Long.MIN_VALUE
                     while (f != null && !stopFlag && shouldRecover()) {
-                        val ts = newG.timestamp
+                        val ts = newG.timestamp + offsetMs * 1000L
                         if (ts >= resumeTargetTs - 25_000L || (lastTs != Long.MIN_VALUE && ts <= lastTs)) {
                             break
                         }
@@ -1067,7 +1093,7 @@ class AudioEngine(private val isolated: Boolean = false) {
                         pushFrame(samples, f.audioChannels)
                     }
                     Logger.e("AudioEngine", "Recovery succeeded on attempt $attempt!")
-                    return Pair(newG, currentUrlToTry)
+                    return RecoveryResult(newG, currentUrlToTry, offsetMs)
                 }
             } catch (e: Exception) {
                 Logger.e("AudioEngine", "Reopen attempt $attempt failed (${e.message}).")
@@ -1083,13 +1109,14 @@ class AudioEngine(private val isolated: Boolean = false) {
             }
         }
 
-        return Pair(null, null)
+        return RecoveryResult(null, null)
     }
 
     private fun runDecodeLoop(workerId: Long, url: String, headers: Map<String, String>) {
         var grabber: FFmpegFrameGrabber? = null
         var localLine: SourceDataLine? = null
         var activeUrl = url
+        var hlsTimestampOffsetMs = 0L
         var awaitingFragmentBitrate: HlsStreamAdapter? = null
 
         fun publishOpenFormat(opened: FFmpegFrameGrabber) {
@@ -1122,8 +1149,9 @@ class AudioEngine(private val isolated: Boolean = false) {
                 // failure up: the owner's own error path is a full teardown and reload.
                 Logger.e("AudioEngine", "Initial open failed (${e.message}); recovering")
                 val recovered = recoverStream(workerId, opening, activeUrl, headers, positionMs, INITIAL_OPEN_ATTEMPTS)
-                grabber = recovered.first ?: throw e
-                recovered.second?.let { activeUrl = it }
+                grabber = recovered.grabber ?: throw e
+                recovered.url?.let { activeUrl = it }
+                hlsTimestampOffsetMs = recovered.hlsTimestampOffsetMs
             }
 
             if (stopFlag || activeWorkerId != workerId) return
@@ -1136,7 +1164,7 @@ class AudioEngine(private val isolated: Boolean = false) {
             durationMs = if (adapter != null && adapter.playlistUrl == activeUrl) {
                 adapter.totalDurationMs
             } else {
-                grabber.lengthInTime / 1000L
+                (grabber.lengthInTime / 1000L).coerceAtLeast(0L)
             }
 
             localLine = openLine()
@@ -1180,6 +1208,7 @@ class AudioEngine(private val isolated: Boolean = false) {
 
                     var seekOk = false
                     var seekFrame: Frame? = null
+                    var seekHlsOffsetMs = 0L
                     val previousGrabber = grabber
                     if (!urlExpired) try {
                         if (isHls) {
@@ -1187,13 +1216,18 @@ class AudioEngine(private val isolated: Boolean = false) {
                             grabber = null
 
                             grabber = createGrabber(workerId, activeUrl, headers, seek)
+                            val originMs = hlsAdapter?.takeIf { it.playlistUrl == activeUrl }?.segmentStartTimeMs(seek) ?: 0L
                             grabber.startUnlocked()
                             seekFrame = try { grabber.grabSamples() } catch (_: Exception) { null }
                             seekOk = seekFrame != null
+                            if (seekOk) {
+                                seekHlsOffsetMs = resolveHlsTimestampOffsetMs(true, originMs, grabber.timestamp)
+                            }
                         } else {
                             grabber?.timestamp = targetTimestamp
                             seekFrame = grabber?.grabSamples()
                             seekOk = seekFrame != null
+                            seekHlsOffsetMs = 0L
                         }
                     } catch (e: Exception) {
                         Logger.e("AudioEngine", "Seek error - ${e.message}")
@@ -1212,8 +1246,9 @@ class AudioEngine(private val isolated: Boolean = false) {
                             maxAttempts = if (request.warmUp) WARM_UP_RECOVERY_ATTEMPTS else Int.MAX_VALUE,
                             shouldRecover = ::isCurrentSeek,
                         )
-                        grabber = recovered.first
-                        recovered.second?.let { activeUrl = it }
+                        grabber = recovered.grabber
+                        recovered.url?.let { activeUrl = it }
+                        seekHlsOffsetMs = recovered.hlsTimestampOffsetMs
                         if (!isCurrentSeek()) continue
                         if (grabber != null) {
                             seekFrame = try { grabber.grabSamples() } catch (_: Exception) { null }
@@ -1224,6 +1259,7 @@ class AudioEngine(private val isolated: Boolean = false) {
                     }
 
                     if (reachedEnd) {
+                        hlsTimestampOffsetMs = seekHlsOffsetMs
                         decodedPositionMs = durationMs
                         if (!seekRequest.compareAndSet(request, null)) continue
                         Logger.e("AudioEngine", "Seek reached end of stream at $seek ms (duration=$durationMs ms). Ending track.")
@@ -1238,7 +1274,7 @@ class AudioEngine(private val isolated: Boolean = false) {
                         var droppedCount = 0
                         var lastTs = Long.MIN_VALUE
                         while (f != null && isCurrentSeek()) {
-                            val ts = grabber.timestamp
+                            val ts = grabber.timestamp + seekHlsOffsetMs * 1000L
                             // Accept frame if timestamp is within ~1 audio frame (25ms) of target or past it,
                             // or if timestamps stop advancing (e.g. malformed stream without PTS)
                             if (ts >= targetTimestamp - 25_000L || (lastTs != Long.MIN_VALUE && ts <= lastTs)) {
@@ -1271,6 +1307,7 @@ class AudioEngine(private val isolated: Boolean = false) {
 
                     if (!isCurrentSeek()) continue
                     if (seekOk && grabber != null && grabber !== previousGrabber) publishOpenFormat(grabber)
+                    hlsTimestampOffsetMs = seekHlsOffsetMs
                     decodedPositionMs = seek
                     aiDetection.notifySeek(seek)
                     seekVocalProcessors(seek)
@@ -1302,17 +1339,22 @@ class AudioEngine(private val isolated: Boolean = false) {
                 localLine?.let { if (!it.isRunning) it.start() }
 
                 var frame: Frame? = null
+                var readError = false
                 try {
                     frame = grabber?.grabSamples()
                 } catch (e: Exception) {
                     Logger.e("AudioEngine", "Read error from grabber: ${e.message}")
+                    readError = true
                     frame = null
                 }
                 if (seekRequest.get() != null) continue
 
                 if (frame == null) {
                     if (!stopFlag && activeWorkerId == workerId) {
-                        val isNearEnd = decodedAudio && (durationMs == 0L || positionMs >= durationMs - 3000L)
+                        val isNearEnd = decodedAudio && (
+                            (durationMs > 0L && positionMs >= durationMs - 3000L) ||
+                                (!readError && durationMs <= 0L)
+                            )
                         if (isNearEnd) {
                             drainStretcher(outBuf, localLine)
                             setStateAsync(State.ENDED, workerId)
@@ -1322,14 +1364,16 @@ class AudioEngine(private val isolated: Boolean = false) {
                                 "AudioEngine",
                                 "Premature EOF/error at $positionMs ms (duration=$durationMs ms). Recovering stream..."
                             )
-                            val (opened, recoveredUrl) = recoverStream(
+                            val recovered = recoverStream(
                                 workerId,
                                 grabber, activeUrl, headers, decodedPositionMs,
                                 maxAttempts = INITIAL_OPEN_ATTEMPTS,
                                 shouldRecover = { seekRequest.get() == null && activeWorkerId == workerId },
                             )
+                            val opened = recovered.grabber
                             grabber = opened
-                            recoveredUrl?.let { activeUrl = it }
+                            recovered.url?.let { activeUrl = it }
+                            hlsTimestampOffsetMs = recovered.hlsTimestampOffsetMs
                             if (seekRequest.get() != null || stopFlag || activeWorkerId != workerId) continue
                             if (opened == null) {
                                 throw java.io.IOException("Audio stream ended before the track finished at $positionMs ms")
@@ -1356,7 +1400,7 @@ class AudioEngine(private val isolated: Boolean = false) {
                 drainStretcher(outBuf, localLine)
 
                 if (seekRequest.get() == null) {
-                    val rawPos = (grabber?.timestamp ?: 0L) / 1000L
+                    val rawPos = ((grabber?.timestamp ?: 0L) / 1000L) + hlsTimestampOffsetMs
                     val framePosition = if (durationMs > 0L) rawPos.coerceIn(0L, durationMs) else rawPos.coerceAtLeast(0L)
                     // A decoder can land just before the seek target. Only an explicit seek resets the position.
                     decodedPositionMs = maxOf(decodedPositionMs, framePosition)

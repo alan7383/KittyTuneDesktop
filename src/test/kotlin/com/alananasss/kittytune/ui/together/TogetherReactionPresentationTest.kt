@@ -112,32 +112,45 @@ class TogetherReactionPresentationTest {
                 scene.advanceFrames(0L)
                 Together.handle(room, reaction)
                 scene.advanceFrames(100_000_000L)
-                val early = scene.frame(205_000_000L)
+                val appearing = scene.frame(190_000_000L).reactionColorStrength(width - 104 until width)
+                val early = scene.frame(350_000_000L)
+                assertTrue(appearing in 1 until early.reactionColorStrength(width - 104 until width),
+                    "An incoming reaction should fade in before reaching full opacity")
                 val initial = early.reactionPixels()
                 assertTrue(initial.size > 200, "An incoming reaction should be visible in the full player")
                 assertTrue(initial.all { (x, y) -> x >= width - 104 && y > height - 120 })
                 val initialBottom = initial.maxOf { it.second }
                 assertTrue(early.hasNicknameBelow(initial), "The full player should show the nickname underneath the emoji")
 
-                val risen = scene.frame(520_000_000L)
+                val risen = scene.frame(650_000_000L)
                 assertTrue(risen.reactionPixels().maxOf { it.second } < initialBottom - 60, "The emoji should rise")
                 assertTrue(scene.textCenterX(firstLine) < width / 2, "The lyrics should be visible on the left")
                 val preview = File("build/previews/together-lyrics-left.png").apply { parentFile.mkdirs() }
                 ImageIO.write(risen, "png", preview)
 
                 player.updateFullPlayerLayout(FullPlayerLayout.LYRICS_RIGHT)
-                scene.advanceFrames(550_000_000L)
-                val mirrored = scene.frame(740_000_000L)
+                scene.advanceFrames(680_000_000L)
+                val mirrored = scene.frame(950_000_000L)
                 val moved = mirrored.reactionPixels()
                 assertTrue(moved.isNotEmpty() && moved.all { it.first < 104 }, "The reaction should move opposite the lyrics")
                 assertTrue(scene.textCenterX(firstLine) > width / 2, "The lyrics should be visible on the right")
                 ImageIO.write(mirrored, "png", File(preview.parentFile, "together-lyrics-right.png"))
 
+                val nearTop = scene.frame(1_430_000_000L)
+                val upperReaction = nearTop.reactionPixels()
+                assertTrue(upperReaction.isNotEmpty() && upperReaction.all { (x, y) -> x < 104 && y < height / 4 },
+                    "The reaction should reach the upper quarter of the player while still visible")
+                val fading = scene.frame(1_590_000_000L).reactionColorStrength(0 until 104)
+                assertTrue(fading in 1 until nearTop.reactionColorStrength(0 until 104),
+                    "The reaction should fade gradually near the top")
+                assertTrue(scene.frame(2_000_000_000L).reactionColorStrength(0 until 104) == 0,
+                    "The reaction should be gone at the end of the flight")
+
                 player.isLyricsFullScreen = false
-                scene.advanceFrames(800_000_000L)
+                scene.advanceFrames(2_020_000_000L)
                 Together.handle(room, reaction)
-                scene.advanceFrames(900_000_000L)
-                val windowed = scene.frame(1_010_000_000L)
+                scene.advanceFrames(2_120_000_000L)
+                val windowed = scene.frame(2_370_000_000L)
                 val contentEnd = width - panelWidth.value
                 val windowedReaction = windowed.reactionPixels()
                 assertTrue(windowedReaction.isNotEmpty() && windowedReaction.all { (x, y) ->
@@ -146,14 +159,14 @@ class TogetherReactionPresentationTest {
                 assertTrue(windowed.hasNicknameBelow(windowedReaction), "The windowed player should show the nickname underneath the emoji")
 
                 panelWidth.value += 80
-                val resized = scene.frame(1_280_000_000L)
+                val resized = scene.frame(2_680_000_000L)
                 val resizedContentEnd = width - panelWidth.value
                 val resizedReaction = resized.reactionPixels()
                 assertTrue(resizedReaction.isNotEmpty() && resizedReaction.all { (x, _) -> x < resizedContentEnd })
                 assertTrue((resizedContentEnd until width).all { x ->
                     (0 until height).all { y -> resized.getRGB(x, y) == panelColor }
                 }, "The reaction should stay outside the right panel as it resizes")
-                assertTrue(scene.frame(2_000_000_000L).reactionPixels().isEmpty(), "The reaction should fade out")
+                assertTrue(scene.frame(4_200_000_000L).reactionPixels().isEmpty(), "The reaction should fade out")
             } finally {
                 scene.close()
             }
@@ -185,7 +198,7 @@ class TogetherReactionPresentationTest {
                 Together.handle(room, reaction)
                 scene.render(100_000_000L + index * 24_000_000L).close()
             }
-            val burst = scene.frame(390_000_000L)
+            val burst = scene.frame(620_000_000L)
             val visible = burst.reactionPixels()
             assertTrue(visible.size > 2_000, "Several repeated reactions should be visible during the burst")
             assertTrue(visible.maxOf { it.first } - visible.minOf { it.first } > 60, "The burst should spread out")
@@ -194,7 +207,14 @@ class TogetherReactionPresentationTest {
 
             val preview = File("build/previews/together-reaction-burst.png").apply { parentFile.mkdirs() }
             ImageIO.write(burst, "png", preview)
-            assertTrue(scene.frame(1_600_000_000L).reactionPixels().isEmpty(), "An old burst should leave no replay")
+            repeat(32) { Together.handle(room, reaction.copy(reactionId = TogetherReaction.SKULL.wireId)) }
+            scene.advanceFrames(680_000_000L)
+            assertTrue(scene.frame(900_000_000L).reactionPixels().isNotEmpty(),
+                "A full overlay should let reactions already in flight finish")
+            val cleared = scene.frame(3_100_000_000L)
+            assertTrue((width - 116 until width).all { x ->
+                (0 until cleared.height).all { y -> cleared.getRGB(x, y) == 0xFF241923.toInt() }
+            }, "An old burst should leave no replay")
         } finally {
             scene.close()
             Together.resetForTesting()
@@ -227,6 +247,13 @@ class TogetherReactionPresentationTest {
                 val rgb = getRGB(x, y)
                 (rgb shr 16 and 0xff) >= 230 && (rgb shr 8 and 0xff) >= 230 && (rgb and 0xff) >= 230
             }
+        }
+    }
+
+    private fun BufferedImage.reactionColorStrength(columns: IntRange): Int = columns.maxOf { x ->
+        (0 until height).maxOf { y ->
+            val color = getRGB(x, y)
+            (color shr 16 and 0xff) - (color shr 8 and 0xff)
         }
     }
 

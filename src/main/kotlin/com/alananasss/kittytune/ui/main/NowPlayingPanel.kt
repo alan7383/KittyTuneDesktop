@@ -28,6 +28,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.OpenInFull
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -253,9 +254,7 @@ private fun LyricsPreview(vm: PlayerViewModel, onOpenFullLyrics: () -> Unit) {
         )
     }
 
-    // The tab already says "Lyrics", so the bar above the words names where they came from instead, and keeps the
-    // two actions as round buttons like the rest of the panel: a title, a gear and a labelled pill in three styles
-    // looked stuck together (issue #66).
+    // The tab already says "Lyrics". Use the header for the current source and the panel's round action buttons.
     Column(Modifier.fillMaxSize()) {
         Row(
             modifier = Modifier
@@ -274,7 +273,8 @@ private fun LyricsPreview(vm: PlayerViewModel, onOpenFullLyrics: () -> Unit) {
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
-            // Same glyph and same label as the gear on the full screen, because it opens the same dialog.
+            PanelToolButton(Icons.Rounded.Search, str("lyrics_manual_search"), onClick = { vm.isSearchingLyrics = true })
+            Spacer(Modifier.width(6.dp))
             PanelToolButton(Icons.Rounded.Settings, str("pref_lyrics_title"), onClick = { showQuickSettings = true })
             Spacer(Modifier.width(6.dp))
             PanelToolButton(Icons.Rounded.OpenInFull, str("btn_fullscreen"), onClick = onOpenFullLyrics)

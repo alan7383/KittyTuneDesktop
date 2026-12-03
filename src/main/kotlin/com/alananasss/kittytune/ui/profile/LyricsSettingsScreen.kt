@@ -215,7 +215,11 @@ import com.alananasss.kittytune.ui.common.Slider
         }
 
         if (showProviderOrderDialog) {
-            LyricsProviderOrderDialog(prefs = prefs, onDismiss = { showProviderOrderDialog = false })
+            LyricsProviderOrderDialog(
+                prefs = prefs,
+                onDismiss = { showProviderOrderDialog = false },
+                onOrderSaved = { playerViewModel.reloadLyrics() },
+            )
         }
     
         // --- DIALOGS ---
