@@ -1,12 +1,73 @@
 package com.alananasss.kittytune.ui.player.lyrics
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.ImageComposeScene
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.alananasss.kittytune.ui.player.lyrics.accompanist.KaraokeLineText
+import com.mocharealm.accompanist.lyrics.core.model.karaoke.KaraokeAlignment
 import com.mocharealm.accompanist.lyrics.core.model.karaoke.KaraokeLine
+import org.jetbrains.skia.Bitmap
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class BackingVocalTimelineTest {
+    @Test
+    fun wrappedBackingVocalsRenderWithTheirOriginalPhraseTiming() {
+        val phrases = timedBackingVocalLines(
+            listOf(
+                listOf(LyricWord("softly,", 84_500, 85_050)),
+                listOf(LyricWord("again", 85_420, 85_800)),
+            ),
+            KaraokeAlignment.Start,
+        )
+        val run = backingVocalRuns(phrases, mainEnd = 87_000).single()
+        val width = mutableIntStateOf(300)
+        val time = mutableIntStateOf(84_950)
+        val scene = ImageComposeScene(width = 300, height = 120) {
+            Box(Modifier.fillMaxSize().background(Color.Black)) {
+                KaraokeLineText(
+                    line = run.line,
+                    currentTimeProvider = { time.intValue },
+                    modifier = Modifier.width(width.intValue.dp),
+                    accompanimentLineTextStyle = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 28.sp),
+                    activeColor = Color.White,
+                    backingVocalRun = run,
+                )
+            }
+        }
+        try {
+            fun lastLitRow(frameTimeNs: Long): Int = scene.render(frameTimeNs).use { image ->
+                Bitmap.makeFromImage(image).use { bitmap ->
+                    (bitmap.height - 1 downTo 0).first { y ->
+                        (0 until bitmap.width).any { x -> ((bitmap.getColor(x, y) shr 16) and 0xFF) > 40 }
+                    }
+                }
+            }
+
+            val wide = lastLitRow(0L)
+            width.intValue = 146
+            val beforeSecondPhrase = lastLitRow(16_666_667L)
+            time.intValue = 85_680
+            val duringSecondPhrase = lastLitRow(33_333_334L)
+
+            assertEquals(wide, beforeSecondPhrase)
+            assertTrue(duringSecondPhrase > beforeSecondPhrase + 20)
+        } finally {
+            scene.close()
+        }
+    }
+
     @Test
     fun separatedBracketedPhrasesLeaveAQuietIntervalBetweenThem() {
         val line = LyricLine(
