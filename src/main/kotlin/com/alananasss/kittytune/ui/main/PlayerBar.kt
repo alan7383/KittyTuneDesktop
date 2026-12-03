@@ -259,7 +259,7 @@ fun PlayerBar(
                             ) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Text(
-                                        text = track.displayTitle.orEmpty(),
+                                        text = track.title.orEmpty(),
                                         style = MaterialTheme.typography.bodyMedium,
                                         fontWeight = FontWeight.SemiBold,
                                         maxLines = 1,

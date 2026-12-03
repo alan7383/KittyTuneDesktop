@@ -449,7 +449,7 @@ private fun TrackDetailHeader(track: Track, playerViewModel: PlayerViewModel) {
             Spacer(Modifier.width(20.dp))
             Column {
                 Text(
-                    track.displayTitle.orEmpty(),
+                    track.title.orEmpty(),
                     style = MaterialTheme.typography.headlineMedium,
                     fontWeight = FontWeight.Bold,
                     maxLines = 2,

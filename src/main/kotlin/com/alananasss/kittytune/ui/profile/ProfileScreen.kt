@@ -1741,7 +1741,7 @@ fun ProfileSquareCard(playlist: Playlist, onClick: () -> Unit) {
         )
         Spacer(Modifier.height(8.dp))
         Text(
-            text = playlist.displayTitle.orEmpty(),
+            text = playlist.title.orEmpty(),
             style = MaterialTheme.typography.bodyLarge,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
