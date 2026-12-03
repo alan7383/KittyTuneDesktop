@@ -538,6 +538,7 @@ elseif(APPLE)
         "-framework CoreFoundation"
         "-framework CoreText"
         "-framework CoreGraphics"
+        objc
     )
 else()
     target_link_libraries(kittytune_rive PRIVATE dl pthread)

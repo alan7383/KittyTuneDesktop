@@ -3,6 +3,10 @@
 #include <cstdint>
 #include <memory>
 
+#include "rive/refcnt.hpp"
+#include "rive/renderer/texture.hpp"
+#include "rive/renderer/render_target.hpp"
+
 namespace rive {
 class ArtboardInstance;
 class StateMachineInstance;
@@ -10,7 +14,6 @@ class StateMachineInstance;
 
 namespace rive::gpu {
 class RenderContext;
-class RenderTarget;
 }
 
 namespace kittytune::rive_metal {
