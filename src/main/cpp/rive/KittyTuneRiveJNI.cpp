@@ -28,6 +28,8 @@
 #include "rive/artboard.hpp"
 #include "rive/assets/image_asset.hpp"
 #include "rive/animation/state_machine_instance.hpp"
+#include "rive/event.hpp"
+#include "rive/event_report.hpp"
 #include "rive/factory.hpp"
 #include "rive/file.hpp"
 #include "rive/file_asset_loader.hpp"
@@ -296,8 +298,8 @@ struct NativeRiveSession {
     uint32_t width = 0;
     uint32_t height = 0;
 
-    std::unordered_map<std::string, ViewModelInstanceTrigger*> triggers;
-    std::unordered_map<std::string, uint32_t> lastTriggerCounts;
+    std::vector<std::pair<std::string, ViewModelInstanceTrigger*>> triggers;
+    std::unordered_map<ViewModelInstanceTrigger*, uint32_t> lastTriggerCounts;
     std::unordered_map<std::string, ViewModelInstanceBoolean*> booleans;
     std::unordered_map<std::string, ViewModelInstanceString*> strings;
 
@@ -309,12 +311,11 @@ struct NativeRiveSession {
             std::string fullName = prefix.empty() ? rawName : (prefix + "." + rawName);
             if (prop->is<ViewModelInstanceTrigger>()) {
                 auto* trig = prop->as<ViewModelInstanceTrigger>();
-                triggers[rawName] = trig;
-                lastTriggerCounts[rawName] = trig->propertyValue();
+                triggers.emplace_back(rawName, trig);
                 if (!prefix.empty()) {
-                    triggers[fullName] = trig;
-                    lastTriggerCounts[fullName] = trig->propertyValue();
+                    triggers.emplace_back(fullName, trig);
                 }
+                lastTriggerCounts[trig] = trig->propertyValue();
             } else if (prop->is<ViewModelInstanceBoolean>()) {
                 auto* b = prop->as<ViewModelInstanceBoolean>();
                 booleans[rawName] = b;
@@ -334,13 +335,26 @@ struct NativeRiveSession {
 
     std::vector<std::string> collectFiredTriggers() {
         std::vector<std::string> fired;
+        std::unordered_map<ViewModelInstanceTrigger*, uint32_t> updatedCounts;
         for (const auto& [name, trig] : triggers) {
-            if (name.find('.') != std::string::npos) continue;
+            if (!trig) continue;
             uint32_t cur = trig->propertyValue();
-            uint32_t prev = lastTriggerCounts[name];
+            uint32_t prev = lastTriggerCounts[trig];
             if (cur != prev) {
-                lastTriggerCounts[name] = cur;
                 fired.push_back(name);
+                updatedCounts[trig] = cur;
+            }
+        }
+        for (const auto& [trig, cur] : updatedCounts) {
+            lastTriggerCounts[trig] = cur;
+        }
+        if (stateMachine) {
+            const std::size_t evCount = stateMachine->reportedEventCount();
+            for (std::size_t i = 0; i < evCount; ++i) {
+                const auto rep = stateMachine->reportedEventAt(i);
+                if (rep.event() && !rep.event()->name().empty()) {
+                    fired.push_back(rep.event()->name());
+                }
             }
         }
         return fired;

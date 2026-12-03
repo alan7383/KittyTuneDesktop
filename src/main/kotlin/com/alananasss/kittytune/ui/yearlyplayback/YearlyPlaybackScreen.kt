@@ -167,6 +167,14 @@ fun YearlyPlaybackScreen(
         viewModel.loadData(target = target, variant = selectedVariant, year = year)
     }
 
+    LaunchedEffect(viewModel) {
+        viewModel.events.collect { event ->
+            if (event is com.alananasss.kittytune.data.yearlyplayback.YearlyPlaybackEvent.LikePlaylist && event.liked) {
+                Toaster.show(str("yearly_playback_playlist_saved"))
+            }
+        }
+    }
+
     DisposableEffect(Unit) {
         onDispose {
             viewModel.stop(restoreMainIfPaused = true)
@@ -624,7 +632,11 @@ internal fun WrappedVerticalPhoneStoryStage(
                     isPaused = isPaused || !isStageVisible || !renderNativeForActiveSlide,
                     onTriggerFired = { triggerName ->
                         val artboard = activeBlock as? Block.ArtBoard ?: return@ZeroCopyNativeRiveView
-                        val matched = artboard.actions.firstOrNull { it.trigger == triggerName }
+                        val matched = artboard.actions.firstOrNull {
+                            it.trigger == triggerName ||
+                                it.trigger.equals(triggerName, ignoreCase = true) ||
+                                it.trigger.substringAfterLast('.') == triggerName
+                        }
                         if (matched != null) {
                             callbacks.onArtboardAction(matched)
                         }

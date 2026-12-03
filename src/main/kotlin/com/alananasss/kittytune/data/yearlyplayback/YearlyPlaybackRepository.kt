@@ -5,6 +5,7 @@ import com.alananasss.kittytune.data.LikeRepository
 import com.alananasss.kittytune.data.network.RetrofitClient
 import com.alananasss.kittytune.data.network.SoundCloudApi
 import com.alananasss.kittytune.domain.GraphQlRequest
+import com.alananasss.kittytune.domain.Playlist
 import com.alananasss.kittytune.utils.Logger
 import com.google.gson.JsonArray
 import com.google.gson.JsonObject
@@ -191,6 +192,22 @@ class YearlyPlaybackRepository(
             }
         }
         null
+    }
+
+    suspend fun fetchPlaylistByUrn(urn: String): Playlist? = withContext(Dispatchers.IO) {
+        val trimmed = urn.trim()
+        if (trimmed.isEmpty()) return@withContext null
+        runCatching {
+            when {
+                trimmed.startsWith("soundcloud:system-playlists:") -> api.getSystemPlaylist(trimmed)
+                else -> {
+                    val id = extractPlaylistId(trimmed)
+                    if (id > 0L) api.getPlaylist(id) else null
+                }
+            }
+        }.onFailure { err ->
+            Logger.e(TAG, "Failed fetching playlist for URN $trimmed: ${err.message}")
+        }.getOrNull()
     }
 
     companion object {

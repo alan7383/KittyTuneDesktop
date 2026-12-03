@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.alananasss.kittytune.data.DownloadManager
 import com.alananasss.kittytune.data.LikeRepository
 import com.alananasss.kittytune.data.yearlyplayback.ApiYearlyPlaybackAsset
 import com.alananasss.kittytune.data.yearlyplayback.ApiYearlyTrackStub
@@ -470,6 +471,21 @@ class YearlyPlaybackViewModel(
             val plId = extractPlaylistId(playlistUrn)
             if (observeLikedPlaylists) {
                 LikeRepository.togglePlaylistLike(plId, updatedLike, urn = playlistUrn)
+                if (updatedLike) {
+                    val fetched = repository.fetchPlaylistByUrn(playlistUrn)
+                    if (fetched != null) {
+                        val normalized = fetched.copy(
+                            id = plId,
+                            urn = fetched.urn ?: playlistUrn,
+                        )
+                        DownloadManager.importPlaylistToLibrary(
+                            playlist = normalized,
+                            tracks = fetched.tracks.orEmpty(),
+                            syncToCloud = false,
+                            likePlaylist = false,
+                        )
+                    }
+                }
             }
             _events.tryEmit(YearlyPlaybackEvent.LikePlaylist(playlistUrn, updatedLike))
         }
