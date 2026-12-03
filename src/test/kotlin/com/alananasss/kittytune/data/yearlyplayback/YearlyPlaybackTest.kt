@@ -341,10 +341,10 @@ class YearlyPlaybackTest {
     }
 
     @Test
-    fun nativeRiveBridgeLoadsBundledSharedLibraryOnWindows() {
+    fun nativeRiveBridgeLoadsBundledSharedLibraryOnDesktop() {
         val os = System.getProperty("os.name").orEmpty().lowercase()
-        if (os.contains("win")) {
-            assertTrue("Expected bundled libkittytune_rive.dll to load cleanly", NativeRiveBridge.ensureLoaded())
+        if (os.contains("win") || os.contains("linux") || os.contains("mac")) {
+            assertTrue("Expected bundled native Rive library to load cleanly on $os", NativeRiveBridge.ensureLoaded())
         }
     }
 

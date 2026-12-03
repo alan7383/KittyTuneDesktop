@@ -113,6 +113,9 @@ jobs:
           chmod +x gradlew
           chmod +x scripts/*.sh 2>/dev/null || true
 
+      - name: Ensure CMake is available
+        run: command -v cmake >/dev/null 2>&1 || brew install cmake
+
       # The Now Playing helper is compiled and embedded into KittyTune.app by the build (embedMacNowPlayingHelper).
       - name: Build native image and DMG
         run: ./gradlew createGraalvmNativeDistributable packageGraalvmDmg -PdesktopOnly=true --no-configuration-cache
@@ -167,7 +170,7 @@ jobs:
       - name: Install build and packaging tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y build-essential zlib1g-dev patchelf rpm fakeroot zstd binutils file \
+          sudo apt-get install -y build-essential cmake ninja-build python3 zlib1g-dev patchelf rpm fakeroot zstd binutils file \
             libgtk-3-dev libdbus-1-dev libglib2.0-dev libx11-dev libarchive-tools \
             python3-dbus python3-gi dbus-x11 xvfb xauth playerctl libasound2t64 libgl1 libegl1
 

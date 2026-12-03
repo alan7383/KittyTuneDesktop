@@ -47,6 +47,9 @@ jobs:
       - uses: gradle/actions/setup-gradle@v6
       - name: Grant execute permission for scripts
         run: chmod +x gradlew scripts/*.sh 2>/dev/null || true
+
+      - name: Ensure CMake is available
+        run: command -v cmake >/dev/null 2>&1 || brew install cmake
       - name: Test desktop integration
         run: >-
           bash gradlew :test --tests '*SoundCloudOAuthTest'

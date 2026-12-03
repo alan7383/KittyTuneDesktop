@@ -3,7 +3,7 @@
 #ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
-#else
+#elif !defined(__APPLE__)
 #include <dlfcn.h>
 #endif
 
@@ -24,7 +24,18 @@
 #define STBI_ONLY_GIF
 #include "stb_image.h"
 
+#ifdef __APPLE__
+#include "KittyTuneRiveBackend.hpp"
+#include "rive/renderer/texture.hpp"
+#include "rive/renderer/render_context.hpp"
+#include "rive/renderer/render_target.hpp"
+#else
 #include "glad_custom.h"
+#include "rive/renderer/texture.hpp"
+#include "rive/renderer/gl/render_context_gl_impl.hpp"
+#include "rive/renderer/gl/render_target_gl.hpp"
+#endif
+
 #include "rive/artboard.hpp"
 #include "rive/assets/image_asset.hpp"
 #include "rive/animation/state_machine_instance.hpp"
@@ -42,22 +53,23 @@
 #include "rive/viewmodel/viewmodel_instance_string.hpp"
 #include "rive/viewmodel/viewmodel_instance_trigger.hpp"
 #include "rive/viewmodel/viewmodel_instance_viewmodel.hpp"
-#include "rive/renderer/gl/render_context_gl_impl.hpp"
-#include "rive/renderer/gl/render_target_gl.hpp"
 #include "rive/renderer/rive_renderer.hpp"
 
 using namespace rive;
 using namespace rive::gpu;
 
+#ifndef __APPLE__
 #ifndef GL_PRIMITIVE_RESTART_FIXED_INDEX
 #define GL_PRIMITIVE_RESTART_FIXED_INDEX 0x8D69
 #endif
 #ifndef GL_LAST_VERTEX_CONVENTION_ANGLE
 #define GL_LAST_VERTEX_CONVENTION_ANGLE 0x8E4E
 #endif
+#endif
 
 namespace {
 
+#ifndef __APPLE__
 void* resolveGlProc(const char* name) {
     if (!name) return nullptr;
 
@@ -104,10 +116,25 @@ void* resolveGlProc(const char* name) {
     using PFN_eglGetProcAddress = void* (*)(const char*);
     using PFN_glXGetProcAddress = void* (*)(const unsigned char*);
 
-    static void* eglHandle = dlopen("libEGL.so.1", RTLD_NOLOAD | RTLD_LAZY);
-    if (!eglHandle) eglHandle = dlopen("libEGL.so.1", RTLD_LAZY | RTLD_LOCAL);
-    static void* glHandle = dlopen("libGL.so.1", RTLD_NOLOAD | RTLD_LAZY);
-    if (!glHandle) glHandle = dlopen("libGL.so.1", RTLD_LAZY | RTLD_LOCAL);
+    static void* eglHandle = []() -> void* {
+        for (const char* so : {"libEGL.so.1", "libEGL.so"}) {
+            if (void* h = dlopen(so, RTLD_NOLOAD | RTLD_LAZY)) return h;
+        }
+        for (const char* so : {"libEGL.so.1", "libEGL.so"}) {
+            if (void* h = dlopen(so, RTLD_LAZY | RTLD_LOCAL)) return h;
+        }
+        return nullptr;
+    }();
+
+    static void* glHandle = []() -> void* {
+        for (const char* so : {"libGL.so.1", "libGL.so", "libOpenGL.so.0"}) {
+            if (void* h = dlopen(so, RTLD_NOLOAD | RTLD_LAZY)) return h;
+        }
+        for (const char* so : {"libGL.so.1", "libGL.so", "libOpenGL.so.0"}) {
+            if (void* h = dlopen(so, RTLD_LAZY | RTLD_LOCAL)) return h;
+        }
+        return nullptr;
+    }();
 
     if (eglHandle) {
         auto eglCurr = reinterpret_cast<PFN_eglGetCurrentContext>(dlsym(eglHandle, "eglGetCurrentContext"));
@@ -117,16 +144,17 @@ void* resolveGlProc(const char* name) {
         }
     }
     if (glHandle) {
+        if (void* p = dlsym(glHandle, name)) return p;
         auto glxProc = reinterpret_cast<PFN_glXGetProcAddress>(dlsym(glHandle, "glXGetProcAddressARB"));
         if (!glxProc) glxProc = reinterpret_cast<PFN_glXGetProcAddress>(dlsym(glHandle, "glXGetProcAddress"));
         if (glxProc) {
             if (void* p = glxProc(reinterpret_cast<const unsigned char*>(name))) return p;
         }
-        if (void* p = dlsym(glHandle, name)) return p;
     }
     return dlsym(RTLD_DEFAULT, name);
 #endif
 }
+#endif // !__APPLE__
 
 std::mutex g_fallbackMutex;
 std::vector<rcp<Font>> g_fallbackFonts;
@@ -156,10 +184,19 @@ void ensureSystemFallbackFonts() {
         "C:\\Windows\\Fonts\\seguisym.ttf",
         "C:\\Windows\\Fonts\\arial.ttf",
     };
+#elif defined(__APPLE__)
+    const char* candidates[] = {
+        "/System/Library/Fonts/SFNS.ttf",
+        "/System/Library/Fonts/HelveticaNeue.ttc",
+        "/System/Library/Fonts/Supplemental/Arial.ttf",
+        "/System/Library/Fonts/Apple Symbols.ttf",
+    };
 #else
     const char* candidates[] = {
         "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
         "/usr/share/fonts/truetype/noto/NotoSans-Regular.ttf",
+        "/usr/share/fonts/noto/NotoSans-Regular.ttf",
+        "/usr/share/fonts/google-noto/NotoSans-Regular.ttf",
         "/usr/share/fonts/TTF/DejaVuSans.ttf",
     };
 #endif
@@ -294,7 +331,10 @@ struct NativeRiveSession {
     std::unique_ptr<ArtboardInstance> artboard;
     std::unique_ptr<StateMachineInstance> stateMachine;
     rcp<ViewModelInstance> viewModelInstance;
-    rcp<TextureRenderTargetGL> target;
+    rcp<RenderTarget> target;
+#ifdef __APPLE__
+    kittytune::rive_metal::MetalBackendState* metalState = nullptr;
+#endif
     uint32_t width = 0;
     uint32_t height = 0;
 
@@ -361,18 +401,23 @@ struct NativeRiveSession {
     }
 
     void restoreGlStateForSkia() {
+#ifndef __APPLE__
         if (!ctx) return;
         ctx->static_impl_cast<RenderContextGLImpl>()->unbindGLInternalResources();
         glDisable(GL_SCISSOR_TEST);
         glDisable(GL_DEPTH_TEST);
         glDisable(GL_STENCIL_TEST);
         glDisable(GL_CULL_FACE);
-        glDisable(GL_PRIMITIVE_RESTART_FIXED_INDEX);
+        if (GLAD_GL_version_es || GLAD_IS_GL_VERSION_AT_LEAST(4, 3)) {
+            glDisable(GL_PRIMITIVE_RESTART_FIXED_INDEX);
+        }
         glFrontFace(GL_CCW);
         glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
         if (GLAD_GL_ANGLE_provoking_vertex && glad_glProvokingVertexANGLE) {
             glad_glProvokingVertexANGLE(GL_LAST_VERTEX_CONVENTION_ANGLE);
         }
+        while (glGetError() != GL_NO_ERROR) {}
+#endif
     }
 };
 
@@ -403,6 +448,9 @@ Java_com_alananasss_kittytune_ui_yearlyplayback_NativeRiveBridge_nativeCreateOnC
     JNIEnv* /*env*/,
     jobject /*thiz*/)
 {
+#ifdef __APPLE__
+    return 0L;
+#else
     if (!gladLoadCustomLoader(reinterpret_cast<GLADloadfunc>(resolveGlProc))) {
         return 0L;
     }
@@ -420,6 +468,35 @@ Java_com_alananasss_kittytune_ui_yearlyplayback_NativeRiveBridge_nativeCreateOnC
     session->ctx = std::move(ctx);
     session->restoreGlStateForSkia();
     return reinterpret_cast<jlong>(session);
+#endif
+}
+
+JNIEXPORT jlong JNICALL
+Java_com_alananasss_kittytune_ui_yearlyplayback_NativeRiveBridge_nativeCreateOnMetalDevice(
+    JNIEnv* /*env*/,
+    jobject /*thiz*/,
+    jlong metalDevicePtr)
+{
+#ifdef __APPLE__
+    std::unique_ptr<RenderContext> ctx;
+    kittytune::rive_metal::MetalBackendState* metalState = nullptr;
+    if (!kittytune::rive_metal::createContext(metalDevicePtr, ctx, metalState) || !ctx || !metalState) {
+        return 0L;
+    }
+    {
+        std::lock_guard<std::mutex> lock(g_fallbackMutex);
+        Font::gFallbackProc = fallbackFontProc;
+    }
+
+    auto* session = new NativeRiveSession();
+    session->factory = std::make_unique<StbRiveFactory>(ctx.get());
+    session->ctx = std::move(ctx);
+    session->metalState = metalState;
+    return reinterpret_cast<jlong>(session);
+#else
+    (void)metalDevicePtr;
+    return 0L;
+#endif
 }
 
 JNIEXPORT void JNICALL
@@ -461,6 +538,12 @@ Java_com_alananasss_kittytune_ui_yearlyplayback_NativeRiveBridge_nativeResizeTar
     jint width,
     jint height)
 {
+#ifdef __APPLE__
+    (void)handle;
+    (void)width;
+    (void)height;
+    return 0;
+#else
     auto* s = reinterpret_cast<NativeRiveSession*>(handle);
     if (!s || !s->ctx || width <= 0 || height <= 0) return 0;
 
@@ -480,9 +563,10 @@ Java_com_alananasss_kittytune_ui_yearlyplayback_NativeRiveBridge_nativeResizeTar
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
     glBindTexture(GL_TEXTURE_2D, 0);
 
-    s->target = make_rcp<TextureRenderTargetGL>(w, h);
-    s->target->setBottomUp(false);
-    s->target->setTargetTexture(texId);
+    auto glTarget = make_rcp<TextureRenderTargetGL>(w, h);
+    glTarget->setBottomUp(false);
+    glTarget->setTargetTexture(texId);
+    s->target = std::move(glTarget);
     s->width = w;
     s->height = h;
 
@@ -498,6 +582,37 @@ Java_com_alananasss_kittytune_ui_yearlyplayback_NativeRiveBridge_nativeResizeTar
     s->restoreGlStateForSkia();
 
     return static_cast<jint>(texId);
+#endif
+}
+
+JNIEXPORT jlong JNICALL
+Java_com_alananasss_kittytune_ui_yearlyplayback_NativeRiveBridge_nativeResizeMetalTargetTexture(
+    JNIEnv* /*env*/,
+    jobject /*thiz*/,
+    jlong handle,
+    jint width,
+    jint height)
+{
+#ifdef __APPLE__
+    auto* s = reinterpret_cast<NativeRiveSession*>(handle);
+    if (!s || !s->ctx || !s->metalState || width <= 0 || height <= 0) return 0L;
+
+    const uint32_t w = static_cast<uint32_t>(width);
+    const uint32_t h = static_cast<uint32_t>(height);
+    int64_t texturePtr = 0;
+    if (!kittytune::rive_metal::resizeTargetTexture(
+            s->ctx.get(), s->metalState, w, h, s->target, texturePtr)) {
+        return 0L;
+    }
+    s->width = w;
+    s->height = h;
+    return static_cast<jlong>(texturePtr);
+#else
+    (void)handle;
+    (void)width;
+    (void)height;
+    return 0L;
+#endif
 }
 
 JNIEXPORT jboolean JNICALL
@@ -576,6 +691,9 @@ Java_com_alananasss_kittytune_ui_yearlyplayback_NativeRiveBridge_nativeSetImageP
     jbyte* ptr = env->GetByteArrayElements(rgbaPremulBytes, nullptr);
     if (!ptr) return JNI_FALSE;
 
+#ifdef __APPLE__
+    kittytune::rive_metal::ScopedAutoreleasePool pool;
+#endif
     rcp<RenderImage> img = s->ctx->makeImageFromPixels(
         static_cast<uint32_t>(width),
         static_cast<uint32_t>(height),
@@ -729,6 +847,19 @@ Java_com_alananasss_kittytune_ui_yearlyplayback_NativeRiveBridge_nativeRenderToT
         return env->NewStringUTF("");
     }
 
+#ifdef __APPLE__
+    if (!kittytune::rive_metal::renderFrame(
+            s->ctx.get(),
+            s->metalState,
+            s->target.get(),
+            s->artboard.get(),
+            s->stateMachine.get(),
+            s->width,
+            s->height,
+            dtSeconds)) {
+        return env->NewStringUTF("");
+    }
+#else
     const float dt = std::clamp(dtSeconds, 0.0f, 0.1f);
     if (s->stateMachine) {
         s->stateMachine->advanceAndApply(dt);
@@ -754,6 +885,7 @@ Java_com_alananasss_kittytune_ui_yearlyplayback_NativeRiveBridge_nativeRenderToT
     renderer.restore();
     s->ctx->flush({ .renderTarget = s->target.get() });
     s->restoreGlStateForSkia();
+#endif
 
     auto fired = s->collectFiredTriggers();
     return env->NewStringUTF(joinLines(fired).c_str());
@@ -767,6 +899,9 @@ Java_com_alananasss_kittytune_ui_yearlyplayback_NativeRiveBridge_nativeDestroy(
 {
     auto* s = reinterpret_cast<NativeRiveSession*>(handle);
     if (!s) return;
+#ifdef __APPLE__
+    kittytune::rive_metal::ScopedAutoreleasePool pool;
+#endif
     s->stateMachine.reset();
     s->artboard.reset();
     s->viewModelInstance = nullptr;
@@ -774,6 +909,9 @@ Java_com_alananasss_kittytune_ui_yearlyplayback_NativeRiveBridge_nativeDestroy(
     s->file = nullptr;
     s->factory.reset();
     s->ctx.reset();
+#ifdef __APPLE__
+    kittytune::rive_metal::destroyState(s->metalState);
+#endif
     delete s;
 }
 

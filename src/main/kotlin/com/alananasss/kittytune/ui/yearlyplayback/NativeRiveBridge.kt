@@ -1,5 +1,6 @@
 package com.alananasss.kittytune.ui.yearlyplayback
 
+import com.alananasss.kittytune.core.NativeRuntime
 import com.alananasss.kittytune.ui.theme.BundledFontFile
 import com.alananasss.kittytune.utils.Logger
 import java.io.File
@@ -7,11 +8,12 @@ import java.nio.file.Files
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * Minimal JNI bridge to `libkittytune_rive` (Rive C++ runtime + OpenGL/ANGLE PLS renderer).
+ * Minimal JNI bridge to `libkittytune_rive` (Rive C++ runtime + OpenGL/ANGLE on Windows/Linux
+ * and Metal on macOS).
  *
- * Designed for zero-copy rendering directly inside Nucleus Tao's active OpenGL/ANGLE context
- * via `TaoOpenGlRenderContext.withContextCurrent { ... }`, without creating a secondary GPU
- * context or reading pixels back through the CPU.
+ * Designed for zero-copy rendering directly inside Nucleus Tao's active GPU render context
+ * via `TaoOpenGlRenderContext.withContextCurrent` or `TaoMetalRenderContext.runOnGpuThread`,
+ * without creating a secondary display context or reading pixels back through the CPU.
  */
 object NativeRiveBridge {
     private const val TAG = "NativeRiveBridge"
@@ -29,13 +31,13 @@ object NativeRiveBridge {
         if (!loadAttempted.compareAndSet(false, true)) return isAvailable
 
         val osName = System.getProperty("os.name").orEmpty().lowercase()
-        if (!osName.contains("win") && !osName.contains("linux")) {
-            // macOS uses Tao Metal backend; Compose stage handles macOS until Metal backend is added.
-            return false
-        }
-
         val mappedName = System.mapLibraryName("kittytune_rive")
-        val candidates = listOf(mappedName, "libkittytune_rive.dll", "libkittytune_rive.so").distinct()
+        val platformCandidate = when {
+            osName.contains("win") -> "libkittytune_rive.dll"
+            osName.contains("mac") || osName.contains("darwin") -> "libkittytune_rive.dylib"
+            else -> "libkittytune_rive.so"
+        }
+        val candidates = listOf(mappedName, platformCandidate).distinct()
 
         // 1. Standard java.library.path (e.g. packaged app directory beside executable).
         runCatching {
@@ -44,13 +46,19 @@ object NativeRiveBridge {
             return true
         }
 
-        // 2. Next to current executable / working directory (local build fallback).
+        // 2. Packaged native directories and local build outputs.
         val localPaths = buildList {
             for (name in candidates) {
+                NativeRuntime.appDir?.let { appDir ->
+                    add(File(appDir, name))
+                    add(File(File(appDir, "lib"), name))
+                    add(File(File(appDir, "bin"), name))
+                }
                 add(File(name))
                 add(File("native", name))
                 add(File("build/native-rive-win", name))
                 add(File("build/native-rive-linux", name))
+                add(File("build/native-rive-mac", name))
                 add(File("build/generated/native-resources/native", name))
             }
         }
@@ -70,8 +78,11 @@ object NativeRiveBridge {
                 }
                 val outFile = File(tempDir, name)
                 val bytes = stream.use { it.readBytes() }
-                if (!outFile.exists() || outFile.length() != bytes.size.toLong()) {
-                    Files.write(outFile.toPath(), bytes)
+                val needsWrite = !outFile.exists() ||
+                    outFile.length() != bytes.size.toLong() ||
+                    !runCatching { outFile.readBytes().contentEquals(bytes) }.getOrDefault(false)
+                if (needsWrite) {
+                    runCatching { Files.write(outFile.toPath(), bytes) }
                 }
                 System.load(outFile.absolutePath)
                 true
@@ -101,11 +112,15 @@ object NativeRiveBridge {
 
     external fun nativeCreateOnCurrentGlContext(): Long
 
+    external fun nativeCreateOnMetalDevice(metalDevicePtr: Long): Long
+
     external fun nativePreloadSystemFallbackFonts()
 
     external fun nativeRegisterFallbackFont(fontBytes: ByteArray): Boolean
 
     external fun nativeResizeTargetTexture(handle: Long, width: Int, height: Int): Int
+
+    external fun nativeResizeMetalTargetTexture(handle: Long, width: Int, height: Int): Long
 
     external fun nativeLoadRivBytes(handle: Long, rivBytes: ByteArray): Boolean
 

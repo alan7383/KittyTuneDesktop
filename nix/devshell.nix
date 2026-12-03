@@ -38,6 +38,9 @@ pkgs.mkShell {
     jdk21
     gradle
     git
+    cmake
+    ninja
+    python3
     pkg-config
     alsa-plugins
     libpulseaudio

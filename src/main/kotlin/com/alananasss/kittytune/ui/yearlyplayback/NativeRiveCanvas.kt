@@ -43,6 +43,8 @@ import com.alananasss.kittytune.core.str
 import com.alananasss.kittytune.data.yearlyplayback.ArtBoardTextRun
 import com.alananasss.kittytune.data.yearlyplayback.YearlyPlaybackRepository
 import com.alananasss.kittytune.utils.Logger
+import dev.nucleusframework.window.tao.TaoGpuRenderContext
+import dev.nucleusframework.window.tao.TaoMetalRenderContext
 import dev.nucleusframework.window.tao.TaoOpenGlRenderContext
 import dev.nucleusframework.window.tao.rememberTaoGpuRenderContext
 import kotlinx.coroutines.Dispatchers
@@ -50,16 +52,21 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
+import org.jetbrains.skia.BackendRenderTarget
 import org.jetbrains.skia.BackendTexture
 import org.jetbrains.skia.Bitmap
 import org.jetbrains.skia.ColorAlphaType
+import org.jetbrains.skia.ColorSpace
 import org.jetbrains.skia.ColorType
+import org.jetbrains.skia.ContentChangeMode
 import org.jetbrains.skia.DirectContext
 import org.jetbrains.skia.EncodedImageFormat
 import org.jetbrains.skia.Image
 import org.jetbrains.skia.ImageInfo
 import org.jetbrains.skia.Rect
 import org.jetbrains.skia.SamplingMode
+import org.jetbrains.skia.Surface
+import org.jetbrains.skia.SurfaceColorFormat
 import org.jetbrains.skia.SurfaceOrigin
 import kotlin.math.roundToInt
 
@@ -67,29 +74,60 @@ private const val TAG = "NativeRiveCanvas"
 private const val GL_TEXTURE_2D = 0x0DE1
 private const val GL_RGBA8 = 0x8058
 
+private fun TaoGpuRenderContext.supportsZeroCopyRive(): Boolean =
+    this is TaoOpenGlRenderContext || (this is TaoMetalRenderContext && metalDevicePtr != 0L)
+
 /**
- * Holds all GPU/native Rive resources for a single Tao OpenGL/ANGLE context.
- * All native handle + GL texture operations run strictly inside [TaoOpenGlRenderContext.withContextCurrent].
+ * Holds all GPU/native Rive resources for a single Tao GPU context (OpenGL/ANGLE or Metal).
+ * All native handle + GPU texture operations run strictly inside the Tao render context thread.
  */
 private class ZeroCopyRiveHolder(
-    val glContext: TaoOpenGlRenderContext,
+    val renderContext: TaoGpuRenderContext,
 ) {
+    val isMetal: Boolean = renderContext is TaoMetalRenderContext
     var handle: Long = 0L
     var skiaImage: Image? = null
+    var metalBackendRt: BackendRenderTarget? = null
+    var metalSurface: Surface? = null
     var targetWidth: Int = 0
     var targetHeight: Int = 0
     var rivLoaded: Boolean = false
     var artboardReady: Boolean = false
     var disposed: Boolean = false
 
-    inline fun <T> withGl(crossinline block: (DirectContext) -> T): T? {
+    inline fun <T> withGpu(crossinline block: (DirectContext) -> T): T? {
         if (disposed) return null
         return runCatching {
-            glContext.withContextCurrent {
-                if (disposed) return@withContextCurrent null
-                block(glContext.skiaContext)
+            when (renderContext) {
+                is TaoOpenGlRenderContext -> renderContext.withContextCurrent {
+                    if (disposed) return@withContextCurrent null
+                    block(renderContext.skiaContext)
+                }
+                is TaoMetalRenderContext -> renderContext.runOnGpuThread {
+                    if (disposed) return@runOnGpuThread null
+                    block(renderContext.skiaContext)
+                }
+                else -> null
             }
         }.getOrNull()
+    }
+
+    fun refreshMetalSnapshot(skia: DirectContext) {
+        val surface = metalSurface ?: return
+        surface.notifyContentWillChange(ContentChangeMode.RETAIN)
+        val snap = runCatching { surface.makeImageSnapshot() }.getOrNull() ?: return
+        skiaImage?.let { old -> runCatching { old.close() } }
+        skiaImage = snap
+        skia.flush()
+    }
+
+    fun renderToTargetLocked(skia: DirectContext, dtSeconds: Float): String {
+        val fired = NativeRiveBridge.nativeRenderToTarget(handle, dtSeconds)
+        if (isMetal) {
+            refreshMetalSnapshot(skia)
+        }
+        skia.resetAll()
+        return fired
     }
 
     fun releaseTargetTexture(skia: DirectContext) {
@@ -97,6 +135,14 @@ private class ZeroCopyRiveHolder(
             runCatching { img.close() }
         }
         skiaImage = null
+        metalSurface?.let { surf ->
+            runCatching { surf.close() }
+        }
+        metalSurface = null
+        metalBackendRt?.let { rt ->
+            runCatching { rt.close() }
+        }
+        metalBackendRt = null
         targetWidth = 0
         targetHeight = 0
         skia.resetAll()
@@ -106,16 +152,16 @@ private class ZeroCopyRiveHolder(
      * Captures the currently displayed Rive GPU texture into PNG bytes on demand (Share flow only,
      * never on the per-frame render loop).
      */
-    fun captureCurrentFramePng(): ByteArray? = withGl { skia ->
-        val img = skiaImage ?: return@withGl null
-        if (!artboardReady || handle == 0L) return@withGl null
+    fun captureCurrentFramePng(): ByteArray? = withGpu { skia ->
+        val img = skiaImage ?: return@withGpu null
+        if (!artboardReady || handle == 0L || img.isClosed) return@withGpu null
         val w = img.width
         val h = img.height
-        if (w <= 0 || h <= 0) return@withGl null
+        if (w <= 0 || h <= 0) return@withGpu null
         val info = ImageInfo(w, h, ColorType.RGBA_8888, ColorAlphaType.PREMUL)
         Bitmap().use { bmp ->
-            if (!bmp.allocPixels(info)) return@withGl null
-            if (!img.readPixels(skia, bmp)) return@withGl null
+            if (!bmp.allocPixels(info)) return@withGpu null
+            if (!img.readPixels(skia, bmp)) return@withGpu null
             skia.resetAll()
             Image.makeFromBitmap(bmp).use { raster ->
                 raster.encodeToData(EncodedImageFormat.PNG)?.use { data -> data.bytes }
@@ -125,23 +171,24 @@ private class ZeroCopyRiveHolder(
 }
 
 /**
- * Checks whether the current window can render Rive via zero-copy OpenGL/ANGLE texture sharing.
+ * Checks whether the current window can render Rive via zero-copy OpenGL/ANGLE or Metal texture sharing.
  */
 @Composable
 fun rememberCanUseZeroCopyRive(): Boolean {
     val renderContext = rememberTaoGpuRenderContext()
     val software = GraphicsInUse.current().software
     return remember(renderContext, software) {
-        renderContext is TaoOpenGlRenderContext &&
+        renderContext != null &&
+            renderContext.supportsZeroCopyRive() &&
             !software &&
             NativeRiveBridge.ensureLoaded()
     }
 }
 
 /**
- * Native 100% zero-copy GPU Rive surface sharing a GL/ANGLE texture directly with Compose Skia.
+ * Native 100% zero-copy GPU Rive surface sharing a GL/ANGLE or Metal texture directly with Compose Skia.
  *
- * If hardware GL/ANGLE context initialization or `.riv` import fails, invokes [onFallback] so
+ * If hardware GPU context initialization or `.riv` import fails, invokes [onFallback] so
  * the caller can cleanly display the Compose Expressive slide fallback.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -162,8 +209,12 @@ fun ZeroCopyNativeRiveView(
     onFallback: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val renderContext = rememberTaoGpuRenderContext() as? TaoOpenGlRenderContext
-    if (renderContext == null || GraphicsInUse.current().software || !NativeRiveBridge.ensureLoaded()) {
+    val renderContext = rememberTaoGpuRenderContext()
+    if (renderContext == null ||
+        !renderContext.supportsZeroCopyRive() ||
+        GraphicsInUse.current().software ||
+        !NativeRiveBridge.ensureLoaded()
+    ) {
         LaunchedEffect(Unit) { onFallback() }
         return
     }
@@ -190,22 +241,27 @@ fun ZeroCopyNativeRiveView(
     }
 
     // 1. Paint an initial loading frame first so the UI never freezes on navigation, then
-    // initialize Rive GL context inside Tao's active GPU/ANGLE context.
+    // initialize Rive inside Tao's active GPU context (GL/ANGLE or Metal).
     DisposableEffect(holder) {
         latestOnRegisterSlideCapture { holder.captureCurrentFramePng() }
         onDispose {
             latestOnRegisterSlideCapture(null)
             holder.disposed = true
+            val disposeBlock: () -> Unit = {
+                val skia = renderContext.skiaContext
+                holder.releaseTargetTexture(skia)
+                val h = holder.handle
+                holder.handle = 0L
+                if (h != 0L) {
+                    NativeRiveBridge.nativeDestroy(h)
+                }
+                skia.resetAll()
+            }
             runCatching {
-                renderContext.withContextCurrent {
-                    val skia = renderContext.skiaContext
-                    holder.releaseTargetTexture(skia)
-                    val h = holder.handle
-                    holder.handle = 0L
-                    if (h != 0L) {
-                        NativeRiveBridge.nativeDestroy(h)
-                    }
-                    skia.resetAll()
+                when (renderContext) {
+                    is TaoOpenGlRenderContext -> renderContext.withContextCurrent(disposeBlock)
+                    is TaoMetalRenderContext -> renderContext.runOnGpuThread(disposeBlock)
+                    else -> Unit
                 }
             }
         }
@@ -217,14 +273,17 @@ fun ZeroCopyNativeRiveView(
         withFrameNanos { }
         if (holder.disposed) return@LaunchedEffect
 
-        val created = holder.withGl { skia ->
-            val h = NativeRiveBridge.nativeCreateOnCurrentGlContext()
+        val created = holder.withGpu { skia ->
+            val h = when (renderContext) {
+                is TaoMetalRenderContext -> NativeRiveBridge.nativeCreateOnMetalDevice(renderContext.metalDevicePtr)
+                else -> NativeRiveBridge.nativeCreateOnCurrentGlContext()
+            }
             skia.resetAll()
             h
         } ?: 0L
 
         if (created == 0L) {
-            Logger.e(TAG, "Rive GL context unsupported on current driver; falling back to Compose")
+            Logger.e(TAG, "Rive GPU context unsupported on current driver; falling back to Compose")
             latestOnFallback()
         } else {
             holder.handle = created
@@ -236,7 +295,7 @@ fun ZeroCopyNativeRiveView(
     // 2. Load `.riv` file bytes and inject external image assets (track covers, avatars) in parallel.
     LaunchedEffect(nativeReady, rivBytes) {
         if (!nativeReady || holder.handle == 0L) return@LaunchedEffect
-        val loaded = holder.withGl { skia ->
+        val loaded = holder.withGpu { skia ->
             val ok = NativeRiveBridge.nativeLoadRivBytes(holder.handle, rivBytes)
             skia.resetAll()
             ok
@@ -253,7 +312,7 @@ fun ZeroCopyNativeRiveView(
 
     LaunchedEffect(rivRevision, imageAssets) {
         if (!nativeReady || !holder.rivLoaded || holder.handle == 0L || imageAssets.isEmpty()) return@LaunchedEffect
-        val assetNamesRaw = holder.withGl {
+        val assetNamesRaw = holder.withGpu {
             NativeRiveBridge.nativeListImageAssetNames(holder.handle)
         }.orEmpty()
         val requiredAssets = assetNamesRaw.lineSequence()
@@ -275,21 +334,22 @@ fun ZeroCopyNativeRiveView(
         }
 
         if (decodedAssets.isNotEmpty() && !holder.disposed) {
-            holder.withGl { skia ->
+            holder.withGpu { skia ->
                 for ((assetName, decoded) in decodedAssets) {
                     val (imgW, imgH, rgba) = decoded
                     NativeRiveBridge.nativeSetImagePixelsRgba(holder.handle, assetName, imgW, imgH, rgba)
                 }
                 if (isArtboardSlide && holder.artboardReady && holder.skiaImage != null) {
-                    NativeRiveBridge.nativeRenderToTarget(holder.handle, 0f)
+                    holder.renderToTargetLocked(skia, 0f)
+                } else {
+                    skia.resetAll()
                 }
-                skia.resetAll()
             }
             frameCounter++
         }
     }
 
-    // 3. Allocate or resize the shared GL_RGBA8 texture adopted by Skia (zero CPU copy).
+    // 3. Allocate or resize the shared GPU texture adopted by Skia (zero CPU copy).
     val targetPxW = remember(viewW, viewH) {
         if (viewW <= 0 || viewH <= 0) 0 else viewW.coerceIn(320, 1080)
     }
@@ -303,33 +363,65 @@ fun ZeroCopyNativeRiveView(
             return@LaunchedEffect
         }
 
-        holder.withGl { skia ->
+        holder.withGpu { skia ->
             holder.releaseTargetTexture(skia)
-            val texId = NativeRiveBridge.nativeResizeTargetTexture(holder.handle, targetPxW, targetPxH)
-            skia.resetAll()
-            if (texId != 0) {
-                BackendTexture.makeGL(
-                    width = targetPxW,
-                    height = targetPxH,
-                    isMipmapped = false,
-                    textureId = texId,
-                    textureTarget = GL_TEXTURE_2D,
-                    textureFormat = GL_RGBA8,
-                ).use { backendTex ->
-                    holder.skiaImage = Image.adoptTextureFrom(
-                        context = skia,
-                        backendTexture = backendTex,
-                        origin = SurfaceOrigin.TOP_LEFT,
-                        colorType = ColorType.RGBA_8888,
-                    )
+            if (holder.isMetal) {
+                val mtlTexPtr = NativeRiveBridge.nativeResizeMetalTargetTexture(holder.handle, targetPxW, targetPxH)
+                if (mtlTexPtr != 0L) {
+                    val rt = BackendRenderTarget.makeMetal(targetPxW, targetPxH, mtlTexPtr)
+                    val surface = runCatching {
+                        Surface.makeFromBackendRenderTarget(
+                            context = skia,
+                            rt = rt,
+                            origin = SurfaceOrigin.TOP_LEFT,
+                            colorFormat = SurfaceColorFormat.BGRA_8888,
+                            colorSpace = ColorSpace.sRGB,
+                        )
+                    }.getOrNull()
+                    if (surface != null) {
+                        holder.metalBackendRt = rt
+                        holder.metalSurface = surface
+                        holder.targetWidth = targetPxW
+                        holder.targetHeight = targetPxH
+                        holder.refreshMetalSnapshot(skia)
+                        if (holder.artboardReady) {
+                            holder.renderToTargetLocked(skia, 0f)
+                            if (!firstFrameRendered) {
+                                firstFrameRendered = true
+                                latestOnFirstFrameReady()
+                            }
+                        }
+                    } else {
+                        runCatching { rt.close() }
+                    }
                 }
-                holder.targetWidth = targetPxW
-                holder.targetHeight = targetPxH
-                if (holder.artboardReady) {
-                    NativeRiveBridge.nativeRenderToTarget(holder.handle, 0f)
-                    if (!firstFrameRendered) {
-                        firstFrameRendered = true
-                        latestOnFirstFrameReady()
+            } else {
+                val texId = NativeRiveBridge.nativeResizeTargetTexture(holder.handle, targetPxW, targetPxH)
+                skia.resetAll()
+                if (texId != 0) {
+                    BackendTexture.makeGL(
+                        width = targetPxW,
+                        height = targetPxH,
+                        isMipmapped = false,
+                        textureId = texId,
+                        textureTarget = GL_TEXTURE_2D,
+                        textureFormat = GL_RGBA8,
+                    ).use { backendTex ->
+                        holder.skiaImage = Image.adoptTextureFrom(
+                            context = skia,
+                            backendTexture = backendTex,
+                            origin = SurfaceOrigin.TOP_LEFT,
+                            colorType = ColorType.RGBA_8888,
+                        )
+                    }
+                    holder.targetWidth = targetPxW
+                    holder.targetHeight = targetPxH
+                    if (holder.artboardReady) {
+                        holder.renderToTargetLocked(skia, 0f)
+                        if (!firstFrameRendered) {
+                            firstFrameRendered = true
+                            latestOnFirstFrameReady()
+                        }
                     }
                 }
             }
@@ -342,7 +434,7 @@ fun ZeroCopyNativeRiveView(
     // or is explicitly restarted (e.g. re-selecting a slide from Bento overview).
     LaunchedEffect(nativeReady, rivRevision, artboardName, textRuns, artboardResetKey, isArtboardSlide) {
         if (!nativeReady || !holder.rivLoaded || holder.handle == 0L || !isArtboardSlide) return@LaunchedEffect
-        val selected = holder.withGl { skia ->
+        val selected = holder.withGpu { skia ->
             val ok = NativeRiveBridge.nativeSelectArtboard(holder.handle, artboardName)
             if (ok) {
                 for (run in textRuns) {
@@ -352,7 +444,7 @@ fun ZeroCopyNativeRiveView(
                     NativeRiveBridge.nativeSetBoolean(holder.handle, k, v)
                 }
                 if (holder.skiaImage != null) {
-                    NativeRiveBridge.nativeRenderToTarget(holder.handle, 0f)
+                    holder.renderToTargetLocked(skia, 0f)
                     if (!firstFrameRendered) {
                         firstFrameRendered = true
                         latestOnFirstFrameReady()
@@ -369,14 +461,15 @@ fun ZeroCopyNativeRiveView(
     // Keep ViewModel boolean bindings (e.g. playlist like state) synchronized reactively.
     LaunchedEffect(nativeReady, rivRevision, artboardName, booleanStates, isArtboardSlide) {
         if (!nativeReady || !holder.artboardReady || holder.handle == 0L || !isArtboardSlide || booleanStates.isEmpty()) return@LaunchedEffect
-        holder.withGl { skia ->
+        holder.withGpu { skia ->
             for ((k, v) in booleanStates) {
                 NativeRiveBridge.nativeSetBoolean(holder.handle, k, v)
             }
             if (holder.skiaImage != null) {
-                NativeRiveBridge.nativeRenderToTarget(holder.handle, 0f)
+                holder.renderToTargetLocked(skia, 0f)
+            } else {
+                skia.resetAll()
             }
-            skia.resetAll()
         }
         frameCounter++
     }
@@ -386,10 +479,9 @@ fun ZeroCopyNativeRiveView(
         if (!nativeReady || !holder.rivLoaded || holder.handle == 0L || !isArtboardSlide) return@LaunchedEffect
         var lastNanos = 0L
         if (isPaused || !isStageVisible) {
-            holder.withGl { skia ->
+            holder.withGpu { skia ->
                 if (holder.artboardReady && holder.skiaImage != null) {
-                    val fired = NativeRiveBridge.nativeRenderToTarget(holder.handle, 0f)
-                    skia.resetAll()
+                    val fired = holder.renderToTargetLocked(skia, 0f)
                     dispatchTriggers(fired)
                     if (!firstFrameRendered) {
                         firstFrameRendered = true
@@ -406,10 +498,8 @@ fun ZeroCopyNativeRiveView(
                 val dt = if (lastNanos == 0L) 0f else ((frameNanos - lastNanos) / 1_000_000_000f).coerceIn(0f, 0.05f)
                 lastNanos = frameNanos
                 if (holder.artboardReady && holder.skiaImage != null) {
-                    val fired = holder.withGl { skia ->
-                        val trig = NativeRiveBridge.nativeRenderToTarget(holder.handle, dt)
-                        skia.resetAll()
-                        trig
+                    val fired = holder.withGpu { skia ->
+                        holder.renderToTargetLocked(skia, dt)
                     }
                     dispatchTriggers(fired)
                     if (!firstFrameRendered) {
@@ -432,7 +522,7 @@ fun ZeroCopyNativeRiveView(
                 val downNy = (down.position.y / h).coerceIn(0f, 1f)
 
                 if (nativeReady && holder.handle != 0L && holder.artboardReady) {
-                    val res = holder.withGl { skia ->
+                    val res = holder.withGpu { skia ->
                         NativeRiveBridge.nativePointerEvent(holder.handle, 0, downNx, downNy).also {
                             skia.resetAll()
                         }
@@ -452,7 +542,7 @@ fun ZeroCopyNativeRiveView(
                             lastPos = change.position
                             val mx = (lastPos.x / w).coerceIn(0f, 1f)
                             val my = (lastPos.y / h).coerceIn(0f, 1f)
-                            holder.withGl { skia ->
+                            holder.withGpu { skia ->
                                 NativeRiveBridge.nativePointerEvent(holder.handle, 1, mx, my)
                                 skia.resetAll()
                             }
@@ -461,7 +551,7 @@ fun ZeroCopyNativeRiveView(
                         val upNx = (change.position.x / w).coerceIn(0f, 1f)
                         val upNy = (change.position.y / h).coerceIn(0f, 1f)
                         if (nativeReady && holder.handle != 0L && holder.artboardReady) {
-                            val res = holder.withGl { skia ->
+                            val res = holder.withGpu { skia ->
                                 NativeRiveBridge.nativePointerEvent(holder.handle, 2, upNx, upNy).also {
                                     skia.resetAll()
                                 }
@@ -493,7 +583,7 @@ fun ZeroCopyNativeRiveView(
             // Recompose/redraw only the draw phase on each GPU render frame while visible.
             val tick = frameCounter
             val img = holder.skiaImage
-            if (isStageVisible && tick >= 0L && img != null && firstFrameRendered) {
+            if (isStageVisible && tick >= 0L && img != null && !img.isClosed && firstFrameRendered) {
                 drawIntoCanvas { canvas ->
                     canvas.skiaCanvas.drawImageRect(
                         img,

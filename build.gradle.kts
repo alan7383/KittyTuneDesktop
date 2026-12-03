@@ -948,6 +948,64 @@ val compileNativeWidevine = tasks.register<Exec>("compileNativeWidevine") {
     }
 }
 
+val compileNativeRive = tasks.register<Exec>("compileNativeRive") {
+    description = "Builds the native Rive JNI library from C++/Objective-C++ sources into generated resources."
+    val osName = System.getProperty("os.name").lowercase()
+    val isMac = osName.contains("mac")
+    val libExt = if (desktopIsWindows) "dll" else if (isMac) "dylib" else "so"
+    val libName = "libkittytune_rive.$libExt"
+    val buildSubDir = if (desktopIsWindows) "native-rive-win" else if (isMac) "native-rive-mac" else "native-rive-linux"
+    val outDir = layout.buildDirectory.dir("generated/native-resources/native")
+    val buildDir = layout.buildDirectory.dir(buildSubDir)
+    val fetchContentDir = gradle.gradleUserHomeDir.resolve("caches/kittytune-rive-deps")
+    val riveDepsRoot = providers.gradleProperty("riveDepsRoot")
+        .orElse(providers.environmentVariable("RIVE_DEPS_ROOT"))
+        .orNull
+        .orEmpty()
+    val javaHome = System.getProperty("java.home") ?: System.getenv("JAVA_HOME") ?: ""
+
+    inputs.files(
+        "src/main/cpp/rive/CMakeLists.txt",
+        "src/main/cpp/rive/KittyTuneRiveJNI.cpp",
+        "src/main/cpp/rive/KittyTuneRiveBackend.hpp",
+        "src/main/cpp/rive/KittyTuneRiveMetal.mm",
+        "scripts/build-native-rive.sh",
+        "scripts/build-native-rive.ps1"
+    )
+    outputs.file(outDir.map { it.file(libName) })
+
+    if (desktopIsWindows) {
+        val args = mutableListOf(
+            "powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
+            "-File", project.file("scripts/build-native-rive.ps1").absolutePath,
+            "-BuildDir", buildDir.get().asFile.absolutePath,
+            "-OutDir", outDir.get().asFile.absolutePath,
+            "-FetchContentBaseDir", fetchContentDir.absolutePath
+        )
+        if (javaHome.isNotBlank()) {
+            args.addAll(listOf("-JavaHome", javaHome))
+        }
+        if (riveDepsRoot.isNotBlank()) {
+            args.addAll(listOf("-RiveDepsRoot", riveDepsRoot))
+        }
+        commandLine(args)
+    } else {
+        val args = mutableListOf(
+            "bash", project.file("scripts/build-native-rive.sh").absolutePath,
+            "--build-dir", buildDir.get().asFile.absolutePath,
+            "--out-dir", outDir.get().asFile.absolutePath,
+            "--fetchcontent-base-dir", fetchContentDir.absolutePath
+        )
+        if (javaHome.isNotBlank()) {
+            args.addAll(listOf("--java-home", javaHome))
+        }
+        if (riveDepsRoot.isNotBlank()) {
+            args.addAll(listOf("--rive-deps-root", riveDepsRoot))
+        }
+        commandLine(args)
+    }
+}
+
 val compileCdmNativeHost = tasks.register<Exec>("compileCdmNativeHost") {
     description = "Builds the native Linux-CDM host (ktcdm.exe) from source into generated resources."
     enabled = desktopIsWindows
@@ -982,6 +1040,7 @@ sourceSets.main {
 
     val extension = if (desktopIsWindows) "dll" else if (isMac) "dylib" else "so"
     resources.exclude("native/libkittytune_audio_dsp.$extension")
+    resources.exclude("native/libkittytune_rive.$extension")
     // Demucs CLI binaries (31-34 MB) are downloaded on-demand with the model when Karaoke is enabled.
     resources.exclude("native/**/demucs*")
     if (desktopIsWindows) {
@@ -1010,6 +1069,7 @@ sourceSets.main {
 tasks.named<ProcessResources>("processResources") {
     dependsOn(compileNativeDSP)
     dependsOn(compileNativeWidevine)
+    dependsOn(compileNativeRive)
     if (desktopIsWindows) dependsOn(compileCdmNativeHost)
     from(layout.buildDirectory.dir("generated/native-resources")) {
         if (desktopIsWindows) {

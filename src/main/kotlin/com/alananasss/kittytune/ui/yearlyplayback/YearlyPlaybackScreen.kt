@@ -649,7 +649,7 @@ internal fun WrappedVerticalPhoneStoryStage(
             }
 
             // Interactive Compose stage when a slide isn't a Rive artboard (SavePlaylist / OpenInsights)
-            // or on SOFTWARE_COMPAT / macOS / offline fallback without `.riv`.
+            // or on SOFTWARE_COMPAT / headless / offline fallback without `.riv`.
             if (!renderNativeForActiveSlide && isStageVisible) {
                 CompositionLocalProvider(LocalContentColor provides fallbackPalette.onContainer) {
                     Box(

@@ -38,6 +38,7 @@ native/generators/__pycache__/
 /release/
 *.txt
 !src/main/resources/fonts/OFL-KittyTuneFlex.txt
+!src/main/cpp/rive/CMakeLists.txt
 context_dump.txt
 *.msi
 *.dll
