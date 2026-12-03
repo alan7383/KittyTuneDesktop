@@ -113,9 +113,10 @@ class MacNowPlayingService(
 
         val fields = listOf(
             "UPDATE",
-            track.displayTitle.orEmpty(),
+            track.title.orEmpty(),
             track.displayArtist,
-            track.displayAlbumTitle.orEmpty(),
+            (track.publisherMetadata?.albumTitle
+                ?: track.publisherMetadata?.releaseTitle).orEmpty(),
             track.fullResArtwork.orEmpty(),
             if (playing) "1" else "0",
             position.coerceAtLeast(0).toString(),

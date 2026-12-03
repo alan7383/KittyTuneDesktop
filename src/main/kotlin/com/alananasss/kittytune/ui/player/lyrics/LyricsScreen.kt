@@ -178,7 +178,7 @@ import kotlin.math.roundToInt
                                         Spacer(Modifier.width(10.dp))
                                         Column(horizontalAlignment = Alignment.Start) {
                                             Text(
-                                                text = currentTrack.displayTitle.orEmpty(),
+                                                text = currentTrack.title.orEmpty(),
                                                 style = MaterialTheme.typography.titleMedium,
                                                 fontWeight = FontWeight.Bold,
                                                 color = MaterialTheme.colorScheme.onSurface,

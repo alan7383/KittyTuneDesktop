@@ -219,7 +219,7 @@ fun ExpandedQueueScreen(
                                     .alpha(itemAlpha)
                             ) {
                                 Text(
-                                    text = track.displayTitle
+                                    text = track.title
                                         ?: str("generic_title"),
                                     style = MaterialTheme.typography.bodyLarge,
                                     fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Medium,

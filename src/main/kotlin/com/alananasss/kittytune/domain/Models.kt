@@ -479,36 +479,13 @@
             )
         }
 
-        private val creditedArtist: String?
+        val displayArtist: String
             get() = artists?.takeIf { it.isNotEmpty() }
                 ?.distinctBy { it.id.ifBlank { it.name } }
                 ?.joinToString(", ") { it.name }?.takeIf { it.isNotBlank() }
                 ?: publisherMetadata?.artist?.takeIf { it.isNotBlank() }
-
-        private val usesSoundCloudTitles: Boolean
-            get() = (source.isNullOrBlank() || source.equals("soundcloud", ignoreCase = true)) &&
-                usesSoundCloudMetadata(permalink?.takeIf { ':' in it }, permalinkUrl)
-
-        private val titleCredit: SoundCloudTitleCredit?
-            get() = if (usesSoundCloudTitles) {
-                soundCloudTitleCredit(title, user?.username, creditedArtist, artists.orEmpty().any { it.name.isNotBlank() })
-            } else null
-
-        val displayTitle: String? get() = titleCredit?.title ?: title
-
-        val displayArtist: String
-            get() = titleCredit?.artist ?: creditedArtist
                 ?: user?.username?.takeIf { it.isNotBlank() }
                 ?: ""
-
-        val displayAlbumTitle: String?
-            get() = albumTitleForDisplay(
-                publisherMetadata?.albumTitle?.takeIf { it.isNotBlank() }
-                    ?: publisherMetadata?.releaseTitle?.takeIf { it.isNotBlank() },
-            )
-
-        internal fun albumTitleForDisplay(name: String?): String? =
-            if (usesSoundCloudTitles) withoutArtistPrefix(name, displayArtist, creditedArtist, user?.username) else name
 
         val isSnipped: Boolean
             get() = policy.equals("SNIP", ignoreCase = true) ||
@@ -749,11 +726,6 @@
                     playlistType?.equals("ep", ignoreCase = true) == true ||
                     playlistType?.equals("single", ignoreCase = true) == true ||
                     playlistType?.equals("compilation", ignoreCase = true) == true
-
-        val displayTitle: String?
-            get() = if (isRealAlbum && usesSoundCloudMetadata(urn, permalinkUrl)) {
-                withoutArtistPrefix(title, user?.username)
-            } else title
 
         val numericId: Long
             get() {

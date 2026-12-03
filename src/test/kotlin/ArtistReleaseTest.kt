@@ -47,23 +47,21 @@ class ArtistReleaseTest {
     }
 
     @Test
-    fun metadataOnlyAlbumGroupingAcceptsThePrefixedAndDisplayNames() {
-        val songWithPrefix = song(1L, "Artist – First Song").copy(
+    fun metadataOnlyAlbumGroupingKeepsExactTitlesAndCollapsesMatchingAlbumTitles() {
+        val songWithReleaseTitle = song(1L, "Artist – First Song").copy(
             publisherMetadata = TrackPublisherMetadata(releaseTitle = "Artist — The Album"),
         )
-        val songWithDisplayName = song(2L, "Artist – Second Song").copy(
-            publisherMetadata = TrackPublisherMetadata(albumTitle = "The Album"),
+        val songWithAlbumTitle = song(2L, "Artist – Second Song").copy(
+            publisherMetadata = TrackPublisherMetadata(albumTitle = "Artist — The Album"),
         )
         val record = album(tracks = emptyList()).copy(title = "Artist — The Album")
 
-        assertEquals("First Song", ArtistRelease.Song(songWithPrefix).title)
-        assertEquals("The Album", ArtistRelease.Record(record).title)
-        for (album in listOf(record, record.copy(title = "The Album"))) {
-            assertEquals(
-                listOf(ArtistRelease.Record(album)),
-                ArtistRelease.latestOf(listOf(songWithPrefix, songWithDisplayName), listOf(album)),
-            )
-        }
+        assertEquals("Artist – First Song", ArtistRelease.Song(songWithReleaseTitle).title)
+        assertEquals("Artist — The Album", ArtistRelease.Record(record).title)
+        assertEquals(
+            listOf(ArtistRelease.Record(record)),
+            ArtistRelease.latestOf(listOf(songWithReleaseTitle, songWithAlbumTitle), listOf(record)),
+        )
     }
 
     @Test

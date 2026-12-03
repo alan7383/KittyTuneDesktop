@@ -3,7 +3,6 @@ package com.alananasss.kittytune.ui.profile
 import com.alananasss.kittytune.data.network.SoundCloudApi
 import com.alananasss.kittytune.domain.Playlist
 import com.alananasss.kittytune.domain.Track
-import com.alananasss.kittytune.domain.withoutArtistPrefix
 import java.time.LocalDate
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
@@ -19,7 +18,7 @@ internal sealed interface ArtistRelease {
 
     data class Song(val track: Track) : ArtistRelease {
         override val key get() = "track:${track.catalogSource}:${track.id}"
-        override val title get() = track.displayTitle.orEmpty()
+        override val title get() = track.title.orEmpty()
         override val artist get() = track.displayArtist.ifBlank { track.user?.username.orEmpty() }
         override val artworkUrl get() = track.fullResArtwork
         override val day = ReleaseDate.parse(track.releaseDate) ?: ReleaseDate.parse(track.createdAt)
@@ -28,7 +27,7 @@ internal sealed interface ArtistRelease {
     data class Record(val playlist: Playlist) : ArtistRelease {
         val destination get() = playlist.urn?.takeIf { it.startsWith("spotify:album:") } ?: playlist.id.toString()
         override val key get() = "album:$destination"
-        override val title get() = playlist.displayTitle.orEmpty()
+        override val title get() = playlist.title.orEmpty()
         override val artist get() = playlist.user?.username.orEmpty()
         override val artworkUrl get() = playlist.fullResArtwork
         override val day = ReleaseDate.parse(playlist.releaseDate) ?: ReleaseDate.parse(playlist.createdAt)
@@ -49,10 +48,9 @@ internal sealed interface ArtistRelease {
                     playlist.urn?.substringAfterLast(':'),
                 ).map { source to it }
             }.toHashSet()
-            val ownedTitles = albums.flatMap { album ->
-                val owner = album.playlist.user?.id?.takeIf { it > 0 } ?: return@flatMap emptyList()
-                listOfNotNull(album.playlist.title.releaseTitleKey(), album.title.releaseTitleKey())
-                    .map { Triple(album.playlist.catalogSource, owner, it) }
+            val ownedTitles = albums.mapNotNull { album ->
+                val owner = album.playlist.user?.id?.takeIf { it > 0 } ?: return@mapNotNull null
+                album.playlist.title.releaseTitleKey()?.let { Triple(album.playlist.catalogSource, owner, it) }
             }.toHashSet()
 
             val standalone = tracks.asSequence()
@@ -66,10 +64,7 @@ internal sealed interface ArtistRelease {
                         albumId != null && (source to albumId) in albumIds ||
                         albumId == null && owner != null && listOf(metadata?.albumTitle, metadata?.releaseTitle)
                             .any { title ->
-                                val shortTitle = if (source == "soundcloud") withoutArtistPrefix(title, track.user?.username) else title
-                                listOf(title, shortTitle).any { candidate ->
-                                    candidate.releaseTitleKey()?.let { Triple(source, owner, it) in ownedTitles } == true
-                                }
+                                title.releaseTitleKey()?.let { Triple(source, owner, it) in ownedTitles } == true
                             }
                 }
                 .map(::Song)

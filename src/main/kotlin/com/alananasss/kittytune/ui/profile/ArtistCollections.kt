@@ -167,7 +167,7 @@ internal fun ReleaseGridScreen(
 /** A release's cover with its name, and under it what it is and when it came out. */
 @Composable
 private fun ReleaseCard(release: Playlist, onClick: () -> Unit) {
-    ReleaseTile(release.displayTitle.orEmpty(), release.fullResArtwork, releaseDetails(release), onClick)
+    ReleaseTile(release.title.orEmpty(), release.fullResArtwork, releaseDetails(release), onClick)
 }
 
 @Composable

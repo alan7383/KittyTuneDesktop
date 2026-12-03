@@ -85,9 +85,9 @@ class WindowsSmtcService(
     ) {
         if (!enabled) return
         val update = Update(
-            title = track?.displayTitle.orEmpty(),
+            title = track?.title.orEmpty(),
             artist = track?.displayArtist.orEmpty(),
-            album = track?.displayAlbumTitle.orEmpty(),
+            album = (track?.publisherMetadata?.albumTitle ?: track?.publisherMetadata?.releaseTitle).orEmpty(),
             artwork = track?.fullResArtwork.orEmpty(),
             playing = isPlaying,
             positionMs = positionMs.coerceAtLeast(0L),

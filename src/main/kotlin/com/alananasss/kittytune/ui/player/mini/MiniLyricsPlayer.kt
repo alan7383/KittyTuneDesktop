@@ -701,7 +701,7 @@ private fun MiniLyricsContent(
     }
     val trackInfo = track?.let {
         val artist = it.displayArtist.ifBlank { it.user?.username.orEmpty() }
-        val title = it.displayTitle.orEmpty()
+        val title = it.title.orEmpty()
         if (artist.isNotBlank()) "$title • $artist" else title
     }.orEmpty()
 
@@ -818,7 +818,7 @@ private fun MiniLyricsContent(
                     else -> {
                         Column(verticalArrangement = Arrangement.Center) {
                             Text(
-                                text = track.displayTitle.orEmpty(),
+                                text = track.title.orEmpty(),
                                 style = MaterialTheme.typography.titleMedium.copy(shadow = textShadow),
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onSurface,
@@ -979,11 +979,11 @@ private fun MiniLyricsElongatedContent(
     val textPlan = remember(contentMode, lyricLine != null) {
         resolveMiniPlayerTextPlan(contentMode, lyricLine != null)
     }
-    val trackInfo = remember(track?.displayTitle, track?.displayArtist, track?.user?.username) {
+    val trackInfo = remember(track?.title, track?.displayArtist, track?.user?.username) {
         val current = track
         if (current == null) "" else {
             val artist = current.displayArtist.ifBlank { current.user?.username.orEmpty() }
-            val title = current.displayTitle.orEmpty()
+            val title = current.title.orEmpty()
             if (artist.isNotBlank()) "$title • $artist" else title
         }
     }
