@@ -226,8 +226,10 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
             }.distinctUntilChanged().collect { (id, peer, visible) ->
                 val outputChanged = remoteDeviceId != id || remotePeer != peer
                 val previousTrack = uiCurrentTrack
+                val previousDuration = uiDuration
                 remoteDeviceId = id
                 remotePeer = peer
+                remotePosition = peer?.position() ?: 0L
                 if (id != null && isPlaying) MusicManager.player.pause()
                 val displayedTrack = uiCurrentTrack
                 rememberAiVerdict(peer?.track, peer?.snapshot?.aiVerdict)
@@ -244,10 +246,11 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
                     effectsState = effectsState.copy(speed = remoteSpeed)
                     clearModifiedAudioFxPreset()
                 }
-                if (displayedTrack != null && displayedTrack.playbackKey() != previousTrack?.playbackKey()) {
+                val learnedFullDuration = isRemotePlayback && previousDuration <= 45_000L && uiDuration > 45_000L &&
+                    (displayedTrack?.effectiveFullDurationMs ?: 0L) <= 45_000L
+                if (displayedTrack?.playbackKey() != previousTrack?.playbackKey() || learnedFullDuration) {
                     loadLyrics(displayedTrack)
                 }
-                remotePosition = peer?.position() ?: 0L
                 if (outputChanged) updateMprisPlayback()
                 remoteTicker?.cancel()
                 if (visible && peer?.connected == true && peer.snapshot?.isPlaying == true) {
@@ -2159,6 +2162,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
             }
             updateDiscordPresence()
             updateMprisMedia(windowsPositionMs = player.currentPosition)
+            ConnectManager.publish(connectSnapshot())
         }
 
 
@@ -2174,6 +2178,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
                     }
                 }
                 pendingSeekPosition?.let { MusicManager.player.seekTo(it); pendingSeekPosition = null }
+                ConnectManager.publish(connectSnapshot())
             }
             if (state == Player.STATE_BUFFERING) isLoading = true
 
@@ -2439,8 +2444,10 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
                 return@trackChangeHandler
             }
 
-            lyricsLines.clear()
-            rawPlainLyrics = null
+            if (!isRemotePlayback) {
+                lyricsLines.clear()
+                rawPlainLyrics = null
+            }
 
             val expectedTrackId = _queue.getOrNull(currentQueueIndex)?.id
             if (expectedTrackId != null && expectedTrackId != newTrack.id) {
@@ -3090,36 +3097,22 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         val isUsable: Boolean get() = syncTier > LyricsMatcher.SYNC_TIER_NONE
     }
 
-    private fun loadLyrics(track: Track) {
+    private fun loadLyrics(displayedTrack: Track?) {
+        if (displayedTrack?.playbackKey() != uiCurrentTrack?.playbackKey()) return
+        val track = displayedTrack?.let {
+            if (isRemotePlayback && uiDuration > (it.effectiveFullDurationMs ?: 0L)) {
+                it.copy(fullDurationMs = uiDuration)
+            } else it
+        }
         lyricsJob?.cancel()
         lyricsLines.clear()
         lyricsSync = com.alananasss.kittytune.data.LyricsSync.NONE
-        // Cleared before it is read, so a track with no speed of its own cannot inherit the last
-        // track's for the moment it takes to answer.
         trackAutoScrollSpeed = null
-        viewModelScope.launch(Dispatchers.IO) {
-            val speed = com.alananasss.kittytune.data.LyricsScrollSpeedRepository.get(track.id)
-            val sync = com.alananasss.kittytune.data.LyricsOffsetRepository.get(track.id)
-            withContext(Dispatchers.Main) {
-                // Only if we are still on the track that asked.
-                if (uiCurrentTrack?.id == track.id) {
-                    trackAutoScrollSpeed = speed
-                    lyricsSync = sync
-                }
-            }
-        }
         showLyricsOffsetControls = false
-        isLyricsLoading = true
+        isLyricsLoading = track != null
         isSearchingLyrics = false
         rawPlainLyrics = null
-
-        val effectiveArtist = track.displayArtist.ifBlank { track.user?.username.orEmpty() }
-        val queries = generateSearchQueries(track.title ?: "", effectiveArtist, track.user?.username)
-        val (parsedArtist, parsedTitle) = parseArtistAndTitle(track.title ?: "", effectiveArtist)
-        // The first song of a two-song title: the whole title is not what any lyrics site calls it.
-        val searchTitle = LyricsMatcher.titleParts(parsedTitle).firstOrNull() ?: parsedTitle
-        manualSearchQuery = if (searchTitle.isNotBlank() && parsedArtist.isNotBlank()) "$searchTitle $parsedArtist" else (queries.firstOrNull() ?: "")
-        if (lyricSearchTrackId != track.id) {
+        if (lyricSearchTrackId != track?.id || track == null) {
             manualLyricSearchJob?.cancel()
             unifiedLyricSearchResults.clear()
             pendingLyricSources.clear()
@@ -3128,8 +3121,25 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         }
         currentLyricsSource = null
         currentLyricsResultKey = null
+        if (track == null) {
+            manualSearchQuery = ""
+            return
+        }
 
+        val effectiveArtist = track.displayArtist.ifBlank { track.user?.username.orEmpty() }
+        val queries = generateSearchQueries(track.title ?: "", effectiveArtist, track.user?.username)
+        val (parsedArtist, parsedTitle) = parseArtistAndTitle(track.title ?: "", effectiveArtist)
+        // The first song of a two-song title: the whole title is not what any lyrics site calls it.
+        val searchTitle = LyricsMatcher.titleParts(parsedTitle).firstOrNull() ?: parsedTitle
+        manualSearchQuery = if (searchTitle.isNotBlank() && parsedArtist.isNotBlank()) "$searchTitle $parsedArtist" else (queries.firstOrNull() ?: "")
         lyricsJob = viewModelScope.launch(Dispatchers.IO) {
+            val speed = com.alananasss.kittytune.data.LyricsScrollSpeedRepository.get(track.id)
+            val sync = com.alananasss.kittytune.data.LyricsOffsetRepository.get(track.id)
+            withContext(Dispatchers.Main) {
+                trackAutoScrollSpeed = speed
+                lyricsSync = sync
+            }
+
             // A previously chosen manual search result wins over automatic matching.
             val storedOverride = getLyricsOverride(track.id)
             if (storedOverride != null) {
@@ -7193,7 +7203,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
     private fun saveStateAsync(saveQueue: Boolean = false, savePositionOnly: Boolean = false) {
         if (isRestoringSession) return
         ConnectManager.publish(connectSnapshot())
-        if (syncPlaybackReady) {
+        if (syncPlaybackReady && ConnectManager.selectedDevice.value == null) {
             val q = queueState
             val index = resolveQueueIndex(q, currentTrack?.id, currentQueueIndex)
             if (index >= 0) {
@@ -7207,7 +7217,9 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
                 val timerMs = sleepTimerRemainingMs.takeIf { isSleepTimerActive && !sleepTimerEndOfTrack }
                 val timerEnd = sleepTimerEndOfTrack.takeIf { isSleepTimerActive }
                 viewModelScope.launch(Dispatchers.IO) {
-                    SyncPlayback.publish(q, index, position, playing, shuffle, repeat, liked, mix, spd, timerMs, timerEnd)
+                    if (ConnectManager.selectedDevice.value == null) {
+                        SyncPlayback.publish(q, index, position, playing, shuffle, repeat, liked, mix, spd, timerMs, timerEnd)
+                    }
                 }
             }
         }
@@ -7694,7 +7706,8 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
 
     /** Refresh when a backgrounded window becomes active again. */
     fun refreshSyncedPlaybackOnForeground() {
-        if (!syncPlaybackReady || !SyncPlayback.enabled) return
+        if (!syncPlaybackReady || !SyncPlayback.enabled ||
+            ConnectManager.selectedDevice.value != null || ConnectManager.hasLivePeer()) return
         viewModelScope.launch { restoreSyncedPlayback() }
     }
 
@@ -7707,7 +7720,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
             val remote = SyncPlayback.current()?.takeIf {
                 it.deviceId != SyncLog.deviceId && it.updatedAtMs > lastAppliedRemotePlaybackAtMs
             }
-            if (!isPlaying && !isRemotePlayback &&
+            if (!isPlaying && ConnectManager.selectedDevice.value == null && !ConnectManager.hasLivePeer() &&
                 com.alananasss.kittytune.data.together.Together.active.value == null && remote != null) {
                 val track = remote.queue.getOrNull(remote.currentIndex)
                 if (track != null && track.source != "local" && !BlockManager.isBlocked(track)) {

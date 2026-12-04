@@ -20,7 +20,7 @@ data class ConnectPeerState(
     val track: Track? get() = snapshot?.currentTrack
     val isPlaying: Boolean get() = connected && snapshot?.isPlaying == true
 
-    fun offline(): ConnectPeerState = copy(connected = false,
+    fun offline(): ConnectPeerState = if (!connected) this else copy(connected = false,
         snapshot = snapshot?.copy(positionMs = position()), receivedAtNanos = System.nanoTime())
     fun position(): Long {
         val s = snapshot ?: return 0L
@@ -293,7 +293,7 @@ object ConnectManager {
                     } else { link?.sendMessage("hello"); link?.sendState(localState(), force = true) }
                     listener.ready.complete(true)
                 } else if (text == "{\"type\":\"peer_left\"}") {
-                    if (!standby()) updatePeer(peer.deviceId) { (it ?: ConnectPeerState(peer.deviceId, peer.label)).offline() }
+                    if (!standby()) link?.markOffline()
                 } else {
                     // A paired phone announces its arrival on the new route with an encrypted hello.
                     // Relay presence alone is insufficient to replace a healthy LAN connection.
@@ -412,12 +412,15 @@ object ConnectManager {
                     peerChallenge = message.challenge
                     peerCompression = message.compression == "gzip"
                     if (message.kind == "hello") sendMessage("welcome")
-                    updatePeer(peer.deviceId) { (it ?: ConnectPeerState(peer.deviceId, peer.label)).copy(connected = true, transport = transport, error = "", snapshot = null, queueVersion = "") }
+                    updateLinkedPeer {
+                        it.copy(connected = true, transport = transport, error = "", queueVersion = "",
+                            snapshot = if (it.connected) it.snapshot else it.snapshot?.copy(isPlaying = false))
+                    }
                     sendState(localState(), force = true)
                 }
                 "resync" -> sendState(localState(), force = true)
-                "idle" -> updatePeer(peer.deviceId) {
-                    (it ?: ConnectPeerState(peer.deviceId, peer.label)).copy(snapshot = null, queueVersion = "")
+                "idle" -> updateLinkedPeer {
+                    it.copy(connected = true, snapshot = null, queueVersion = "", error = "")
                 }
                 "state" -> {
                     val incoming = message.state ?: return
@@ -433,7 +436,7 @@ object ConnectManager {
                     val state = incoming.copy(queue = queue, updatedAtMs = System.currentTimeMillis())
                     if (ConnectWire.queueVersion(state) != message.queueVersion) return
                     ConnectPlatform.trace("accepted $transport tracks=${queue.size} index=${state.currentIndex} playing=${state.isPlaying}")
-                    updatePeer(peer.deviceId) { ConnectPeerState(peer.deviceId, peer.label, true, transport,
+                    updateLinkedPeer { ConnectPeerState(peer.deviceId, peer.label, true, transport,
                         state, message.queueVersion) }
                 }
                 "ack" -> pending.acknowledge(this, message)
@@ -465,14 +468,25 @@ object ConnectManager {
             sendMessage("ack", id = message.id, ok = result.isSuccess,
                 error = result.exceptionOrNull()?.message?.take(100).orEmpty())
         }
+        private fun updateLinkedPeer(update: (ConnectPeerState) -> ConnectPeerState) = synchronized(ConnectManager) {
+            if (links[peer.deviceId] === this) updatePeer(peer.deviceId) {
+                update(it ?: ConnectPeerState(peer.deviceId, peer.label))
+            }
+        }
+
+        fun markOffline() = updateLinkedPeer { it.offline() }
+
         fun detach(): Boolean {
             if (!detached.compareAndSet(false, true)) return false
             sender.close()
             commands.close()
             sessionJob.cancel()
             pending.disconnect(this)
-            if (links.remove(peer.deviceId, this)) updatePeer(peer.deviceId) {
-                (it ?: ConnectPeerState(peer.deviceId, peer.label)).offline()
+            synchronized(ConnectManager) {
+                if (links[peer.deviceId] === this) {
+                    markOffline()
+                    links.remove(peer.deviceId, this)
+                }
             }
             return true
         }

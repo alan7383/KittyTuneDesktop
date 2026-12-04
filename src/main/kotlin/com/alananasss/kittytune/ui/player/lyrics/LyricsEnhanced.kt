@@ -48,6 +48,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.alananasss.kittytune.core.str
 import com.alananasss.kittytune.data.MusicManager
+import com.alananasss.kittytune.data.playbackKey
 import com.alananasss.kittytune.data.local.LyricsAlignment
 import com.alananasss.kittytune.ui.player.PlayerViewModel
 import com.alananasss.kittytune.ui.player.lyrics.accompanist.KaraokeLyricsView
@@ -120,9 +121,9 @@ fun LyricsEnhanced(
         }
     }
 
-    val lyricsSessionKey = remember(viewModel.uiCurrentTrack?.id, lines.size) {
-        (viewModel.uiCurrentTrack?.id ?: "") to lines.map { it.startTime }
-    }
+    val renderedTrack = viewModel.uiCurrentTrack?.playbackKey()
+    val lineStarts = remember(lines.toList()) { lines.map { it.startTime } }
+    val lyricsSessionKey = renderedTrack to lineStarts
 
     val userAlignment = viewModel.alignmentFor(isFullScreen, isSidebar)
 

@@ -1241,15 +1241,7 @@ private fun MiniLyricDisplay(
     textShadow: androidx.compose.ui.graphics.Shadow? = null,
     compact: Boolean = false,
 ) {
-    val words = if (wordSync && line.words.isNotEmpty()) line.words else emptyList()
-    val fullText = remember(line.text, words) {
-        if (words.isNotEmpty()) words.joinToString("") { it.text } else line.text
-    }
-
-    // Partition long lines into ~maxChunkChars-character chunks on word boundaries
-    val chunks = remember(fullText, words, maxChunkChars) {
-        splitIntoChunks(fullText, words, maxChunkChars = maxChunkChars)
-    }
+    val chunks = remember(line, wordSync, maxChunkChars) { miniLyricChunks(line, wordSync, maxChunkChars) }
 
     // Determine which chunk is active based on current playback progress. Derived, so the chunk
     // switch is what recomposes this display, not the per-frame position underneath it.
@@ -1421,6 +1413,14 @@ internal data class LyricChunk(
     val startTime: Long,
     val endTime: Long,
 )
+
+internal fun miniLyricChunks(line: LyricLine, wordSync: Boolean, maxChunkChars: Int): List<LyricChunk> {
+    val words = if (wordSync) line.words.map { word ->
+        word.copy(text = LyricsUtils.decodeHtmlEntities(word.text))
+    } else emptyList()
+    val text = if (words.isNotEmpty()) words.joinToString("") { it.text } else LyricsUtils.decodeHtmlEntities(line.text)
+    return splitIntoChunks(text, words, maxChunkChars)
+}
 
 /**
  * Splits a line into sub-chunks of up to [maxChunkChars] length on word boundaries.

@@ -226,9 +226,11 @@ fun KaraokeLyricsView(
         }
     }
 
-    val currentTimeMs: () -> Int = currentPosition
+    // The lyrics can stay the same when playback moves to another renderer.
+    val latestPosition by rememberUpdatedState(currentPosition)
+    val latestScrubbing by rememberUpdatedState(isScrubbing)
 
-    val timeProvider: () -> Int = currentPosition
+    val timeProvider: () -> Int = { latestPosition() }
 
     val accompanimentToMainMap = remember(lyrics.lines) {
         val map = mutableMapOf<Int, Int>()
@@ -287,7 +289,7 @@ fun KaraokeLyricsView(
 
     val lyricsFocusState by remember(lyrics, effectiveEndTimes, accompanimentToMainMap, haveDotsIntro) {
         derivedStateOf {
-            val time = currentTimeMs()
+            val time = latestPosition()
             // The newest line that has started, not the oldest still sounding: a line whose last word (or
             // backing vocal) rings on under the next one held the view on it, so the next line could not
             // start until the previous one was over (issue #66). Both stay lit while they overlap.
@@ -342,7 +344,7 @@ fun KaraokeLyricsView(
     // fly in on the way back (issue #66).
     val isManualScrolling by remember {
         derivedStateOf {
-            (listState.isScrollInProgress && !scrollInCode.value) || isSnapScroll.value || isScrubbing || isReturning.value
+            (listState.isScrollInProgress && !scrollInCode.value) || isSnapScroll.value || latestScrubbing || isReturning.value
         }
     }
 
@@ -388,7 +390,7 @@ fun KaraokeLyricsView(
         stableOffsetPx,
     ) {
         androidx.compose.runtime.snapshotFlow {
-            Triple(lyricsFocusState.firstIndex, isScrubbing, isReadingByHand)
+            Triple(lyricsFocusState.firstIndex, latestScrubbing, isReadingByHand)
         }.collectLatest { (firstIndex, scrubbing, readingByHand) ->
             // Left alone while the reader is reading by hand: following on every new line pulled the list out
             // from under a scroll in progress (issue #66). The way back is the reader's grace running out above.

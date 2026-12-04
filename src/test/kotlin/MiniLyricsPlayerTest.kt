@@ -1,7 +1,9 @@
 import com.alananasss.kittytune.data.local.MiniPlayerContentMode
 import com.alananasss.kittytune.data.local.MiniPlayerStyle
 import com.alananasss.kittytune.data.local.PlayerPreferences
+import com.alananasss.kittytune.ui.player.lyrics.LyricLine
 import com.alananasss.kittytune.ui.player.lyrics.LyricWord
+import com.alananasss.kittytune.ui.player.mini.miniLyricChunks
 import com.alananasss.kittytune.ui.player.mini.resolveActiveChunk
 import com.alananasss.kittytune.ui.player.mini.resolveMiniPlayerTextPlan
 import com.alananasss.kittytune.ui.player.mini.splitIntoChunks
@@ -11,6 +13,17 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class MiniLyricsPlayerTest {
+
+    @Test
+    fun decodes_entities_before_chunking_with_or_without_word_timings() {
+        val words = listOf(LyricWord("I&#x27;m ", 100L, 400L), LyricWord("here &amp; ready", 400L, 800L))
+        val line = LyricLine("I&#x27;m here &amp; ready", 100L, 800L, words = words)
+
+        assertEquals("I'm here & ready", miniLyricChunks(line, wordSync = false, maxChunkChars = 16).single().text)
+        val chunk = miniLyricChunks(line, wordSync = true, maxChunkChars = 16).single()
+        assertEquals("I'm here & ready", chunk.text)
+        assertEquals(words.map { it.startTime to it.endTime }, chunk.words.map { it.startTime to it.endTime })
+    }
 
     @Test
     fun short_line_stays_as_one_chunk() {
