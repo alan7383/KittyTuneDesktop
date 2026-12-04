@@ -351,7 +351,16 @@ jobs:
             echo "prev=$PREV" >> $GITHUB_OUTPUT
           fi
 
+      - name: Check for custom release notes
+        id: custom_notes
+        run: |
+          FILE=".github/release-notes/${{ github.ref_name }}.md"
+          if [ -f "$FILE" ]; then
+            echo "path=$FILE" >> $GITHUB_OUTPUT
+          fi
+
       - name: Generate changelog
+        if: steps.custom_notes.outputs.path == ''
         uses: orhun/git-cliff-action@v4
         id: cliff
         with:
@@ -360,10 +369,14 @@ jobs:
 
       - name: Write changelog to file
         run: |
-          echo "${{ steps.cliff.outputs.content }}" > CHANGELOG_RELEASE.md
-          echo "" >> CHANGELOG_RELEASE.md
-          if [ -n "${{ steps.prev_tag.outputs.prev }}" ]; then
-            echo "**Full Changelog**: https://github.com/${{ github.repository }}/compare/${{ steps.prev_tag.outputs.prev }}...${{ github.ref_name }}" >> CHANGELOG_RELEASE.md
+          if [ -n "${{ steps.custom_notes.outputs.path }}" ]; then
+            cp "${{ steps.custom_notes.outputs.path }}" CHANGELOG_RELEASE.md
+          else
+            echo "${{ steps.cliff.outputs.content }}" > CHANGELOG_RELEASE.md
+            echo "" >> CHANGELOG_RELEASE.md
+            if [ -n "${{ steps.prev_tag.outputs.prev }}" ]; then
+              echo "**Full Changelog**: https://github.com/${{ github.repository }}/compare/${{ steps.prev_tag.outputs.prev }}...${{ github.ref_name }}" >> CHANGELOG_RELEASE.md
+            fi
           fi
 
       - name: Publish Release to GitHub
@@ -390,7 +403,7 @@ jobs:
           TAG_NAME: ${{ github.ref_type == 'tag' && github.ref_name || 'v1.0.20' }}
         run: |
           python3 - << 'EOF'
-          import os, json, urllib.request
+          import os, json, re, urllib.request
 
           webhook_url = os.environ.get("DISCORD_WEBHOOK")
           if not webhook_url:
@@ -405,32 +418,42 @@ jobs:
               with open("CHANGELOG_RELEASE.md", "r", encoding="utf-8") as f:
                   changelog = f.read().strip()
 
-          if len(changelog) > 1500:
-              changelog = changelog[:1490] + "\n\n... *(full changelog on GitHub)*"
+          changelog = re.sub(r'<p align="center">.*?</p>', '', changelog, flags=re.DOTALL)
+          changelog = re.sub(r'<details>.*?</details>', '', changelog, flags=re.DOTALL)
+          changelog = re.sub(r'\n{3,}', '\n\n', changelog).strip()
+
+          if len(changelog) > 2200:
+              changelog = changelog[:2190] + "\n\n... *(full changelog on GitHub)*"
+
+          embed = {
+              "title": f"KittyTune Desktop {tag} (Windows, Linux, macOS)",
+              "url": release_url,
+              "description": changelog if changelog else f"KittyTune Desktop {tag} has been released!",
+              "color": 30868,
+              "fields": [
+                  {
+                      "name": "✦ Download Installers",
+                      "value": f"[GitHub Releases & Packages]({release_url})\n*Windows (.msi, .zip), Linux (.deb, .rpm, .AppImage, .pkg.tar.zst), macOS (.dmg)*",
+                      "inline": False
+                  }
+              ],
+              "footer": {
+                  "text": "KittyTune Desktop • Automated Release Pipeline"
+              }
+          }
+
+          banner_rel = f".github/release-notes/banner-{tag.lstrip('v')}.png"
+          if os.path.exists(banner_rel):
+              embed["image"] = {
+                  "url": f"https://raw.githubusercontent.com/alan7383/KittyTuneDesktop/{tag}/{banner_rel}"
+              }
 
           payload = {
               "content": f"<@&1552727930801627166> **(=^･ω･^=) KittyTune Desktop {tag} is now available!**",
               "allowed_mentions": {
                   "roles": ["1552727930801627166"]
               },
-              "embeds": [
-                  {
-                      "title": f"KittyTune Desktop {tag} (Windows, Linux, macOS)",
-                      "url": release_url,
-                      "description": changelog if changelog else f"KittyTune Desktop {tag} has been released!",
-                      "color": 30868,
-                      "fields": [
-                          {
-                              "name": "✦ Download Installers",
-                              "value": f"[GitHub Releases & Packages]({release_url})\n*Windows (.msi, .zip), Linux (.deb, .rpm, .AppImage, .pkg.tar.zst), macOS (.dmg)*",
-                              "inline": False
-                          }
-                      ],
-                      "footer": {
-                          "text": "KittyTune Desktop • Automated Release Pipeline"
-                      }
-                  }
-              ]
+              "embeds": [embed]
           }
 
           req = urllib.request.Request(
