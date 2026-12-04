@@ -228,7 +228,16 @@ object StreamResolver {
         return resolveStreamWithDrm(track, forDownload)?.url
     }
 
-    suspend fun resolveStreamWithDrm(track: Track, forDownload: Boolean = false): ResolvedStream? {
+    suspend fun resolveStreamWithDrm(track: Track, forDownload: Boolean = false): ResolvedStream? =
+        resolveStreamWithDrmImpl(track, forDownload).also { resolved ->
+            // Tells the play reports whether this SoundCloud track is heard from SoundCloud,
+            // a download or another service.
+            if (!forDownload && resolved != null) {
+                com.alananasss.kittytune.data.network.SoundCloudTelemetryTracker.onStreamSource(track.id, resolved.source)
+            }
+        }
+
+    private suspend fun resolveStreamWithDrmImpl(track: Track, forDownload: Boolean): ResolvedStream? {
         val trackKey = track.playbackKey()
         if (!forDownload) {
             val cached = streamCache[trackKey]
@@ -828,11 +837,13 @@ object StreamResolver {
 
                 val isHlsLike = protocol == "hls" || protocol.contains("encrypted-hls") || streamInfoUrl.contains(".m3u8")
                 if (isHlsLike) {
+                    com.alananasss.kittytune.data.network.SoundCloudTelemetryTracker.onStreamResolved(track.id, candidate.preset, protocol, candidate.quality)
                     return ResolvedStream(streamInfoUrl, licenseAuthToken, mimeType = resolvedMime, source = "soundcloud")
                 }
 
                 // Progressive stream: if already a CDN media URL (sndcdn.com or .mp3), return directly without extra network request
                 if (streamInfoUrl.contains("sndcdn.com") || streamInfoUrl.contains(".mp3") || streamInfoUrl.contains("media-streaming.soundcloud.cloud")) {
+                    com.alananasss.kittytune.data.network.SoundCloudTelemetryTracker.onStreamResolved(track.id, candidate.preset, protocol, candidate.quality)
                     return ResolvedStream(streamInfoUrl, licenseAuthToken, mimeType = resolvedMime, source = "soundcloud")
                 }
 
@@ -849,6 +860,7 @@ object StreamResolver {
                     finalUrl.contains(".ogg") -> "audio/ogg"
                     else -> resolvedMime
                 }
+                com.alananasss.kittytune.data.network.SoundCloudTelemetryTracker.onStreamResolved(track.id, candidate.preset, protocol, candidate.quality)
                 return ResolvedStream(finalUrl, licenseAuthToken, mimeType = finalMime, source = "soundcloud")
             } catch (e: Exception) {
                 e.printStackTrace()

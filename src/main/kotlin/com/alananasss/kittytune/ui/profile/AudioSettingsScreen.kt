@@ -113,7 +113,8 @@ fun AudioPlaybackPage(playerViewModel: PlayerViewModel) {
         SettingsGroupTitle(str("settings_cat_playback"))
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             val isGuest = com.alananasss.kittytune.data.TokenManager.isGuestMode()
-            val totalVisibleItems = if (!isGuest) 14 else 13
+            // The SoundCloud history switch moved to Privacy → SoundCloud telemetry.
+            val totalVisibleItems = 13
 
             SettingsItem(shape = getSettingsShape(totalVisibleItems, 0), title = str("pref_autoplay"), subtitle = str("pref_autoplay_sub"), hasSwitch = true, switchState = autoplayEnabled, onSwitchChange = { autoplayEnabled = it; prefs.setAutoplayEnabled(it) }, highlightKey = "pref_autoplay")
             SettingsItem(shape = getSettingsShape(totalVisibleItems, 1), title = str("pref_continuous_playback"), subtitle = str("pref_continuous_playback_sub"), hasSwitch = true, switchState = continuousPlaybackEnabled, onSwitchChange = { continuousPlaybackEnabled = it; prefs.setContinuousPlaybackEnabled(it) }, highlightKey = "pref_continuous_playback")
@@ -136,24 +137,9 @@ fun AudioPlaybackPage(playerViewModel: PlayerViewModel) {
             SettingsItem(shape = getSettingsShape(totalVisibleItems, 10), title = str("pref_hide_video_songs"), subtitle = str("pref_hide_video_songs_sub"), hasSwitch = true, switchState = hideVideoSongs, onSwitchChange = { hideVideoSongs = it; prefs.setHideVideoSongs(it) }, highlightKey = "pref_hide_video_songs")
             SettingsItem(shape = getSettingsShape(totalVisibleItems, 11), title = str("pref_hide_youtube_shorts"), subtitle = str("pref_hide_youtube_shorts_sub"), hasSwitch = true, switchState = hideYoutubeShorts, onSwitchChange = { hideYoutubeShorts = it; prefs.setHideYoutubeShorts(it) }, highlightKey = "pref_hide_youtube_shorts")
 
-            if (!isGuest) {
-                var scHistorySyncEnabled by remember { mutableStateOf(prefs.getSoundCloudHistorySyncEnabled()) }
-                SettingsItem(
-                    shape = getSettingsShape(totalVisibleItems, 12),
-                    title = str("pref_sc_sync_title"),
-                    highlightKey = "pref_sc_sync_title",
-                    subtitle = str("pref_sc_sync_sub"),
-                    hasSwitch = true,
-                    switchState = scHistorySyncEnabled,
-                    onSwitchChange = {
-                        scHistorySyncEnabled = it
-                        prefs.setSoundCloudHistorySyncEnabled(it)
-                    }
-                )
-            }
 
             SettingsItem(
-                shape = getSettingsShape(totalVisibleItems, if (!isGuest) 13 else 12),
+                shape = getSettingsShape(totalVisibleItems, 12),
                 title = str("pref_seek_wheel_step"),
                 highlightKey = "pref_seek_wheel_step",
                 subtitle = str(

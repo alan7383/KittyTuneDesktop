@@ -58,6 +58,7 @@ internal fun buildSettingsSearchCatalog(os: String): List<SettingsSearchEntry> =
             PET -> listOf("pet", "cat", "kitty", "tamagotchi", "chat", "chaton", "katze", "кот", "kedi", "mèo", "ivy")
             CUSTOM_THEME -> listOf("custom theme", "accent", "custom colours")
             SOURCES_SERVICES -> listOf("streaming services", "providers")
+            PRIVACY_TELEMETRY -> listOf("soundcloud", "wrapped", "telemetry", "télémétrie", "privacy", "confidentialité", "stats", "plays", "écoutes")
             AUDIO_KARAOKE -> listOf("karaoke", "vocal remover", "stems", "instrumental")
             MISC_DRM -> listOf("drm", "protected tracks", "license", "CDM", if (windows) "PlayReady" else "Widevine")
             else -> emptyList()
@@ -421,7 +422,6 @@ internal fun buildSettingsSearchCatalog(os: String): List<SettingsSearchEntry> =
         )
         control("pref_hide_video_songs", "pref_hide_video_songs_sub", icon = Icons.Rounded.VisibilityOff)
         control("pref_hide_youtube_shorts", "pref_hide_youtube_shorts_sub", icon = Icons.Rounded.VisibilityOff)
-        control("pref_sc_sync_title", "pref_sc_sync_sub")
         control("pref_seek_wheel_step", icon = Icons.Rounded.FastForward, aliases = listOf("seek", "wheel", "колесико", "перемотка"))
         control("pref_skip_silence", "pref_skip_silence_sub", icon = Icons.Rounded.FastForward)
         control("pref_instant_skip_silence", "pref_instant_skip_silence_sub", icon = Icons.Rounded.FastForward)
@@ -644,6 +644,16 @@ internal fun buildSettingsSearchCatalog(os: String): List<SettingsSearchEntry> =
         control("proxy_test_connection")
         control("proxy_profile_save_as")
     }
+    controls(PRIVACY_TELEMETRY.place) {
+        control("sc_telemetry_plays_title", "sc_telemetry_plays_sub", aliases = listOf("soundcloud", "wrapped", "history", "historique", "sync"))
+        control("sc_telemetry_private_title", "sc_telemetry_private_sub", aliases = listOf("incognito", "private session", "session privée"))
+        control("sc_telemetry_link_title", "sc_telemetry_link_sub", aliases = listOf("anonymous", "anonyme"))
+        control("sc_telemetry_downloads_title", "sc_telemetry_downloads_sub")
+        control("sc_telemetry_alt_title", "sc_telemetry_alt_sub")
+        control("sc_telemetry_previews_title", "sc_telemetry_previews_sub")
+        control("sc_telemetry_contexts_title", "sc_telemetry_contexts_sub")
+        control("sc_telemetry_source_title", "sc_telemetry_source_sub")
+    }
     controls(NETWORK_ZAPRET.place) {
         control("zapret_choose")
         control("zapret_detect")
@@ -793,7 +803,6 @@ internal fun SettingsSearchEntry.targetKey(prefs: PlayerPreferences, player: Pla
     "automix_dynamic_mix", "automix_bass_ducking", "automix_debug" ->
         if (prefs.getAutomixEnabled()) highlightKey else "pref_automix"
     "pref_instant_skip_silence" -> if (prefs.getSkipSilence()) highlightKey else "pref_skip_silence"
-    "pref_sc_sync_title" -> if (TokenManager.isGuestMode()) "pref_pause_listen_history" else highlightKey
     "floating_bar_corner", "floating_bar_width", "floating_bar_margin", "floating_bar_translucent", "floating_bar_reset" ->
         if (prefs.getPlayerBarStyle() == PlayerBarStyle.FLOATING) highlightKey else "player_shape_floating"
     "screensaver_timeout_title" -> if (player.fullPlayerScreensaverEnabled) highlightKey else "pref_screensaver"

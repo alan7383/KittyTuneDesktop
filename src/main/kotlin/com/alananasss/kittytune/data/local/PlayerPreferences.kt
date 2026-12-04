@@ -2383,6 +2383,35 @@ class PlayerPreferences {
         Prefs.putBoolean(KEY_SOUNDCLOUD_HISTORY_SYNC, enabled)
     }
 
+    // What the SoundCloud telemetry may carry beyond the plays themselves. The plays are the
+    // master switch above; these only narrow what goes with them.
+    fun getScTelemetryContextsEnabled(): Boolean = Prefs.getBoolean("sc_telemetry_contexts", true)
+    fun setScTelemetryContextsEnabled(enabled: Boolean) = Prefs.putBoolean("sc_telemetry_contexts", enabled)
+
+    fun getScTelemetrySourceEnabled(): Boolean = Prefs.getBoolean("sc_telemetry_source", true)
+    fun setScTelemetrySourceEnabled(enabled: Boolean) = Prefs.putBoolean("sc_telemetry_source", enabled)
+
+    fun getScTelemetryDeviceEnabled(): Boolean = Prefs.getBoolean("sc_telemetry_device", false)
+    fun setScTelemetryDeviceEnabled(enabled: Boolean) = Prefs.putBoolean("sc_telemetry_device", enabled)
+
+    fun getScTelemetryLinkAccountEnabled(): Boolean = Prefs.getBoolean("sc_telemetry_link_account", true)
+    fun setScTelemetryLinkAccountEnabled(enabled: Boolean) = Prefs.putBoolean("sc_telemetry_link_account", enabled)
+
+    fun getScTelemetryDownloadsEnabled(): Boolean = Prefs.getBoolean("sc_telemetry_downloads", true)
+    fun setScTelemetryDownloadsEnabled(enabled: Boolean) = Prefs.putBoolean("sc_telemetry_downloads", enabled)
+
+    fun getScTelemetryAltSourcesEnabled(): Boolean = Prefs.getBoolean("sc_telemetry_alt_sources", true)
+    fun setScTelemetryAltSourcesEnabled(enabled: Boolean) = Prefs.putBoolean("sc_telemetry_alt_sources", enabled)
+
+    fun getScTelemetryPreviewsEnabled(): Boolean = Prefs.getBoolean("sc_telemetry_previews", false)
+    fun setScTelemetryPreviewsEnabled(enabled: Boolean) = Prefs.putBoolean("sc_telemetry_previews", enabled)
+
+    fun getScTelemetryWifiOnly(): Boolean = Prefs.getBoolean("sc_telemetry_wifi_only", false)
+    fun setScTelemetryWifiOnly(enabled: Boolean) = Prefs.putBoolean("sc_telemetry_wifi_only", enabled)
+
+    fun getScTelemetryCountGuest(): Boolean = Prefs.getBoolean("sc_telemetry_guest", true)
+    fun setScTelemetryCountGuest(enabled: Boolean) = Prefs.putBoolean("sc_telemetry_guest", enabled)
+
     fun getCachedUserUploads(): List<Track> {
         val json = Prefs.getString("cached_user_uploads", null) ?: return emptyList()
         return try {

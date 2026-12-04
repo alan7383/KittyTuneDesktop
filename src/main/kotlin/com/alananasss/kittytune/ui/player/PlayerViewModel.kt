@@ -831,6 +831,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
     var queueState by mutableStateOf<List<Track>>(emptyList(), referentialEqualityPolicy())
         private set
     var currentQueueIndex by mutableIntStateOf(-1)
+    private var telemetryPauseJob: Job? = null
 
     var isPreciseSpeedSearchTemp = false
     var isPreciseLyricsSearchEnabled by mutableStateOf(playerPrefs.getPreciseLyricsSearchEnabled())
@@ -2153,12 +2154,26 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
                 if (MusicManager.playWhenReadyRequested) {
                     playWhenReady = true
                     startProgressUpdate()
-                    SoundCloudTelemetryTracker.onTrackResumed(currentPosition)
+                    telemetryPauseJob?.cancel()
+                    SoundCloudTelemetryTracker.onPlaying(currentPosition)
                 } else {
                     try { player.pause() } catch (_: Exception) {}
                 }
             } else {
-                SoundCloudTelemetryTracker.onTrackPaused(currentPosition)
+                // The engine reports "not playing" before it reports the end of the track: wait
+                // a moment so a finished track is reported as finished, not paused. Still
+                // wanting audio while it stopped is a buffer underrun, as in the official app.
+                val pausedAt = currentPosition
+                val stalled = MusicManager.playWhenReadyRequested
+                telemetryPauseJob?.cancel()
+                telemetryPauseJob = viewModelScope.launch {
+                    delay(600)
+                    SoundCloudTelemetryTracker.onPaused(
+                        pausedAt,
+                        if (stalled) SoundCloudTelemetryTracker.StopReason.BUFFERING
+                        else SoundCloudTelemetryTracker.StopReason.PAUSE
+                    )
+                }
             }
             updateDiscordPresence()
             updateMprisMedia(windowsPositionMs = player.currentPosition)
@@ -2184,7 +2199,10 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
 
             if (state == Player.STATE_ENDED) {
                 if (player.currentMediaItem?.track?.playbackKey() != currentTrack?.playbackKey()) return
-                SoundCloudTelemetryTracker.onTrackCompleted()
+                telemetryPauseJob?.cancel()
+                SoundCloudTelemetryTracker.onTrackCompleted(
+                    hasNext = repeatMode != RepeatMode.NONE || currentQueueIndex < _queue.size - 1
+                )
                 if (com.alananasss.kittytune.core.AppInstance.isShuttingDown) return
 
                 flushListenSession(
@@ -2217,6 +2235,8 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
             val index = currentQueueIndex
             if (player.currentMediaItem?.track?.playbackKey() != track.playbackKey()) return
             Logger.w("PlayerViewModel", "Playback error for ${track.id}: ${error.message}")
+            telemetryPauseJob?.cancel()
+            SoundCloudTelemetryTracker.onPlaybackError(currentPosition)
             StreamResolver.evictStream(track)
 
             val message = error.message.orEmpty().lowercase()
@@ -2350,6 +2370,8 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
     }
 
     init {
+        // Sends what the last run queued but could not deliver.
+        SoundCloudTelemetryTracker.init()
         com.alananasss.kittytune.utils.StartupTimeline.markOnce("player vm: fields initialised")
         MusicManager.init()
         playerInitialized = true
@@ -5122,7 +5144,9 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
                 track = finalTrack,
                 context = currentContext,
                 isManual = true,
-                startPositionMs = if (isCrossfade) currentPosition else startPosition
+                startPositionMs = if (isCrossfade) currentPosition else startPosition,
+                positionInContext = if (shuffleEnabled) null else index,
+                isPreview = isTrailerActive
             )
 
             if (addToHistory && currentContext?.navigationId?.startsWith("station:") != true && currentContext?.navigationId?.startsWith(
@@ -5137,6 +5161,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
     fun playNext(manual: Boolean = true, isCrossfade: Boolean = playerPrefs.getCrossfadeEnabled(), ignoreRepeatOne: Boolean = false, autoPlay: Boolean = true) {
         if (manual && routeRemote("next")) return
         if (isAutoplayRadioLoading) return
+        SoundCloudTelemetryTracker.setNextTrigger(manual)
 
         if (manual && !applyingTogether && com.alananasss.kittytune.data.together.Together.active.value != null) {
             com.alananasss.kittytune.data.together.Together.control(com.alananasss.kittytune.data.together.TogetherMessage.CONTROL_NEXT, currentPosition)

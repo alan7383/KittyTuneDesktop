@@ -194,6 +194,7 @@ internal enum class SettingsCategory(val titleKey: String, val icon: ImageVector
     STORAGE("pref_storage_title", Icons.Rounded.Storage),
     SYNC("settings_cat_sync", Icons.Rounded.Devices),
     NETWORK("pref_proxy_title", Icons.Rounded.Dns),
+    PRIVACY("settings_cat_privacy", Icons.Rounded.Shield),
     MISC("settings_cat_misc", Icons.Rounded.Tune),
 
     /** Listed apart, at the foot of the column, but opened in the pane like any other (issue #66). */
@@ -255,6 +256,9 @@ internal enum class SettingsSubPage(
     // Network
     NETWORK_PROXY(SettingsCategory.NETWORK, "pref_proxy_title", "network_proxy_sub", Icons.Rounded.Dns),
     NETWORK_ZAPRET(SettingsCategory.NETWORK, "zapret_title", "network_zapret_sub", Icons.Rounded.Security),
+
+    // Privacy
+    PRIVACY_TELEMETRY(SettingsCategory.PRIVACY, "sc_telemetry_title", "sc_telemetry_entry_sub", Icons.Rounded.CloudUpload),
 
     // Misc
     MISC_GENERAL(SettingsCategory.MISC, "settings_cat_general", "misc_general_sub", Icons.Rounded.Tune),
@@ -355,6 +359,9 @@ private fun SettingsPageContent(
         // Network subpages
         SettingsSubPage.NETWORK_PROXY -> ProxySettingsScreen(onBackClick = null)
         SettingsSubPage.NETWORK_ZAPRET -> ZapretSection()
+
+        // Privacy subpages
+        SettingsSubPage.PRIVACY_TELEMETRY -> TelemetrySettingsPage()
 
         // Misc subpages
         SettingsSubPage.MISC_GENERAL -> MiscGeneralPage()
