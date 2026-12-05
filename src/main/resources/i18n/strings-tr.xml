@@ -3889,4 +3889,6 @@
     <string name="sc_telemetry_previews_title">Önizlemeler ve fragman modu</string>
     <string name="sc_telemetry_previews_sub">Fragman modunda çalınan kısa bölümleri de bildirir.</string>
     <string name="player_button_private_session_desc">Kapatana ya da uygulamayı yeniden başlatana kadar dinlemelerinin SoundCloud\'a bildirilmesini duraklatır.</string>
+    <string name="playlist_full_tracks_not_added">Bu çalma listesi dolu: SoundCloud bir çalma listesinde en fazla 500 parça tutar, bu yüzden %d parça eklenmedi.</string>
+    <string name="playlist_sync_failed">Çalma listesi SoundCloud\'da güncellenemedi. Değişiklik geri alındı, tekrar deneyin.</string>
 </resources>

@@ -3887,4 +3887,6 @@
     <string name="sc_telemetry_previews_title">Előzetesek és előzetes mód</string>
     <string name="sc_telemetry_previews_sub">Az előzetes módban lejátszott rövid részleteket is jelenti.</string>
     <string name="player_button_private_session_desc">Szünetelteti a lejátszások jelentését a SoundCloud felé, amíg ki nem kapcsolod vagy újra nem indítod az alkalmazást.</string>
+    <string name="playlist_full_tracks_not_added">Ez a lejátszási lista megtelt: a SoundCloud listánként legfeljebb 500 számot tárol, ezért %d szám nem lett hozzáadva.</string>
+    <string name="playlist_sync_failed">Nem sikerült frissíteni a lejátszási listát a SoundCloudon. A módosítás visszavonva, próbáld újra.</string>
 </resources>

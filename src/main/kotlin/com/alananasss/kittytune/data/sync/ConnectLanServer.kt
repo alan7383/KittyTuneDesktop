@@ -14,6 +14,23 @@ import java.util.concurrent.ConcurrentHashMap
 object ConnectLanServer {
     private var server: WebSocketServer? = null
     private val links = ConcurrentHashMap<WebSocket, ConnectManager.Link>()
+
+    /**
+     * Where a closed or failed socket's link is detached.
+     *
+     * Java-WebSocket calls onClose and onError while holding that socket's lock, and detaching takes
+     * [ConnectManager]'s. Anything holding [ConnectManager] that then closes a socket takes them the other
+     * way round, so detaching right there could leave the two waiting on each other for ever.
+     */
+    private val detacher = java.util.concurrent.Executors.newSingleThreadExecutor { task ->
+        Thread(task, "connect-lan-detach").apply { isDaemon = true }
+    }
+
+    private fun detachLater(conn: WebSocket) {
+        val link = links.remove(conn) ?: return
+        detacher.execute { link.detach() }
+    }
+
     internal val boundPort: Int get() = server?.port ?: 0
     @Synchronized fun start(bindAddress: InetSocketAddress = InetSocketAddress(ConnectLanPort)) {
         if (server != null) return
@@ -43,9 +60,9 @@ object ConnectLanServer {
                 val attached = ConnectManager.attach(peer, "LAN", { conn.send(it); true }, dialer = peer.deviceId) { conn.close(1000, "idle") }
                 if (attached == null) conn.close(1000, "duplicate") else links[conn] = attached
             }
-            override fun onClose(conn: WebSocket, code: Int, reason: String, remote: Boolean) { links.remove(conn)?.detach() }
+            override fun onClose(conn: WebSocket, code: Int, reason: String, remote: Boolean) = detachLater(conn)
             override fun onError(conn: WebSocket?, ex: Exception) {
-                if (conn != null) links.remove(conn)?.detach()
+                if (conn != null) detachLater(conn)
                 // A null connection is the server itself: most often the port could not be bound.
                 else { NetLog.w("connect", "LAN server on port ${bindAddress.port} failed", ex); Thread { stop() }.start() }
             }

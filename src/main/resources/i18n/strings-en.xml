@@ -3886,4 +3886,6 @@
     <string name="sc_telemetry_previews_title">Previews and trailer mode</string>
     <string name="sc_telemetry_previews_sub">Also report the short excerpts played in trailer mode.</string>
     <string name="player_button_private_session_desc">Pauses reporting your plays to SoundCloud until you turn it off or restart the app.</string>
+    <string name="playlist_full_tracks_not_added">This playlist is full: SoundCloud keeps 500 tracks per playlist, so %d track(s) were not added.</string>
+    <string name="playlist_sync_failed">Could not update the playlist on SoundCloud. The change was undone, try again.</string>
 </resources>

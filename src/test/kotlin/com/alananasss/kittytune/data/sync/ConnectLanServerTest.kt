@@ -147,4 +147,29 @@ class ConnectLanServerTest {
         assertTrue(receiver.received.isEmpty())
         assertEquals(0, calls.get())
     }
+
+    /**
+     * The phone froze for good when a skip on the PC stopped its playback for a moment: the main thread,
+     * holding [ConnectManager], closed a LAN socket that was already closing and so held its own lock while
+     * calling back into [ConnectManager]. Each waited on the other. Closing under that lock while the peer
+     * hangs up must finish, and the link must still end up detached once the lock is released.
+     */
+    @Test(timeout = 30_000) fun peerHangingUpWhileConnectManagerIsLockedDoesNotDeadlock() = runBlocking {
+        val credentials = ConnectManager.credentials(peer)
+        val (socket, receiver) = connect(credentials.token)
+        withTimeout(5_000) { receiver.ready.await() }
+        receiver.awaitFrame("hello")
+        withTimeout(5_000) { while (ConnectManager.peers.value[peer.deviceId]?.transport != "LAN") delay(10) }
+
+        val locked = Thread {
+            synchronized(ConnectManager) {
+                socket.close(1000, "bye")
+                Thread.sleep(300)
+                ConnectLanServer.stop()
+            }
+        }.apply { isDaemon = true; start() }
+        locked.join(5_000)
+        assertFalse("Closing under the ConnectManager lock deadlocked", locked.isAlive)
+        withTimeout(5_000) { while (ConnectManager.peers.value[peer.deviceId]?.connected == true) delay(10) }
+    }
 }

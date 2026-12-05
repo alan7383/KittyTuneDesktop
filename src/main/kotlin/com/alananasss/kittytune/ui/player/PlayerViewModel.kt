@@ -127,7 +127,8 @@ data class UnifiedLyricResult(
 
 class PlayerViewModel(application: Application) : AndroidViewModel(application), com.alananasss.kittytune.data.together.TogetherPlayer {
     // configure() captures state synchronously in init, including a restored nonempty queue.
-    private val connectQueueWindow = com.alananasss.kittytune.data.sync.ConnectQueueWindow()
+    // The whole queue: Connect carries any length, and cuts it itself for an older peer.
+    private val connectQueueWindow = com.alananasss.kittytune.data.sync.ConnectQueueWindow(Int.MAX_VALUE)
 
     private var remotePeer by mutableStateOf<ConnectPeerState?>(null)
     private var connectAiVerdict by mutableStateOf<Pair<PlaybackTrackKey, ConnectAiVerdict>?>(null)
@@ -160,7 +161,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         }
     val uiIsLiked: Boolean get() = if (isRemotePlayback) remotePeer?.snapshot?.isLiked ?: remoteTrackLiked else isLiked
     val uiCurrentTrack: Track?
-        get() = if (isRemotePlayback) remotePeer?.track else currentTrack
+        get() = if (isRemotePlayback) com.alananasss.kittytune.data.sync.RemoteQueueArtwork.withCover(remotePeer?.track) else currentTrack
     val uiIsPlaying: Boolean
         get() = if (isRemotePlayback) remotePeer?.isPlaying == true else isPlaying || (isLoading && playWhenReady)
     val uiDuration: Long
@@ -170,7 +171,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
     val uiCurrentPosition: Long
         get() = uiScrubPosition ?: uiPlaybackPosition
     val uiQueueState: List<Track>
-        get() = if (isRemotePlayback) remotePeer?.snapshot?.queue.orEmpty() else queueState
+        get() = if (isRemotePlayback) com.alananasss.kittytune.data.sync.RemoteQueueArtwork.withCovers(remotePeer?.snapshot?.queue.orEmpty()) else queueState
     val uiCurrentQueueIndex: Int
         get() = if (isRemotePlayback) remotePeer?.snapshot?.currentIndex ?: -1 else currentQueueIndex
     val uiShuffleEnabled: Boolean
@@ -221,6 +222,16 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
             }
         }
         viewModelScope.launch {
+            DownloadManager.playlistEditEvents.collect { event ->
+                _uiEvent.emit(
+                    when (event) {
+                        is DownloadManager.PlaylistEditEvent.Full -> str("playlist_full_tracks_not_added", event.rejected)
+                        is DownloadManager.PlaylistEditEvent.SyncFailed -> str("playlist_sync_failed")
+                    }
+                )
+            }
+        }
+        viewModelScope.launch {
             combine(ConnectManager.peers, ConnectManager.selectedDevice, ConnectManager.visible) { peers, id, visible ->
                 Triple(id, id?.let(peers::get), visible)
             }.distinctUntilChanged().collect { (id, peer, visible) ->
@@ -229,6 +240,11 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
                 val previousDuration = uiDuration
                 remoteDeviceId = id
                 remotePeer = peer
+                peer?.snapshot?.let { remote ->
+                    viewModelScope.launch(Dispatchers.IO) {
+                        com.alananasss.kittytune.data.sync.RemoteQueueArtwork.fill(remote.queue, remote.currentIndex) { ids -> api.getTracksByIds(ids) }
+                    }
+                }
                 remotePosition = peer?.position() ?: 0L
                 if (id != null && isPlaying) MusicManager.player.pause()
                 val displayedTrack = uiCurrentTrack
@@ -4809,10 +4825,8 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         val effectiveStartIndex = filteredQueueIndex(tracks, startIndex) { !BlockManager.isBlocked(it) }
             .takeIf { it != -1 } ?: (if (startIndex in cleanTracks.indices) startIndex else 0)
         if (!applyingConnectCommand && !applyingTogether && autoPlay && ConnectManager.selectedDevice.value != null) {
-            val index = effectiveStartIndex
-            val start = if (cleanTracks.size > 500) (index - 250).coerceIn(0, cleanTracks.size - 500) else 0
-            val state = PlaybackSnapshot(SyncLog.deviceId, System.currentTimeMillis(), cleanTracks.drop(start).take(500),
-                index - start, startAtPositionMs ?: pendingSeekPosition ?: 0L, true, false, uiRepeatMode.name)
+            val state = PlaybackSnapshot(SyncLog.deviceId, System.currentTimeMillis(), cleanTracks,
+                effectiveStartIndex, startAtPositionMs ?: pendingSeekPosition ?: 0L, true, false, uiRepeatMode.name)
             ConnectManager.command(ConnectManager.selectedDevice.value!!, "transfer", state = state)
             pendingSeekPosition = null
             return
@@ -5787,7 +5801,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         if (tracks.isEmpty()) return
         val cleanTracks = com.alananasss.kittytune.data.BlockManager.filterBlocked(tracks)
         if (cleanTracks.isEmpty()) return
-        val portable = cleanTracks.take(500)
+        val portable = cleanTracks
         if (routeRemote("insert_next", state = PlaybackSnapshot(
                 SyncLog.deviceId, System.currentTimeMillis(), portable, 0, 0L, false, false, "NONE"
             ))) return
@@ -7045,7 +7059,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
     fun addToQueue(tracks: List<Track>) {
         if (!applyingConnectCommand && ConnectManager.selectedDevice.value != null && tracks.isNotEmpty()) {
             ConnectManager.command(ConnectManager.selectedDevice.value!!, "append", state = PlaybackSnapshot(
-                SyncLog.deviceId, System.currentTimeMillis(), tracks.take(500), 0, 0, false, false, "NONE"))
+                SyncLog.deviceId, System.currentTimeMillis(), tracks, 0, 0, false, false, "NONE"))
             return
         }
 
@@ -7150,8 +7164,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
             "queue", "remove", "queue_next" -> {
                 val state = connectSnapshot() ?: error("Queue is empty")
                 require(command.value in 0L until state.queue.size.toLong()) { "Invalid queue item" }
-                val start = if (queueState.size > 500) (currentQueueIndex - 250).coerceIn(0, queueState.size - 500) else 0
-                val index = command.value.toInt() + start
+                val index = command.value.toInt()
                 when (command.action) {
                     "queue" -> skipToQueueItem(index)
                     "queue_next" -> playQueueItemNext(index)
@@ -7164,12 +7177,11 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
             "move" -> {
                 val state = connectSnapshot() ?: error("Queue is empty")
                 require(command.value in 0L until state.queue.size.toLong() && command.value2 in 0L until state.queue.size.toLong())
-                val start = if (queueState.size > 500) (currentQueueIndex - 250).coerceIn(0, queueState.size - 500) else 0
-                moveQueueItem(command.value.toInt() + start, command.value2.toInt() + start)
+                moveQueueItem(command.value.toInt(), command.value2.toInt())
             }
             "append", "insert_next" -> {
                 val tracks = command.state?.queue ?: error("No tracks")
-                require(tracks.size in 1..500 && tracks.none { it.source == "local" })
+                require(tracks.size in 1..com.alananasss.kittytune.data.sync.ConnectQueueParts.MAX_TRACKS && tracks.none { it.source == "local" })
                 if (command.action == "insert_next") {
                     val playable = BlockManager.filterBlocked(tracks)
                     require(playable.isNotEmpty()) { "No playable tracks" }
@@ -7181,7 +7193,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
             "transfer" -> {
                 ConnectManager.selectDevice(null)
                 val remote = requireNotNull(command.state) { "No playback state" }
-                require(remote.queue.size in 1..500 && remote.currentIndex in remote.queue.indices) { "Invalid queue" }
+                require(remote.queue.size in 1..com.alananasss.kittytune.data.sync.ConnectQueueParts.MAX_TRACKS && remote.currentIndex in remote.queue.indices) { "Invalid queue" }
                 require(remote.positionMs >= 0 && remote.repeatMode in listOf("NONE", "ALL", "ONE")) { "Invalid playback state" }
                 val track = remote.queue[remote.currentIndex]
                 require(track.source != "local") { "Local files are unavailable on another device" }

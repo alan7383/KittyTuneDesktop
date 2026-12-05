@@ -3887,4 +3887,6 @@
     <string name="sc_telemetry_previews_title">Extraits et mode bande-annonce</string>
     <string name="sc_telemetry_previews_sub">Envoie aussi les courts extraits lus en mode bande-annonce.</string>
     <string name="player_button_private_session_desc">Met en pause l\'envoi de vos écoutes à SoundCloud jusqu\'à ce que vous la désactiviez ou redémarriez l\'app.</string>
+    <string name="playlist_full_tracks_not_added">Cette playlist est pleine : SoundCloud garde 500 titres par playlist, donc %d titre(s) n\'ont pas été ajoutés.</string>
+    <string name="playlist_sync_failed">Impossible de mettre à jour la playlist sur SoundCloud. La modification a été annulée, réessayez.</string>
 </resources>

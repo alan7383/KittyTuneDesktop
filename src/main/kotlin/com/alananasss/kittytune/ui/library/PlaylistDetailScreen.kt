@@ -1259,6 +1259,7 @@ fun PlaylistDetailScreen(
                             val isArtistStation = playlistId.startsWith("station_artist:") || permalinkForCheck.contains("artist-stations") || cleanIdStr.contains("artist-stations")
                             val isTrackStation = playlistId.startsWith("station:") || permalinkForCheck.contains("track-stations") || cleanIdStr.contains("track-stations")
 
+                            val playlistFetchedAt = System.currentTimeMillis()
                             val playlistObj = try {
                                 when {
                                     isTrackStation -> api.getTrackStation(currentIdLong)
@@ -1298,6 +1299,17 @@ fun PlaylistDetailScreen(
                                 playlistUser = playlistObj.user ?: playlistUser
                                 isUserCreated = (playlistUser?.id != 0L && playlistUser?.id == playerViewModel.currentUserId) ||
                                     (playerViewModel.currentUser != null && playlistUser?.username == playerViewModel.currentUser?.username)
+                                // This device's refs follow SoundCloud for a playlist the account owns: a track
+                                // SoundCloud refused (past its 500) or another device removed must not linger
+                                // here as if it were still in the playlist (issue #171).
+                                if (isUserCreated && !isTrackStation && !isArtistStation && !isSystemPlaylistRoute &&
+                                    currentIdLong > 0 && stableId == currentIdLong &&
+                                    com.alananasss.kittytune.data.PlaylistTrackEdits.isComplete(playlistObj.trackCount, playlistObj.tracks)
+                                ) {
+                                    DownloadManager.reconcileOwnedPlaylistRefs(
+                                        currentIdLong, playlistObj.tracks.orEmpty().map { it.id }, playlistFetchedAt
+                                    )
+                                }
 
                                 val rawOnlineArt = if (isUserCreated) {
                                     val validCustom = playlistObj.artworkUrl?.takeIf { !it.contains("avatars") && !it.contains("default_avatar") }

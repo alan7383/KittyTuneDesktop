@@ -47,6 +47,13 @@ data class ConnectMessage(
     val ok: Boolean = false,
     val error: String = "",
     val compression: String = "",
+    /** What this build understands, announced in hello/welcome; older peers send nothing. */
+    val features: String = "",
+    /** [state]'s queue is the one sent ahead in "queue_part" messages under this version. */
+    val queueRef: String = "",
+    /** A "queue_part": its slice of the queue order, and the track bodies the peer lacks. */
+    val keys: List<String>? = null,
+    val tracks: List<Track>? = null,
 )
 
 object ConnectWire {
@@ -114,7 +121,7 @@ object ConnectWire {
         gson.fromJson(String(decoded, Charsets.UTF_8),
             ConnectMessage::class.java).also {
             require(it.version == 1 && it.sequence > 0 && it.sender.isNotBlank() && it.session.length in 16..64)
-        }
+        }.withAbsentFieldsEmpty()
     }.getOrNull()
 
     fun queueVersion(state: PlaybackSnapshot): String {
@@ -177,3 +184,14 @@ class ConnectDeviceSelection {
         if (autoFollow && selectedDevice == null && !localPlaying) selectedDevice = id
     }
 }
+
+
+/**
+ * Gson leaves a field the sender did not write as null, whatever its Kotlin type says, and a peer
+ * built before [ConnectMessage.features] and [ConnectMessage.queueRef] existed writes neither:
+ * reading them as strings ended the link with a NullPointerException.
+ */
+@Suppress("USELESS_CAST", "SENSELESS_COMPARISON")
+internal fun ConnectMessage.withAbsentFieldsEmpty(): ConnectMessage =
+    if ((features as String?) != null && (queueRef as String?) != null) this
+    else copy(features = (features as String?).orEmpty(), queueRef = (queueRef as String?).orEmpty())

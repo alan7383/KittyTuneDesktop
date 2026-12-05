@@ -63,16 +63,10 @@ object DownloadManager {
     private fun trackUrns(trackIds: List<Long>): List<String> =
         trackIds.filter { it > 0 }.map { "soundcloud:tracks:$it" }
 
-    private fun appendMissingTrackIds(existingTrackIds: List<Long>, newTrackIds: List<Long>): List<Long> {
-        val merged = existingTrackIds.filter { it > 0 }.toMutableList()
-        newTrackIds.filter { it > 0 }.forEach { trackId ->
-            if (!merged.contains(trackId)) merged.add(trackId)
-        }
-        return merged
-    }
-
+    /** Only tracks SoundCloud holds are reordered there: the others live on this device only. */
     private fun mergeReorderedTrackIds(remoteTrackIds: List<Long>, reorderedTrackIds: List<Long>): List<Long> {
-        val orderedIds = reorderedTrackIds.filter { it > 0 }
+        val remoteSet = remoteTrackIds.toHashSet()
+        val orderedIds = reorderedTrackIds.filter { it > 0 && it in remoteSet }.distinct()
         val orderedSet = orderedIds.toSet()
         return orderedIds + remoteTrackIds.filter { it > 0 && it !in orderedSet }
     }
@@ -356,41 +350,80 @@ object DownloadManager {
         return finalId
     }
 
-    fun addTrackToPlaylist(playlistId: Long, track: Track) {
-        scope.launch {
-            val existingTrack = dao.getTrack(track.id)
-            if (existingTrack == null) {
-                val localTrack = LocalTrack(
-                    id = track.id,
-                    title = track.title ?: str("untitled_track"),
-                    artist = track.displayArtist.ifBlank { track.user?.username ?: str("unknown_artist") },
-                    artworkUrl = track.fullResArtwork,
-                    duration = track.durationMs ?: 0L,
-                    localAudioPath = "",
-                    localArtworkPath = "",
-                    source = track.source?.takeIf { it != "soundcloud" },
-                    permalinkUrl = track.permalinkUrl.takeIf { track.source != null && track.source != "soundcloud" },
-                )
-                dao.insertTrack(localTrack)
-            }
-            val currentTracks = dao.getTracksForPlaylistSync(playlistId)
-            val alreadyExists = currentTracks.any { it.id == track.id }
-            if (!alreadyExists) {
-                dao.insertPlaylistTrackRef(PlaylistTrackCrossRef(playlistId, track.id))
-                val playlist = dao.getPlaylist(playlistId)
-                if (playlist != null) dao.updatePlaylist(playlist.copy(trackCount = playlist.trackCount + 1))
-            }
+    fun addTrackToPlaylist(playlistId: Long, track: Track) = addTracksToPlaylistBulk(playlistId, listOf(track))
 
-            if (playlistId > 0 && !tokenManager.isGuestMode()) {
-                try {
-                    val onlinePlaylist = api.getPlaylist(playlistId)
-                    val trackIds = appendMissingTrackIds(
-                        existingTrackIds = (onlinePlaylist.tracks ?: emptyList()).map { it.id },
-                        newTrackIds = listOf(track.id)
-                    )
-                    updateRemotePlaylist(playlistId, playlistUpdateRequest(onlinePlaylist, trackIds))
-                } catch (e: Exception) { e.printStackTrace() }
-            }
+    /** What happened to an edit of a SoundCloud playlist that the user should hear about (issue #171). */
+    sealed class PlaylistEditEvent {
+        abstract val playlistId: Long
+        /** [rejected] tracks were not added: SoundCloud keeps [PlaylistTrackEdits.MAX_TRACKS] at most. */
+        data class Full(override val playlistId: Long, val rejected: Int) : PlaylistEditEvent()
+        /** The edit could not be written to SoundCloud and was undone here. */
+        data class SyncFailed(override val playlistId: Long) : PlaylistEditEvent()
+    }
+
+    private val _playlistEditEvents = MutableSharedFlow<PlaylistEditEvent>(extraBufferCapacity = 16)
+    val playlistEditEvents = _playlistEditEvents.asSharedFlow()
+
+    private class IncompletePlaylistException(playlistId: Long, got: Int, expected: Int?) :
+        Exception("SoundCloud sent $got of ${expected ?: "?"} tracks for playlist $playlistId; not writing that back")
+
+    /**
+     * The playlist as SoundCloud holds it, for an edit that writes its track list back.
+     *
+     * Refuses a list shorter than the playlist's own count: sending it back would delete every track
+     * it is missing, and a missing list (null) used to go out as an empty one.
+     */
+    private suspend fun fetchPlaylistForEdit(playlistId: Long): Playlist {
+        val playlist = api.getPlaylist(playlistId)
+        if (!PlaylistTrackEdits.isComplete(playlist.trackCount, playlist.tracks)) {
+            throw IncompletePlaylistException(playlistId, playlist.tracks?.size ?: 0, playlist.trackCount)
+        }
+        return playlist
+    }
+
+    private fun Playlist.remoteTrackIds(): List<Long> = tracks.orEmpty().map { it.id }
+
+    private suspend fun setLocalTrackCount(playlistId: Long, count: Int? = null) {
+        val playlist = dao.getPlaylist(playlistId) ?: return
+        val value = count ?: dao.getTracksForPlaylistSync(playlistId).size
+        if (playlist.trackCount != value) dao.updatePlaylist(playlist.copy(trackCount = value))
+    }
+
+    private suspend fun saveTrackStub(track: Track) {
+        if (dao.getTrack(track.id) != null) return
+        dao.insertTrack(
+            LocalTrack(
+                id = track.id,
+                title = track.title ?: str("untitled_track"),
+                artist = track.displayArtist.ifBlank { track.user?.username ?: str("unknown_artist") },
+                artworkUrl = track.fullResArtwork,
+                duration = track.durationMs ?: 0L,
+                localAudioPath = "",
+                localArtworkPath = "",
+                source = track.source?.takeIf { it != "soundcloud" },
+                permalinkUrl = track.permalinkUrl.takeIf { track.source != null && track.source != "soundcloud" },
+            )
+        )
+    }
+
+    /**
+     * Drops this device's refs to tracks an owned SoundCloud playlist no longer holds (issue #171).
+     *
+     * [remoteTrackIds] is the list the caller read at [fetchedAtMs]. Nothing is dropped if an edit of
+     * the playlist ran since — the list may predate it — or for a track being added right now.
+     */
+    suspend fun reconcileOwnedPlaylistRefs(playlistId: Long, remoteTrackIds: List<Long>, fetchedAtMs: Long) {
+        if (playlistId <= 0 || PlaylistTrackEdits.editedSince(playlistId, fetchedAtMs)) return
+        // Tracks from other services are never on SoundCloud: they are not stale, just local.
+        val local = dao.getTracksForPlaylistSync(playlistId)
+            .filter { PlaylistTrackEdits.isSoundCloudTrack(it.id, it.source) }
+            .map { it.id }
+        val stale = PlaylistTrackEdits.staleLocalRefs(local, remoteTrackIds, PlaylistTrackEdits.pendingAdds(playlistId))
+        stale.forEach { dao.removeTrackFromPlaylist(playlistId, it) }
+        setLocalTrackCount(playlistId)
+        if (stale.isNotEmpty()) {
+            Logger.i("DownloadManager", "playlist $playlistId: dropped ${stale.size} local refs SoundCloud does not hold")
+            _libraryUpdated.tryEmit(Unit)
         }
     }
 
@@ -398,16 +431,21 @@ object DownloadManager {
         _trackRemovedFromPlaylist.tryEmit(playlistId to trackId)
         scope.launch {
             dao.removeTrackFromPlaylist(playlistId, trackId)
-            val playlist = dao.getPlaylist(playlistId)
-            if (playlist != null) dao.updatePlaylist(playlist.copy(trackCount = (playlist.trackCount - 1).coerceAtLeast(0)))
+            setLocalTrackCount(playlistId)
 
             if (syncToCloud && playlistId > 0 && !tokenManager.isGuestMode()) {
                 try {
-                    val onlinePlaylist = api.getPlaylist(playlistId)
-                    val trackIds = (onlinePlaylist.tracks ?: emptyList()).map { it.id }.toMutableList()
-                    trackIds.remove(trackId)
-                    updateRemotePlaylist(playlistId, playlistUpdateRequest(onlinePlaylist, trackIds))
-                } catch (e: Exception) { e.printStackTrace() }
+                    PlaylistTrackEdits.withPlaylistLock(playlistId) {
+                        val onlinePlaylist = fetchPlaylistForEdit(playlistId)
+                        val trackIds = onlinePlaylist.remoteTrackIds().toMutableList()
+                        if (trackIds.remove(trackId)) {
+                            updateRemotePlaylist(playlistId, playlistUpdateRequest(onlinePlaylist, trackIds))
+                        }
+                    }
+                } catch (e: Exception) {
+                    Logger.e("DownloadManager", "could not remove track $trackId from playlist $playlistId: ${e.message}")
+                    _playlistEditEvents.tryEmit(PlaylistEditEvent.SyncFailed(playlistId))
+                }
             }
             _storageTrigger.update { it + 1 }
             _libraryUpdated.tryEmit(Unit)
@@ -438,11 +476,15 @@ object DownloadManager {
         scope.launch {
             if (playlistId > 0 && !tokenManager.isGuestMode()) {
                 try {
-                    val onlinePlaylist = api.getPlaylist(playlistId)
-                    val onlineTrackIds = (onlinePlaylist.tracks ?: emptyList()).map { it.id }
-                    val finalTrackIds = mergeReorderedTrackIds(onlineTrackIds, newOrderIds)
-                    updateRemotePlaylist(playlistId, playlistUpdateRequest(onlinePlaylist, finalTrackIds))
-                } catch (e: Exception) { e.printStackTrace() }
+                    PlaylistTrackEdits.withPlaylistLock(playlistId) {
+                        val onlinePlaylist = fetchPlaylistForEdit(playlistId)
+                        val finalTrackIds = mergeReorderedTrackIds(onlinePlaylist.remoteTrackIds(), newOrderIds)
+                        updateRemotePlaylist(playlistId, playlistUpdateRequest(onlinePlaylist, finalTrackIds))
+                    }
+                } catch (e: Exception) {
+                    Logger.e("DownloadManager", "could not reorder playlist $playlistId: ${e.message}")
+                    _playlistEditEvents.tryEmit(PlaylistEditEvent.SyncFailed(playlistId))
+                }
             }
         }
     }
@@ -484,21 +526,26 @@ object DownloadManager {
             dao.updatePlaylistTitle(playlistId, newTitle)
             if (syncToCloud && playlistId > 0 && !tokenManager.isGuestMode()) {
                 try {
-                    val onlinePlaylist = api.getPlaylist(playlistId)
-                    val request = playlistUpdateRequest(
-                        playlist = onlinePlaylist,
-                        trackIds = (onlinePlaylist.tracks ?: emptyList()).map { it.id },
-                        title = newTitle,
-                        description = newDescription ?: onlinePlaylist.description.orEmpty(),
-                        genre = newGenre ?: onlinePlaylist.genre.orEmpty(),
-                        tagList = newTagList ?: onlinePlaylist.tagList.orEmpty(),
-                        isPublic = newSharing?.let { it == "public" } ?: (onlinePlaylist.sharing == "public"),
-                        setType = newSetType ?: onlinePlaylist.setType,
-                        releaseDate = newReleaseDate ?: onlinePlaylist.releaseDate,
-                        permalink = newPermalink ?: onlinePlaylist.permalink
-                    )
-                    updateRemotePlaylist(playlistId, request)
-                } catch (e: Exception) { e.printStackTrace() }
+                    PlaylistTrackEdits.withPlaylistLock(playlistId) {
+                        val onlinePlaylist = fetchPlaylistForEdit(playlistId)
+                        val request = playlistUpdateRequest(
+                            playlist = onlinePlaylist,
+                            trackIds = onlinePlaylist.remoteTrackIds(),
+                            title = newTitle,
+                            description = newDescription ?: onlinePlaylist.description.orEmpty(),
+                            genre = newGenre ?: onlinePlaylist.genre.orEmpty(),
+                            tagList = newTagList ?: onlinePlaylist.tagList.orEmpty(),
+                            isPublic = newSharing?.let { it == "public" } ?: (onlinePlaylist.sharing == "public"),
+                            setType = newSetType ?: onlinePlaylist.setType,
+                            releaseDate = newReleaseDate ?: onlinePlaylist.releaseDate,
+                            permalink = newPermalink ?: onlinePlaylist.permalink
+                        )
+                        updateRemotePlaylist(playlistId, request)
+                    }
+                } catch (e: Exception) {
+                    Logger.e("DownloadManager", "could not edit playlist $playlistId: ${e.message}")
+                    _playlistEditEvents.tryEmit(PlaylistEditEvent.SyncFailed(playlistId))
+                }
             }
             _storageTrigger.update { it + 1 }
             _libraryUpdated.tryEmit(Unit)
@@ -1216,41 +1263,61 @@ object DownloadManager {
     fun isTrackDownloading(trackId: Long): Boolean = activeJobs.contains(trackId)
     suspend fun getLocalTrack(id: Long): LocalTrack? = dao.getTrack(id)
 
+    /**
+     * Adds [tracks] to a playlist, here at once and on SoundCloud behind it (issue #171).
+     *
+     * The SoundCloud write is one locked read-modify-write for the whole batch, capped at what
+     * SoundCloud keeps. Tracks that did not fit, or a write that failed, are taken back out of the
+     * local playlist and reported on [playlistEditEvents], so this device never shows a playlist
+     * SoundCloud — and every other device — does not have.
+     */
     fun addTracksToPlaylistBulk(playlistId: Long, tracks: List<Track>) {
+        val unique = tracks.filter { it.id != 0L }.distinctBy { it.id }
+        if (unique.isEmpty()) return
+        val ids = unique.map { it.id }
+        // Only SoundCloud tracks go to SoundCloud, and only they count against its 500.
+        val soundCloudIds = unique.filter { PlaylistTrackEdits.isSoundCloudTrack(it.id, it.source) }.map { it.id }
+        val remote = playlistId > 0 && !tokenManager.isGuestMode() && soundCloudIds.isNotEmpty()
+        if (remote) PlaylistTrackEdits.startAdding(playlistId, soundCloudIds)
         scope.launch {
-            tracks.forEach { track ->
-                val existingTrack = dao.getTrack(track.id)
-                if (existingTrack == null) {
-                    val localTrack = LocalTrack(
-                        id = track.id,
-                        title = track.title ?: str("untitled_track"),
-                        artist = track.displayArtist.ifBlank { track.user?.username ?: str("unknown_artist") },
-                        artworkUrl = track.fullResArtwork,
-                        duration = track.durationMs ?: 0L,
-                        localAudioPath = "",
-                        localArtworkPath = ""
-                    )
-                    dao.insertTrack(localTrack)
+            try {
+                val alreadyLocal = dao.getTracksForPlaylistSync(playlistId).mapTo(HashSet()) { it.id }
+                unique.forEach { saveTrackStub(it) }
+                val addedLocally = ids.filter { it !in alreadyLocal }
+                addedLocally.forEach { dao.insertPlaylistTrackRef(PlaylistTrackCrossRef(playlistId, it)) }
+                setLocalTrackCount(playlistId)
+                _libraryUpdated.tryEmit(Unit)
+
+                if (remote) {
+                    val outcome = runCatching {
+                        PlaylistTrackEdits.withPlaylistLock(playlistId) {
+                            val onlinePlaylist = fetchPlaylistForEdit(playlistId)
+                            val plan = PlaylistTrackEdits.planAppend(onlinePlaylist.remoteTrackIds(), soundCloudIds)
+                            if (plan.added.isNotEmpty()) {
+                                updateRemotePlaylist(playlistId, playlistUpdateRequest(onlinePlaylist, plan.trackIds))
+                            }
+                            plan
+                        }
+                    }
+                    outcome.onSuccess { plan ->
+                        if (plan.rejected.isNotEmpty()) {
+                            plan.rejected.forEach { dao.removeTrackFromPlaylist(playlistId, it) }
+                            Logger.i("DownloadManager", "playlist $playlistId is full: ${plan.rejected.size} tracks not added")
+                            _playlistEditEvents.tryEmit(PlaylistEditEvent.Full(playlistId, plan.rejected.size))
+                        }
+                        setLocalTrackCount(playlistId)
+                    }.onFailure { e ->
+                        Logger.e("DownloadManager", "could not add ${soundCloudIds.size} tracks to playlist $playlistId: ${e.message}")
+                        addedLocally.filter { it in soundCloudIds }.forEach { dao.removeTrackFromPlaylist(playlistId, it) }
+                        setLocalTrackCount(playlistId)
+                        _playlistEditEvents.tryEmit(PlaylistEditEvent.SyncFailed(playlistId))
+                    }
                 }
-                dao.insertPlaylistTrackRef(PlaylistTrackCrossRef(playlistId, track.id))
+            } finally {
+                if (remote) PlaylistTrackEdits.finishAdding(playlistId, soundCloudIds)
             }
-
-            val playlist = dao.getPlaylist(playlistId)
-            if (playlist != null) {
-                val finalTrackCount = dao.getTracksForPlaylistSync(playlistId).size
-                dao.updatePlaylist(playlist.copy(trackCount = finalTrackCount))
-            }
-
-            if (playlistId > 0 && !tokenManager.isGuestMode()) {
-                try {
-                    val onlinePlaylist = api.getPlaylist(playlistId)
-                    val trackIds = appendMissingTrackIds(
-                        existingTrackIds = (onlinePlaylist.tracks ?: emptyList()).map { it.id },
-                        newTrackIds = tracks.map { it.id }
-                    )
-                    updateRemotePlaylist(playlistId, playlistUpdateRequest(onlinePlaylist, trackIds))
-                } catch (e: Exception) { e.printStackTrace() }
-            }
+            _storageTrigger.update { it + 1 }
+            _libraryUpdated.tryEmit(Unit)
         }
     }
 

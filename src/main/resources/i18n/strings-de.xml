@@ -4108,4 +4108,6 @@
     <string name="sc_telemetry_previews_title">Vorschauen und Trailer-Modus</string>
     <string name="sc_telemetry_previews_sub">Meldet auch die kurzen Ausschnitte im Trailer-Modus.</string>
     <string name="player_button_private_session_desc">Pausiert das Melden deiner Wiedergaben an SoundCloud, bis du es ausschaltest oder die App neu startest.</string>
+    <string name="playlist_full_tracks_not_added">Diese Playlist ist voll: SoundCloud speichert höchstens 500 Titel pro Playlist, daher wurden %d Titel nicht hinzugefügt.</string>
+    <string name="playlist_sync_failed">Die Playlist konnte auf SoundCloud nicht aktualisiert werden. Die Änderung wurde rückgängig gemacht, versuche es erneut.</string>
 </resources>

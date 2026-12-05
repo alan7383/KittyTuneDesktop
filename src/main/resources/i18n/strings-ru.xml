@@ -3888,4 +3888,6 @@
     <string name="sc_telemetry_previews_title">Превью и режим трейлера</string>
     <string name="sc_telemetry_previews_sub">Также сообщать о коротких фрагментах в режиме трейлера.</string>
     <string name="player_button_private_session_desc">Приостанавливает отправку прослушиваний в SoundCloud, пока вы её не выключите или не перезапустите приложение.</string>
+    <string name="playlist_full_tracks_not_added">Плейлист заполнен: SoundCloud хранит не более 500 треков в плейлисте, поэтому %d трек(ов) не добавлено.</string>
+    <string name="playlist_sync_failed">Не удалось обновить плейлист в SoundCloud. Изменение отменено, попробуйте ещё раз.</string>
 </resources>

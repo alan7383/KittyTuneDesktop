@@ -379,17 +379,47 @@ object ConnectManager {
         private val replay = ConnectReplayGuard()
         private val commands = ConnectCommandQueue(sessionScope, ::executeCommand, failed = { close() })
         private val publisher = ConnectStatePublisher()
+        // Parts of a long queue go out back to back, so the channel holds many small frames.
         private val sender = ConnectFrameSender(sessionScope,
             encode = { message, compress -> ConnectWire.seal(credentials, message, compress) },
-            send = send, failed = { close() })
+            send = send, failed = { close() }, capacity = 4096)
+        /** Whether the peer takes queues of any length ([ConnectQueueParts]). Known from its hello. */
+        @Volatile private var peerTakesParts = false
+        private val partsOut = QueuePartsSender()
+        private val partsIn = QueuePartsReceiver()
+        private val legacyView = LegacyQueueView()
         @Synchronized fun sendMessage(kind: String, id: String = "", action: String = "", value: Long = 0, value2: Long = 0,
             state: PlaybackSnapshot? = null, trackId: Long? = null, queueVersion: String = "",
-            ok: Boolean = false, error: String = "") {
+            ok: Boolean = false, error: String = "", queueRef: String = "",
+            keys: List<String>? = null, tracks: List<Track>? = null) {
             val message = ConnectMessage(kind = kind, sender = SyncLog.deviceId, session = session,
                 sequence = ++sequence, id = id, action = action, value = value, value2 = value2, state = state,
                 challenge = challenge, replyTo = peerChallenge,
-                trackId = trackId, queueVersion = queueVersion, ok = ok, error = error, compression = "gzip")
+                trackId = trackId, queueVersion = queueVersion, ok = ok, error = error, compression = "gzip",
+                features = if (kind == "hello" || kind == "welcome") ConnectQueueParts.FEATURE else "",
+                queueRef = queueRef, keys = keys, tracks = tracks)
             if (!sender.enqueue(message, peerCompression)) scope.launch { close() }
+        }
+        /**
+         * Sends a message whose [state] carries a queue: as parts ahead of it to a peer that takes
+         * them, cut to the window it expects for an older one.
+         */
+        @Synchronized fun sendWithQueue(kind: String, state: PlaybackSnapshot, id: String = "", action: String = "",
+            value: Long = 0, value2: Long = 0, trackId: Long? = null, queueVersion: String = "") {
+            if (state.queue.isEmpty()) {
+                sendMessage(kind, id, action, value, value2, state, trackId, queueVersion); return
+            }
+            if (!peerTakesParts) {
+                val outgoing = if (kind == "command") legacyView.forCommand(state) else state
+                sendMessage(kind, id, action, value, value2, outgoing, trackId, queueVersion); return
+            }
+            val version = ConnectWire.queueVersion(state)
+            for (part in partsOut.parts(state.queue, version)) {
+                sendMessage("queue_part", queueVersion = version, value = part.offset.toLong(),
+                    value2 = part.total.toLong(), keys = part.keys, tracks = part.tracks)
+            }
+            sendMessage(kind, id, action, value, value2, state.copy(queue = emptyList()), trackId, queueVersion,
+                queueRef = version)
         }
         @Synchronized fun sendState(state: PlaybackSnapshot?, force: Boolean = false) {
             if (peerChallenge.isEmpty()) return
@@ -397,8 +427,24 @@ object ConnectManager {
                 if (publisher.reset() || force) sendMessage("idle")
                 return
             }
-            val frame = publisher.plan(state, force) ?: return
-            sendMessage("state", state = frame.state, queueVersion = frame.queueVersion)
+            val outgoing = if (peerTakesParts) state else legacyView.of(state).first
+            val frame = publisher.plan(outgoing, force) ?: return
+            sendWithQueue("state", frame.state, queueVersion = frame.queueVersion)
+        }
+        private var lastResyncNanos = 0L
+        /** Asks for the whole state again; at most every few seconds, so nothing can loop on it. */
+        @Synchronized private fun requestResync() {
+            val now = System.nanoTime()
+            if (lastResyncNanos != 0L && now - lastResyncNanos < 3_000_000_000L) return
+            lastResyncNanos = now
+            sendMessage("resync")
+        }
+        /** The queue a message refers to by [ConnectMessage.queueRef], put back in its state. */
+        private fun withReferencedQueue(message: ConnectMessage): ConnectMessage? {
+            val state = message.state ?: return message
+            if (message.queueRef.isBlank() || state.queue.isNotEmpty()) return message
+            val queue = partsIn.queue(message.queueRef) ?: return null
+            return message.copy(state = state.copy(queue = queue))
         }
         fun receive(text: String) {
             if (links[peer.deviceId] !== this || SyncPeers.find(peer.deviceId)?.secret != peer.secret) { close(); return }
@@ -411,6 +457,9 @@ object ConnectManager {
                     if (message.challenge.length !in 16..64) return
                     peerChallenge = message.challenge
                     peerCompression = message.compression == "gzip"
+                    // A new session over there: it holds none of the tracks this one sent.
+                    peerTakesParts = ConnectQueueParts.supports(message.features)
+                    partsOut.reset(); partsIn.reset(); publisher.reset()
                     if (message.kind == "hello") sendMessage("welcome")
                     updateLinkedPeer {
                         it.copy(connected = true, transport = transport, error = "", queueVersion = "",
@@ -418,18 +467,21 @@ object ConnectManager {
                     }
                     sendState(localState(), force = true)
                 }
-                "resync" -> sendState(localState(), force = true)
+                "resync" -> { partsOut.reset(); sendState(localState(), force = true) }
                 "idle" -> updateLinkedPeer {
                     it.copy(connected = true, snapshot = null, queueVersion = "", error = "")
                 }
+                "queue_part" -> if (!partsIn.accept(message.queueVersion, message.value.toInt(), message.value2.toInt(),
+                        message.keys, message.tracks)) requestResync()
                 "state" -> {
-                    val incoming = message.state ?: return
+                    // Parts missing (a frame lost, a reconnect): ask for everything again.
+                    val incoming = withReferencedQueue(message)?.state ?: run { requestResync(); return }
                     val old = _peers.value[peer.deviceId]?.snapshot
                     val queue = if (incoming.queue.isEmpty()) {
                         if (_peers.value[peer.deviceId]?.queueVersion != message.queueVersion) { sendMessage("resync"); return }
                         old?.queue ?: return
                     } else incoming.queue
-                    if (incoming.deviceId != peer.deviceId || queue.size !in 1..500 ||
+                    if (incoming.deviceId != peer.deviceId || queue.size !in 1..ConnectQueueParts.MAX_TRACKS ||
                         incoming.currentIndex !in queue.indices || incoming.positionMs < 0 ||
                         incoming.repeatMode !in listOf("NONE", "ALL", "ONE") ||
                         incoming.volume?.let { !it.isFinite() || it !in 0f..1f } == true) return
@@ -440,8 +492,16 @@ object ConnectManager {
                         state, message.queueVersion) }
                 }
                 "ack" -> pending.acknowledge(this, message)
-                "command" -> if (!commands.enqueue(message))
-                    sendMessage("ack", id = message.id, error = "Device is busy; try again")
+                "command" -> {
+                    // Resolved now: parts of a later queue may replace these before it runs.
+                    val resolved = withReferencedQueue(message)
+                    if (resolved == null) {
+                        sendMessage("ack", id = message.id, error = "Queue incomplete; try again")
+                        requestResync()
+                    } else if (!commands.enqueue(resolved)) {
+                        sendMessage("ack", id = message.id, error = "Device is busy; try again")
+                    }
+                }
             }
         }
 
@@ -458,8 +518,10 @@ object ConnectManager {
                 withContext(Dispatchers.Main) {
                     val current = snapshotProvider?.invoke()
                     if (message.trackId != null) require(current?.queue?.getOrNull(current.currentIndex)?.id == message.trackId) { "Track changed; try again" }
-                    if (message.queueVersion.isNotBlank()) require(current != null && ConnectWire.queueVersion(current) == message.queueVersion) { "Queue changed; try again" }
-                    requireNotNull(handler) { "Player is starting" }.invoke(message)
+                    // An older peer saw, and indexes into, the window of 500 it was sent.
+                    val (seen, offset) = if (current == null || peerTakesParts) current to 0 else legacyView.of(current)
+                    if (message.queueVersion.isNotBlank()) require(seen != null && ConnectWire.queueVersion(seen) == message.queueVersion) { "Queue changed; try again" }
+                    requireNotNull(handler) { "Player is starting" }.invoke(message.withQueueOffset(offset))
                 }
             }
             // Ordered websocket delivery makes the new queue visible before a transfer ACK.
@@ -528,9 +590,11 @@ object ConnectManager {
         val id = UUID.randomUUID().toString()
         val deferred = link.registerCommand(id)
         try {
-            link.sendMessage("command", id = id, action = action, value = value, value2 = value2, state = state,
-                trackId = remote?.snapshot?.queue?.getOrNull(remote.snapshot.currentIndex)?.id.takeIf { action == "seek" },
-                queueVersion = queueVersion)
+            val trackId = remote?.snapshot?.queue?.getOrNull(remote.snapshot.currentIndex)?.id.takeIf { action == "seek" }
+            if (state != null) link.sendWithQueue("command", state, id = id, action = action, value = value,
+                value2 = value2, trackId = trackId, queueVersion = queueVersion)
+            else link.sendMessage("command", id = id, action = action, value = value, value2 = value2,
+                trackId = trackId, queueVersion = queueVersion)
             val ack = withTimeout(if (action == "transfer") 30_000L else 8_000L) { deferred.await() }
             check(ack.ok) { ack.error.ifBlank { "Command rejected" } }
         } finally { pending.discard(id, deferred) }
@@ -581,3 +645,11 @@ object ConnectManager {
 }
 
 const val ConnectLanPort = 47654
+
+/** Indices an older peer took from its window of the queue, moved to where they are in the whole. */
+internal fun ConnectMessage.withQueueOffset(offset: Int): ConnectMessage = when {
+    offset == 0 -> this
+    action in listOf("queue", "remove", "queue_next") -> copy(value = value + offset)
+    action == "move" -> copy(value = value + offset, value2 = value2 + offset)
+    else -> this
+}
