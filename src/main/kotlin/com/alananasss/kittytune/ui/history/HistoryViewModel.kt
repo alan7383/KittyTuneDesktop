@@ -46,7 +46,8 @@ class HistoryViewModel(application: Application) : AndroidViewModel(application)
 
     val displayedTracks: List<HistoryTrackItem>
         get() {
-            if (searchQuery.isBlank()) return tracksHistory
+            // Return the current immutable snapshot so the screen's remember key changes with the rows.
+            if (searchQuery.isBlank()) return tracksHistory.toList()
             return tracksHistory.filter { item ->
                 (item.track.title?.contains(searchQuery, ignoreCase = true) == true) ||
                 (item.track.displayArtist.contains(searchQuery, ignoreCase = true)) ||
@@ -56,7 +57,7 @@ class HistoryViewModel(application: Application) : AndroidViewModel(application)
 
     val displayedContexts: List<HistoryContextItem>
         get() {
-            if (searchQuery.isBlank()) return contextsHistory
+            if (searchQuery.isBlank()) return contextsHistory.toList()
             return contextsHistory.filter { item ->
                 item.title.contains(searchQuery, ignoreCase = true) ||
                 item.subtitle.contains(searchQuery, ignoreCase = true)

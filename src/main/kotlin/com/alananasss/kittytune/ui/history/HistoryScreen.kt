@@ -60,13 +60,15 @@ fun HistoryScreen(
     // via BlockManager.isBlocked and recompose when a block lands.
     val blockedTrackIds by BlockManager.blockedTrackIdsFlow.collectAsState()
     val blockedArtistIds by BlockManager.blockedArtistIdsFlow.collectAsState()
-    val displayedTracks = remember(historyViewModel.displayedTracks, blockedTrackIds, blockedArtistIds) {
-        historyViewModel.displayedTracks.filter { !BlockManager.isBlocked(it.track) }
+    val tracks = historyViewModel.displayedTracks
+    val displayedTracks = remember(tracks, blockedTrackIds, blockedArtistIds) {
+        tracks.filter { !BlockManager.isBlocked(it.track) }
     }
     // Contexts are mostly playlists/stations (never filtered); only ARTIST-type
     // rows whose id is a blocked artist id are hidden.
-    val displayedContexts = remember(historyViewModel.displayedContexts, blockedArtistIds) {
-        historyViewModel.displayedContexts.filter { item ->
+    val contexts = historyViewModel.displayedContexts
+    val displayedContexts = remember(contexts, blockedArtistIds) {
+        contexts.filter { item ->
             item.type != HistoryContextType.ARTIST || item.id.toLongOrNull()?.let { !BlockManager.isArtistBlocked(it) } ?: true
         }
     }
