@@ -14,6 +14,7 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.onClick
 import androidx.compose.foundation.shape.CircleShape
@@ -431,7 +432,7 @@ fun LibraryScreen(
     
                     if (libraryViewModel.isLoading && libraryViewModel.displayedItems.isEmpty() && libraryViewModel.currentFolderId == null) {
                         LibraryShimmerGrid(isGridLayout = libraryViewModel.isGridLayout)
-                    } else if (libraryViewModel.currentFolderId != null && libraryViewModel.displayedItems.isEmpty()) {
+                    } else if (libraryViewModel.currentFolderId != null && !libraryViewModel.isPreparingFolder && libraryViewModel.displayedItems.isEmpty()) {
                         EmptyFolderView()
                     } else {
                         androidx.compose.runtime.key(
@@ -510,49 +511,21 @@ fun LibraryScreen(
             val isInsideFolder = viewModel.currentFolderId != null
 
             if (viewModel.selectedFilter == uploadsFilter) {
-                val searched = if (viewModel.searchQuery.isBlank()) {
-                    viewModel.uploadedTracks
-                } else {
-                    viewModel.uploadedTracks.filter {
-                        it.title?.contains(viewModel.searchQuery, ignoreCase = true) == true ||
-                        it.user?.username?.contains(viewModel.searchQuery, ignoreCase = true) == true
-                    }
-                }
-
-                val privacyFiltered = when (viewModel.uploadsPrivacyFilter) {
-                    UploadsPrivacyFilter.ALL -> searched
-                    UploadsPrivacyFilter.PUBLIC -> searched.filter {
-                        it.sharing?.equals("private", ignoreCase = true) != true
-                    }
-                    UploadsPrivacyFilter.PRIVATE -> searched.filter {
-                        it.sharing?.equals("private", ignoreCase = true) == true
-                    }
-                }
-
-                val sortedTracks = when (viewModel.uploadsSortOption) {
-                    UploadsSortOption.RECENTLY_ADDED -> privacyFiltered
-                    UploadsSortOption.FIRST_ADDED -> privacyFiltered.reversed()
-                    UploadsSortOption.TITLE -> privacyFiltered.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.title.orEmpty() })
-                    UploadsSortOption.ARTIST -> privacyFiltered.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.user?.username.orEmpty() })
-                }
-
                 // Content filtering (issue #41): plain filter — this is the grid's
                 // non-composable DSL scope, so the block flows collected in the
                 // body above are applied directly. The queue and the rows share
                 // the filtered list so indices stay aligned.
-                val visibleTracks = sortedTracks.filter { !BlockManager.isBlocked(it) }
+                val visibleTracks = viewModel.displayedUploads.filter { !BlockManager.isBlocked(it) }
 
                 if (visibleTracks.isEmpty()) {
                     item(span = { GridItemSpan(if (viewModel.isGridLayout) 2 else 1) }, key = "empty_uploads") {
                         EmptyUploadsView()
                     }
                 } else {
-                    items(
+                    itemsIndexed(
                         items = visibleTracks,
-                        key = { track -> "upload_track_${track.id}" }
-                    ) { track ->
-                        val index = visibleTracks.indexOf(track)
-                        val trackIndex = if (index >= 0) index else 0
+                        key = { _, track -> "upload_track_${track.id}" }
+                    ) { trackIndex, track ->
                         Box(modifier = Modifier.animateItem()) {
                             if (viewModel.isGridLayout) {
                                 UploadTrackGridCard(

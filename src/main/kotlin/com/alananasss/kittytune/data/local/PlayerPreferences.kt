@@ -2412,25 +2412,6 @@ class PlayerPreferences {
     fun setScTelemetryWifiOnly(enabled: Boolean) = Prefs.putBoolean("sc_telemetry_wifi_only", enabled)
 
 
-    fun getCachedUserUploads(): List<Track> {
-        val json = Prefs.getString("cached_user_uploads", null) ?: return emptyList()
-        return try {
-            val type = object : TypeToken<List<Track>>() {}.type
-            gson.fromJson(json, type) ?: emptyList()
-        } catch (_: Exception) {
-            emptyList()
-        }
-    }
-
-    fun setCachedUserUploads(tracks: List<Track>) {
-        try {
-            val json = gson.toJson(tracks)
-            Prefs.putString("cached_user_uploads", json)
-        } catch (e: Exception) {
-            e.printStackTrace()
-        }
-    }
-
     fun getProxyEnabled(): Boolean = Prefs.getBoolean(KEY_PROXY_ENABLED, false)
     fun setProxyEnabled(enabled: Boolean) = Prefs.putBoolean(KEY_PROXY_ENABLED, enabled)
 

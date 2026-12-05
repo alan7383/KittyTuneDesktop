@@ -869,29 +869,7 @@ private fun buildLibraryEntries(libraryViewModel: LibraryViewModel): List<LibEnt
     val isInsideFolder = libraryViewModel.currentFolderId != null
 
     if (libraryViewModel.selectedFilter == str("lib_your_uploads")) {
-        val searched = if (query.isBlank()) {
-            libraryViewModel.uploadedTracks
-        } else {
-            libraryViewModel.uploadedTracks.filter {
-                it.title?.contains(query, ignoreCase = true) == true ||
-                it.user?.username?.contains(query, ignoreCase = true) == true
-            }
-        }
-
-        val privacyFiltered = when (libraryViewModel.uploadsPrivacyFilter) {
-            UploadsPrivacyFilter.ALL -> searched
-            UploadsPrivacyFilter.PUBLIC -> searched.filter { it.sharing?.equals("private", ignoreCase = true) != true }
-            UploadsPrivacyFilter.PRIVATE -> searched.filter { it.sharing?.equals("private", ignoreCase = true) == true }
-        }
-
-        val sortedTracks = when (libraryViewModel.uploadsSortOption) {
-            UploadsSortOption.RECENTLY_ADDED -> privacyFiltered
-            UploadsSortOption.FIRST_ADDED -> privacyFiltered.reversed()
-            UploadsSortOption.TITLE -> privacyFiltered.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.title.orEmpty() })
-            UploadsSortOption.ARTIST -> privacyFiltered.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.user?.username.orEmpty() })
-        }
-
-        return sortedTracks.map { track ->
+        return libraryViewModel.displayedUploads.map { track ->
             LibEntry(
                 key = "upload_track_${track.id}",
                 title = track.title ?: str("untitled_track"),

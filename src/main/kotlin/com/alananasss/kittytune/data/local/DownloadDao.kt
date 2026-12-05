@@ -259,6 +259,18 @@ class DownloadDao(private val db: AppDatabase) {
         db.query("SELECT * FROM downloaded_playlists", mapper = ::playlist)
     }
 
+    /** Local overrides for a library refresh, without loading every field of each playlist. */
+    suspend fun getPlaylistCoverPaths(playlistIds: Collection<Long>): Map<Long, String?> = buildMap {
+        for (batch in playlistIds.distinct().chunked(900)) {
+            val placeholders = batch.joinToString(",") { "?" }
+            val rows = db.query(
+                "SELECT id, localCoverPath FROM downloaded_playlists WHERE id IN ($placeholders)",
+                *batch.toTypedArray(),
+            ) { row -> row.getLong(1) to row.getString(2) }
+            putAll(rows)
+        }
+    }
+
     suspend fun setPlaylistDownloaded(playlistId: Long, isDownloaded: Boolean) =
         db.exec("UPDATE downloaded_playlists SET isDownloaded = ? WHERE id = ?", if (isDownloaded) 1 else 0, playlistId)
 

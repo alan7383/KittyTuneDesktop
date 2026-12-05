@@ -350,7 +350,7 @@ object TokenManager {
         val prefs = com.alananasss.kittytune.data.local.PlayerPreferences()
         prefs.setCachedUserId(0L)
         prefs.setCachedUsername(null)
-        prefs.setCachedUserUploads(emptyList())
+        com.alananasss.kittytune.ui.library.LibraryUploadsCache.clear()
         com.alananasss.kittytune.ui.home.HomeCacheFiles.clear()
 
         scope.launch {
