@@ -84,6 +84,7 @@ jobs:
     # One DMG per architecture: a native image runs on the architecture it was built on.
     name: Build macOS Installer (.dmg, ${{ matrix.arch }})
     runs-on: ${{ matrix.runner }}
+    timeout-minutes: 120
     strategy:
       fail-fast: false
       matrix:
@@ -101,7 +102,9 @@ jobs:
         with:
           distribution: 'temurin'
           java-version: '21'
-          cache: 'gradle'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
 
       - name: Set up Node.js (installers)
         uses: actions/setup-node@v5
@@ -116,9 +119,20 @@ jobs:
       - name: Ensure CMake is available
         run: command -v cmake >/dev/null 2>&1 || brew install cmake
 
+      - name: Compile Kotlin classes
+        run: bash scripts/gradle-retry.sh classes -PdesktopOnly=true -Pkotlin.compiler.execution.strategy=in-process --no-daemon --no-configuration-cache --console=plain
+
       # The Now Playing helper is compiled and embedded into KittyTune.app by the build (embedMacNowPlayingHelper).
       - name: Build native image and DMG
-        run: ./gradlew createGraalvmNativeDistributable packageGraalvmDmg -PdesktopOnly=true --no-configuration-cache
+        env:
+          # Kotlin already compiled; bound the Gradle process so native-image can fit within 7 GiB on arm64 runners.
+          GRADLE_OPTS: -Dorg.gradle.jvmargs=-Xmx512m
+        run: |
+          GRAAL_ARGS=""
+          if [ "${{ matrix.arch }}" = "arm64" ]; then
+            GRAAL_ARGS="-PgraalBuildHeap=4800m -PgraalBuildThreads=2"
+          fi
+          bash scripts/gradle-retry.sh createGraalvmNativeDistributable packageGraalvmDmg -PdesktopOnly=true -Pkotlin.compiler.execution.strategy=in-process '-Dorg.gradle.jvmargs=-Xmx512m -Dfile.encoding=UTF-8' $GRAAL_ARGS --no-daemon --no-configuration-cache --console=plain
 
       - name: Get version from tag
         id: get_version
@@ -169,8 +183,8 @@ jobs:
       # the rest is packaging and the D-Bus package check.
       - name: Install build and packaging tools
         run: |
-          sudo apt-get update
-          sudo apt-get install -y build-essential cmake ninja-build python3 zlib1g-dev patchelf rpm fakeroot zstd binutils file \
+          sudo apt-get -o Acquire::Retries=3 -o APT::Update::Error-Mode=any update
+          sudo apt-get -o Acquire::Retries=3 install -y build-essential cmake ninja-build python3 zlib1g-dev patchelf rpm fakeroot zstd binutils file \
             libgtk-3-dev libdbus-1-dev libglib2.0-dev libx11-dev libarchive-tools \
             python3-dbus python3-gi dbus-x11 xvfb xauth playerctl libasound2t64 libgl1 libegl1
 
@@ -179,7 +193,9 @@ jobs:
         with:
           distribution: 'temurin'
           java-version: '21'
-          cache: 'gradle'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
 
       - name: Set up Node.js (installers)
         uses: actions/setup-node@v5
@@ -189,8 +205,14 @@ jobs:
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
 
+      # Compile first so Kotlin compiler heap is released before GraalVM native-image allocates up to 10 GiB.
+      - name: Compile Kotlin classes
+        run: bash scripts/gradle-retry.sh classes -PdesktopOnly=true -Pkotlin.compiler.execution.strategy=in-process --no-daemon --no-configuration-cache --console=plain
+
       - name: Build native image, DEB and RPM
-        run: ./gradlew createGraalvmNativeDistributable packageGraalvmDeb packageGraalvmRpm -PdesktopOnly=true --no-configuration-cache
+        env:
+          GRADLE_OPTS: -Dorg.gradle.jvmargs=-Xmx512m
+        run: bash scripts/gradle-retry.sh createGraalvmNativeDistributable packageGraalvmDeb packageGraalvmRpm -PdesktopOnly=true -PgraalBuildHeap=10g -PgraalBuildThreads=4 -Pkotlin.compiler.execution.strategy=in-process '-Dorg.gradle.jvmargs=-Xmx512m -Dfile.encoding=UTF-8' --no-daemon --no-configuration-cache --console=plain
 
       - name: Get version from tag or build file
         id: get_version
