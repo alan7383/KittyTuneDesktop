@@ -15,7 +15,6 @@ import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.History
-import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PlayCircle
 import androidx.compose.material.icons.rounded.Route
 import androidx.compose.material3.Card
@@ -55,7 +54,6 @@ fun TelemetrySettingsPage() {
     remember { SoundCloudTelemetryTracker.init() }
 
     var plays by remember { mutableStateOf(prefs.getSoundCloudHistorySyncEnabled()) }
-    var guest by remember { mutableStateOf(prefs.getScTelemetryCountGuest()) }
     var contexts by remember { mutableStateOf(prefs.getScTelemetryContextsEnabled()) }
     var source by remember { mutableStateOf(prefs.getScTelemetrySourceEnabled()) }
     var link by remember { mutableStateOf(prefs.getScTelemetryLinkAccountEnabled()) }
@@ -68,6 +66,7 @@ fun TelemetrySettingsPage() {
     val sent by SoundCloudTelemetryTracker.sentCount.collectAsState()
     val lastError by SoundCloudTelemetryTracker.lastError.collectAsState()
     val log by SoundCloudTelemetryTracker.log.collectAsState()
+    var logExpanded by remember { mutableStateOf(false) }
     val timeFormat = remember { DateFormat.getTimeInstance(DateFormat.MEDIUM) }
 
     Card(
@@ -109,7 +108,8 @@ fun TelemetrySettingsPage() {
                 SettingsItem(
                     shape = shape,
                     title = str("sc_telemetry_plays_title"),
-                    subtitle = str("sc_telemetry_plays_sub"),
+                    subtitle = str(if (isGuest) "sc_telemetry_guest_sub" else "sc_telemetry_plays_sub"),
+                    enabled = !privateSession,
                     icon = Icons.Rounded.PlayCircle,
                     hasSwitch = true,
                     switchState = plays,
@@ -127,21 +127,11 @@ fun TelemetrySettingsPage() {
                     switchState = link,
                     onSwitchChange = { link = it; prefs.setScTelemetryLinkAccountEnabled(it) },
                     highlightKey = "sc_telemetry_link_title",
-                )
-            }
-            if (plays && isGuest) add { shape ->
-                SettingsItem(
-                    shape = shape,
-                    title = str("sc_telemetry_guest_title"),
-                    subtitle = str("sc_telemetry_guest_sub"),
-                    icon = Icons.Rounded.Person,
-                    hasSwitch = true,
-                    switchState = guest,
-                    onSwitchChange = { guest = it; prefs.setScTelemetryCountGuest(it) },
+                    enabled = !privateSession,
                 )
             }
             if (plays) {
-                add { shape ->
+                if (!isGuest) add { shape ->
                     SettingsItem(
                         shape = shape,
                         title = str("sc_telemetry_contexts_title"),
@@ -151,6 +141,7 @@ fun TelemetrySettingsPage() {
                         switchState = contexts,
                         onSwitchChange = { contexts = it; prefs.setScTelemetryContextsEnabled(it) },
                         highlightKey = "sc_telemetry_contexts_title",
+                    enabled = !privateSession,
                     )
                 }
                 add { shape ->
@@ -163,6 +154,7 @@ fun TelemetrySettingsPage() {
                         switchState = source,
                         onSwitchChange = { source = it; prefs.setScTelemetrySourceEnabled(it) },
                         highlightKey = "sc_telemetry_source_title",
+                    enabled = !privateSession,
                     )
                 }
             }
@@ -182,6 +174,7 @@ fun TelemetrySettingsPage() {
                     switchState = downloads,
                     onSwitchChange = { downloads = it; prefs.setScTelemetryDownloadsEnabled(it) },
                     highlightKey = "sc_telemetry_downloads_title",
+                    enabled = !privateSession,
                 )
             },
             { shape ->
@@ -194,6 +187,7 @@ fun TelemetrySettingsPage() {
                     switchState = alt,
                     onSwitchChange = { alt = it; prefs.setScTelemetryAltSourcesEnabled(it) },
                     highlightKey = "sc_telemetry_alt_title",
+                    enabled = !privateSession,
                 )
             },
             { shape ->
@@ -206,6 +200,7 @@ fun TelemetrySettingsPage() {
                     switchState = previews,
                     onSwitchChange = { previews = it; prefs.setScTelemetryPreviewsEnabled(it) },
                     highlightKey = "sc_telemetry_previews_title",
+                    enabled = !privateSession,
                 )
             },
         ),
@@ -255,7 +250,7 @@ fun TelemetrySettingsPage() {
                 modifier = Modifier.padding(horizontal = 8.dp)
             )
         }
-        log.forEach { entry ->
+        (if (logExpanded) log else log.take(LOG_PREVIEW)).forEach { entry ->
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -288,5 +283,13 @@ fun TelemetrySettingsPage() {
                 }
             }
         }
+        if (log.size > LOG_PREVIEW) {
+            androidx.compose.material3.TextButton(onClick = { logExpanded = !logExpanded }) {
+                Text(if (logExpanded) str("detail_show_less") else "${str("listening_stats_show_all")} (${log.size})")
+            }
+        }
     }
 }
+
+/** The log keeps the last 100 reports in memory; the page shows the newest few unless expanded. */
+private const val LOG_PREVIEW = 8

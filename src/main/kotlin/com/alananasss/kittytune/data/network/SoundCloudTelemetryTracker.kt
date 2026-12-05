@@ -335,8 +335,8 @@ object SoundCloudTelemetryTracker {
 
     private fun isTrackable(track: Track): Boolean {
         if (track.source != null && track.source != "soundcloud") return false
-        if (track.id <= 0L) return false
-        return !TokenManager.isGuestMode() || prefs().getScTelemetryCountGuest()
+        // Guests follow the same switch as everyone; their plays simply go out without an account.
+        return track.id > 0L
     }
 
     // ---------------------------------------------------------------- event building

@@ -2409,8 +2409,6 @@ class PlayerPreferences {
     fun getScTelemetryWifiOnly(): Boolean = Prefs.getBoolean("sc_telemetry_wifi_only", false)
     fun setScTelemetryWifiOnly(enabled: Boolean) = Prefs.putBoolean("sc_telemetry_wifi_only", enabled)
 
-    fun getScTelemetryCountGuest(): Boolean = Prefs.getBoolean("sc_telemetry_guest", true)
-    fun setScTelemetryCountGuest(enabled: Boolean) = Prefs.putBoolean("sc_telemetry_guest", enabled)
 
     fun getCachedUserUploads(): List<Track> {
         val json = Prefs.getString("cached_user_uploads", null) ?: return emptyList()
