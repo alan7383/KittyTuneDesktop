@@ -3952,4 +3952,5 @@
     <string name="sc_telemetry_previews_sub">Также сообщать о коротких фрагментах в режиме трейлера.</string>
     <string name="sc_telemetry_wifi_title">Отправлять только по Wi-Fi</string>
     <string name="sc_telemetry_wifi_sub">Отчёты ждут на устройстве, пока вы не подключитесь к Wi-Fi.</string>
+    <string name="player_button_private_session_desc">Приостанавливает отправку прослушиваний в SoundCloud, пока вы её не выключите или не перезапустите приложение.</string>
 </resources>

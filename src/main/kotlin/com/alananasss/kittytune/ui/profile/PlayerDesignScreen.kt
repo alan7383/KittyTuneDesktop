@@ -702,6 +702,13 @@ private fun PlayerButtonsSection(
             enabled = PlayerPreferences.PLAYER_BAR_BUTTON_TOGETHER_REACTIONS in visibleButtons
         ),
         ButtonConfigItem(
+            key = PlayerPreferences.PLAYER_BAR_BUTTON_PRIVATE_SESSION,
+            label = str("sc_telemetry_private_title"),
+            desc = str("player_button_private_session_desc"),
+            mark = rememberVectorPainter(Icons.Rounded.VisibilityOff),
+            enabled = PlayerPreferences.PLAYER_BAR_BUTTON_PRIVATE_SESSION in visibleButtons
+        ),
+        ButtonConfigItem(
             key = PlayerPreferences.PLAYER_BAR_BUTTON_SHUFFLE,
             label = str("player_button_shuffle"),
             desc = str("player_button_shuffle_desc"),

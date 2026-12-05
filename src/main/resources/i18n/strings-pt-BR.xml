@@ -3950,4 +3950,5 @@
     <string name="sc_telemetry_previews_sub">Também informa os trechos curtos tocados no modo trailer.</string>
     <string name="sc_telemetry_wifi_title">Enviar só no Wi-Fi</string>
     <string name="sc_telemetry_wifi_sub">Os relatórios esperam no dispositivo até você estar no Wi-Fi.</string>
+    <string name="player_button_private_session_desc">Pausa o envio das suas reproduções ao SoundCloud até você desativar ou reiniciar o app.</string>
 </resources>

@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material.icons.rounded.ThumbDown
 import androidx.compose.material3.IconButtonShapes
 import androidx.compose.material.icons.Icons
@@ -638,6 +639,29 @@ fun PlayerBar(
                 }
                 if (!isCompact && PlayerPreferences.PLAYER_BAR_BUTTON_TOGETHER_REACTIONS in visibleButtons) {
                     com.alananasss.kittytune.ui.together.TogetherReactionButton()
+                }
+                AnimatedVisibility(
+                    visible = !isCompact && PlayerPreferences.PLAYER_BAR_BUTTON_PRIVATE_SESSION in visibleButtons,
+                    enter = barButtonEnter,
+                    exit = barButtonExit,
+                ) {
+                    val privateSession by com.alananasss.kittytune.data.network.SoundCloudTelemetryTracker.privateSession.collectAsState()
+                    Tip(str("sc_telemetry_private_title")) {
+                        IconButton(
+                            shapes = iconShapes,
+                            onClick = {
+                                com.alananasss.kittytune.data.network.SoundCloudTelemetryTracker.setPrivateSession(!privateSession)
+                            },
+                        ) {
+                            Icon(
+                                androidx.compose.material.icons.Icons.Rounded.VisibilityOff,
+                                contentDescription = str("sc_telemetry_private_title"),
+                                tint = if (privateSession) MaterialTheme.colorScheme.primary
+                                else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
+                    }
                 }
                 AnimatedVisibility(
                     visible = !isCompact && PlayerPreferences.PLAYER_BAR_BUTTON_DEVICES in visibleButtons,

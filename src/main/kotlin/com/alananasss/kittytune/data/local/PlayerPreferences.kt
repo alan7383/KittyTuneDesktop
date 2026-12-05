@@ -373,6 +373,8 @@ class PlayerPreferences {
         const val PLAYER_BAR_BUTTON_TOGETHER = "together"
         private const val KEY_PLAYER_BAR_TOGETHER_MIGRATED = "player_bar_together_migrated"
         const val PLAYER_BAR_BUTTON_TOGETHER_REACTIONS = "together_reactions"
+        /** Turns the SoundCloud telemetry private session on and off. Opt-in: not in the defaults. */
+        const val PLAYER_BAR_BUTTON_PRIVATE_SESSION = "private_session"
         private const val KEY_PLAYER_BAR_TOGETHER_REACTIONS_MIGRATED = "player_bar_together_reactions_migrated"
         private const val KEY_DISCORD_LISTEN_ALONG = "discord_listen_along_enabled"
         private const val KEY_DISCORD_AUTO_LIVE = "discord_auto_live_enabled"

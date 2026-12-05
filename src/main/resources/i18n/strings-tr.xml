@@ -3953,4 +3953,5 @@
     <string name="sc_telemetry_previews_sub">Fragman modunda çalınan kısa bölümleri de bildirir.</string>
     <string name="sc_telemetry_wifi_title">Yalnızca Wi-Fi ile gönder</string>
     <string name="sc_telemetry_wifi_sub">Raporlar Wi-Fi\'ye bağlanana kadar cihazda bekler.</string>
+    <string name="player_button_private_session_desc">Kapatana ya da uygulamayı yeniden başlatana kadar dinlemelerinin SoundCloud\'a bildirilmesini duraklatır.</string>
 </resources>

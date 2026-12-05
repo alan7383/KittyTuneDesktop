@@ -3951,4 +3951,5 @@
     <string name="sc_telemetry_previews_sub">Az előzetes módban lejátszott rövid részleteket is jelenti.</string>
     <string name="sc_telemetry_wifi_title">Küldés csak Wi-Fin</string>
     <string name="sc_telemetry_wifi_sub">A jelentések az eszközön várnak, amíg Wi-Fire nem csatlakozol.</string>
+    <string name="player_button_private_session_desc">Szünetelteti a lejátszások jelentését a SoundCloud felé, amíg ki nem kapcsolod vagy újra nem indítod az alkalmazást.</string>
 </resources>

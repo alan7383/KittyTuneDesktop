@@ -4033,4 +4033,5 @@
     <string name="sc_telemetry_previews_sub">Báo cáo cả các đoạn ngắn phát trong chế độ trailer.</string>
     <string name="sc_telemetry_wifi_title">Chỉ gửi qua Wi-Fi</string>
     <string name="sc_telemetry_wifi_sub">Báo cáo chờ trên thiết bị cho đến khi bạn dùng Wi-Fi.</string>
+    <string name="player_button_private_session_desc">Tạm dừng báo cáo lượt nghe cho SoundCloud cho đến khi bạn tắt hoặc khởi động lại ứng dụng.</string>
 </resources>
