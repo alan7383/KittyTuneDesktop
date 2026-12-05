@@ -39,8 +39,10 @@
     <string name="about_role_translation_hu_desc">Полная венгерская локализация на Crowdin</string>
     <string name="about_role_translation_qa">Переводы и QA</string>
     <string name="about_role_translation_qa_desc">Переводы, тестирование и предложения</string>
-    <string name="about_role_qa">Тестирование и отзывы</string>
-    <string name="about_role_qa_desc">Тестирование приложения, отзывы для планшетов и предложения</string>
+    <string name="about_role_right_hand">Правая рука создателя</string>
+    <string name="about_role_right_hand_desc">Помогает развивать проект: предлагает идеи, тестирует приложение и делится отзывами о работе на планшетах</string>
+    <string name="about_role_audio_performance">Разработчик</string>
+    <string name="about_role_audio_performance_desc">Один из ключевых участников проекта. Работа над воспроизведением звука и производительностью помогает ему сделать KittyTune более плавным и надёжным.</string>
     <string name="about_role_community_contrib">Код &amp; Сообщество</string>
     <string name="about_role_community_contrib_desc">Вклад, отзывы и предложения</string>
     <string name="about_website_group">KittyTune везде</string>
@@ -779,7 +781,6 @@
     <string name="listening_stats_empty_desc">Начните слушать музыку, чтобы увидеть здесь свою статистику!</string>
     <string name="listening_stats_empty_title">Пока нет статистики</string>
     <string name="listening_stats_period_all">Все время</string>
-    <string name="listening_stats_period_week">На этой неделе</string>
     <string name="listening_stats_plays">Прослушивания</string>
     <string name="listening_stats_skip_rate">Процент пропусков</string>
     <string name="listening_stats_time_listened">Время прослушивания</string>
@@ -822,8 +823,6 @@
     <string name="login_waiting_browser">Ожидание браузера…</string>
     <string name="lyrics_copy_text">Скопировать текст</string>
     <string name="lyrics_manual_search">Ручной поиск</string>
-    <string name="lyrics_mode_plain">Текст</string>
-    <string name="lyrics_mode_synced">Синхронизировано</string>
     <string name="lyrics_no_data">Текст недоступен</string>
     <string name="lyrics_search_hint">Поиск текста &#8230;</string>
     <string name="lyrics_sync">Синхронизация</string>
@@ -1053,9 +1052,7 @@
     <string name="pref_local_scan_status_saving">Сохранение&#8230;</string>
     <string name="pref_local_scan_status_searching">Поиск&#8230;</string>
     <string name="pref_local_scanning">Сканирование&#8230;</string>
-    <string name="pref_local_title">Локальные файлы</string>
     <string name="pref_lyrics_align">Выравнивание</string>
-    <string name="pref_lyrics_fullscreen_align">Выравнивание (полный экран)</string>
     <string name="pref_lyrics_apple_effect">Эффект плавного заполнения</string>
     <string name="pref_lyrics_apple_effect_sub">Плавная анимация текста вместо резкого переключения между словами</string>
     <string name="pref_lyrics_local">Предпочитать локальные файлы</string>
@@ -1067,8 +1064,6 @@
     <string name="pref_lyrics_romanization">Показать произношение (ромадзи)</string>
     <string name="pref_lyrics_romanization_sub">Конвертирует иностранные алфавиты в латинские буквы.</string>
     <string name="pref_lyrics_size">Размер</string>
-    <string name="pref_lyrics_fullscreen_size">Размер (полный экран)</string>
-    <string name="pref_lyrics_size_sidebar">Размер (боковая панель)</string>
     <string name="pref_lyrics_title">Текст песни</string>
     <string name="pref_lyrics_translation_lang">Язык перевода</string>
     <string name="pref_lyrics_translation_sub">Отображать построчный перевод под каждой строкой (если доступно)</string>
@@ -1081,8 +1076,6 @@
     <string name="pref_lyrics_backing_sub">Слова в круглых скобках показываются отдельной строкой поменьше под основной</string>
     <string name="pref_lyrics_reveal_words_title">Появление по словам</string>
     <string name="pref_lyrics_reveal_words_sub">Строки без пословной синхронизации быстро заполняются по словам, а не сразу целиком</string>
-    <string name="menu_disable_duet_lyrics">Отключить режим дуэта</string>
-    <string name="menu_enable_duet_lyrics">Включить режим дуэта</string>
     <string name="pref_animated_covers">Анимированные обложки</string>
     <string name="pref_animated_covers_desc">Отображать живые обложки из Apple Music и TIDAL в плеере</string>
     <string name="pref_animated_covers_fade_ui">Плавный переход анимированной обложки в фон</string>
@@ -1115,8 +1108,6 @@
     <string name="pref_quality">Качество потока</string>
     <string name="pref_save_position">Запомнить место воспроизведения</string>
     <string name="pref_save_position_sub">Возобновляет воспроизведение с места остановки</string>
-    <string name="pref_sc_sync_sub">Синхронизирует прослушанные треки, плейлисты, станции и счетчик просмотров с вашей учетной записью SoundCloud. Отключите для приватного прослушивания.</string>
-    <string name="pref_sc_sync_title">Синхронизация истории SoundCloud</string>
     <string name="pref_start_screen">Начальный экран</string>
     <string name="pref_seek_wheel_step">Колёсико над полосой воспроизведения</string>
     <string name="pref_seek_wheel_step_sub">На сколько один щелчок колёсика сдвигает позицию.</string>
@@ -1129,8 +1120,6 @@
     <string name="pref_storage_location">Папка офлайн-хранилища</string>
     <string name="pref_storage_location_change">Изменить папку</string>
     <string name="pref_storage_title">Хранилище</string>
-    <string name="pref_theme_pure_black">Чёрный (AMOLED)</string>
-    <string name="pref_theme_pure_black_sub">Экономит заряд батареи на OLED-экранах</string>
     <string name="pref_youtube_fallback">Разблокировать запрещенные треки</string>
     <string name="pref_youtube_fallback_sub">Через NewPipe Extractor для треков Go+</string>
     <string name="pref_zoom_airy">Просторный</string>
@@ -1331,6 +1320,7 @@
     <string name="settings_cat_appearance">Оформление</string>
     <string name="settings_cat_audio">Аудио</string>
     <string name="settings_cat_general">Общие</string>
+    <string name="settings_cat_behavior">Поведение</string>
     <string name="settings_cat_playback">Воспроизведение</string>
     <string name="settings_title">Настройки</string>
     <string name="settings_tab_sources">Источники</string>
@@ -1812,16 +1802,10 @@
     <string name="lib_tile_choose_icon">Выбрать значок</string>
     <string name="lib_tile_reset_icon">Вернуть встроенный значок</string>
     <string name="lib_tile_icon_rejected">Не удалось прочитать этот файл как изображение.</string>
-    <string name="pref_lyrics_display_style">Текущая строка</string>
-    <string name="pref_lyrics_fullscreen_display_style">Текущая строка (полный экран)</string>
     <string name="lyrics_style_standard">Обычный</string>
-    <string name="lyrics_style_standard_sub">Строка, которая звучит сейчас, светлее остальных.</string>
     <string name="lyrics_style_scale">Масштаб</string>
-    <string name="lyrics_style_scale_sub">Остальные строки уменьшаются, и текущая выделяется размером.</string>
     <string name="lyrics_style_focus">Фокус</string>
-    <string name="lyrics_style_focus_sub">Остальные строки заметно приглушаются и слегка размываются.</string>
     <string name="lyrics_style_scale_focus">Масштаб + Фокус</string>
-    <string name="lyrics_style_scale_focus_sub">Остальные строки одновременно уменьшаются и размываются.</string>
     <string name="customize_section_library">Заголовок библиотеки</string>
     <string name="track_gain_title">Только этот трек</string>
     <string name="track_gain_sub">Постоянная поправка, сохранённая для этого трека и применяемая с первой секунды, а не измеряемая во время воспроизведения.</string>
@@ -1933,7 +1917,6 @@
     <string name="full_player_align_left">Слева</string>
     <string name="full_player_align_centre">По центру</string>
     <string name="full_player_align_right">Справа</string>
-    <string name="full_player_bg_apple_music_fact">Интересный факт: этот фон не имитация. Это настоящий эффект Apple Music, восстановленный по результатам реверс-инжиниринга, вплоть до наложенной в несколько слоёв, закрученной и размытой обложки.</string>
     <string name="full_player_bg_blur">Размытие</string>
     <string name="full_player_bg_gradient">Градиент</string>
     <string name="full_player_bg_pure_black">Черный</string>
@@ -2081,13 +2064,10 @@
     <string name="pref_lyrics_line_blur_title">Размытие неактивных строк</string>
 
     <string name="pref_lyrics_line_spacing_title">Межстрочный интервал</string>
-    <string name="pref_lyrics_fullscreen_line_spacing_title">Межстрочный интервал (Полноэкранный)</string>
     <string name="pref_lyrics_active_scale_title">Масштаб текста активной строки</string>
     <string name="pref_lyrics_active_scale_desc">Увеличивает поющуюся строку для фокуса в стиле Apple Music</string>
     <string name="pref_lyrics_horizontal_margin_title">Боковые поля</string>
-    <string name="pref_lyrics_fullscreen_horizontal_margin_title">Боковые поля (Полноэкранный)</string>
     <string name="pref_lyrics_vertical_offset_title">Вертикальная позиция</string>
-    <string name="pref_lyrics_fullscreen_vertical_offset_title">Вертикальная позиция (Полноэкранный)</string>
     <string name="pref_lyrics_reset_typography">Сбросить параметры текста по умолчанию</string>
     <string name="pref_lyrics_reset_typography_desc">Восстановить размер шрифта, интервал, масштаб текста, поля и положение по умолчанию</string>
     <string name="pref_lyrics_lrc_bounce_desc">Включить анимацию отскока при смене синхронизированных строк</string>
@@ -2097,18 +2077,11 @@
     <string name="pref_lyrics_paxsenix_key">API-ключ Paxsenix</string>
     <string name="pref_lyrics_paxsenix_key_sub">Требуется для Apple Music, Spotify и Paxsenix Musixmatch</string>
     <string name="pref_lyrics_providers_category">Поставщики текста песен</string>
-    <string name="pref_lyrics_ui_style_classic">Классический</string>
-    <string name="pref_lyrics_ui_style_enhanced">Apple Music</string>
-    <string name="pref_lyrics_ui_style_title">Стиль интерфейса текста</string>
     <string name="sync_likes_sub">Автоматическое объединение любимых треков и плейлистов между устройствами</string>
     <string name="sync_likes_title">Синхронизация избранного и плейлистов</string>
     <string name="tidal_web_login">Вход через TIDAL Web</string>
     <string name="tidal_web_login_desc">Войдите в TIDAL через WebView. KittyTune сохраняет cookie и токены аутентификации TIDAL для высококачественного стриминга.</string>
     <string name="volume_title">Громкость</string>
-    <string name="pref_lyrics_sidebar_align">Выравнивание (боковая панель)</string>
-    <string name="pref_lyrics_ui_style_sidebar">Стиль текста (боковая панель)</string>
-    <string name="pref_lyrics_ui_style_central">Стиль текста (центральный режим)</string>
-    <string name="pref_lyrics_ui_style_fullscreen">Стиль текста (полный экран)</string>
     <string name="settings_cat_interface">Интерфейс</string>
     <string name="settings_cat_misc">Разное</string>
     <string name="settings_page_themes">Темы</string>
@@ -2262,7 +2235,6 @@
     <string name="stats_filter_hint">Найти в списке</string>
     <string name="stats_today">Сегодня</string>
     <string name="stats_story_you_listened">Вы слушали музыку</string>
-    <string name="stats_story_numbers">Прослушиваний: %1$d · треков: %2$d · исполнителей: %3$d</string>
     <string name="stats_story_top_artist">Ваш исполнитель №1</string>
     <string name="stats_story_top_track">Ваш трек №1</string>
     <string name="stats_story_track_times">Раз прослушан: %1$d · %2$s</string>
@@ -2359,9 +2331,6 @@
     <string name="lyrics_search_clear">Очистить</string>
     <string name="search_showing_results_for">Показаны результаты для «%1$s»</string>
     <string name="chart_kind_country">Твоя страна</string>
-    <string name="home_releases_this_friday">Новинки этой пятницы · с %1$s</string>
-    <string name="home_releases_last_friday">Прошлая пятница · %1$s</string>
-    <string name="home_releases_earlier">Раньше</string>
     <string name="chart_country_ru">Россия</string>
     <string name="chart_country_us">США</string>
     <string name="chart_country_uk">Великобритания</string>
@@ -2403,7 +2372,6 @@
     <string name="artist_dislike">Не нравится</string>
     <string name="artist_disliked">Моя волна больше не будет ставить этого артиста</string>
     <string name="artist_link_copied">Ссылка скопирована</string>
-    <string name="artist_released_when">Вышел %1$s</string>
     <string name="artist_mixes_title">Миксы</string>
     <string name="artist_mix_best">Лучшее: %1$s</string>
     <string name="artist_mix_style">В стиле %1$s</string>
@@ -2595,6 +2563,8 @@
     <string name="icon_category_official">Официальные</string>
     <string name="icon_category_community">Сообщество</string>
     <string name="icon_by_artist">от %1$s</string>
+    <string name="icon_name_england">Англия</string>
+    <string name="icon_name_scotland">Шотландия</string>
     <string name="icon_name_default">KittyTune</string>
     <string name="icon_name_black">Чёрный</string>
     <string name="icon_name_blue">Синий</string>
@@ -2633,7 +2603,6 @@
     <string name="listening_stats_period_month_current">В этом месяце</string>
     <string name="listening_stats_period_month_last">В прошлом месяце</string>
     <string name="listening_stats_period_week_current">Последние 7 дней</string>
-    <string name="listening_stats_period_week_last">На прошлой неделе</string>
     <string name="listening_stats_period_year_current">В этом году</string>
     <string name="listening_stats_period_year_last">В прошлом году</string>
     <string name="listening_stats_previous_period">Предыдущий период</string>
@@ -3196,8 +3165,6 @@
     <string name="connect_relay_url_hint">https://relay.example.ru</string>
     <string name="pref_drm_attempt_needs_module">Сначала установи модуль, строка ниже это делает</string>
 
-    <string name="onboard_hero_title">Твоя музыка.\nТвоё пространство.</string>
-    <string name="onboard_hero_body">Несколько настроек — и приложение станет твоим.</string>
     <string name="onboard_welcome_label">Добро пожаловать</string>
     <string name="onboard_welcome_title">Немного настроек.\nМного музыки.</string>
     <string name="onboard_welcome_body">Настрой KittyTune под себя: выбери оформление, поведение на компьютере и только нужные дополнительные функции.</string>
@@ -3220,16 +3187,9 @@
     <string name="onboard_choices_body">После завершения смена аккаунта SoundCloud не запускает настройку заново и не сбрасывает параметры.</string>
     <string name="onboard_amoled">Глубокий чёрный</string>
     <string name="onboard_amoled_body">Чёрные поверхности в тёмной теме.</string>
-    <string name="onboard_start_body">Открывай рекомендации или сразу переходи в медиатеку.</string>
-    <string name="onboard_panel">Показывать панель воспроизведения</string>
-    <string name="onboard_panel_body">Сведения об альбоме и очередь рядом с музыкой.</string>
     <string name="onboard_update_body">Разрешить KittyTune проверять наличие обновлений.</string>
-    <string name="onboard_keys_title">Управляй с клавиатуры</string>
-    <string name="onboard_keys_body">Управляй воспроизведением мультимедийными клавишами. Музыка, тексты и очередь доступны в основном окне и мини-плеере.</string>
     <string name="onboard_drm_what">Зачем нужна установка?</string>
     <string name="onboard_drm_explanation">SoundCloud защищает некоторые треки, в том числе популярные релизы, с помощью системы DRM. После установки можно слушать оригинальную версию на SoundCloud.</string>
-    <string name="onboard_drm_limits">Подписка по-прежнему нужна</string>
-    <string name="onboard_drm_limits_body">Это не открывает платные треки и не обходит ограничения SoundCloud. Для каждого трека по-прежнему нужны соответствующий аккаунт и подписка. Мастер объяснит, что будет загружено, до начала загрузки.</string>
     <string name="onboard_drm_action">Настроить защищённое воспроизведение</string>
     <string name="onboard_drm_later">Выбери «Не сейчас», чтобы пропустить установку. Компонент можно установить позже в разделе Настройки → Прочее → Защищённые треки.</string>
     <string name="onboard_saved_title">Настройки сохраняются</string>
@@ -3242,28 +3202,18 @@
     <string name="onboard_finish">Начать слушать</string>
     <string name="onboard_background">Слушать после закрытия окна</string>
     <string name="onboard_background_body">При закрытии окна оставлять KittyTune в области уведомлений, а не завершать приложение.</string>
-    <string name="onboard_playback_label">Звук</string>
-    <string name="onboard_playback_title">Выбери, как слушать.</string>
-    <string name="onboard_playback_body">Выбери качество потокового звука и переходы между треками.</string>
     <string name="onboard_library_label">Локальная музыка</string>
     <string name="onboard_library_title">Твоя музыка тоже здесь.</string>
     <string name="onboard_library_body">Добавь нужные папки в медиатеку. KittyTune читает аудиофайлы из выбранных папок. Этот шаг можно пропустить.</string>
-    <string name="onboard_quality_title">Качество потока</string>
-    <string name="onboard_quality_body">Высокое качество даёт лучший звук. Низкое экономит трафик. Доступность зависит от источника и аккаунта.</string>
-    <string name="onboard_crossfade_title">Плавные переходы между треками</string>
-    <string name="onboard_crossfade_body">Накладывать конец трека на начало следующего. Длительность меняется в настройках звука.</string>
-    <string name="onboard_album_body">Сохранять исходные переходы при прослушивании альбома.</string>
     <string name="onboard_custom_done">Готово</string>
     <string name="onboard_account_label">Аккаунт</string>
     <string name="onboard_account_title">Как хочешь слушать?</string>
     <string name="onboard_account_body">Подключи SoundCloud для доступа к избранному и плейлистам или слушай как гость. Аккаунт можно подключить позже.</string>
-    <string name="onboard_account_connected">Аккаунт SoundCloud подключён. Можно слушать музыку.</string>
     <string name="onboard_account_success">Подключение выполнено</string>
     <string name="onboard_account_change">Войти в другой аккаунт SoundCloud</string>
     <string name="onboard_account_switch">Сменить аккаунт</string>
     <string name="onboard_guest_mode">Гостевой режим</string>
     <string name="onboard_guest_selected">Выбран гостевой режим. Подключить SoundCloud можно в любое время.</string>
-    <string name="onboard_desktop_zoom_body">Выбери удобный размер текста и элементов управления. Изменения применяются сразу.</string>
     <string name="account_return_title">С возвращением.</string>
     <string name="account_return_body">Подключи SoundCloud для доступа к избранному и плейлистам или слушай как гость. Настройки сохранены.</string>
 
@@ -3488,8 +3438,6 @@
     <string name="game_now_playing">Сейчас играет</string>
     <string name="game_loading">Готовим вкусные треки…</string>
     <string name="game_empty">Здесь пока нечего есть</string>
-    <string name="game_up">Вверх</string>
-    <string name="game_down">Вниз</string>
     <string name="game_left">Влево</string>
     <string name="game_right">Вправо</string>
     <string name="game_hint">Стрелки, WASD или ZQSD для поворота · Пробел — пауза</string>
@@ -3544,11 +3492,9 @@
     <string name="audio_fx_preset_one_effect">1 эффект</string>
     <string name="audio_fx_preset_effects">Эффектов: %1$d</string>
     <string name="audio_fx_preset_name_too_long">Слишком длинное название</string>
-    <string name="audio_fx_presets_empty">Сохраните текущее звучание и возвращайте его одним нажатием.</string>
     <string name="audio_fx_delete_preset_body">«%1$s» будет удалён. Текущее звучание не изменится.</string>
     <string name="fx_explore_title">Все эффекты</string>
     <string name="fx_explore_subtitle">Включайте эффекты прямо здесь и закрепляйте любимые в своей сетке.</string>
-    <string name="fx_explore_summary">Вкл.: %1$d · в сетке: %2$d</string>
     <string name="fx_search_hint">Поиск эффектов</string>
     <string name="fx_filter_all">Все</string>
     <string name="fx_filter_active">Вкл. (%1$d)</string>
@@ -3599,7 +3545,6 @@
     <string name="fx_export_folder">Папка</string>
     <string name="fx_export_change">Изменить</string>
     <string name="fx_export_background_hint">Можно закрыть это окно: экспорт продолжится, а панель эффектов покажет прогресс.</string>
-    <string name="fx_export_done_body">Трек сохранён с эффектами, которые вы слышите.</string>
     <string name="fx_export_failed_protected">Защищённые треки можно слушать, но нельзя сохранить в файл. Попробуйте другой трек.</string>
     <string name="fx_export_failed_unavailable">Не удалось загрузить этот трек. Проверьте подключение и попробуйте снова.</string>
     <string name="fx_export_failed_write">Не удалось записать файл в %s. Выберите другую папку.</string>
@@ -3609,9 +3554,6 @@
     <string name="fx_export_with_pitch">с высотой тона</string>
     <string name="fx_export_pitch_kept">высота тона сохранена</string>
     <string name="fx_export_equalizer">Эквалайзер</string>
-    <string name="fx_export_open">Открыть</string>
-    <string name="fx_export_share">Поделиться</string>
-    <string name="fx_export_saved_to_music">Сохранено в Музыка/KittyTune Effects</string>
     <string name="performance_title">Производительность</string>
     <string name="performance_presets">Профили</string>
     <string name="performance_presets_sub">Готовые настройки графики и кэша</string>
@@ -3667,7 +3609,6 @@
     <string name="arcade_merge_sub">Сдвигай и соединяй до 2048</string>
     <string name="arcade_runner">Lyric Run</string>
     <string name="arcade_runner_sub">Котик бежит по тексту играющей песни</string>
-    <string name="runner_streak">Серия</string>
     <string name="runner_auto">Автобег</string>
     <string name="runner_no_song">Включите песню, чтобы бежать</string>
     <string name="runner_no_song_body">Котик бежит по тексту играющей песни. Включите трек с синхронизированным текстом и возвращайтесь.</string>
@@ -3678,7 +3619,6 @@
     <string name="runner_paused">Пауза</string>
     <string name="runner_play">Играть</string>
     <string name="runner_over">Жизни закончились</string>
-    <string name="runner_words">%1$d / %2$d слов</string>
     <string name="runner_hint">Пробел или ↑ — прыжок · удерживайте — выше · ↓ — пригнуться</string>
     <string name="runner_auto_hint">Автобег: котик прыгает сам — чистый дубль для съёмки</string>
     <string name="runner_start">Бежать</string>
@@ -3888,7 +3828,6 @@
     <string name="yearly_playback_play_in_player">Включить полностью</string>
     <string name="yearly_playback_open_passport">Музыкальный паспорт</string>
     <string name="yearly_playback_retry">Повторить</string>
-    <string name="yearly_playback_replay">Сначала</string>
     <string name="yearly_playback_previous_slide">Предыдущий слайд</string>
     <string name="yearly_playback_next_slide">Следующий слайд</string>
     <string name="yearly_playback_top_tracks_label">Лучшие треки</string>
@@ -3910,7 +3849,6 @@
     <string name="yearly_playback_link_copied">Ссылка скопирована</string>
     <string name="yearly_playback_home_dismiss">Скрыть</string>
     <string name="yearly_playback_home_cta">Открыть Wrapped</string>
-    <string name="yearly_playback_preview_highlights">Открыть обзор</string>
     <string name="yearly_playback_shortcuts_hint">Пробел: пауза · Стрелки: слайды · M: звук</string>
     <string name="yearly_playback_step_of">%1$d / %2$d</string>
     <string name="yearly_playback_personal_playlist_title">Ваш Playback %1$d</string>
@@ -3929,8 +3867,6 @@
     <string name="sc_telemetry_contexts_sub">Добавляет плейлисты, станции и профили, из которых вы слушаете, в «Недавно прослушанное» на SoundCloud.</string>
     <string name="sc_telemetry_source_title">Откуда началось прослушивание</string>
     <string name="sc_telemetry_source_sub">Сообщает SoundCloud, из какого плейлиста, станции или страницы был запущен трек, как официальное приложение. Помогает рекомендациям и статистике артистов.</string>
-    <string name="sc_telemetry_device_title">Сведения об устройстве</string>
-    <string name="sc_telemetry_device_sub">Реальная модель телефона, тип подключения и аудиовыход (динамик, Bluetooth…). Выключено: отправляются обобщённые значения. Для Wrapped не нужно.</string>
     <string name="sc_telemetry_group_delivery">Отправка</string>
     <string name="sc_telemetry_sent">Событий принято SoundCloud: %1$d</string>
     <string name="sc_telemetry_pending">Ожидают отправки: %1$d</string>
@@ -3951,7 +3887,5 @@
     <string name="sc_telemetry_alt_sub">Треки SoundCloud, которые KittyTune воспроизвёл через YouTube или другой сервис, всё равно засчитываются как прослушивания SoundCloud.</string>
     <string name="sc_telemetry_previews_title">Превью и режим трейлера</string>
     <string name="sc_telemetry_previews_sub">Также сообщать о коротких фрагментах в режиме трейлера.</string>
-    <string name="sc_telemetry_wifi_title">Отправлять только по Wi-Fi</string>
-    <string name="sc_telemetry_wifi_sub">Отчёты ждут на устройстве, пока вы не подключитесь к Wi-Fi.</string>
     <string name="player_button_private_session_desc">Приостанавливает отправку прослушиваний в SoundCloud, пока вы её не выключите или не перезапустите приложение.</string>
 </resources>

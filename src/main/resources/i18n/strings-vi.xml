@@ -646,8 +646,6 @@
     <string name="lyrics_manual_search">Tìm kiếm thủ công</string>
     <string name="lyrics_wrong">Sai lời bài hát?</string>
     <string name="lyrics_search_hint">Tìm lời bài hát&#8230;</string>
-    <string name="lyrics_mode_synced">Khớp nhạc</string>
-    <string name="lyrics_mode_plain">Văn bản thuần</string>
     <string name="lyrics_copy_text">Sao chép văn bản</string>
     <string name="lyrics_sync">Đồng bộ</string>
     <string name="lyrics_sync_drift_title">Lời bị lệch dần về cuối?</string>
@@ -791,6 +789,7 @@
     <string name="settings_title">Cài đặt</string>
     <string name="settings_cat_general">Chung</string>
     <string name="settings_cat_appearance">Giao diện</string>
+    <string name="settings_cat_behavior">Hành vi</string>
     <string name="settings_cat_playback">Phát lại</string>
     <string name="settings_cat_audio">Âm thanh</string>
     <string name="pref_privacy_title">Quyền riêng tư &amp; Theo dõi</string>
@@ -815,8 +814,6 @@
     <string name="color_seed_plum">Màu mận</string>
     <string name="color_seed_slate">Xám phiến đá</string>
     <string name="pref_start_screen">Màn hình khởi động</string>
-    <string name="pref_theme_pure_black">Đen tuyền (AMOLED)</string>
-    <string name="pref_theme_pure_black_sub">Tiết kiệm pin trên màn hình OLED</string>
     <string name="pref_language">Ngôn ngữ</string>
     <string name="theme_system">Hệ thống</string>
     <string name="theme_light">Sáng</string>
@@ -867,7 +864,6 @@
     <string name="pref_lyrics_local_sub">Sử dụng thẻ ID3 nhúng sẵn trong tệp nếu có</string>
     <string name="pref_lyrics_align">Căn lề</string>
     <string name="pref_lyrics_size">Kích thước</string>
-    <string name="pref_lyrics_size_sidebar">Kích cỡ (bảng bên)</string>
     <string name="pref_lyrics_provider_title">Nhà cung cấp lời bài hát</string>
     <string name="pref_lyrics_provider_max_quality">Chất lượng cao nhất (Musixmatch)</string>
     <string name="pref_lyrics_provider_open_source">Hoàn toàn miễn phí (LrcLib)</string>
@@ -891,8 +887,6 @@
     <string name="pref_lyrics_backing_sub">Các từ trong ngoặc tròn hiển thị thành dòng nhỏ hơn bên dưới dòng đang hát</string>
     <string name="pref_lyrics_reveal_words_title">Sáng lần lượt từng từ</string>
     <string name="pref_lyrics_reveal_words_sub">Các dòng không có thời gian theo từ sẽ sáng nhanh lần lượt từng từ thay vì cùng lúc</string>
-    <string name="menu_disable_duet_lyrics">Tắt chế độ song ca</string>
-    <string name="menu_enable_duet_lyrics">Bật chế độ song ca</string>
     <string name="pref_animated_covers">Ảnh bìa album động</string>
     <string name="pref_animated_covers_desc">Hiển thị ảnh bìa chuyển động từ Apple Music và TIDAL trên trình phát</string>
     <string name="pref_animated_covers_fade_ui">Làm mờ ảnh bìa động vào nền giao diện</string>
@@ -906,7 +900,6 @@
     <string name="align_right">Căn phải</string>
     <string name="pref_lyrics_reset">Mặc định</string>
     <!-- LOCAL FILES -->
-    <string name="pref_local_title">Tệp cục bộ</string>
     <string name="pref_local_enable">Hiển thị tệp cục bộ</string>
     <string name="pref_local_enable_sub">Quét tệp âm thanh trên thiết bị</string>
     <string name="pref_local_folders">Thư mục quét</string>
@@ -1078,7 +1071,6 @@
     <string name="pref_home_my_wave_desc">Hiển thị thẻ Làn sóng của tôi trên màn hình chính</string>
     <string name="pref_home_charts">Bảng xếp hạng</string>
     <string name="pref_home_charts_desc">Hiển thị mục bảng xếp hạng trên màn hình chính</string>
-    <string name="listening_stats_period_week">Tuần này</string>
     <string name="listening_stats_period_all">Mọi thời đại</string>
     <string name="listening_stats_time_listened">Thời gian đã nghe</string>
     <string name="listening_stats_plays">Lượt phát</string>
@@ -1182,8 +1174,6 @@
     <string name="pref_norm_info_title">Tìm hiểu về chuẩn hóa âm lượng</string>
     <string name="pref_norm_info_body_1">Các bài hát khác nhau thường được thu âm ở các mức âm lượng không giống nhau. Tính năng chuẩn hóa âm lượng sẽ tự động cân bằng các bản nhạc để mỗi bài hát đều phát ở mức âm lượng đồng đều, dễ chịu mà không cần bạn phải tự tay điều chỉnh liên tục.</string>
     <string name="pref_norm_info_body_2">Cách thức hoạt động:\n• KittyTune đo lường độ ồn thực tế của từng bài hát (theo chuẩn LUFS).\n• Trong quá trình phát, âm lượng được tự động điều chỉnh phù hợp với mức đích bạn chọn.\n• Bộ hạn chế tích hợp sẽ ngăn chặn hoàn toàn hiện tượng vỡ tiếng hoặc méo âm.\n\nCác mức âm lượng:\n• Nhỏ (-19 LUFS): Lý tưởng khi nghe vào ban đêm hoặc qua tai nghe.\n• Bình thường (-14 LUFS): Tiêu chuẩn tiêu chuẩn hóa được Spotify &amp; YouTube sử dụng.\n• Lớn (-11 LUFS): Phù hợp nhất cho môi trường ồn ào hoặc khi nghe bằng loa ngoài trời.</string>
-    <string name="pref_sc_sync_title">Đồng bộ lịch sử SoundCloud</string>
-    <string name="pref_sc_sync_sub">Đồng bộ bài hát, danh sách phát, trạm phát đã nghe và số lượt phát với tài khoản SoundCloud của bạn. Tắt đi để nghe ở chế độ ẩn danh.</string>
     <!-- SoundCloud History Screen -->
     <string name="history_title">Lịch sử</string>
     <string name="history_tab_tracks">Lịch sử nghe</string>
@@ -1686,9 +1676,6 @@
     <string name="tidal_web_login">Đăng nhập TIDAL Web</string>
     <string name="tidal_web_login_desc">Đăng nhập vào TIDAL trong WebView. KittyTune lưu cookie TIDAL và mã thông báo xác thực trình duyệt để phát nhạc chất lượng cao.</string>
     <!-- Lyrics UI and Animation Settings -->
-    <string name="pref_lyrics_ui_style_title">Kiểu giao diện lời bài hát</string>
-    <string name="pref_lyrics_ui_style_enhanced">Apple Music (Mocharealm, Mặc định)</string>
-    <string name="pref_lyrics_ui_style_classic">Cổ điển</string>
     <string name="pref_lyrics_effects_category">Hiệu ứng hình ảnh &amp; Hoạt ảnh</string>
     <string name="pref_lyrics_line_blur_title">Làm mờ các dòng không phát</string>
     <string name="pref_lyrics_line_blur_desc">Làm mờ dần các dòng lời dựa trên khoảng cách so với giọng hát hiện tại</string>
@@ -1698,13 +1685,10 @@
     <string name="pref_lyrics_glow_factor_title">Cường độ phát sáng</string>
     <string name="pref_lyrics_fill_transition_title">Độ mượt mà của hiệu ứng lấp đầy</string>
     <string name="pref_lyrics_line_spacing_title">Khoảng cách dòng</string>
-    <string name="pref_lyrics_fullscreen_line_spacing_title">Khoảng cách dòng (Toàn màn hình)</string>
     <string name="pref_lyrics_active_scale_title">Thu phóng văn bản dòng đang phát</string>
     <string name="pref_lyrics_active_scale_desc">Phóng to dòng hát hiện tại để tạo điểm nhấn kiểu Apple Music</string>
     <string name="pref_lyrics_horizontal_margin_title">Lề ngang</string>
-    <string name="pref_lyrics_fullscreen_horizontal_margin_title">Lề ngang (Toàn màn hình)</string>
     <string name="pref_lyrics_vertical_offset_title">Vị trí dòng hiển thị</string>
-    <string name="pref_lyrics_fullscreen_vertical_offset_title">Vị trí dòng hiển thị (Toàn màn hình)</string>
     <string name="pref_lyrics_reset_typography">Đặt lại kiểu chữ về mặc định</string>
     <string name="pref_lyrics_reset_typography_desc">Khôi phục cỡ chữ, khoảng cách dòng, phóng to chữ, lề và vị trí mặc định</string>
     <string name="pref_lyrics_font_title">Phông chữ lời bài hát</string>
@@ -1742,6 +1726,8 @@
     <string name="about_credits_translation_section">Dịch thuật</string>
     <string name="about_discord">Máy chủ Discord</string>
     <string name="about_help_group">Trợ giúp &amp; Mã nguồn mở</string>
+    <string name="about_role_audio_performance">Nhà phát triển</string>
+    <string name="about_role_audio_performance_desc">Một thành viên đóng góp chủ chốt, giúp KittyTune hoạt động mượt mà và ổn định hơn nhờ những cải tiến về phát âm thanh và hiệu năng.</string>
     <string name="about_role_community_contrib">Mã nguồn &amp; Cộng đồng</string>
     <string name="about_role_community_contrib_desc">Đóng góp, phản hồi &amp; đề xuất tính năng</string>
     <string name="about_role_dev_desc">Kiến trúc ứng dụng, tính năng &amp; thiết kế giao diện</string>
@@ -1749,8 +1735,8 @@
     <string name="about_role_translation_hu_desc">Bản dịch tiếng Hungary đầy đủ trên Crowdin</string>
     <string name="about_role_translation_qa">Dịch thuật &amp; QA</string>
     <string name="about_role_translation_qa_desc">Dịch thuật, kiểm thử &amp; đề xuất cải tiến</string>
-    <string name="about_role_qa">QA &amp; Đóng góp ý kiến</string>
-    <string name="about_role_qa_desc">Kiểm thử ứng dụng, phản hồi giao diện máy tính bảng &amp; đề xuất</string>
+    <string name="about_role_right_hand">Cánh tay phải của người sáng lập</string>
+    <string name="about_role_right_hand_desc">Giúp phát triển dự án bằng các đề xuất, thử nghiệm ứng dụng và phản hồi về trải nghiệm trên máy tính bảng</string>
     <string name="about_role_translation_ru">Bản dịch tiếng Nga</string>
     <string name="about_role_translation_ru_desc">Bản địa hóa tiếng Nga hoàn chỉnh trên Crowdin</string>
     <string name="about_role_translation_vi">Bản dịch tiếng Việt</string>
@@ -1814,7 +1800,6 @@
     <string name="full_player_align_left">Trái</string>
     <string name="full_player_align_centre">Giữa</string>
     <string name="full_player_align_right">Phải</string>
-    <string name="full_player_bg_apple_music_fact">Thú vị: hình nền này không phải là bản sao mô phỏng thông thường. Nó tái tạo trực tiếp hiệu ứng của Apple Music qua phân tích kỹ thuật ngược, từ các lớp ảnh bìa xếp chồng, xoay góc đến làm mờ.</string>
     <string name="full_player_bg_blur">Làm mờ</string>
     <string name="full_player_bg_gradient">Chuyển sắc (Gradient)</string>
     <string name="full_player_bg_pure_black">Đen thuần</string>
@@ -1865,13 +1850,9 @@
     <string name="screensaver_session_stats">Thống kê phiên</string>
     <string name="lyrics_fullscreen">Toàn màn hình</string>
     <string name="lyrics_style_focus">Tiêu điểm (Focus)</string>
-    <string name="lyrics_style_focus_sub">Các dòng khác mờ đi rõ rệt và hơi nhòe.</string>
     <string name="lyrics_style_scale">Phóng to (Scale)</string>
     <string name="lyrics_style_scale_focus">Phóng to + Tiêu điểm</string>
-    <string name="lyrics_style_scale_focus_sub">Các dòng không hoạt động đồng thời thu nhỏ lại và làm mờ.</string>
-    <string name="lyrics_style_scale_sub">Các dòng khác thu nhỏ lại để dòng hiện tại nổi bật hơn về kích thước.</string>
     <string name="lyrics_style_standard">Tiêu chuẩn</string>
-    <string name="lyrics_style_standard_sub">Dòng đang hát sáng hơn các dòng còn lại.</string>
     <string name="menu_exit">Thoát KittyTune</string>
     <string name="menu_mini_player_hide">Ẩn Trình phát thu nhỏ</string>
     <string name="menu_mini_player_show">Hiện Trình phát thu nhỏ</string>
@@ -1999,10 +1980,6 @@
     <string name="pref_lyrics_autoscroll_speed">Tốc độ cuộn</string>
     <string name="pref_lyrics_autoscroll_speed_sub">Tốc độ tự động cuộn đối với lời bài hát không có mốc thời gian.</string>
     <string name="pref_lyrics_autoscroll_sub">Lời bài hát không có thời gian sẽ tự cuộn; con lăn chuột luôn có thể can thiệp</string>
-    <string name="pref_lyrics_display_style">Dòng hiện tại</string>
-    <string name="pref_lyrics_fullscreen_align">Căn lề (toàn màn hình)</string>
-    <string name="pref_lyrics_fullscreen_display_style">Dòng hiện tại (toàn màn hình)</string>
-    <string name="pref_lyrics_fullscreen_size">Kích cỡ (toàn màn hình)</string>
     <string name="pref_lyrics_speed_this_track">Chỉ riêng bài hát này</string>
     <string name="pref_lyrics_speed_this_track_sub">Lưu tốc độ riêng cho bài hát này, không phụ thuộc vào tốc độ chung.</string>
     <string name="pref_lyrics_wheel_step">Bước cuộn chuột</string>
@@ -2172,10 +2149,6 @@
     <string name="yandex_failed">Không thể kết nối tới Yandex Music.</string>
     <string name="yandex_not_connected">Thêm mã xác thực Yandex Music trong Cài đặt để tìm kiếm danh mục của họ.</string>
     <string name="yandex_region_blocked">Yandex Music không khả dụng tại quốc gia của bạn.</string>
-    <string name="pref_lyrics_sidebar_align">Căn lề (bảng điều khiển bên)</string>
-    <string name="pref_lyrics_ui_style_sidebar">Kiểu lời bài hát (bảng điều khiển bên)</string>
-    <string name="pref_lyrics_ui_style_central">Kiểu lời bài hát (chế độ trung tâm)</string>
-    <string name="pref_lyrics_ui_style_fullscreen">Kiểu lời bài hát (toàn màn hình)</string>
     <string name="settings_cat_interface">Giao diện</string>
     <string name="settings_cat_misc">Khác</string>
     <string name="settings_page_themes">Chủ đề</string>
@@ -2328,7 +2301,6 @@
     <string name="stats_filter_hint">Lọc</string>
     <string name="stats_today">Hôm nay</string>
     <string name="stats_story_you_listened">Bạn đã nghe</string>
-    <string name="stats_story_numbers">%1$d lượt · %2$d bài · %3$d nghệ sĩ</string>
     <string name="stats_story_top_artist">Nghệ sĩ số 1</string>
     <string name="stats_story_top_track">Bài hát số 1</string>
     <string name="stats_story_track_times">Đã phát %1$d lần · %2$s</string>
@@ -2365,7 +2337,7 @@
     <string name="search_see_more">Xem thêm</string>
     <string name="search_see_less">Thu gọn</string>
     <string name="search_remove_recent">Xóa khỏi tìm kiếm gần đây</string>
-    <string name="chart_kind_top">Top 50</string>
+    <string name="chart_kind_top">50 bài hàng đầu</string>
     <string name="chart_kind_trending">Mới &amp; đang lên</string>
     <string name="chart_genre_all">Tất cả</string>
     <string name="chart_genre_pop">Pop</string>
@@ -2425,9 +2397,6 @@
     <string name="lyrics_search_clear">Xóa</string>
     <string name="search_showing_results_for">Hiển thị kết quả cho “%1$s”</string>
     <string name="chart_kind_country">Quốc gia của bạn</string>
-    <string name="home_releases_this_friday">Phát hành thứ Sáu này · từ %1$s</string>
-    <string name="home_releases_last_friday">Thứ Sáu tuần trước · %1$s</string>
-    <string name="home_releases_earlier">Trước đó</string>
     <string name="chart_country_ru">Nga</string>
     <string name="chart_country_us">Hoa Kỳ</string>
     <string name="chart_country_uk">Vương quốc Anh</string>
@@ -2469,7 +2438,6 @@
     <string name="artist_dislike">Không phát nghệ sĩ này</string>
     <string name="artist_disliked">Làn sóng sẽ bỏ qua nghệ sĩ này</string>
     <string name="artist_link_copied">Đã sao chép liên kết</string>
-    <string name="artist_released_when">Phát hành %1$s</string>
     <string name="artist_mixes_title">Bản phối</string>
     <string name="artist_mix_best">Hay nhất của %1$s</string>
     <string name="artist_mix_style">Theo phong cách %1$s</string>
@@ -2663,6 +2631,8 @@
     <string name="icon_category_official">Chính thức</string>
     <string name="icon_category_community">Cộng đồng</string>
     <string name="icon_by_artist">bởi %1$s</string>
+    <string name="icon_name_england">Nước Anh</string>
+    <string name="icon_name_scotland">Xcốt-len</string>
     <string name="icon_name_default">KittyTune</string>
     <string name="icon_name_black">Đen</string>
     <string name="icon_name_blue">Xanh dương</string>
@@ -2701,7 +2671,6 @@
     <string name="listening_stats_period_month_current">Tháng này</string>
     <string name="listening_stats_period_month_last">Tháng trước</string>
     <string name="listening_stats_period_week_current">7 ngày qua</string>
-    <string name="listening_stats_period_week_last">Tuần trước</string>
     <string name="listening_stats_period_year_current">Năm nay</string>
     <string name="listening_stats_period_year_last">Năm ngoái</string>
     <string name="listening_stats_previous_period">Kỳ trước</string>
@@ -2860,7 +2829,7 @@
     <string name="ach_obsessed_50_title">Ám ảnh</string>
     <string name="ach_obsessed_200_title">Điên cuồng</string>
     <string name="ach_night_shift_pro_title">Ma cà rồng</string>
-    <string name="ach_marathon_title">Marathon</string>
+    <string name="ach_marathon_title">Maratông</string>
     <string name="ach_no_skip_50_title">Kiên định</string>
     <string name="ach_developer_title">Hacker</string>
     <string name="ach_weekend_warrior_title">Chiến binh cuối tuần</string>
@@ -3277,8 +3246,6 @@
     <string name="connect_relay_url_hint">https://relay.vidu.com</string>
     <string name="pref_drm_attempt_needs_module">Hãy cài mô-đun trước, dòng bên dưới làm việc đó</string>
 
-    <string name="onboard_hero_title">Nhạc của bạn.\nKhông gian của bạn.</string>
-    <string name="onboard_hero_body">Một vài tùy chỉnh để ứng dụng mang phong cách của bạn.</string>
     <string name="onboard_welcome_label">Chào mừng bạn</string>
     <string name="onboard_welcome_title">Thiết lập một chút.\nTận hưởng thật nhiều nhạc.</string>
     <string name="onboard_welcome_body">Tùy chỉnh KittyTune theo ý bạn. Chọn giao diện, thiết lập các tính năng máy tính và chỉ bật những tiện ích bạn muốn.</string>
@@ -3301,16 +3268,9 @@
     <string name="onboard_choices_body">Sau khi hoàn tất, việc đổi tài khoản SoundCloud không chạy lại thiết lập hay đặt lại lựa chọn của bạn.</string>
     <string name="onboard_amoled">Đen sâu</string>
     <string name="onboard_amoled_body">Dùng nền đen trong chế độ tối.</string>
-    <string name="onboard_start_body">Mở màn hình khám phá hoặc đi thẳng đến thư viện.</string>
-    <string name="onboard_panel">Hiển thị bảng phát nhạc</string>
-    <string name="onboard_panel_body">Xem thông tin album và hàng đợi bên cạnh nhạc.</string>
     <string name="onboard_update_body">Cho phép KittyTune kiểm tra phiên bản mới.</string>
-    <string name="onboard_keys_title">Điều khiển bằng bàn phím</string>
-    <string name="onboard_keys_body">Dùng các phím đa phương tiện để điều khiển phát nhạc. Xem nhạc, lời bài hát và hàng đợi trong cửa sổ chính hoặc trình phát thu nhỏ.</string>
     <string name="onboard_drm_what">Cài đặt này có ích gì?</string>
     <string name="onboard_drm_explanation">SoundCloud dùng hệ thống gọi là DRM để bảo vệ một số bài hát, gồm cả một số bản phát hành phổ biến. Sau khi cài đặt, bạn có thể nghe bản gốc trên SoundCloud.</string>
-    <string name="onboard_drm_limits">Vẫn cần gói đăng ký phù hợp</string>
-    <string name="onboard_drm_limits_body">Tính năng này không mở khóa bài trả phí hay vượt qua hạn chế của SoundCloud. Bạn vẫn cần tài khoản và gói đăng ký mà từng bài yêu cầu. Trình hướng dẫn sẽ giải thích nội dung tải xuống trước khi bạn bắt đầu.</string>
     <string name="onboard_drm_action">Thiết lập phát nhạc được bảo vệ</string>
     <string name="onboard_drm_later">Chọn “Để sau” để bỏ qua cài đặt. Bạn có thể cài sau tại Cài đặt → Khác → Bài hát được bảo vệ.</string>
     <string name="onboard_saved_title">Giữ lại tùy chọn của bạn</string>
@@ -3323,28 +3283,18 @@
     <string name="onboard_finish">Bắt đầu nghe</string>
     <string name="onboard_background">Tiếp tục nghe khi đóng cửa sổ</string>
     <string name="onboard_background_body">Giữ KittyTune chạy trong khay hệ thống thay vì thoát khi bạn đóng cửa sổ.</string>
-    <string name="onboard_playback_label">Âm thanh</string>
-    <string name="onboard_playback_title">Chọn cách bạn nghe nhạc.</string>
-    <string name="onboard_playback_body">Chọn chất lượng phát trực tuyến và cách chuyển giữa các bài.</string>
     <string name="onboard_library_label">Nhạc trên máy</string>
     <string name="onboard_library_title">Mang theo bộ sưu tập của bạn.</string>
     <string name="onboard_library_body">Thêm các thư mục bạn muốn vào thư viện. KittyTune đọc tệp âm thanh trong những thư mục đã chọn. Bạn có thể bỏ qua bước này.</string>
-    <string name="onboard_quality_title">Chất lượng phát trực tuyến</string>
-    <string name="onboard_quality_body">Mức cao ưu tiên chất lượng âm thanh. Mức thấp dùng ít dữ liệu hơn. Khả năng sử dụng tùy thuộc nguồn nhạc và tài khoản.</string>
-    <string name="onboard_crossfade_title">Chuyển tiếp mượt giữa các bài</string>
-    <string name="onboard_crossfade_body">Trộn phần cuối bài này với phần đầu bài tiếp theo. Có thể điều chỉnh thời lượng trong cài đặt âm thanh.</string>
-    <string name="onboard_album_body">Giữ nguyên cách chuyển bài gốc khi nghe album.</string>
     <string name="onboard_custom_done">Xong</string>
     <string name="onboard_account_label">Tài khoản của bạn</string>
     <string name="onboard_account_title">Bạn muốn nghe theo cách nào?</string>
     <string name="onboard_account_body">Kết nối SoundCloud để truy cập bài đã thích và danh sách phát, hoặc nghe với tư cách khách. Bạn có thể kết nối tài khoản sau.</string>
-    <string name="onboard_account_connected">Tài khoản SoundCloud đã được kết nối. Hãy tiếp tục nghe nhạc.</string>
     <string name="onboard_account_success">Kết nối thành công</string>
     <string name="onboard_account_change">Kết nối bằng tài khoản SoundCloud khác</string>
     <string name="onboard_account_switch">Đổi tài khoản</string>
     <string name="onboard_guest_mode">Chế độ khách</string>
     <string name="onboard_guest_selected">Bạn đang tiếp tục với tư cách khách. Bạn có thể kết nối SoundCloud bất cứ lúc nào.</string>
-    <string name="onboard_desktop_zoom_body">Chọn kích thước chữ và nút điều khiển dễ sử dụng. Thay đổi được áp dụng ngay.</string>
     <string name="account_return_title">Chào mừng trở lại.</string>
     <string name="account_return_body">Kết nối SoundCloud để truy cập bài đã thích và danh sách phát, hoặc nghe với tư cách khách. Cài đặt của bạn vẫn được giữ nguyên.</string>
 
@@ -3569,8 +3519,6 @@
     <string name="game_now_playing">Đang phát</string>
     <string name="game_loading">Đang chuẩn bị những bài ngon…</string>
     <string name="game_empty">Ở đây chưa có gì để ăn</string>
-    <string name="game_up">Lên</string>
-    <string name="game_down">Xuống</string>
     <string name="game_left">Trái</string>
     <string name="game_right">Phải</string>
     <string name="game_hint">Mũi tên, WASD hoặc ZQSD để điều hướng · Space để tạm dừng</string>
@@ -3625,11 +3573,9 @@
     <string name="audio_fx_preset_one_effect">1 hiệu ứng</string>
     <string name="audio_fx_preset_effects">%1$d hiệu ứng</string>
     <string name="audio_fx_preset_name_too_long">Tên này quá dài</string>
-    <string name="audio_fx_presets_empty">Lưu âm thanh bạn đang nghe và bật lại chỉ với một chạm.</string>
     <string name="audio_fx_delete_preset_body">“%1$s” sẽ bị xóa. Âm thanh hiện tại không thay đổi.</string>
     <string name="fx_explore_title">Tất cả hiệu ứng</string>
     <string name="fx_explore_subtitle">Bật hiệu ứng ngay tại đây và ghim những hiệu ứng yêu thích vào lưới của bạn.</string>
-    <string name="fx_explore_summary">%1$d đang bật · %2$d trong lưới</string>
     <string name="fx_search_hint">Tìm hiệu ứng</string>
     <string name="fx_filter_all">Tất cả</string>
     <string name="fx_filter_active">Đang bật (%1$d)</string>
@@ -3647,7 +3593,7 @@
     <string name="game_controls">Điều khiển</string>
     <string name="game_key_steer">Điều hướng</string>
     <string name="game_key_pause">Tạm dừng / tiếp tục</string>
-    <string name="game_key_space">Space</string>
+    <string name="game_key_space">Phím cách</string>
     <string name="fx_cat_power">Sức mạnh</string>
     <string name="fx_cat_spatial">Không gian</string>
     <string name="fx_cat_ambience">Không khí</string>
@@ -3680,7 +3626,6 @@
     <string name="fx_export_folder">Thư mục</string>
     <string name="fx_export_change">Đổi</string>
     <string name="fx_export_background_hint">Bạn có thể đóng cửa sổ này: quá trình xuất vẫn tiếp tục và bảng hiệu ứng hiển thị tiến độ.</string>
-    <string name="fx_export_done_body">Bài hát đã được lưu với các hiệu ứng bạn đang nghe.</string>
     <string name="fx_export_failed_protected">Bài hát được bảo vệ chỉ có thể phát, không thể lưu thành tệp. Hãy thử bài khác.</string>
     <string name="fx_export_failed_unavailable">Không tải được bài này. Kiểm tra kết nối và thử lại.</string>
     <string name="fx_export_failed_write">Không thể ghi tệp vào %s. Hãy chọn thư mục khác.</string>
@@ -3690,9 +3635,6 @@
     <string name="fx_export_with_pitch">kèm cao độ</string>
     <string name="fx_export_pitch_kept">giữ cao độ</string>
     <string name="fx_export_equalizer">Bộ chỉnh âm</string>
-    <string name="fx_export_open">Mở</string>
-    <string name="fx_export_share">Chia sẻ</string>
-    <string name="fx_export_saved_to_music">Đã lưu vào Nhạc/KittyTune Effects</string>
     <string name="performance_title">Hiệu năng</string>
     <string name="performance_presets">Cấu hình sẵn</string>
     <string name="performance_presets_sub">Các thiết lập đồ họa và bộ nhớ đệm có sẵn</string>
@@ -3748,7 +3690,6 @@
     <string name="arcade_merge_sub">Trượt và gộp đến 2048</string>
     <string name="arcade_runner">Lyric Run</string>
     <string name="arcade_runner_sub">Chú mèo chạy trên lời bài hát đang phát</string>
-    <string name="runner_streak">Chuỗi</string>
     <string name="runner_auto">Tự chạy</string>
     <string name="runner_no_song">Phát một bài hát để bắt đầu chạy</string>
     <string name="runner_no_song_body">Chú mèo chạy trên lời của bài hát đang phát. Hãy phát một bài có lời đồng bộ rồi quay lại.</string>
@@ -3759,7 +3700,6 @@
     <string name="runner_paused">Đã tạm dừng</string>
     <string name="runner_play">Phát</string>
     <string name="runner_over">Hết mạng</string>
-    <string name="runner_words">%1$d / %2$d từ</string>
     <string name="runner_hint">Space hoặc ↑ để nhảy · giữ để nhảy cao hơn · ↓ để cúi</string>
     <string name="runner_auto_hint">Tự chạy: chú mèo tự nhảy, một cảnh quay sạch để quay phim</string>
     <string name="runner_start">Chạy</string>
@@ -3959,7 +3899,7 @@
     <string name="yearly_playback_explore_detailed_stats">Thống kê chi tiết</string>
     <string name="yearly_playback_fan_edition">Người nghe</string>
     <string name="yearly_playback_creator_edition">Nghệ sĩ</string>
-    <string name="yearly_playback_mode_story">Story</string>
+    <string name="yearly_playback_mode_story">Câu chuyện</string>
     <string name="yearly_playback_mode_bento">Tổng quan</string>
     <string name="yearly_playback_sound_on">Bật âm thanh</string>
     <string name="yearly_playback_sound_muted">Đã tắt tiếng</string>
@@ -3969,7 +3909,6 @@
     <string name="yearly_playback_play_in_player">Phát đầy đủ</string>
     <string name="yearly_playback_open_passport">Hộ chiếu âm nhạc</string>
     <string name="yearly_playback_retry">Thử lại</string>
-    <string name="yearly_playback_replay">Xem lại</string>
     <string name="yearly_playback_previous_slide">Trang trước</string>
     <string name="yearly_playback_next_slide">Trang sau</string>
     <string name="yearly_playback_top_tracks_label">Bài hát hàng đầu</string>
@@ -3991,7 +3930,6 @@
     <string name="yearly_playback_link_copied">Đã sao chép liên kết</string>
     <string name="yearly_playback_home_dismiss">Ẩn</string>
     <string name="yearly_playback_home_cta">Mở Wrapped</string>
-    <string name="yearly_playback_preview_highlights">Mở Wrapped</string>
     <string name="yearly_playback_shortcuts_hint">Cách: tạm dừng · Mũi tên: chuyển · M: tắt tiếng</string>
     <string name="yearly_playback_step_of">%1$d / %2$d</string>
     <string name="yearly_playback_personal_playlist_title">Playback %1$d của bạn</string>
@@ -4010,8 +3948,6 @@
     <string name="sc_telemetry_contexts_sub">Thêm các danh sách phát, trạm và hồ sơ bạn nghe vào mục \"Đã phát gần đây\" trên SoundCloud.</string>
     <string name="sc_telemetry_source_title">Nơi bắt đầu lượt nghe</string>
     <string name="sc_telemetry_source_sub">Cho SoundCloud biết bài hát được phát từ danh sách phát, trạm hay trang nào, giống ứng dụng chính thức. Giúp gợi ý và thống kê cho nghệ sĩ.</string>
-    <string name="sc_telemetry_device_title">Chi tiết thiết bị</string>
-    <string name="sc_telemetry_device_sub">Mẫu điện thoại thật, loại kết nối và đầu ra âm thanh (loa, Bluetooth…). Tắt: gửi các giá trị chung thay thế. Không cần cho Wrapped.</string>
     <string name="sc_telemetry_group_delivery">Gửi đi</string>
     <string name="sc_telemetry_sent">SoundCloud đã nhận %1$d sự kiện</string>
     <string name="sc_telemetry_pending">%1$d đang chờ gửi</string>
@@ -4032,7 +3968,5 @@
     <string name="sc_telemetry_alt_sub">Các bài SoundCloud mà KittyTune phải phát từ YouTube hoặc dịch vụ khác vẫn được tính là lượt nghe SoundCloud.</string>
     <string name="sc_telemetry_previews_title">Bản xem trước và chế độ trailer</string>
     <string name="sc_telemetry_previews_sub">Báo cáo cả các đoạn ngắn phát trong chế độ trailer.</string>
-    <string name="sc_telemetry_wifi_title">Chỉ gửi qua Wi-Fi</string>
-    <string name="sc_telemetry_wifi_sub">Báo cáo chờ trên thiết bị cho đến khi bạn dùng Wi-Fi.</string>
     <string name="player_button_private_session_desc">Tạm dừng báo cáo lượt nghe cho SoundCloud cho đến khi bạn tắt hoặc khởi động lại ứng dụng.</string>
 </resources>

@@ -39,13 +39,15 @@
     <string name="about_role_translation_hu_desc">Crowdin üzerinde tam Macarca yerelleştirme</string>
     <string name="about_role_translation_qa">Çeviriler ve QA</string>
     <string name="about_role_translation_qa_desc">Çeviriler, testler ve öneriler</string>
-    <string name="about_role_qa">QA ve Geri Bildirim</string>
-    <string name="about_role_qa_desc">Uygulama testleri, tablet geri bildirimleri ve öneriler</string>
+    <string name="about_role_right_hand">Projenin yaratıcısının sağ kolu</string>
+    <string name="about_role_right_hand_desc">Önerileri, uygulama testleri ve tablet deneyimine dair geri bildirimleriyle projenin gelişimine katkı sağlıyor</string>
+    <string name="about_role_audio_performance">Geliştirici</string>
+    <string name="about_role_audio_performance_desc">Ses oynatma ve performans üzerine çalışarak KittyTune’un daha akıcı ve güvenilir olmasına katkı sağlayan önemli bir geliştirici.</string>
     <string name="about_role_community_contrib">Kod ve Topluluk</string>
     <string name="about_role_community_contrib_desc">Katkılar, geri bildirimler ve öneriler</string>
     <string name="about_website_group">Her yerde KittyTune</string>
     <string name="about_website_title">Web Sitesi</string>
-    <string name="action_pause">Pause</string>
+    <string name="action_pause">Duraklat</string>
     <string name="action_play">Çal</string>
     <string name="action_unlike">Beğenmekten Vazgeç</string>
     <string name="add_comment_hint">Yorum ekle…</string>
@@ -222,7 +224,7 @@
     <string name="edit_playlist_type">Çalma Listesi Türü</string>
     <string name="edit_playlist_type_playlist">Çalma Listesi</string>
     <string name="edit_playlist_type_album">Albüm</string>
-    <string name="edit_playlist_type_single">Single</string>
+    <string name="edit_playlist_type_single">Tekli</string>
     <string name="edit_playlist_type_compilation">Derleme</string>
     <string name="edit_playlist_genre_none">Yok</string>
     <string name="edit_playlist_genre_custom">Özel</string>
@@ -471,11 +473,11 @@
     <string name="effect_party_next_door">Yan Dairede Parti</string>
     <string name="effect_phaser">Phaser</string>
     <string name="effect_ping_pong">Ping-Pong Gecikme</string>
-    <string name="effect_reverb">Reverb</string>
+    <string name="effect_reverb">Yankı</string>
     <string name="effect_reverse_echo">Ters Yankı</string>
     <string name="effect_robot_vocoder">Robotik Vocoder</string>
     <string name="effect_rotary_speaker">Dönen Hoparlör</string>
-    <string name="effect_shimmer_reverb">Shimmer</string>
+    <string name="effect_shimmer_reverb">Parıltılı yankı</string>
     <string name="effect_stadium">Canlı Stadyum</string>
     <string name="effect_sub_octaver">Sub-Bas 808</string>
     <string name="effect_super_wide">Süper Genişlik</string>
@@ -779,7 +781,6 @@
     <string name="listening_stats_empty_desc">İstatistiklerini burada görmek için müzik dinlemeye başla!</string>
     <string name="listening_stats_empty_title">Henüz istatistik yok</string>
     <string name="listening_stats_period_all">Tüm Zamanlar</string>
-    <string name="listening_stats_period_week">Bu Hafta</string>
     <string name="listening_stats_plays">Çalma Sayısı</string>
     <string name="listening_stats_skip_rate">Atlama Oranı</string>
     <string name="listening_stats_time_listened">Dinleme Süresi</string>
@@ -822,8 +823,6 @@
     <string name="login_waiting_browser">Tarayıcı bekleniyor…</string>
     <string name="lyrics_copy_text">Metni kopyala</string>
     <string name="lyrics_manual_search">Manuel Arama</string>
-    <string name="lyrics_mode_plain">Düz Metin</string>
-    <string name="lyrics_mode_synced">Senkronize</string>
     <string name="lyrics_no_data">Şarkı sözü bulunamadı</string>
     <string name="lyrics_search_hint">Şarkı sözü ara…</string>
     <string name="lyrics_sync">Senkronizasyon</string>
@@ -1026,7 +1025,7 @@
     <string name="pref_continuous_playback">Kesintisiz Çalma</string>
     <string name="pref_continuous_playback_sub">Sıradaki parçayı otomatik olarak çal</string>
     <string name="pref_crossfade_duration">Crossfade süresi: %d sn</string>
-    <string name="pref_crossfade_title">Crossfade</string>
+    <string name="pref_crossfade_title">Yumuşak geçiş</string>
     <string name="pref_custom_font">Özel Yazı Tipi</string>
     <string name="pref_custom_font_subtitle">Uygulama tipografisini özelleştir</string>
     <string name="pref_custom_seed_title">Özel Renk Tohumu</string>
@@ -1053,10 +1052,7 @@
     <string name="pref_local_scan_status_saving">Kaydediliyor…</string>
     <string name="pref_local_scan_status_searching">Aranıyor…</string>
     <string name="pref_local_scanning">Taranıyor…</string>
-    <string name="pref_local_title">Yerel Dosyalar</string>
     <string name="pref_lyrics_align">Hizalama</string>
-    <string name="pref_lyrics_sidebar_align">Hizalama (yan panel)</string>
-    <string name="pref_lyrics_fullscreen_align">Hizalama (tam ekran)</string>
     <string name="pref_lyrics_apple_effect">Akıcı dolgu efekti</string>
     <string name="pref_lyrics_apple_effect_sub">Kelimeler arasında atlamak yerine harfleri akıcı bir şekilde doldurur.</string>
     <string name="pref_lyrics_local">Yerel dosyaları tercih et</string>
@@ -1068,8 +1064,6 @@
     <string name="pref_lyrics_romanization">Telaffuzu göster (Romaji)</string>
     <string name="pref_lyrics_romanization_sub">Yabancı alfabeleri Latin harflerine dönüştürür.</string>
     <string name="pref_lyrics_size">Boyut</string>
-    <string name="pref_lyrics_fullscreen_size">Boyut (tam ekran)</string>
-    <string name="pref_lyrics_size_sidebar">Boyut (yan panel)</string>
     <string name="pref_lyrics_title">Şarkı Sözleri</string>
     <string name="pref_lyrics_translation_lang">Çeviri dili</string>
     <string name="pref_lyrics_translation_sub">Mevcutsa her satırın altında satır satır çeviriyi göster</string>
@@ -1082,8 +1076,6 @@
     <string name="pref_lyrics_backing_sub">Geri vokalleri soluklaştır veya ayrı biçimlendir</string>
     <string name="pref_lyrics_reveal_words_title">Kelimeler tek tek aydınlansın</string>
     <string name="pref_lyrics_reveal_words_sub">Kelime zamanlaması olmayan satırlar hepsi birden yerine hızlıca kelime kelime aydınlansın</string>
-    <string name="menu_disable_duet_lyrics">Düet şarkı sözlerini devre dışı bırak</string>
-    <string name="menu_enable_duet_lyrics">Düet şarkı sözlerini etkinleştir</string>
     <string name="pref_animated_covers">Hareketli albüm kapakları</string>
     <string name="pref_animated_covers_desc">Oynatıcıda Apple Music ve TIDAL hareketli kapak görsellerini göster</string>
     <string name="pref_animated_covers_fade_ui">Hareketli kapağı arayüz arka planına kaynaştır</string>
@@ -1116,8 +1108,6 @@
     <string name="pref_quality">Akış Kalitesi</string>
     <string name="pref_save_position">Çalma konumunu hatırla</string>
     <string name="pref_save_position_sub">Yeniden başlatıldığında kaldığın yerden devam eder</string>
-    <string name="pref_sc_sync_sub">Dinlenen parçaları, çalma listelerini, istasyonları ve görüntülenme sayılarını SoundCloud hesabınla senkronize eder. Gizli dinleme için kapatabilirsin.</string>
-    <string name="pref_sc_sync_title">SoundCloud Geçmiş Senkronizasyonu</string>
     <string name="pref_start_screen">Başlangıç Ekranı</string>
     <string name="pref_seek_wheel_step">İlerleme çubuğu üzerinde kaydırma tekerleği</string>
     <string name="pref_seek_wheel_step_sub">Tekerleğin bir kademesinin çalma konumunu ne kadar ilerleteceği.</string>
@@ -1130,8 +1120,6 @@
     <string name="pref_storage_location">Çevrimdışı depolama konumu</string>
     <string name="pref_storage_location_change">Konumu değiştir</string>
     <string name="pref_storage_title">Depolama</string>
-    <string name="pref_theme_pure_black">Saf Siyah (AMOLED)</string>
-    <string name="pref_theme_pure_black_sub">OLED ekranlarda pil tasarrufu sağlar</string>
     <string name="pref_youtube_fallback">Kısıtlı Parçaların Kilidini Aç</string>
     <string name="pref_youtube_fallback_sub">Go+ parçaları için NewPipe Extractor aracılığıyla</string>
     <string name="pref_zoom_airy">Ferah</string>
@@ -1332,6 +1320,7 @@
     <string name="settings_cat_appearance">Görünüm</string>
     <string name="settings_cat_audio">Ses</string>
     <string name="settings_cat_general">Genel</string>
+    <string name="settings_cat_behavior">Davranış</string>
     <string name="settings_cat_playback">Çalma</string>
     <string name="settings_title">Ayarlar</string>
     <string name="settings_tab_sources">Kaynaklar</string>
@@ -1410,7 +1399,7 @@
     <string name="time_now">Az önce</string>
     <string name="time_one_year_ago">1 yıl önce</string>
     <string name="time_weeks_ago">%1$dh</string>
-    <string name="time_years_ago">%1$dy</string>
+    <string name="time_years_ago">%1$d yıl</string>
     <string name="unknown">Bilinmiyor</string>
     <string name="unknown_artist">Bilinmeyen Sanatçı</string>
     <string name="unknown_user">Bilinmeyen Kullanıcı</string>
@@ -1813,16 +1802,10 @@
     <string name="lib_tile_choose_icon">Bir simge seç</string>
     <string name="lib_tile_reset_icon">Varsayılan simgeyi geri yükle</string>
     <string name="lib_tile_icon_rejected">Bu dosya bir görsel olarak okunamadı.</string>
-    <string name="pref_lyrics_display_style">Söz animasyonu stili</string>
-    <string name="pref_lyrics_fullscreen_display_style">Geçerli satır (tam ekran)</string>
     <string name="lyrics_style_standard">Standart</string>
-    <string name="lyrics_style_standard_sub">Söylenen satır diğerlerinden daha parlak görünür.</string>
     <string name="lyrics_style_scale">Ölçekle</string>
-    <string name="lyrics_style_scale_sub">Diğer satırlar küçülür, böylece geçerli satır boyutuyla öne çıkar.</string>
     <string name="lyrics_style_focus">Odaklan</string>
-    <string name="lyrics_style_focus_sub">Diğer satırlar arka planda solar ve hafifçe bulanıklaşır.</string>
     <string name="lyrics_style_scale_focus">Ölçekle ve Odaklan</string>
-    <string name="lyrics_style_scale_focus_sub">Etkin olmayan satırlar aynı anda hem küçülür hem de bulanıklaşır.</string>
     <string name="customize_section_library">Kitaplık başlığı</string>
     <string name="track_gain_title">Yalnızca bu parça</string>
     <string name="track_gain_sub">Bu parça için kaydedilen sabit kazanç ayarı, parça çalarken ölçülmek yerine ilk saniyeden itibaren uygulanır.</string>
@@ -1934,7 +1917,6 @@
     <string name="full_player_align_left">Sol</string>
     <string name="full_player_align_centre">Orta</string>
     <string name="full_player_align_right">Sağ</string>
-    <string name="full_player_bg_apple_music_fact">AGSL gölgelendiricileriyle güçlendirilmiş dinamik akışkan ızgara</string>
     <string name="full_player_bg_blur">Bulanık</string>
     <string name="full_player_bg_gradient">Gradyan</string>
     <string name="full_player_bg_pure_black">Saf Siyah</string>
@@ -1946,12 +1928,6 @@
     <string name="sync_disclaimer_dont_show_again">Tekrar gösterme</string>
 
     <!-- Lyrics UI and Animation Settings -->
-    <string name="pref_lyrics_ui_style_title">Şarkı Sözü Arayüz Tarzı</string>
-    <string name="pref_lyrics_ui_style_sidebar">Şarkı Sözü Stili (Yan Panel)</string>
-    <string name="pref_lyrics_ui_style_central">Şarkı Sözü Stili (Merkezi Mod)</string>
-    <string name="pref_lyrics_ui_style_fullscreen">Şarkı Sözü Stili (Tam Ekran)</string>
-    <string name="pref_lyrics_ui_style_enhanced">Apple Music (Mocharealm, Varsayılan)</string>
-    <string name="pref_lyrics_ui_style_classic">Klasik</string>
     <string name="pref_lyrics_font_title">Şarkı Sözü Yazı Tipi</string>
     <string name="pref_lyrics_font_apple">Apple (SF Pro Display)</string>
     <string name="pref_lyrics_font_apple_short">Apple</string>
@@ -1966,13 +1942,10 @@
     <string name="pref_lyrics_glow_factor_title">Parlama Yoğunluğu</string>
     <string name="pref_lyrics_fill_transition_title">Akışkan Dolgu Yumuşaklığı</string>
     <string name="pref_lyrics_line_spacing_title">Satır Aralığı</string>
-    <string name="pref_lyrics_fullscreen_line_spacing_title">Satır Aralığı (Tam Ekran)</string>
     <string name="pref_lyrics_active_scale_title">Etkin satırı büyütme</string>
     <string name="pref_lyrics_active_scale_desc">Çalınan satırı diğer satırlardan daha büyük yap</string>
     <string name="pref_lyrics_horizontal_margin_title">Yatay kenar boşlukları</string>
-    <string name="pref_lyrics_fullscreen_horizontal_margin_title">Yatay Kenar Boşlukları (Tam Ekran)</string>
     <string name="pref_lyrics_vertical_offset_title">Dikey kaydırma</string>
-    <string name="pref_lyrics_fullscreen_vertical_offset_title">Dikey Konum (Tam Ekran)</string>
     <string name="pref_lyrics_reset_typography">Tipografiyi sıfırla</string>
     <string name="pref_lyrics_reset_typography_desc">Standart yazı tipi boyutunu, satır aralığını, yakınlaştırmayı, kenar boşluklarını ve konumu geri yükle</string>
 
@@ -2020,7 +1993,7 @@
     <string name="deezer_resolver_url_desc">Mevcut uç nokta: %1$s</string>
     <string name="deezer_resolver_url_placeholder">https://yesitworkssomehow-funny-deeza-api-and-yeah.hf.space/get_url</string>
     <string name="deezer_resolver_url_helper">dzmedia uyumlu bir /get_url uç noktası kullan.</string>
-    <string name="deezer_proxy_url">Deezer proxy</string>
+    <string name="deezer_proxy_url">Deezer proxy sunucusu</string>
     <string name="deezer_proxy_mode">Deezer vekil sunucu modu</string>
     <string name="deezer_proxy_direct">Doğrudan</string>
     <string name="deezer_proxy_render">Render sunucusu</string>
@@ -2157,7 +2130,6 @@
     <string name="listening_stats_previous_period">Önceki dönem</string>
     <string name="listening_stats_next_period">Sonraki dönem</string>
     <string name="listening_stats_period_week_current">Son 7 gün</string>
-    <string name="listening_stats_period_week_last">Geçen Hafta</string>
     <string name="listening_stats_period_month_current">Bu Ay</string>
     <string name="listening_stats_period_month_last">Geçen Ay</string>
     <string name="listening_stats_period_year_current">Bu Yıl</string>
@@ -2271,7 +2243,6 @@
     <string name="stats_filter_hint">Filtrele</string>
     <string name="stats_today">Bugün</string>
     <string name="stats_story_you_listened">Dinleme süren</string>
-    <string name="stats_story_numbers">%1$d çalma · %2$d parça · %3$d sanatçı</string>
     <string name="stats_story_top_artist">En çok dinlediğin sanatçı</string>
     <string name="stats_story_top_track">En çok dinlediğin parça</string>
     <string name="stats_story_track_times">%1$d kez çalındı · %2$s</string>
@@ -2368,9 +2339,6 @@
     <string name="lyrics_search_clear">Temizle</string>
     <string name="search_showing_results_for">“%1$s” için sonuçlar gösteriliyor</string>
     <string name="chart_kind_country">Ülke</string>
-    <string name="home_releases_this_friday">Bu Cuma yayınlananlar · %1$s tarihinden itibaren</string>
-    <string name="home_releases_last_friday">Geçen Cuma · %1$s</string>
-    <string name="home_releases_earlier">Daha önce</string>
     <string name="chart_country_ru">Rusya</string>
     <string name="chart_country_us">Amerika Birleşik Devletleri</string>
     <string name="chart_country_uk">Birleşik Krallık</string>
@@ -2412,7 +2380,6 @@
     <string name="artist_dislike">Bu sanatçıyı çalma</string>
     <string name="artist_disliked">My Wave bu sanatçıyı hariç tutacak</string>
     <string name="artist_link_copied">Bağlantı kopyalandı</string>
-    <string name="artist_released_when">Çıkış tarihi: %1$s</string>
     <string name="artist_mixes_title">Miksler</string>
     <string name="artist_mix_best">%1$s: En İyiler</string>
     <string name="artist_mix_style">%1$s Tarzında</string>
@@ -2462,7 +2429,7 @@
     <string name="btn_load_more">Daha fazla yükle</string>
     <string name="release_kind_album">Albüm</string>
     <string name="release_kind_ep">EP</string>
-    <string name="release_kind_single">Single</string>
+    <string name="release_kind_single">Tekli</string>
     <string name="release_kind_compilation">Derleme</string>
     <string name="artist_more_title">Sanatçıdan daha fazlası</string>
     <string name="artist_more_playlists">Çalma Listeleri</string>
@@ -2604,6 +2571,8 @@
     <string name="icon_category_official">Resmî</string>
     <string name="icon_category_community">Topluluk</string>
     <string name="icon_by_artist">%1$s tarafından</string>
+    <string name="icon_name_england">İngiltere</string>
+    <string name="icon_name_scotland">İskoçya</string>
     <string name="icon_name_default">KittyTune</string>
     <string name="icon_name_black">Siyah</string>
     <string name="icon_name_blue">Mavi</string>
@@ -2663,7 +2632,7 @@
     <string name="recaps_empty_desc">İlk özetin bir aylık dinleme süresi bittiğinde görünecek. Müzik hiç durmasın!</string>
     <string name="recap_minutes_short">%1$s dakika</string>
     <string name="recap_minutes_label">dakika</string>
-    <string name="recap_percent">%1$d%%</string>
+    <string name="recap_percent">%%%1$d</string>
     <string name="recap_missing">Bu özette dinleme verisi yok.</string>
     <string name="recap_pause">Duraklat</string>
     <string name="recap_resume">Devam Et</string>
@@ -3197,8 +3166,6 @@
     <string name="connect_relay_url_hint">https://relay.ornek.com</string>
     <string name="pref_drm_attempt_needs_module">Önce modülü kur, alttaki satır bunu yapar</string>
 
-    <string name="onboard_hero_title">Senin müziğin.\nSenin alanın.</string>
-    <string name="onboard_hero_body">Birkaç ayarla masaüstünü kendine göre düzenle.</string>
     <string name="onboard_welcome_label">Kendini evinde hisset</string>
     <string name="onboard_welcome_title">Biraz ayar.\nBolca müzik.</string>
     <string name="onboard_welcome_body">KittyTune’u kendine göre düzenle. Görünümü ve masaüstü ayarlarını seç, yalnızca istediğin ek özellikleri aç.</string>
@@ -3221,16 +3188,9 @@
     <string name="onboard_choices_body">Tamamladıktan sonra SoundCloud hesabını değiştirmek kurulumu yeniden başlatmaz veya tercihlerini sıfırlamaz.</string>
     <string name="onboard_amoled">Tam siyah</string>
     <string name="onboard_amoled_body">Koyu modda siyah yüzeyler kullan.</string>
-    <string name="onboard_start_body">Keşfet ekranından başla veya doğrudan kitaplığına git.</string>
-    <string name="onboard_panel">Oynatma panelini görünür tut</string>
-    <string name="onboard_panel_body">Albüm ayrıntıları ve sıran müziğinin yanında olsun.</string>
     <string name="onboard_update_body">KittyTune’un yeni sürümleri kontrol etmesine izin ver.</string>
-    <string name="onboard_keys_title">Klavyen de hazır</string>
-    <string name="onboard_keys_body">Oynatmayı medya tuşlarınla kontrol et. Müziğine, şarkı sözlerine ve sırana ana pencereden veya mini oynatıcıdan ulaş.</string>
     <string name="onboard_drm_what">Bu kurulum ne işe yarar?</string>
     <string name="onboard_drm_explanation">SoundCloud bazı popüler yayınlar dahil kimi parçaları DRM adlı bir sistemle korur. Bu kurulum parçanın orijinal SoundCloud sürümünü oynatmanı sağlar.</string>
-    <string name="onboard_drm_limits">Aboneliğin yine gereklidir</string>
-    <string name="onboard_drm_limits_body">Bu işlem ücretli parçaların kilidini açmaz veya SoundCloud kısıtlamalarını aşmaz. Her parçanın gerektirdiği hesap ve abonelik yine gereklidir. Yardımcı, indirmeleri başlatmadan önce açıklar.</string>
     <string name="onboard_drm_action">Korumalı oynatmayı ayarla</string>
     <string name="onboard_drm_later">Kurulumu atlamak için “Şimdi değil” seçeneğini kullan. Daha sonra Ayarlar → Diğer → Korumalı parçalar bölümünden kurabilirsin.</string>
     <string name="onboard_saved_title">Tercihlerin korunur</string>
@@ -3243,28 +3203,18 @@
     <string name="onboard_finish">Dinlemeye başla</string>
     <string name="onboard_background">Pencere kapanınca dinlemeye devam et</string>
     <string name="onboard_background_body">Pencereyi kapattığında KittyTune’dan çıkmak yerine sistem tepsisinde çalışmaya devam et.</string>
-    <string name="onboard_playback_label">Ses</string>
-    <string name="onboard_playback_title">Nasıl dinleyeceğini seç.</string>
-    <string name="onboard_playback_body">Yayın kalitesini ve parçalar arasındaki geçişi seç.</string>
     <string name="onboard_library_label">Yerel müzik</string>
     <string name="onboard_library_title">Kendi müziğini de getir.</string>
     <string name="onboard_library_body">Kitaplığına eklemek istediğin klasörleri seç. KittyTune seçtiğin klasörlerdeki ses dosyalarını okur. Bu adımı atlayabilirsin.</string>
-    <string name="onboard_quality_title">Yayın kalitesi</string>
-    <string name="onboard_quality_body">Yüksek ayarı ses kalitesini önceler. Düşük ayarı daha az veri kullanır. Kullanılabilirlik kaynağa ve hesabına bağlıdır.</string>
-    <string name="onboard_crossfade_title">Parçalar arası çapraz geçiş</string>
-    <string name="onboard_crossfade_body">Bir parçanın sonunu sonrakinin başlangıcıyla üst üste getir. Süreyi ses ayarlarından değiştirebilirsin.</string>
-    <string name="onboard_album_body">Albüm dinlerken özgün parça geçişlerini koru.</string>
     <string name="onboard_custom_done">Bitti</string>
     <string name="onboard_account_label">Hesabın</string>
     <string name="onboard_account_title">Nasıl dinlemek istersin?</string>
     <string name="onboard_account_body">Beğenilerine ve çalma listelerine erişmek için SoundCloud’u bağla veya misafir olarak dinle. Daha sonra bir hesap bağlayabilirsin.</string>
-    <string name="onboard_account_connected">SoundCloud hesabın bağlı. Müziğine devam et.</string>
     <string name="onboard_account_success">Bağlantı başarılı</string>
     <string name="onboard_account_change">Başka bir SoundCloud hesabıyla bağlan</string>
     <string name="onboard_account_switch">Hesabı değiştir</string>
     <string name="onboard_guest_mode">Misafir modu</string>
     <string name="onboard_guest_selected">Misafir olarak devam ediyorsun. SoundCloud’u istediğin zaman bağlayabilirsin.</string>
-    <string name="onboard_desktop_zoom_body">Metinler ve kontroller için rahat bir boyut seç. Değişiklik hemen uygulanır.</string>
     <string name="account_return_title">Tekrar hoş geldin.</string>
     <string name="account_return_body">Beğenilerine ve çalma listelerine erişmek için SoundCloud’u bağla veya misafir olarak dinle. Ayarların yerinde duruyor.</string>
 
@@ -3489,8 +3439,6 @@
     <string name="game_now_playing">Şimdi çalıyor</string>
     <string name="game_loading">Lezzetli parçalar hazırlanıyor…</string>
     <string name="game_empty">Burada henüz yiyecek bir şey yok</string>
-    <string name="game_up">Yukarı</string>
-    <string name="game_down">Aşağı</string>
     <string name="game_left">Sol</string>
     <string name="game_right">Sağ</string>
     <string name="game_hint">Yön için oklar, WASD veya ZQSD · Duraklatmak için Boşluk</string>
@@ -3545,11 +3493,9 @@
     <string name="audio_fx_preset_one_effect">1 efekt</string>
     <string name="audio_fx_preset_effects">%1$d efekt</string>
     <string name="audio_fx_preset_name_too_long">Bu ad çok uzun</string>
-    <string name="audio_fx_presets_empty">Şu an duyduğun sesi kaydet, tek dokunuşla geri getir.</string>
     <string name="audio_fx_delete_preset_body">“%1$s” silinecek. Şu anki ses değişmez.</string>
     <string name="fx_explore_title">Tüm efektler</string>
     <string name="fx_explore_subtitle">Efektleri doğrudan buradan aç, en çok kullandıklarını ızgarana sabitle.</string>
-    <string name="fx_explore_summary">%1$d açık · ızgarada %2$d</string>
     <string name="fx_search_hint">Efekt ara</string>
     <string name="fx_filter_all">Tümü</string>
     <string name="fx_filter_active">Açık (%1$d)</string>
@@ -3600,7 +3546,6 @@
     <string name="fx_export_folder">Klasör</string>
     <string name="fx_export_change">Değiştir</string>
     <string name="fx_export_background_hint">Bu pencereyi kapatabilirsin: dışa aktarma devam eder ve efekt paneli ilerlemeyi gösterir.</string>
-    <string name="fx_export_done_body">Parçan duyduğun efektlerle kaydedildi.</string>
     <string name="fx_export_failed_protected">Korumalı parçalar çalınabilir ama dosya olarak kaydedilemez. Başka bir parça dene.</string>
     <string name="fx_export_failed_unavailable">Bu parça yüklenemedi. Bağlantını kontrol edip tekrar dene.</string>
     <string name="fx_export_failed_write">Dosya %s konumuna yazılamadı. Başka bir klasör seç.</string>
@@ -3610,9 +3555,6 @@
     <string name="fx_export_with_pitch">perde ile</string>
     <string name="fx_export_pitch_kept">perde korundu</string>
     <string name="fx_export_equalizer">Ekolayzır</string>
-    <string name="fx_export_open">Aç</string>
-    <string name="fx_export_share">Paylaş</string>
-    <string name="fx_export_saved_to_music">Müzik/KittyTune Effects içine kaydedildi</string>
     <string name="performance_title">Performans</string>
     <string name="performance_presets">Hazır ayarlar</string>
     <string name="performance_presets_sub">Grafik ve önbellek için hazır ayarlar</string>
@@ -3668,7 +3610,6 @@
     <string name="arcade_merge_sub">Kaydır ve 2048'e kadar birleştir</string>
     <string name="arcade_runner">Lyric Run</string>
     <string name="arcade_runner_sub">Kedi çalan şarkının sözleri üzerinde koşar</string>
-    <string name="runner_streak">Seri</string>
     <string name="runner_auto">Otomatik koşu</string>
     <string name="runner_no_song">Koşmak için bir şarkı çal</string>
     <string name="runner_no_song_body">Kedi çalan şarkının sözleri üzerinde koşar. Senkronize sözlü bir parça başlat ve geri gel.</string>
@@ -3679,7 +3620,6 @@
     <string name="runner_paused">Duraklatıldı</string>
     <string name="runner_play">Çal</string>
     <string name="runner_over">Can kalmadı</string>
-    <string name="runner_words">%1$d / %2$d kelime</string>
     <string name="runner_hint">Zıplamak için Boşluk veya ↑ · daha yükseğe basılı tut · eğilmek için ↓</string>
     <string name="runner_auto_hint">Otomatik koşu: kedi kendisi zıplar, çekim için temiz bir kayıt</string>
     <string name="runner_start">Koş</string>
@@ -3889,7 +3829,6 @@
     <string name="yearly_playback_play_in_player">Tamamını Çal</string>
     <string name="yearly_playback_open_passport">Müzik Pasaportu</string>
     <string name="yearly_playback_retry">Tekrar Dene</string>
-    <string name="yearly_playback_replay">Yeniden Oynat</string>
     <string name="yearly_playback_previous_slide">Önceki slayt</string>
     <string name="yearly_playback_next_slide">Sonraki slayt</string>
     <string name="yearly_playback_top_tracks_label">En Çok Dinlenenler</string>
@@ -3911,7 +3850,6 @@
     <string name="yearly_playback_link_copied">Bağlantı kopyalandı</string>
     <string name="yearly_playback_home_dismiss">Gizle</string>
     <string name="yearly_playback_home_cta">Wrapped\'ı Aç</string>
-    <string name="yearly_playback_preview_highlights">Wrapped\'ı Aç</string>
     <string name="yearly_playback_shortcuts_hint">Boşluk: duraklat · Oklar: gezin · M: sessiz</string>
     <string name="yearly_playback_step_of">%1$d / %2$d</string>
     <string name="yearly_playback_personal_playlist_title">%1$d Playback Listesi</string>
@@ -3930,8 +3868,6 @@
     <string name="sc_telemetry_contexts_sub">Çaldığın çalma listelerini, istasyonları ve profilleri SoundCloud\'daki \"Son çalınanlar\"a ekler.</string>
     <string name="sc_telemetry_source_title">Dinlemenin başladığı yer</string>
     <string name="sc_telemetry_source_sub">Bir parçanın hangi çalma listesinden, istasyondan ya da sayfadan çalındığını resmi uygulama gibi SoundCloud\'a bildirir. Önerilere ve sanatçı istatistiklerine yardımcı olur.</string>
-    <string name="sc_telemetry_device_title">Cihaz ayrıntıları</string>
-    <string name="sc_telemetry_device_sub">Telefonunun gerçek modeli, bağlantı türü ve ses çıkışı (hoparlör, Bluetooth…). Kapalı: yerine genel değerler gönderilir. Wrapped için gerekmez.</string>
     <string name="sc_telemetry_group_delivery">Gönderim</string>
     <string name="sc_telemetry_sent">SoundCloud tarafından kabul edilen olay: %1$d</string>
     <string name="sc_telemetry_pending">Gönderilmeyi bekleyen: %1$d</string>
@@ -3952,7 +3888,5 @@
     <string name="sc_telemetry_alt_sub">KittyTune\'un YouTube\'dan ya da başka bir hizmetten çalmak zorunda kaldığı SoundCloud parçaları yine SoundCloud dinlemesi sayılır.</string>
     <string name="sc_telemetry_previews_title">Önizlemeler ve fragman modu</string>
     <string name="sc_telemetry_previews_sub">Fragman modunda çalınan kısa bölümleri de bildirir.</string>
-    <string name="sc_telemetry_wifi_title">Yalnızca Wi-Fi ile gönder</string>
-    <string name="sc_telemetry_wifi_sub">Raporlar Wi-Fi\'ye bağlanana kadar cihazda bekler.</string>
     <string name="player_button_private_session_desc">Kapatana ya da uygulamayı yeniden başlatana kadar dinlemelerinin SoundCloud\'a bildirilmesini duraklatır.</string>
 </resources>

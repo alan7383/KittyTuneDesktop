@@ -39,8 +39,10 @@
     <string name="about_role_translation_hu_desc">Teljes magyar lokalizáció a Crowdinon</string>
     <string name="about_role_translation_qa">Fordítások &amp; QA</string>
     <string name="about_role_translation_qa_desc">Fordítások, tesztelés és javaslatok</string>
-    <string name="about_role_qa">QA és visszajelzés</string>
-    <string name="about_role_qa_desc">Alkalmazástesztelés, táblagép visszajelzések és javaslatok</string>
+    <string name="about_role_right_hand">Az alkotó jobbkeze</string>
+    <string name="about_role_right_hand_desc">Javaslatokkal, alkalmazásteszteléssel és a táblagépes használatról adott visszajelzésekkel segíti a projekt fejlődését</string>
+    <string name="about_role_audio_performance">Fejlesztő</string>
+    <string name="about_role_audio_performance_desc">A projekt egyik kulcsfontosságú közreműködője, aki a hanglejátszás és a teljesítmény javításával gördülékenyebbé és megbízhatóbbá teszi a KittyTune-t.</string>
     <string name="about_role_community_contrib">Kód &amp; Közösség</string>
     <string name="about_role_community_contrib_desc">Hozzájárulások, visszajelzések és javaslatok</string>
     <string name="about_website_group">KittyTune mindenhol</string>
@@ -452,13 +454,13 @@
     <string name="discord_status_artist">Előadó neve</string>
     <string name="discord_status_song">Dal címe</string>
     <string name="discord_status_soundcloud">Tevékenység neve (SoundCloud)</string>
-    <string name="download_comment">Via KittyTune</string>
+    <string name="download_comment">A KittyTune-nal</string>
     <string name="earrape_warning">Ez az effekt rendkívül hangos és telített. Használja óvatosan a halláskárosodás elkerülése érdekében.</string>
     <string name="edit_tiles_subtitle">Válassz csempéket a gyorspanelhez</string>
     <string name="effect_8d">8D hangzás</string>
     <string name="effect_ambient_sound">Környezeti hangok</string>
     <string name="effect_asmr_vocal">Vokális ASMR</string>
-    <string name="effect_bass_boost">Bass Boost</string>
+    <string name="effect_bass_boost">Mélyhangkiemelés</string>
     <string name="effect_cassette_walkman">Walkman</string>
     <string name="effect_chiptune">8-bites retró</string>
     <string name="effect_chorus">Chorus</string>
@@ -471,11 +473,11 @@
     <string name="effect_party_next_door">Szomszéd Buli</string>
     <string name="effect_phaser">Kozmikus Phaser</string>
     <string name="effect_ping_pong">Ping-pong visszhang</string>
-    <string name="effect_reverb">Reverb</string>
+    <string name="effect_reverb">Zengetés</string>
     <string name="effect_reverse_echo">Fordított visszhang</string>
     <string name="effect_robot_vocoder">Cyberpunk Vocoder</string>
-    <string name="effect_rotary_speaker">Rotary</string>
-    <string name="effect_shimmer_reverb">Shimmer</string>
+    <string name="effect_rotary_speaker">Forgó hangszóró</string>
+    <string name="effect_shimmer_reverb">Csillogó zengetés</string>
     <string name="effect_stadium">Élő stadion</string>
     <string name="effect_sub_octaver">Szub-basszus 808</string>
     <string name="effect_super_wide">3D Super-Wide</string>
@@ -779,7 +781,6 @@
     <string name="listening_stats_empty_desc">Kezdj el zenét hallgatni, hogy itt lássad a statisztikáidat!</string>
     <string name="listening_stats_empty_title">Még nincsenek statisztikák</string>
     <string name="listening_stats_period_all">Összesen</string>
-    <string name="listening_stats_period_week">Ez a hét</string>
     <string name="listening_stats_plays">Lejátszások</string>
     <string name="listening_stats_skip_rate">Skip arány</string>
     <string name="listening_stats_time_listened">Hallgatási idő</string>
@@ -822,8 +823,6 @@
     <string name="login_waiting_browser">Várakozás a böngészőre…</string>
     <string name="lyrics_copy_text">Szöveg másolása</string>
     <string name="lyrics_manual_search">Kézi keresés</string>
-    <string name="lyrics_mode_plain">Szöveg</string>
-    <string name="lyrics_mode_synced">Szinkron</string>
     <string name="lyrics_no_data">Nincs dalszöveg</string>
     <string name="lyrics_search_hint">Keresés&#8230;</string>
     <string name="lyrics_sync">Szinkron</string>
@@ -1053,9 +1052,7 @@
     <string name="pref_local_scan_status_saving">Mentés&#8230;</string>
     <string name="pref_local_scan_status_searching">Keresés&#8230;</string>
     <string name="pref_local_scanning">Szkennelés&#8230;</string>
-    <string name="pref_local_title">Helyi Fájlok</string>
     <string name="pref_lyrics_align">Igazítás</string>
-    <string name="pref_lyrics_fullscreen_align">Igazítás (teljes képernyő)</string>
     <string name="pref_lyrics_apple_effect">Fokozatos kitöltés effektus</string>
     <string name="pref_lyrics_apple_effect_sub">Sima betűkitöltés a szavak közötti ugrálás helyett.</string>
     <string name="pref_lyrics_local">Helyi fájlok előnyben</string>
@@ -1067,8 +1064,6 @@
     <string name="pref_lyrics_romanization">Kiejtés megjelenítése</string>
     <string name="pref_lyrics_romanization_sub">Átírja az idegen ábécéket latin betűkre.</string>
     <string name="pref_lyrics_size">Méret</string>
-    <string name="pref_lyrics_fullscreen_size">Méret (teljes képernyő)</string>
-    <string name="pref_lyrics_size_sidebar">Méret (oldalsáv)</string>
     <string name="pref_lyrics_title">Dalszövegek</string>
     <string name="pref_lyrics_translation_lang">Fordítás nyelve</string>
     <string name="pref_lyrics_translation_sub">Fordítás megjelenítése minden sor alatt (ha elérhető)</string>
@@ -1081,8 +1076,6 @@
     <string name="pref_lyrics_backing_sub">A kerek zárójelben lévő szavak kisebb sorba kerülnek az éneklés alatt</string>
     <string name="pref_lyrics_reveal_words_title">Szavanként kigyulladó sorok</string>
     <string name="pref_lyrics_reveal_words_sub">A szóidőzítés nélküli sorok gyorsan, szavanként telnek meg egyszerre helyett</string>
-    <string name="menu_disable_duet_lyrics">Duett mód letiltása</string>
-    <string name="menu_enable_duet_lyrics">Duett mód engedélyezése</string>
     <string name="pref_animated_covers">Animált borítók</string>
     <string name="pref_animated_covers_desc">Mozgó borítók megjelenítése az Apple Music és TIDAL forrásokból a lejátszóban</string>
     <string name="pref_animated_covers_fade_ui">Animált borító elhalványítása a háttérbe</string>
@@ -1115,8 +1108,6 @@
     <string name="pref_quality">Stream minőség</string>
     <string name="pref_save_position">Lejátszási pozíció megjegyzése</string>
     <string name="pref_save_position_sub">Az újraindítás után onnan folytatja, ahol abbahagyta</string>
-    <string name="pref_sc_sync_sub">Szinkronizálja a lejátszott számokat, lejátszási listákat, rádiókat és a megtekintések számát a SoundCloud fiókjával. Kapcsolja ki a privát zenehallgatáshoz.</string>
-    <string name="pref_sc_sync_title">SoundCloud előzmények szinkronizálása</string>
     <string name="pref_start_screen">Kezdőképernyő</string>
     <string name="pref_seek_wheel_step">Görgő a folyamatjelzőn</string>
     <string name="pref_seek_wheel_step_sub">Egy görgőkattanás mennyit mozdít a lejátszási ponton.</string>
@@ -1129,8 +1120,6 @@
     <string name="pref_storage_location">Offline tárhely helye</string>
     <string name="pref_storage_location_change">Hely módosítása</string>
     <string name="pref_storage_title">Tárhely</string>
-    <string name="pref_theme_pure_black">AMOLED mód (Tiszta fekete)</string>
-    <string name="pref_theme_pure_black_sub">Akkukímélő OLED kijelzőkhöz</string>
     <string name="pref_youtube_fallback">Korlátozott számok feloldása</string>
     <string name="pref_youtube_fallback_sub">NewPipe Extractor használata Go+ számokhoz</string>
     <string name="pref_zoom_airy">Szellős</string>
@@ -1318,6 +1307,7 @@
     <string name="settings_cat_appearance">Megjelenés</string>
     <string name="settings_cat_audio">Hang</string>
     <string name="settings_cat_general">Általános</string>
+    <string name="settings_cat_behavior">Működés</string>
     <string name="settings_cat_playback">Lejátszás</string>
     <string name="settings_title">Beállítások</string>
     <string name="settings_tab_sources">Források</string>
@@ -1799,16 +1789,10 @@
     <string name="lib_tile_choose_icon">Ikon választása</string>
     <string name="lib_tile_reset_icon">Eredeti ikon visszaállítása</string>
     <string name="lib_tile_icon_rejected">Ezt a fájlt nem sikerült képként beolvasni.</string>
-    <string name="pref_lyrics_display_style">Aktuális sor</string>
-    <string name="pref_lyrics_fullscreen_display_style">Aktuális sor (teljes képernyő)</string>
     <string name="lyrics_style_standard">Alap</string>
-    <string name="lyrics_style_standard_sub">Az éppen énekelt sor világosabb a többinél.</string>
     <string name="lyrics_style_scale">Méret</string>
-    <string name="lyrics_style_scale_sub">A többi sor összezsugorodik, így az aktuális a méretével tűnik ki.</string>
     <string name="lyrics_style_focus">Fókusz</string>
-    <string name="lyrics_style_focus_sub">A többi sor jóval halványabb lesz és kissé elmosódik.</string>
     <string name="lyrics_style_scale_focus">Skálázás + Fókusz</string>
-    <string name="lyrics_style_scale_focus_sub">A többi sor egyszerre csökken és mosódik el.</string>
     <string name="customize_section_library">Könyvtár fejléce</string>
     <string name="track_gain_title">Csak ehhez a számhoz</string>
     <string name="track_gain_sub">Ehhez a számhoz megjegyzett állandó korrekció, ami az első másodperctől érvényes, nem lejátszás közben mérve.</string>
@@ -1918,7 +1902,6 @@
     <string name="full_player_align_left">Balra</string>
     <string name="full_player_align_centre">Középen</string>
     <string name="full_player_align_right">Jobbra</string>
-    <string name="full_player_bg_apple_music_fact">Vicces tény: ez a háttér nem utánzat. Ez az Apple Music igazi effektje, visszafejtési elemzések alapján rekonstruálva, egészen az egymásra rétegezett, megcsavart és elmosott borítóig.</string>
     <string name="full_player_bg_blur">Elmosás</string>
     <string name="full_player_bg_gradient">Színátmenet</string>
     <string name="full_player_bg_pure_black">Fekete</string>
@@ -1971,7 +1954,7 @@
     <string name="deezer_resolver_url_desc">Jelenlegi végpont: %1$s</string>
     <string name="deezer_resolver_url_placeholder">https://yesitworkssomehow-funny-deeza-api-and-yeah.hf.space/get_url</string>
     <string name="deezer_resolver_url_helper">Használj dzmedia-kompatibilis /get_url végpontot.</string>
-    <string name="deezer_proxy_url">Deezer proxy</string>
+    <string name="deezer_proxy_url">Deezer-proxy</string>
     <string name="deezer_proxy_mode">Deezer proxy mód</string>
     <string name="deezer_proxy_direct">Közvetlen</string>
     <string name="deezer_proxy_render">Render szerver</string>
@@ -2065,13 +2048,10 @@
     <string name="pref_lyrics_line_blur_desc">Fokozatosan elhomályosítja a sorokat az aktuális énektől való távolság alapján</string>
     <string name="pref_lyrics_line_blur_title">Inaktív sorok elhomályosítása</string>
     <string name="pref_lyrics_line_spacing_title">Sorköz</string>
-    <string name="pref_lyrics_fullscreen_line_spacing_title">Sorköz (Teljes képernyő)</string>
     <string name="pref_lyrics_active_scale_title">Aktív sor szövegskálázása</string>
     <string name="pref_lyrics_active_scale_desc">Kiemeli és felnagyítja az énekelt sort az Apple Music stílusú fókuszhoz</string>
     <string name="pref_lyrics_horizontal_margin_title">Vízszintes margók</string>
-    <string name="pref_lyrics_fullscreen_horizontal_margin_title">Vízszintes margók (Teljes képernyő)</string>
     <string name="pref_lyrics_vertical_offset_title">Függőleges elhelyezkedés</string>
-    <string name="pref_lyrics_fullscreen_vertical_offset_title">Függőleges elhelyezkedés (Teljes képernyő)</string>
     <string name="pref_lyrics_reset_typography">Szövegbeállítások visszaállítása alapértelmezettre</string>
     <string name="pref_lyrics_reset_typography_desc">Betűméret, sorköz, szövegméretezés, margók és pozíció alapértelmezettre állítása</string>
     <string name="pref_lyrics_lrc_bounce_desc">Rugalmas animáció engedélyezése az időzített dalszövegek sorváltásakor</string>
@@ -2081,18 +2061,11 @@
     <string name="pref_lyrics_paxsenix_key">Paxsenix API-kulcs</string>
     <string name="pref_lyrics_paxsenix_key_sub">Szükséges az Apple Music, a Spotify és a Paxsenix Musixmatch használatához</string>
     <string name="pref_lyrics_providers_category">Dalszöveg-szolgáltatók</string>
-    <string name="pref_lyrics_ui_style_classic">Klasszikus</string>
-    <string name="pref_lyrics_ui_style_enhanced">Apple Music</string>
-    <string name="pref_lyrics_ui_style_title">Dalszöveg felület stílusa</string>
     <string name="sync_likes_sub">Kedvelt számok és lejátszási listák automatikus szinkronizálása az eszközeid között</string>
     <string name="sync_likes_title">Kedvencek és listák szinkronizálása</string>
     <string name="tidal_web_login">TIDAL Webes bejelentkezés</string>
     <string name="tidal_web_login_desc">Jelentkezz be a TIDAL-ba a WebView-ban. A KittyTune elmenti a TIDAL sütiket és böngésző hitelesítési tokeneket a kiváló minőségű streameléshez.</string>
     <string name="volume_title">Hangerő</string>
-    <string name="pref_lyrics_sidebar_align">Igazítás (oldalsó panel)</string>
-    <string name="pref_lyrics_ui_style_sidebar">Dalszöveg stílus (oldalsó panel)</string>
-    <string name="pref_lyrics_ui_style_central">Dalszöveg stílus (központi mód)</string>
-    <string name="pref_lyrics_ui_style_fullscreen">Dalszöveg stílus (teljes képernyő)</string>
     <string name="settings_cat_interface">Felület</string>
     <string name="settings_cat_misc">Egyéb</string>
     <string name="settings_page_themes">Témák</string>
@@ -2246,7 +2219,6 @@
     <string name="stats_filter_hint">Szűrés</string>
     <string name="stats_today">Ma</string>
     <string name="stats_story_you_listened">Ennyit hallgattál</string>
-    <string name="stats_story_numbers">%1$d hallgatás · %2$d szám · %3$d előadó</string>
     <string name="stats_story_top_artist">Első számú előadód</string>
     <string name="stats_story_top_track">Első számú számod</string>
     <string name="stats_story_track_times">%1$d× szólt · %2$s</string>
@@ -2343,9 +2315,6 @@
     <string name="lyrics_search_clear">Törlés</string>
     <string name="search_showing_results_for">Találatok erre: „%1$s”</string>
     <string name="chart_kind_country">A te országod</string>
-    <string name="home_releases_this_friday">E heti péntek újdonságai · %1$s óta</string>
-    <string name="home_releases_last_friday">Múlt péntek · %1$s</string>
-    <string name="home_releases_earlier">Korábban</string>
     <string name="chart_country_ru">Oroszország</string>
     <string name="chart_country_us">USA</string>
     <string name="chart_country_uk">Egyesült Királyság</string>
@@ -2387,7 +2356,6 @@
     <string name="artist_dislike">Ne játssza ezt az előadót</string>
     <string name="artist_disliked">A Hullámom kihagyja ezt az előadót</string>
     <string name="artist_link_copied">Hivatkozás másolva</string>
-    <string name="artist_released_when">Megjelent: %1$s</string>
     <string name="artist_mixes_title">Mixek</string>
     <string name="artist_mix_best">%1$s legjobbjai</string>
     <string name="artist_mix_style">%1$s stílusában</string>
@@ -2581,6 +2549,8 @@
     <string name="icon_category_official">Hivatalos</string>
     <string name="icon_category_community">Közösség</string>
     <string name="icon_by_artist">készítette: %1$s</string>
+    <string name="icon_name_england">Anglia</string>
+    <string name="icon_name_scotland">Skócia</string>
     <string name="icon_name_default">KittyTune</string>
     <string name="icon_name_black">Fekete</string>
     <string name="icon_name_blue">Kék</string>
@@ -2619,7 +2589,6 @@
     <string name="listening_stats_period_month_current">Ebben a hónapban</string>
     <string name="listening_stats_period_month_last">Múlt hónapban</string>
     <string name="listening_stats_period_week_current">Elmúlt 7 nap</string>
-    <string name="listening_stats_period_week_last">Múlt héten</string>
     <string name="listening_stats_period_year_current">Idén</string>
     <string name="listening_stats_period_year_last">Tavaly</string>
     <string name="listening_stats_previous_period">Előző időszak</string>
@@ -2740,7 +2709,7 @@
     <!-- Achievement stamp titles -->
     <string name="ach_time_1h_title">Bemelegítés</string>
     <string name="ach_time_24h_title">24 órás</string>
-    <string name="ach_time_100h_title">Addict</string>
+    <string name="ach_time_100h_title">Megszállott</string>
     <string name="ach_time_500h_title">Félezer</string>
     <string name="ach_time_1000h_title">Veterán</string>
     <string name="ach_time_2500h_title">Nagymester</string>
@@ -2772,8 +2741,8 @@
     <string name="ach_download_1000_title">Archiváló</string>
     <string name="ach_skipper_100_title">Zappoló</string>
     <string name="ach_skipper_1000_title">Sosem Jó</string>
-    <string name="ach_bass_addict_title">Bass Addict</string>
-    <string name="ach_speed_demon_title">Nightcore Fan</string>
+    <string name="ach_bass_addict_title">Basszusmániás</string>
+    <string name="ach_speed_demon_title">Nightcore-rajongó</string>
     <string name="ach_social_star_title">Viral</string>
     <string name="ach_obsessed_50_title">Megszállott</string>
     <string name="ach_obsessed_200_title">Őrület</string>
@@ -2781,10 +2750,10 @@
     <string name="ach_marathon_title">Maraton</string>
     <string name="ach_no_skip_50_title">Fókusz</string>
     <string name="ach_developer_title">Hacker</string>
-    <string name="ach_weekend_warrior_title">Weekend Warrior</string>
+    <string name="ach_weekend_warrior_title">Hétvégi harcos</string>
     <string name="ach_ghost_title">Szellem</string>
     <string name="ach_lucky7_title">Jackpot</string>
-    <string name="ach_glitch_title">Glitch in the Matrix</string>
+    <string name="ach_glitch_title">Hiba a mátrixban</string>
     <string name="passport_print">Nyomtatás</string>
     <string name="passport_print_failed">Nem sikerült kinyomtatni az útlevelet</string>
     <string name="passport_open_folder">Megjelenítés a mappában</string>
@@ -2928,7 +2897,7 @@
     <string name="pet_pattern_bicolor">Kétszínű</string>
     <string name="pet_pattern_calico">Kalikó</string>
     <string name="pet_pattern_classic">Klasszikus</string>
-    <string name="pet_pattern_points">Colourpoint</string>
+    <string name="pet_pattern_points">Sötét végpontok</string>
     <string name="pet_pattern_solid">Egyszínű</string>
     <string name="pet_pattern_tabby">Cirmos</string>
     <string name="pet_perso_balanced">Kiegyensúlyozott</string>
@@ -3195,8 +3164,6 @@
     <string name="connect_relay_url_hint">https://relay.pelda.hu</string>
     <string name="pref_drm_attempt_needs_module">Előbb telepítsd a modult, az alatta lévő sor megteszi</string>
 
-    <string name="onboard_hero_title">A zenéd.\nA te világod.</string>
-    <string name="onboard_hero_body">Néhány beállítás, és az alkalmazás igazán a tiéd lesz.</string>
     <string name="onboard_welcome_label">Érezd magad otthon</string>
     <string name="onboard_welcome_title">Kevés beállítás.\nSok zene.</string>
     <string name="onboard_welcome_body">Szabd magadra a KittyTune-t. Válassz megjelenést, állítsd be az asztali funkciókat, és csak a kívánt extrákat kapcsold be.</string>
@@ -3219,16 +3186,9 @@
     <string name="onboard_choices_body">Ha végeztél, a SoundCloud-fiókváltás nem indítja újra a beállítást, és nem törli a választásaidat.</string>
     <string name="onboard_amoled">Mélyfekete</string>
     <string name="onboard_amoled_body">Fekete felületek használata sötét módban.</string>
-    <string name="onboard_start_body">Indíts a felfedezésekkel, vagy nyisd meg rögtön a könyvtárat.</string>
-    <string name="onboard_panel">A lejátszási panel megjelenítése</string>
-    <string name="onboard_panel_body">Albumadatok és lejátszási sor a zene mellett.</string>
     <string name="onboard_update_body">A KittyTune keressen új verziókat.</string>
-    <string name="onboard_keys_title">Billentyűzettel is vezérelheted</string>
-    <string name="onboard_keys_body">Vezéreld a lejátszást a médiabillentyűkkel. A zene, a dalszöveg és a lejátszási sor a főablakban vagy a minilejátszóban is elérhető.</string>
     <string name="onboard_drm_what">Miért érdemes telepíteni?</string>
     <string name="onboard_drm_explanation">A SoundCloud egy DRM nevű rendszerrel véd néhány számot, köztük népszerű kiadványokat is. A telepítés után az eredeti SoundCloud-verziót hallgathatod.</string>
-    <string name="onboard_drm_limits">Az előfizetésed továbbra is szükséges</string>
-    <string name="onboard_drm_limits_body">Ez nem old fel fizetős számokat, és nem kerüli meg a SoundCloud korlátozásait. A megfelelő fiók és előfizetés továbbra is szükséges. A varázsló a letöltéseket az indításuk előtt ismerteti.</string>
     <string name="onboard_drm_action">Védett lejátszás beállítása</string>
     <string name="onboard_drm_later">Válaszd a „Most nem” lehetőséget a kihagyáshoz. Később a Beállítások → Egyéb → Védett számok alatt telepítheted.</string>
     <string name="onboard_saved_title">A beállításaid megmaradnak</string>
@@ -3241,28 +3201,18 @@
     <string name="onboard_finish">Zenehallgatás indítása</string>
     <string name="onboard_background">Zenehallgatás az ablak bezárása után</string>
     <string name="onboard_background_body">A KittyTune az ablak bezárásakor kilépés helyett fusson tovább az értesítési területen.</string>
-    <string name="onboard_playback_label">Hanglejátszás</string>
-    <string name="onboard_playback_title">Válaszd ki, hogyan hallgatsz zenét.</string>
-    <string name="onboard_playback_body">Válaszd ki a stream minőségét és a számok közötti átmenetet.</string>
     <string name="onboard_library_label">Helyi zene</string>
     <string name="onboard_library_title">Hozd magaddal a zenéidet.</string>
     <string name="onboard_library_body">Add hozzá a kívánt mappákat a könyvtárhoz. A KittyTune a kiválasztott mappák hangfájljait olvassa be. Ez a lépés kihagyható.</string>
-    <string name="onboard_quality_title">Stream minősége</string>
-    <string name="onboard_quality_body">A magas beállítás a hangminőséget részesíti előnyben. Az alacsony kevesebb adatot használ. Az elérhetőség a forrástól és a fiókodtól függ.</string>
-    <string name="onboard_crossfade_title">Átkeverés a számok között</string>
-    <string name="onboard_crossfade_body">Az egyik szám végét keverd át a következő elejébe. Az időtartam a hangbeállításokban módosítható.</string>
-    <string name="onboard_album_body">Albumhallgatáskor őrizd meg az eredeti átmeneteket.</string>
     <string name="onboard_custom_done">Kész</string>
     <string name="onboard_account_label">A fiókod</string>
     <string name="onboard_account_title">Hogyan szeretnél hallgatni?</string>
     <string name="onboard_account_body">Csatlakoztasd a SoundCloudot a kedvelt számaidhoz és lejátszási listáidhoz, vagy hallgass vendégként. Fiókot később is csatlakoztathatsz.</string>
-    <string name="onboard_account_connected">A SoundCloud-fiókod csatlakoztatva van. Folytathatod a zenehallgatást.</string>
     <string name="onboard_account_success">Sikeres csatlakozás</string>
     <string name="onboard_account_change">Másik SoundCloud-fiók használata</string>
     <string name="onboard_account_switch">Fiókváltás</string>
     <string name="onboard_guest_mode">Vendég mód</string>
     <string name="onboard_guest_selected">Vendégként folytatod. A SoundCloudot bármikor csatlakoztathatod.</string>
-    <string name="onboard_desktop_zoom_body">Válassz kényelmes méretet a szövegeknek és a vezérlőknek. A módosítás azonnal érvénybe lép.</string>
     <string name="account_return_title">Üdv újra!</string>
     <string name="account_return_body">Csatlakoztasd a SoundCloudot a kedvelt számaidhoz és lejátszási listáidhoz, vagy hallgass vendégként. A beállításaid megmaradtak.</string>
 
@@ -3487,8 +3437,6 @@
     <string name="game_now_playing">Most szól</string>
     <string name="game_loading">Az ízletes számok előkészítése…</string>
     <string name="game_empty">Itt még nincs mit megenni</string>
-    <string name="game_up">Fel</string>
-    <string name="game_down">Le</string>
     <string name="game_left">Balra</string>
     <string name="game_right">Jobbra</string>
     <string name="game_hint">Nyilak, WASD vagy ZQSD az irányításhoz · Szóköz a szünethez</string>
@@ -3543,11 +3491,9 @@
     <string name="audio_fx_preset_one_effect">1 effekt</string>
     <string name="audio_fx_preset_effects">%1$d effekt</string>
     <string name="audio_fx_preset_name_too_long">Ez a név túl hosszú</string>
-    <string name="audio_fx_presets_empty">Mentsd el a mostani hangzást, és hozd vissza egy érintéssel.</string>
     <string name="audio_fx_delete_preset_body">A(z) „%1$s” törlődik. A jelenlegi hangzás nem változik.</string>
     <string name="fx_explore_title">Összes effekt</string>
     <string name="fx_explore_subtitle">Itt közvetlenül bekapcsolhatod az effekteket, a kedvenceidet pedig kitűzheted a rácsodra.</string>
-    <string name="fx_explore_summary">%1$d bekapcsolva · %2$d a rácson</string>
     <string name="fx_search_hint">Effektek keresése</string>
     <string name="fx_filter_all">Összes</string>
     <string name="fx_filter_active">Bekapcsolva (%1$d)</string>
@@ -3598,7 +3544,6 @@
     <string name="fx_export_folder">Mappa</string>
     <string name="fx_export_change">Módosítás</string>
     <string name="fx_export_background_hint">Bezárhatod ezt az ablakot: az exportálás folytatódik, az effektpanel mutatja a haladást.</string>
-    <string name="fx_export_done_body">A számod mentve lett a hallott effektekkel.</string>
     <string name="fx_export_failed_protected">A védett számok lejátszhatók, de fájlként nem menthetők. Próbálj egy másik számot.</string>
     <string name="fx_export_failed_unavailable">Ezt a számot nem sikerült betölteni. Ellenőrizd a kapcsolatot, és próbáld újra.</string>
     <string name="fx_export_failed_write">A fájlt nem sikerült ide írni: %s. Válassz másik mappát.</string>
@@ -3608,9 +3553,6 @@
     <string name="fx_export_with_pitch">hangmagassággal</string>
     <string name="fx_export_pitch_kept">hangmagasság megtartva</string>
     <string name="fx_export_equalizer">Hangszínszabályzó</string>
-    <string name="fx_export_open">Megnyitás</string>
-    <string name="fx_export_share">Megosztás</string>
-    <string name="fx_export_saved_to_music">Mentve ide: Zene/KittyTune Effects</string>
     <string name="performance_title">Teljesítmény</string>
     <string name="performance_presets">Előbeállítások</string>
     <string name="performance_presets_sub">Kész grafikai és gyorsítótár-beállítások</string>
@@ -3666,7 +3608,6 @@
     <string name="arcade_merge_sub">Csúsztass és egyesíts 2048-ig</string>
     <string name="arcade_runner">Lyric Run</string>
     <string name="arcade_runner_sub">A cica a szóló dal szövegén fut</string>
-    <string name="runner_streak">Sorozat</string>
     <string name="runner_auto">Automatikus futás</string>
     <string name="runner_no_song">Indíts el egy dalt a futáshoz</string>
     <string name="runner_no_song_body">A cica a szóló dal szövegén fut. Indíts el egy szinkronizált szövegű számot, aztán gyere vissza.</string>
@@ -3677,7 +3618,6 @@
     <string name="runner_paused">Szüneteltetve</string>
     <string name="runner_play">Lejátszás</string>
     <string name="runner_over">Elfogytak az életek</string>
-    <string name="runner_words">%1$d / %2$d szó</string>
     <string name="runner_hint">Szóköz vagy ↑ az ugráshoz · tartsd a magasabbhoz · ↓ a lehajláshoz</string>
     <string name="runner_auto_hint">Automatikus futás: a cica magától ugrik, tiszta felvétel a forgatáshoz</string>
     <string name="runner_start">Futás</string>
@@ -3746,7 +3686,7 @@
     <string name="stack_clear_3">Tripla</string>
     <string name="stack_clear_4">4 sor!</string>
     <string name="stack_tspin">T-spin ×%1$d</string>
-    <string name="stack_b2b">Back-to-back</string>
+    <string name="stack_b2b">Egymás után</string>
     <string name="stack_hint">← → mozgatás · ↑ vagy X forgatás · Z vissza · ↓ gyorsítás · Szóköz ledobás · C tartalék · P szünet</string>
     <string name="snake_play_music">Dalok lejátszása</string>
     <string name="snake_music_on">Egy megevett borító elindítja a dalát</string>
@@ -3887,7 +3827,6 @@
     <string name="yearly_playback_play_in_player">Teljes lejátszás</string>
     <string name="yearly_playback_open_passport">Zenei útlevél</string>
     <string name="yearly_playback_retry">Újra</string>
-    <string name="yearly_playback_replay">Újrajátszás</string>
     <string name="yearly_playback_previous_slide">Előző dia</string>
     <string name="yearly_playback_next_slide">Következő dia</string>
     <string name="yearly_playback_top_tracks_label">Kedvenc számok</string>
@@ -3909,7 +3848,6 @@
     <string name="yearly_playback_link_copied">Link a vágólapra másolva</string>
     <string name="yearly_playback_home_dismiss">Elrejtés</string>
     <string name="yearly_playback_home_cta">Wrapped megnyitása</string>
-    <string name="yearly_playback_preview_highlights">Megnyitás</string>
     <string name="yearly_playback_shortcuts_hint">Szóköz: szünet · Nyilak: léptetés · M: némítás</string>
     <string name="yearly_playback_step_of">%1$d / %2$d</string>
     <string name="yearly_playback_personal_playlist_title">A(z) %1$d-es Playbackod</string>
@@ -3928,8 +3866,6 @@
     <string name="sc_telemetry_contexts_sub">Hozzáadja a lejátszott listákat, állomásokat és profilokat a SoundCloud „Nemrég játszott” részéhez.</string>
     <string name="sc_telemetry_source_title">Honnan indult a lejátszás</string>
     <string name="sc_telemetry_source_sub">Megmondja a SoundCloudnak, melyik listáról, állomásról vagy oldalról indult a szám, ahogy a hivatalos alkalmazás is. Segíti az ajánlásokat és az előadói statisztikákat.</string>
-    <string name="sc_telemetry_device_title">Eszközadatok</string>
-    <string name="sc_telemetry_device_sub">A telefonod valódi típusa, a kapcsolat típusa és a hangkimenet (hangszóró, Bluetooth…). Kikapcsolva: általános értékek mennek helyettük. A Wrappedhez nem szükséges.</string>
     <string name="sc_telemetry_group_delivery">Küldés</string>
     <string name="sc_telemetry_sent">%1$d eseményt fogadott el a SoundCloud</string>
     <string name="sc_telemetry_pending">%1$d vár küldésre</string>
@@ -3950,7 +3886,5 @@
     <string name="sc_telemetry_alt_sub">Azok a SoundCloud-számok, amelyeket a KittyTune YouTube-ról vagy más szolgáltatásból játszott le, így is SoundCloud-lejátszásnak számítanak.</string>
     <string name="sc_telemetry_previews_title">Előzetesek és előzetes mód</string>
     <string name="sc_telemetry_previews_sub">Az előzetes módban lejátszott rövid részleteket is jelenti.</string>
-    <string name="sc_telemetry_wifi_title">Küldés csak Wi-Fin</string>
-    <string name="sc_telemetry_wifi_sub">A jelentések az eszközön várnak, amíg Wi-Fire nem csatlakozol.</string>
     <string name="player_button_private_session_desc">Szünetelteti a lejátszások jelentését a SoundCloud felé, amíg ki nem kapcsolod vagy újra nem indítod az alkalmazást.</string>
 </resources>

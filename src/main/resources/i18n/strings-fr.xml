@@ -9,7 +9,7 @@
     <string name="about_credits_translation_section">Traductions</string>
     <string name="about_credits_community_section">Communauté &amp; QA</string>
     <string name="about_credits_filter_all">Tous</string>
-    <string name="about_credits_filter_dev">Dev</string>
+    <string name="about_credits_filter_dev">Développement</string>
     <string name="about_credits_filter_translation">Traductions</string>
     <string name="about_credits_filter_community">Communauté</string>
     <string name="about_credits_contribute_section">Envie de contribuer ?</string>
@@ -39,8 +39,10 @@
     <string name="about_role_translation_hu_desc">Traduction complète en hongrois sur Crowdin</string>
     <string name="about_role_translation_qa">Traductions &amp; QA</string>
     <string name="about_role_translation_qa_desc">Traductions, tests &amp; retours d\'expérience</string>
-    <string name="about_role_qa">QA &amp; Retours</string>
-    <string name="about_role_qa_desc">Tests de l'application, retours tablette &amp; suggestions</string>
+    <string name="about_role_right_hand">Bras droit du créateur</string>
+    <string name="about_role_right_hand_desc">Aide à faire évoluer le projet grâce à ses suggestions, ses tests et ses retours sur l’expérience tablette</string>
+    <string name="about_role_audio_performance">Développeur</string>
+    <string name="about_role_audio_performance_desc">Un contributeur clé qui aide à rendre KittyTune plus fluide et plus fiable, notamment grâce à son travail sur la lecture audio et les performances.</string>
     <string name="about_role_community_contrib">Code &amp; Communauté</string>
     <string name="about_role_community_contrib_desc">Contributions, retours &amp; suggestions</string>
     <string name="about_website_group">KittyTune partout</string>
@@ -100,7 +102,7 @@
     <string name="block_ai_preset_balanced">70% · Équilibré</string>
     <string name="block_ai_preset_header">Préréglages :</string>
     <string name="block_ai_preset_sensitive">55% · Sensible</string>
-    <string name="block_ai_preset_strict">85% · Strict</string>
+    <string name="block_ai_preset_strict">85 % · Strict</string>
     <string name="block_ai_spare_favorites">Épargner mes favoris</string>
     <string name="block_ai_spare_favorites_sub">Ne jamais passer automatiquement les morceaux que vous avez likés</string>
     <string name="block_ai_threshold">Seuil de détection : %d%%</string>
@@ -396,18 +398,18 @@
     <string name="detail_duration">Durée</string>
     <string name="detail_genre">Genre</string>
     <string name="detail_in_playlists">Apparaît dans</string>
-    <string name="detail_likers">Likes</string>
+    <string name="detail_likers">J’aime</string>
     <string name="detail_no_one_yet">Personne pour l\'instant</string>
     <string name="detail_no_public_playlist">Aucune playlist publique</string>
     <string name="detail_no_similar">Aucun résultat similaire</string>
     <string name="detail_related">Titres similaires</string>
     <string name="detail_release_date">Sortie</string>
-    <string name="detail_reposters">Reposts</string>
+    <string name="detail_reposters">Republications</string>
     <string name="detail_show_less">Voir moins</string>
     <string name="detail_show_more">Voir plus</string>
-    <string name="detail_stats_likes">Likes</string>
+    <string name="detail_stats_likes">J’aime</string>
     <string name="detail_stats_plays">Écoutes</string>
-    <string name="detail_stats_reposts">Reposts</string>
+    <string name="detail_stats_reposts">Republications</string>
     <string name="detail_tags">Tags</string>
     <string name="detail_track_title">Infos</string>
     <string name="detail_unknown">Inconnu</string>
@@ -467,15 +469,15 @@
     <string name="effect_gramophone">Gramophone</string>
     <string name="effect_megaphone">Mégaphone</string>
     <string name="effect_muffled">Étouffé</string>
-    <string name="effect_night_drive">Night Drive</string>
+    <string name="effect_night_drive">Balade nocturne</string>
     <string name="effect_party_next_door">À Côté</string>
     <string name="effect_phaser">Phaser</string>
     <string name="effect_ping_pong">Délai Ping-Pong</string>
-    <string name="effect_reverb">Reverb</string>
+    <string name="effect_reverb">Réverbération</string>
     <string name="effect_reverse_echo">Écho Inversé</string>
     <string name="effect_robot_vocoder">Vocodeur robotique</string>
-    <string name="effect_rotary_speaker">Rotary</string>
-    <string name="effect_shimmer_reverb">Shimmer</string>
+    <string name="effect_rotary_speaker">Haut-parleur rotatif</string>
+    <string name="effect_shimmer_reverb">Réverbération scintillante</string>
     <string name="effect_stadium">Stade Concert</string>
     <string name="effect_sub_octaver">Sub-Bass 808</string>
     <string name="effect_super_wide">Ultra large</string>
@@ -645,7 +647,7 @@
     <string name="home_station_artist_title">Station : %1$s</string>
     <string name="home_station_track_title">Station : %1$s</string>
     <string name="home_stream">Derniers titres de vos artistes</string>
-    <string name="home_top_albums_query">Top Albums</string>
+    <string name="home_top_albums_query">Albums populaires</string>
     <string name="home_trending">Tendances</string>
     <string name="keyboard_shortcuts_title">Raccourcis clavier</string>
     <string name="label_ambient_volume">Volume ambiance : %1$d%%</string>
@@ -779,7 +781,6 @@
     <string name="listening_stats_empty_desc">Commencez à écouter pour voir vos stats !</string>
     <string name="listening_stats_empty_title">Pas encore de stats</string>
     <string name="listening_stats_period_all">Tout</string>
-    <string name="listening_stats_period_week">Cette semaine</string>
     <string name="listening_stats_plays">Écoutes</string>
     <string name="listening_stats_skip_rate">Taux de skip</string>
     <string name="listening_stats_time_listened">Temps écouté</string>
@@ -822,8 +823,6 @@
     <string name="login_waiting_browser">En attente du navigateur…</string>
     <string name="lyrics_copy_text">Copier le texte</string>
     <string name="lyrics_manual_search">Recherche manuelle</string>
-    <string name="lyrics_mode_plain">Texte</string>
-    <string name="lyrics_mode_synced">Synchro</string>
     <string name="lyrics_no_data">Aucune parole disponible</string>
     <string name="lyrics_search_hint">Chercher paroles&#8230;</string>
     <string name="lyrics_sync">Synchro</string>
@@ -1003,7 +1002,7 @@
     <string name="player_play_pause">Lecture / pause</string>
     <string name="player_next">Piste suivante</string>
     <string name="btn_more">Plus</string>
-    <string name="player_pitch">Pitch</string>
+    <string name="player_pitch">Hauteur</string>
     <string name="player_playing_now">LECTURE EN COURS</string>
     <string name="player_queue">File d\'attente</string>
     <string name="player_special_effects">Effets audio</string>
@@ -1059,10 +1058,7 @@
     <string name="pref_local_scan_status_saving">Enregistrement&#8230;</string>
     <string name="pref_local_scan_status_searching">Recherche&#8230;</string>
     <string name="pref_local_scanning">Analyse en cours&#8230;</string>
-    <string name="pref_local_title">Fichiers Locaux</string>
     <string name="pref_lyrics_align">Alignement</string>
-    <string name="pref_lyrics_sidebar_align">Alignement (panneau latéral)</string>
-    <string name="pref_lyrics_fullscreen_align">Alignement (plein écran)</string>
     <string name="pref_lyrics_apple_effect">Effet de remplissage fluide</string>
     <string name="pref_lyrics_apple_effect_sub">Remplit les lettres de façon fluide au lieu de sauter d\'un mot à l\'autre.</string>
     <string name="pref_lyrics_local">Priorité aux fichiers locaux</string>
@@ -1074,8 +1070,6 @@
     <string name="pref_lyrics_romanization">Afficher la prononciation</string>
     <string name="pref_lyrics_romanization_sub">Convertit les alphabets étrangers (Japonais, Russe…) en lettres latines.</string>
     <string name="pref_lyrics_size">Taille</string>
-    <string name="pref_lyrics_fullscreen_size">Taille (plein écran)</string>
-    <string name="pref_lyrics_size_sidebar">Taille (panneau latéral)</string>
     <string name="pref_lyrics_title">Paroles</string>
     <string name="pref_lyrics_translation_lang">Langue de traduction</string>
     <string name="pref_lyrics_translation_sub">Affiche la traduction sous chaque ligne (si disponible)</string>
@@ -1088,8 +1082,6 @@
     <string name="pref_lyrics_backing_sub">Les mots entre parenthèses passent sur une ligne plus petite sous celle qui est chantée</string>
     <string name="pref_lyrics_reveal_words_title">Mots un par un</string>
     <string name="pref_lyrics_reveal_words_sub">Les lignes sans minutage par mot se remplissent vite mot par mot au lieu d'un coup</string>
-    <string name="menu_disable_duet_lyrics">Désactiver le mode duo</string>
-    <string name="menu_enable_duet_lyrics">Activer le mode duo</string>
     <string name="pref_animated_covers">Pochettes d\'albums animées</string>
     <string name="pref_animated_covers_desc">Afficher les pochettes animées d\'Apple Music et TIDAL dans le lecteur</string>
     <string name="pref_animated_covers_fade_ui">Fondu de la pochette animée dans l\'arrière-plan</string>
@@ -1122,8 +1114,6 @@
     <string name="pref_quality">Qualité Stream</string>
     <string name="pref_save_position">Se souvenir de la position</string>
     <string name="pref_save_position_sub">Reprend là où vous vous étiez arrêté au redémarrage</string>
-    <string name="pref_sc_sync_sub">Synchronise les titres écoutés, playlists, stations et le compteur de vues sur votre compte SoundCloud. Désactivez pour une écoute privée.</string>
-    <string name="pref_sc_sync_title">Synchronisation de l\'historique SoundCloud</string>
     <string name="pref_start_screen">Écran de démarrage</string>
     <string name="pref_seek_wheel_step">Molette sur la barre de progression</string>
     <string name="pref_seek_wheel_step_sub">De combien un cran de molette déplace la tête de lecture.</string>
@@ -1136,8 +1126,6 @@
     <string name="pref_storage_location">Emplacement de stockage hors ligne</string>
     <string name="pref_storage_location_change">Modifier l\'emplacement</string>
     <string name="pref_storage_title">Stockage</string>
-    <string name="pref_theme_pure_black">Mode AMOLED (Noir Pur)</string>
-    <string name="pref_theme_pure_black_sub">Économie de batterie pour écrans OLED</string>
     <string name="pref_youtube_fallback">Débloquer les titres restreints</string>
     <string name="pref_youtube_fallback_sub">Via NewPipe Extractor pour les titres Go+</string>
     <string name="pref_zoom_airy">Aéré</string>
@@ -1243,9 +1231,9 @@
     <string name="qobuz_radio_title">Radio de %1$s</string>
     <string name="profile_tab_albums">Albums</string>
     <string name="profile_tab_comments">Commentaires</string>
-    <string name="profile_tab_likes">Likes</string>
+    <string name="profile_tab_likes">J’aime</string>
     <string name="profile_tab_popular">Populaires</string>
-    <string name="profile_tab_reposts">Reposts</string>
+    <string name="profile_tab_reposts">Republications</string>
     <string name="profile_tab_tracks">Titres</string>
     <string name="profile_tracks">Titres</string>
     <string name="profile_update_error">Erreur : %1$s</string>
@@ -1322,7 +1310,7 @@
     <string name="search_section_personalized">Pour toi</string>
     <string name="search_see_all">Voir tout</string>
     <string name="search_top_result">Meilleur résultat</string>
-    <string name="artist_presets_title">Mixes</string>
+    <string name="artist_presets_title">Mix</string>
     <string name="artist_preset_radio">Radio %1$s</string>
     <string name="artist_preset_radio_sub">Station continue inspirée de cet artiste</string>
     <string name="artist_preset_essentials">Les indispensables</string>
@@ -1338,6 +1326,7 @@
     <string name="settings_cat_appearance">Apparence</string>
     <string name="settings_cat_audio">Audio</string>
     <string name="settings_cat_general">Général</string>
+    <string name="settings_cat_behavior">Comportement</string>
     <string name="settings_cat_playback">Lecture</string>
     <string name="settings_title">Paramètres</string>
     <string name="settings_tab_sources">Sources</string>
@@ -1826,16 +1815,10 @@
     <string name="lib_tile_choose_icon">Choisir une icône</string>
     <string name="lib_tile_reset_icon">Remettre l'icône d'origine</string>
     <string name="lib_tile_icon_rejected">Ce fichier n'a pas pu être lu comme une image.</string>
-    <string name="pref_lyrics_display_style">Ligne en cours</string>
-    <string name="pref_lyrics_fullscreen_display_style">Ligne en cours (plein écran)</string>
     <string name="lyrics_style_standard">Standard</string>
-    <string name="lyrics_style_standard_sub">La ligne chantée est plus claire que les autres.</string>
     <string name="lyrics_style_scale">Échelle</string>
-    <string name="lyrics_style_scale_sub">Les autres lignes rétrécissent, la ligne en cours ressort par sa taille.</string>
-    <string name="lyrics_style_focus">Focus</string>
-    <string name="lyrics_style_focus_sub">Les autres lignes s'effacent nettement et se floutent légèrement.</string>
+    <string name="lyrics_style_focus">Concentration</string>
     <string name="lyrics_style_scale_focus">Échelle + Focus</string>
-    <string name="lyrics_style_scale_focus_sub">Les autres lignes rétrécissent et se floutent en même temps.</string>
     <string name="customize_section_library">En-tête de la bibliothèque</string>
     <string name="track_gain_title">Ce titre uniquement</string>
     <string name="track_gain_sub">Un réglage fixe retenu pour ce titre, appliqué dès la première seconde au lieu d'être mesuré pendant la lecture.</string>
@@ -1945,7 +1928,6 @@
     <string name="full_player_align_left">À gauche</string>
     <string name="full_player_align_centre">Au centre</string>
     <string name="full_player_align_right">À droite</string>
-    <string name="full_player_bg_apple_music_fact">Fun fact : ce fond n’est pas une imitation. C’est le vrai effet d’Apple Music, reconstitué à partir des analyses de reverse engineering, jusqu’à la pochette empilée, tordue et floutée.</string>
     <string name="full_player_bg_blur">Flou</string>
     <string name="full_player_bg_gradient">Dégradé</string>
     <string name="full_player_bg_pure_black">Noir pur</string>
@@ -1957,12 +1939,6 @@
     <string name="sync_disclaimer_dont_show_again">Ne plus afficher</string>
 
     <!-- Lyrics UI and Animation Settings -->
-    <string name="pref_lyrics_ui_style_title">Style d\'affichage des paroles</string>
-    <string name="pref_lyrics_ui_style_sidebar">Style des paroles (Panneau latéral)</string>
-    <string name="pref_lyrics_ui_style_central">Style des paroles (Mode central)</string>
-    <string name="pref_lyrics_ui_style_fullscreen">Style des paroles (Plein écran)</string>
-    <string name="pref_lyrics_ui_style_enhanced">Apple Music</string>
-    <string name="pref_lyrics_ui_style_classic">Classique</string>
     <string name="pref_lyrics_font_title">Police des paroles</string>
     <string name="pref_lyrics_font_apple">Apple (SF Pro Display)</string>
     <string name="pref_lyrics_font_apple_short">Apple</string>
@@ -1978,13 +1954,10 @@
     <string name="pref_lyrics_glow_factor_title">Intensité de la lueur</string>
     <string name="pref_lyrics_fill_transition_title">Douceur du dégradé liquide</string>
     <string name="pref_lyrics_line_spacing_title">Espacement des lignes</string>
-    <string name="pref_lyrics_fullscreen_line_spacing_title">Espacement des lignes (Plein écran)</string>
     <string name="pref_lyrics_active_scale_title">Échelle du texte de la ligne active</string>
     <string name="pref_lyrics_active_scale_desc">Agrandit la ligne en cours de chant pour l\'effet Apple Music</string>
     <string name="pref_lyrics_horizontal_margin_title">Marges horizontales</string>
-    <string name="pref_lyrics_fullscreen_horizontal_margin_title">Marges horizontales (Plein écran)</string>
     <string name="pref_lyrics_vertical_offset_title">Position verticale</string>
-    <string name="pref_lyrics_fullscreen_vertical_offset_title">Position verticale (Plein écran)</string>
     <string name="pref_lyrics_reset_typography">Rétablir les tailles par défaut</string>
     <string name="pref_lyrics_reset_typography_desc">Rétablir la taille de police, l\'espacement, le zoom, les marges et la position par défaut</string>
 
@@ -2169,7 +2142,6 @@
     <string name="listening_stats_previous_period">Période précédente</string>
     <string name="listening_stats_next_period">Période suivante</string>
     <string name="listening_stats_period_week_current">7 derniers jours</string>
-    <string name="listening_stats_period_week_last">Semaine dernière</string>
     <string name="listening_stats_period_month_current">Ce mois-ci</string>
     <string name="listening_stats_period_month_last">Mois dernier</string>
     <string name="listening_stats_period_year_current">Cette année</string>
@@ -2283,7 +2255,6 @@
     <string name="stats_filter_hint">Filtrer</string>
     <string name="stats_today">Aujourd\'hui</string>
     <string name="stats_story_you_listened">Vous avez écouté</string>
-    <string name="stats_story_numbers">%1$d écoutes · %2$d titres · %3$d artistes</string>
     <string name="stats_story_top_artist">Votre artiste n°1</string>
     <string name="stats_story_top_track">Votre titre n°1</string>
     <string name="stats_story_track_times">Joué %1$d× · %2$s</string>
@@ -2329,7 +2300,7 @@
     <string name="chart_genre_rock">Rock</string>
     <string name="chart_genre_rnb">R&amp;B</string>
     <string name="chart_genre_country">Country</string>
-    <string name="chart_genre_latin">Latin</string>
+    <string name="chart_genre_latin">Musique latine</string>
     <string name="home_from_your_artists">Nouveautés</string>
     <string name="home_releases_recent">Récent</string>
     <string name="home_from_your_artists_sub">Ce que les artistes que vous aimez ont publié</string>
@@ -2380,9 +2351,6 @@
     <string name="lyrics_search_clear">Effacer</string>
     <string name="search_showing_results_for">Résultats pour « %1$s »</string>
     <string name="chart_kind_country">Ton pays</string>
-    <string name="home_releases_this_friday">Sorties de ce vendredi · depuis le %1$s</string>
-    <string name="home_releases_last_friday">Vendredi dernier · %1$s</string>
-    <string name="home_releases_earlier">Plus tôt</string>
     <string name="chart_country_ru">Russie</string>
     <string name="chart_country_us">États-Unis</string>
     <string name="chart_country_uk">Royaume-Uni</string>
@@ -2399,7 +2367,7 @@
     <string name="recognition_released">Sorti le %1$s</string>
     <string name="stat_plays">Écoutes</string>
     <string name="stat_likes">J’aime</string>
-    <string name="stat_reposts">Reposts</string>
+    <string name="stat_reposts">Republications</string>
     <string name="stat_comments">Commentaires</string>
     <string name="search_kind_artist">Artiste</string>
     <string name="search_kind_playlist">Playlist</string>
@@ -2424,7 +2392,6 @@
     <string name="artist_dislike">Ne pas jouer cet artiste</string>
     <string name="artist_disliked">Ma vague laissera cet artiste de côté</string>
     <string name="artist_link_copied">Lien copié</string>
-    <string name="artist_released_when">Sorti %1$s</string>
     <string name="artist_mixes_title">Mix</string>
     <string name="artist_mix_best">Le meilleur de %1$s</string>
     <string name="artist_mix_style">Dans le style de %1$s</string>
@@ -2618,6 +2585,8 @@
     <string name="icon_category_official">Officiels</string>
     <string name="icon_category_community">Communauté</string>
     <string name="icon_by_artist">par %1$s</string>
+    <string name="icon_name_england">Angleterre</string>
+    <string name="icon_name_scotland">Écosse</string>
     <string name="icon_name_default">KittyTune</string>
     <string name="icon_name_black">Noir</string>
     <string name="icon_name_blue">Bleu</string>
@@ -3202,8 +3171,6 @@
     <string name="connect_relay_url_hint">https://relais.exemple.com</string>
     <string name="pref_drm_attempt_needs_module">Installe d'abord le module, la ligne en dessous s'en occupe</string>
 
-    <string name="onboard_hero_title">Votre musique.\nVotre espace.</string>
-    <string name="onboard_hero_body">Quelques choix, et KittyTune prend votre style.</string>
     <string name="onboard_welcome_label">Bienvenue chez vous</string>
     <string name="onboard_welcome_title">Quelques réglages.\nBeaucoup de musique.</string>
     <string name="onboard_welcome_body">Faites de KittyTune votre espace. Choisissez votre style, réglez votre bureau et activez les extras qui vous plaisent.</string>
@@ -3226,16 +3193,9 @@
     <string name="onboard_choices_body">Une fois terminé, ce parcours ne revient plus lors des connexions ou changements de compte et vos préférences sont conservées.</string>
     <string name="onboard_amoled">Noir profond</string>
     <string name="onboard_amoled_body">Utiliser des surfaces noires en mode sombre.</string>
-    <string name="onboard_start_body">Ouvrir les découvertes ou retrouver directement votre bibliothèque.</string>
-    <string name="onboard_panel">Afficher le panneau de lecture</string>
-    <string name="onboard_panel_body">La pochette, les détails et la file à côté de votre musique.</string>
     <string name="onboard_update_body">Autoriser KittyTune à rechercher les nouvelles versions.</string>
-    <string name="onboard_keys_title">Votre clavier est de la partie</string>
-    <string name="onboard_keys_body">Contrôlez la lecture avec les touches multimédias. Retrouvez la lecture, les paroles et la file dans la fenêtre principale ou le mini-lecteur.</string>
     <string name="onboard_drm_what">Pourquoi faire cette installation ?</string>
     <string name="onboard_drm_explanation">SoundCloud protège certains titres, notamment des sorties grand public, avec un système appelé DRM. Cette installation permet de lire leur version originale sur SoundCloud.</string>
-    <string name="onboard_drm_limits">Votre abonnement reste nécessaire</string>
-    <string name="onboard_drm_limits_body">Cela ne débloque pas les titres payants et ne contourne pas les restrictions SoundCloud. Le compte et l’abonnement requis restent nécessaires. L’assistant explique les téléchargements avant de les lancer.</string>
     <string name="onboard_drm_action">Configurer la lecture protégée</string>
     <string name="onboard_drm_later">Vous pouvez choisir « Pas maintenant » et installer le composant plus tard dans Paramètres → Autres → Titres protégés.</string>
     <string name="onboard_saved_title">Vos préférences sont conservées</string>
@@ -3248,28 +3208,18 @@
     <string name="onboard_finish">Écouter ma musique</string>
     <string name="onboard_background">Continuer après la fermeture</string>
     <string name="onboard_background_body">Garder KittyTune dans la zone de notification au lieu de quitter en fermant sa fenêtre.</string>
-    <string name="onboard_playback_label">Lecture audio</string>
-    <string name="onboard_playback_title">Choisissez votre écoute.</string>
-    <string name="onboard_playback_body">Choisissez la qualité du streaming et la transition entre deux morceaux.</string>
     <string name="onboard_library_label">Musique locale</string>
     <string name="onboard_library_title">Retrouvez aussi vos fichiers.</string>
     <string name="onboard_library_body">Ajoutez les dossiers à retrouver dans votre bibliothèque. KittyTune lit les fichiers audio des dossiers choisis. Cette étape est facultative.</string>
-    <string name="onboard_quality_title">Qualité du streaming</string>
-    <string name="onboard_quality_body">Haute privilégie la qualité audio. Basse consomme moins de données. La disponibilité dépend de la source et de votre compte.</string>
-    <string name="onboard_crossfade_title">Fondre les transitions</string>
-    <string name="onboard_crossfade_body">Superposer la fin d’un morceau au début du suivant. La durée est réglable dans les paramètres audio.</string>
-    <string name="onboard_album_body">Préserver l’enchaînement original lorsque vous écoutez un album.</string>
     <string name="onboard_custom_done">Terminé</string>
     <string name="onboard_account_label">Votre compte</string>
     <string name="onboard_account_title">Comment souhaitez-vous écouter ?</string>
     <string name="onboard_account_body">Connectez SoundCloud pour retrouver vos favoris et playlists, ou écoutez en mode invité. Vous pourrez connecter un compte plus tard.</string>
-    <string name="onboard_account_connected">Votre compte SoundCloud est connecté. Vous pouvez continuer.</string>
     <string name="onboard_account_success">Connexion réussie</string>
     <string name="onboard_account_change">Se connecter avec un autre compte SoundCloud</string>
     <string name="onboard_account_switch">Changer de compte</string>
     <string name="onboard_guest_mode">Mode invité</string>
     <string name="onboard_guest_selected">Vous continuez en mode invité. Vous pourrez connecter SoundCloud quand vous le souhaitez.</string>
-    <string name="onboard_desktop_zoom_body">Choisissez une taille confortable pour les textes et les commandes. Le changement s’applique immédiatement.</string>
     <string name="account_return_title">Bon retour.</string>
     <string name="account_return_body">Connectez SoundCloud pour retrouver vos favoris et playlists, ou écoutez en mode invité. Vos réglages sont toujours là.</string>
     <string name="pref_pause_listen_history">Suspendre l’historique d’écoute</string>
@@ -3487,8 +3437,6 @@
     <string name="game_now_playing">En cours de lecture</string>
     <string name="game_loading">Préparation des morceaux savoureux…</string>
     <string name="game_empty">Rien à manger ici pour l’instant</string>
-    <string name="game_up">Haut</string>
-    <string name="game_down">Bas</string>
     <string name="game_left">Gauche</string>
     <string name="game_right">Droite</string>
     <string name="game_hint">Flèches, ZQSD ou WASD pour diriger · Espace pour la pause</string>
@@ -3543,11 +3491,9 @@
     <string name="audio_fx_preset_one_effect">1 effet</string>
     <string name="audio_fx_preset_effects">%1$d effets</string>
     <string name="audio_fx_preset_name_too_long">Ce nom est trop long</string>
-    <string name="audio_fx_presets_empty">Garde le son que tu entends et retrouve-le en un geste.</string>
     <string name="audio_fx_delete_preset_body">« %1$s » sera supprimé. Le son actuel ne change pas.</string>
     <string name="fx_explore_title">Tous les effets</string>
     <string name="fx_explore_subtitle">Active les effets directement ici, et épingle tes préférés à ta grille.</string>
-    <string name="fx_explore_summary">%1$d actifs · %2$d dans ta grille</string>
     <string name="fx_search_hint">Rechercher un effet</string>
     <string name="fx_filter_all">Tous</string>
     <string name="fx_filter_active">Actifs (%1$d)</string>
@@ -3598,7 +3544,6 @@
     <string name="fx_export_folder">Dossier</string>
     <string name="fx_export_change">Changer</string>
     <string name="fx_export_background_hint">Tu peux fermer cette fenêtre : l'export continue et le panneau des effets affiche sa progression.</string>
-    <string name="fx_export_done_body">Ton titre a été enregistré avec les effets que tu entends.</string>
     <string name="fx_export_failed_protected">Les titres protégés peuvent être écoutés, pas enregistrés en fichier. Essaie avec un autre titre.</string>
     <string name="fx_export_failed_unavailable">Ce titre n'a pas pu être chargé. Vérifie ta connexion et réessaie.</string>
     <string name="fx_export_failed_write">Impossible d'écrire le fichier dans %s. Choisis un autre dossier.</string>
@@ -3608,9 +3553,6 @@
     <string name="fx_export_with_pitch">avec pitch</string>
     <string name="fx_export_pitch_kept">pitch conservé</string>
     <string name="fx_export_equalizer">Égaliseur</string>
-    <string name="fx_export_open">Ouvrir</string>
-    <string name="fx_export_share">Partager</string>
-    <string name="fx_export_saved_to_music">Enregistré dans Musique/KittyTune Effects</string>
     <string name="performance_title">Performances</string>
     <string name="performance_presets">Préréglages</string>
     <string name="performance_presets_sub">Réglages prêts à l’emploi pour les graphismes et les caches</string>
@@ -3666,7 +3608,6 @@
     <string name="arcade_merge_sub">Glissez et fusionnez jusqu’à 2048</string>
     <string name="arcade_runner">Lyric Run</string>
     <string name="arcade_runner_sub">Le chat court sur les paroles du morceau en cours</string>
-    <string name="runner_streak">Série</string>
     <string name="runner_auto">Course auto</string>
     <string name="runner_no_song">Lancez un morceau pour courir</string>
     <string name="runner_no_song_body">Le chat court sur les paroles du morceau en cours. Lancez un titre avec des paroles synchronisées, puis revenez.</string>
@@ -3677,7 +3618,6 @@
     <string name="runner_paused">En pause</string>
     <string name="runner_play">Lecture</string>
     <string name="runner_over">Plus de vies</string>
-    <string name="runner_words">%1$d / %2$d mots</string>
     <string name="runner_hint">Espace ou ↑ pour sauter · maintenez pour aller plus haut · ↓ pour se baisser</string>
     <string name="runner_auto_hint">Course auto : le chat saute tout seul, une prise propre à filmer</string>
     <string name="runner_start">Courir</string>
@@ -3887,7 +3827,6 @@
     <string name="yearly_playback_play_in_player">Écouter en entier</string>
     <string name="yearly_playback_open_passport">Ouvrir le passeport musical</string>
     <string name="yearly_playback_retry">Réessayer</string>
-    <string name="yearly_playback_replay">Rejouer</string>
     <string name="yearly_playback_previous_slide">Slide précédente</string>
     <string name="yearly_playback_next_slide">Slide suivante</string>
     <string name="yearly_playback_top_tracks_label">Meilleurs titres</string>
@@ -3909,7 +3848,6 @@
     <string name="yearly_playback_link_copied">Lien copié dans le presse-papiers</string>
     <string name="yearly_playback_home_dismiss">Masquer</string>
     <string name="yearly_playback_home_cta">Ouvrir Wrapped</string>
-    <string name="yearly_playback_preview_highlights">Ouvrir le Wrapped</string>
     <string name="yearly_playback_shortcuts_hint">Espace : pause · Flèches : naviguer · M : muet</string>
     <string name="yearly_playback_step_of">%1$d / %2$d</string>
     <string name="yearly_playback_personal_playlist_title">Votre Playback %1$d</string>
@@ -3928,8 +3866,6 @@
     <string name="sc_telemetry_contexts_sub">Ajoute les playlists, stations et profils que vous écoutez à « Écoutés récemment » sur SoundCloud.</string>
     <string name="sc_telemetry_source_title">Origine de l\'écoute</string>
     <string name="sc_telemetry_source_sub">Indique à SoundCloud depuis quelle playlist, station ou page un titre a été lancé, comme l\'app officielle. Utile aux recommandations et aux stats des artistes.</string>
-    <string name="sc_telemetry_device_title">Détails de l\'appareil</string>
-    <string name="sc_telemetry_device_sub">Le vrai modèle de votre téléphone, le type de connexion et la sortie audio (haut-parleur, Bluetooth…). Désactivé : des valeurs génériques sont envoyées. Pas nécessaire pour le Wrapped.</string>
     <string name="sc_telemetry_group_delivery">Envoi</string>
     <string name="sc_telemetry_sent">%1$d événements acceptés par SoundCloud</string>
     <string name="sc_telemetry_pending">%1$d en attente d\'envoi</string>
@@ -3950,7 +3886,5 @@
     <string name="sc_telemetry_alt_sub">Les titres SoundCloud que KittyTune a dû lire depuis YouTube ou un autre service comptent quand même comme des écoutes SoundCloud.</string>
     <string name="sc_telemetry_previews_title">Extraits et mode bande-annonce</string>
     <string name="sc_telemetry_previews_sub">Envoie aussi les courts extraits lus en mode bande-annonce.</string>
-    <string name="sc_telemetry_wifi_title">Envoyer en Wi-Fi uniquement</string>
-    <string name="sc_telemetry_wifi_sub">Les rapports attendent sur l\'appareil jusqu\'à ce que vous soyez en Wi-Fi.</string>
     <string name="player_button_private_session_desc">Met en pause l\'envoi de vos écoutes à SoundCloud jusqu\'à ce que vous la désactiviez ou redémarriez l\'app.</string>
 </resources>
