@@ -386,10 +386,10 @@ jobs:
           name: ${{ github.ref_type == 'tag' && github.ref_name || 'KittyTune Desktop v1.0.20' }}
           draft: false
           prerelease: false
-          # The native 2.x line never takes GitHub's "latest" flag: it stays on the 1.9 JVM bridge, because 1.8 and
-          # older only read /releases/latest and cannot install a native package themselves. 2.x finds its own
-          # updates from the release list (UpdateManager.newestRelease).
-          make_latest: "false"
+          # Since 2.0.0 the native line takes GitHub's "latest" flag. 1.8 and older only read /releases/latest and
+          # cannot install a native package themselves: they are expected to go through the 1.9 bridge (or a manual
+          # install). 1.9 and 2.x read the release list instead (UpdateManager.newestRelease).
+          make_latest: "true"
           body_path: CHANGELOG_RELEASE.md
           files: ./release-files/*
         env:

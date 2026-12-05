@@ -28,9 +28,10 @@ Ne supprime pas `release/1.9` tant que des 1.x peuvent exister. Un correctif du 
 
 ## Ce qui est déjà en place (à ne pas casser)
 
-- **Drapeau « latest »** : le workflow `build-installers.yml` de `release/1.9` publie avec `make_latest: "true"`,
-  celui de `master` avec `make_latest: "false"`. La 2.x ne prend **jamais** « latest ». Ne publie jamais une 2.x à
-  la main avec « Set as the latest release » coché.
+- **Drapeau « latest »** : depuis la 2.0.0 (5 décembre 2026), la 2.x prend « latest » : le workflow
+  `build-installers.yml` de `master` publie avec `make_latest: "true"`, comme celui de `release/1.9`. Décision
+  assumée : une 1.8 qui lit `/releases/latest` voit la 2.x et ne sait pas l'installer ; il lui faut passer par la
+  1.9 ou une installation manuelle.
 - **Détection de la 2.x** : la 1.9 et la 2.x lisent `GET /releases?per_page=30` et prennent la plus haute version
   stable (`NativeMigration.pickNewestRelease`), sans se fier à « latest ». Une 2.x publiée sans « latest » est
   donc bien vue par la 1.9.
@@ -89,8 +90,8 @@ git tag v2.0.0 && git push origin v2.0.0
 ```
 
 Vérifie :
-- `releases/latest` est **toujours** `v1.9.0` (sinon : `gh release edit v1.9.0 --latest` tout de suite, puis
-  comprendre pourquoi le workflow a mis 2.0 en « latest ») ;
+- `releases/latest` est `v2.0.0` (le tag a été construit avec `make_latest: "false"` : passer
+  `gh release edit v2.0.0 --latest` une fois la release publiée) ;
 - la release `v2.0.0` existe, n'est ni brouillon ni prerelease, et contient tous les fichiers ;
 - une 1.9 installée affiche l'écran de migration au démarrage, et « Passer à KittyTune 2.0 » aboutit (étapes 4-5
   du protocole) ;
@@ -100,11 +101,12 @@ Vérifie :
 
 ### 3. Après
 
-- Les correctifs 2.x se publient depuis `master` (`v2.0.1`…) : jamais « latest », la 1.9 les trouve quand même.
-- Un correctif du pont (`v1.9.1`) se publie depuis `release/1.9` et reprend « latest » : c'est voulu, une 1.8
-  doit toujours tomber sur le pont.
-- Le jour où l'on considère qu'il n'y a plus de 1.8 en circulation, on pourra rendre « latest » à la 2.x
-  (changer `make_latest` sur `master`). Ce n'est pas pour la 2.0.
+- Les correctifs 2.x se publient depuis `master` (`v2.0.1`…) et prennent « latest ».
+- Un correctif du pont (`v1.9.1`) se publie depuis `release/1.9` : son workflow publie avec « latest », il faut
+  donc remettre la 2.x en « latest » juste après (`gh release edit v2.x.y --latest`) ou passer `make_latest` à
+  `"false"` sur `release/1.9` avant le tag.
+- La 2.0.0 a pris « latest » dès sa sortie (`gh release edit v2.0.0 --latest`, puis `make_latest: "true"` sur
+  `master`).
 
 ## Valider sans publier
 
