@@ -1982,7 +1982,8 @@
     <string name="deezer_proxy_disabled">Közvetlen kapcsolat</string>
     <string name="deezer_clear_proxy">Deezer proxy törlése</string>
     <string name="deezer_audio_quality">Deezer hangminőség</string>
-    <string name="deezer_quality_flac">FLAC</string>
+    <string name="deezer_quality_flac">FLAC (16 bit/44,1 kHz)</string>
+    <string name="deezer_quality_flac_hires">FLAC Hi-Res (legfeljebb 24 bit/192 kHz)</string>
     <string name="deezer_quality_mp3_320">MP3 320 kbps</string>
     <string name="deezer_quality_mp3_128">MP3 128 kbps</string>
     <string name="deezer_fast_mode">Gyors Deezer betöltés</string>

@@ -629,6 +629,7 @@ private fun SourcesServicesPage(navController: NavController) {
 
     val deezerQuality = prefs.getDeezerAudioQuality()
     val baseDeezerSubtitle = when (deezerQuality) {
+        com.alananasss.kittytune.audio.providers.deezer.DeezerAudioQuality.FLAC_24 -> str("deezer_quality_flac_hires")
         com.alananasss.kittytune.audio.providers.deezer.DeezerAudioQuality.FLAC -> str("deezer_quality_flac")
         com.alananasss.kittytune.audio.providers.deezer.DeezerAudioQuality.MP3_320 -> str("deezer_quality_mp3_320")
         com.alananasss.kittytune.audio.providers.deezer.DeezerAudioQuality.MP3_128 -> str("deezer_quality_mp3_128")

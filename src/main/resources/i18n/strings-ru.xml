@@ -1997,7 +1997,8 @@
     <string name="deezer_proxy_disabled">Прямое подключение</string>
     <string name="deezer_clear_proxy">Очистить прокси Deezer</string>
     <string name="deezer_audio_quality">Качество аудио Deezer</string>
-    <string name="deezer_quality_flac">FLAC</string>
+    <string name="deezer_quality_flac">FLAC (16 бит/44,1 кГц)</string>
+    <string name="deezer_quality_flac_hires">FLAC Hi-Res (до 24 бит/192 кГц)</string>
     <string name="deezer_quality_mp3_320">MP3 320 кбит/с</string>
     <string name="deezer_quality_mp3_128">MP3 128 кбит/с</string>
     <string name="deezer_fast_mode">Быстрая загрузка Deezer</string>

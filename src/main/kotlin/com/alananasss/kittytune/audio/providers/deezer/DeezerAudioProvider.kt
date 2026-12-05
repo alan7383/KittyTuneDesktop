@@ -38,13 +38,20 @@ import kotlin.math.abs
 import kotlin.math.min
 import kotlin.math.roundToInt
 
+/**
+ * What KittyTune asks Deezer's media gateway for. [FLAC] is Deezer's CD-quality file (16-bit/44.1 kHz);
+ * [FLAC_24] is the Hi-Res file (24-bit, up to 192 kHz) that Deezer's "High Fidelity" setting asks for
+ * first, falling back to [FLAC] for tracks that have no Hi-Res master.
+ */
 enum class DeezerAudioQuality {
     MP3_128,
     MP3_320,
-    FLAC;
+    FLAC,
+    FLAC_24;
 
     val label: String
         get() = when (this) {
+            FLAC_24 -> "FLAC Hi-Res"
             FLAC -> "FLAC"
             MP3_320 -> "MP3 320"
             MP3_128 -> "MP3 128"
@@ -54,7 +61,8 @@ enum class DeezerAudioQuality {
 val DeezerAudioQualityOptions = listOf(
     DeezerAudioQuality.MP3_128,
     DeezerAudioQuality.MP3_320,
-    DeezerAudioQuality.FLAC
+    DeezerAudioQuality.FLAC,
+    DeezerAudioQuality.FLAC_24,
 )
 
 enum class DeezerProxyMode {
@@ -1010,7 +1018,8 @@ object DeezerAudioProvider {
             mimeType = resolvedQuality.mimeType,
             codecs = resolvedQuality.codecs,
             bitrate = bitrate,
-            sampleRate = 44_100,
+            // A Hi-Res file can be 44.1 to 192 kHz; the decoder reads the real rate from the file.
+            sampleRate = if (resolvedQuality == DeezerAudioQuality.FLAC_24) null else 44_100,
             contentLength = contentLength,
             expiresAtMs = expiresAtMs,
         )
@@ -1372,6 +1381,8 @@ object DeezerAudioProvider {
 
     private fun qualityFallbackOrder(preferred: DeezerAudioQuality): List<DeezerAudioQuality> =
         when (preferred) {
+            // The official app's High Fidelity ladder: Hi-Res first, the CD-quality FLAC for tracks without one.
+            DeezerAudioQuality.FLAC_24 -> listOf(DeezerAudioQuality.FLAC_24, DeezerAudioQuality.FLAC, DeezerAudioQuality.MP3_320, DeezerAudioQuality.MP3_128)
             DeezerAudioQuality.FLAC -> listOf(DeezerAudioQuality.FLAC, DeezerAudioQuality.MP3_320, DeezerAudioQuality.MP3_128)
             DeezerAudioQuality.MP3_320 -> listOf(DeezerAudioQuality.MP3_320, DeezerAudioQuality.MP3_128)
             DeezerAudioQuality.MP3_128 -> listOf(DeezerAudioQuality.MP3_128)
@@ -1380,6 +1391,7 @@ object DeezerAudioProvider {
     val DeezerAudioQuality.formatId: String
         get() =
             when (this) {
+                DeezerAudioQuality.FLAC_24 -> "FLAC_24"
                 DeezerAudioQuality.FLAC -> "FLAC"
                 DeezerAudioQuality.MP3_320 -> "MP3_320"
                 DeezerAudioQuality.MP3_128 -> "MP3_128"
@@ -1388,7 +1400,8 @@ object DeezerAudioProvider {
     val DeezerAudioQuality.mimeType: String
         get() =
             when (this) {
-                DeezerAudioQuality.FLAC -> "audio/flac"
+                DeezerAudioQuality.FLAC,
+                DeezerAudioQuality.FLAC_24 -> "audio/flac"
                 DeezerAudioQuality.MP3_320,
                 DeezerAudioQuality.MP3_128 -> "audio/mpeg"
             }
@@ -1396,7 +1409,8 @@ object DeezerAudioProvider {
     val DeezerAudioQuality.codecs: String
         get() =
             when (this) {
-                DeezerAudioQuality.FLAC -> "flac"
+                DeezerAudioQuality.FLAC,
+                DeezerAudioQuality.FLAC_24 -> "flac"
                 DeezerAudioQuality.MP3_320,
                 DeezerAudioQuality.MP3_128 -> "mp3"
             }
@@ -1407,6 +1421,7 @@ object DeezerAudioProvider {
     ): Int {
         val estimated = estimateBitrate(contentLength, durationMs)
         return when (this) {
+            DeezerAudioQuality.FLAC_24 -> estimated ?: 2_304_000
             DeezerAudioQuality.FLAC -> estimated ?: 1_411_000
             DeezerAudioQuality.MP3_320 -> estimated ?: 320_000
             DeezerAudioQuality.MP3_128 -> estimated ?: 128_000
@@ -1629,6 +1644,7 @@ object DeezerAudioProvider {
 
     private fun deezerQualityFromFormatId(format: String?): DeezerAudioQuality? =
         when (format?.uppercase(Locale.US)) {
+            "FLAC_24" -> DeezerAudioQuality.FLAC_24
             "FLAC" -> DeezerAudioQuality.FLAC
             "MP3_320" -> DeezerAudioQuality.MP3_320
             "MP3_128" -> DeezerAudioQuality.MP3_128
