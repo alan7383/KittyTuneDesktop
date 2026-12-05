@@ -33,6 +33,10 @@ if (Get-Command g++ -ErrorAction SilentlyContinue) {
     $cmakeArgs += @("-DCMAKE_C_COMPILER=gcc", "-DCMAKE_CXX_COMPILER=g++")
 }
 if ($JavaHome -ne "") {
+    # CMake 4.5's FindJNI re-parses JAVA_HOME as CMake code, where the backslashes of a Windows path
+    # ("C:\hostedtoolcache\...") are invalid escapes and abort the configure. Forward slashes work everywhere.
+    $JavaHome = $JavaHome -replace '\\', '/'
+    $env:JAVA_HOME = $JavaHome
     $cmakeArgs += "-DJAVA_HOME=$JavaHome"
 }
 if ($RiveDepsRoot -ne "") {
