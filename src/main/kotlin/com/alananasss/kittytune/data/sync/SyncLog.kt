@@ -4,8 +4,6 @@ import com.alananasss.kittytune.core.AppDirs
 import com.alananasss.kittytune.core.NamedPrefs
 import com.google.gson.Gson
 import java.io.File
-import java.io.IOException
-import java.io.RandomAccessFile
 import java.util.UUID
 
 /**
@@ -20,74 +18,9 @@ object SyncLog {
     private val file: File by lazy { File(AppDirs.dataDir, "sync_log.jsonl") }
     private val prefs by lazy { NamedPrefs("sync_state") }
 
-    private val maxSeqByDevice = HashMap<String, Long>()
-    /**
-     * Every event held, as device -> sequence numbers: the same set as the `deviceId#seq` strings it replaced, at a
-     * fraction of the memory (thousands of 60-byte strings, each repeating its device id).
-     */
-    private val eventIds = EventIndex()
-
-    private class EventIndex {
-        private val byDevice = HashMap<String, HashSet<Long>>()
-        var size = 0
-            private set
-        fun add(event: SyncEvent): Boolean =
-            byDevice.getOrPut(event.deviceId) { HashSet() }.add(event.seq).also { if (it) size++ }
-        operator fun contains(event: SyncEvent): Boolean = byDevice[event.deviceId]?.contains(event.seq) == true
-        fun clear() { byDevice.clear(); size = 0 }
-    }
+    private val journal by lazy { SyncJournal(file, gson) }
     private var receivedMarks = emptyMap<String, Long>()
     private var loaded = false
-
-    /**
-     * The parsed events, cached in RAM so [all] doesn't re-parse the file on every call.
-     *
-     * `all()` used to re-read and re-parse the entire JSONL file on every call — called up to 1,000
-     * times per sync cycle (once per drain round), plus on every SyncLikes/SyncApply/SyncService path.
-     * After months of use the file is megabytes; each sync round re-parsed it. The cache is built
-     * once in [ensureLoaded] and extended in [write]. [all] returns a copy (audit Phase 5 IO gain).
-     */
-    private val eventCache = ArrayList<SyncEvent>()
-
-    /**
-     * Whether [eventCache] holds the log. It is dropped [RELEASE_AFTER_MS] after the last read: each event
-     * carries a whole track as JSON, and after a few months the log was ~12 MB of strings kept for a sync that
-     * reads them once every few minutes at most. The index ([eventIds], [maxSeqByDevice]) stays, so appends and
-     * merges never need the file; only [all] reads it back, once, when it is next asked for.
-     */
-    private var eventsCached = false
-    private var releaseTask: java.util.concurrent.ScheduledFuture<*>? = null
-    private val releaser by lazy {
-        java.util.concurrent.Executors.newSingleThreadScheduledExecutor { r ->
-            Thread(r, "sync-log-release").apply { isDaemon = true }
-        }
-    }
-    private const val RELEASE_AFTER_MS = 60_000L
-
-    private fun scheduleRelease() {
-        releaseTask?.cancel(false)
-        releaseTask = releaser.schedule({ releaseEvents() }, RELEASE_AFTER_MS, java.util.concurrent.TimeUnit.MILLISECONDS)
-    }
-
-    @Synchronized
-    private fun releaseEvents() {
-        eventCache.clear()
-        eventCache.trimToSize()
-        eventsCached = false
-    }
-
-    /** Reads the events back from the file after a release; the index is already complete. */
-    private fun ensureEvents() {
-        ensureLoaded()
-        if (!eventsCached) {
-            val seen = HashSet<String>()
-            if (file.exists()) {
-                file.forEachLine { line -> parse(line)?.let { if (seen.add(it.id)) eventCache.add(it) } }
-            }
-            eventsCached = true
-        }
-        scheduleRelease()
-    }
 
     /**
      * This install's identity, generated once.
@@ -113,50 +46,43 @@ object SyncLog {
     @Synchronized
     private fun ensureLoaded() {
         if (loaded) return
-        maxSeqByDevice.clear()
-        eventIds.clear()
-        eventCache.clear()
-        eventsCached = true
-        scheduleRelease()
-        if (file.exists()) {
-            file.forEachLine { line -> parse(line)?.let(::index) }
-        }
-        // An older build could acknowledge a write that failed. Ask the peer again for any
-        // acknowledged tail that is missing from the copy on disk.
+        val maxSeqByDevice = journal.maxSequences()
+        // Ask the peer again for any acknowledged tail missing from the copy on disk.
         receivedMarks = readMarks(KEY_MARKS)
             .mapValues { (origin, mark) -> minOf(mark, maxSeqByDevice[origin] ?: 0L) }
             .filterValues { it > 0L }
         loaded = true
     }
 
-    private fun index(event: SyncEvent) {
-        if (!eventIds.add(event)) return
-        val known = maxSeqByDevice[event.deviceId]
-        if (known == null || event.seq > known) maxSeqByDevice[event.deviceId] = event.seq
-        if (eventsCached) eventCache.add(event)
-    }
-
-    private fun parse(line: String): SyncEvent? {
-        if (line.isBlank()) return null
-        val event = runCatching { gson.fromJson(line, SyncEvent::class.java) }.getOrNull() ?: return null
-        return event.takeIf { it.isWellFormed }
-    }
-
-    /**
-     * Everything the log holds, ours and every peer's. Returns the in-memory cache (a copy) instead
-     * of re-parsing the file on every call — the cache is built once in [ensureLoaded] and extended
-     * in [write] (audit Phase 5 IO gain).
-     */
+    /** Everything the log holds, as a detached snapshot. */
     @Synchronized
     fun all(): List<SyncEvent> {
-        ensureEvents()
-        return ArrayList(eventCache)
+        ensureLoaded()
+        return journal.all()
     }
 
     @Synchronized
     fun size(): Int {
         ensureLoaded()
-        return eventIds.size
+        return journal.size()
+    }
+
+    @Synchronized
+    fun ofKind(kind: String): List<SyncEvent> {
+        ensureLoaded()
+        return journal.ofKind(kind)
+    }
+
+    @Synchronized
+    fun countKinds(kinds: Set<String>): Int {
+        ensureLoaded()
+        return journal.countKinds(kinds)
+    }
+
+    @Synchronized
+    fun eventsToSend(marks: Map<String, Long>, peerDeviceId: String): List<SyncEvent> {
+        ensureLoaded()
+        return journal.eventsToSend(marks, peerDeviceId)
     }
 
     /**
@@ -173,7 +99,7 @@ object SyncLog {
         ensureLoaded()
         val event = SyncEvent(
             deviceId = deviceId,
-            seq = (maxSeqByDevice[deviceId] ?: 0L) + 1,
+            seq = journal.maxSequence(deviceId) + 1,
             timestampMs = timestampMs,
             kind = kind,
             payload = gson.toJson(payload),
@@ -188,7 +114,7 @@ object SyncLog {
     fun appendBatch(items: List<BatchItem>): List<SyncEvent> {
         if (items.isEmpty()) return emptyList()
         ensureLoaded()
-        var currentSeq = (maxSeqByDevice[deviceId] ?: 0L) + 1
+        var currentSeq = journal.maxSequence(deviceId) + 1
         val created = ArrayList<SyncEvent>(items.size)
         for (item in items) {
             created.add(
@@ -215,7 +141,7 @@ object SyncLog {
     fun merge(incoming: List<SyncEvent>): List<SyncEvent> {
         ensureLoaded()
         val candidates = SyncMerge.selectNew(incoming, receivedMarks, deviceId)
-        val fresh = candidates.filterNot { it in eventIds }
+        val fresh = candidates.filterNot { journal.contains(it.id) }
         if (fresh.isNotEmpty()) write(fresh)
         val next = SyncMerge.advance(receivedMarks, candidates)
         if (next != receivedMarks) {
@@ -226,31 +152,13 @@ object SyncLog {
     }
 
     private fun write(batch: List<SyncEvent>) {
-        val bytes = batch.joinToString("\n", postfix = "\n") { gson.toJson(it) }.toByteArray()
-        file.parentFile?.mkdirs()
-        RandomAccessFile(file, "rw").use { output ->
-            val originalSize = output.length()
-            try {
-                if (originalSize > 0) {
-                    output.seek(originalSize - 1)
-                    // Keep a line interrupted by a crash separate from the new batch.
-                    if (output.read() != '\n'.code) output.write('\n'.code)
-                }
-                output.write(bytes)
-                output.fd.sync()
-            } catch (failure: IOException) {
-                // A failed append must leave the same sequence numbers available for the retry.
-                try {
-                    output.setLength(originalSize)
-                    output.fd.sync()
-                } catch (rollback: IOException) {
-                    loaded = false
-                    failure.addSuppressed(rollback)
-                }
-                throw failure
-            }
+        try {
+            journal.append(batch)
+        } catch (failure: Exception) {
+            // If rollback failed, re-read the durable journal before assigning another sequence.
+            loaded = false
+            throw failure
         }
-        batch.forEach(::index)
     }
 
     /** How far we have got with each device we have heard from. */
@@ -303,10 +211,7 @@ object SyncLog {
      */
     @Synchronized
     fun clear() {
-        java.nio.file.Files.deleteIfExists(file.toPath())
-        maxSeqByDevice.clear()
-        eventIds.clear()
-        eventCache.clear()
+        journal.clear()
         receivedMarks = emptyMap()
         loaded = true
         prefs.remove(KEY_MARKS)
