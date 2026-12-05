@@ -28,9 +28,9 @@ Ne supprime pas `release/1.9` tant que des 1.x peuvent exister. Un correctif du 
 
 ## Ce qui est déjà en place (à ne pas casser)
 
-- **Drapeau « latest »** : depuis la 2.0.0 (5 décembre 2026), la 2.x prend « latest » (après la période de transition
-  décrite plus bas) : le workflow
-  `build-installers.yml` de `master` publie avec `make_latest: "true"`, comme celui de `release/1.9`. Décision
+- **Drapeau « latest »** : la 2.x prendra « latest » après la période de transition décrite plus bas. En attendant,
+  le workflow `build-installers.yml` de `master` publie avec `make_latest: "false"` et celui de `release/1.9` avec
+  `"true"`. Décision
   assumée : une 1.8 qui lit `/releases/latest` voit la 2.x et ne sait pas l'installer ; il lui faut passer par la
   1.9 ou une installation manuelle.
 - **Détection de la 2.x** : la 1.9 et la 2.x lisent `GET /releases?per_page=30` et prennent la plus haute version
@@ -91,8 +91,7 @@ git tag v2.0.0 && git push origin v2.0.0
 ```
 
 Vérifie :
-- `releases/latest` est **toujours** `v1.9.0` pendant les premiers jours (le tag a été construit avec
-  `make_latest: "true"` : `gh release edit v1.9.0 --latest` juste après la publication) ;
+- `releases/latest` est **toujours** `v1.9.0` (le workflow de `master` publie avec `make_latest: "false"`) ;
 - la release `v2.0.0` existe, n'est ni brouillon ni prerelease, et contient tous les fichiers ;
 - une 1.9 installée affiche l'écran de migration au démarrage, et « Passer à KittyTune 2.0 » aboutit (étapes 4-5
   du protocole) ;
@@ -102,14 +101,15 @@ Vérifie :
 
 ### 3. Après
 
-- Les correctifs 2.x se publient depuis `master` (`v2.0.1`…) et prennent « latest ».
+- Les correctifs 2.x se publient depuis `master` (`v2.0.1`…) ; ils prennent « latest » une fois `make_latest`
+  repassé à `"true"`.
 - Un correctif du pont (`v1.9.1`) se publie depuis `release/1.9` : son workflow publie avec « latest », il faut
   donc remettre la 2.x en « latest » juste après (`gh release edit v2.x.y --latest`) ou passer `make_latest` à
   `"false"` sur `release/1.9` avant le tag.
 - La 2.0.0 est publiée le 5 décembre 2026 sans garder « latest » : la 1.9.0 le garde quelques jours, le temps que
   les 1.8 passent par le pont (une 1.8 Windows qui installe directement la 2.x ne se relance pas et remet des
-  raccourcis cassés). Vers le 9 décembre : `gh release edit v2.0.0 --latest`. Attention, d'ici là, une 2.0.x
-  publiée depuis `master` prendrait « latest » toute seule.
+  raccourcis cassés). Vers le 9 décembre : `gh release edit v2.0.0 --latest`, puis repasser `make_latest` à `"true"`
+  sur `master` pour que les 2.0.x suivantes le prennent elles-mêmes.
 
 ## Valider sans publier
 
