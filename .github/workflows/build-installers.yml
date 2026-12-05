@@ -134,7 +134,9 @@ jobs:
             # native-image peaks at ~9.5 GB (8+ GB during analysis). Capped below that on the 7 GB runner, its
             # GC never frees enough and the build stalls in analysis for hours. A 9 GB heap lets macOS swap to
             # the SSD instead: slow, but it progresses. One thread keeps the per-thread compile peaks down.
-            GRAAL_ARGS="-PgraalBuildHeap=9g -PgraalBuildThreads=1"
+            # While swapping, GC can push a single method past Graal's 300 s compile limit, which fails the
+            # whole build: fallback compilation retries such a method with fewer optimizations instead.
+            GRAAL_ARGS="-PgraalBuildHeap=9g -PgraalBuildThreads=1 -PgraalFallbackCompilation=true"
           fi
           bash scripts/gradle-retry.sh createGraalvmNativeDistributable packageGraalvmDmg -PdesktopOnly=true -Pkotlin.compiler.execution.strategy=in-process '-Dorg.gradle.jvmargs=-Xmx512m -Dfile.encoding=UTF-8' $GRAAL_ARGS --no-daemon --no-configuration-cache --console=plain
 

@@ -399,6 +399,9 @@ nucleus {
                 require((threads.toIntOrNull() ?: 0) > 0) { "graalBuildThreads must be positive" }
                 buildArgs.add("--parallelism=$threads")
             }
+            if (providers.gradleProperty("graalFallbackCompilation").orNull == "true") {
+                buildArgs.add("-H:+EnableFallbackCompilation")
+            }
             garbageCollector.set(dev.nucleusframework.desktop.application.dsl.NativeImageGarbageCollector.G1)
             autoIncludeResources.set(true)
             reflectionForProjectClasses.set(true)
