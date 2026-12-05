@@ -3845,7 +3845,6 @@
     <string name="yearly_playback_in_prep_title">SoundCloud Wrapped %1$s</string>
     <string name="yearly_playback_in_prep_desc">A(z) %1$s Wrapped készülőben van. Hallgass zenét továbbra is, az összefoglalód az év végén érkezik.</string>
     <string name="yearly_playback_in_prep_status">Év végén érkezik</string>
-    <string name="yearly_playback_live_badge">Elérhető</string>
     <string name="yearly_playback_ready_desc">A(z) %1$s Wrapped elkészült! Éld át újra a legjobb számaidat, előadóidat, színtereidet és zenei hasonmásodat az asztali nézetben.</string>
     <string name="yearly_playback_checking_status">Elérhetőség ellenőrzése…</string>
     <string name="yearly_playback_archives_title">Archívum</string>

@@ -329,13 +329,6 @@ internal fun WrappedAnnouncementBannerCard(
                                         maxLines = 2,
                                         overflow = TextOverflow.Ellipsis,
                                     )
-                                    WrappedStatusPill(
-                                        label = str("yearly_playback_live_badge"),
-                                        containerColor = scheme.onSecondaryContainer.copy(alpha = 0.10f),
-                                        contentColor = scheme.onSecondaryContainer,
-                                        accentColor = scheme.secondary,
-                                        large = false,
-                                    )
                                 }
                             }
 
@@ -407,13 +400,6 @@ internal fun WrappedAnnouncementBannerCard(
                                     text = str("yearly_playback_in_prep_title", year.toString()),
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.ExtraBold,
-                                )
-                                WrappedStatusPill(
-                                    label = str("yearly_playback_live_badge"),
-                                    containerColor = scheme.onSecondaryContainer.copy(alpha = 0.10f),
-                                    contentColor = scheme.onSecondaryContainer,
-                                    accentColor = scheme.secondary,
-                                    large = false,
                                 )
                             }
                             Text(
@@ -738,15 +724,6 @@ internal fun FeaturedWrappedHeroCard(
                                 )
                             }
 
-                            if (isStoryAvailable) {
-                                WrappedStatusPill(
-                                    label = str("yearly_playback_live_badge"),
-                                    containerColor = scheme.onSecondaryContainer.copy(alpha = 0.11f),
-                                    contentColor = scheme.onSecondaryContainer,
-                                    accentColor = scheme.secondary,
-                                    large = true,
-                                )
-                            }
                         }
 
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1057,43 +1034,6 @@ private fun BoxScope.WrappedHeroAmbientDecor(
                     .graphicsLayer { rotationZ = -rot.value * 0.65f }
                     .clip(MaterialShapes.Flower.toShape())
                     .background(accentColor.copy(alpha = alpha * 0.65f)),
-            )
-        }
-    }
-}
-
-@Composable
-private fun WrappedStatusPill(
-    label: String,
-    containerColor: Color,
-    contentColor: Color,
-    accentColor: Color,
-    large: Boolean,
-) {
-    Surface(
-        shape = CircleShape,
-        color = containerColor,
-        contentColor = contentColor,
-        border = BorderStroke(1.dp, accentColor.copy(alpha = 0.28f)),
-    ) {
-        Row(
-            modifier = Modifier.padding(
-                horizontal = if (large) 12.dp else 9.dp,
-                vertical = if (large) 6.dp else 3.dp,
-            ),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(if (large) 6.dp else 4.dp),
-        ) {
-            Icon(
-                imageVector = Icons.Rounded.AutoAwesome,
-                contentDescription = null,
-                tint = accentColor,
-                modifier = Modifier.size(if (large) 14.dp else 12.dp),
-            )
-            Text(
-                text = label,
-                style = if (large) MaterialTheme.typography.labelMedium else MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.Bold,
             )
         }
     }

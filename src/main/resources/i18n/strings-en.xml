@@ -3844,7 +3844,6 @@
     <string name="yearly_playback_in_prep_title">SoundCloud Wrapped %1$s</string>
     <string name="yearly_playback_in_prep_desc">Your %1$s Wrapped is in preparation. Keep listening to your music, your recap will arrive at the end of the year.</string>
     <string name="yearly_playback_in_prep_status">Arriving at the end of the year</string>
-    <string name="yearly_playback_live_badge">Available now</string>
     <string name="yearly_playback_ready_desc">Your %1$s Wrapped is ready! Relive your top tracks, artists, scenes, and musical doppelganger in an expressive desktop showcase.</string>
     <string name="yearly_playback_checking_status">Checking availability…</string>
     <string name="yearly_playback_archives_title">Archives</string>

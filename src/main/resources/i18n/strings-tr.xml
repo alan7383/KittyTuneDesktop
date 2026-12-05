@@ -3847,7 +3847,6 @@
     <string name="yearly_playback_in_prep_title">SoundCloud Wrapped %1$s</string>
     <string name="yearly_playback_in_prep_desc">%1$s Wrapped özetin hazırlanıyor. Müzik dinlemeye devam et, özetin yıl sonunda gelecek.</string>
     <string name="yearly_playback_in_prep_status">Yıl sonunda geliyor</string>
-    <string name="yearly_playback_live_badge">Yayında</string>
     <string name="yearly_playback_ready_desc">%1$s Wrapped özetin hazır! En çok dinlediğin parçaları, sanatçıları, sahneleri ve müzik ikizini masaüstü deneyiminde yeniden keşfet.</string>
     <string name="yearly_playback_checking_status">Kullanılabilirlik kontrol ediliyor…</string>
     <string name="yearly_playback_archives_title">Arşivler</string>
