@@ -84,7 +84,8 @@ jobs:
     # One DMG per architecture: a native image runs on the architecture it was built on.
     name: Build macOS Installer (.dmg, ${{ matrix.arch }})
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 120
+    # The free arm64 runner (3 cores, 7 GB) swaps through native-image: give it almost all of GitHub's 6 h limit.
+    timeout-minutes: ${{ matrix.arch == 'arm64' && 355 || 120 }}
     strategy:
       fail-fast: false
       matrix:
@@ -125,12 +126,15 @@ jobs:
       # The Now Playing helper is compiled and embedded into KittyTune.app by the build (embedMacNowPlayingHelper).
       - name: Build native image and DMG
         env:
-          # Kotlin already compiled; bound the Gradle process so native-image can fit within 7 GiB on arm64 runners.
+          # Kotlin already compiled; keep the Gradle process small so native-image gets the memory.
           GRADLE_OPTS: -Dorg.gradle.jvmargs=-Xmx512m
         run: |
           GRAAL_ARGS=""
           if [ "${{ matrix.arch }}" = "arm64" ]; then
-            GRAAL_ARGS="-PgraalBuildHeap=4800m -PgraalBuildThreads=2"
+            # native-image peaks at ~9.5 GB (8+ GB during analysis). Capped below that on the 7 GB runner, its
+            # GC never frees enough and the build stalls in analysis for hours. A 9 GB heap lets macOS swap to
+            # the SSD instead: slow, but it progresses. One thread keeps the per-thread compile peaks down.
+            GRAAL_ARGS="-PgraalBuildHeap=9g -PgraalBuildThreads=1"
           fi
           bash scripts/gradle-retry.sh createGraalvmNativeDistributable packageGraalvmDmg -PdesktopOnly=true -Pkotlin.compiler.execution.strategy=in-process '-Dorg.gradle.jvmargs=-Xmx512m -Dfile.encoding=UTF-8' $GRAAL_ARGS --no-daemon --no-configuration-cache --console=plain
 
