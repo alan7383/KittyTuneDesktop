@@ -100,10 +100,20 @@ fun RecapCarouselSection(
     onOpenRecap: (String) -> Unit,
     onSeeAll: () -> Unit,
     modifier: Modifier = Modifier,
+    /** The Compact stats style: one low row of small cards under a plain title. */
+    compact: Boolean = false,
 ) {
     val viewModel: RecapsViewModel = viewModel { RecapsViewModel() }
     val summaries = viewModel.summaries
     val next = viewModel.upcoming.firstOrNull()
+
+    if (compact) {
+        CompactRecapRow(summaries, next, viewModel.isLoading, onSeeAll, modifier) { summary ->
+            viewModel.markSeen(summary.period.id)
+            onOpenRecap(summary.period.id)
+        }
+        return
+    }
 
     Column(modifier.fillMaxWidth()) {
         com.alananasss.kittytune.ui.common.InlineSectionHeader(
@@ -148,6 +158,83 @@ fun RecapCarouselSection(
 }
 
 private val RECAP_CARD_HEIGHT = 240.dp
+
+/** The recaps for the Compact style: a title row and small horizontal cards, about a list row high. */
+@Composable
+private fun CompactRecapRow(
+    summaries: List<RecapSummary>,
+    next: RecapPeriod?,
+    isLoading: Boolean,
+    onSeeAll: () -> Unit,
+    modifier: Modifier,
+    onOpen: (RecapSummary) -> Unit,
+) {
+    Column(modifier.fillMaxWidth()) {
+        com.alananasss.kittytune.ui.common.InlineSectionHeader(
+            title = str("recaps_section"),
+            titleStyle = MaterialTheme.typography.titleMedium,
+            actionTooltip = str("recaps_see_all"),
+            arrowSize = 20.dp,
+            onAction = onSeeAll,
+        )
+        Spacer(Modifier.height(8.dp))
+        when {
+            summaries.isEmpty() && isLoading -> Box(Modifier.fillMaxWidth().height(64.dp), contentAlignment = Alignment.Center) {
+                ContainedLoadingIndicator()
+            }
+            summaries.isEmpty() -> next?.let { UpcomingCard(it, Modifier.widthIn(max = 420.dp).fillMaxWidth()) }
+            else -> {
+                val rowState = rememberLazyListState()
+                ScrollableLazyRow(
+                    state = rowState,
+                    modifier = Modifier.fillMaxWidth().mouseDragScroll(rowState),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    contentPadding = PaddingValues(end = 8.dp),
+                ) {
+                    items(summaries, key = { it.period.id }) { summary ->
+                        val palette = summary.period.palette(MaterialTheme.colorScheme)
+                        Surface(
+                            onClick = { onOpen(summary) },
+                            shape = RoundedCornerShape(18.dp),
+                            color = palette.container,
+                            contentColor = palette.onContainer,
+                            modifier = Modifier.width(210.dp).height(64.dp),
+                        ) {
+                            Row(Modifier.padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Box(
+                                    Modifier.size(40.dp).clip(summary.period.polygon().toShape())
+                                        .background(palette.onContainer.copy(alpha = 0.14f)),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Icon(summary.period.icon(), contentDescription = null, modifier = Modifier.size(20.dp))
+                                }
+                                Spacer(Modifier.width(10.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text(
+                                        summary.period.title(),
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Black,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    Text(
+                                        str("recap_minutes_short", "%,d".format(summary.totalListenMs / 60_000)),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = palette.onContainer.copy(alpha = 0.8f),
+                                        maxLines = 1,
+                                    )
+                                }
+                                if (summary.isNew) {
+                                    Box(Modifier.size(8.dp).clip(CircleShape).background(palette.onContainer))
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
 
 /**
  * Click and drag to move a row sideways with the mouse, and let go to fling it.

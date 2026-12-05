@@ -29,9 +29,11 @@ import com.alananasss.kittytune.data.stats.ReportPeriod
 import com.alananasss.kittytune.ui.common.ScrollableLazyColumn as LazyColumn
 
 /**
- * The span as a recap: a handful of big cards — the time, the artist, the track, when, and the habits — in
- * large type on the palette's colours. For looking back rather than looking up.
+ * The span as a recap: big cards on the palette's colours — the time, the artists, the tracks, when, and
+ * the habits — each with its top five or its breakdown. The recaps carousel is not shown here: this tab
+ * is already the recap of the period, and the past recaps have their own page.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun StoryStats(
     report: ListeningReport,
@@ -39,7 +41,6 @@ internal fun StoryStats(
     onOpen: (StatsList) -> Unit,
     onTrackClick: (Long) -> Unit,
     onArtistClick: (ReportArtist) -> Unit,
-    header: (@Composable () -> Unit)? = null,
 ) {
     val scheme = MaterialTheme.colorScheme
     val storyCards = buildList<@Composable (Modifier) -> Unit> {
@@ -56,14 +57,22 @@ internal fun StoryStats(
                     style = MaterialTheme.typography.displayLarge.copy(fontSize = 64.sp, lineHeight = 70.sp),
                     fontWeight = FontWeight.Black,
                 )
-                Spacer(Modifier.height(8.dp))
                 Text(
-                    str("stats_story_numbers", report.plays, report.uniqueTracks, report.uniqueArtists),
+                    str("listening_stats_activity_avg_day", formatDurationShort(report.averagePerDayMs)),
                     style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.clickable { onOpen(StatsList.PLAYS) },
                 )
+                Spacer(Modifier.height(16.dp))
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(28.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.clickable { onOpen(StatsList.PLAYS) },
+                ) {
+                    BigFigure(report.plays.toString(), str("listening_stats_plays"), small = true)
+                    BigFigure(report.uniqueTracks.toString(), str("listening_stats_unique_tracks"), small = true)
+                    BigFigure(report.uniqueArtists.toString(), str("listening_stats_unique_artists"), small = true)
+                }
                 report.change?.let {
-                    Spacer(Modifier.height(12.dp))
+                    Spacer(Modifier.height(16.dp))
                     ChangeChip(it, period)
                 }
             }
@@ -81,25 +90,24 @@ internal fun StoryStats(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         StatsCover(
                             artist.imageUrl,
-                            Modifier.size(140.dp).clip(CircleShape).clickable { onArtistClick(artist) },
+                            Modifier.size(128.dp).clip(CircleShape).clickable { onArtistClick(artist) },
                             placeholder = Icons.Rounded.Person,
                         )
                         Spacer(Modifier.width(24.dp))
                         Column(Modifier.weight(1f)) {
                             Text(artist.name, style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                            Text(formatDuration(artist.listenMs), style = MaterialTheme.typography.titleMedium)
-                            Spacer(Modifier.height(12.dp))
-                            report.topArtists.drop(1).take(4).forEachIndexed { index, other ->
-                                Text(
-                                    "${index + 2}. ${other.name}",
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.clickable { onArtistClick(other) }.padding(vertical = 2.dp),
-                                )
-                            }
+                            Text(str("stats_story_track_times", artist.plays, formatDuration(artist.listenMs)), style = MaterialTheme.typography.titleMedium)
                         }
                     }
+                    RankedRows(
+                        rows = report.topArtists.drop(1).take(4),
+                        cover = { it.imageUrl },
+                        coverShape = CircleShape,
+                        title = { it.name },
+                        subtitle = { formatDuration(it.listenMs) },
+                        onClick = onArtistClick,
+                        onSeeAll = if (report.topArtists.size > 5) ({ onOpen(StatsList.ARTISTS) }) else null,
+                    )
                 }
             }
         }
@@ -116,7 +124,7 @@ internal fun StoryStats(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         StatsCover(
                             track.artworkUrl,
-                            Modifier.size(140.dp).clip(RoundedCornerShape(20.dp)).clickable(enabled = track.source == "soundcloud") { onTrackClick(track.trackId) },
+                            Modifier.size(128.dp).clip(RoundedCornerShape(20.dp)).clickable(enabled = track.source == "soundcloud") { onTrackClick(track.trackId) },
                         )
                         Spacer(Modifier.width(24.dp))
                         Column(Modifier.weight(1f)) {
@@ -126,6 +134,15 @@ internal fun StoryStats(
                             Text(str("stats_story_track_times", track.plays, formatDuration(track.listenMs)), style = MaterialTheme.typography.bodyLarge)
                         }
                     }
+                    RankedRows(
+                        rows = report.topTracks.drop(1).take(4),
+                        cover = { it.artworkUrl },
+                        coverShape = RoundedCornerShape(10.dp),
+                        title = { it.title },
+                        subtitle = { "${it.artistName} · ${formatDuration(it.listenMs)}" },
+                        onClick = { if (it.source == "soundcloud") onTrackClick(it.trackId) },
+                        onSeeAll = if (report.topTracks.size > 5) ({ onOpen(StatsList.TRACKS) }) else null,
+                    )
                 }
             }
         }
@@ -142,6 +159,18 @@ internal fun StoryStats(
                     report.busiestWeekday?.let {
                         Text(str("listening_stats_busiest_day", weekdayName(it)), style = MaterialTheme.typography.titleMedium)
                     }
+                    Spacer(Modifier.height(20.dp))
+                    HourBars(report.hours, hour, scheme.primary)
+                    Spacer(Modifier.height(16.dp))
+                    PartsOfDay(
+                        report.partsOfDay,
+                        listOf(
+                            str("listening_stats_night"),
+                            str("listening_stats_morning"),
+                            str("listening_stats_afternoon"),
+                            str("listening_stats_evening"),
+                        ),
+                    )
                 }
             }
         }
@@ -154,10 +183,15 @@ internal fun StoryStats(
             ) {
                 Text(str("stats_story_habits"), style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.height(12.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(32.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
                     BigFigure(report.longestStreakDays.toString(), str("listening_stats_streak"))
-                    BigFigure("${(report.completionRate * 100).toInt()} %", str("listening_stats_completion_rate"))
                     BigFigure(report.activeDays.toString(), str("stats_story_active_days"))
+                    BigFigure("${(report.completionRate * 100).toInt()} %", str("listening_stats_completion_rate"))
+                    BigFigure("${(report.skipRate * 100).toInt()} %", str("listening_stats_skip_rate"))
+                    BigFigure(formatDurationShort(report.averageListenMs), str("listening_stats_avg_play"))
                 }
             }
         }
@@ -171,7 +205,6 @@ internal fun StoryStats(
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 120.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            if (header != null) item(key = "recaps") { header() }
             if (columns == 2 && storyCards.size % 2 == 1) {
                 item(key = "story-hero") { storyCards.first()(Modifier) }
                 item(key = "story-grid") {
@@ -191,10 +224,123 @@ internal fun StoryStats(
 }
 
 @Composable
-private fun BigFigure(value: String, label: String) {
+private fun BigFigure(value: String, label: String, small: Boolean = false) {
     Column {
-        Text(value, style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Black)
+        Text(
+            value,
+            style = if (small) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.displaySmall,
+            fontWeight = FontWeight.Black,
+        )
         Text(label, style = MaterialTheme.typography.labelLarge)
+    }
+}
+
+/** Ranks 2 to 5 under a card's headline entry, each with its cover and time. */
+@Composable
+private fun <T> RankedRows(
+    rows: List<T>,
+    cover: (T) -> String?,
+    coverShape: androidx.compose.ui.graphics.Shape,
+    title: (T) -> String,
+    subtitle: @Composable (T) -> String,
+    onClick: (T) -> Unit,
+    onSeeAll: (() -> Unit)?,
+) {
+    if (rows.isEmpty()) return
+    Spacer(Modifier.height(16.dp))
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(20.dp))
+            .background(LocalContentColor.current.copy(alpha = 0.08f))
+            .padding(vertical = 6.dp)
+    ) {
+        rows.forEachIndexed { index, row ->
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clickable { onClick(row) }
+                    .padding(horizontal = 14.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("${index + 2}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Black, modifier = Modifier.width(26.dp))
+                StatsCover(cover(row), Modifier.size(42.dp).clip(coverShape), placeholder = Icons.Rounded.Person)
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(title(row), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        subtitle(row),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = LocalContentColor.current.copy(alpha = 0.75f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        }
+        if (onSeeAll != null) {
+            Text(
+                str("listening_stats_show_all"),
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.clickable { onSeeAll() }.padding(horizontal = 14.dp, vertical = 8.dp),
+            )
+        }
+    }
+}
+
+/** The day hour by hour as 24 bars, the peak hour in the accent colour. */
+@Composable
+private fun HourBars(hours: List<Long>, peak: Int, accent: Color) {
+    val max = (hours.maxOrNull() ?: 0L).coerceAtLeast(1L)
+    val muted = LocalContentColor.current.copy(alpha = 0.22f)
+    Column(Modifier.fillMaxWidth()) {
+        Row(
+            Modifier.fillMaxWidth().height(80.dp),
+            horizontalArrangement = Arrangement.spacedBy(3.dp),
+            verticalAlignment = Alignment.Bottom,
+        ) {
+            hours.forEachIndexed { index, value ->
+                Box(
+                    Modifier
+                        .weight(1f)
+                        .fillMaxHeight((value.toFloat() / max).coerceAtLeast(0.04f))
+                        .clip(RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp, bottomStart = 2.dp, bottomEnd = 2.dp))
+                        .background(if (index == peak) accent else muted)
+                )
+            }
+        }
+        Spacer(Modifier.height(4.dp))
+        Row(Modifier.fillMaxWidth()) {
+            listOf(0, 6, 12, 18).forEach { h ->
+                Text(
+                    hourLabel(h),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = LocalContentColor.current.copy(alpha = 0.7f),
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
+    }
+}
+
+/** Night, morning, afternoon and evening as shares of the time listened. */
+@Composable
+private fun PartsOfDay(parts: List<Long>, labels: List<String>) {
+    val total = parts.sum().coerceAtLeast(1L)
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        parts.forEachIndexed { index, value ->
+            Column(
+                Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(LocalContentColor.current.copy(alpha = 0.08f))
+                    .padding(horizontal = 12.dp, vertical = 10.dp)
+            ) {
+                Text("${(value * 100 / total).toInt()} %", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Black)
+                Text(labels[index], style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
     }
 }
 

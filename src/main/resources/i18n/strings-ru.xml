@@ -2245,7 +2245,7 @@
     <string name="pref_seek_wheel">Шаг перемотки колёсиком</string>
     <string name="stats_style_overview">Обзор</string>
     <string name="stats_style_compact">Компактный</string>
-    <string name="stats_style_story">Итоги</string>
+    <string name="stats_style_story">Сводка</string>
     <string name="listening_stats_activity_days">Прослушивание по дням</string>
     <string name="listening_stats_activity_months">Прослушивание по месяцам</string>
     <string name="listening_stats_activity_avg_day">В среднем %1$s в день</string>

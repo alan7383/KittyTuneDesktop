@@ -131,6 +131,7 @@ fun ListeningStatsScreen(
                 com.alananasss.kittytune.ui.profile.recap.RecapCarouselSection(
                     onOpenRecap = onOpenRecap,
                     onSeeAll = onOpenRecaps,
+                    compact = shownStyle == StatsStyle.COMPACT,
                     modifier = Modifier.padding(bottom = 4.dp),
                 )
             }
@@ -141,7 +142,8 @@ fun ListeningStatsScreen(
                 !shownReport.hasData -> EmptyStats()
                 shownStyle == StatsStyle.OVERVIEW -> OverviewStats(shownReport, viewModel.period, { openList = it }, onTrackClick, onArtistClick, header = recaps)
                 shownStyle == StatsStyle.COMPACT -> CompactStats(shownReport, viewModel.period, { openList = it }, onTrackClick, onArtistClick, header = recaps)
-                else -> StoryStats(shownReport, viewModel.period, { openList = it }, onTrackClick, onArtistClick, header = recaps)
+                // The Recap style is itself the recap of the period, so it does not repeat them.
+                else -> StoryStats(shownReport, viewModel.period, { openList = it }, onTrackClick, onArtistClick)
             }
         }
     }
