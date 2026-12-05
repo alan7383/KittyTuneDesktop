@@ -19,10 +19,12 @@ data class SourceAudioFormat(
     val bitrateBps: Long,
     val channels: Int,
 ) {
-    /** "OPUS • 160 kbps • 48 kHz", as the badge shows it. */
+    /** "OPUS • 160 kbps • 48 kHz", or "FLAC • 2304 kbps • 24-bit • 96 kHz" for lossless, as the badge shows it. */
     fun badgeText(): String = listOfNotNull(
         codec.takeIf { it.isNotBlank() },
         (bitrateBps / 1000).takeIf { it > 0 }?.let { "$it kbps" },
+        // The bit depth is what tells a 16-bit lossless file from a Hi-Res one at the same rate.
+        bitDepth?.takeIf { it > 0 }?.let { "$it-bit" },
         sampleRateHz.takeIf { it > 0 }?.let { khzCompact(it) + " kHz" },
     ).joinToString(" • ")
 

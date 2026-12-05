@@ -28,7 +28,7 @@ class AudioPathRenderTest {
     @Test
     fun `badge names codec bitrate and rate`() {
         assertEquals("OPUS • 160 kbps • 48 kHz", opus.badgeText())
-        assertEquals("FLAC • 44.1 kHz", SourceAudioFormat("FLAC", 44_100, 24, 0L, 2).badgeText())
+        assertEquals("FLAC • 24-bit • 44.1 kHz", SourceAudioFormat("FLAC", 44_100, 24, 0L, 2).badgeText())
     }
 
     @Test
