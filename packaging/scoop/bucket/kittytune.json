@@ -1,15 +1,15 @@
 {
-    "version": "1.9.0",
+    "version": "2.0.0",
     "description": "Desktop music player with SoundCloud integration and synchronized lyrics.",
     "homepage": "https://github.com/alan7383/KittyTuneDesktop",
     "license": {
         "identifier": "GPL-3.0-only",
-        "url": "https://github.com/alan7383/KittyTuneDesktop/blob/v1.9.0/LICENSE"
+        "url": "https://github.com/alan7383/KittyTuneDesktop/blob/v2.0.0/LICENSE"
     },
     "architecture": {
         "64bit": {
-            "url": "https://github.com/alan7383/KittyTuneDesktop/releases/download/v1.9.0/KittyTune-1.9.0-Windows-Portable-x64.zip",
-            "hash": "e3d00fa379391c2068b073ac3ac5388cc5313a611c5d4e41b194d37ac2e962f8",
+            "url": "https://github.com/alan7383/KittyTuneDesktop/releases/download/v2.0.0/KittyTune-2.0.0-Windows-Portable-x64.zip",
+            "hash": "351ab90c0dbe8b7fc50ad3c77738fd7afa916ab67a85b3582a0547e043d468f3",
             "extract_dir": "KittyTune"
         }
     },
@@ -20,7 +20,14 @@
         ]
     ],
     "checkver": {
-        "github": "https://github.com/alan7383/KittyTuneDesktop"
+        "url": "https://api.github.com/repos/alan7383/KittyTuneDesktop/releases?per_page=100",
+        "script": [
+            "$releases = $page | ConvertFrom-Json",
+            "$release = $releases | Where-Object { !$_.draft -and !$_.prerelease -and $_.tag_name -match '^v[0-9]+\\.[0-9]+\\.[0-9]+$' } | Sort-Object { [version]($_.tag_name.Substring(1)) } -Descending | Select-Object -First 1",
+            "if (!$release) { throw 'No stable KittyTune release found' }",
+            "$release.tag_name.Substring(1)"
+        ],
+        "regex": "([0-9]+\\.[0-9]+\\.[0-9]+)"
     },
     "autoupdate": {
         "architecture": {
@@ -29,5 +36,6 @@
             }
         }
     },
-    "notes": "Settings and downloads use the normal KittyTune user directories and are preserved on uninstall. Quit KittyTune before updating through Scoop."
+    "notes": "Settings and downloads use the normal KittyTune user directories and are preserved on uninstall. Quit KittyTune before updating through Scoop.",
+    "post_install": "'scoop' | Set-Content -LiteralPath (Join-Path $dir 'kittytune-package-manager') -Encoding ascii -NoNewline"
 }

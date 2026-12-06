@@ -1,8 +1,8 @@
 # Scoop
 
-`bucket/kittytune.json` installs the official **1.9.0 Windows x64 portable ZIP**,
+`bucket/kittytune.json` installs the official **2.0.0 Windows x64 portable ZIP**,
 extracts its `KittyTune` directory, and creates a Start menu shortcut.
-The release includes its runtime; a separate Java installation is unnecessary.
+The release is a native executable; a separate Java installation is unnecessary.
 This is a local manifest until a Scoop bucket accepts it.
 
 ## Install locally
@@ -30,7 +30,9 @@ maintained custom Scoop bucket. This repository's nested packaging directory
 is **not** itself a bucket URL; do not use `scoop bucket add` against the main
 project expecting it to discover the nested file.
 
-`checkver` follows the upstream stable GitHub release. The `autoupdate` URL
+`checkver` selects the highest stable semantic version from the latest 100 GitHub
+releases, skipping drafts and prereleases. It does not use `/latest`, which
+remains on the 1.9 bridge. The `autoupdate` URL
 keeps the existing x64 portable naming convention; Scoop's updater computes
 the new hash. Recheck that each release still has `KittyTune/KittyTune.exe` and
 `KittyTune/version.txt`, then review the generated version, URL, and hash before
@@ -40,8 +42,13 @@ publishing. No arm64 or 32-bit Windows release is advertised.
 
 The manifest passes the upstream Scoop JSON schema. The portable ZIP was
 downloaded and its SHA-256 independently matched against GitHub release
-metadata. Its executable path and `version.txt` (`1.9.0`) were inspected.
+metadata. Its executable path and `version.txt` (`2.0.0`) were inspected.
 A real Scoop install/upgrade/uninstall needs Windows and remains pending.
 
 References: [app manifests](https://github.com/ScoopInstaller/Scoop/wiki/App-Manifests),
 [autoupdate](https://github.com/ScoopInstaller/Scoop/wiki/App-Manifest-Autoupdate).
+
+The post-install hook writes an ASCII `kittytune-package-manager` marker next
+to the executable, including for custom Scoop roots. The managed-updates source
+branch uses this marker; the current 2.0.0 binary does not implement that new
+contract yet. The marker is removed with Scoop's version directory on uninstall.
