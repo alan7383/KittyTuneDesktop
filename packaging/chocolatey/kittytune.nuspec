@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<package xmlns="http://schemas.microsoft.com/packaging/2015/06/nuspec.xsd">
+  <metadata>
+    <id>kittytune</id>
+    <version>1.9.0</version>
+    <title>KittyTune Desktop</title>
+    <authors>alan7383</authors>
+    <projectUrl>https://github.com/alan7383/KittyTuneDesktop</projectUrl>
+    <licenseUrl>https://github.com/alan7383/KittyTuneDesktop/blob/v1.9.0/LICENSE</licenseUrl>
+    <requireLicenseAcceptance>false</requireLicenseAcceptance>
+    <projectSourceUrl>https://github.com/alan7383/KittyTuneDesktop</projectSourceUrl>
+    <bugTrackerUrl>https://github.com/alan7383/KittyTuneDesktop/issues</bugTrackerUrl>
+    <tags>kittytune music audio player soundcloud</tags>
+    <summary>Desktop music player with SoundCloud integration</summary>
+    <description>KittyTune Desktop is a music player with SoundCloud synchronization, synchronized lyrics, audio effects, and local playback. This package downloads the official Windows x64 MSI. Windows builds are experimental.</description>
+    <releaseNotes>https://github.com/alan7383/KittyTuneDesktop/releases/tag/v1.9.0</releaseNotes>
+  </metadata>
+  <files>
+    <file src="tools\**" target="tools" />
+  </files>
+</package>
