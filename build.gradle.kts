@@ -407,9 +407,9 @@ nucleus {
                 buildArgs.add("--parallelism=$threads")
             }
             if (providers.gradleProperty("graalFallbackCompilation").orNull == "true") {
-                buildArgs.add("-H:+EnableFallbackCompilation")
+                buildArgs.addAll(listOf("-H:+UnlockExperimentalVMOptions", "-H:+EnableFallbackCompilation"))
             }
-            // Extra native-image options for build experiments (space-separated), e.g. '-J-XX:+UseG1GC'.
+            // Extra native-image options for build experiments (space-separated), e.g. '-H:+PrintAnalysisCallTree'.
             providers.gradleProperty("graalExtraBuildArgs").orNull?.split(' ')?.filter { it.isNotBlank() }?.let {
                 buildArgs.addAll(it)
             }
