@@ -1,0 +1,12 @@
+pkgname="kittytune-deb"
+pkgver="1.9.0"
+pkgdesc="Desktop music player with SoundCloud integration and synchronized lyrics"
+arch=('amd64' 'arm64')
+url="https://github.com/alan7383/KittyTuneDesktop"
+license=('GPL-3.0-only')
+gives="kitty-tune"
+breaks=("kitty-tune")
+source_amd64=("https://github.com/alan7383/KittyTuneDesktop/releases/download/v${pkgver}/kitty-tune_${pkgver}_amd64.deb")
+sha256sums_amd64=('f1e12a57b94b095eddf82d950aebebebe7289cd607a03fa1e14d52a28400eed4')
+source_arm64=("https://github.com/alan7383/KittyTuneDesktop/releases/download/v${pkgver}/kitty-tune_${pkgver}_arm64.deb")
+sha256sums_arm64=('76bf75591e38e26ecc47c359c25eafd7cc056bdd0f2f3ab037f29d995980c4d5')
