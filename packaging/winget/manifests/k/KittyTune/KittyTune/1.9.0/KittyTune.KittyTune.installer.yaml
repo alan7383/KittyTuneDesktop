@@ -1,0 +1,24 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.12.0.schema.json
+PackageIdentifier: KittyTune.KittyTune
+PackageVersion: 1.9.0
+InstallerLocale: en-US
+InstallerType: wix
+Scope: user
+InstallModes:
+  - interactive
+  - silent
+  - silentWithProgress
+UpgradeBehavior: install
+Installers:
+  - Architecture: x64
+    InstallerUrl: https://github.com/alan7383/KittyTuneDesktop/releases/download/v1.9.0/KittyTune-1.9.0-x64.msi
+    InstallerSha256: 27FA7D80C099368603A7B66EB0B8AEB3B4B2BB2F0CC5442E7F4DB4ED9FF22938
+    ProductCode: '{9DF07226-2B6C-34A4-BC3B-6BF943961A6D}'
+    AppsAndFeaturesEntries:
+      - DisplayName: KittyTune
+        Publisher: KittyTune
+        DisplayVersion: 1.9.0
+        ProductCode: '{9DF07226-2B6C-34A4-BC3B-6BF943961A6D}'
+        UpgradeCode: '{6F8D30E5-7971-4A7B-A19C-49FB1E5B1234}'
+ManifestType: installer
+ManifestVersion: 1.12.0
