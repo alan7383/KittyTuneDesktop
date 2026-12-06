@@ -1,7 +1,7 @@
 # Pacstall
 
 `kittytune-deb.pacscript` uses Pacstall's `-deb` package support to install the
-official **1.9.0 Debian package**, with separate sources and SHA-256 checksums
+official **2.0.0 Debian package**, with separate sources and SHA-256 checksums
 for amd64 and arm64. Pacstall delegates Debian dependency handling to the
 package manager; no dependencies are guessed or vendored here.
 
@@ -14,18 +14,20 @@ pacstall -I ./packaging/pacstall/kittytune-deb.pacscript
 pacstall -R kittytune-deb
 ```
 
-The downloaded package installs as `kitty-tune` (`gives`); the recipe conflicts
-with a separate installation of that same package. Review Pacstall's proposed
+The downloaded package installs as `kittytune` (`gives`); the recipe declares
+conflicts with both the 1.9 `kitty-tune` name and the 2.0 `kittytune` name. Review Pacstall's proposed
 replacement before proceeding if you installed the deb manually. Settings and
 downloaded music stay in the normal user directories after removal.
 Quit KittyTune before upgrading, and let Pacstall manage its version instead
 of mixing package-manager updates with the in-app updater.
 
-The **1.9.0 release's actual dependencies** include t64 library names, such as
-`libasound2t64` and `libpng16-16t64`. Use a distribution whose apt repositories
-can resolve those dependencies (for example Ubuntu 24.04 or Debian 13); this
-recipe does not make the binary compatible with older distributions. apt must
-reject incompatible systems rather than forcing installation.
+The 2.0 release changed its embedded package name from `kitty-tune` to
+`kittytune` and its installation path to `/opt/KittyTune`. The recipe follows
+those actual bytes. It does not rewrite dependencies or make the package
+compatible with every Debian/Ubuntu version. Let apt resolve its embedded
+metadata, and test upgrades from 1.9 on a disposable host before catalog
+submission. The separate installation smoke workflow detects both packages
+remaining installed after a plain apt upgrade.
 
 ## Submit and update
 
