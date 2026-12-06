@@ -1,6 +1,6 @@
 # Chocolatey
 
-This package downloads the official **1.9.0 Windows x64 MSI** with a pinned
+This package downloads the official **2.0.0 Windows x64 MSI** with a pinned
 SHA-256 and uses Chocolatey's MSI helpers for silent install and removal.
 It is not yet published to the Chocolatey Community Repository.
 
@@ -11,7 +11,7 @@ In PowerShell with Chocolatey installed:
 ```powershell
 Push-Location packaging/chocolatey
 choco pack kittytune.nuspec
-choco install kittytune --version=1.9.0 --source="'.;https://community.chocolatey.org/api/v2/'" --yes
+choco install kittytune --version=2.0.0 --source="'.;https://community.chocolatey.org/api/v2/'" --yes
 choco uninstall kittytune --yes
 Pop-Location
 ```
@@ -48,3 +48,8 @@ was installed; a real Chocolatey install/upgrade/uninstall on Windows is pending
 
 References: [MSI packaging](https://docs.chocolatey.org/en-us/guides/create/create-msi-package/),
 [package creation](https://docs.chocolatey.org/en-us/create/create-packages/).
+
+The 2.0 MSI uses ProductVersion 2.0.0.0 and the release-specific ProductCode
+{1E608713-045B-49B9-A187-C1290093DE03}. Its dual-purpose flags select per-user
+installation by default; the package does not override them. The 1.9→2.0
+installation matrix is provided separately and has not run on Windows here.

@@ -6,8 +6,8 @@ if (-not [Environment]::Is64BitOperatingSystem) {
 $packageArgs = @{
     packageName    = $env:ChocolateyPackageName
     fileType       = 'msi'
-    url64bit       = 'https://github.com/alan7383/KittyTuneDesktop/releases/download/v1.9.0/KittyTune-1.9.0-x64.msi'
-    checksum64     = '27fa7d80c099368603a7b66eb0b8aeb3b4b2bb2f0cc5442e7f4db4ed9ff22938'
+    url64bit       = 'https://github.com/alan7383/KittyTuneDesktop/releases/download/v2.0.0/KittyTune-2.0.0-x64.msi'
+    checksum64     = 'cea3a1e6ba0a0820ece7c304ee34b3a2bc846b6b002869990063a2d42e9ec48e'
     checksumType64 = 'sha256'
     silentArgs     = '/qn /norestart'
     validExitCodes = @(0, 1641, 3010)
