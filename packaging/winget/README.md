@@ -1,6 +1,7 @@
 # WinGet
 
-These manifests install the official **1.9.0 Windows x64 MSI**. They are staged
+These manifests cover the official **2.0.0 Windows x64 MSI**, with the 1.9.0 bridge
+version retained in its own directory. They are staged
 for submission; merging this directory does not publish to the WinGet catalog.
 Windows builds remain experimental, as documented in the main README.
 
@@ -11,8 +12,8 @@ an elevated terminal for the settings command):
 
 ```powershell
 winget settings --enable LocalManifestFiles
-winget validate --manifest packaging/winget/manifests/k/KittyTune/KittyTune/1.9.0
-winget install --manifest packaging/winget/manifests/k/KittyTune/KittyTune/1.9.0
+winget validate --manifest packaging/winget/manifests/k/KittyTune/KittyTune/2.0.0
+winget install --manifest packaging/winget/manifests/k/KittyTune/KittyTune/2.0.0
 ```
 
 After catalog acceptance, the command will be:
@@ -44,8 +45,10 @@ from this version or confuse it with UpgradeCode. Confirm MSI scope again.
 The three manifests pass the upstream WinGet **1.12.0 JSON schemas**. The MSI was
 downloaded, its SHA-256 independently matched against GitHub release metadata,
 and its Property table inspected with `msiinfo export <file> Property`.
-The inspected MSI uses WiX, language 1033, manufacturer/name `KittyTune`, version
-`1.9.0`, and no ALLUSERS property (per-user installation).
+The inspected 2.0 MSI uses WiX, language 1033, manufacturer/name `KittyTune`,
+ProductVersion `2.0.0.0`, ALLUSERS=2 and MSIINSTALLPERUSER=1 (per-user default).
+Its release-specific ProductCode and matching UpgradeCode are read from the
+actual MSI. PackageVersion remains the upstream release version `2.0.0`.
 Windows installation and `winget validate` still need a Windows host.
 
 References: [manifest format](https://learn.microsoft.com/windows/package-manager/package/manifest),
