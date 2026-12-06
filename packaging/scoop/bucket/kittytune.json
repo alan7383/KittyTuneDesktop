@@ -1,0 +1,33 @@
+{
+    "version": "1.9.0",
+    "description": "Desktop music player with SoundCloud integration and synchronized lyrics.",
+    "homepage": "https://github.com/alan7383/KittyTuneDesktop",
+    "license": {
+        "identifier": "GPL-3.0-only",
+        "url": "https://github.com/alan7383/KittyTuneDesktop/blob/v1.9.0/LICENSE"
+    },
+    "architecture": {
+        "64bit": {
+            "url": "https://github.com/alan7383/KittyTuneDesktop/releases/download/v1.9.0/KittyTune-1.9.0-Windows-Portable-x64.zip",
+            "hash": "e3d00fa379391c2068b073ac3ac5388cc5313a611c5d4e41b194d37ac2e962f8",
+            "extract_dir": "KittyTune"
+        }
+    },
+    "shortcuts": [
+        [
+            "KittyTune.exe",
+            "KittyTune"
+        ]
+    ],
+    "checkver": {
+        "github": "https://github.com/alan7383/KittyTuneDesktop"
+    },
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": "https://github.com/alan7383/KittyTuneDesktop/releases/download/v$version/KittyTune-$version-Windows-Portable-x64.zip"
+            }
+        }
+    },
+    "notes": "Settings and downloads use the normal KittyTune user directories and are preserved on uninstall. Quit KittyTune before updating through Scoop."
+}
