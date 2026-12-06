@@ -24,6 +24,10 @@ on:
           - arm64
           - x64
         default: 'all'
+      macos_arm64_graal_args:
+        description: 'Experiments only: Gradle properties replacing the macOS arm64 native-image settings (empty = the defaults below)'
+        type: string
+        default: ''
 
 env:
   GRADLE_OPTS: -Dorg.gradle.jvmargs=-Xmx4g
@@ -128,6 +132,7 @@ jobs:
         env:
           # Kotlin already compiled; keep the Gradle process small so native-image gets the memory.
           GRADLE_OPTS: -Dorg.gradle.jvmargs=-Xmx512m
+          ARM64_GRAAL_ARGS: ${{ inputs.macos_arm64_graal_args }}
         run: |
           GRAAL_ARGS=""
           if [ "${{ matrix.arch }}" = "arm64" ]; then
@@ -137,7 +142,9 @@ jobs:
             # While swapping, GC can push a single method past Graal's 300 s compile limit, which fails the
             # whole build: fallback compilation retries such a method with fewer optimizations instead.
             GRAAL_ARGS="-PgraalBuildHeap=9g -PgraalBuildThreads=1 -PgraalFallbackCompilation=true"
+            if [ -n "$ARM64_GRAAL_ARGS" ]; then GRAAL_ARGS="$ARM64_GRAAL_ARGS"; fi
           fi
+          echo "native-image settings: ${GRAAL_ARGS:-defaults}"
           bash scripts/gradle-retry.sh createGraalvmNativeDistributable packageGraalvmDmg -PdesktopOnly=true -Pkotlin.compiler.execution.strategy=in-process '-Dorg.gradle.jvmargs=-Xmx512m -Dfile.encoding=UTF-8' $GRAAL_ARGS --no-daemon --no-configuration-cache --console=plain
 
       - name: Get version from tag

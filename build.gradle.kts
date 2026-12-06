@@ -126,7 +126,14 @@ dependencies {
 
     val javacvVersion = "1.5.10"
     implementation("org.bytedeco:javacv:$javacvVersion") {
-        exclude(group = "org.bytedeco", module = "opencv")
+        // The app only uses JavaCV's FFmpeg classes (FFmpegFrameGrabber/Recorder, Frame). JavaCV also pulls in the
+        // presets of its other grabbers and of OCR/BLAS, which nothing here calls. Nucleus registers every native
+        // method it finds on the classpath for JNI, so these ~26,700 native methods (OpenBLAS alone: 14,661) were
+        // compiled into the image for nothing and made native-image need several GB more to build.
+        listOf(
+            "opencv", "openblas", "leptonica", "tesseract", "flycapture", "libdc1394", "libfreenect",
+            "libfreenect2", "librealsense", "librealsense2", "videoinput", "artoolkitplus",
+        ).forEach { exclude(group = "org.bytedeco", module = it) }
     }
     implementation("org.bytedeco:ffmpeg:6.1.1-$javacvVersion")
 
@@ -401,6 +408,10 @@ nucleus {
             }
             if (providers.gradleProperty("graalFallbackCompilation").orNull == "true") {
                 buildArgs.add("-H:+EnableFallbackCompilation")
+            }
+            // Extra native-image options for build experiments (space-separated), e.g. '-J-XX:+UseG1GC'.
+            providers.gradleProperty("graalExtraBuildArgs").orNull?.split(' ')?.filter { it.isNotBlank() }?.let {
+                buildArgs.addAll(it)
             }
             garbageCollector.set(dev.nucleusframework.desktop.application.dsl.NativeImageGarbageCollector.G1)
             autoIncludeResources.set(true)
