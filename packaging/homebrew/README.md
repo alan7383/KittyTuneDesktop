@@ -1,9 +1,8 @@
 # Homebrew Cask
 
-`Casks/kittytune.rb` installs the official **1.9.0 macOS DMG** for Apple Silicon
+`Casks/kittytune.rb` installs the official **2.0.0 macOS DMG** for Apple Silicon
 or Intel. Each architecture has its own verified SHA-256. macOS 12 or later is
-required because the native media helpers target that version, even though the
-release's top-level Info.plist reports an older minimum.
+required by both native helpers and the inspected release Info.plist.
 macOS support remains experimental.
 
 ## Install from a local tap
@@ -46,7 +45,7 @@ both architectures before publishing. Do not use `sha256 :no_check`.
 
 Both DMGs were downloaded, their SHA-256 values independently matched against
 GitHub release metadata, and their `KittyTune.app/Contents/Info.plist` inspected
-(version `1.9.0`, bundle ID `com.alananasss.kittytune`). Ruby syntax passes.
+(version `2.0.0`, minimum macOS `12.0`, bundle ID `com.alananasss.kittytune`). Ruby syntax passes.
 Homebrew audit and actual install/launch/uninstall require macOS and remain
 pending.
 
