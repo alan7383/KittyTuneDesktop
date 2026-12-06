@@ -1,0 +1,40 @@
+name: Prepare package-manager update
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Stable release tag, or leave empty to select the highest stable version
+        required: false
+        type: string
+  release:
+    types: [published]
+permissions:
+  contents: read
+jobs:
+  prepare:
+    if: github.event_name == 'workflow_dispatch' || (!github.event.release.prerelease && !github.event.release.draft)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Install MSI metadata reader
+        run: sudo apt-get update && sudo apt-get install -y msitools
+      - name: Prepare verified updates
+        env:
+          RELEASE_TAG: ${{ inputs.tag || github.event.release.tag_name }}
+        run: |
+          args=()
+          if [ -n "$RELEASE_TAG" ]; then args+=(--tag "$RELEASE_TAG"); fi
+          python packaging/release-tools/refresh.py --assets-dir "$RUNNER_TEMP/package-assets" --download --write "${args[@]}"
+          git diff --binary > package-update.patch
+          # Newly created WinGet version directories are not in git diff until staged.
+          git add packaging/winget packaging/scoop packaging/chocolatey packaging/homebrew packaging/pacstall
+          git diff --cached --binary > package-update.patch
+      - uses: actions/upload-artifact@v7
+        with:
+          name: package-update
+          path: package-update.patch
+          if-no-files-found: error
