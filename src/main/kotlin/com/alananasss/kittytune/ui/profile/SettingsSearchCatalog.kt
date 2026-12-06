@@ -230,7 +230,14 @@ internal fun buildSettingsSearchCatalog(os: String): List<SettingsSearchEntry> =
         )
         control("settings_group_sidebar_items", "sidebar_items_hint", aliasKeys = listOf("action_reorder"))
         for ((id, destination) in SidebarDestinations.ALL) {
-            if (id != "home") control(destination.labelKey, highlightKey = "sidebar_$id", groupKey = "settings_group_sidebar_items")
+            if (id != "home") {
+                control(
+                    destination.labelKey,
+                    highlightKey = "sidebar_$id",
+                    groupKey = "settings_group_sidebar_items",
+                    aliasKeys = if (id == PlayerPreferences.SIDEBAR_NAV_STATS) listOf("listening_stats_title") else emptyList(),
+                )
+            }
         }
         control("lib_create", groupKey = "customize_section_library")
         control("history_title", groupKey = "customize_section_library")

@@ -132,18 +132,23 @@ internal object SidebarMorph {
  *
  * @param progress 0 leaves the label exactly as it was; 1 is fully away.
  */
-fun Modifier.pushedBack(progress: Float): Modifier {
+fun Modifier.pushedBack(
+    progress: Float,
+    maxWidth: Dp = Dp.Unspecified,
+): Modifier {
     if (progress <= 0f) return this
     return this
         .layout { measurable, constraints ->
-            // Measured with no width limit at all, so the label keeps every letter it had while it
-            // recedes. Measured against the shrinking width instead, it would ellipsise its way out —
-            // "Explorer", "Explore…", "Exp…", "E…" — which is a label being truncated, not one being
-            // pushed back, and it is the same re-measuring that used to stack it one letter per line.
-            // Only while it is actually leaving: at rest the row is laid out normally, so a label too
-            // long for a narrow sidebar still ellipsises the way it always did.
+            // Measured at the resting expanded width when provided (or unconstrained otherwise), so
+            // labels neither re-ellipsise letter-by-letter as they recede nor lose their resting
+            // ellipsis while opening and snap back to "..." once the spring settles.
+            val expandedMaxPx = if (maxWidth != Dp.Unspecified) {
+                maxWidth.roundToPx().coerceAtLeast(0)
+            } else {
+                Constraints.Infinity
+            }
             val placeable = measurable.measure(
-                constraints.copy(minWidth = 0, maxWidth = Constraints.Infinity)
+                constraints.copy(minWidth = 0, maxWidth = expandedMaxPx)
             )
             val width = (placeable.width * (1f - progress)).roundToInt().coerceAtLeast(0)
             layout(width, placeable.height) { placeable.placeRelative(0, 0) }

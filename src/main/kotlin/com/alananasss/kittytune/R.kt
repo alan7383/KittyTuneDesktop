@@ -182,6 +182,7 @@ object R {
         const val nav_welcome = "nav_welcome"
         const val nav_login = "nav_login"
         const val nav_search = "nav_search"
+        const val nav_stats = "nav_stats"
         const val welcome_title = "welcome_title"
         const val welcome_subtitle = "welcome_subtitle"
         const val login_title = "login_title"

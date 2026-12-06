@@ -972,6 +972,7 @@
     <string name="nav_login">Giriş Yap</string>
     <string name="nav_profile">Profil</string>
     <string name="nav_search">Ara</string>
+    <string name="nav_stats">İstatistikler</string>
     <string name="nav_welcome">Hoş Geldiniz</string>
     <string name="new_releases_all_playlists">Tüm Çalma Listeleri</string>
     <string name="new_releases_popular_tracks">Popüler Parçalar</string>

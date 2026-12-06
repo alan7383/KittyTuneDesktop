@@ -972,6 +972,7 @@
     <string name="nav_login">Вход</string>
     <string name="nav_profile">Профиль</string>
     <string name="nav_search">Поиск</string>
+    <string name="nav_stats">Статистика</string>
     <string name="nav_welcome">Добро пожаловать</string>
     <string name="new_releases_all_playlists">Все плейлисты</string>
     <string name="new_releases_popular_tracks">Популярные треки</string>

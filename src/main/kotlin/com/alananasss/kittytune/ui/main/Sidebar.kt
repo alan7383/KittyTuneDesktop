@@ -141,8 +141,9 @@ fun Sidebar(
     // schedule here could only ever finish too early or too late, which is the "doesn't look smooth, it
     // looks abrupt" half of the report. See [SidebarMorph] for the rest of the reasoning.
     BoxWithConstraints(modifier) {
+    val expandedWidth = libraryViewModel.sidebarWidth.dp
     val collapse = SidebarMorph.progressFor(
-        expanded = libraryViewModel.sidebarWidth.dp,
+        expanded = expandedWidth,
         actual = maxWidth,
     )
 
@@ -191,6 +192,7 @@ fun Sidebar(
                             iconSelected = destination.iconSelected,
                             iconUnselected = destination.iconUnselected,
                             collapse = collapse,
+                            expandedWidth = expandedWidth,
                         ) {
                             playerViewModel.showLyricsSheet = false
                             when {
@@ -239,6 +241,7 @@ fun Sidebar(
             navController = navController,
             libraryViewModel = libraryViewModel,
             collapse = collapse,
+            expandedWidth = expandedWidth,
         )
     }
     }
@@ -279,6 +282,7 @@ private fun SidebarProfileRow(
     navController: NavController,
     libraryViewModel: LibraryViewModel,
     collapse: Float,
+    expandedWidth: Dp = 300.dp,
 ) {
     var showMenu by remember { mutableStateOf(false) }
     var showAboutDialog by remember { mutableStateOf(false) }
@@ -337,7 +341,8 @@ private fun SidebarProfileRow(
                             modifier = Modifier.size(SidebarMorph.ICON_SIZE).clip(CircleShape),
                         )
                     }
-                    Box(Modifier.pushedBack(collapse).padding(start = SidebarMorph.LABEL_GAP)) {
+                    val maxLabelWidth = (expandedWidth - SidebarMorph.ICON_INSET - SidebarMorph.ICON_SIZE - 8.dp).coerceAtLeast(0.dp)
+                    Box(Modifier.pushedBack(collapse, maxWidth = maxLabelWidth).padding(start = SidebarMorph.LABEL_GAP)) {
                         Text(
                             text = name,
                             style = MaterialTheme.typography.titleSmall,
@@ -1467,6 +1472,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.LibraryContent(
      * the handover to cut (issue #33). See [SidebarMorph].
      */
     collapse: Float = 0f,
+    expandedWidth: Dp? = if (fullScreen) null else libraryViewModel.sidebarWidth.dp,
     onOpen: (LibEntry) -> Unit,
     onRightClick: (LibEntry) -> (() -> Unit)?,
 ) {
@@ -1524,7 +1530,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.LibraryContent(
                 state = compactListState
             ) {
                 items(entries, key = { it.key }) { entry ->
-                    CompactListRow(entry, collapse = collapse, onRightClick = onRightClick(entry)) { onOpen(entry) }
+                    CompactListRow(entry, collapse = collapse, expandedWidth = expandedWidth, onRightClick = onRightClick(entry)) { onOpen(entry) }
                 }
             }
 
@@ -1534,7 +1540,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.LibraryContent(
                 state = listState
             ) {
                 items(entries, key = { it.key }) { entry ->
-                    LibraryRow(entry, collapse = collapse, onRightClick = onRightClick(entry)) { onOpen(entry) }
+                    LibraryRow(entry, collapse = collapse, expandedWidth = expandedWidth, onRightClick = onRightClick(entry)) { onOpen(entry) }
                 }
             }
 
@@ -1587,6 +1593,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.LibraryContent(
 private fun CompactListRow(
     entry: LibEntry,
     collapse: Float = 0f,
+    expandedWidth: Dp? = null,
     onRightClick: (() -> Unit)? = null,
     onClick: () -> Unit,
 ) {
@@ -1617,7 +1624,9 @@ private fun CompactListRow(
                 Spacer(Modifier.width(6.dp))
             }
         }
-        Box(modifier = Modifier.pushedBack(collapse)) {
+        val leadingWidth = if (entry.isPinned) 17.dp else if (entry.icon != null) 20.dp else 0.dp
+        val maxLabelWidth = expandedWidth?.let { (it - 24.dp - leadingWidth).coerceAtLeast(0.dp) } ?: Dp.Unspecified
+        Box(modifier = Modifier.pushedBack(collapse, maxWidth = maxLabelWidth)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     entry.title,
@@ -1654,6 +1663,7 @@ private fun CompactListRow(
 private fun LibraryRow(
     entry: LibEntry,
     collapse: Float = 0f,
+    expandedWidth: Dp? = null,
     onRightClick: (() -> Unit)? = null,
     onClick: () -> Unit,
 ) {
@@ -1667,9 +1677,10 @@ private fun LibraryRow(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             EntryArtwork(entry, Modifier.size(48.dp), iconFraction = 0.5f)
+            val maxLabelWidth = expandedWidth?.let { (it - 72.dp).coerceAtLeast(0.dp) } ?: Dp.Unspecified
             Box(
                 modifier = Modifier
-                    .pushedBack(collapse)
+                    .pushedBack(collapse, maxWidth = maxLabelWidth)
                     .padding(start = 12.dp)
             ) {
                 Column {
@@ -1934,12 +1945,13 @@ private val RAIL_ACTIONS_HEIGHT = 40.dp
 private val NAV_ITEM_INSET = 6.dp
 
 @Composable
-private fun SidebarNavItem(
+internal fun SidebarNavItem(
     label: String,
     selected: Boolean,
     iconSelected: ImageVector,
     iconUnselected: ImageVector,
     collapse: Float = 0f,
+    expandedWidth: Dp = 300.dp,
     onClick: () -> Unit,
 ) {
     // Material's navigation indicator: the current destination sits on a secondary-container pill,
@@ -1992,7 +2004,8 @@ private fun SidebarNavItem(
             )
             // The gap goes inside the part that is leaving, so the row closes up completely rather
             // than keeping 14 dp of nothing beside the icon.
-            Box(Modifier.pushedBack(collapse).padding(start = SidebarMorph.LABEL_GAP)) {
+            val maxLabelWidth = (expandedWidth - NAV_ITEM_INSET - SidebarMorph.ICON_INSET - SidebarMorph.ICON_SIZE - 8.dp).coerceAtLeast(0.dp)
+            Box(Modifier.pushedBack(collapse, maxWidth = maxLabelWidth).padding(start = SidebarMorph.LABEL_GAP)) {
                 Text(
                     text = label,
                     style = MaterialTheme.typography.titleSmall,

@@ -978,6 +978,7 @@
     <string name="nav_login">Entrar</string>
     <string name="nav_profile">Perfil</string>
     <string name="nav_search">Pesquisar</string>
+    <string name="nav_stats">Estatísticas</string>
     <string name="nav_welcome">Boas-vindas</string>
     <string name="new_releases_all_playlists">Todas as playlists</string>
     <string name="new_releases_popular_tracks">Faixas populares</string>

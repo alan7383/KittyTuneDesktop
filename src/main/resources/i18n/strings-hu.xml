@@ -972,6 +972,7 @@
     <string name="nav_login">Belépés</string>
     <string name="nav_profile">Profil</string>
     <string name="nav_search">Keresés</string>
+    <string name="nav_stats">Statisztika</string>
     <string name="nav_welcome">Üdvözlet</string>
     <string name="new_releases_all_playlists">Összes Playlist</string>
     <string name="new_releases_popular_tracks">Népszerű Számok</string>

@@ -51,7 +51,7 @@ internal object SidebarDestinations {
         Destination(PlayerPreferences.SIDEBAR_NAV_SYNC, "sync_settings", "sync_title", Icons.Filled.Devices, Icons.Outlined.Devices),
         // opens the settings on the pet's own page (see Sidebar)
         Destination(PlayerPreferences.SIDEBAR_NAV_PET, "settings", "pet_settings_title", Icons.Filled.Pets, Icons.Outlined.Pets),
-        Destination(PlayerPreferences.SIDEBAR_NAV_STATS, "listening_stats", "listening_stats_title", Icons.Filled.Leaderboard, Icons.Outlined.Leaderboard),
+        Destination(PlayerPreferences.SIDEBAR_NAV_STATS, "listening_stats", "nav_stats", Icons.Filled.Leaderboard, Icons.Outlined.Leaderboard),
         Destination(PlayerPreferences.SIDEBAR_NAV_HISTORY, "history", "history_title", Icons.Filled.WatchLater, Icons.Outlined.WatchLater),
         Destination(PlayerPreferences.SIDEBAR_NAV_SETTINGS, "settings", "profile_menu_settings", Icons.Filled.Settings, Icons.Outlined.Settings),
         Destination(PlayerPreferences.SIDEBAR_NAV_EQUALIZER, "equalizer", "equalizer_title", Icons.Filled.Equalizer, Icons.Outlined.Equalizer),
