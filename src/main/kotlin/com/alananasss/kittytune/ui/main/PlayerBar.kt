@@ -52,7 +52,6 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -786,28 +785,56 @@ private fun lerpByWidth(width: Dp, from: Pair<Dp, Dp>, to: Pair<Dp, Dp>): Dp {
 @Composable
 private fun PlaybackProgressRow(vm: PlayerViewModel) {
     PlaybackSeekBar(vm) { position, duration, slider ->
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = makeTimeString(position),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            slider(Modifier.weight(1f).padding(horizontal = 8.dp))
+        val showRemaining = rememberShowRemainingTime()
+        PlaybackProgressRowContent(
+            position = position,
+            duration = duration,
+            showRemaining = showRemaining,
+            onToggleRemaining = { PlayerPreferences().setShowRemainingTime(it) },
+            slider = slider,
+        )
+    }
+}
 
-            val showRemaining = rememberShowRemainingTime()
-            Text(
-                text = if (showRemaining) "-" + makeTimeString(duration - position) else makeTimeString(duration),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.End,
-                // Reserve room for either time label so toggling it keeps the slider in place.
-                modifier = Modifier
-                    .widthIn(min = 52.dp)
-                    .clip(RoundedCornerShape(6.dp))
-                    .clickable { PlayerPreferences().setShowRemainingTime(!showRemaining) }
-                    .padding(horizontal = 4.dp, vertical = 2.dp),
-            )
-        }
+/**
+ * Elapsed time, seek bar and duration/remaining label with symmetric spacing on both sides of the
+ * slider and tabular digits so ticks never jitter the track.
+ */
+@Composable
+internal fun PlaybackProgressRowContent(
+    position: Long,
+    duration: Long,
+    showRemaining: Boolean,
+    onToggleRemaining: (Boolean) -> Unit,
+    slider: @Composable (Modifier) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val timeStyle = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum")
+    Row(
+        modifier = modifier,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = makeTimeString(position),
+            style = timeStyle,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            softWrap = false,
+            modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
+        )
+        slider(Modifier.weight(1f).padding(horizontal = 4.dp))
+
+        Text(
+            text = if (showRemaining) "-" + makeTimeString((duration - position).coerceAtLeast(0L)) else makeTimeString(duration),
+            style = timeStyle,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            softWrap = false,
+            modifier = Modifier
+                .clip(RoundedCornerShape(6.dp))
+                .clickable { onToggleRemaining(!showRemaining) }
+                .padding(horizontal = 4.dp, vertical = 2.dp),
+        )
     }
 }
 
