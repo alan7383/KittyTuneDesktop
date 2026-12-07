@@ -50,3 +50,10 @@ Homebrew audit and actual install/launch/uninstall require macOS and remain
 pending.
 
 Reference: [Cask Cookbook](https://docs.brew.sh/Cask-Cookbook).
+
+The dedicated Homebrew workflow runs style, online audit and livecheck, installs
+into a disposable local tap, checks the installed app version and removes it.
+It retains Homebrew's default quarantine/Gatekeeper behavior; it does not bypass
+security checks or assert that an unsigned app can launch without user approval.
+Livecheck now examines stable GitHub releases rather than the pinned 1.9 latest
+flag, matching the Scoop and central release updater's release selection.

@@ -12,7 +12,14 @@ cask "kittytune" do
 
   livecheck do
     url :url
-    strategy :github_latest
+    regex(/^v?(\d+\.\d+\.\d+)$/i)
+    strategy :github_releases do |json, regex|
+      json.filter_map do |release|
+        next if release["draft"] || release["prerelease"]
+
+        release["tag_name"]&.match(regex)&.captures&.first
+      end
+    end
   end
 
   # Native media helpers are built for macOS 12 or later.
