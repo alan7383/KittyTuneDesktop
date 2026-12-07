@@ -20,7 +20,8 @@ $old | Set-Content "$bucket/bucket/kittytune.json" -Encoding utf8
 & git -C $bucket config user.email 'fixture@example.invalid'
 & git -C $bucket add bucket/kittytune.json
 & git -C $bucket commit -m 'Fixture: official 1.9 package'
-& $scoop bucket add kittytune-ci $bucket
+$bucketUrl = ([System.Uri]::new($bucket)).AbsoluteUri
+& $scoop bucket add kittytune-ci $bucketUrl
 if ($LASTEXITCODE) { throw 'Cannot register local Scoop bucket' }
 & $scoop install kittytune-ci/kittytune
 if ($LASTEXITCODE) { throw 'Scoop 1.9 installation failed' }
