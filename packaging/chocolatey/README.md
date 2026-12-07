@@ -53,3 +53,10 @@ The 2.0 MSI uses ProductVersion 2.0.0.0 and the release-specific ProductCode
 {1E608713-045B-49B9-A187-C1290093DE03}. Its dual-purpose flags select per-user
 installation by default; the package does not override them. The 1.9→2.0
 installation matrix is provided separately and has not run on Windows here.
+
+The `Chocolatey package lifecycle` workflow packs the verified 1.9 definition
+and the current 2.0 definition into a disposable local package feed, installs
+and upgrades through the real Chocolatey CLI, checks the exact per-user MSI
+registrations, removes the application and verifies that user data survives.
+It uploads Chocolatey's log for diagnosis and never pushes either nupkg to a
+public feed. Check the actual hosted result before declaring this gate passed.
