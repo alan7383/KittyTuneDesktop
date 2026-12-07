@@ -52,3 +52,10 @@ The post-install hook writes an ASCII `kittytune-package-manager` marker next
 to the executable, including for custom Scoop roots. The managed-updates source
 branch uses this marker; the current 2.0.0 binary does not implement that new
 contract yet. The marker is removed with Scoop's version directory on uninstall.
+
+The `Scoop package lifecycle` workflow now installs the real Scoop CLI on a
+clean Windows runner and uses a disposable local Git bucket containing the
+verified 1.9 and 2.0 manifests. It checks installation, a genuine version upgrade,
+the ownership marker, a ten-second native launch, removal and user-data retention.
+Fixture commits stay on that runner and are never pushed. Hosted results, not
+manifest schema checks alone, determine whether this lifecycle passes.
