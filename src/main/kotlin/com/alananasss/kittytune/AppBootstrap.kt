@@ -91,6 +91,7 @@ object AppBootstrap {
         val defaultHandler = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
             if (isBenign(throwable)) return@setDefaultUncaughtExceptionHandler
+            com.alananasss.kittytune.core.NativeRuntime.dumpHeapOnOutOfMemory(throwable)
             defaultHandler?.uncaughtException(thread, throwable) ?: throwable.printStackTrace()
         }
 

@@ -435,7 +435,10 @@ fun main(args: Array<String>) {
         CompositionLocalProvider(
             dev.nucleusframework.window.tao.LocalWindowExceptionHandlerFactory provides dev.nucleusframework.window.tao.WindowExceptionHandlerFactory { _ ->
                 androidx.compose.ui.window.WindowExceptionHandler { throwable ->
-                    if (!isBenignWindowFailure(throwable)) throw throwable
+                    if (!isBenignWindowFailure(throwable)) {
+                        com.alananasss.kittytune.core.NativeRuntime.dumpHeapOnOutOfMemory(throwable)
+                        throw throwable
+                    }
                 }
             }
         ) {

@@ -82,6 +82,29 @@ object NativeRuntime {
         default("compose.application.resources.dir", resolveResourcesDir(rootDir).absolutePath)
     }
 
+    @Volatile private var heapDumped = false
+
+    /**
+     * Writes a heap dump the first time an [OutOfMemoryError] reaches a crash handler, to see what filled the
+     * heap. GraalVM's own -XX:+HeapDumpOnOutOfMemoryError cannot be used: its path is fixed before `main`
+     * runs (immutable option), and the working directory may be the read-only install directory. Only the
+     * newest dump is kept, as each can be as large as the heap. Needs `--enable-monitoring=heapdump`.
+     */
+    fun dumpHeapOnOutOfMemory(throwable: Throwable) {
+        if (!isNativeImage || heapDumped) return
+        if (generateSequence(throwable) { it.cause }.take(16).none { it is OutOfMemoryError }) return
+        heapDumped = true
+        try {
+            val dir = File(AppDirs.cacheDir, "heapdumps").apply { mkdirs() }
+            dir.listFiles { file -> file.isFile && file.name.endsWith(".hprof") }?.forEach { it.delete() }
+            val file = File(dir, "kittytune-oom-${System.currentTimeMillis()}.hprof")
+            org.graalvm.nativeimage.VMRuntime.dumpHeap(file.absolutePath, true)
+            System.err.println("KittyTune: heap dump written to ${file.absolutePath}")
+        } catch (_: Throwable) {
+            // Out of memory: nothing more to try.
+        }
+    }
+
     /**
      * Resolves the directory containing shipped app resources (`fonts/`): checks `resources/` first,
      * then the executable directory itself (used by Nucleus `copyGraalvmAppResources`), then macOS

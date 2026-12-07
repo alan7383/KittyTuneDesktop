@@ -397,7 +397,18 @@ nucleus {
                     dev.nucleusframework.desktop.application.dsl.NativeImageOptimization.LEVEL_2
                 },
             )
-            maxHeapSize.set(if (desktopIsLinux || desktopIsMac) "384m" else "512m")
+            // A guard, not a reservation: the live heap stays near 70-90 MB and the Serial GC only commits what it
+            // uses. The former 384m (Linux, macOS) / 512m ceilings ended long sessions with "Garbage-collected heap
+            // size exceeded".
+            maxHeapSize.set("2g")
+            buildArgs.addAll(
+                // The young generation defaults to 10% of the ceiling; pin it where the old ceilings put it, so the
+                // eden kept resident does not grow with the higher ceiling.
+                "-R:MaxNewSize=${if (desktopIsLinux || desktopIsMac) "38m" else "51m"}",
+                // NativeRuntime.dumpHeapOnOutOfMemory writes a heap dump when an OutOfMemoryError reaches a crash
+                // handler, to see what filled the heap.
+                "--enable-monitoring=heapdump",
+            )
             providers.gradleProperty("graalBuildHeap").orNull?.let { heap ->
                 require(Regex("[1-9][0-9]*[mMgG]").matches(heap)) { "graalBuildHeap must be a positive size such as 8g" }
                 buildArgs.add("-J-Xmx$heap")
