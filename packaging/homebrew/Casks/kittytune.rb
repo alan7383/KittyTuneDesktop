@@ -17,13 +17,13 @@ cask "kittytune" do
       json.filter_map do |release|
         next if release["draft"] || release["prerelease"]
 
-        release["tag_name"]&.match(regex)&.captures&.first
+        release["tag_name"]&.[](regex, 1)
       end
     end
   end
 
   # Native media helpers are built for macOS 12 or later.
-  depends_on macos: ">= :monterey"
+  depends_on macos: :monterey
 
   app "KittyTune.app"
 
