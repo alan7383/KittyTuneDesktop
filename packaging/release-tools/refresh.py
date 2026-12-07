@@ -134,7 +134,9 @@ def plan(root, release, assets, properties=None):
         if properties is None or tuple(map(int, properties['ProductVersion'].split('.'))) not in (tuple(map(int, version.split('.'))), (*map(int, version.split('.')), 0)): raise ValueError('MSI ProductVersion mismatch')
         write(script, text)
         uninstall = path.parent/'tools/chocolateyuninstall.ps1'
-        text = replace_one(uninstall.read_text(), r'(/x )\{[0-9A-Fa-f-]+\}', lambda m:m[1]+properties['ProductCode'])
+        # Uninstall-ChocolateyPackage supplies /x for MSI packages. Normalize
+        # legacy scripts too, so refreshes cannot produce a duplicate switch.
+        text = replace_one(uninstall.read_text(), r"(-SilentArgs ')(?:/x\s+)?\{[0-9A-Fa-f-]+\}", lambda m:m[1]+properties['ProductCode'])
         write(uninstall, text)
     path = root/'packaging/homebrew/Casks/kittytune.rb'
     if path.exists():
