@@ -98,6 +98,8 @@ object AppBootstrap {
         // 0. Memory diagnostics, before anything has had a chance to allocate. Does nothing at all
         //    unless the launcher asked for it, which only the diagnostic build does (issue #33).
         com.alananasss.kittytune.utils.MemoryDiagnostics.start()
+        // Native build: one heap dump if the live heap grows far past its usual size (leak hunting).
+        com.alananasss.kittytune.core.NativeRuntime.startHeapWatch()
 
         // 1. Core config + persistence.
         Config.init()
