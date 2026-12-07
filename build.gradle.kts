@@ -257,7 +257,9 @@ nucleus {
         // options apply to development runs (`./gradlew run`), which are a plain JVM; the shipped executable gets
         // its heap ceiling and collector from graalvm { maxHeapSize, garbageCollector } and its system
         // properties from NativeRuntime.configure().
-        jvmArgs("-Xmx512m", "-XX:+UseG1GC", "-DORT_DISABLE_TELEMETRY=1", "--enable-native-access=ALL-UNNAMED")
+        jvmArgs("-Xmx512m", "-XX:+UseG1GC", "-DORT_DISABLE_TELEMETRY=1", "--enable-native-access=ALL-UNNAMED",
+            // TaoDelaySchedulerFix reaches the executor inside Executors' wrapper.
+            "--add-opens=java.base/java.util.concurrent=ALL-UNNAMED")
 
         nativeDistributions {
             outputBaseDir.set(desktopDistributionDirectory)
@@ -408,6 +410,8 @@ nucleus {
                 // NativeRuntime.dumpHeapOnOutOfMemory writes a heap dump when an OutOfMemoryError reaches a crash
                 // handler, to see what filled the heap.
                 "--enable-monitoring=heapdump",
+                // TaoDelaySchedulerFix reaches the executor inside Executors' wrapper.
+                "--add-opens=java.base/java.util.concurrent=ALL-UNNAMED",
             )
             providers.gradleProperty("graalBuildHeap").orNull?.let { heap ->
                 require(Regex("[1-9][0-9]*[mMgG]").matches(heap)) { "graalBuildHeap must be a positive size such as 8g" }
