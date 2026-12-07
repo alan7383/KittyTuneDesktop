@@ -394,8 +394,13 @@ object LyricsMatcher {
     /** Two songs released as one track, "your love / narcotic": a slash with spaces around it. */
     private val DOUBLE_TITLE_SLASH = Regex("""\s+//?\s+""")
 
-    /** Characters an artist credit keeps; the rest of an uploaded name is decoration. */
-    private val ARTIST_DECORATION = Regex("""[^\p{L}\p{Nd}\s\-&'$]""")
+    /**
+     * Decoration around an uploaded name ("★ Artist ★", "Artist |"): a character an artist credit does not keep,
+     * unless it sits between two letters or digits, where it is part of the name: "Au/Ra", "AC/DC", "P!nk",
+     * "will.i.am". Stripped everywhere, "Au/Ra" was searched as "AuRa" and missed its word-synced lyrics.
+     */
+    private val ARTIST_DECORATION =
+        Regex("""(?<![\p{L}\p{Nd}])[^\p{L}\p{Nd}\s\-&'$]|[^\p{L}\p{Nd}\s\-&'$](?![\p{L}\p{Nd}])""")
 
     /**
      * Tie-breaking nudge for the user's configured provider order, in `[0f, MAX_PROVIDER_PRIORITY_BONUS]`.
