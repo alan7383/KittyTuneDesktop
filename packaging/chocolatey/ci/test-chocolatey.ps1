@@ -16,18 +16,25 @@ if ($LASTEXITCODE) { throw 'Cannot pack 1.9 fixture' }
 if ($LASTEXITCODE) { throw 'Cannot pack 2.0 candidate' }
 $oldCode = '{9DF07226-2B6C-34A4-BC3B-6BF943961A6D}'
 $newCode = '{1E608713-045B-49B9-A187-C1290093DE03}'
-$registry = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall'
-function Test-Registered($Code) { Test-Path "$registry\$Code" }
+Add-Type -Namespace KittyTuneSmoke -Name Msi -MemberDefinition @'
+[System.Runtime.InteropServices.DllImport("msi.dll", EntryPoint = "MsiQueryProductStateW", CharSet = System.Runtime.InteropServices.CharSet.Unicode, ExactSpelling = true)]
+public static extern int QueryProductState(string productCode);
+'@
+function Test-Registered($Code) {
+    $state = [KittyTuneSmoke.Msi]::QueryProductState($Code)
+    Write-Host "MSI product $Code state: $state"
+    return ($state -eq 5)
+}
 function Assert-Exit($Action) {
     if ($LASTEXITCODE -notin @(0,1641,3010)) { throw "$Action failed with exit $LASTEXITCODE" }
 }
 try {
     & choco install kittytune --version=1.9.0 "--source=$feed" --yes --no-progress --execution-timeout=180
     Assert-Exit 'Chocolatey installation'
-    if (!(Test-Registered $oldCode)) { throw 'The 1.9 per-user MSI is not registered' }
+    if (!(Test-Registered $oldCode)) { throw 'The 1.9 MSI is not registered' }
     & choco upgrade kittytune --version=2.0.0 "--source=$feed" --yes --no-progress --execution-timeout=180
     Assert-Exit 'Chocolatey upgrade'
-    if (!(Test-Registered $newCode)) { throw 'The 2.0 per-user MSI is not registered' }
+    if (!(Test-Registered $newCode)) { throw 'The 2.0 MSI is not registered' }
     if (Test-Registered $oldCode) { throw 'The old MSI remains registered after upgrade' }
     & choco uninstall kittytune --yes --no-progress --execution-timeout=180
     Assert-Exit 'Chocolatey uninstall'
