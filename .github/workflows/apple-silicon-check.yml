@@ -1,0 +1,51 @@
+name: Apple Silicon fallback validation
+on:
+  push:
+    branches: [packaging/homebrew]
+    paths: ['.github/workflows/apple-silicon-check.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  apple-silicon:
+    runs-on: xcode-27
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: cask-check
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          repository: ilgiova237/KittyTuneDesktop
+          ref: 29d2bc7cfa6b1d613b35fc43538bbced73ab6b02
+          path: installer-check
+          persist-credentials: false
+      - name: Confirm native Apple Silicon
+        run: |
+          test "$(uname -m)" = arm64
+          sw_vers
+          brew --version
+      - name: Validate and exercise the Homebrew cask
+        working-directory: cask-check
+        env:
+          HOMEBREW_GITHUB_API_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          HOMEBREW_NO_AUTO_UPDATE: '1'
+        run: bash packaging/homebrew/ci/test-homebrew.sh
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Exercise the official Apple Silicon DMG lifecycle
+        working-directory: installer-check
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RUNNER_KIND: ${{ runner.environment }}
+        run: |
+          python -m unittest discover -s packaging/install-checks/tests -v
+          python -u packaging/install-checks/smoke.py --kind dmg --from-tag v1.9.0 --to-tag v2.0.0
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: apple-silicon-lifecycle-diagnostics
+          path: ${{ runner.temp }}/kittytune-install-smoke/*.log
+          if-no-files-found: ignore
