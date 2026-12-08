@@ -74,6 +74,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import com.alananasss.kittytune.core.trackTextInput
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
@@ -2614,6 +2615,8 @@ fun TrackTableItem(
     /** Mix Mode adds a tempo/key column before the duration; [mixBadge] is null until the track is analysed. */
     mixMode: Boolean = false,
     mixBadge: MixBadgeUi? = null,
+    /** Tighter left edge padding and larger rank numeral for artist track sections. */
+    compactIndexLeading: Boolean = false,
 ) {
     val isCurrent = currentlyPlayingTrack?.id == track.id
     val titleColor = if (isCurrent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
@@ -2628,7 +2631,7 @@ fun TrackTableItem(
         colors = androidx.compose.material3.ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
         contentPadding = PaddingValues(0.dp),
         modifier = modifier
-            .padding(horizontal = 16.dp)
+            .padding(horizontal = if (compactIndexLeading) 8.dp else 16.dp)
             .background(
                 if (isDragging) MaterialTheme.colorScheme.surfaceContainerHigh else Color.Transparent,
                 RoundedCornerShape(8.dp)
@@ -2639,10 +2642,18 @@ fun TrackTableItem(
             )
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp).fillMaxWidth().height(56.dp),
+            modifier = Modifier
+                .padding(
+                    start = if (compactIndexLeading) 8.dp else 16.dp,
+                    end = 16.dp,
+                    top = 6.dp,
+                    bottom = 6.dp,
+                )
+                .fillMaxWidth()
+                .height(56.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Box(modifier = Modifier.width(48.dp), contentAlignment = Alignment.Center) {
+            Box(modifier = Modifier.width(if (compactIndexLeading) 28.dp else 48.dp), contentAlignment = Alignment.Center) {
                 if (dragHandleModifier != Modifier) {
                     Icon(
                         Icons.Rounded.DragHandle,
@@ -2655,14 +2666,22 @@ fun TrackTableItem(
                 } else {
                     Text(
                         text = (index + 1).toString(),
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = if (compactIndexLeading) {
+                            MaterialTheme.typography.titleMedium.copy(
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                fontFeatureSettings = "tnum",
+                            )
+                        } else {
+                            MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum")
+                        },
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Visible
                     )
                 }
             }
-            Spacer(Modifier.width(16.dp))
+            Spacer(Modifier.width(if (compactIndexLeading) 12.dp else 16.dp))
             Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
             Row(modifier = Modifier.weight(TrackTableColumns.title), verticalAlignment = Alignment.CenterVertically) {
                 Box(contentAlignment = Alignment.Center) {
@@ -2768,7 +2787,7 @@ fun TrackTableItem(
                     val hovered by interaction.collectIsHoveredAsState()
                     Text(
                         text = formattedPlays,
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
                         color = if (hovered) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
                         textDecoration = if (hovered) TextDecoration.Underline else null,
                         modifier = Modifier
@@ -2811,7 +2830,7 @@ fun TrackTableItem(
             if (mixMode) MixTrackMeta(badge = mixBadge)
             Text(
                 text = durationStr,
-                style = MaterialTheme.typography.bodyMedium,
+                style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.width(60.dp),
                 textAlign = TextAlign.End
@@ -3011,7 +3030,7 @@ fun TrackCompactItem(
                     isCurrent -> Icon(Icons.Rounded.GraphicEq, str("player_playing_now"), tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
                     else -> Text(
                         text = (index + 1).toString(),
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Visible
@@ -3109,7 +3128,7 @@ fun TrackCompactItem(
             if (mixMode) MixTrackMeta(badge = mixBadge)
             Text(
                 text = durationStr,
-                style = MaterialTheme.typography.bodyMedium,
+                style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.width(60.dp),
                 textAlign = TextAlign.End

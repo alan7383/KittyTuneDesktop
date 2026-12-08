@@ -291,7 +291,7 @@ fun PopularTrackRow(
                     text = " • ${formatNumber(track.playbackCount)} ${str("playback_count_formatted")}",
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }

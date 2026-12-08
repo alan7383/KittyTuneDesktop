@@ -964,16 +964,17 @@ fun LibraryScreen(
         // Resolves the first track's cover for playlists that ship none, rather than
         // letting fullResArtwork hand every one of them the same stock photo.
         val art = com.alananasss.kittytune.ui.common.rememberPlaylistCover(playlist)
-        val isRadioShortcut = playlist.permalinkUrl?.startsWith("yt_radio:") == true
-        val subtitleText = if (isRadioShortcut) {
-            str("radio")
-        } else {
-            pluralStr("playlist_num_tracks", playlist.trackCount ?: 0)
+        val isRadioShortcut = playlist.permalinkUrl?.startsWith("yt_radio:") == true ||
+            playlist.permalinkUrl?.startsWith("spotify_radio:") == true
+        val typeLabel = if (playlist.isRealAlbum) str("release_kind_album") else str("search_kind_playlist")
+        val trackCount = playlist.trackCount ?: playlist.tracks?.size ?: 0
+        val finalSubtitle = when {
+            isRadioShortcut -> {
+                val radioPlatform = if (playlist.permalinkUrl?.startsWith("spotify_radio:") == true) "Spotify" else "YouTube"
+                "${str("radio")} • $radioPlatform"
+            }
+            else -> "$typeLabel • ${pluralStr("playlist_num_tracks", trackCount)}"
         }
-    
-        val authorText = playlist.user?.username ?: str("me_artist")
-        val likesText = if (playlist.likesCount != null && playlist.likesCount > 0) " • ${playlist.likesCount} likes" else ""
-        val finalSubtitle = if (isRadioShortcut) "$subtitleText • YouTube" else "$subtitleText • $authorText$likesText"
     
         val interaction = remember { MutableInteractionSource() }
         val hovered by interaction.collectIsHoveredAsState()

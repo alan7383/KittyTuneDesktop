@@ -136,7 +136,7 @@ internal fun ReleaseGridScreen(
         containerColor = MaterialTheme.colorScheme.background,
     ) { innerPadding ->
         LazyVerticalGrid(
-            columns = GridCells.Adaptive(minSize = 168.dp),
+            columns = GridCells.Adaptive(minSize = 180.dp),
             contentPadding = PaddingValues(start = 24.dp, end = 24.dp, bottom = 32.dp, top = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -210,20 +210,10 @@ private fun ReleaseTile(title: String, artworkUrl: String?, details: String, onC
     }
 }
 
-/** "Album · 2025 · 12 tracks": the kind, the year and the length, whichever of them are known. */
+/** Release year for artist albums cleanly (Spotify-style: artwork, title, year). */
 @Composable
-private fun releaseDetails(release: Playlist): String {
-    val kind = when (release.setType?.lowercase() ?: release.playlistType?.lowercase()) {
-        "album" -> str("release_kind_album")
-        "ep" -> str("release_kind_ep")
-        "single" -> str("release_kind_single")
-        "compilation" -> str("release_kind_compilation")
-        else -> if (release.isRealAlbum) str("release_kind_album") else null
-    }
-    val year = ReleaseDate.parse(release.releaseDate ?: release.createdAt)?.year?.toString()
-    val count = release.trackCount?.takeIf { it > 0 }?.let { pluralStr("playlist_num_tracks", it) }
-    return listOfNotNull(kind, year, count).joinToString(" · ")
-}
+private fun releaseDetails(release: Playlist): String =
+    ReleaseDate.year(release.releaseDate ?: release.createdAt).orEmpty()
 
 /** Albums and standalone tracks, ordered by release date. */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
@@ -257,7 +247,7 @@ internal fun AllReleasesScreen(
         containerColor = MaterialTheme.colorScheme.background,
     ) { innerPadding ->
         LazyVerticalGrid(
-            columns = GridCells.Adaptive(minSize = 168.dp),
+            columns = GridCells.Adaptive(minSize = 180.dp),
             contentPadding = PaddingValues(start = 24.dp, end = 24.dp, bottom = 32.dp, top = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),

@@ -53,6 +53,7 @@ import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import com.alananasss.kittytune.core.pluralStr
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.Button
@@ -926,19 +927,18 @@ private fun buildLibraryEntries(libraryViewModel: LibraryViewModel): List<LibEnt
                     else -> pl.id.toString()
                 }
 
+                val typeLabel = if (pl.isRealAlbum) str("release_kind_album") else str("search_kind_playlist")
+                val trackCount = pl.trackCount ?: pl.tracks?.size
                 LibEntry(
                     key = "pl_${pl.id}_${pl.permalinkUrl ?: ""}",
                     title = pl.title ?: "",
-                    subtitle = listOfNotNull(
-                        when {
-                            isYoutubeShortcut -> str("radio") + " • YouTube"
-                            isSpotifyRadioShortcut -> str("radio") + " • Spotify"
-                            isTrackStation || isArtistStation -> str("lib_stations")
-                            pl.isRealAlbum -> str("lib_albums")
-                            else -> str("lib_playlists")
-                        },
-                        pl.user?.username,
-                    ).joinToString(" • "),
+                    subtitle = when {
+                        isYoutubeShortcut -> str("radio") + " • YouTube"
+                        isSpotifyRadioShortcut -> str("radio") + " • Spotify"
+                        isTrackStation || isArtistStation -> str("lib_stations")
+                        trackCount != null -> "$typeLabel • ${pluralStr("playlist_num_tracks", trackCount)}"
+                        else -> listOfNotNull(typeLabel, pl.user?.username).joinToString(" • ")
+                    },
                     // Deliberately not fullResArtwork: EntryArtwork resolves the real
                     // first-track cover instead of falling back to a stock image.
                     artworkUrl = pl.usableArtwork,

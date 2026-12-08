@@ -438,7 +438,7 @@ private fun ReorderableCollectionItemScope.QueueRow(
             if (duration != null && !isCompact) {
                 Text(
                     text = makeTimeString(duration),
-                    style = MaterialTheme.typography.labelMedium,
+                    style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
                     color = if (isCurrent) scheme.onSecondaryContainer else scheme.onSurfaceVariant,
                     modifier = Modifier.alpha(if (showsControls) 0f else 1f),
                 )
