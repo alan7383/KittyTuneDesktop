@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil3.compose.AsyncImage
 import com.alananasss.kittytune.core.AppInstance
+import com.alananasss.kittytune.core.pluralStr
 import com.alananasss.kittytune.core.str
 import com.alananasss.kittytune.domain.User
 import com.alananasss.kittytune.ui.common.viewableCover
@@ -172,7 +173,7 @@ fun PlaylistDetailsSheet(
                         // to the number of likers actually loaded.
                         val saves = (playlist.likesCount ?: 0).takeIf { it > 0 } ?: viewModel.likers.size
                         if (saves > 0) add(str("playlist_details_saves", String.format("%,d", saves)))
-                        playlist.trackCount?.takeIf { it > 0 }?.let { add(str("playlist_num_tracks", it)) }
+                        playlist.trackCount?.takeIf { it > 0 }?.let { add(pluralStr("playlist_num_tracks", it)) }
                         val totalMs = playlist.tracks.orEmpty().mapNotNull { it.durationMs }.sum()
                         val duration = formatPlaylistTotalDuration(totalMs)
                         if (duration.isNotEmpty()) add(duration)

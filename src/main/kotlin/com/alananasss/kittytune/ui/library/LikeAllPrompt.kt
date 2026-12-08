@@ -9,6 +9,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.alananasss.kittytune.core.pluralStr
 import com.alananasss.kittytune.core.str
 import com.alananasss.kittytune.data.LikeRepository
 import com.alananasss.kittytune.domain.Track
@@ -59,7 +60,7 @@ fun LikeAllPromptHost() {
     AlertDialog(
         onDismissRequest = { LikeAllPrompt.dismiss() },
         title = { Text(str("like_all_prompt_title")) },
-        text = { Text(str("like_all_prompt_text", tracks.size, tracks.size - sensible.size)) },
+        text = { Text(pluralStr("like_all_prompt_text", tracks.size, tracks.size, tracks.size - sensible.size)) },
         confirmButton = {
             FilledTonalButton(
                 onClick = {

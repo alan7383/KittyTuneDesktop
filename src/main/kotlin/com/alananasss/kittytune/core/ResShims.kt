@@ -15,3 +15,7 @@ fun stringResource(id: String): String = Strings.get(id)
 
 @Composable
 fun stringResource(id: String, vararg formatArgs: Any?): String = Strings.get(id, *formatArgs)
+
+@Composable
+fun pluralStringResource(id: String, count: Int, vararg formatArgs: Any?): String =
+    Strings.plural(id, count, *formatArgs)

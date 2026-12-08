@@ -4,6 +4,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Timeline
 import androidx.compose.material.icons.rounded.Update
+import com.alananasss.kittytune.core.pluralStr
 import com.alananasss.kittytune.core.str
 import com.alananasss.kittytune.core.Application
 import androidx.compose.runtime.*
@@ -225,7 +226,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
             DownloadManager.playlistEditEvents.collect { event ->
                 _uiEvent.emit(
                     when (event) {
-                        is DownloadManager.PlaylistEditEvent.Full -> str("playlist_full_tracks_not_added", event.rejected)
+                        is DownloadManager.PlaylistEditEvent.Full -> pluralStr("playlist_full_tracks_not_added", event.rejected)
                         is DownloadManager.PlaylistEditEvent.SyncFailed -> str("playlist_sync_failed")
                     }
                 )

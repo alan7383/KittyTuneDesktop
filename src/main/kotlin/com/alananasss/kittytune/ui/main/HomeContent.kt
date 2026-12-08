@@ -154,6 +154,7 @@ import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import coil3.compose.AsyncImage
 import androidx.compose.ui.graphics.graphicsLayer
+import com.alananasss.kittytune.core.pluralStr
 import com.alananasss.kittytune.core.str
 import com.alananasss.kittytune.ui.common.pressScale
 import com.alananasss.kittytune.ui.common.ArtistLinkText
@@ -2526,8 +2527,8 @@ internal fun StartMixingCard(playerViewModel: PlayerViewModel) {
     val statusText = when (val current = state) {
         is MixState.Empty -> current.message
         is MixState.Done ->
-            if (current.from == null) str("mix_track_count", current.count)
-            else str("mix_done", current.count, current.from)
+            if (current.from == null) pluralStr("mix_track_count", current.count)
+            else pluralStr("mix_done", current.count, current.count, current.from)
         MixState.Building -> str("mix_building")
         MixState.Idle -> if (isMixActive) {
             if (isMixPlaying) str("mix_playing") else str("mix_resume")

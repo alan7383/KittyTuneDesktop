@@ -58,6 +58,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import com.alananasss.kittytune.core.pluralStr
 import com.alananasss.kittytune.core.str
 import com.alananasss.kittytune.domain.Playlist
 import com.alananasss.kittytune.ui.common.ExpressiveConnectedButtonGroup
@@ -220,7 +221,7 @@ private fun releaseDetails(release: Playlist): String {
         else -> if (release.isRealAlbum) str("release_kind_album") else null
     }
     val year = ReleaseDate.parse(release.releaseDate ?: release.createdAt)?.year?.toString()
-    val count = release.trackCount?.takeIf { it > 0 }?.let { str("playlist_num_tracks", it) }
+    val count = release.trackCount?.takeIf { it > 0 }?.let { pluralStr("playlist_num_tracks", it) }
     return listOfNotNull(kind, year, count).joinToString(" · ")
 }
 

@@ -115,6 +115,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import coil3.compose.AsyncImage
 import com.alananasss.kittytune.core.BackHandler
+import com.alananasss.kittytune.core.pluralStr
 import com.alananasss.kittytune.core.str
 import com.alananasss.kittytune.data.DownloadManager
 import androidx.compose.material.icons.rounded.Album
@@ -769,7 +770,7 @@ private fun AddToPlaylistContent(viewModel: PlayerViewModel) {
     var newName by remember { mutableStateOf("") }
     Column(modifier = Modifier.fillMaxWidth().padding(24.dp)) {
         Text(
-            if (bulkTracks != null) str("add_to_playlist_title_multi", bulkTracks.size) else str("add_to_playlist_title_single"),
+            if (bulkTracks != null) pluralStr("add_to_playlist_title_multi", bulkTracks.size) else str("add_to_playlist_title_single"),
             style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
             modifier = Modifier.padding(bottom = 16.dp)
         )
@@ -830,7 +831,7 @@ private fun AddToPlaylistContent(viewModel: PlayerViewModel) {
                     Column {
                         Text(playlist.title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold)
                         Text(
-                            str("playlist_num_tracks", playlist.trackCount),
+                            pluralStr("playlist_num_tracks", playlist.trackCount),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -1168,7 +1169,7 @@ private fun PlaylistMenuSheetContent(viewModel: PlayerViewModel) {
                 val subtitleParts = mutableListOf<String>()
                 playlist.user?.username?.let { subtitleParts.add(it) }
                 val count = if (tracks.isNotEmpty()) tracks.size else (playlist.trackCount ?: 0)
-                if (count > 0) subtitleParts.add(str("playlist_num_tracks", count))
+                if (count > 0) subtitleParts.add(pluralStr("playlist_num_tracks", count))
                 Text(
                     text = subtitleParts.joinToString(" • "),
                     style = MaterialTheme.typography.bodyMedium,

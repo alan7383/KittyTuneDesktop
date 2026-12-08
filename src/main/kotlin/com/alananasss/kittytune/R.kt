@@ -143,7 +143,6 @@ object R {
         const val music_import_likes_title = "music_import_likes_title"
         const val music_import_likes_subtitle = "music_import_likes_subtitle"
         const val music_import_playlists_header = "music_import_playlists_header"
-        const val music_import_playlist_count = "music_import_playlist_count"
         const val music_import_empty = "music_import_empty"
         const val music_import_start = "music_import_start"
         const val music_import_selected_count = "music_import_selected_count"
@@ -340,12 +339,10 @@ object R {
         const val lib_local_media_subtitle = "lib_local_media_subtitle"
         const val lib_create_playlist_title = "lib_create_playlist_title"
         const val lib_create_playlist_hint = "lib_create_playlist_hint"
-        const val playlist_num_tracks = "playlist_num_tracks"
         const val playlist_by_user = "playlist_by_user"
         const val playlist_downloading_progress = "playlist_downloading_progress"
         const val add_to_playlist_new = "add_to_playlist_new"
         const val add_to_playlist_title_single = "add_to_playlist_title_single"
-        const val add_to_playlist_title_multi = "add_to_playlist_title_multi"
         const val dialog_delete_playlist_title = "dialog_delete_playlist_title"
         const val menu_delete_playlist = "menu_delete_playlist"
         const val dialog_delete_playlist_msg = "dialog_delete_playlist_msg"
@@ -940,6 +937,20 @@ object R {
 
     object font {
         const val kittytune_flex = "/fonts/kittytune_flex.ttf"
+    }
+
+    object plurals {
+        const val playlist_num_tracks = "playlist_num_tracks"
+        const val feed_playlist_tracks = "feed_playlist_tracks"
+        const val mix_track_count = "mix_track_count"
+        const val mix_done = "mix_done"
+        const val music_import_playlist_count = "music_import_playlist_count"
+        const val add_to_playlist_title_multi = "add_to_playlist_title_multi"
+        const val karaoke_cache_stats = "karaoke_cache_stats"
+        const val like_all_prompt_text = "like_all_prompt_text"
+        const val vk_import_done = "vk_import_done"
+        const val vk_import_tracks = "vk_import_tracks"
+        const val playlist_full_tracks_not_added = "playlist_full_tracks_not_added"
     }
 }
 

@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil3.compose.AsyncImage
 import com.alananasss.kittytune.core.AppInstance
+import com.alananasss.kittytune.core.pluralStr
 import com.alananasss.kittytune.core.str
 import com.alananasss.kittytune.ui.common.rememberFilteredArtists
 import com.alananasss.kittytune.ui.common.rememberFilteredTracks
@@ -330,7 +331,7 @@ fun PlaylistList(
                         Column {
                             Text(playlist.title ?: str("lib_playlists"), fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text(
-                                str("playlist_num_tracks", playlist.trackCount ?: 0) + " • " + str("playlist_by_user", playlist.user?.username ?: "") + if (playlist.likesCount != null && playlist.likesCount > 0) " • ♥ ${compactCount(playlist.likesCount.toLong())}" else "",
+                                pluralStr("playlist_num_tracks", playlist.trackCount ?: 0) + " • " + str("playlist_by_user", playlist.user?.username ?: "") + if (playlist.likesCount != null && playlist.likesCount > 0) " • ♥ ${compactCount(playlist.likesCount.toLong())}" else "",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,

@@ -92,6 +92,7 @@ import com.alananasss.kittytune.ui.player.cover.CanvasVideo
 import com.alananasss.kittytune.core.AppInstance
 import com.alananasss.kittytune.core.BackHandler
 import com.alananasss.kittytune.core.EscapableAlertDialog
+import com.alananasss.kittytune.core.pluralStr
 import com.alananasss.kittytune.core.str
 import com.alananasss.kittytune.core.trackTextInput
 import com.alananasss.kittytune.data.DownloadManager
@@ -1755,7 +1756,7 @@ fun ProfileSquareCard(playlist: Playlist, onClick: () -> Unit) {
         // Spotify's artist page does not carry a track count for the "Appears on" /
         // "Discovered on" cards, and printing "0 tracks" there was worse than printing
         // nothing. Fall back to the owner, which is the useful line on those cards anyway.
-        val countText = playlist.trackCount?.takeIf { it > 0 }?.let { str("playlist_num_tracks", it) }
+        val countText = playlist.trackCount?.takeIf { it > 0 }?.let { pluralStr("playlist_num_tracks", it) }
         val likesText = playlist.likesCount?.takeIf { it > 0 }?.let { "$it likes" }
         val subtitle = listOfNotNull(countText, likesText)
             .ifEmpty { listOfNotNull(playlist.user?.username) }

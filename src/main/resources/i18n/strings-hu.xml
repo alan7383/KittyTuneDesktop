@@ -52,7 +52,9 @@
     <string name="action_unlike">Kedvelés visszavonása</string>
     <string name="add_comment_hint">Hozzászólás…</string>
     <string name="add_to_playlist_new">Új playlist</string>
-    <string name="add_to_playlist_title_multi">%1$d szám hozzáadása&#8230;</string>
+    <plurals name="add_to_playlist_title_multi">
+        <item quantity="other">%1$d szám hozzáadása&#8230;</item>
+    </plurals>
     <string name="add_to_playlist_title_single">Hozzáadás&#8230;</string>
     <string name="ai_badge_ai_tag">MI %d%%</string>
     <string name="ai_badge_human_tag">Emberi %d%%</string>
@@ -177,7 +179,9 @@
     <string name="karaoke_gpu_desc">Használd a videokártyádat a sávszétválasztás jelentős felgyorsítására (akár 10-szer gyorsabb a CPU-nál).</string>
     <string name="karaoke_cache_title">Instrumentális sávok gyorsítótára</string>
     <string name="karaoke_cache_desc">A kinyert instrumentális sávok a lemezen tárolódnak az azonnali újrajátszáshoz újraszámítás nélkül.</string>
-    <string name="karaoke_cache_stats">%1$d gyorsítótárazott szám · %2$s MB</string>
+    <plurals name="karaoke_cache_stats">
+        <item quantity="other">%1$d gyorsítótárazott szám · %2$s MB</item>
+    </plurals>
     <string name="karaoke_cache_clear_btn">Sávok gyorsítótárának ürítése</string>
     <string name="karaoke_auto_separate_label">Automatikus szétválasztás lejátszáskor</string>
     <string name="karaoke_delete_model_title">Törli a RoFormer modellt?</string>
@@ -547,7 +551,9 @@
     <string name="sdui_category_unavailable">Ez a kategória nem érhető el. Jelentkezz be a SoundCloud kategóriáihoz.</string>
     <string name="feed_empty">Még nincs semmi a hírfolyamodban. Kövess embereket, hogy lásd a bejegyzéseiket.</string>
     <string name="feed_ep">EP</string>
-    <string name="feed_playlist_tracks">%1$d szám</string>
+    <plurals name="feed_playlist_tracks">
+        <item quantity="other">%1$d szám</item>
+    </plurals>
     <string name="feed_refresh">Hírfolyam frissítése</string>
     <string name="filter_all">Mind</string>
     <string name="filter_artists">Előadók</string>
@@ -802,10 +808,14 @@
     <string name="mix_in_the_style_of">Egy előadó stílusában</string>
     <string name="mix_artist_hint">Yeat, Fred again.., …</string>
     <string name="mix_by_genre">Vagy egy műfaj</string>
-    <string name="mix_track_count">%1$d szám</string>
+    <plurals name="mix_track_count">
+        <item quantity="other">%1$d szám</item>
+    </plurals>
     <string name="mix_basis">%1$s alapján</string>
     <string name="mix_basis_more">+%1$d további</string>
-    <string name="mix_done">%1$d szám %2$s alapján, a sorodban.</string>
+    <plurals name="mix_done">
+        <item quantity="other">%1$d szám %2$s alapján, a sorodban.</item>
+    </plurals>
     <string name="mix_customise_sub">Építsd egy előadó vagy egy műfaj körül.</string>
     <string name="mix_genre_search_hint">Keress műfajt, vagy írj be bármilyen címkét</string>
     <string name="mix_genre_custom">„%1$s” mix</string>
@@ -924,7 +934,9 @@
     <string name="music_import_login_required">A funkció használatához be kell jelentkeznie egy SoundCloud fiókba</string>
     <string name="music_import_manage">Kezelés</string>
     <string name="music_import_platforms_header">Válassz zenei platformot</string>
-    <string name="music_import_playlist_count">%1$d szám</string>
+    <plurals name="music_import_playlist_count">
+        <item quantity="other">%1$d szám</item>
+    </plurals>
     <string name="music_import_playlists_header">Lejátszási listák</string>
     <string name="music_import_select_all">Összes kijelölése</string>
     <string name="music_import_selected_count">%1$d kijelölve</string>
@@ -945,10 +957,14 @@
     <string name="vk_import_private">A VK nem nyitja meg ezt a listát: privát, vagy a linkben nincs hozzáférési kulcs. A VK-ban nyomj a Megosztás, majd a Link másolása gombra, és illeszd be ide.</string>
     <string name="vk_import_empty">Ez a lejátszási lista üres.</string>
     <string name="vk_import_failed">Nem sikerült elérni a VK-t: %1$s</string>
-    <string name="vk_import_tracks">%1$d szám</string>
+    <plurals name="vk_import_tracks">
+        <item quantity="other">%1$d szám</item>
+    </plurals>
     <string name="vk_import_start">Lista importálása</string>
     <string name="vk_import_progress">Számok keresése: %1$d / %2$d · %3$d megtalálva</string>
-    <string name="vk_import_done">Kész: %2$d számból %1$d került a(z) „%3$s” listába</string>
+    <plurals name="vk_import_done">
+        <item quantity="other">Kész: %2$d számból %1$d került a(z) „%3$s” listába</item>
+    </plurals>
     <string name="vk_import_missing">Nem található (%1$d)</string>
     <string name="vk_import_open">Lista megnyitása</string>
     <string name="vk_import_another">Újabb importálása</string>
@@ -1003,7 +1019,9 @@
     <string name="player_special_effects">Hangeffektek</string>
     <string name="playlist_by_user">Készítő: %1$s</string>
     <string name="playlist_downloading_progress">Letöltés&#8230; %1$d%%</string>
-    <string name="playlist_num_tracks">%1$d szám</string>
+    <plurals name="playlist_num_tracks">
+        <item quantity="other">%1$d szám</item>
+    </plurals>
     <string name="pref_audio_device_default">Rendszer alapértelmezett</string>
     <string name="pref_audio_device_title">Lejátszási eszköz</string>
     <string name="pref_audio_mono">Mono hang</string>
@@ -2416,7 +2434,9 @@
     <string name="artist_share_image_copied">Kép másolva</string>
     <string name="release_kind_track">Szám</string>
     <string name="like_all_prompt_title">Kedveled ezeket a számokat?</string>
-    <string name="like_all_prompt_text">Ennek az albumnak %1$d száma van, ebből %2$d nagyon rövid vagy nagyon hosszú: intró, hangjegyzet, hosszú csend.</string>
+    <plurals name="like_all_prompt_text">
+        <item quantity="other">Ennek az albumnak %1$d száma van, ebből %2$d nagyon rövid vagy nagyon hosszú: intró, hangjegyzet, hosszú csend.</item>
+    </plurals>
     <string name="like_all_prompt_skip_odd">A furcsák kihagyása</string>
     <string name="like_all_prompt_all">Mindet kedvelem</string>
     <string name="search_sources_title">Keresési források</string>
@@ -3888,6 +3908,8 @@
     <string name="sc_telemetry_previews_title">Előzetesek és előzetes mód</string>
     <string name="sc_telemetry_previews_sub">Az előzetes módban lejátszott rövid részleteket is jelenti.</string>
     <string name="player_button_private_session_desc">Szünetelteti a lejátszások jelentését a SoundCloud felé, amíg ki nem kapcsolod vagy újra nem indítod az alkalmazást.</string>
-    <string name="playlist_full_tracks_not_added">Ez a lejátszási lista megtelt: a SoundCloud listánként legfeljebb 500 számot tárol, ezért %d szám nem lett hozzáadva.</string>
+    <plurals name="playlist_full_tracks_not_added">
+        <item quantity="other">Ez a lejátszási lista megtelt: a SoundCloud listánként legfeljebb 500 számot tárol, ezért %1$d szám nem lett hozzáadva.</item>
+    </plurals>
     <string name="playlist_sync_failed">Nem sikerült frissíteni a lejátszási listát a SoundCloudon. A módosítás visszavonva, próbáld újra.</string>
 </resources>

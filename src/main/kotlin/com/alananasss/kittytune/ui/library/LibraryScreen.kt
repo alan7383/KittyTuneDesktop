@@ -39,6 +39,7 @@ import com.alananasss.kittytune.ui.common.escapeDismisses
 import com.alananasss.kittytune.ui.common.TrackArtistClick
 import androidx.compose.ui.platform.LocalFocusManager
 import com.alananasss.kittytune.core.EscapableAlertDialog
+import com.alananasss.kittytune.core.pluralStr
 import com.alananasss.kittytune.core.str
 import com.alananasss.kittytune.ui.common.ArtistLinkText
 import coil3.compose.AsyncImage
@@ -975,7 +976,7 @@ fun LibraryScreen(
         val subtitleText = if (isRadioShortcut) {
             str("radio")
         } else {
-            str("playlist_num_tracks", playlist.trackCount ?: 0)
+            pluralStr("playlist_num_tracks", playlist.trackCount ?: 0)
         }
     
         val authorText = playlist.user?.username ?: str("me_artist")
@@ -1207,7 +1208,7 @@ fun LibraryScreen(
                             )
                             Spacer(modifier = Modifier.width(4.dp))
                         }
-                        Text(text = str("menu_go_artist") + " • " + str("playlist_num_tracks", artist.trackCount), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(text = str("menu_go_artist") + " • " + pluralStr("playlist_num_tracks", artist.trackCount), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }

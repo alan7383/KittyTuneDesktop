@@ -85,6 +85,7 @@ import coil3.PlatformContext
 import com.alananasss.kittytune.core.AppInstance
 import com.alananasss.kittytune.core.BackHandler
 import com.alananasss.kittytune.core.EscapableAlertDialog
+import com.alananasss.kittytune.core.pluralStr
 import com.alananasss.kittytune.core.str
 import com.alananasss.kittytune.data.AlbumResolver
 import com.alananasss.kittytune.data.DownloadManager
@@ -1730,7 +1731,7 @@ fun PlaylistDetailScreen(
                                 if (count == 0 && playlistSearchQuery.isNotEmpty()) {
                                     str("no_tracks_found_filter")
                                 } else {
-                                    val base = str("new_releases_popular_tracks") + " • " + str("playlist_num_tracks", count)
+                                    val base = str("new_releases_popular_tracks") + " • " + pluralStr("playlist_num_tracks", count)
                                     if (durationText.isNotEmpty()) "$base • $durationText" else base
                                 }
                             }
@@ -1742,7 +1743,7 @@ fun PlaylistDetailScreen(
                                 if (count == 0 && playlistSearchQuery.isNotEmpty()) {
                                     str("no_tracks_found_filter")
                                 } else {
-                                    val base = str("playlist_num_tracks", count)
+                                    val base = pluralStr("playlist_num_tracks", count)
                                     if (durationText.isNotEmpty()) "$base • $durationText" else base
                                 }
                             }
@@ -2354,7 +2355,7 @@ fun PlaylistSquareCard(playlist: Playlist, onOptions: () -> Unit, onClick: () ->
             fontWeight = FontWeight.SemiBold
         )
         Text(
-            text = str("playlist_num_tracks", playlist.trackCount ?: 0),
+            text = pluralStr("playlist_num_tracks", playlist.trackCount ?: 0),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )

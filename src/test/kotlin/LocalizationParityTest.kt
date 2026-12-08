@@ -1,6 +1,7 @@
 package com.alananasss.kittytune
 
 import com.alananasss.kittytune.core.Strings
+import com.alananasss.kittytune.core.pluralStr
 import com.alananasss.kittytune.core.str
 import com.alananasss.kittytune.data.local.AppLanguage
 import org.junit.Assert.assertEquals
@@ -30,6 +31,33 @@ class LocalizationParityTest {
             assertFalse("Duplicate localization key in $lang: $name", result.containsKey(name))
             assertFalse("Empty localization string in $lang: $name", text.isBlank())
             result[name] = text
+        }
+        return result
+    }
+
+    private fun loadPlurals(lang: String): Map<String, Map<String, String>> {
+        val file = File("src/main/resources/i18n/strings-$lang.xml")
+        assertTrue("Resource file strings-$lang.xml should exist", file.exists())
+        val doc = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(file)
+        val nodes = doc.getElementsByTagName("plurals")
+        val result = mutableMapOf<String, Map<String, String>>()
+        for (i in 0 until nodes.length) {
+            val el = nodes.item(i) as Element
+            val name = el.getAttribute("name")
+            assertFalse("Duplicate plurals key in $lang: $name", result.containsKey(name))
+            val items = el.getElementsByTagName("item")
+            val forms = mutableMapOf<String, String>()
+            for (j in 0 until items.length) {
+                val item = items.item(j) as Element
+                val quantity = item.getAttribute("quantity")
+                val text = item.textContent
+                assertFalse("Empty quantity attribute in $lang/$name", quantity.isBlank())
+                assertFalse("Duplicate quantity '$quantity' in $lang/$name", forms.containsKey(quantity))
+                assertFalse("Empty plural form in $lang/$name[$quantity]", text.isBlank())
+                forms[quantity] = text
+            }
+            assertTrue("Plurals $lang/$name must define at least one form", forms.isNotEmpty())
+            result[name] = forms
         }
         return result
     }
@@ -198,6 +226,122 @@ class LocalizationParityTest {
                     assertFalse("$key in $lang should not be blank", resolved.isBlank())
                     assertNotEquals("$key should be localized, not return key in $lang", key, resolved)
                 }
+            }
+        } finally {
+            Strings.appLanguage = previousLang
+        }
+    }
+
+    @Test
+    fun testAllLanguagesHavePluralParityAndFormsWithEnglish() {
+        val enPlurals = loadPlurals("en")
+        assertTrue("English plurals should not be empty", enPlurals.isNotEmpty())
+        val argPattern = Regex("""(?<![0-9])%(?:(\d+)\$)?([-#+0,(<]*)(\d+)?(?:\.\d+)?([tT][a-zA-Z]|[a-zA-Z%])""")
+        fun arguments(value: String): List<String> {
+            var implicit = 0
+            var previous = 0
+            return argPattern.findAll(value).mapNotNull { match ->
+                val kind = match.groupValues[4].lowercase()
+                if (kind == "%" || kind == "n") return@mapNotNull null
+                val slot = match.groupValues[1].toIntOrNull()
+                    ?: if ("<" in match.groupValues[2]) previous else ++implicit
+                previous = slot
+                "$slot:$kind"
+            }.sorted().toList()
+        }
+        val requiredQuantities = mapOf(
+            "ru" to setOf("one", "few", "many", "other"),
+            "en" to setOf("one", "other"),
+            "fr" to setOf("one", "other"),
+            "de" to setOf("one", "other"),
+            "pt-BR" to setOf("one", "other"),
+            "hu" to setOf("other"),
+            "tr" to setOf("other"),
+            "vi" to setOf("other"),
+        )
+        for (lang in languages) {
+            val langPlurals = loadPlurals(lang)
+            val missing = enPlurals.keys - langPlurals.keys
+            assertTrue("Language '$lang' is missing plurals: $missing", missing.isEmpty())
+            val extra = langPlurals.keys - enPlurals.keys
+            assertTrue("Language '$lang' has extra plurals: $extra", extra.isEmpty())
+            val needed = requiredQuantities.getValue(lang)
+            for ((key, enForms) in enPlurals) {
+                val enArgs = arguments(enForms.getValue("other"))
+                val forms = langPlurals.getValue(key)
+                val missingForms = needed - forms.keys
+                assertTrue("Language '$lang'/$key is missing plural forms $missingForms", missingForms.isEmpty())
+                for ((qty, text) in forms) {
+                    assertEquals("Plural format args differ: $lang/$key[$qty]", enArgs, arguments(text))
+                }
+            }
+        }
+    }
+
+    @Test
+    fun testTrackCountPluralizationAcrossLanguages() {
+        val previousLang = Strings.appLanguage
+        try {
+            Strings.appLanguage = "ru"
+            val expectedNom = mapOf(
+                0 to "0 треков",
+                1 to "1 трек",
+                2 to "2 трека",
+                4 to "4 трека",
+                5 to "5 треков",
+                11 to "11 треков",
+                12 to "12 треков",
+                14 to "14 треков",
+                20 to "20 треков",
+                21 to "21 трек",
+                22 to "22 трека",
+                25 to "25 треков",
+                31 to "31 трек",
+                101 to "101 трек",
+                111 to "111 треков",
+            )
+            for ((count, expected) in expectedNom) {
+                assertEquals("playlist_num_tracks for $count", expected, pluralStr("playlist_num_tracks", count))
+            }
+            assertEquals("Добавить 21 трек в…", pluralStr("add_to_playlist_title_multi", 21))
+            assertEquals("Добавить 22 трека в…", pluralStr("add_to_playlist_title_multi", 22))
+            assertEquals("Добавить 11 треков в…", pluralStr("add_to_playlist_title_multi", 11))
+            assertEquals("21 трек на основе DJ — в очереди.", pluralStr("mix_done", 21, 21, "DJ"))
+            assertEquals("Готово: 15 из 21 трека в плейлисте «Mix»", pluralStr("vk_import_done", 21, 15, 21, "Mix"))
+            assertEquals("Готово: 5 из 5 треков в плейлисте «Mix»", pluralStr("vk_import_done", 5, 5, 5, "Mix"))
+            assertEquals("21 трек в кэше · 4.2 МБ", pluralStr("karaoke_cache_stats", 21, 21, "4.2"))
+            assertEquals(
+                "Плейлист заполнен: SoundCloud хранит не более 500 треков в плейлисте, поэтому 21 трек не добавлен.",
+                pluralStr("playlist_full_tracks_not_added", 21)
+            )
+
+            Strings.appLanguage = "fr"
+            assertEquals("0 titre", pluralStr("playlist_num_tracks", 0))
+            assertEquals("1 titre", pluralStr("playlist_num_tracks", 1))
+            assertEquals("2 titres", pluralStr("playlist_num_tracks", 2))
+            assertEquals("21 titres", pluralStr("playlist_num_tracks", 21))
+
+            Strings.appLanguage = "en"
+            assertEquals("0 tracks", pluralStr("playlist_num_tracks", 0))
+            assertEquals("1 track", pluralStr("playlist_num_tracks", 1))
+            assertEquals("21 tracks", pluralStr("playlist_num_tracks", 21))
+
+            Strings.appLanguage = "pt-BR"
+            assertEquals("1 faixa", pluralStr("playlist_num_tracks", 1))
+            assertEquals("21 faixas", pluralStr("playlist_num_tracks", 21))
+
+            Strings.appLanguage = "de"
+            assertEquals("1 Titel", pluralStr("playlist_num_tracks", 1))
+            assertEquals("21 Titel", pluralStr("playlist_num_tracks", 21))
+            assertEquals("Fertig: 1 von 1 Titel in der Playlist „Mix“", pluralStr("vk_import_done", 1, 1, 1, "Mix"))
+            assertEquals("Fertig: 2 von 21 Titeln in der Playlist „Mix“", pluralStr("vk_import_done", 21, 2, 21, "Mix"))
+
+            for (lang in listOf("hu", "tr", "vi")) {
+                Strings.appLanguage = lang
+                val one = pluralStr("playlist_num_tracks", 1)
+                val twentyOne = pluralStr("playlist_num_tracks", 21)
+                assertTrue("$lang/playlist_num_tracks(1) should contain 1: $one", one.contains("1"))
+                assertTrue("$lang/playlist_num_tracks(21) should contain 21: $twentyOne", twentyOne.contains("21"))
             }
         } finally {
             Strings.appLanguage = previousLang

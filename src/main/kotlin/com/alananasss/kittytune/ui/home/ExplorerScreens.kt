@@ -97,6 +97,7 @@ import coil3.compose.AsyncImage
 import com.alananasss.kittytune.core.Application
 import com.alananasss.kittytune.core.AppInstance
 import com.alananasss.kittytune.core.BackHandler
+import com.alananasss.kittytune.core.pluralStr
 import com.alananasss.kittytune.core.str
 import com.alananasss.kittytune.ui.common.ArtistLinkText
 import androidx.compose.runtime.produceState
@@ -939,7 +940,7 @@ private fun CinematicPlaylistCard(playlist: Playlist, onClick: () -> Unit) {
                     Spacer(modifier = Modifier.height(4.dp))
                     Surface(color = Color.White.copy(alpha = 0.2f), shape = RoundedCornerShape(4.dp)) {
                         Text(
-                            text = str("playlist_num_tracks", playlist.trackCount),
+                            text = pluralStr("playlist_num_tracks", playlist.trackCount),
                             style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
                             color = Color.White,
                             modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)

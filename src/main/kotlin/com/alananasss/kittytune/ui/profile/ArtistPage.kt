@@ -91,6 +91,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.alananasss.kittytune.core.Toaster
+import com.alananasss.kittytune.core.pluralStr
 import com.alananasss.kittytune.core.str
 import com.alananasss.kittytune.data.DownloadManager
 import com.alananasss.kittytune.data.mix.ArtistMixes
@@ -611,7 +612,7 @@ private fun ArtistRelease.sizeLabel(): String? = when (this) {
         val seconds = it / 1000
         String.format("%d:%02d", seconds / 60, seconds % 60)
     }
-    is ArtistRelease.Record -> playlist.trackCount?.takeIf { it > 0 }?.let { str("playlist_num_tracks", it) }
+    is ArtistRelease.Record -> playlist.trackCount?.takeIf { it > 0 }?.let { pluralStr("playlist_num_tracks", it) }
 }
 
 /** One of the artist's mixes, as the row of mixes shows it. */
