@@ -112,7 +112,7 @@ class AutomaticUpdateTest(unittest.TestCase):
             assets = {f'KittyTune-2.0.0-{a}.dmg': {'path':Path(a+'.dmg')} for a in ('arm64','x64')}
             with patch.object(updater, 'command', side_effect=command):
                 with self.assertRaisesRegex(ValueError, 'minimum macOS'):
-                    updater.validate_payloads(root, {'homebrew'}, '2.0.0', assets)
+                    updater.validate_payloads(root, {'homebrew'}, '2.0.0', assets, sevenzip='fixture-7zip')
             self.assertEqual('depends_on macos: :monterey\n', path.read_text())
 
 

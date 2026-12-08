@@ -8,6 +8,7 @@ import os
 from pathlib import Path
 import plistlib
 import re
+import shutil
 import struct
 import subprocess
 import urllib.parse
@@ -93,7 +94,7 @@ def command(args):
     return subprocess.check_output(list(map(str, args)), timeout=120)
 
 
-def validate_payloads(root, packages, version, assets, sevenzip='7zz'):
+def validate_payloads(root, packages, version, assets, sevenzip=None):
     if 'scoop' in packages:
         file = assets[f'KittyTune-{version}-Windows-Portable-x64.zip']['path']
         with zipfile.ZipFile(file) as archive:
@@ -133,6 +134,9 @@ def validate_payloads(root, packages, version, assets, sevenzip='7zz'):
                     or struct.unpack('<H', header[18:20])[0] != machine):
                 raise ValueError('AppImage architecture mismatch: ' + arch)
     if 'homebrew' in packages:
+        sevenzip = sevenzip or shutil.which('7zz') or shutil.which('7z')
+        if not sevenzip:
+            raise FileNotFoundError('Install full 7-Zip (7zz or 7z) to inspect DMG metadata')
         cask = (root / PATHS['homebrew']).read_text()
         minimums = {'monterey': (12, 0), 'ventura': (13, 0), 'sonoma': (14, 0),
                     'sequoia': (15, 0), 'tahoe': (26, 0)}
@@ -219,7 +223,7 @@ def main():
     parser.add_argument('--check-proposals', action='store_true')
     parser.add_argument('--publish', action='store_true')
     parser.add_argument('--msiinfo', default='msiinfo')
-    parser.add_argument('--sevenzip', default='7zz')
+    parser.add_argument('--sevenzip', help='7-Zip executable; automatically detects 7zz or 7z')
     args = parser.parse_args()
     if args.tag and not refresh.TAG.fullmatch(args.tag):
         parser.error('Invalid stable release tag')

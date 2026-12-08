@@ -39,8 +39,8 @@ There are no artificial commits or automatic merges.
 ## Validation and boundaries
 
 Downloaded asset URL, uploaded state, size and SHA-256 must match the upstream
-release metadata. Cached bytes are reverified. Metadata requests alone use the
-read-only API credential; it is not attached to release downloads/redirects.
+release metadata. Cached bytes are reverified. Only GitHub API requests receive authentication; no credential is attached to
+release downloads or their redirects.
 Checks include Windows MSI identity/scope/version, portable ZIP layout and
 x64 executable identity, Debian package version/architecture/identity and Snap
 payload path, AppImage ELF architecture, and DMG app identity/version/minimum OS.
