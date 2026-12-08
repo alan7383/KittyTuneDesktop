@@ -374,6 +374,36 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
     val hasLyrics by derivedStateOf { lyricsLines.isNotEmpty() || !rawPlainLyrics.isNullOrBlank() }
     var commentSort by mutableStateOf(CommentSort.NEWEST)
 
+    private val rawLyricsLines = mutableListOf<LyricLine>()
+
+    private fun setAndFilterLyricsLines(lines: List<LyricLine>) {
+        rawLyricsLines.clear()
+        rawLyricsLines.addAll(lines)
+        applyTrimToLyricsLines()
+    }
+
+    private fun clearLyricsLinesAll() {
+        rawLyricsLines.clear()
+        lyricsLines.clear()
+    }
+
+    private fun applyTrimToLyricsLines() {
+        val duration = (uiDuration.takeIf { it > 0L }
+            ?: uiCurrentTrack?.effectiveFullDurationMs
+            ?: uiCurrentTrack?.durationMs
+            ?: 0L)
+        val filtered = LyricsUtils.filterLyricsForTrim(rawLyricsLines, currentTrim, duration)
+        lyricsLines.clear()
+        lyricsLines.addAll(filtered)
+    }
+
+    private fun reapplyTrimToLyricsLines(trackId: Long?) {
+        if (trackId != null && uiCurrentTrack?.id == trackId && rawLyricsLines.isNotEmpty()) {
+            applyTrimToLyricsLines()
+            lyricsRevision++
+        }
+    }
+
     var currentContext by mutableStateOf<PlaybackContext?>(null)
     val automixDebugInfo = com.alananasss.kittytune.audio.automix.AutomixManager.automixDebugInfo
     val isAutomixing = com.alananasss.kittytune.audio.automix.AutomixManager.isAutomixing
@@ -1858,10 +1888,12 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         trimJob?.cancel()
         if (trackId == null) {
             currentTrim = com.alananasss.kittytune.audio.TrackTrim.none()
+            reapplyTrimToLyricsLines(null)
             return
         }
         trimJob = viewModelScope.launch {
             currentTrim = com.alananasss.kittytune.data.TrackTrimRepository.get(trackId)
+            reapplyTrimToLyricsLines(trackId)
         }
     }
 
@@ -1869,6 +1901,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
     fun saveCurrentTrim(trim: com.alananasss.kittytune.audio.TrackTrim) {
         val trackId = currentTrack?.id ?: return
         currentTrim = trim
+        reapplyTrimToLyricsLines(trackId)
         viewModelScope.launch {
             com.alananasss.kittytune.data.TrackTrimRepository.put(trackId, trim)
             // Applied at once rather than at the next track: editing a trim while listening to the part you
@@ -1880,6 +1913,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
     fun clearCurrentTrim() {
         val trackId = currentTrack?.id ?: return
         currentTrim = com.alananasss.kittytune.audio.TrackTrim.none()
+        reapplyTrimToLyricsLines(trackId)
         viewModelScope.launch { com.alananasss.kittytune.data.TrackTrimRepository.remove(trackId) }
     }
 
@@ -3158,7 +3192,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
             lyricSearchTrackId = null
         }
         if (track == null) {
-            lyricsLines.clear()
+            clearLyricsLinesAll()
             rawPlainLyrics = null
             currentLyricsSource = null
             currentLyricsResultKey = null
@@ -3216,7 +3250,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
 
             withContext(Dispatchers.Main) {
                 if (isActive && track.playbackKey() == uiCurrentTrack?.playbackKey()) {
-                    lyricsLines.clear()
+                    clearLyricsLinesAll()
                     rawPlainLyrics = null
                     currentLyricsSource = null
                     currentLyricsResultKey = null
@@ -3259,8 +3293,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         }?.takeIf { it.isNotBlank() }
             // Last line of defence: never publish an unparsed XML document as plain lyrics.
             ?.takeUnless { LyricsUtils.looksLikeTtml(it) }
-        lyricsLines.clear()
-        lyricsLines.addAll(payload.lines)
+        setAndFilterLyricsLines(payload.lines)
         rawPlainLyrics = sanitizedPlain
         currentLyricsSource = payload.provider.takeUnless { payload.isEmpty }
         uiCurrentTrack?.let { refineLyricVoices(it) }
@@ -3280,19 +3313,18 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
      */
     private fun refineLyricVoices(track: Track) {
         lyricVoicesJob?.cancel()
-        if (lyricsLines.isEmpty() || isTrackDuetBlacklisted(track.id)) return
+        if (rawLyricsLines.isEmpty() || isTrackDuetBlacklisted(track.id)) return
         if (!isDuetViewEnabled && !lyricsFullScreenDuetViewEnabled && !lyricsSidebarDuetViewEnabled) return
-        val lines = lyricsLines.toList()
+        val lines = rawLyricsLines.toList()
         val trackKey = track.playbackKey()
         lyricVoicesJob = viewModelScope.launch(Dispatchers.IO) {
             val key = trackKey to lines.map { line -> line.text.takeIf { line.isLeadVocal() } }
             val voices = lyricVoicesCache[key] ?: findLyricVoices(track, lines).also { lyricVoicesCache[key] = it }
             if (voices.size != lines.size) return@launch
             withContext(Dispatchers.Main) {
-                if (uiCurrentTrack?.playbackKey() != trackKey || lyricsLines.toList() != lines) return@withContext
+                if (uiCurrentTrack?.playbackKey() != trackKey || rawLyricsLines.toList() != lines) return@withContext
                 val voiced = lines.mapIndexed { i, line -> line.copy(singer = voices[i], agent = null) }
-                lyricsLines.clear()
-                lyricsLines.addAll(voiced)
+                setAndFilterLyricsLines(voiced)
             }
         }
     }
@@ -3828,11 +3860,10 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
 
     fun loadCustomLyrics(content: String) {
         viewModelScope.launch {
-            val trackDuration = uiCurrentTrack?.durationMs ?: 0L
+            val trackDuration = uiCurrentTrack?.effectiveFullDurationMs ?: uiCurrentTrack?.durationMs ?: 0L
             val resultLines = LyricsUtils.parseLyricsContent(content, trackDuration)
             withContext(Dispatchers.Main) {
-                lyricsLines.clear()
-                lyricsLines.addAll(resultLines)
+                setAndFilterLyricsLines(resultLines)
                 rawPlainLyrics = when {
                     resultLines.isNotEmpty() -> resultLines.joinToString("\n") { it.text }
                     // Unparsed TTML stays hidden rather than dumped as raw XML tags.
@@ -3855,8 +3886,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         val resultLines = parsed.lines
 
         withContext(Dispatchers.Main) {
-            lyricsLines.clear()
-            lyricsLines.addAll(resultLines)
+            setAndFilterLyricsLines(resultLines)
 
             rawPlainLyrics = (parsed.plain ?: if (resultLines.isNotEmpty()) {
                 resultLines.joinToString("\n") { it.text }
@@ -4081,19 +4111,18 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
             }
             withContext(Dispatchers.Main) {
                 if (finalLines.isNotEmpty()) {
-                    lyricsLines.clear()
-                    lyricsLines.addAll(finalLines)
+                    setAndFilterLyricsLines(finalLines)
                     rawPlainLyrics = finalPlain
                     lyricsMode = LyricsMode.SYNCED
                     uiCurrentTrack?.let { refineLyricVoices(it) }
                 } else if (!finalPlain.isNullOrBlank()) {
                     // Picked by hand, so shown, even over synced lyrics: keeping the synced ones on screen
                     // made a click on a plain LrcLib result look like it did nothing (issue #66).
-                    lyricsLines.clear()
+                    clearLyricsLinesAll()
                     rawPlainLyrics = finalPlain
                     lyricsMode = LyricsMode.PLAIN
                 } else {
-                    lyricsLines.clear()
+                    clearLyricsLinesAll()
                     rawPlainLyrics = null
                     lyricsMode = LyricsMode.PLAIN
                 }
@@ -7407,9 +7436,26 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
                         val debugOverlayEnabled = playerPrefs.getAutomixDebugOverlayEnabled()
                         val crossfadeMs = playerPrefs.getCrossfadeDuration() * 1000L
                         val exoDur = if (MusicManager.player.duration > 0) MusicManager.player.duration else 0L
-                        val trackDur = currentTrack?.durationMs ?: 0L
+                        val trackDur = currentTrack?.effectiveFullDurationMs ?: currentTrack?.durationMs ?: 0L
                         val dur = if (exoDur > 0L) exoDur else trackDur
-                        if (exoDur > 0L && exoDur != duration) duration = exoDur
+                        if (exoDur > 0L && exoDur != duration) {
+                            duration = exoDur
+                            val ct = currentTrack
+                            if (ct != null && exoDur > 45_000L && (ct.effectiveFullDurationMs ?: ct.durationMs ?: 0L) in 1L..45_000L) {
+                                val healed = ct.copy(fullDurationMs = exoDur, durationMs = exoDur)
+                                currentTrack = healed
+                                MusicManager.currentTrack = healed
+                                LikeRepository.healSnippetDuration(ct.id, exoDur)
+                                viewModelScope.launch(Dispatchers.IO) {
+                                    runCatching {
+                                        val dao = com.alananasss.kittytune.data.local.AppDatabase.downloadDao
+                                        dao.getTrack(ct.id)?.takeIf { it.duration in 1L..45_000L }?.let { local ->
+                                            dao.updateTrack(local.copy(duration = exoDur))
+                                        }
+                                    }
+                                }
+                            }
+                        }
 
                         val currTrack = currentTrack
                         val nextIdx = if (repeatMode == RepeatMode.ONE) currentQueueIndex else currentQueueIndex + 1

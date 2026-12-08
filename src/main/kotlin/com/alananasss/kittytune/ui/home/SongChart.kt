@@ -657,9 +657,10 @@ internal fun ChartLeaderCard(
                         isCurrent = isCurrent,
                     )
                 }
-                if ((track.durationMs ?: 0L) > 0L) {
+                val trackDur = track.effectiveFullDurationMs ?: track.durationMs ?: 0L
+                if (trackDur > 0L) {
                     ChartMetricPill(
-                        text = makeTimeString(track.durationMs ?: 0L),
+                        text = makeTimeString(trackDur),
                         icon = null,
                         isCurrent = isCurrent,
                     )
@@ -891,16 +892,17 @@ private fun ChartTrackTrailing(
                     isCurrent = isCurrent,
                 )
             }
-            if (showExtraMetadata && (track.durationMs ?: 0L) > 0L) {
+            val trackDur = track.effectiveFullDurationMs ?: track.durationMs ?: 0L
+            if (showExtraMetadata && trackDur > 0L) {
                 ChartMetricPill(
-                    text = makeTimeString(track.durationMs ?: 0L),
+                    text = makeTimeString(trackDur),
                     icon = null,
                     isCurrent = isCurrent,
                 )
             }
-        } else if ((track.durationMs ?: 0L) > 0L) {
+        } else if ((track.effectiveFullDurationMs ?: track.durationMs ?: 0L) > 0L) {
             ChartMetricPill(
-                text = makeTimeString(track.durationMs ?: 0L),
+                text = makeTimeString(track.effectiveFullDurationMs ?: track.durationMs ?: 0L),
                 icon = null,
                 isCurrent = isCurrent,
             )

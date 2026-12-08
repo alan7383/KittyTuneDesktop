@@ -235,7 +235,7 @@ private fun QueueToolbar(vm: PlayerViewModel, upNextCount: Int) {
     // the whole queue panel (one frame each) to show a total rounded to ten seconds.
     val tenSeconds by remember { androidx.compose.runtime.derivedStateOf { vm.currentPosition / 10_000L } }
     val leftMs = remember(queue, current, vm.duration, tenSeconds, clip) {
-        val upcoming = queue.drop(current + 1).sumOf { vm.clipLengthOf(it) ?: it.durationMs ?: 0L }
+        val upcoming = queue.drop(current + 1).sumOf { vm.clipLengthOf(it) ?: it.effectiveFullDurationMs ?: it.durationMs ?: 0L }
         // In a trailer, what is left of the song is what is left of its window.
         val songEnd = clip?.endMs ?: vm.duration
         upcoming + (songEnd - vm.currentPosition).coerceAtLeast(0L)
@@ -434,7 +434,7 @@ private fun ReorderableCollectionItemScope.QueueRow(
         // The length and the controls share one slot; the handle stays composed while hidden, since the
         // drag has to be able to start from it the moment the row is hovered.
         Box(contentAlignment = Alignment.CenterEnd) {
-            val duration = (vm.clipLengthOf(track) ?: track.durationMs)?.takeIf { it > 0 }
+            val duration = (vm.clipLengthOf(track) ?: track.effectiveFullDurationMs ?: track.durationMs)?.takeIf { it > 0 }
             if (duration != null && !isCompact) {
                 Text(
                     text = makeTimeString(duration),

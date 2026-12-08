@@ -214,9 +214,17 @@ internal object ManualLyricsSearch {
         val direct = searchByQuery(query)
         if (direct.isNotEmpty()) return direct
 
+        val tried = hashSetOf(query)
         val cleanedQuery = LyricsMatcher.cleanNoiseAndBrackets(query)
-        if (cleanedQuery.isNotBlank() && cleanedQuery != query) {
+        if (cleanedQuery.isNotBlank() && tried.add(cleanedQuery)) {
             val hits = searchByQuery(cleanedQuery)
+            if (hits.isNotEmpty()) return hits
+        }
+
+        val variantSeed = cleanedQuery.ifBlank { query }
+        for (variant in LyricsMatcher.queryVariants(variantSeed, track.title)) {
+            if (!tried.add(variant)) continue
+            val hits = searchByQuery(variant)
             if (hits.isNotEmpty()) return hits
         }
 
@@ -238,15 +246,22 @@ internal object ManualLyricsSearch {
                 (normTrackTitle.isNotEmpty() && normTrackTitle in normQuery)
 
             if (matchesTrackContext && cleanTitle.isNotBlank()) {
+                val splitArtists = (
+                    LyricsMatcher.artistSegments(parsedArtist) +
+                        LyricsMatcher.artistSegments(track.artist)
+                    ).filter { it.isNotBlank() }
                 val trackTarget = LyricsMatcher.Target(
                     title = cleanTitle,
                     artist = parsedArtist.ifBlank { track.artist },
                     durationMs = track.durationMs,
                     alternativeTitles = listOfNotNull(track.title, parsedTitle).filter { it.isNotBlank() },
-                    alternativeArtists = listOfNotNull(parsedArtist, track.artist).filter { it.isNotBlank() },
+                    alternativeArtists = (listOfNotNull(parsedArtist, track.artist).filter { it.isNotBlank() } + splitArtists).distinct(),
                 )
-                if (parsedArtist.isNotBlank()) {
-                    val structured = searchStructured(cleanTitle, parsedArtist)
+                val artistCandidates = (listOf(parsedArtist) + splitArtists)
+                    .filter { it.isNotBlank() }
+                    .distinct()
+                for (artistCand in artistCandidates) {
+                    val structured = searchStructured(cleanTitle, artistCand)
                     if (structured.isNotEmpty()) return structured
                 }
                 val titleHits = searchByQuery(cleanTitle)
@@ -335,13 +350,17 @@ internal object ManualLyricsSearch {
         durationMs: Long,
         target: LyricsMatcher.Target? = null,
     ): List<UnifiedLyricResult> = coroutineScope {
-        val recordings = SimpMusicClient.search(query)
-            .filter { hit ->
-                !hit.videoId.isNullOrBlank() && (target == null ||
-                    (LyricsMatcher.isAcceptable(hit.title, hit.artist, target) &&
-                        LyricsMatcher.durationMatches((hit.duration ?: 0).toDouble(), durationMs)))
-            }
-            .distinctBy { it.videoId }
+        val candidateQueries = LyricsMatcher.queryVariants(query, target?.title.orEmpty())
+        val recordings = candidateQueries.firstNotNullOfOrNull { q ->
+            SimpMusicClient.search(q)
+                .filter { hit ->
+                    !hit.videoId.isNullOrBlank() && (target == null ||
+                        (LyricsMatcher.isAcceptable(hit.title, hit.artist, target) &&
+                            LyricsMatcher.durationMatches((hit.duration ?: 0).toDouble(), durationMs)))
+                }
+                .distinctBy { it.videoId }
+                .takeIf { it.isNotEmpty() }
+        } ?: emptyList()
         recordings.take(10).map { hit ->
             async {
                 val videoId = requireNotNull(hit.videoId)

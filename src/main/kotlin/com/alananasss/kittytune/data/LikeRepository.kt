@@ -744,5 +744,23 @@ object LikeRepository {
         val savedPlaylistIds = getStringSet(KEY_LIKED_PLAYLISTS).mapNotNull { it.toLongOrNull() }.toSet()
         _likedPlaylists.value = savedPlaylistIds
     }
+
+    /**
+     * Replaces a preview/30s snippet duration on a liked track once playback discovers the
+     * full stream length so future renders stop showing 0:30 (#85).
+     */
+    fun healSnippetDuration(trackId: Long, realDurationMs: Long) {
+        if (realDurationMs <= 45_000L) return
+        val current = _likedTracks.value
+        val idx = current.indexOfFirst { it.id == trackId }
+        if (idx == -1) return
+        val existing = current[idx]
+        val recorded = existing.effectiveFullDurationMs ?: existing.durationMs ?: 0L
+        if (recorded in 1L..45_000L) {
+            val updated = existing.copy(fullDurationMs = realDurationMs, durationMs = realDurationMs)
+            _likedTracks.value = current.toMutableList().apply { set(idx, updated) }
+            scheduleSave()
+        }
+    }
 }
 
