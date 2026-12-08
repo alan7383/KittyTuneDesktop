@@ -24,7 +24,6 @@ jobs:
       - name: Bootstrap the stable WinGet client
         run: |
           $ErrorActionPreference = 'Stop'
-          Install-PackageProvider -Name NuGet -Force | Out-Null
           Install-Module -Name Microsoft.WinGet.Client -Force -Repository PSGallery -Scope CurrentUser
           Repair-WinGetPackageManager -AllUsers
           $client = Get-Command winget -ErrorAction SilentlyContinue
