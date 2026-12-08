@@ -85,8 +85,11 @@ fun LyricsEnhanced(
     isFullScreen: Boolean = false,
     isSidebar: Boolean = false,
     contentPosition: com.alananasss.kittytune.data.local.LyricsAlignment = com.alananasss.kittytune.data.local.LyricsAlignment.LEFT,
+    linesOverride: List<LyricLine>? = null,
+    plainTextOverride: String? = viewModel.rawPlainLyrics,
+    trackKeyOverride: Any? = null,
 ) {
-    val lines = viewModel.lyricsLines
+    val lines = linesOverride ?: viewModel.lyricsLines
     val isSynced = lines.any { it.startTime > 0 }
     val isWordSyncedFormat = isSynced && viewModel.wordSyncEnabledFor(isFullScreen, isSidebar) && lines.any { it.words.isNotEmpty() }
     val isDuetActive = viewModel.isDuetActiveForTrack(viewModel.uiCurrentTrack, isFullScreen, isSidebar)
@@ -121,7 +124,7 @@ fun LyricsEnhanced(
         }
     }
 
-    val renderedTrack = viewModel.uiCurrentTrack?.playbackKey()
+    val renderedTrack = trackKeyOverride ?: viewModel.uiCurrentTrack?.playbackKey()
     val lineStarts = remember(lines.toList()) { lines.map { it.startTime } }
     val lyricsSessionKey = renderedTrack to lineStarts
 
@@ -250,7 +253,7 @@ fun LyricsEnhanced(
         modifier = modifier.fillMaxSize().padding(bottom = 12.dp)
     ) {
         when {
-            lines.isEmpty() && viewModel.rawPlainLyrics.isNullOrBlank() -> {
+            lines.isEmpty() && plainTextOverride.isNullOrBlank() -> {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Text(
                         text = str("lyrics_no_data", "No lyrics available"),
@@ -268,6 +271,7 @@ fun LyricsEnhanced(
                     isFullScreen = isFullScreen,
                     isSidebar = isSidebar,
                     contentPosition = contentPosition,
+                    plainTextOverride = plainTextOverride,
                 )
             }
 

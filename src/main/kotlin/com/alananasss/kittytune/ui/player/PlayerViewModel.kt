@@ -470,6 +470,10 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         private set
     var fullPlayerSourceIndicatorEnabled by mutableStateOf(playerPrefs.getFullPlayerSourceIndicatorEnabled())
         private set
+    var oneLineIdleNote by mutableStateOf(playerPrefs.getOneLineIdleNote())
+        private set
+    var hidePlainSectionTags by mutableStateOf(playerPrefs.getHidePlainSectionTags())
+        private set
 
     /**
      * Seeded straight from preferences rather than from the engine: [player] is a lazy getter,
@@ -1649,6 +1653,8 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
     var showLyricsSheet by mutableStateOf(false)
     var showEqualizerScreen by mutableStateOf(false)
     var lyricsLines = mutableStateListOf<LyricLine>()
+    var lyricsRevision by mutableIntStateOf(0)
+        private set
     var isLyricsLoading by mutableStateOf(false)
     var isSearchingLyrics by mutableStateOf(false)
     var isManualSearchLoading by mutableStateOf(false)
@@ -2483,11 +2489,6 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
                 return@trackChangeHandler
             }
 
-            if (!isRemotePlayback) {
-                lyricsLines.clear()
-                rawPlainLyrics = null
-            }
-
             val expectedTrackId = _queue.getOrNull(currentQueueIndex)?.id
             if (expectedTrackId != null && expectedTrackId != newTrack.id) {
                 return@trackChangeHandler
@@ -3144,13 +3145,11 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
             } else it
         }
         lyricsJob?.cancel()
-        lyricsLines.clear()
         lyricsSync = com.alananasss.kittytune.data.LyricsSync.NONE
         trackAutoScrollSpeed = null
         showLyricsOffsetControls = false
         isLyricsLoading = track != null
         isSearchingLyrics = false
-        rawPlainLyrics = null
         if (lyricSearchTrackId != track?.id || track == null) {
             manualLyricSearchJob?.cancel()
             unifiedLyricSearchResults.clear()
@@ -3158,9 +3157,12 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
             isManualSearchLoading = false
             lyricSearchTrackId = null
         }
-        currentLyricsSource = null
-        currentLyricsResultKey = null
         if (track == null) {
+            lyricsLines.clear()
+            rawPlainLyrics = null
+            currentLyricsSource = null
+            currentLyricsResultKey = null
+            lyricsRevision++
             manualSearchQuery = ""
             return
         }
@@ -3212,6 +3214,16 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
                 return@launch
             }
 
+            withContext(Dispatchers.Main) {
+                if (isActive && track.playbackKey() == uiCurrentTrack?.playbackKey()) {
+                    lyricsLines.clear()
+                    rawPlainLyrics = null
+                    currentLyricsSource = null
+                    currentLyricsResultKey = null
+                    lyricsRevision++
+                }
+            }
+
             val payload = resolveLyrics(track, queries, variant)
             if (!isActive) return@launch
 
@@ -3254,6 +3266,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         uiCurrentTrack?.let { refineLyricVoices(it) }
         lyricsMode = if (payload.lines.isNotEmpty()) LyricsMode.SYNCED else LyricsMode.PLAIN
         isLyricsLoading = false
+        lyricsRevision++
     }
 
     /** Genius attributes voices to a particular recording and sequence of lead lyrics. */
@@ -4086,6 +4099,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
                 }
                 isLyricsLoading = false
                 isSearchingLyrics = false
+                lyricsRevision++
                 currentLyricsSource = result.provider.takeIf { finalLines.isNotEmpty() || !finalPlain.isNullOrBlank() }
                 currentLyricsResultKey = result.key.takeIf { finalLines.isNotEmpty() || !finalPlain.isNullOrBlank() }
             }
@@ -6311,7 +6325,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
     }
 
     fun updateFullPlayerCoverScale(scale: Float) {
-        val clamped = scale.coerceIn(0.6f, 1.4f)
+        val clamped = scale.coerceIn(0.9f, 2.0f)
         fullPlayerCoverScale = clamped
         playerPrefs.setFullPlayerCoverScale(clamped)
     }
@@ -6334,6 +6348,16 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
     fun updateFullPlayerSourceIndicatorEnabled(enabled: Boolean) {
         fullPlayerSourceIndicatorEnabled = enabled
         playerPrefs.setFullPlayerSourceIndicatorEnabled(enabled)
+    }
+
+    fun updateOneLineIdleNote(enabled: Boolean) {
+        oneLineIdleNote = enabled
+        playerPrefs.setOneLineIdleNote(enabled)
+    }
+
+    fun updateHidePlainSectionTags(enabled: Boolean) {
+        hidePlainSectionTags = enabled
+        playerPrefs.setHidePlainSectionTags(enabled)
     }
 
     fun toggleRain() {

@@ -557,12 +557,36 @@ private fun LazyListScope.trackLyricsHalf(
             modifier = Modifier.fillMaxWidth().animateItem(),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            if (showHeader) {
-                Text(
-                    text = str("player_lyrics"),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
+            val source = vm.currentLyricsSource?.let {
+                com.alananasss.kittytune.data.lyrics.providers.PreferredLyricsProvider.fromName(it)?.displayName ?: it
+            }
+            val nowShowing = source?.let {
+                com.alananasss.kittytune.ui.player.lyrics.formatNowShowingWithSyncMode(
+                    str("lyrics_search_now_showing", it),
+                    com.alananasss.kittytune.ui.player.lyrics.localizedLyricsSyncLabel(vm.lyricsLines, vm.rawPlainLyrics),
                 )
+            }
+            if (showHeader || nowShowing != null || vm.hasLyrics) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        text = nowShowing ?: if (showHeader) str("player_lyrics") else "",
+                        style = if (nowShowing != null) MaterialTheme.typography.labelMedium else MaterialTheme.typography.titleMedium,
+                        fontWeight = if (nowShowing != null) FontWeight.Normal else FontWeight.Bold,
+                        color = if (nowShowing != null) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    PanelToolButton(
+                        icon = Icons.Rounded.Search,
+                        label = str("lyrics_manual_search"),
+                        onClick = { vm.isSearchingLyrics = true },
+                    )
+                }
             }
 
             // Still searching, and nothing to show yet. A result already on screen stays there: the

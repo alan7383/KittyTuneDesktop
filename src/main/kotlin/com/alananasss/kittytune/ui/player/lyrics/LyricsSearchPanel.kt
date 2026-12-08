@@ -244,7 +244,13 @@ private fun SearchStatus(viewModel: PlayerViewModel) {
     val pending = viewModel.pendingLyricSources.size
     val found = viewModel.unifiedLyricSearchResults.size
     val parts = buildList {
-        if (source != null) add(str("lyrics_search_now_showing", source))
+        if (source != null) {
+            val nowShowing = formatNowShowingWithSyncMode(
+                str("lyrics_search_now_showing", source),
+                localizedLyricsSyncLabel(viewModel.lyricsLines, viewModel.rawPlainLyrics),
+            )
+            add(nowShowing)
+        }
         if (pending > 0) add(str("lyrics_search_progress", found, pending))
     }
     Text(

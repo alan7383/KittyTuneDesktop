@@ -248,23 +248,40 @@ import kotlin.math.roundToInt
                             onCloseSearch = { viewModel.isSearchingLyrics = false }
                         )
                     } else {
-                        if (viewModel.lyricsLines.isEmpty() && viewModel.rawPlainLyrics.isNullOrBlank()) {
-                            if (viewModel.isLyricsLoading) {
-                                SearchingLyricsState(viewModel)
-                            } else {
-                                EmptyLyricsState(onManualSearch = { viewModel.isSearchingLyrics = true })
-                            }
-                        } else {
-                            if (viewModel.lyricsLines.isNotEmpty()) {
+                        val snapshot = rememberSettledLyricsSnapshot(
+                            trackKey = viewModel.uiCurrentTrack?.let { "${it.source}:${it.id}" },
+                            lines = viewModel.lyricsLines.toList(),
+                            plainText = viewModel.rawPlainLyrics,
+                            isLoading = viewModel.isLyricsLoading,
+                            revision = viewModel.lyricsRevision,
+                        )
+                        AnimatedContent(
+                            targetState = snapshot,
+                            transitionSpec = { lyricsSwitchTransitionSpec() },
+                            contentKey = { "${it.trackKey}_${it.hasContent}_${it.isLoading}_${it.revision}" },
+                            label = "lyricsScreenSwitch",
+                            modifier = Modifier.fillMaxSize(),
+                        ) { snap ->
+                            if (snap.lines.isEmpty() && snap.plainText.isNullOrBlank()) {
+                                if (snap.isLoading) {
+                                    SearchingLyricsState(viewModel)
+                                } else {
+                                    EmptyLyricsState(onManualSearch = { viewModel.isSearchingLyrics = true })
+                                }
+                            } else if (snap.lines.isNotEmpty()) {
                                 LyricsEnhanced(
                                     viewModel = viewModel,
                                     textColorOverride = null,
                                     contentPosition = viewModel.lyricsCentralPosition,
+                                    linesOverride = snap.lines,
+                                    plainTextOverride = snap.plainText,
+                                    trackKeyOverride = snap.trackKey,
                                 )
                             } else {
                                 PlainLyricsView(
                                     viewModel,
                                     contentPosition = viewModel.lyricsCentralPosition,
+                                    plainTextOverride = snap.plainText,
                                 )
                             }
                         }
@@ -570,8 +587,14 @@ import kotlin.math.roundToInt
         isFullScreen: Boolean = false,
         isSidebar: Boolean = false,
         contentPosition: LyricsAlignment = LyricsAlignment.LEFT,
+        plainTextOverride: String? = viewModel.rawPlainLyrics,
     ) {
-        val text = viewModel.rawPlainLyrics ?: str("lyrics_no_data")
+        val rawText = plainTextOverride
+        val hideSectionTags = viewModel.hidePlainSectionTags
+        val text = remember(rawText, hideSectionTags) {
+            rawText?.let { LyricsUtils.formatPlainLyricsForDisplay(it, hideSectionTags) }
+                ?: str("lyrics_no_data")
+        }
         val clipboardManager = LocalClipboardManager.current
         val density = androidx.compose.ui.platform.LocalDensity.current
 

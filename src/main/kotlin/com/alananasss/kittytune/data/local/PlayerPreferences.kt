@@ -313,6 +313,7 @@ class PlayerPreferences {
         private const val KEY_MINI_PLAYER_COVER_AS_BACKGROUND = "mini_player_cover_as_background"
         private const val KEY_MINI_PLAYER_PROGRESS_FILL = "mini_player_progress_fill"
         private const val KEY_MINI_PLAYER_SHOW_PROGRESS = "mini_player_show_progress"
+        private const val KEY_MINI_PLAYER_BLANK_WHEN_IDLE = "mini_player_blank_when_idle"
         private const val KEY_MINI_PLAYER_CONTENT_MODE = "mini_player_content_mode"
         const val DEFAULT_MINI_PLAYER_CONTENT_MODE = "AUTO"
         private const val KEY_MINI_PLAYER_STYLE = "mini_player_style"
@@ -567,6 +568,8 @@ class PlayerPreferences {
         private const val KEY_WIDEVINE_CDM_PATH = "widevine_cdm_path"
         private const val KEY_SHOW_LYRICS_BUTTON = "show_lyrics_button_enabled"
         private const val KEY_ONE_LINE_LYRICS = "one_line_lyrics_enabled"
+        private const val KEY_ONE_LINE_IDLE_NOTE = "one_line_idle_note_enabled"
+        private const val KEY_HIDE_PLAIN_SECTION_TAGS = "hide_plain_section_tags"
         private const val KEY_WAVE_MODE = "wave_mode"
         private const val KEY_DISCORD_ENABLED = "discord_rpc_enabled"
         private const val KEY_PRECISE_LYRICS_SEARCH = "precise_lyrics_search_enabled"
@@ -898,6 +901,12 @@ class PlayerPreferences {
 
     fun getOneLineLyricsEnabled(): Boolean = Prefs.getBoolean(KEY_ONE_LINE_LYRICS, false)
     fun setOneLineLyricsEnabled(enabled: Boolean) = Prefs.putBoolean(KEY_ONE_LINE_LYRICS, enabled)
+
+    fun getOneLineIdleNote(): Boolean = Prefs.getBoolean(KEY_ONE_LINE_IDLE_NOTE, true)
+    fun setOneLineIdleNote(enabled: Boolean) = Prefs.putBoolean(KEY_ONE_LINE_IDLE_NOTE, enabled)
+
+    fun getHidePlainSectionTags(): Boolean = Prefs.getBoolean(KEY_HIDE_PLAIN_SECTION_TAGS, true)
+    fun setHidePlainSectionTags(enabled: Boolean) = Prefs.putBoolean(KEY_HIDE_PLAIN_SECTION_TAGS, enabled)
 
     fun getShowLyricsButtonEnabled(): Boolean = Prefs.getBoolean(KEY_SHOW_LYRICS_BUTTON, true)
     fun setShowLyricsButtonEnabled(enabled: Boolean) = Prefs.putBoolean(KEY_SHOW_LYRICS_BUTTON, enabled)
@@ -1378,6 +1387,10 @@ class PlayerPreferences {
     fun setMiniPlayerShowProgress(show: Boolean) = Prefs.putBoolean(KEY_MINI_PLAYER_SHOW_PROGRESS, show)
     fun miniPlayerShowProgressFlow() = Prefs.booleanFlow(KEY_MINI_PLAYER_SHOW_PROGRESS, true)
 
+    fun getMiniPlayerBlankWhenIdle(): Boolean = Prefs.getBoolean(KEY_MINI_PLAYER_BLANK_WHEN_IDLE, false)
+    fun setMiniPlayerBlankWhenIdle(enabled: Boolean) = Prefs.putBoolean(KEY_MINI_PLAYER_BLANK_WHEN_IDLE, enabled)
+    fun miniPlayerBlankWhenIdleFlow() = Prefs.booleanFlow(KEY_MINI_PLAYER_BLANK_WHEN_IDLE, false)
+
     fun getMiniPlayerContentMode(): MiniPlayerContentMode {
         val name = Prefs.getString(KEY_MINI_PLAYER_CONTENT_MODE, MiniPlayerContentMode.AUTO.name)
         return try {
@@ -1445,8 +1458,8 @@ class PlayerPreferences {
             ?: FullPlayerHeartSide.END
     fun setFullPlayerHeartSide(side: FullPlayerHeartSide) = Prefs.putString(KEY_FULL_PLAYER_HEART_SIDE, side.name)
 
-    fun getFullPlayerCoverScale(): Float = Prefs.getFloat(KEY_FULL_PLAYER_COVER_SCALE, 1.0f).coerceIn(0.6f, 1.4f)
-    fun setFullPlayerCoverScale(scale: Float) = Prefs.putFloat(KEY_FULL_PLAYER_COVER_SCALE, scale.coerceIn(0.6f, 1.4f))
+    fun getFullPlayerCoverScale(): Float = Prefs.getFloat(KEY_FULL_PLAYER_COVER_SCALE, 1.0f).coerceIn(0.9f, 2.0f)
+    fun setFullPlayerCoverScale(scale: Float) = Prefs.putFloat(KEY_FULL_PLAYER_COVER_SCALE, scale.coerceIn(0.9f, 2.0f))
 
     fun getFullPlayerCoverFeather(): Boolean = Prefs.getBoolean(KEY_FULL_PLAYER_COVER_FEATHER, false)
     fun setFullPlayerCoverFeather(enabled: Boolean) = Prefs.putBoolean(KEY_FULL_PLAYER_COVER_FEATHER, enabled)
