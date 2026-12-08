@@ -4,6 +4,11 @@ brew tap-new --no-git local/kittytune
 cask_dir="$(brew --repository local/kittytune)/Casks"
 mkdir -p "$cask_dir"
 cp packaging/homebrew/Casks/kittytune.rb "$cask_dir/kittytune.rb"
+# Homebrew 6 requires explicit trust before audit/livecheck evaluate a local cask.
+# Trust only this fixture cask; retain tap trust, quarantine and Gatekeeper checks.
+if brew command trust >/dev/null 2>&1; then
+  brew trust --cask local/kittytune/kittytune
+fi
 brew style --cask local/kittytune/kittytune
 brew audit --cask --online local/kittytune/kittytune
 brew livecheck --cask local/kittytune/kittytune

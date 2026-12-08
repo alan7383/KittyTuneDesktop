@@ -11,11 +11,19 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-15, macos-15-intel]
+        include:
+          - os: macos-26
+            arch: arm64
+          - os: macos-15-intel
+            arch: x86_64
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
+      - name: Verify native runner architecture
+        run: |
+          test "$(uname -m)" = "${{ matrix.arch }}"
+          brew --version
       - name: Validate and install in a local tap
         env:
           HOMEBREW_GITHUB_API_TOKEN: ${{ secrets.GITHUB_TOKEN }}

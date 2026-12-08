@@ -13,6 +13,9 @@ On macOS, from the project root (no published tap is assumed):
 brew tap-new --no-git local/kittytune
 mkdir -p "$(brew --repository local/kittytune)/Casks"
 cp packaging/homebrew/Casks/kittytune.rb "$(brew --repository local/kittytune)/Casks/"
+if brew command trust >/dev/null 2>&1; then
+  brew trust --cask local/kittytune/kittytune
+fi
 brew style --cask local/kittytune/kittytune
 brew audit --cask --online local/kittytune/kittytune
 brew install --cask local/kittytune/kittytune
@@ -57,3 +60,9 @@ It retains Homebrew's default quarantine/Gatekeeper behavior; it does not bypass
 security checks or assert that an unsigned app can launch without user approval.
 Livecheck now examines stable GitHub releases rather than the pinned 1.9 latest
 flag, matching the Scoop and central release updater's release selection.
+
+Homebrew 6 requires explicit trust before audit or livecheck loads a nonofficial
+cask. The fixture explicitly trusts only `local/kittytune/kittytune` when the
+trust command exists. It does not disable tap trust or change quarantine.
+The Apple Silicon job uses the alternate standard `macos-26` runner and asserts
+`uname -m` is `arm64`; Intel remains on `macos-15-intel`.
