@@ -79,6 +79,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.OpenInFull
 import androidx.compose.material.icons.rounded.Devices
 import androidx.compose.material.icons.rounded.Podcasts
 import com.alananasss.kittytune.ui.player.slider.mixGlow
@@ -201,6 +202,13 @@ fun PlayerBar(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     if (track != null) {
+                        val trackInteractionSource = remember { MutableInteractionSource() }
+                        val isTrackHovered by trackInteractionSource.collectIsHoveredAsState()
+                        val hoverScrimAlpha by animateFloatAsState(
+                            if (isTrackHovered) 0.48f else 0f,
+                            tween(150),
+                            label = "barArtworkHoverScrim",
+                        )
                         // Artwork + title/artist open the now-playing panel on the track info tab (left click), or options popup (right click)
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
@@ -211,11 +219,17 @@ fun PlayerBar(
                                 // that gets clipped away as the UI scale goes up (issue #33).
                                 .weight(1f, fill = false)
                                 .clip(RoundedCornerShape(if (isFloating) 28.dp else 8.dp))
+                                .hoverable(trackInteractionSource)
+                                .pointerHoverIcon(PointerIcon.Hand)
                                 .onClick(
                                     matcher = PointerMatcher.mouse(PointerButton.Secondary),
                                     onClick = { vm.showTrackOptions(track, fromPlayer = true) }
                                 )
-                                .clickable { onOpenFullPlayer() }
+                                .clickable(
+                                    interactionSource = trackInteractionSource,
+                                    indication = ripple(),
+                                    onClick = onOpenFullPlayer,
+                                )
                                 .padding(4.dp),
                         ) {
                             val artworkSize by animateDpAsState(
@@ -235,6 +249,22 @@ fun PlayerBar(
                                         .fillMaxSize()
                                         .clip(artworkShape),
                                 )
+                                if (hoverScrimAlpha > 0.01f) {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .clip(artworkShape)
+                                            .background(Color.Black.copy(alpha = hoverScrimAlpha)),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.OpenInFull,
+                                            contentDescription = str("btn_fullscreen"),
+                                            tint = Color.White.copy(alpha = (hoverScrimAlpha / 0.48f).coerceIn(0f, 1f)),
+                                            modifier = Modifier.size(20.dp),
+                                        )
+                                    }
+                                }
                                 com.alananasss.kittytune.ui.common.TrackSourceCoverBadge(
                                     track = track,
                                     resolvedSource = vm.uiCurrentStreamSource,

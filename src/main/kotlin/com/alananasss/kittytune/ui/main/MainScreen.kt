@@ -596,7 +596,11 @@ private fun MainAccountScreen(playerViewModel: PlayerViewModel) {
             .fillMaxSize()
             .notePointerPresses()
             .mouseHistoryButtons(historyNavigator)
-            .clearFocusOnEmptyClick(focusManager)
+            .clearFocusOnEmptyClick(focusManager) {
+                if (homeViewModel.isSearching && homeViewModel.searchQuery.isBlank()) {
+                    homeViewModel.isSearching = false
+                }
+            }
             .background(MaterialTheme.colorScheme.surfaceContainerLowest)
             .padding(PANEL_GUTTER.dp)
     ) {

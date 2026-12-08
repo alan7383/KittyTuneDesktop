@@ -268,6 +268,8 @@ internal fun buildSettingsSearchCatalog(os: String): List<SettingsSearchEntry> =
             icon = Icons.Rounded.Subtitles,
             aliases = listOf("one line", "floating lyrics", "lyrics bar", "une ligne", "paroles flottantes", "одна строка", "плавающий текст"),
         )
+        control("pref_lyrics_one_line_idle_note", "pref_lyrics_one_line_idle_note_sub")
+        control("pref_lyrics_hide_section_tags", "pref_lyrics_hide_section_tags_sub")
         control("pref_lyrics_translation_lang")
     }
     listOf(LYRICS_FULLSCREEN.place, LYRICS_CENTRAL.place, LYRICS_SIDEBAR.place).forEach { modePlace ->
@@ -343,6 +345,7 @@ internal fun buildSettingsSearchCatalog(os: String): List<SettingsSearchEntry> =
         control("mini_player_show_progress", "mini_player_show_progress_desc")
         control("mini_player_controls_on_hover", "mini_player_controls_on_hover_desc")
         control("mini_player_hover_effect", "mini_player_hover_effect_desc")
+        control("mini_player_blank_when_idle", "mini_player_blank_when_idle_desc")
     }
     controls(PET.place) {
         control("pet_settings_name")
