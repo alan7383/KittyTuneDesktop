@@ -611,7 +611,7 @@
     <string name="history_tab_tracks">Lejátszási előzmények</string>
     <string name="history_title">Előzmények</string>
     <string name="history_title_downloads">Letöltések</string>
-    <string name="history_title_likes">Kedveltek</string>
+    <string name="history_title_likes">Kedvelt zenék</string>
     <string name="history_type_artist">Előadó</string>
     <string name="history_type_likes">Kedvelt számok</string>
     <string name="history_type_local_playlist">Helyi Playlist</string>
@@ -743,7 +743,7 @@
     <string name="lib_liked_subtitle">Lejátszási lista • Automatikus</string>
     <string name="lib_liked_subtitle_local">Helyi • Ezen az eszközön</string>
     <string name="lib_liked_subtitle_syncing">Szinkron&#8230;</string>
-    <string name="lib_liked_tracks">Kedveltek</string>
+    <string name="lib_liked_tracks">Kedvelt zenék</string>
     <string name="lib_local_media">Helyi fájlok</string>
     <string name="lib_local_media_subtitle">Audio az eszközön</string>
     <string name="lib_no_results">Nincs találat</string>

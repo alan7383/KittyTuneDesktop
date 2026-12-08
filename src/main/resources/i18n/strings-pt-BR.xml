@@ -614,7 +614,7 @@
     <string name="history_tab_tracks">Histórico de reprodução</string>
     <string name="history_title">Histórico</string>
     <string name="history_title_downloads">Downloads</string>
-    <string name="history_title_likes">Curtidas</string>
+    <string name="history_title_likes">Faixas curtidas</string>
     <string name="history_type_artist">Artista</string>
     <string name="history_type_likes">Faixas curtidas</string>
     <string name="history_type_local_playlist">Playlist local</string>
@@ -746,7 +746,7 @@
     <string name="lib_liked_subtitle">Playlist • Automática</string>
     <string name="lib_liked_subtitle_local">Local • Neste dispositivo</string>
     <string name="lib_liked_subtitle_syncing">Sincronizando…</string>
-    <string name="lib_liked_tracks">Curtidas</string>
+    <string name="lib_liked_tracks">Faixas curtidas</string>
     <string name="lib_local_media">Arquivos locais</string>
     <string name="lib_local_media_subtitle">Áudio neste dispositivo</string>
     <string name="lib_no_results">Nenhum resultado encontrado</string>

@@ -611,7 +611,7 @@
     <string name="history_tab_tracks">Dinleme Geçmişi</string>
     <string name="history_title">Geçmiş</string>
     <string name="history_title_downloads">İndirilenler</string>
-    <string name="history_title_likes">Beğenilenler</string>
+    <string name="history_title_likes">Beğenilen Parçalar</string>
     <string name="history_type_artist">Sanatçı</string>
     <string name="history_type_likes">Beğenilen Parçalar</string>
     <string name="history_type_local_playlist">Yerel Çalma Listesi</string>
@@ -743,7 +743,7 @@
     <string name="lib_liked_subtitle">Çalma Listesi • Otomatik</string>
     <string name="lib_liked_subtitle_local">Yerel • Bu cihazda</string>
     <string name="lib_liked_subtitle_syncing">Eşitleniyor…</string>
-    <string name="lib_liked_tracks">Beğenilenler</string>
+    <string name="lib_liked_tracks">Beğenilen Parçalar</string>
     <string name="lib_local_media">Yerel Dosyalar</string>
     <string name="lib_local_media_subtitle">Bu cihazdaki ses dosyaları</string>
     <string name="lib_no_results">Sonuç bulunamadı</string>

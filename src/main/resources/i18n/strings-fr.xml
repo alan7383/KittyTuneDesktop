@@ -614,7 +614,7 @@
     <string name="history_tab_tracks">Historique des écoutes</string>
     <string name="history_title">Historique</string>
     <string name="history_title_downloads">Téléchargements</string>
-    <string name="history_title_likes">Likés</string>
+    <string name="history_title_likes">Titres Likés</string>
     <string name="history_type_artist">Artiste</string>
     <string name="history_type_likes">Titres likés</string>
     <string name="history_type_local_playlist">Playlist Locale</string>
@@ -746,7 +746,7 @@
     <string name="lib_liked_subtitle">Playlist • Auto</string>
     <string name="lib_liked_subtitle_local">Local • Sur cet appareil</string>
     <string name="lib_liked_subtitle_syncing">Synchro&#8230;</string>
-    <string name="lib_liked_tracks">Likés</string>
+    <string name="lib_liked_tracks">Titres Likés</string>
     <string name="lib_local_media">Fichiers Locaux</string>
     <string name="lib_local_media_subtitle">Audio sur cet appareil</string>
     <string name="lib_no_results">Aucun résultat trouvé</string>

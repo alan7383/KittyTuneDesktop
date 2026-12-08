@@ -73,16 +73,14 @@ class FixedLibraryTilesTest {
     }
 
     @Test
-    fun togetherAndLikedLabelsAvoidPlaylistTracksAndStationCollisionsAcrossLocales() {
+    fun togetherAndLikedLabelsAvoidPlaylistAndStationCollisionsAcrossLocales() {
         val prev = Strings.appLanguage
         try {
             val forbiddenTogetherWords = listOf("playlist", "плейлист", "lista", "danh sách", "station", "станц")
-            val forbiddenLikedWords = listOf("tracks", "titres", "трек", "titel", "faixas", "zenék", "parça", "bài hát")
             for (lang in listOf("en", "fr", "ru", "de", "pt-BR", "hu", "tr", "vi")) {
                 Strings.appLanguage = lang
                 val together = str("together_title")
                 val togetherSub = str("together_library_subtitle")
-                val liked = str("lib_liked_tracks")
                 val stations = str("lib_stations")
                 val playlists = str("lib_playlists")
 
@@ -92,18 +90,15 @@ class FixedLibraryTilesTest {
                 for (bad in forbiddenTogetherWords) {
                     assertFalse("$lang/together_title '$together' should not contain '$bad'", together.contains(bad, ignoreCase = true))
                 }
-                for (bad in forbiddenLikedWords) {
-                    assertFalse("$lang/lib_liked_tracks '$liked' should not contain '$bad'", liked.contains(bad, ignoreCase = true))
-                }
             }
             Strings.appLanguage = "ru"
-            assertEquals("Любимые", str("lib_liked_tracks"))
+            assertEquals("Любимые треки", str("lib_liked_tracks"))
             assertEquals("Вместе", str("together_title"))
             Strings.appLanguage = "fr"
-            assertEquals("Likés", str("lib_liked_tracks"))
+            assertEquals("Titres Likés", str("lib_liked_tracks"))
             assertEquals("Ensemble", str("together_title"))
             Strings.appLanguage = "en"
-            assertEquals("Liked", str("lib_liked_tracks"))
+            assertEquals("Liked Tracks", str("lib_liked_tracks"))
             assertEquals("Together", str("together_title"))
         } finally {
             Strings.appLanguage = prev

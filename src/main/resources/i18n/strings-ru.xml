@@ -620,7 +620,7 @@
     <string name="history_tab_tracks">История прослушиваний</string>
     <string name="history_title">История</string>
     <string name="history_title_downloads">Загрузки</string>
-    <string name="history_title_likes">Любимые</string>
+    <string name="history_title_likes">Любимые треки</string>
     <string name="history_type_artist">Исполнитель</string>
     <string name="history_type_likes">Понравившиеся треки</string>
     <string name="history_type_local_playlist">Локальный плейлист</string>
@@ -752,7 +752,7 @@
     <string name="lib_liked_subtitle">Плейлист • Авто</string>
     <string name="lib_liked_subtitle_local">Локальные • На этом устройстве</string>
     <string name="lib_liked_subtitle_syncing">Синхронизация&#8230;</string>
-    <string name="lib_liked_tracks">Любимые</string>
+    <string name="lib_liked_tracks">Любимые треки</string>
     <string name="lib_local_media">Локальные файлы</string>
     <string name="lib_local_media_subtitle">Аудио на этом устройстве</string>
     <string name="lib_no_results">Ничего не найдено</string>
