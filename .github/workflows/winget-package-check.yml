@@ -1,0 +1,76 @@
+name: WinGet manifest lifecycle
+on:
+  push:
+    branches: [packaging/winget]
+    paths:
+      - packaging/winget/**
+      - .github/workflows/winget-package-check.yml
+  pull_request:
+    paths:
+      - packaging/winget/**
+      - .github/workflows/winget-package-check.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  winget:
+    runs-on: windows-2025
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+      - name: Bootstrap the stable WinGet client
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if (!(Get-Command winget -ErrorAction SilentlyContinue)) {
+            Install-PackageProvider -Name NuGet -Force | Out-Null
+            Install-Module -Name Microsoft.WinGet.Client -Force -Repository PSGallery -Scope CurrentUser
+            Repair-WinGetPackageManager -AllUsers
+          }
+          $client = Get-Command winget -ErrorAction SilentlyContinue
+          if (!$client) {
+            $clientPath = Get-ChildItem 'C:\Program Files\WindowsApps\Microsoft.DesktopAppInstaller_*_x64__8wekyb3d8bbwe\winget.exe' | Sort-Object FullName -Descending | Select-Object -First 1 -ExpandProperty FullName
+            if (!$clientPath) { throw 'Stable WinGet client was not installed' }
+            Split-Path $clientPath | Out-File $env:GITHUB_PATH -Append -Encoding utf8
+          }
+      - name: Validate the complete manifest set
+        run: |
+          winget --version
+          if ($LASTEXITCODE -ne 0) { throw 'WinGet client is unavailable' }
+          winget validate --manifest packaging/winget/manifests/k/KittyTune/KittyTune/2.0.0
+          if ($LASTEXITCODE -ne 0) { throw 'WinGet manifest validation failed' }
+      - name: Install using the local WinGet manifest
+        run: |
+          $ErrorActionPreference = 'Stop'
+          winget settings --enable LocalManifestFiles
+          if ($LASTEXITCODE -ne 0) { throw 'Could not enable local manifests' }
+          winget install --manifest packaging/winget/manifests/k/KittyTune/KittyTune/2.0.0 --scope user --silent --accept-source-agreements --accept-package-agreements --disable-interactivity
+          if ($LASTEXITCODE -ne 0) { throw 'WinGet local manifest installation failed' }
+          $product = '{1E608713-045B-49B9-A187-C1290093DE03}'
+          $keys = @(
+            "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\$product",
+            "HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\$product"
+          )
+          $entries = @($keys | Where-Object { Test-Path $_ } | ForEach-Object { Get-ItemProperty $_ })
+          if ($entries.Count -ne 1 -or $entries[0].DisplayName -ne 'KittyTune' -or $entries[0].DisplayVersion -ne '2.0.0.0') {
+            throw 'The expected KittyTune MSI registration was not found'
+          }
+          if (!(Test-Path $keys[0])) { throw 'WinGet did not honor the per-user scope' }
+          $entries | Select-Object DisplayName, DisplayVersion, Publisher | Format-List
+      - name: Uninstall through WinGet and verify registration removal
+        run: |
+          $ErrorActionPreference = 'Stop'
+          winget uninstall --product-code '{1E608713-045B-49B9-A187-C1290093DE03}' --silent --disable-interactivity --accept-source-agreements
+          if ($LASTEXITCODE -ne 0) { throw 'WinGet uninstall failed' }
+          if (Test-Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{1E608713-045B-49B9-A187-C1290093DE03}') {
+            throw 'KittyTune registration remains after uninstall'
+          }
+      - name: Preserve WinGet diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: winget-diagnostics
+          path: ~/AppData/Local/Packages/Microsoft.DesktopAppInstaller_8wekyb3d8bbwe/LocalState/DiagOutputDir/
+          if-no-files-found: ignore
