@@ -17,7 +17,7 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@v7
         with:
-          repository: ilgiova237/KittyTuneDesktop
+          repository: ${{ github.repository }}
           ref: 29d2bc7cfa6b1d613b35fc43538bbced73ab6b02
           path: installer-check
           persist-credentials: false
