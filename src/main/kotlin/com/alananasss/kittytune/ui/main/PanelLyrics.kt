@@ -632,8 +632,8 @@ data class PanelLyricsStyle(
         val Compact = PanelLyricsStyle(
             startPadding = 16.dp,
             endPadding = 16.dp,
-            topInsetFraction = 0.40f,
-            tailFraction = 0.40f,
+            topInsetFraction = 0.03f,
+            tailFraction = 0.50f,
             anchorFraction = 0.50f,
             lineSpacing = 4.dp,
             isFullScreen = false,

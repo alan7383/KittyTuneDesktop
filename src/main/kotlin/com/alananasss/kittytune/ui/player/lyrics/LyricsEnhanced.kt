@@ -317,7 +317,7 @@ fun LyricsEnhanced(
                                 showTranslation = showTranslations,
                                 showPhonetic = showPhonetics,
                                 offset = lyricsViewportOffset,
-                                startsAtTop = false,
+                                startsAtTop = isSidebar,
                                 keepAliveZone = 72.dp,
                                 isScrubbing = viewModel.isScrubbing,
                                 lrcBounceEnabled = lrcBounceEnabled,
