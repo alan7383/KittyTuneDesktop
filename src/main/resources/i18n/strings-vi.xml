@@ -3994,4 +3994,10 @@
         <item quantity="other">Danh sách phát này đã đầy: SoundCloud chỉ giữ tối đa 500 bài mỗi danh sách, nên %1$d bài chưa được thêm.</item>
     </plurals>
     <string name="playlist_sync_failed">Không thể cập nhật danh sách phát trên SoundCloud. Thay đổi đã được hoàn tác, hãy thử lại.</string>
+    <string name="pref_lyrics_hide_section_tags">Ẩn nhãn đoạn trong lời thường</string>
+    <string name="pref_lyrics_hide_section_tags_sub">Xóa các thẻ như [Intro], [Verse], [Chorus] khi lời không đồng bộ</string>
+    <string name="pref_lyrics_one_line_idle_note">Biểu tượng nốt nhạc khi nghỉ</string>
+    <string name="pref_lyrics_one_line_idle_note_sub">Hiện nốt nhạc ở chế độ một dòng khi không có lời hát</string>
+    <string name="mini_player_blank_when_idle">Để trống khi tạm dừng hoặc chưa có lời</string>
+    <string name="mini_player_blank_when_idle_desc">Ẩn tiêu đề và nghệ sĩ trên trình phát thu gọn khi tạm dừng hoặc chưa tìm thấy lời</string>
 </resources>
