@@ -829,6 +829,12 @@ import com.alananasss.kittytune.utils.Logger
             verifiedOnly = verifiedFilterEnabled
             clearSearchResults()
         }
+
+        val canReturnToSearchOverview: Boolean
+            get() = isSearching && activeFilter != SearchFilter.ALL
+
+        fun returnToSearchOverview() = onFilterChanged(SearchFilter.ALL)
+
         fun onFilterChanged(filter: SearchFilter) { activeFilter = filter; if (searchQuery.isNotBlank()) { searchJob?.cancel(); searchJob = viewModelScope.launch { performSearch(searchQuery) } } }
 
         /** Whether [track] may show the verified badge in the current result list. */

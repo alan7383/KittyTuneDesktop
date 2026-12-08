@@ -503,7 +503,7 @@ private fun MainAccountScreen(playerViewModel: PlayerViewModel) {
     val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
 
     // The mouse's side buttons, on the root so they work wherever the pointer happens to be.
-    val historyNavigator = rememberHistoryNavigator(navController, playerViewModel)
+    val historyNavigator = rememberHistoryNavigator(navController, playerViewModel, homeViewModel)
     com.alananasss.kittytune.core.BackHandler(
         enabled = com.alananasss.kittytune.ui.profile.isSettingsRoute(backStackEntry?.destination?.route) &&
             historyNavigator.canGoBack,

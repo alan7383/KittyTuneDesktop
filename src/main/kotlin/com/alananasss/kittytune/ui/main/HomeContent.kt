@@ -587,7 +587,11 @@ private fun SearchResults(
 ) {
     val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
     com.alananasss.kittytune.core.BackHandler(enabled = vm.isSearching) {
-        vm.clearSearch()
+        if (vm.canReturnToSearchOverview) {
+            vm.returnToSearchOverview()
+        } else {
+            vm.clearSearch()
+        }
         focusManager.clearFocus()
     }
 
