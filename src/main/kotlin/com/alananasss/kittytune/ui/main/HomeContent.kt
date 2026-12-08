@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -148,7 +149,9 @@ import com.alananasss.kittytune.ui.modifiers.squish
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
@@ -905,6 +908,7 @@ private fun SoundCloudResults(
     }
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val availableWidth = maxWidth
         val isNarrow = maxWidth < 660.dp
 
         LazyColumn(
@@ -1014,11 +1018,9 @@ private fun SoundCloudResults(
                             onSeeAll = { vm.onFilterChanged(SearchFilter.ARTISTS) }
                         )
                         Spacer(Modifier.height(6.dp))
-                        remainingArtists.take(3).forEach { user ->
-                            SearchArtistRow(user) {
-                                vm.noteOpenedArtist(user)
-                                playerViewModel.navigateToPlaylistId = user.profileNavId
-                            }
+                        SearchArtistsShelf(remainingArtists) { user ->
+                            vm.noteOpenedArtist(user)
+                            playerViewModel.navigateToPlaylistId = user.profileNavId
                         }
                     }
                 }
@@ -1157,11 +1159,13 @@ private fun SoundCloudResults(
         }
         // ── ARTISTS filter ──
         else if (vm.activeFilter == SearchFilter.ARTISTS) {
-            items(artists) { user ->
-                SearchArtistRow(user) {
-                    vm.noteOpenedArtist(user)
-                    playerViewModel.navigateToPlaylistId = user.profileNavId
-                }
+            searchArtistsGridSection(
+                artists = artists,
+                availableWidth = availableWidth,
+                keyPrefix = "sc-artist",
+            ) { user ->
+                vm.noteOpenedArtist(user)
+                playerViewModel.navigateToPlaylistId = user.profileNavId
             }
             if (vm.isSearchLoadingMore) {
                 item {
@@ -1227,6 +1231,7 @@ private fun ProviderResults(
     }
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val availableWidth = maxWidth
         val isNarrow = maxWidth < 660.dp
 
         LazyColumn(
@@ -1330,10 +1335,8 @@ private fun ProviderResults(
                             onSeeAll = { vm.onFilterChanged(SearchFilter.ARTISTS) }
                         )
                         Spacer(Modifier.height(6.dp))
-                        remainingArtists.take(3).forEach { user ->
-                            SearchArtistRow(user) {
-                                playerViewModel.navigateToPlaylistId = user.urn ?: user.id.toString()
-                            }
+                        SearchArtistsShelf(remainingArtists) { user ->
+                            playerViewModel.navigateToPlaylistId = user.urn ?: user.id.toString()
                         }
                     }
                 }
@@ -1435,10 +1438,12 @@ private fun ProviderResults(
                 SearchTrackRow(track, playerViewModel, onOpened = { vm.noteOpenedTrack(track) })
             }
         } else if (vm.activeFilter == SearchFilter.ARTISTS) {
-            items(artists) { user ->
-                SearchArtistRow(user) {
-                    playerViewModel.navigateToPlaylistId = user.urn ?: user.id.toString()
-                }
+            searchArtistsGridSection(
+                artists = artists,
+                availableWidth = availableWidth,
+                keyPrefix = "prov-artist",
+            ) { user ->
+                playerViewModel.navigateToPlaylistId = user.urn ?: user.id.toString()
             }
         } else if (vm.activeFilter == SearchFilter.PLAYLISTS) {
             items(allPlaylists) { playlist ->
@@ -1649,7 +1654,7 @@ private fun CatalogSongRow(
         } else if (song.durationMs > 0L) {
             Text(
                 text = com.alananasss.kittytune.utils.makeTimeString(song.durationMs),
-                style = MaterialTheme.typography.labelMedium,
+                style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
@@ -1687,6 +1692,7 @@ private fun SpotifyResults(
     }
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val availableWidth = maxWidth
         val isNarrow = maxWidth < 660.dp
 
         LazyColumn(
@@ -1797,21 +1803,21 @@ private fun SpotifyResults(
                             onSeeAll = { vm.onFilterChanged(SearchFilter.ARTISTS) }
                         )
                         Spacer(Modifier.height(6.dp))
-                        remainingSpotifyArtists.take(3).forEach { artist ->
-                            SearchArtistRow(artist) {
-                                val cleanId = artist.permalink ?: artist.urn?.removePrefix("spotify:artist:") ?: artist.id.toString()
-                                playerViewModel.navigateToPlaylistId = "spotify_artist:$cleanId"
-                            }
+                        SearchArtistsShelf(remainingSpotifyArtists) { artist ->
+                            val cleanId = artist.permalink ?: artist.urn?.removePrefix("spotify:artist:") ?: artist.id.toString()
+                            playerViewModel.navigateToPlaylistId = "spotify_artist:$cleanId"
                         }
                     }
                 }
             }
         } else if (hasArtists && vm.activeFilter == SearchFilter.ARTISTS) {
-            items(spotifyUsers.size) { index ->
-                val artist = spotifyUsers[index]
-                SearchArtistRow(artist) {
-                    playerViewModel.navigateToPlaylistId = "spotify_artist:${artist.permalink ?: artist.id.toString()}"
-                }
+            searchArtistsGridSection(
+                artists = spotifyUsers,
+                availableWidth = availableWidth,
+                keyPrefix = "sp-artist",
+            ) { artist ->
+                val cleanId = artist.permalink ?: artist.urn?.removePrefix("spotify:artist:") ?: artist.id.toString()
+                playerViewModel.navigateToPlaylistId = "spotify_artist:$cleanId"
             }
         }
 
@@ -2020,7 +2026,7 @@ private fun SearchTrackRow(track: Track, playerViewModel: PlayerViewModel, onOpe
  * Displays large avatar, verified badge, listener/follower metrics, and instant play action.
  */
 @Composable
-private fun SearchTopMatchHeroCard(
+internal fun SearchTopMatchHeroCard(
     user: User,
     onArtistClick: () -> Unit,
     onPlayClick: (() -> Unit)? = null,
@@ -2053,7 +2059,7 @@ private fun SearchTopMatchHeroCard(
         ) {
             val isCompactCard = maxWidth < 320.dp
             val isSmallCard = maxWidth < 280.dp
-            val avatarSize = if (isSmallCard) 72.dp else 92.dp
+            val avatarSize = searchTopMatchAvatarSize(maxWidth)
 
             Column(
                 modifier = Modifier.fillMaxWidth()
@@ -2061,7 +2067,7 @@ private fun SearchTopMatchHeroCard(
                 // Large Avatar
                 Surface(
                     shape = CircleShape,
-                    shadowElevation = 6.dp,
+                    shadowElevation = 8.dp,
                     color = MaterialTheme.colorScheme.surfaceContainerHighest,
                     modifier = Modifier.size(avatarSize)
                 ) {
@@ -2076,7 +2082,7 @@ private fun SearchTopMatchHeroCard(
                     )
                 }
 
-                Spacer(Modifier.height(if (isSmallCard) 12.dp else 18.dp))
+                Spacer(Modifier.height(if (isSmallCard) 12.dp else 16.dp))
 
                 // Artist Name & Play Button Row
                 Row(
@@ -2199,75 +2205,152 @@ private fun SearchTopMatchHeroCard(
     }
 }
 
+internal fun searchTopMatchAvatarSize(maxWidth: Dp): Dp = when {
+    maxWidth < 280.dp -> 96.dp
+    maxWidth < 360.dp -> 124.dp
+    else -> 148.dp
+}
+
+internal fun searchArtistGridColumns(availableWidth: Dp): Int {
+    val contentWidth = (availableWidth - 40.dp).coerceAtLeast(160.dp)
+    return ((contentWidth + 14.dp) / (172.dp + 14.dp)).toInt().coerceIn(2, 6)
+}
+
 @Composable
-private fun SearchArtistRow(user: User, onClick: () -> Unit) {
-    androidx.compose.material3.TextButton(
-        onClick = onClick,
-        shape = RoundedCornerShape(8.dp),
-        colors = androidx.compose.material3.ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
-        contentPadding = PaddingValues(0.dp),
-        modifier = Modifier.fillMaxWidth()
+private fun SearchArtistsShelf(
+    artists: List<User>,
+    onArtistClick: (User) -> Unit,
+) {
+    com.alananasss.kittytune.ui.common.ScrollableLazyRow(
+        contentPadding = PaddingValues(horizontal = 2.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        fadeColor = MaterialTheme.colorScheme.surface,
     ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 10.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
+        items(artists.take(10)) { user ->
+            SearchArtistCard(
+                user = user,
+                onClick = { onArtistClick(user) },
+                modifier = Modifier.width(164.dp),
+            )
+        }
+    }
+}
+
+private fun androidx.compose.foundation.lazy.LazyListScope.searchArtistsGridSection(
+    artists: List<User>,
+    availableWidth: Dp,
+    keyPrefix: String,
+    onArtistClick: (User) -> Unit,
+) {
+    val columns = searchArtistGridColumns(availableWidth)
+    val rows = artists.chunked(columns)
+    items(rows.size, key = { rowIndex -> "$keyPrefix-$rowIndex" }) { rowIndex ->
+        val rowArtists = rows[rowIndex]
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            rowArtists.forEach { user ->
+                SearchArtistCard(
+                    user = user,
+                    onClick = { onArtistClick(user) },
+                    modifier = Modifier.weight(1f),
+                )
+            }
+            repeat(columns - rowArtists.size) {
+                Spacer(Modifier.weight(1f))
+            }
+        }
+    }
+}
+
+@Composable
+internal fun SearchArtistCard(
+    user: User,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val hovered by interactionSource.collectIsHoveredAsState()
+    val hoverFill = com.alananasss.kittytune.ui.theme.animatePaletteColor(
+        selected = hovered,
+        selectedColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        unselectedColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0f),
+        animationSpec = tween(HOVER_FADE_MS),
+        label = "searchArtistCardHover",
+    )
+    // Verified on SoundCloud, or the artist's own streaming profile by that exact name is: the real
+    // artist among the copies that share their name (issue #66).
+    val profile = com.alananasss.kittytune.ui.common.rememberArtistProfile(user.username)
+    val isVerified = user.verified || profile?.isVerified == true
+    val followersCount = user.followersCount
+    val subtitleText = listOfNotNull(
+        profile?.monthlyListeners?.let { com.alananasss.kittytune.ui.common.monthlyListenersLabel(it) },
+        followersCount.takeIf { it > 0 }?.let {
+            java.text.NumberFormat.getCompactNumberInstance(Strings.locale(), java.text.NumberFormat.Style.SHORT)
+                .format(it) + " " + str("profile_followers")
+        },
+        user.trackCount.takeIf { it > 0 }?.let { "$it ${str("search_filter_tracks").lowercase()}" },
+    ).joinToString(" · ").ifBlank { str("lib_artists") }
+
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = modifier
+            .clip(RoundedCornerShape(14.dp))
+            .background(hoverFill)
+            .hoverable(interactionSource)
+            .pressScale(interactionSource)
+            .pointerHoverIcon(PointerIcon.Hand)
+            .clickable(interactionSource = interactionSource, indication = null, onClick = onClick)
+            .padding(10.dp),
     ) {
+        val avatarUrl = if (user.avatarUrl.isDefaultAvatar()) null else (user.avatarUrl.getHighResAvatarUrl() ?: user.avatarUrl)
         AsyncImage(
-            model = if (user.avatarUrl.isDefaultAvatar()) null else user.avatarUrl,
-            contentDescription = null,
+            model = avatarUrl,
+            contentDescription = user.username,
             error = com.alananasss.kittytune.ui.common.rememberDefaultAvatarPainter(),
             fallback = com.alananasss.kittytune.ui.common.rememberDefaultAvatarPainter(),
             modifier = Modifier
-                .size(64.dp)
+                .fillMaxWidth()
+                .aspectRatio(1f)
                 .clip(CircleShape)
                 .background(MaterialTheme.colorScheme.surfaceContainerHigh),
             contentScale = ContentScale.Crop,
         )
-        Spacer(Modifier.width(12.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = user.username ?: "",
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Medium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false),
-                )
-                // Verified on SoundCloud, or the artist's own streaming profile by that exact name is: the real
-                // artist among the copies that share their name (issue #66).
-                val profile = com.alananasss.kittytune.ui.common.rememberArtistProfile(user.username)
-                if (user.verified || profile?.isVerified == true) {
-                    Spacer(Modifier.width(4.dp))
-                    Icon(
-                        Icons.Rounded.Verified,
-                        contentDescription = null,
-                        tint = if (user.urn?.startsWith("spotify") == true) Color(0xFF1DB954) else MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(14.dp)
-                    )
-                }
-            }
-            val followersCount = user.followersCount
-            val followersText = listOfNotNull(
-                com.alananasss.kittytune.ui.common.rememberArtistProfile(user.username)?.monthlyListeners
-                    ?.let { com.alananasss.kittytune.ui.common.monthlyListenersLabel(it) },
-                followersCount.takeIf { it > 0 }?.let {
-                    java.text.NumberFormat.getCompactNumberInstance(Strings.locale(), java.text.NumberFormat.Style.SHORT)
-                        .format(it) + " " + str("profile_followers")
-                },
-                user.trackCount.takeIf { it > 0 }?.let { "$it ${str("search_filter_tracks").lowercase()}" },
-            ).joinToString(" · ").ifBlank { str("lib_artists") }
+        Spacer(Modifier.height(10.dp))
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
             Text(
-                text = followersText,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                text = user.username ?: "",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.weight(1f, fill = false),
             )
+            if (isVerified) {
+                Spacer(Modifier.width(4.dp))
+                Icon(
+                    Icons.Rounded.Verified,
+                    contentDescription = null,
+                    tint = if (user.urn?.startsWith("spotify") == true) Color(0xFF1DB954) else MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(14.dp)
+                )
+            }
         }
-    }
+        Spacer(Modifier.height(2.dp))
+        Text(
+            text = subtitleText,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center,
+        )
     }
 }
 
