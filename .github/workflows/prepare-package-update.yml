@@ -36,7 +36,7 @@ jobs:
       - run: python -m unittest discover -s packaging/release-tools/tests -v
   integration:
     needs: test
-    if: github.event_name == 'push' && github.repository == 'ilgiova237/KittyTuneDesktop'
+    if: github.event_name == 'push' && github.repository_id == '1448325061'
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
