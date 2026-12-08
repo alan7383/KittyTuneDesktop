@@ -9,6 +9,7 @@ import re
 import subprocess
 import tempfile
 import urllib.request
+import urllib.parse
 
 REPO = 'alan7383/KittyTuneDesktop'
 BASE = f'https://github.com/{REPO}'
@@ -22,7 +23,10 @@ def stable_release(releases):
     return max(candidates, key=lambda r: tuple(map(int, TAG.fullmatch(r['tag_name']).groups())))
 
 def get_json(url):
-    request = urllib.request.Request(url, headers={'User-Agent': 'KittyTune-packaging', 'Accept': 'application/vnd.github+json'})
+    headers = {'User-Agent': 'KittyTune-packaging', 'Accept': 'application/vnd.github+json'}
+    if urllib.parse.urlsplit(url).hostname == 'api.github.com' and os.environ.get('GITHUB_TOKEN'):
+        headers['Authorization'] = 'Bearer ' + os.environ['GITHUB_TOKEN']
+    request = urllib.request.Request(url, headers=headers)
     with urllib.request.urlopen(request, timeout=60) as response:
         return json.load(response)
 
