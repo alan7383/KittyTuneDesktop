@@ -160,130 +160,121 @@ import kotlin.math.roundToInt
             Scaffold(
                 containerColor = Color.Transparent,
                 topBar = {
-                    if (!isSearching) {
-                        CenterAlignedTopAppBar(
-                            title = {
-                                if (currentTrack != null) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        modifier = Modifier.padding(horizontal = 8.dp)
-                                    ) {
-                                        AsyncImage(
-                                            model = currentTrack.fullResArtwork,
-                                            contentDescription = null,
-                                            modifier = Modifier
-                                                .size(36.dp)
-                                                .clip(RoundedCornerShape(8.dp)),
-                                            contentScale = ContentScale.Crop
+                    CenterAlignedTopAppBar(
+                        title = {
+                            if (currentTrack != null) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.padding(horizontal = 8.dp)
+                                ) {
+                                    AsyncImage(
+                                        model = currentTrack.fullResArtwork,
+                                        contentDescription = null,
+                                        modifier = Modifier
+                                            .size(36.dp)
+                                            .clip(RoundedCornerShape(8.dp)),
+                                        contentScale = ContentScale.Crop
+                                    )
+                                    Spacer(Modifier.width(10.dp))
+                                    Column(horizontalAlignment = Alignment.Start) {
+                                        Text(
+                                            text = currentTrack.title.orEmpty(),
+                                            style = MaterialTheme.typography.titleMedium,
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
                                         )
-                                        Spacer(Modifier.width(10.dp))
-                                        Column(horizontalAlignment = Alignment.Start) {
-                                            Text(
-                                                text = currentTrack.title.orEmpty(),
-                                                style = MaterialTheme.typography.titleMedium,
-                                                fontWeight = FontWeight.Bold,
-                                                color = MaterialTheme.colorScheme.onSurface,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            ArtistLinkText(
+                                                track = currentTrack,
+                                                onArtistClick = viewModel::navigateToTrackArtist,
+                                                text = currentTrack.displayArtist.ifBlank { currentTrack.user?.username.orEmpty() },
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                hoverColor = MaterialTheme.colorScheme.onSurface,
+                                                modifier = Modifier.weight(1f, fill = false)
                                             )
-                                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                                ArtistLinkText(
-                                                    track = currentTrack,
-                                                    onArtistClick = viewModel::navigateToTrackArtist,
-                                                    text = currentTrack.displayArtist.ifBlank { currentTrack.user?.username.orEmpty() },
-                                                    style = MaterialTheme.typography.bodySmall,
-                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                    hoverColor = MaterialTheme.colorScheme.onSurface,
-                                                    modifier = Modifier.weight(1f, fill = false)
-                                                )
-                                                if (currentTrack.user?.verified == true) {
-                                                    Spacer(Modifier.width(3.dp))
-                                                    Icon(Icons.Rounded.Verified, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(12.dp))
-                                                }
+                                            if (currentTrack.user?.verified == true) {
+                                                Spacer(Modifier.width(3.dp))
+                                                Icon(Icons.Rounded.Verified, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(12.dp))
                                             }
                                         }
                                     }
-                                } else {
-                                    Text(
-                                        str("player_lyrics"),
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.onSurface
-                                    )
                                 }
-                            },
-                            actions = {
-                                IconButton(shapes = IconButtonDefaults.shapes(), onClick = { showQuickSettingsDialog = true }) {
-                                    Icon(Icons.Rounded.Tune, str("pref_lyrics_title"), tint = MaterialTheme.colorScheme.onSurface)
-                                }
-                                IconButton(shapes = IconButtonDefaults.shapes(), onClick = { viewModel.isSearchingLyrics = true }) {
-                                    Icon(Icons.Rounded.Search, str("lyrics_manual_search"), tint = MaterialTheme.colorScheme.onSurface)
-                                }
-                                // Raises the player over the whole window. This screen is one of three
-                                // columns, so the big view cannot live in it — it is an overlay, and this is
-                                // the way in (issue #33).
-                                IconButton(
-                                    shapes = IconButtonDefaults.shapes(),
-                                    onClick = { viewModel.isLyricsFullScreen = true },
-                                ) {
-                                    Icon(
-                                        Icons.Rounded.OpenInFull,
-                                        str("lyrics_fullscreen"),
-                                        tint = MaterialTheme.colorScheme.onSurface,
-                                    )
-                                }
-                            },
-                            colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
-                        )
-                    }
+                            } else {
+                                Text(
+                                    str("player_lyrics"),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+                        },
+                        actions = {
+                            IconButton(shapes = IconButtonDefaults.shapes(), onClick = { showQuickSettingsDialog = true }) {
+                                Icon(Icons.Rounded.Tune, str("pref_lyrics_title"), tint = MaterialTheme.colorScheme.onSurface)
+                            }
+                            IconButton(shapes = IconButtonDefaults.shapes(), onClick = { viewModel.isSearchingLyrics = true }) {
+                                Icon(Icons.Rounded.Search, str("lyrics_manual_search"), tint = MaterialTheme.colorScheme.onSurface)
+                            }
+                            // Raises the player over the whole window. This screen is one of three
+                            // columns, so the big view cannot live in it — it is an overlay, and this is
+                            // the way in (issue #33).
+                            IconButton(
+                                shapes = IconButtonDefaults.shapes(),
+                                onClick = { viewModel.isLyricsFullScreen = true },
+                            ) {
+                                Icon(
+                                    Icons.Rounded.OpenInFull,
+                                    str("lyrics_fullscreen"),
+                                    tint = MaterialTheme.colorScheme.onSurface,
+                                )
+                            }
+                        },
+                        colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
+                    )
                 }
             ) { innerPadding ->
                 BoxWithConstraints(modifier = Modifier
                     .fillMaxSize()
                     .padding(innerPadding)) {
 
-                    if (isSearching) {
-                        SearchLyricsView(
-                            viewModel = viewModel,
-                            onCloseSearch = { viewModel.isSearchingLyrics = false }
-                        )
-                    } else {
-                        val snapshot = rememberSettledLyricsSnapshot(
-                            trackKey = viewModel.uiCurrentTrack?.let { "${it.source}:${it.id}" },
-                            lines = viewModel.lyricsLines.toList(),
-                            plainText = viewModel.rawPlainLyrics,
-                            isLoading = viewModel.isLyricsLoading,
-                            revision = viewModel.lyricsRevision,
-                        )
-                        AnimatedContent(
-                            targetState = snapshot,
-                            transitionSpec = { lyricsSwitchTransitionSpec() },
-                            contentKey = { "${it.trackKey}_${it.hasContent}_${it.isLoading}_${it.revision}" },
-                            label = "lyricsScreenSwitch",
-                            modifier = Modifier.fillMaxSize(),
-                        ) { snap ->
-                            if (snap.lines.isEmpty() && snap.plainText.isNullOrBlank()) {
-                                if (snap.isLoading) {
-                                    SearchingLyricsState(viewModel)
-                                } else {
-                                    EmptyLyricsState(onManualSearch = { viewModel.isSearchingLyrics = true })
-                                }
-                            } else if (snap.lines.isNotEmpty()) {
-                                LyricsEnhanced(
-                                    viewModel = viewModel,
-                                    textColorOverride = null,
-                                    contentPosition = viewModel.lyricsCentralPosition,
-                                    linesOverride = snap.lines,
-                                    plainTextOverride = snap.plainText,
-                                    trackKeyOverride = snap.trackKey,
-                                )
+                    val snapshot = rememberSettledLyricsSnapshot(
+                        trackKey = viewModel.uiCurrentTrack?.let { "${it.source}:${it.id}" },
+                        lines = viewModel.lyricsLines.toList(),
+                        plainText = viewModel.rawPlainLyrics,
+                        isLoading = viewModel.isLyricsLoading,
+                        revision = viewModel.lyricsRevision,
+                    )
+                    AnimatedContent(
+                        targetState = snapshot,
+                        transitionSpec = { lyricsSwitchTransitionSpec() },
+                        contentKey = { "${it.trackKey}_${it.hasContent}_${it.isLoading}_${it.revision}" },
+                        label = "lyricsScreenSwitch",
+                        modifier = Modifier.fillMaxSize(),
+                    ) { snap ->
+                        if (snap.lines.isEmpty() && snap.plainText.isNullOrBlank()) {
+                            if (snap.isLoading) {
+                                SearchingLyricsState(viewModel)
                             } else {
-                                PlainLyricsView(
-                                    viewModel,
-                                    contentPosition = viewModel.lyricsCentralPosition,
-                                    plainTextOverride = snap.plainText,
-                                )
+                                EmptyLyricsState(onManualSearch = { viewModel.isSearchingLyrics = true })
                             }
+                        } else if (snap.lines.isNotEmpty()) {
+                            LyricsEnhanced(
+                                viewModel = viewModel,
+                                textColorOverride = null,
+                                contentPosition = viewModel.lyricsCentralPosition,
+                                linesOverride = snap.lines,
+                                plainTextOverride = snap.plainText,
+                                trackKeyOverride = snap.trackKey,
+                            )
+                        } else {
+                            PlainLyricsView(
+                                viewModel,
+                                contentPosition = viewModel.lyricsCentralPosition,
+                                plainTextOverride = snap.plainText,
+                            )
                         }
                     }
                 }

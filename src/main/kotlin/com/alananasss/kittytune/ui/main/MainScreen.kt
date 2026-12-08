@@ -306,7 +306,7 @@ private fun MainAccountScreen(playerViewModel: PlayerViewModel) {
                 // Spotify artist profiles route to the profile screen; the string
                 // dispatcher in ProfileViewModel detects catalog artists.
                 destinationId.startsWith("spotify_artist:") -> "profile/${destinationId.removePrefix("spotify_artist:")}"
-                destinationId.startsWith("tag:") -> "tag/${destinationId.removePrefix("tag:")}"
+                destinationId.startsWith("tag:") -> "tag/${java.net.URLEncoder.encode(destinationId.removePrefix("tag:"), "UTF-8")}"
                 destinationId.startsWith("track_detail:") -> "track_detail/${destinationId.removePrefix("track_detail:")}"
                 destinationId.startsWith("playlist_fans/") -> destinationId
                 destinationId.startsWith("soundcloud:system-playlists:") -> wrappedPlaylistDetailRoute(destinationId)
@@ -1162,7 +1162,7 @@ private fun MainAccountScreen(playerViewModel: PlayerViewModel) {
                                     when {
                                         dest == "history" -> navController.navigate("history")
                                         dest == "recognition_history" -> navController.navigate("recognition_history")
-                                        dest.startsWith("tag:") -> navController.navigate("tag/${dest.removePrefix("tag:")}")
+                                        dest.startsWith("tag:") -> navController.navigate("tag/${java.net.URLEncoder.encode(dest.removePrefix("tag:"), "UTF-8")}")
                                         dest.startsWith("profile:") -> {
                                             val target = dest.removePrefix("profile:")
                                             if (target.startsWith("spotify:artist:") || target.startsWith("spotify_artist:")) {
@@ -1251,9 +1251,10 @@ private fun MainAccountScreen(playerViewModel: PlayerViewModel) {
                         }
 
                         composable("tag/{tagName}") { backStackEntry ->
-                            val tagName = backStackEntry.arguments?.let { args ->
+                            val rawTagName = backStackEntry.arguments?.let { args ->
                                 runCatching { args.read { getString("tagName") } }.getOrNull()
                             } ?: ""
+                            val tagName = runCatching { java.net.URLDecoder.decode(rawTagName, "UTF-8") }.getOrDefault(rawTagName)
                             com.alananasss.kittytune.ui.home.TagScreen(
                                 tagName = tagName,
                                 onBackClick = { navController.popBackStack() },
@@ -1279,8 +1280,11 @@ private fun MainAccountScreen(playerViewModel: PlayerViewModel) {
                                 initialTab = tabIndex,
                                 onBackClick = { navController.popBackStack() },
                                 onNavigate = { id ->
-                                    if (id.startsWith("profile:")) navController.navigate("profile/${id.removePrefix("profile:")}")
-                                    else navController.navigate("playlist_detail/${java.net.URLEncoder.encode(id, "UTF-8")}")
+                                    when {
+                                        id.startsWith("profile:") -> navController.navigate("profile/${id.removePrefix("profile:")}")
+                                        id.startsWith("tag:") -> navController.navigate("tag/${java.net.URLEncoder.encode(id.removePrefix("tag:"), "UTF-8")}")
+                                        else -> navController.navigate("playlist_detail/${java.net.URLEncoder.encode(id, "UTF-8")}")
+                                    }
                                 },
                                 playerViewModel = playerViewModel
                             )
@@ -1690,7 +1694,7 @@ private fun MainAccountScreen(playerViewModel: PlayerViewModel) {
         )
     }
 
-    if (playerViewModel.isSearchingLyrics && !playerViewModel.showLyricsSheet && !playerViewModel.isLyricsFullScreen) {
+    if (playerViewModel.isSearchingLyrics && !playerViewModel.isLyricsFullScreen) {
         com.alananasss.kittytune.ui.player.lyrics.SearchLyricsDialog(
             viewModel = playerViewModel,
             onDismiss = { playerViewModel.isSearchingLyrics = false },
@@ -1879,10 +1883,12 @@ private fun isSameRoute(navController: androidx.navigation.NavController, target
             currentId == targetId
         }
         pattern == "tag/{tagName}" -> {
-            val currentTag = currentEntry.arguments?.let { args ->
+            val rawCurrentTag = currentEntry.arguments?.let { args ->
                 runCatching { args.read { getString("tagName") } }.getOrNull()
             } ?: ""
-            val targetTag = targetRoute.removePrefix("tag:").removePrefix("tag/")
+            val currentTag = runCatching { java.net.URLDecoder.decode(rawCurrentTag, "UTF-8") }.getOrDefault(rawCurrentTag)
+            val rawTargetTag = targetRoute.removePrefix("tag:").removePrefix("tag/")
+            val targetTag = runCatching { java.net.URLDecoder.decode(rawTargetTag, "UTF-8") }.getOrDefault(rawTargetTag)
             currentTag == targetTag
         }
         pattern.startsWith("track_detail/{trackId}") || pattern.startsWith("track_detail") -> {

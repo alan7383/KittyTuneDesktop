@@ -690,54 +690,28 @@ fun LibraryScreen(
             onQueryChange("")
             focusManager.clearFocus()
         }
-        TextField(
-            value = query,
-            onValueChange = onQueryChange,
+        com.alananasss.kittytune.ui.common.AppSearchField(
+            query = query,
+            onQueryChange = onQueryChange,
+            placeholder = str("search_library_hint"),
             modifier = Modifier
                 .fillMaxWidth()
-                .trackTextInput()
-                .padding(horizontal = 16.dp)
-                .escapeDismisses {
-                    onQueryChange("")
-                    focusManager.clearFocus()
-                },
-            placeholder = {
-                Text(str("search_library_hint"), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                .padding(horizontal = 16.dp),
+            onEscape = {
+                onQueryChange("")
+                focusManager.clearFocus()
             },
-            leadingIcon = {
-                Icon(Icons.Default.Search, contentDescription = str("search_library_hint"))
-            },
-            trailingIcon = {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (query.isNotEmpty()) {
-                        IconButton(
-                            onClick = { onQueryChange("") },
-                            shapes = IconButtonDefaults.shapes()
-                        ) {
-                            Icon(Icons.Rounded.Close, contentDescription = "Clear search")
-                        }
-                    }
-                    Box(modifier = Modifier
-                        .padding(end = 8.dp)
-                        .clip(CircleShape)
-                        .clickable { onProfileClick() }
-                    ) {
-                        ArtistAvatar(
-                            avatarUrl = if (isGuest) null else avatarUrl,
-                            modifier = Modifier.size(32.dp).clip(CircleShape)
-                        )
-                    }
+            trailingExtraContent = {
+                Box(modifier = Modifier
+                    .clip(CircleShape)
+                    .clickable { onProfileClick() }
+                ) {
+                    ArtistAvatar(
+                        avatarUrl = if (isGuest) null else avatarUrl,
+                        modifier = Modifier.size(32.dp).clip(CircleShape)
+                    )
                 }
             },
-            shape = CircleShape,
-            colors = TextFieldDefaults.colors(
-                focusedIndicatorColor = Color.Transparent,
-                unfocusedIndicatorColor = Color.Transparent,
-                disabledIndicatorColor = Color.Transparent,
-                focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-            ),
-            singleLine = true
         )
     }
     

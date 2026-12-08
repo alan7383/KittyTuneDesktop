@@ -335,8 +335,6 @@ object DownloadManager {
                     }
                     if (extractedId > 0L) {
                         serverId = extractedId
-                        _libraryUpdated.emit(Unit)
-                        return extractedId
                     }
                 }
             } catch (e: Exception) {
@@ -344,7 +342,14 @@ object DownloadManager {
             }
         }
         val finalId = serverId ?: -(System.currentTimeMillis())
-        val playlist = LocalPlaylist(id = finalId, title = name, artist = str("me_artist"), artworkUrl = "", trackCount = 0, isUserCreated = true)
+        val playlist = LocalPlaylist(
+            id = finalId,
+            title = name,
+            artist = com.alananasss.kittytune.data.local.PlayerPreferences().getCachedUsername() ?: str("me_artist"),
+            artworkUrl = "",
+            trackCount = 0,
+            isUserCreated = true
+        )
         dao.insertPlaylist(playlist)
         _libraryUpdated.emit(Unit)
         return finalId
@@ -397,7 +402,7 @@ object DownloadManager {
                 title = track.title ?: str("untitled_track"),
                 artist = track.displayArtist.ifBlank { track.user?.username ?: str("unknown_artist") },
                 artworkUrl = track.fullResArtwork,
-                duration = track.durationMs ?: 0L,
+                duration = track.effectiveFullDurationMs ?: 0L,
                 localAudioPath = "",
                 localArtworkPath = "",
                 source = track.source?.takeIf { it != "soundcloud" },
@@ -617,7 +622,7 @@ object DownloadManager {
                         title = track.title ?: str("untitled_track"),
                         artist = track.displayArtist.ifBlank { track.user?.username ?: str("unknown_artist") },
                         artworkUrl = track.fullResArtwork,
-                        duration = track.durationMs ?: 0L,
+                        duration = track.effectiveFullDurationMs ?: 0L,
                         localAudioPath = "",
                         localArtworkPath = "",
                         source = track.source?.takeIf { it != "soundcloud" },
@@ -1084,7 +1089,7 @@ object DownloadManager {
                     title = track.title ?: str("untitled_track"),
                     artist = track.displayArtist.ifBlank { track.user?.username ?: str("unknown_artist") },
                     artworkUrl = artworkUrl,
-                    duration = track.durationMs ?: 0L,
+                    duration = track.effectiveFullDurationMs ?: 0L,
                     localAudioPath = audioPath,
                     localArtworkPath = internalArtFile.takeIf { it.isFile && it.length() > 0L }?.absolutePath.orEmpty(),
                     downloadedAt = creationTimestamp,

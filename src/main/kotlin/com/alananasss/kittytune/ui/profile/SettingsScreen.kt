@@ -443,40 +443,11 @@ private fun SettingsSearchField(
     onQueryChange: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
-    OutlinedTextField(
-        value = query,
-        onValueChange = onQueryChange,
-        placeholder = {
-            Text(str("search_settings_hint"), maxLines = 1, overflow = TextOverflow.Ellipsis)
-        },
-        leadingIcon = {
-            Icon(Icons.Rounded.Search, contentDescription = null, modifier = Modifier.size(20.dp))
-        },
-        trailingIcon = {
-            if (query.isNotEmpty()) {
-                IconButton(shapes = IconButtonDefaults.shapes(), onClick = {
-                    onQueryChange("")
-                    focusManager.clearFocus()
-                }) {
-                    Icon(Icons.Rounded.Close, contentDescription = null, modifier = Modifier.size(18.dp))
-                }
-            }
-        },
-        singleLine = true,
-        shape = CircleShape,
-        colors = OutlinedTextFieldDefaults.colors(
-            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-            focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-            unfocusedBorderColor = Color.Transparent,
-            focusedBorderColor = MaterialTheme.colorScheme.primary,
-        ),
-        modifier = modifier
-            .trackTextInput()
-            .escapeDismisses {
-                onQueryChange("")
-                focusManager.clearFocus()
-            },
+    com.alananasss.kittytune.ui.common.AppSearchField(
+        query = query,
+        onQueryChange = onQueryChange,
+        placeholder = str("search_settings_hint"),
+        modifier = modifier,
     )
 }
 

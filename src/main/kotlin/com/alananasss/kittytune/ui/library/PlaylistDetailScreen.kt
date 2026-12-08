@@ -344,34 +344,41 @@ fun PlaylistDetailScreen(
     val debouncedStorageTrigger by DownloadManager.debouncedStorageTrigger.collectAsState(0)
     val scope = rememberCoroutineScope()
     val isYoutubeRadio = playlistId.startsWith("yt_radio:")
+    val cachedSnapshot = remember(playlistId) { PlaylistDetailCache.get(playlistId) }
 
-    val tracks = remember { mutableStateListOf<Track>() }
-    val downloadedPlaylists = remember { mutableStateListOf<Playlist>() }
+    val tracks = remember(playlistId) {
+        mutableStateListOf<Track>().apply {
+            cachedSnapshot?.tracks?.let(::addAll)
+        }
+    }
+    val downloadedPlaylists = remember(playlistId) { mutableStateListOf<Playlist>() }
 
     val likedTracksRepo by LikeRepository.likedTracks.collectAsState()
     val likedPlaylistsRepo by LikeRepository.likedPlaylists.collectAsState()
-    var isAlbum by remember { mutableStateOf(false) }
+    var isAlbum by remember(playlistId) { mutableStateOf(cachedSnapshot?.isAlbum ?: false) }
 
-    var playlistTitle by remember { mutableStateOf("") }
-    var playlistSharing by remember { mutableStateOf<String?>(null) }
-    var playlistCover by remember { mutableStateOf<String?>(null) }
-    var playlistDescription by remember { mutableStateOf<String?>(null) }
-    var playlistUrn by remember { mutableStateOf<String?>(null) }
-    var playlistPermalinkUrl by remember { mutableStateOf<String?>(null) }
+    var playlistTitle by remember(playlistId) { mutableStateOf(cachedSnapshot?.playlistTitle ?: "") }
+    var playlistSharing by remember(playlistId) { mutableStateOf(cachedSnapshot?.playlistSharing) }
+    var playlistCover by remember(playlistId) { mutableStateOf(cachedSnapshot?.playlistCover) }
+    var playlistDescription by remember(playlistId) { mutableStateOf(cachedSnapshot?.playlistDescription) }
+    var playlistUrn by remember(playlistId) { mutableStateOf(cachedSnapshot?.playlistUrn) }
+    var playlistPermalinkUrl by remember(playlistId) { mutableStateOf(cachedSnapshot?.playlistPermalinkUrl) }
 
-    var playlistGenre by remember { mutableStateOf<String?>(null) }
-    var playlistTagList by remember { mutableStateOf<String?>(null) }
-    var playlistSetType by remember { mutableStateOf<String?>(null) }
-    var playlistReleaseDate by remember { mutableStateOf<String?>(null) }
+    var playlistGenre by remember(playlistId) { mutableStateOf(cachedSnapshot?.playlistGenre) }
+    var playlistTagList by remember(playlistId) { mutableStateOf(cachedSnapshot?.playlistTagList) }
+    var playlistSetType by remember(playlistId) { mutableStateOf(cachedSnapshot?.playlistSetType) }
+    var playlistReleaseDate by remember(playlistId) { mutableStateOf(cachedSnapshot?.playlistReleaseDate) }
     // Catalog extras: "2025 • Album" style subtitle shown under the title.
-    var playlistMetaSubtitle by remember { mutableStateOf<String?>(null) }
-    var playlistPermalink by remember { mutableStateOf<String?>(null) }
+    var playlistMetaSubtitle by remember(playlistId) { mutableStateOf(cachedSnapshot?.playlistMetaSubtitle) }
+    var playlistPermalink by remember(playlistId) { mutableStateOf(cachedSnapshot?.playlistPermalink) }
 
-    var playlistUser by remember { mutableStateOf<User?>(null) }
+    var playlistUser by remember(playlistId) { mutableStateOf(cachedSnapshot?.playlistUser) }
     // Every artist credited on the header (a Spotify album can list several); the
     // header line offers the picker instead of silently opening the first one.
-    var playlistArtists by remember { mutableStateOf<List<com.alananasss.kittytune.data.spotify.SpotifyArtistRef>>(emptyList()) }
-    var isLoading by remember { mutableStateOf(true) }
+    var playlistArtists by remember(playlistId) {
+        mutableStateOf(cachedSnapshot?.playlistArtists ?: emptyList())
+    }
+    var isLoading by remember(playlistId) { mutableStateOf(cachedSnapshot == null) }
     var isPlaybackUnavailable by remember(playlistId) { mutableStateOf(false) }
     var hasSavedRadio by remember(playlistId) { mutableStateOf(false) }
     var defaultIcon by remember { mutableStateOf<ImageVector?>(null) }
@@ -444,13 +451,14 @@ fun PlaylistDetailScreen(
     val isPlaylistDownloading = DownloadManager.isPlaylistDownloading(effectiveBatchId)
     val currentPlaylistProgress = playlistDownloadProgress[effectiveBatchId]
 
-    var isUserCreated by remember { mutableStateOf(false) }
-    var isLocalPlaylist by remember { mutableStateOf(false) }
+    var isUserCreated by remember(playlistId) { mutableStateOf(cachedSnapshot?.isUserCreated ?: false) }
+    var isLocalPlaylist by remember(playlistId) { mutableStateOf(cachedSnapshot?.isLocalPlaylist ?: false) }
 
     LaunchedEffect(stableId, playlistId) {
         DownloadManager.trackRemovedFromPlaylist.collect { (targetPlaylistId, removedTrackId) ->
             if (targetPlaylistId == stableId || (playlistId == "downloads" && targetPlaylistId == -2L)) {
                 tracks.removeAll { it.id == removedTrackId }
+                PlaylistDetailCache.invalidate(playlistId)
             }
         }
     }
@@ -555,6 +563,7 @@ fun PlaylistDetailScreen(
             val newOrder = tracks.map { it.id }
             DownloadManager.reorderPlaylistTracks(currentIdLong, newOrder)
             DownloadManager.syncPlaylistOrderOnline(currentIdLong, newOrder)
+            PlaylistDetailCache.invalidate(playlistId)
             // The dragged order is saved: it is the playlist's own order from now on.
             preMixOrder = null
             if (isMixMode && tracks.size > 1) {
@@ -733,6 +742,14 @@ fun PlaylistDetailScreen(
             val encodedUrl = playlistId.removePrefix("yt_radio:")
             val url = URLDecoder.decode(encodedUrl, "UTF-8")
             youtubeRadioViewModel.loadInitial(url)
+            return@LaunchedEffect
+        }
+
+        val freshCached = cachedSnapshot?.takeIf {
+            refreshTrigger == 0 && PlaylistDetailCache.isFresh(it)
+        }
+        if (freshCached != null && tracks.isNotEmpty()) {
+            isLoading = false
             return@LaunchedEffect
         }
 
@@ -1374,6 +1391,31 @@ fun PlaylistDetailScreen(
                         db.updatePlaylist(localInDb.copy(artworkUrl = playlistCover!!))
                     }
                 }
+                if (newTracks.isNotEmpty()) {
+                    PlaylistDetailCache.put(
+                        playlistId = playlistId,
+                        snapshot = PlaylistDetailCache.Snapshot(
+                            playlistTitle = playlistTitle,
+                            playlistCover = playlistCover,
+                            playlistUser = playlistUser,
+                            playlistArtists = playlistArtists,
+                            isAlbum = isAlbum,
+                            isUserCreated = isUserCreated,
+                            isLocalPlaylist = isLocalPlaylist,
+                            playlistSharing = playlistSharing,
+                            playlistDescription = playlistDescription,
+                            playlistGenre = playlistGenre,
+                            playlistTagList = playlistTagList,
+                            playlistSetType = playlistSetType,
+                            playlistReleaseDate = playlistReleaseDate,
+                            playlistMetaSubtitle = playlistMetaSubtitle,
+                            playlistPermalink = playlistPermalink,
+                            playlistPermalinkUrl = playlistPermalinkUrl,
+                            playlistUrn = playlistUrn,
+                            tracks = newTracks.toList(),
+                        )
+                    )
+                }
             }
 
             if (playlistId == "downloads") {
@@ -1723,7 +1765,7 @@ fun PlaylistDetailScreen(
                             Spacer(Modifier.height(2.dp))
                         }
 
-                        val totalDurationMs = tracksToDisplay.sumOf { it.durationMs ?: 0L }
+                        val totalDurationMs = tracksToDisplay.sumOf { it.effectiveFullDurationMs ?: it.durationMs ?: 0L }
                         val durationText = formatPlaylistTotalDuration(totalDurationMs)
 
                         val trackCountText = when {
@@ -1755,24 +1797,85 @@ fun PlaylistDetailScreen(
                         Spacer(Modifier.height(12.dp))
 
                         // Action row
+                        val isThisContextActive = playerViewModel.currentContext?.navigationId == playbackContext.navigationId
+                        val isThisContextPlaying = isThisContextActive && playerViewModel.uiIsPlaying
+                        val isPlayActive = isThisContextActive && !playerViewModel.shuffleEnabled
+                        val isShuffleActive = isThisContextActive && playerViewModel.shuffleEnabled
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             if (tracksToDisplay.isNotEmpty()) {
                                 if (isMixMode) {
                                     MixCdjPlayButton(onClick = { playerViewModel.playPlaylist(tracksToDisplay.toList(), 0, playbackContext) })
-                                } else Button(shapes = ButtonDefaults.shapes(), onClick = { playerViewModel.playPlaylist(tracksToDisplay.toList(), 0, playbackContext) },
+                                } else Button(
+                                    shapes = ButtonDefaults.shapes(),
+                                    onClick = {
+                                        if (isPlayActive) {
+                                            playerViewModel.togglePlayPause()
+                                        } else {
+                                            if (playerViewModel.shuffleEnabled) playerViewModel.toggleShuffle()
+                                            playerViewModel.playPlaylist(tracksToDisplay.toList(), 0, playbackContext, respectShuffle = false)
+                                        }
+                                    },
                                     modifier = Modifier.height(44.dp)
                                 ) {
-                                    Icon(Icons.Default.PlayArrow, null)
+                                    if (isPlayActive) {
+                                        com.alananasss.kittytune.ui.common.PlayingBars(
+                                            isPlaying = isThisContextPlaying,
+                                            color = LocalContentColor.current,
+                                            modifier = Modifier.size(18.dp),
+                                        )
+                                    } else {
+                                        Icon(Icons.Default.PlayArrow, null)
+                                    }
                                     Spacer(Modifier.width(8.dp))
-                                    Text(str("btn_play"), fontWeight = FontWeight.Bold)
+                                    Text(
+                                        when {
+                                            !isPlayActive -> str("btn_play")
+                                            isThisContextPlaying -> str("btn_playing")
+                                            else -> str("btn_resume")
+                                        },
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                    )
                                 }
                                 Spacer(Modifier.width(8.dp))
-                                FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = { playerViewModel.playPlaylistShuffled(tracksToDisplay.toList(), context = playbackContext) },
+                                FilledTonalButton(
+                                    shapes = ButtonDefaults.shapes(),
+                                    colors = if (isShuffleActive) {
+                                        ButtonDefaults.filledTonalButtonColors(
+                                            containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                                            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                                        )
+                                    } else {
+                                        ButtonDefaults.filledTonalButtonColors()
+                                    },
+                                    onClick = {
+                                        if (isShuffleActive) {
+                                            playerViewModel.togglePlayPause()
+                                        } else {
+                                            playerViewModel.playPlaylistShuffled(tracksToDisplay.toList(), context = playbackContext)
+                                        }
+                                    },
                                     modifier = Modifier.height(44.dp)
                                 ) {
-                                    Icon(Icons.Default.Shuffle, null)
+                                    if (isShuffleActive) {
+                                        com.alananasss.kittytune.ui.common.PlayingBars(
+                                            isPlaying = isThisContextPlaying,
+                                            color = LocalContentColor.current,
+                                            modifier = Modifier.size(18.dp),
+                                        )
+                                    } else {
+                                        Icon(Icons.Default.Shuffle, null)
+                                    }
                                     Spacer(Modifier.width(8.dp))
-                                    Text(str("btn_shuffle"), fontWeight = FontWeight.Bold)
+                                    Text(
+                                        when {
+                                            !isShuffleActive -> str("btn_shuffle")
+                                            isThisContextPlaying -> str("btn_shuffling")
+                                            else -> str("btn_resume")
+                                        },
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                    )
                                 }
                                 Spacer(Modifier.width(8.dp))
                             }
@@ -2123,33 +2226,15 @@ fun PlaylistDetailScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
-                                OutlinedTextField(
-                                    value = playlistSearchQuery,
-                                    onValueChange = { playlistSearchQuery = it },
-                                    placeholder = {
-                                        Text(str("search_playlist_hint"), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                com.alananasss.kittytune.ui.common.AppSearchField(
+                                    query = playlistSearchQuery,
+                                    onQueryChange = { playlistSearchQuery = it },
+                                    placeholder = str("search_playlist_hint"),
+                                    modifier = Modifier.weight(1f),
+                                    onEscape = {
+                                        playlistSearchQuery = ""
+                                        focusManager.clearFocus()
                                     },
-                                    leadingIcon = { Icon(Icons.Default.Search, null) },
-                                    trailingIcon = {
-                                        if (playlistSearchQuery.isNotEmpty()) {
-                                            IconButton(shapes = IconButtonDefaults.shapes(), onClick = {
-                                                playlistSearchQuery = ""
-                                                focusManager.clearFocus()
-                                            }) { Icon(Icons.Rounded.Close, null) }
-                                        }
-                                    },
-                                    singleLine = true,
-                                    shape = CircleShape,
-                                    colors = OutlinedTextFieldDefaults.colors(
-                                        unfocusedBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)
-                                    ),
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .trackTextInput()
-                                        .escapeDismisses {
-                                            playlistSearchQuery = ""
-                                            focusManager.clearFocus()
-                                        }
                                 )
                                 // The same buttons every list's sort and view use: the icon of what is chosen, its name
                                 // in the tooltip, the options with their icons in the menu (issue #66).
@@ -2243,7 +2328,15 @@ fun PlaylistDetailScreen(
                                     isDownloaded = isDownloaded,
                                     downloadProgress = progress ?: 0,
                                     showLikeIndicator = playlistId != "likes",
-                                    onClick = { playerViewModel.playPlaylist(tracksToDisplay.toList(), index, playbackContext) },
+                                    onClick = {
+                                        val playQueue = if (playlistSearchQuery.isNotBlank()) {
+                                            listOf(track) + rawTracks.filter { it.id != track.id }
+                                        } else {
+                                            tracksToDisplay.toList()
+                                        }
+                                        val playStartIndex = if (playlistSearchQuery.isNotBlank()) 0 else index
+                                        playerViewModel.playPlaylist(playQueue, playStartIndex, playbackContext)
+                                    },
                                     onOptionClick = {
                                         val contextId = if (isUserCreated || isDownloadedView) currentIdLong else null
                                         playerViewModel.showTrackOptions(track, contextId)
@@ -2267,7 +2360,15 @@ fun PlaylistDetailScreen(
                                     downloadProgress = progress ?: 0,
                                     showVerifiedBadge = false,
                                     showLikeIndicator = playlistId != "likes",
-                                    onClick = { playerViewModel.playPlaylist(tracksToDisplay.toList(), index, playbackContext) },
+                                    onClick = {
+                                        val playQueue = if (playlistSearchQuery.isNotBlank()) {
+                                            listOf(track) + rawTracks.filter { it.id != track.id }
+                                        } else {
+                                            tracksToDisplay.toList()
+                                        }
+                                        val playStartIndex = if (playlistSearchQuery.isNotBlank()) 0 else index
+                                        playerViewModel.playPlaylist(playQueue, playStartIndex, playbackContext)
+                                    },
                                     onOptionClick = {
                                         val contextId = if (isUserCreated || isDownloadedView) currentIdLong else null
                                         playerViewModel.showTrackOptions(track, contextId)
@@ -2819,8 +2920,9 @@ fun TrackTableItem(
                 }
             }
             }
-            val durationStr = remember(track.durationMs) {
-                track.durationMs?.let {
+            val displayDurationMs = track.effectiveFullDurationMs ?: track.durationMs
+            val durationStr = remember(displayDurationMs) {
+                displayDurationMs?.let {
                     val totalSecs = it / 1000
                     val m = totalSecs / 60
                     val s = totalSecs % 60
@@ -3117,8 +3219,9 @@ fun TrackCompactItem(
                     )
                 }
             }
-            val durationStr = remember(track.durationMs) {
-                track.durationMs?.let {
+            val displayDurationMs = track.effectiveFullDurationMs ?: track.durationMs
+            val durationStr = remember(displayDurationMs) {
+                displayDurationMs?.let {
                     val totalSecs = it / 1000
                     val m = totalSecs / 60
                     val s = totalSecs % 60
