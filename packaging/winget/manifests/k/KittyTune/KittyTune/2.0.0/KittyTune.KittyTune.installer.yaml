@@ -4,6 +4,8 @@ PackageVersion: 2.0.0
 InstallerLocale: en-US
 InstallerType: wix
 Scope: user
+InstallerSwitches:
+  Custom: ALLUSERS=2 MSIINSTALLPERUSER=1
 InstallModes:
   - interactive
   - silent
