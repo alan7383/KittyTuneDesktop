@@ -207,7 +207,7 @@ fun TrackOptionsOverlays(viewModel: PlayerViewModel) {
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(track.displayArtist.ifBlank { str("unknown_artist") })
-                        val duration = com.alananasss.kittytune.utils.makeTimeString(track.durationMs ?: 0L)
+                        val duration = com.alananasss.kittytune.utils.makeTimeString(track.effectiveFullDurationMs ?: track.durationMs ?: 0L)
                         Text("${str("detail_duration")} · $duration")
                     }
                 },
@@ -604,6 +604,11 @@ private fun MenuSheetContent(viewModel: PlayerViewModel, onRequestClose: () -> U
                             withInternet { showRepostDialog = true }
                         })
                     }
+                }
+                if (track.source != "youtube" && !isSpotify) {
+                    add(MenuOptionItem("details", Icons.Rounded.Info, str("menu_details")) {
+                        viewModel.openTrackDetails(track)
+                    })
                 }
                 add(MenuOptionItem("add_playlist", Icons.Rounded.Add, str("menu_add_playlist")) { viewModel.showMenuSheet = false; viewModel.showAddToPlaylistSheet = true })
 

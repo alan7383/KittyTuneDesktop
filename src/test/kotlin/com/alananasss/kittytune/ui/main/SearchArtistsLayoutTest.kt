@@ -12,7 +12,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.alananasss.kittytune.core.Strings
+import com.alananasss.kittytune.domain.Playlist
+import com.alananasss.kittytune.domain.TopResult
+import com.alananasss.kittytune.domain.Track
+import com.alananasss.kittytune.domain.TrackPublisherMetadata
 import com.alananasss.kittytune.domain.User
+import com.alananasss.kittytune.ui.home.SearchTopResultHeroCard
 import org.jetbrains.skia.Bitmap
 import org.junit.Test
 import kotlin.test.assertEquals
@@ -36,11 +41,11 @@ class SearchArtistsLayoutTest {
     }
 
     @Test
-    fun heroCardRenders148dpAvatarInWideHeroContainer() {
+    fun expressiveHeroCardRendersAllEntityKindsWithoutCrashing() {
         val previousLanguage = Strings.appLanguage
         try {
             Strings.appLanguage = "en"
-            val user = User(
+            val artist = User(
                 id = 42L,
                 username = "Daft Punk",
                 avatarUrl = null,
@@ -48,52 +53,80 @@ class SearchArtistsLayoutTest {
                 trackCount = 48,
                 verified = true,
             )
-
-            // Keep the card background dark so any non-black pixel in the avatar region
-            // marks the outer circular bounds of the rendered avatar/placeholder.
-            val scheme = darkColorScheme(
-                surface = Color.Black,
-                background = Color.Black,
-                outlineVariant = Color.Black,
-                surfaceContainerHigh = Color.Black,
-                surfaceContainerHighest = Color(0xFF282828),
+            val track = Track(
+                id = 100L,
+                title = "Get Lucky",
+                artworkUrl = null,
+                durationMs = 248_000L,
+                user = artist,
+                playbackCount = 12_500_000,
+                publisherMetadata = TrackPublisherMetadata(artist = "Daft Punk", albumTitle = "Random Access Memories"),
             )
-            val scene = ImageComposeScene(width = 420, height = 320, density = Density(1f)) {
-                MaterialTheme(colorScheme = scheme) {
-                    Box(Modifier.width(400.dp).background(Color.Black)) {
-                        SearchTopMatchHeroCard(
-                            user = user,
-                            onArtistClick = {},
-                            onPlayClick = {},
-                        )
-                    }
-                }
-            }
-            try {
-                scene.render(16_666_667L).close()
-                val diameterPx = scene.render(33_333_334L).use { image ->
-                    Bitmap.makeFromImage(image).use { bmp ->
-                        // Mid-height of the top-left 148dp avatar inside 20dp padding is y = 20 + 74 = 94.
-                        val y = 94
-                        var left = -1
-                        var right = -1
-                        for (x in 5 until 200) {
-                            val color = bmp.getColor(x, y)
-                            val maxChannel = maxOf((color shr 16) and 0xFF, (color shr 8) and 0xFF, color and 0xFF)
-                            if (maxChannel >= 12) {
-                                if (left == -1) left = x
-                                right = x
-                            }
+            val album = Playlist(
+                id = 200L,
+                title = "Random Access Memories",
+                artworkUrl = null,
+                calculatedArtworkUrl = null,
+                trackCount = 13,
+                user = artist,
+                isAlbum = true,
+                releaseDate = "2013-05-17",
+            )
+            val playlist = Playlist(
+                id = 300L,
+                title = "This Is Daft Punk",
+                artworkUrl = null,
+                calculatedArtworkUrl = null,
+                trackCount = 45,
+                user = User(id = 1L, username = "Spotify", avatarUrl = null, verified = true),
+                isAlbum = false,
+                likesCount = 1_400_000,
+            )
+
+            val candidates = listOf(
+                TopResult.Artist(artist, 2000.0),
+                TopResult.TrackMatch(track, 1900.0),
+                TopResult.Album(album, 1850.0, artistName = "Daft Punk"),
+                TopResult.PlaylistMatch(playlist, 1800.0),
+            )
+
+            val scheme = darkColorScheme()
+            candidates.forEach { topResult ->
+                val scene = ImageComposeScene(width = 440, height = 320, density = Density(1f)) {
+                    MaterialTheme(colorScheme = scheme) {
+                        Box(Modifier.width(420.dp).background(scheme.surface)) {
+                            SearchTopResultHeroCard(
+                                result = topResult,
+                                onPrimaryClick = {},
+                                onPlayClick = {},
+                                onSecondaryAction = {},
+                                isCurrentlyPlaying = topResult is TopResult.TrackMatch,
+                                showTopResultBadge = true,
+                            )
                         }
-                        if (left >= 0) right - left + 1 else 0
                     }
                 }
-                assertTrue(
-                    diameterPx in 140..154,
-                    "Hero card avatar circle should measure ~148dp wide at 400dp container width (actual=$diameterPx)"
-                )
-            } finally {
-                scene.close()
+                try {
+                    scene.render(16_666_667L).close()
+                    val nonSurfacePixels = scene.render(33_333_334L).use { image ->
+                        Bitmap.makeFromImage(image).use { bmp ->
+                            val bg = bmp.getColor(435, 315)
+                            var count = 0
+                            for (y in 20 until 240 step 4) {
+                                for (x in 20 until 400 step 4) {
+                                    if (bmp.getColor(x, y) != bg) count++
+                                }
+                            }
+                            count
+                        }
+                    }
+                    assertTrue(
+                        nonSurfacePixels > 500,
+                        "Expected expressive hero card for ${topResult.kind} to render visibly (pixels=$nonSurfacePixels)"
+                    )
+                } finally {
+                    scene.close()
+                }
             }
         } finally {
             Strings.appLanguage = previousLanguage
