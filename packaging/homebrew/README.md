@@ -49,8 +49,11 @@ both architectures before publishing. Do not use `sha256 :no_check`.
 Both DMGs were downloaded, their SHA-256 values independently matched against
 GitHub release metadata, and their `KittyTune.app/Contents/Info.plist` inspected
 (version `2.0.0`, minimum macOS `12.0`, bundle ID `com.alananasss.kittytune`). Ruby syntax passes.
-Homebrew audit and actual install/launch/uninstall require macOS and remain
-pending.
+Homebrew style, online audit, livecheck, installation and removal passed on
+Intel and native Apple Silicon. The separate official DMG lifecycle also passed
+on Apple Silicon, including both GUI launch probes and user-data preservation.
+The cask check retains normal quarantine; it does not assert Gatekeeper approval
+for an unsigned application.
 
 Reference: [Cask Cookbook](https://docs.brew.sh/Cask-Cookbook).
 
@@ -64,5 +67,10 @@ flag, matching the Scoop and central release updater's release selection.
 Homebrew 6 requires explicit trust before audit or livecheck loads a nonofficial
 cask. The fixture explicitly trusts only `local/kittytune/kittytune` when the
 trust command exists. It does not disable tap trust or change quarantine.
-The Apple Silicon job uses the alternate standard `macos-26` runner and asserts
+The Apple Silicon job uses the standard Apple Silicon `xcode-27` runner and asserts
 `uname -m` is `arm64`; Intel remains on `macos-15-intel`.
+
+Validation evidence:
+
+- Intel cask lifecycle: https://github.com/ilgiova237/KittyTuneDesktop/actions/runs/48038399337/job/147381002868
+- Native Apple Silicon cask and DMG lifecycle: https://github.com/ilgiova237/KittyTuneDesktop/actions/runs/48043201909
