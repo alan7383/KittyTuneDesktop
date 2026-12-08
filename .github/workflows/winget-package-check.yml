@@ -56,16 +56,38 @@ jobs:
           if ($entries.Count -ne 1 -or $entries[0].DisplayName -ne 'KittyTune' -or $entries[0].DisplayVersion -ne '2.0.0.0') {
             throw 'The expected KittyTune MSI registration was not found'
           }
-          if (!(Test-Path $keys[0])) { throw 'WinGet did not honor the per-user scope' }
+          Add-Type @'
+          using System;
+          using System.Runtime.InteropServices;
+          using System.Text;
+          public static class KittyTuneMsiScope {
+            [DllImport("msi.dll", CharSet = CharSet.Unicode)]
+            public static extern uint MsiEnumProductsExW(string product, string sid,
+              uint context, uint index, StringBuilder installedProduct,
+              out uint installedContext, StringBuilder installedSid, ref uint sidLength);
+          }
+          '@
+          $registeredProduct = [Text.StringBuilder]::new(39)
+          $registeredSid = [Text.StringBuilder]::new(256)
+          [uint32]$sidLength = 256
+          [uint32]$installedContext = 0
+          $status = [KittyTuneMsiScope]::MsiEnumProductsExW($product, $null, 7, 0,
+            $registeredProduct, [ref]$installedContext, $registeredSid, [ref]$sidLength)
+          if ($status -ne 0 -or $installedContext -notin @(1, 2)) {
+            throw "Expected per-user MSI registration; status=$status context=$installedContext"
+          }
+          Write-Host "Verified MSI installation context: $installedContext (1=managed user, 2=unmanaged user)"
           $entries | Select-Object DisplayName, DisplayVersion, Publisher | Format-List
       - name: Uninstall through WinGet and verify registration removal
         run: |
           $ErrorActionPreference = 'Stop'
           winget uninstall --product-code '{1E608713-045B-49B9-A187-C1290093DE03}' --silent --disable-interactivity --accept-source-agreements
           if ($LASTEXITCODE -ne 0) { throw 'WinGet uninstall failed' }
-          if (Test-Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{1E608713-045B-49B9-A187-C1290093DE03}') {
-            throw 'KittyTune registration remains after uninstall'
-          }
+          $remaining = @(
+            'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{1E608713-045B-49B9-A187-C1290093DE03}',
+            'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{1E608713-045B-49B9-A187-C1290093DE03}'
+          ) | Where-Object { Test-Path $_ }
+          if ($remaining) { throw 'KittyTune registration remains after uninstall' }
       - name: Preserve WinGet diagnostics
         if: always()
         uses: actions/upload-artifact@v4
