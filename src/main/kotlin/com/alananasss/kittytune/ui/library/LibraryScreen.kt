@@ -461,8 +461,7 @@ fun LibraryScreen(
                                     }
                                 },
                                 onFolderRightClick = { folderForMenu = it },
-                                onPlaylistRightClick = { playlistForMenu = it },
-                                isGuest = isGuest
+                                onPlaylistRightClick = { playlistForMenu = it }
                             )
                         }
                     }
@@ -480,8 +479,7 @@ fun LibraryScreen(
         onPlaylistClick: (String) -> Unit,
         onArtistClick: (Long) -> Unit,
         onFolderRightClick: (LibraryFolder) -> Unit = {},
-        onPlaylistRightClick: (Playlist) -> Unit = {},
-        isGuest: Boolean
+        onPlaylistRightClick: (Playlist) -> Unit = {}
     ) {
         val columns = if (viewModel.isGridLayout) GridCells.Fixed(2) else GridCells.Fixed(1)
         val isSyncing by viewModel.isSyncing.collectAsState()
@@ -560,15 +558,11 @@ fun LibraryScreen(
             if (shouldShowPlaylists) {
                 item(span = { GridItemSpan(1) }, key = "liked_tracks") {
                     Box(modifier = Modifier.animateItem()) {
-                        val subtitle = if (isGuest) str("lib_liked_subtitle_local")
-                        else if(isSyncing) str("lib_liked_subtitle_syncing")
-                        else str("lib_liked_subtitle")
                         StaticLibraryCard(
                             title = str("lib_liked_tracks"),
-                            subtitle = subtitle,
+                            subtitle = rememberLikedTracksSubtitle(),
                             icon = Icons.Rounded.Favorite,
                             isGrid = viewModel.isGridLayout,
-                            isPinned = true,
                             onClick = onLikedTracksClick,
                             isLoading = isSyncing
                         )
@@ -582,7 +576,6 @@ fun LibraryScreen(
                             subtitle = str("lib_downloads_subtitle"),
                             icon = Icons.Rounded.Folder,
                             isGrid = viewModel.isGridLayout,
-                            isPinned = true,
                             onClick = { onPlaylistClick("downloads") },
                             isLoading = false
                         )
@@ -597,7 +590,6 @@ fun LibraryScreen(
                                 subtitle = str("lib_local_media_subtitle"),
                                 icon = Icons.Default.SdStorage,
                                 isGrid = viewModel.isGridLayout,
-                                isPinned = true,
                                 onClick = { onPlaylistClick("local_files") },
                                 isLoading = false
                             )

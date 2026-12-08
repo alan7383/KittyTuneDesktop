@@ -18,6 +18,15 @@ object HistoryRepository {
         // Database is initialized globally; nothing to wire here.
     }
 
+    /** Matches current and legacy saved titles for the Likes collection across locales. */
+    fun isLikesEntry(id: String, title: String, numericId: Long = 0L): Boolean =
+        id == "likes" || numericId == -1L || id == "pin_likes" ||
+            title.equals(str("lib_liked_tracks"), ignoreCase = true) ||
+            title.equals(str("history_title_likes"), ignoreCase = true) ||
+            title.equals("Titres Likés", ignoreCase = true) ||
+            title.equals("Liked Tracks", ignoreCase = true) ||
+            title.equals("Любимые треки", ignoreCase = true)
+
     fun addToHistory(track: Track) {
         // "Pause listening history" silences every row written here while it is on.
         if (com.alananasss.kittytune.data.local.PlayerPreferences().getPauseListenHistory()) return

@@ -49,6 +49,7 @@ import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import com.alananasss.kittytune.core.str
 import com.alananasss.kittytune.data.BlockManager
+import com.alananasss.kittytune.data.HistoryRepository
 import com.alananasss.kittytune.domain.Playlist
 import com.alananasss.kittytune.domain.Track
 import com.alananasss.kittytune.domain.User
@@ -257,11 +258,7 @@ private fun HistoryEntryTile(
     playerViewModel: PlayerViewModel,
     modifier: Modifier = Modifier,
 ) {
-    val isLikes = entry.id == "likes" || entry.numericId == -1L || entry.id == "pin_likes" ||
-            entry.title.equals("Titres Likés", ignoreCase = true) ||
-            entry.title.equals(str("lib_liked_tracks"), ignoreCase = true) ||
-            entry.title.equals(str("history_title_likes"), ignoreCase = true) ||
-            entry.title.equals("Liked Tracks", ignoreCase = true)
+    val isLikes = HistoryRepository.isLikesEntry(entry.id, entry.title, entry.numericId)
     val isDownloads = entry.id == "downloads" || entry.numericId == -2L || entry.id == "pin_downloads" ||
             entry.title.equals(str("lib_downloads"), ignoreCase = true) ||
             entry.title.equals(str("history_title_downloads"), ignoreCase = true) ||

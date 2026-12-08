@@ -458,7 +458,7 @@ private fun Modifier.libClicks(onClick: () -> Unit, onRightClick: (() -> Unit)?)
  * A single item shown in the library, regardless of display mode: either a
  * pinned collection (icon over a gradient) or a playlist/album/artist artwork.
  */
-private data class LibEntry(
+internal data class LibEntry(
     val key: String,
     val title: String,
     val subtitle: String,
@@ -780,7 +780,7 @@ fun LibraryPanel(
  * The dynamic theme gives these tiles tonal fills. The fixed theme uses a gradient for each tile.
  */
 @Composable
-private fun rememberFixedLibraryTiles(): List<LibEntry> {
+internal fun rememberFixedLibraryTiles(): List<LibEntry> {
     val prefs = remember { PlayerPreferences() }
     val hidden by prefs.hiddenLibraryTilesFlow()
         .collectAsState(initial = prefs.getHiddenLibraryTiles())
@@ -799,20 +799,22 @@ private fun rememberFixedLibraryTiles(): List<LibEntry> {
         .collectAsState(initial = prefs.getLibraryTileIcon(PlayerPreferences.LIBRARY_TILE_LOCAL))
 
     val scheme = MaterialTheme.colorScheme
+    val likesSubtitle = rememberLikedTracksSubtitle()
+    // Built-in collection tiles stay at the top by structure and keep their own leading icons;
+    // reserve the pin badge for items the user pinned.
     return buildList {
         if (PlayerPreferences.LIBRARY_TILE_LIKES !in hidden) {
             add(
                 LibEntry(
                     key = "pin_likes",
                     title = str("lib_liked_tracks"),
-                    subtitle = str("lib_liked_subtitle"),
+                    subtitle = likesSubtitle,
                     icon = Icons.Filled.Favorite,
                     iconPath = likesIcon,
                     gradient = if (themed) null else listOf(Color(0xFF7C4DFF), Color(0xFFB388FF)),
                     flatColor = if (themed) scheme.primaryContainer else null,
                     iconTint = if (themed) scheme.onPrimaryContainer else Color.White,
                     destination = "likes",
-                    isPinned = true,
                 )
             )
         }
@@ -828,7 +830,6 @@ private fun rememberFixedLibraryTiles(): List<LibEntry> {
                     flatColor = if (themed) scheme.secondaryContainer else null,
                     iconTint = if (themed) scheme.onSecondaryContainer else Color.White,
                     destination = "downloads",
-                    isPinned = true,
                 )
             )
         }
@@ -845,7 +846,6 @@ private fun rememberFixedLibraryTiles(): List<LibEntry> {
                     flatColor = if (themed) look.flat else null,
                     iconTint = if (themed) look.onFlat else Color.White,
                     destination = "together",
-                    isPinned = true,
                 )
             )
         }
@@ -861,7 +861,6 @@ private fun rememberFixedLibraryTiles(): List<LibEntry> {
                     flatColor = if (themed) scheme.tertiaryContainer else null,
                     iconTint = if (themed) scheme.onTertiaryContainer else Color.White,
                     destination = "local_files",
-                    isPinned = true,
                 )
             )
         }
