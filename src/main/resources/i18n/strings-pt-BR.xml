@@ -3952,6 +3952,7 @@
     <string name="btn_playing">Tocando</string>
     <string name="btn_resume">Retomar</string>
     <string name="btn_shuffling">Aleatório</string>
+    <string name="search_liked_tracks_hint">Pesquisar nas faixas curtidas</string>
     <string name="window_minimize">Minimizar</string>
     <string name="window_maximize">Maximizar</string>
     <string name="window_restore">Restaurar</string>

@@ -3952,6 +3952,7 @@
     <string name="btn_playing">Playing</string>
     <string name="btn_resume">Resume</string>
     <string name="btn_shuffling">Shuffling</string>
+    <string name="search_liked_tracks_hint">Search liked tracks</string>
     <string name="window_minimize">Minimize</string>
     <string name="window_maximize">Maximize</string>
     <string name="window_restore">Restore</string>

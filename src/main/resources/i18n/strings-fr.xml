@@ -3953,6 +3953,7 @@
     <string name="btn_playing">En cours</string>
     <string name="btn_resume">Reprendre</string>
     <string name="btn_shuffling">Aléatoire</string>
+    <string name="search_liked_tracks_hint">Rechercher dans les titres aimés</string>
     <string name="window_minimize">Réduire</string>
     <string name="window_maximize">Agrandir</string>
     <string name="window_restore">Restaurer</string>

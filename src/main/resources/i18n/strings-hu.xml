@@ -3942,6 +3942,7 @@
     <string name="btn_playing">Lejátszás</string>
     <string name="btn_resume">Folytatás</string>
     <string name="btn_shuffling">Keverve</string>
+    <string name="search_liked_tracks_hint">Keresés a kedvelt számok között</string>
     <string name="window_minimize">Kis méret</string>
     <string name="window_maximize">Teljes méret</string>
     <string name="window_restore">Visszaállítás</string>

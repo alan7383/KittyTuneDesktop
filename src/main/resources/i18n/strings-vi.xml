@@ -4024,6 +4024,7 @@
     <string name="btn_playing">Đang phát</string>
     <string name="btn_resume">Tiếp tục</string>
     <string name="btn_shuffling">Đang xáo trộn</string>
+    <string name="search_liked_tracks_hint">Tìm kiếm bài hát đã thích</string>
     <string name="window_minimize">Thu nhỏ</string>
     <string name="window_maximize">Phóng to</string>
     <string name="window_restore">Khôi phục</string>

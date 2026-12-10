@@ -115,6 +115,10 @@ enum class TrackSortBy {
 /** Width of the gap between likes-table columns; the header's drag handles live in it. */
 private val COLUMN_GAP = 16.dp
 
+/** Contextual search hint key for [PlaylistDetailScreen] (#47): Liked Tracks uses its own label. */
+internal fun playlistSearchHintKey(playlistId: String): String =
+    if (playlistId == "likes") "search_liked_tracks_hint" else "search_playlist_hint"
+
 /** Formats an API date ("2022-10-04T21:58:09Z" or "2022/10/04 21:58:09 +0000") as "dd MMM yyyy". */
 private fun formatApiDate(raw: String?): String {
     if (raw.isNullOrBlank()) return ""
@@ -2229,7 +2233,7 @@ fun PlaylistDetailScreen(
                                 com.alananasss.kittytune.ui.common.AppSearchField(
                                     query = playlistSearchQuery,
                                     onQueryChange = { playlistSearchQuery = it },
-                                    placeholder = str("search_playlist_hint"),
+                                    placeholder = str(playlistSearchHintKey(playlistId)),
                                     modifier = Modifier.weight(1f),
                                     onEscape = {
                                         playlistSearchQuery = ""

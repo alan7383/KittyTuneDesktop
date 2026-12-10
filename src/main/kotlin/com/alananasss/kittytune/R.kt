@@ -315,6 +315,7 @@ object R {
         const val category_genre_dreamcore = "category_genre_dreamcore"
         const val search_library_hint = "search_library_hint"
         const val search_playlist_hint = "search_playlist_hint"
+        const val search_liked_tracks_hint = "search_liked_tracks_hint"
         const val window_minimize = "window_minimize"
         const val window_maximize = "window_maximize"
         const val window_restore = "window_restore"

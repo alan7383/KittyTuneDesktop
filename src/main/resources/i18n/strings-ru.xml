@@ -3976,6 +3976,7 @@
     <string name="btn_playing">Играет</string>
     <string name="btn_resume">Продолжить</string>
     <string name="btn_shuffling">Вперемешку</string>
+    <string name="search_liked_tracks_hint">Поиск по любимым трекам</string>
     <string name="window_minimize">Свернуть</string>
     <string name="window_maximize">Развернуть</string>
     <string name="window_restore">Восстановить</string>

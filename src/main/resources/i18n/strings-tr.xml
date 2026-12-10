@@ -3944,6 +3944,7 @@
     <string name="btn_playing">Çalınıyor</string>
     <string name="btn_resume">Devam et</string>
     <string name="btn_shuffling">Karıştırılıyor</string>
+    <string name="search_liked_tracks_hint">Beğenilen parçalarda ara</string>
     <string name="window_minimize">Simge durumuna küçült</string>
     <string name="window_maximize">Ekranı kapla</string>
     <string name="window_restore">Önceki boyut</string>

@@ -4174,6 +4174,7 @@
     <string name="btn_playing">Wird abgespielt</string>
     <string name="btn_resume">Fortsetzen</string>
     <string name="btn_shuffling">Zufallswiedergabe</string>
+    <string name="search_liked_tracks_hint">Lieblingssongs durchsuchen</string>
     <string name="window_minimize">Minimieren</string>
     <string name="window_maximize">Maximieren</string>
     <string name="window_restore">Wiederherstellen</string>
