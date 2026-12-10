@@ -87,7 +87,10 @@ internal object StartupTrim {
     /** Another app has the focus, and neither the mini player nor the desktop pet is out. */
     private fun isUnseen(): Boolean {
         if (com.alananasss.kittytune.data.local.PlayerPreferences().getMiniPlayerEnabled()) return false
-        if (com.alananasss.kittytune.ui.pet.PetWindowState.visible) return false
+        with(com.alananasss.kittytune.ui.pet.PetWindowState) {
+            // In the player bar or inside the app, the cat is frozen along with the rest.
+            if (visible && placement == com.alananasss.kittytune.ui.pet.PetPlacement.DESKTOP) return false
+        }
         if (isWindows) {
             // Asked of Windows itself: Tao reports a window that opened behind another one as focused.
             val user32 = com.sun.jna.platform.win32.User32.INSTANCE
