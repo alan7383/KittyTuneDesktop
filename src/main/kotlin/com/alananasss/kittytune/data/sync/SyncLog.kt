@@ -74,6 +74,18 @@ object SyncLog {
     }
 
     @Synchronized
+    internal fun likes(): List<Pair<String, LikeHeader>> {
+        ensureLoaded()
+        return journal.likes()
+    }
+
+    @Synchronized
+    internal fun likesWithTrack(trackIds: Set<Long>): List<SyncEvent> {
+        ensureLoaded()
+        return journal.likesWithTrack(trackIds)
+    }
+
+    @Synchronized
     fun countKinds(kinds: Set<String>): Int {
         ensureLoaded()
         return journal.countKinds(kinds)

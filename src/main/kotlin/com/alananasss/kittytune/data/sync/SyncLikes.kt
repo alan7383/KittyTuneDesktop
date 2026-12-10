@@ -111,7 +111,7 @@ object SyncLikes {
      * @return how many events it added.
      */
     fun seedMissing(): Int {
-        val known = likeEventsByTrack().keys
+        val known = SyncLog.likes().mapTo(HashSet()) { it.second.trackId }
         val library = runCatching { LikeRepository.likedTracks.value }.getOrDefault(emptyList())
         val missing = library.filter { it.id !in known }
         if (missing.isEmpty()) return 0
@@ -177,7 +177,7 @@ object SyncLikes {
         val toAdd = ArrayList<Pair<Track, Long>>()
         val toRemove = HashSet<Long>()
 
-        for ((trackId, resolved) in resolveTracks()) {
+        for ((trackId, resolved) in resolveTracks(present)) {
             val isPresent = trackId in present
             when {
                 resolved.liked && !isPresent -> {
@@ -230,25 +230,38 @@ object SyncLikes {
      * same way. A like's track is remembered even when the winner is an unlike carrying none, so a later
      * device that only ever heard the unlike still has something to show if the like wins again.
      */
-    private fun resolveTracks(): Map<Long, Resolved> {
-        val winners = HashMap<Long, Pair<SyncEvent, LikePayload>>()
-        val events = likeEvents()
-        for ((event, payload) in events) {
-            val current = winners[payload.trackId]
-            if (current == null || beats(payload.atMs, event.deviceId, current.second.atMs, current.first.deviceId)) {
-                winners[payload.trackId] = event to payload
+    private fun resolveTracks(present: Set<Long>): Map<Long, Resolved> {
+        val winners = HashMap<Long, Pair<String, LikeHeader>>()
+        for (event in runCatching { SyncLog.likes() }.getOrDefault(emptyList())) {
+            val (deviceId, like) = event
+            if (like.trackId == 0L) continue
+            val current = winners[like.trackId]
+            if (current == null || beats(like.atMs, deviceId, current.second.atMs, current.first)) {
+                winners[like.trackId] = event
             }
         }
+        // Tracks are only needed for the likes to add, and are only decoded for those: the log repeats the whole
+        // library, and reading all of it back at every start cost over 100 MB of short-lived memory.
+        val toAdd = winners.filterTo(HashMap()) { (trackId, won) -> won.second.liked && trackId !in present }.keys
+        val winning = HashMap<Long, Track>()
         // The best description of the track we have seen anywhere, not only on the winning event.
         val bestKnownTrack = HashMap<Long, Track>()
-        for ((_, payload) in events) {
-            payload.track?.let { bestKnownTrack.putIfAbsent(payload.trackId, it) }
+        if (toAdd.isNotEmpty()) {
+            for (event in runCatching { SyncLog.likesWithTrack(toAdd) }.getOrDefault(emptyList())) {
+                val payload = runCatching { gson.fromJson(event.payload, LikePayload::class.java) }.getOrNull() ?: continue
+                val track = payload.track ?: continue
+                bestKnownTrack.putIfAbsent(payload.trackId, track)
+                val won = winners[payload.trackId] ?: continue
+                if (won.first == event.deviceId && won.second.atMs == payload.atMs && payload.liked) {
+                    winning.putIfAbsent(payload.trackId, track)
+                }
+            }
         }
         return winners.mapValues { (trackId, won) ->
             Resolved(
                 liked = won.second.liked,
                 atMs = won.second.atMs,
-                track = won.second.track ?: bestKnownTrack[trackId],
+                track = winning[trackId] ?: bestKnownTrack[trackId],
             )
         }
     }
@@ -282,16 +295,6 @@ object SyncLikes {
     private fun beats(atMs: Long, deviceId: String, otherAtMs: Long, otherDeviceId: String): Boolean =
         atMs > otherAtMs || (atMs == otherAtMs && deviceId > otherDeviceId)
 
-    private fun likeEvents(): List<Pair<SyncEvent, LikePayload>> =
-        runCatching { SyncLog.ofKind(SyncKinds.LIKE) }.getOrDefault(emptyList())
-            .asSequence()
-            .mapNotNull { event ->
-                val payload = runCatching { gson.fromJson(event.payload, LikePayload::class.java) }
-                    .getOrNull() ?: return@mapNotNull null
-                if (payload.trackId == 0L) null else event to payload
-            }
-            .toList()
-
     private fun playlistEvents(): List<Pair<SyncEvent, PlaylistLikePayload>> =
         runCatching { SyncLog.ofKind(SyncKinds.PLAYLIST_LIKE) }.getOrDefault(emptyList())
             .asSequence()
@@ -301,9 +304,6 @@ object SyncLikes {
                 if (payload.playlistId == 0L) null else event to payload
             }
             .toList()
-
-    private fun likeEventsByTrack(): Map<Long, List<LikePayload>> =
-        likeEvents().groupBy({ it.second.trackId }, { it.second })
 
     private fun playlistEventsById(): Map<Long, List<PlaylistLikePayload>> =
         playlistEvents().groupBy({ it.second.playlistId }, { it.second })

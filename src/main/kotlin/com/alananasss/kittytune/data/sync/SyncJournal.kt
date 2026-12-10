@@ -10,11 +10,12 @@ import java.nio.file.Files
 internal class SyncJournal(private val file: File, private val gson: Gson = Gson()) {
     private data class Record(
         val deviceId: String, val seq: Long, val kind: String,
-        val offset: Long, val length: Int, val wellFormed: Boolean,
+        val offset: Long, val length: Int, val wellFormed: Boolean, val like: LikeHeader?,
     )
 
     private val records = LinkedHashMap<String, Record>()
     private val sequences = HashMap<String, Long>()
+    private val names = HashMap<String, String>()
     private var loaded = false
     internal var payloadReads: Long = 0
         private set
@@ -26,12 +27,18 @@ internal class SyncJournal(private val file: File, private val gson: Gson = Gson
         if (file.exists()) file.inputStream().buffered().use { input ->
             val buffer = ByteArray(64 * 1024)
             val line = LineBuffer()
+            val scanner = SyncLineScanner()
             var position = 0L
             var lineStart = 0L
             var skipLf = false
             fun accept() {
-                val event = runCatching { gson.fromJson(line.text(), SyncEvent::class.java) }.getOrNull()
-                if (event?.isWellFormed == true) index(event, lineStart, line.size())
+                if (scanner.scan(line.bytes(), line.size())) {
+                    index(scanner.deviceId, scanner.seq, scanner.kind, lineStart, line.size(), true,
+                        scanner.like ?: if (scanner.kind == SyncKinds.LIKE) decode(line.text())?.let(::likeHeader) else null)
+                } else {
+                    val event = decode(line.text())
+                    if (event?.isWellFormed == true) index(event, lineStart, line.size())
+                }
                 line.reset()
             }
             while (true) {
@@ -64,10 +71,25 @@ internal class SyncJournal(private val file: File, private val gson: Gson = Gson
         loaded = true
     }
 
-    private fun index(event: SyncEvent, offset: Long, length: Int) {
-        if (records.containsKey(event.id)) return
-        records[event.id] = Record(event.deviceId, event.seq, event.kind, offset, length, event.isWellFormed)
-        sequences[event.deviceId] = maxOf(sequences[event.deviceId] ?: Long.MIN_VALUE, event.seq)
+    private fun decode(text: String): SyncEvent? =
+        runCatching { gson.fromJson(text, SyncEvent::class.java) }.getOrNull()
+
+    private fun likeHeader(event: SyncEvent): LikeHeader? =
+        if (event.kind != SyncKinds.LIKE) null
+        else runCatching { gson.fromJson(event.payload, LikePayload::class.java) }.getOrNull()
+            ?.let { LikeHeader(it.trackId, it.liked, it.atMs, it.track != null) }
+
+    private fun index(event: SyncEvent, offset: Long, length: Int) =
+        index(event.deviceId, event.seq, event.kind, offset, length, event.isWellFormed, likeHeader(event))
+
+    private fun index(device: String, seq: Long, kindName: String, offset: Long, length: Int, wellFormed: Boolean, like: LikeHeader?) {
+        val id = "$device#$seq"
+        if (records.containsKey(id)) return
+        // A handful of devices and kinds over thousands of events: one copy of each name.
+        val deviceId = names.getOrPut(device) { device }
+        val kind = names.getOrPut(kindName) { kindName }
+        records[id] = Record(deviceId, seq, kind, offset, length, wellFormed, like)
+        sequences[deviceId] = maxOf(sequences[deviceId] ?: Long.MIN_VALUE, seq)
     }
 
     @Synchronized fun contains(id: String): Boolean { load(); return records.containsKey(id) }
@@ -80,6 +102,18 @@ internal class SyncJournal(private val file: File, private val gson: Gson = Gson
     // byte ranges while reading, and callers keep their snapshot after the file is cleared.
     @Synchronized fun all(): List<SyncEvent> { load(); return read(records.values) }
     @Synchronized fun ofKind(kind: String): List<SyncEvent> { load(); return read(records.values.filter { it.kind == kind }) }
+
+    /** Every like and unlike with its device, from the index alone. */
+    @Synchronized fun likes(): List<Pair<String, LikeHeader>> {
+        load()
+        return records.values.mapNotNull { record -> record.like?.let { record.deviceId to it } }
+    }
+
+    /** The like events that carry a track, for [trackIds] only. */
+    @Synchronized fun likesWithTrack(trackIds: Set<Long>): List<SyncEvent> {
+        load()
+        return read(records.values.filter { it.like?.hasTrack == true && it.like.trackId in trackIds })
+    }
 
     @Synchronized fun eventsToSend(
         peerMarks: Map<String, Long>, peerDeviceId: String? = null,
@@ -126,7 +160,7 @@ internal class SyncJournal(private val file: File, private val gson: Gson = Gson
                     val offset = output.filePointer
                     output.write(bytes)
                     output.write('\n'.code)
-                    appended.add(Record(event.deviceId, event.seq, event.kind, offset, bytes.size, event.isWellFormed))
+                    appended.add(Record(event.deviceId, event.seq, event.kind, offset, bytes.size, event.isWellFormed, null))
                 }
                 output.fd.sync()
             } catch (failure: Exception) {
@@ -150,6 +184,7 @@ internal class SyncJournal(private val file: File, private val gson: Gson = Gson
 
     /** Decode directly from the reusable line buffer instead of copying each complete record. */
     private class LineBuffer : ByteArrayOutputStream() {
+        fun bytes(): ByteArray = buf
         fun text(): String = String(buf, 0, count, Charsets.UTF_8)
     }
 }
