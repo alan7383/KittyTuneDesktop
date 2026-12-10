@@ -991,7 +991,7 @@ class AudioEngine(private val isolated: Boolean = false) {
                     // reached us, and only a fresh URL can fix it.
                     setOption("reconnect_on_http_error", "429,5xx")
                     setOption("reconnect_delay_max", "2")
-                    setOption("rw_timeout", "3000000") // 3s timeout
+                    setOption("rw_timeout", "5000000") // 5s timeout for slow CDN edge bursts (#17)
                     setOption("tcp_nodelay", "1")
                 }
                 sampleRate = outputSampleRate
@@ -1666,7 +1666,9 @@ class AudioEngine(private val isolated: Boolean = false) {
         // corrupts audio for gains in (0.99, 1.01) \ {1.0} when GetByteArrayElements pins without
         // copying (GraalVM Native Image). Volume and track trim are applied in [outputGain].
         outputGain.reset()
-        return openPlaybackLine(fmt, outputSampleRate * outputChannels * 2 * 200 / 1000)
+        // 400 ms hardware buffer cushions brief GC / CDN hiccups without affecting seek/pause
+        // (flush/stop silence it immediately, and audiblePositionMs subtracts queuedMs) (#17).
+        return openPlaybackLine(fmt, outputSampleRate * outputChannels * 2 * 400 / 1000)
     }
 
     private fun closeLineInstance(localLine: SourceDataLine?, drain: Boolean = true) {
