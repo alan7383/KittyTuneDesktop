@@ -147,6 +147,8 @@ private fun MainAccountScreen(playerViewModel: PlayerViewModel) {
 
     val navController = rememberNavController()
     val playerPrefs = remember { com.alananasss.kittytune.data.local.PlayerPreferences() }
+    val hiddenPanelTabs by playerPrefs.hiddenPanelTabsFlow().collectAsState(initial = playerPrefs.getHiddenPanelTabs())
+    val devicesPanelTabEnabled = com.alananasss.kittytune.data.local.PlayerPreferences.PANEL_TAB_DEVICES !in hiddenPanelTabs
     var showNowPlayingPanel by remember { mutableStateOf(playerPrefs.getRightPanelOpen()) }
     var nowPlayingTab by remember { mutableStateOf(NowPlayingTab.TRACK) }
     // The panel's tabs keep a history of their own for the mouse's side buttons.
@@ -546,14 +548,21 @@ private fun MainAccountScreen(playerViewModel: PlayerViewModel) {
         onOpenLyrics = {
             playerViewModel.showLyricsSheet = !playerViewModel.showLyricsSheet
         },
-        onOpenDevices = {
-            if (showNowPlayingPanel && nowPlayingTab == NowPlayingTab.DEVICES) {
-                showNowPlayingPanel = false
-                playerPrefs.setRightPanelOpen(false)
-            } else {
-                showNowPlayingPanel = true
-                playerPrefs.setRightPanelOpen(true)
-                nowPlayingTab = NowPlayingTab.DEVICES
+        onOpenDevices = if (devicesPanelTabEnabled) {
+            {
+                if (showNowPlayingPanel && nowPlayingTab == NowPlayingTab.DEVICES) {
+                    showNowPlayingPanel = false
+                    playerPrefs.setRightPanelOpen(false)
+                } else {
+                    showNowPlayingPanel = true
+                    playerPrefs.setRightPanelOpen(true)
+                    nowPlayingTab = NowPlayingTab.DEVICES
+                }
+            }
+        } else null,
+        onOpenSyncSettings = {
+            navController.navigate("sync_settings") {
+                launchSingleTop = true
             }
         },
         // Straight to the big one, which is what he asked for: "I think you can do this when you click

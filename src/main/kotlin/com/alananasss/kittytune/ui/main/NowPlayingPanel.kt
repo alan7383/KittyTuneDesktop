@@ -213,7 +213,9 @@ fun NowPlayingPanel(
                     NowPlayingTab.LYRICS -> LyricsPreview(vm, onOpenFullLyrics)
                     NowPlayingTab.EFFECTS -> com.alananasss.kittytune.ui.player.EffectsPanel(vm)
                     NowPlayingTab.DEVICES -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp)) {
-                        com.alananasss.kittytune.ui.profile.ConnectPanel()
+                        com.alananasss.kittytune.ui.profile.ConnectPanel(
+                            onSelectOutputDevice = { vm.changeOutputDevice(it) },
+                        )
                     }
                     else -> TrackInfoTab(vm)
                 }

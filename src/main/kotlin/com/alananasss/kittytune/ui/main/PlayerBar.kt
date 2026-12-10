@@ -121,7 +121,8 @@ fun PlayerBar(
     onToggleNowPlaying: () -> Unit,
     onOpenQueue: () -> Unit,
     onOpenLyrics: () -> Unit,
-    onOpenDevices: () -> Unit = {},
+    onOpenDevices: (() -> Unit)? = null,
+    onOpenSyncSettings: (() -> Unit)? = null,
     /**
      * The cover and the credit at the bottom left. It opened the side panel on its Info tab; it opens the
      * whole player now — "I think you can do this when you click on it, the player opens in full"
@@ -144,6 +145,8 @@ fun PlayerBar(
     val barStyle = rememberPlayerBarStyle()
     val isFloating = barStyle == com.alananasss.kittytune.data.local.PlayerBarStyle.FLOATING
     val floatLook = rememberFloatingBarLook()
+    // Unified output + phone/Connect devices popover anchored to the speaker icon (#78).
+    var showDevicesPopover by remember { mutableStateOf(false) }
     // In the pill every hover and press is a circle, like the pill itself; the stock shape is a squircle.
     val iconShapes = if (isFloating) IconButtonShapes(androidx.compose.foundation.shape.CircleShape, androidx.compose.foundation.shape.CircleShape) else IconButtonDefaults.shapes()
 
@@ -304,7 +307,10 @@ fun PlayerBar(
                                             verticalAlignment = Alignment.CenterVertically,
                                             modifier = Modifier
                                                 .clip(RoundedCornerShape(6.dp))
-                                                .clickable { onOpenDevices() }
+                                                .clickable {
+                                                    if (onOpenDevices != null) onOpenDevices()
+                                                    else showDevicesPopover = true
+                                                }
                                                 .padding(end = 6.dp)
                                         ) {
                                             Icon(
@@ -698,11 +704,17 @@ fun PlayerBar(
                     exit = barButtonExit,
                 ) {
                     Tip(str("connect_devices")) {
-                        IconButton(shapes = iconShapes, onClick = onOpenDevices) {
+                        IconButton(
+                            shapes = iconShapes,
+                            onClick = {
+                                if (onOpenDevices != null) onOpenDevices()
+                                else showDevicesPopover = true
+                            },
+                        ) {
                             Icon(
                                 Icons.Rounded.Devices,
                                 contentDescription = str("connect_devices"),
-                                tint = if (isDevicesOpen || vm.isRemotePlayback) MaterialTheme.colorScheme.primary
+                                tint = if (showDevicesPopover || isDevicesOpen || vm.isRemotePlayback) MaterialTheme.colorScheme.primary
                                 else MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.size(20.dp),
                             )
@@ -719,6 +731,9 @@ fun PlayerBar(
                     onToggleMute = { vm.toggleMute() },
                     shapes = iconShapes,
                     onSelectDevice = { vm.changeOutputDevice(it) },
+                    onOpenSyncSettings = onOpenSyncSettings,
+                    externalDeviceMenuExpanded = showDevicesPopover,
+                    onDismissExternalDeviceMenu = { showDevicesPopover = false },
                 )
             }
         }

@@ -418,12 +418,22 @@ class PlayerPreferences {
         private const val KEY_RIGHT_PANEL_OPEN = "right_panel_open"
 
         private const val KEY_PANEL_TABS_HIDDEN = "now_playing_tabs_hidden"
+        private const val KEY_PANEL_TAB_DEVICES_DEFAULT_HIDDEN_MIGRATED = "panel_tab_devices_default_hidden_migrated"
 
         const val PANEL_TAB_TRACK = "track"
         const val PANEL_TAB_QUEUE = "queue"
         const val PANEL_TAB_LYRICS = "lyrics"
         const val PANEL_TAB_EFFECTS = "effects"
         const val PANEL_TAB_DEVICES = "devices"
+
+        /** The Devices tab is disabled by default and can be enabled in Settings → Right panel. */
+        val DEFAULT_HIDDEN_PANEL_TABS = setOf(PANEL_TAB_DEVICES)
+
+        internal fun resolveHiddenPanelTabs(raw: String?, devicesDefaultMigrated: Boolean): Set<String> {
+            if (raw == null) return DEFAULT_HIDDEN_PANEL_TABS
+            val parsed = raw.split(',').map { it.trim() }.filter { it.isNotEmpty() }.toSet()
+            return if (devicesDefaultMigrated) parsed else parsed + PANEL_TAB_DEVICES
+        }
 
         private const val KEY_PANEL_TRACK_STATS_HIDDEN = "now_playing_track_stats_hidden"
 
@@ -1090,6 +1100,7 @@ class PlayerPreferences {
 
     fun getAudioDevice(): String = Prefs.getString(KEY_AUDIO_DEVICE, "") ?: ""
     fun setAudioDevice(deviceName: String) = Prefs.putString(KEY_AUDIO_DEVICE, deviceName)
+    fun audioDeviceFlow(): Flow<String> = Prefs.stringFlow(KEY_AUDIO_DEVICE, "").map { it ?: "" }
 
     fun getLyricsAlignment(): LyricsAlignment {
         val name = Prefs.getString(KEY_LYRICS_ALIGNMENT, LyricsAlignment.LEFT.name)
@@ -1952,17 +1963,22 @@ class PlayerPreferences {
      * refuses to hide the last.
      */
     fun getHiddenPanelTabs(): Set<String> {
-        val raw = Prefs.getString(KEY_PANEL_TABS_HIDDEN, null) ?: return emptySet()
-        return raw.split(',').map { it.trim() }.filter { it.isNotEmpty() }.toSet()
+        val raw = Prefs.getString(KEY_PANEL_TABS_HIDDEN, null)
+        val migrated = Prefs.getBoolean(KEY_PANEL_TAB_DEVICES_DEFAULT_HIDDEN_MIGRATED, false)
+        val resolved = resolveHiddenPanelTabs(raw, migrated)
+        if (!migrated && raw != null) {
+            setHiddenPanelTabs(resolved)
+        }
+        return resolved
     }
 
-    fun setHiddenPanelTabs(tabs: Set<String>) =
+    fun setHiddenPanelTabs(tabs: Set<String>) {
+        Prefs.putBoolean(KEY_PANEL_TAB_DEVICES_DEFAULT_HIDDEN_MIGRATED, true)
         Prefs.putString(KEY_PANEL_TABS_HIDDEN, tabs.joinToString(","))
+    }
 
     fun hiddenPanelTabsFlow(): Flow<Set<String>> =
-        Prefs.stringFlow(KEY_PANEL_TABS_HIDDEN, null).map { raw ->
-            raw?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() }?.toSet() ?: emptySet()
-        }
+        Prefs.flow.map { getHiddenPanelTabs() }.distinctUntilChanged()
 
     /**
      * Which of the track stat buttons (plays, likes, reposts, comments, info) under the song header in the
