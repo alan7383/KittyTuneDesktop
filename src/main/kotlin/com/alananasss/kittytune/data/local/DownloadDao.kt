@@ -469,6 +469,13 @@ class DownloadDao(private val db: AppDatabase) {
      */
     suspend fun insertStatsEvent(e: ListeningStatsEvent) = db.exec(INSERT_STATS_EVENT, *statsRow(e))
 
+    /** The sync events already in the statistics, by id. */
+    suspend fun syncedStatsEventIds(): Set<String> =
+        db.query(
+            "SELECT syncEventId FROM listening_stats WHERE syncEventId IS NOT NULL",
+            mapper = { it.getString(1) },
+        ).toHashSet()
+
     /**
      * A whole batch in one transaction, for what arrives from another device.
      *

@@ -74,6 +74,12 @@ object SyncLog {
     }
 
     @Synchronized
+    internal fun ofKindExcept(kind: String, known: Set<String>): List<SyncEvent> {
+        ensureLoaded()
+        return journal.ofKindExcept(kind, known)
+    }
+
+    @Synchronized
     internal fun likes(): List<Pair<String, LikeHeader>> {
         ensureLoaded()
         return journal.likes()

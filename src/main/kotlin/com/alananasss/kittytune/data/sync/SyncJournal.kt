@@ -103,6 +103,12 @@ internal class SyncJournal(private val file: File, private val gson: Gson = Gson
     @Synchronized fun all(): List<SyncEvent> { load(); return read(records.values) }
     @Synchronized fun ofKind(kind: String): List<SyncEvent> { load(); return read(records.values.filter { it.kind == kind }) }
 
+    /** The events of [kind] whose id is not in [known]; the others are not even read from the file. */
+    @Synchronized fun ofKindExcept(kind: String, known: Set<String>): List<SyncEvent> {
+        load()
+        return read(records.entries.filter { it.value.kind == kind && it.key !in known }.map { it.value })
+    }
+
     /** Every like and unlike with its device, from the index alone. */
     @Synchronized fun likes(): List<Pair<String, LikeHeader>> {
         load()
