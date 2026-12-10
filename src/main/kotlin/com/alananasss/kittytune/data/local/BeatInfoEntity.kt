@@ -29,7 +29,8 @@ data class BeatInfoEntity(
          * 1: rows written before versions were recorded.
          * 2: musical key computed with a semitone-resolving FFT and Pearson correlation. Version 1 keys came
          *    from a 43 Hz-per-bin chroma that mapped most tracks onto the same few keys.
+         * 3: conservative vocal-safe smart intro detection (#22) that floors onto bars and catches soft vocals.
          */
-        const val CURRENT_ANALYSIS_VERSION = 2
+        const val CURRENT_ANALYSIS_VERSION = 3
     }
 }
