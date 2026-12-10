@@ -5,18 +5,27 @@ import com.sun.jna.Pointer
 import com.sun.jna.platform.win32.COM.Unknown
 import com.sun.jna.platform.win32.Guid
 import com.sun.jna.platform.win32.Ole32
+import com.sun.jna.platform.win32.User32
 import com.sun.jna.platform.win32.WTypes
 import com.sun.jna.platform.win32.WinDef
+import com.sun.jna.platform.win32.WinUser
 import com.sun.jna.ptr.PointerByReference
 import dev.nucleusframework.application.NucleusWindow
+import java.util.concurrent.Executors
 
 /**
  * Borderless full screen for the main window.
  *
  * Tao implements it natively (on Windows a borderless window sized to the monitor, kept under DWM so
- * screenshots, overlays and other monitors keep working — what this object used to do by hand on the AWT
- * frame). What is left here is the shell hint: `ITaskbarList2::MarkFullscreenWindow` keeps the taskbar
- * behind the window even when another monitor takes the focus.
+ * screenshots, overlays and other monitors keep working).
+ *
+ * Z-order & taskbar handoff (#10):
+ * - While KittyTune is fullscreen AND focused, `ITaskbarList2::MarkFullscreenWindow(hwnd, TRUE)`
+ *   keeps the taskbar tucked behind the window so fullscreen covers everything cleanly.
+ * - The window is explicitly kept non-topmost (`HWND_NOTOPMOST`), and the moment focus leaves
+ *   KittyTune (e.g. clicking another app on the taskbar or Alt+Tab), `MarkFullscreenWindow(hwnd, FALSE)`
+ *   releases the shell fullscreen lock so any other app rises smoothly above KittyTune fullscreen and
+ *   can be used or minimized without ever exiting fullscreen.
  */
 object WindowsFullScreen {
 
@@ -24,29 +33,111 @@ object WindowsFullScreen {
 
     private val CLSID_TaskbarList = Guid.GUID("{56FDF344-FD6D-11d0-958A-006097C9A090}")
     private val IID_ITaskbarList2 = Guid.GUID("{602D4995-B13A-429B-A66E-1935E44F4317}")
+    private val HWND_NOTOPMOST = WinDef.HWND(Pointer.createConstant(-2))
+    private const val WS_EX_TOPMOST = 0x00000008
+    private const val SWP_NON_TOPMOST_FLAGS =
+        WinUser.SWP_NOMOVE or WinUser.SWP_NOSIZE or WinUser.SWP_NOACTIVATE or WinUser.SWP_NOSENDCHANGING
+
+    /** Single serial daemon thread so MarkFullscreenWindow(true/false) calls never race out of order. */
+    private val taskbarExecutor = Executors.newSingleThreadExecutor { runnable ->
+        Thread(runnable, "taskbar-fullscreen").apply { isDaemon = true }
+    }
 
     @Volatile
     var isFullScreen: Boolean = false
         private set
 
+    @Volatile
+    internal var taskbarMarkedFullscreen: Boolean = false
+        private set
+
+    /** Testable hook for Win32 shell fullscreen marking. */
+    @Volatile
+    internal var shellFullscreenMarker: (WinDef.HWND, Boolean) -> Unit = { hwnd, fullscreen ->
+        taskbarExecutor.execute { markFullscreenWindow(hwnd, fullscreen) }
+    }
+
+    /** Testable hook for clearing WS_EX_TOPMOST on Windows. */
+    @Volatile
+    internal var nonTopmostEnforcer: (WinDef.HWND) -> Unit = ::clearTopmostWin32
+
     fun resetForTesting() {
         isFullScreen = false
+        taskbarMarkedFullscreen = false
+        shellFullscreenMarker = { hwnd, fullscreen ->
+            taskbarExecutor.execute { markFullscreenWindow(hwnd, fullscreen) }
+        }
+        nonTopmostEnforcer = ::clearTopmostWin32
     }
 
     fun enter(window: NucleusWindow?): Boolean {
         if (window == null) return false
+        runCatching { window.setAlwaysOnTop(false) }
         window.setFullscreen(true)
         isFullScreen = true
-        window.hwnd()?.let { hwnd -> Thread({ markFullscreenWindow(hwnd, true) }, "taskbar-fullscreen").apply { isDaemon = true }.start() }
+        val focused = runCatching { window.isFocused }.getOrDefault(true)
+        window.hwnd()?.let { hwnd ->
+            ensureNonTopmost(hwnd)
+            updateTaskbarFullscreenMark(hwnd, shouldMark = focused)
+            // Re-assert non-topmost after Tao's native fullscreen transition settles on Windows.
+            taskbarExecutor.execute {
+                runCatching { Thread.sleep(150) }
+                if (isFullScreen) ensureNonTopmost(hwnd)
+            }
+        }
         return true
+    }
+
+    /**
+     * Tracks focus changes while fullscreen (#10):
+     * - Losing focus releases the shell fullscreen mark and keeps the window non-topmost so another app
+     *   activated from the taskbar or Alt+Tab pops cleanly in front of KittyTune.
+     * - Regaining focus re-engages the fullscreen mark so KittyTune covers the taskbar again.
+     */
+    fun onFocusChanged(window: NucleusWindow?, focused: Boolean) {
+        if (!isFullScreen || window == null) return
+        runCatching { window.setAlwaysOnTop(false) }
+        window.hwnd()?.let { hwnd ->
+            ensureNonTopmost(hwnd)
+            updateTaskbarFullscreenMark(hwnd, shouldMark = focused)
+        }
     }
 
     fun exit(window: NucleusWindow?): Boolean {
         if (window == null) return false
-        window.hwnd()?.let { hwnd -> Thread({ markFullscreenWindow(hwnd, false) }, "taskbar-fullscreen").apply { isDaemon = true }.start() }
-        window.setFullscreen(false)
         isFullScreen = false
+        window.hwnd()?.let { hwnd ->
+            ensureNonTopmost(hwnd)
+            updateTaskbarFullscreenMark(hwnd, shouldMark = false)
+        }
+        window.setFullscreen(false)
         return true
+    }
+
+    internal fun applyFocusStateForHandle(hwnd: WinDef.HWND, focused: Boolean) {
+        if (!isFullScreen) return
+        ensureNonTopmost(hwnd)
+        updateTaskbarFullscreenMark(hwnd, shouldMark = focused)
+    }
+
+    private fun ensureNonTopmost(hwnd: WinDef.HWND) {
+        runCatching { nonTopmostEnforcer(hwnd) }
+    }
+
+    @Synchronized
+    private fun updateTaskbarFullscreenMark(hwnd: WinDef.HWND, shouldMark: Boolean) {
+        if (taskbarMarkedFullscreen == shouldMark) return
+        taskbarMarkedFullscreen = shouldMark
+        runCatching { shellFullscreenMarker(hwnd, shouldMark) }
+    }
+
+    private fun clearTopmostWin32(hwnd: WinDef.HWND) {
+        runCatching {
+            val exStyle = User32.INSTANCE.GetWindowLong(hwnd, WinUser.GWL_EXSTYLE)
+            if ((exStyle and WS_EX_TOPMOST) != 0) {
+                User32.INSTANCE.SetWindowPos(hwnd, HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NON_TOPMOST_FLAGS)
+            }
+        }
     }
 
     /**
@@ -66,7 +157,8 @@ object WindowsFullScreen {
 
     /**
      * Informs Windows Explorer Shell that a window is fullscreen or windowed,
-     * so that the taskbar remains behind the fullscreen window even on multi-monitor focus loss.
+     * so that the taskbar stays behind the window while KittyTune is focused,
+     * and lets other apps surface cleanly on top when focus moves away.
      */
     private fun markFullscreenWindow(hwnd: WinDef.HWND, fullscreen: Boolean) {
         runCatching {

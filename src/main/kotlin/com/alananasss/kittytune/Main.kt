@@ -490,9 +490,15 @@ fun main(args: Array<String>) {
             setSingletonImageLoaderFactory { ImageLoaderFactory.create() }
             com.alananasss.kittytune.utils.StartupTimeline.markOnce("coil: done")
 
-            // Coming back to the app re-reads where a synced session stands.
+            // Coming back to the app re-reads where a synced session stands, and releases/re-engages the
+            // Windows fullscreen taskbar hint so taskbar apps can surface cleanly on top of fullscreen (#10).
             LaunchedEffect(window) {
-                window.focusFlow.collect { focused -> if (focused) playerViewModel.refreshSyncedPlaybackOnForeground() }
+                window.focusFlow.collect { focused ->
+                    if (com.alananasss.kittytune.data.theme.WindowsFullScreen.isWindows) {
+                        com.alananasss.kittytune.data.theme.WindowsFullScreen.onFocusChanged(window, focused)
+                    }
+                    if (focused) playerViewModel.refreshSyncedPlaybackOnForeground()
+                }
             }
 
             // Below this the three-panel layout breaks down and the app can crash (issue #27).
