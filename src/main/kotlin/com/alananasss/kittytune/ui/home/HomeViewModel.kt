@@ -38,6 +38,7 @@ import com.alananasss.kittytune.utils.Logger
     import com.alananasss.kittytune.data.DownloadManager
     import com.alananasss.kittytune.data.spotify.SpotifyRepository
     import com.alananasss.kittytune.ui.profile.ArtistRelease
+    import com.alananasss.kittytune.ui.profile.forShelf
     import com.alananasss.kittytune.ui.profile.fetchReleaseData
     import com.alananasss.kittytune.ui.profile.loadReleaseAlbums
     import java.time.LocalDate
@@ -513,6 +514,7 @@ import com.alananasss.kittytune.utils.Logger
 
             ArtistRelease.latestOf(loadedTracks.orEmpty(), loadedRecords.orEmpty())
                 .filter { it.day?.isAfter(today.plusDays(1)) != true }
+                .forShelf()
         }
 
         companion object {
@@ -1530,9 +1532,10 @@ import com.alananasss.kittytune.utils.Logger
 
         private fun loadFromCache() {
             try {
-                val json = HomeCacheFiles.read(homeCacheLanguage())
-                if (json != null) {
-                    val data: HomeCacheData = gson.fromJson(json, object : TypeToken<HomeCacheData>() {}.type)
+                val data: HomeCacheData? = HomeCacheFiles.read(homeCacheLanguage()) { reader ->
+                    gson.fromJson(reader, object : TypeToken<HomeCacheData>() {}.type)
+                }
+                if (data != null) {
                     userProfile = data.user
                     if (data.sections.isNotEmpty()) {
                         homeSections.clear()
