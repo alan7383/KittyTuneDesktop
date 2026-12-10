@@ -76,6 +76,10 @@ object NativeRuntime {
         default("skiko.gpu.resourceCacheLimit", (64L * 1024 * 1024).toString())
         default("compose.application.configure.swing.globals", "true")
         default("ORT_DISABLE_TELEMETRY", "1")
+        // No AWT library is shipped. Building a key event runs java.awt.Component's initialiser, which asks whether
+        // AWT is headless; left unset, the JDK loads libawt to find out and the first key press ends the app.
+        // Nucleus set this in every native image by accident until 3.0.3 (its #1025).
+        default("java.awt.headless", "true")
         // The resources directory of the packaged build, so BundledFontFile finds shipped files beside the
         // binary (Nucleus puts appResources under the executable dir or Contents/Resources on macOS, while
         // standalone/jpackage builds place them under resources/).
