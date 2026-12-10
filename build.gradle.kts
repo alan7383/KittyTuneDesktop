@@ -531,6 +531,9 @@ abstract class ExtractExternalNativesTask : DefaultTask() {
                     "org/sqlite/native/Mac/$sqliteArch/",
                 )
             }
+            // Opened before the first window: left in the image, it was written to the temporary folder and loaded
+            // from there at every start (10 ms). The others are needed later, and keep JavaCPP's own cache.
+            "windows" -> listOf("org/sqlite/native/Windows/x86_64/")
             else -> emptyList()
         }
 
@@ -546,6 +549,7 @@ abstract class ExtractExternalNativesTask : DefaultTask() {
                     val isMatchingLib = when (platform) {
                         "linux" -> name.contains(".so")
                         "macos" -> name.endsWith(".dylib") || name.endsWith(".jnilib")
+                        "windows" -> name.endsWith(".dll")
                         else -> false
                     }
                     if (!isMatchingLib || prefixes.none { name.startsWith(it) }) continue
@@ -635,6 +639,16 @@ val prepareMacExternalNatives = tasks.register<ExtractExternalNativesTask>("prep
     outputDir.set(layout.buildDirectory.dir("generated/app-resources/macos"))
 }
 
+val prepareWindowsExternalNatives = tasks.register<ExtractExternalNativesTask>("prepareWindowsExternalNatives") {
+    group = "distribution"
+    description = "Extracts SQLite's library beside the executable, for a start that does not unpack it."
+    enabled = desktopIsWindows
+    runtimeJars.from(configurations.named("runtimeClasspath"))
+    targetPlatform.set("windows")
+    osArch.set(System.getProperty("os.arch"))
+    outputDir.set(layout.buildDirectory.dir("generated/app-resources/windows"))
+}
+
 val prepareBundledAppResources = tasks.register<Copy>("prepareBundledAppResources") {
     group = "distribution"
     description = "Stages external font files into appResourcesRootDir without duplicating them in source control."
@@ -648,11 +662,13 @@ tasks.matching {
     it.name != "prepareBundledAppResources" &&
         it.name != "prepareLinuxExternalNatives" &&
         it.name != "prepareMacExternalNatives" &&
+        it.name != "prepareWindowsExternalNatives" &&
         it.name.contains("AppResources")
 }.configureEach {
     dependsOn(prepareBundledAppResources)
     if (desktopIsLinux) dependsOn(prepareLinuxExternalNatives)
     if (desktopIsMac) dependsOn(prepareMacExternalNatives)
+    if (desktopIsWindows) dependsOn(prepareWindowsExternalNatives)
 }
 
 tasks.matching { it.name == "runGraalvmNative" }.configureEach {
