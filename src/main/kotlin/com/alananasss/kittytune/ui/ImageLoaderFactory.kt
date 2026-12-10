@@ -3,7 +3,6 @@ package com.alananasss.kittytune.ui
 import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.disk.DiskCache
-import coil3.disk.directory
 import coil3.intercept.Interceptor
 import coil3.memory.MemoryCache
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
@@ -11,8 +10,6 @@ import coil3.request.SuccessResult
 import coil3.size.pxOrElse
 import com.alananasss.kittytune.core.AppDirs
 import com.alananasss.kittytune.core.PerformanceSettings
-
-import okio.Path.Companion.toOkioPath
 
 object ImageLoaderFactory {
 
@@ -25,10 +22,8 @@ object ImageLoaderFactory {
         // (same as the Android app wiring Coil to ProxyManager's client).
         val okHttp = com.alananasss.kittytune.data.network.ProxyManager.getOkHttpClient()
         val performance = PerformanceSettings.active
-        val builtDiskCache = DiskCache.Builder()
-            .directory(AppDirs.imageCacheDir.toOkioPath())
-            .maxSizeBytes(performance.diskCacheMiB.toLong() * 1024 * 1024)
-            .build()
+        // Not Coil's own, which keeps an index of every file in memory (see FileDiskCache).
+        val builtDiskCache = FileDiskCache(AppDirs.imageCacheDir, performance.diskCacheMiB.toLong() * 1024 * 1024)
         diskCache = builtDiskCache
         return ImageLoader.Builder(PlatformContext.INSTANCE)
             .components {
