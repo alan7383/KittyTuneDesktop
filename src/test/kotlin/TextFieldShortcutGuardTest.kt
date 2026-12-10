@@ -38,16 +38,8 @@ class TextFieldShortcutGuardTest {
         val offenders = mutableListOf<String>()
 
         sourceFiles().forEach { file ->
-            val lines = file.readText().split("\n")
-            lines.forEachIndexed { index, line ->
-                if (!textFieldCall.containsMatchIn(line)) return@forEachIndexed
-                // `OutlinedTextFieldDefaults.colors(...)` and friends are configuration, not a field.
-                if (line.contains("Defaults")) return@forEachIndexed
-
-                val body = lines.subList(index, minOf(index + CALL_WINDOW, lines.size)).joinToString("\n")
-                if (!body.contains("trackTextInput")) {
-                    offenders += "${file.name}:${index + 1}"
-                }
+            unguardedTextFieldLines(file.readText()).forEach { line ->
+                offenders += "${file.name}:$line"
             }
         }
 
@@ -58,14 +50,100 @@ class TextFieldShortcutGuardTest {
         )
     }
 
-    /**
-     * How far past the call to look for the modifier.
-     *
-     * Generously wide. A false pass costs one field missing the guard, which is the status quo; a false failure
-     * costs somebody chasing a test that is wrong, and the upload screen has fields whose parameter lists run to
-     * forty lines.
-     */
-    private val CALL_WINDOW = 45
+    @Test
+    fun `a guard after a long parameter list is still found`() {
+        val source = "OutlinedTextField(\nplaceholder = {\n" +
+            "Text(\"a long placeholder\")\n".repeat(80) +
+            "},\nmodifier = Modifier.trackTextInput(),\n)"
+        assertTrue(unguardedTextFieldLines(source).isEmpty())
+    }
+
+    @Test
+    fun `a later guarded field cannot hide an unguarded field`() {
+        val source = "TextField(value = query)\n" +
+            "OutlinedTextField(modifier = Modifier.trackTextInput())"
+        assertTrue(unguardedTextFieldLines(source) == listOf(1))
+    }
+
+    @Test
+    fun `comments and string literals neither add fields nor supply guards`() {
+        val source = "// TextField(\n" +
+            "val example = \"BasicTextField(\"\n" +
+            "TextField(value = \"Modifier.trackTextInput()\", /* trackTextInput() */)"
+        assertTrue(unguardedTextFieldLines(source) == listOf(3))
+    }
+
+    @Test
+    fun `parentheses in literals and nested comments do not truncate a call`() {
+        val quotes = "\"\"\""
+        val source = "OutlinedTextField(\n" +
+            "placeholder = { Text(\"closing ) and escaped \\\" quote\") },\n" +
+            "value = " + quotes + ") raw string (" + quotes + ",\n" +
+            "/* outer ) /* nested ( */ still a comment ) */\n" +
+            "modifier = Modifier.trackTextInput(),\n)"
+        assertTrue(unguardedTextFieldLines(source).isEmpty())
+    }
+
+    private fun unguardedTextFieldLines(source: String): List<Int> {
+        val code = codeOnly(source)
+        return textFieldCall.findAll(code).mapNotNull { call ->
+            var end = call.range.last + 1
+            var depth = 1
+            while (end < code.length && depth > 0) {
+                when (code[end++]) {
+                    '(' -> depth++
+                    ')' -> depth--
+                }
+            }
+            assertTrue(depth == 0, "unterminated text field call at offset ${call.range.first}")
+            val body = code.substring(call.range.first, end)
+            if (Regex("""\.\s*trackTextInput\s*\(""").containsMatchIn(body)) null
+            else source.take(call.range.first).count { it == '\n' } + 1
+        }.toList()
+    }
+
+    // Preserve offsets and newlines while masking literals and comments. Parentheses inside
+    // them must not end a call, and a quoted/commented guard must not make a field pass.
+    private fun codeOnly(source: String): String {
+        val code = source.toCharArray()
+        var index = 0
+        while (index < source.length) {
+            val start = index
+            when {
+                source.startsWith("//", index) -> {
+                    index = source.indexOf('\n', index).let { if (it < 0) source.length else it }
+                }
+                source.startsWith("/*", index) -> {
+                    index += 2
+                    var depth = 1
+                    while (index < source.length && depth > 0) {
+                        when {
+                            source.startsWith("/*", index) -> { depth++; index += 2 }
+                            source.startsWith("*/", index) -> { depth--; index += 2 }
+                            else -> index++
+                        }
+                    }
+                }
+                source.startsWith("\"\"\"", index) -> {
+                    index = source.indexOf("\"\"\"", index + 3)
+                        .let { if (it < 0) source.length else it + 3 }
+                }
+                source[index] == '"' || source[index] == '\'' -> {
+                    val quote = source[index++]
+                    while (index < source.length) {
+                        val char = source[index++]
+                        if (char == '\\' && index < source.length) index++
+                        else if (char == quote) break
+                    }
+                }
+                else -> { index++; continue }
+            }
+            for (position in start until index) {
+                if (code[position] != '\n') code[position] = ' '
+            }
+        }
+        return String(code)
+    }
 
     private fun sourceFiles(): List<File> {
         val root = File("src/main/kotlin")
