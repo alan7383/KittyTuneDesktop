@@ -6,7 +6,7 @@
 
 # KittyTune Desktop
 
-Hi! KittyTune is a free, open-source music player for **SoundCloud**, made for Windows, macOS, and Linux. Sign in and your likes, playlists, and the artists you follow are all there (=^･ω･^=)
+Hi! KittyTune is a free, open-source music player for **SoundCloud**, made for Windows, macOS, and Linux. Sign in and your likes, playlists, and the artists you follow are all there!
 
 <p align="center">
   <a href="https://github.com/alan7383/KittyTuneDesktop/releases/tag/v2.0.0"><img src="images/readme-download-windows.png" width="32%" alt="Download for Windows: MSI or portable ZIP"></a>
@@ -26,7 +26,7 @@ Hi! KittyTune is a free, open-source music player for **SoundCloud**, made for W
 
 Slow a song down, speed it up, and choose whether the pitch follows. Then pile on the effects. There are more than 30 of them, from a huge reverb to an empty mall, a party next door, or an old Walkman. You can save your favorite mixes as presets.
 
-Made something you love? Export it as MP3, FLAC, or WAV with the effects baked in ( •̀ω•́ )✧
+Made something you love? Export it as MP3, FLAC, or WAV with the effects baked in!
 
 ## Sing, or bring your friends
 
@@ -35,11 +35,11 @@ Made something you love? Export it as MP3, FLAC, or WAV with the effects baked i
   <img src="images/readme-together.png" width="49%" alt="Illustration of a Together room with three cats sharing one queue and sending reactions, and Connect linking a PC to a phone">
 </p>
 
-**Lyrics** follow the song syllable by syllable. Keep them in the player, go fullscreen, or float them in a mini-player. For karaoke, KittyTune can turn the vocals down right on your computer. Your neighbors will love it >.<
+**Lyrics** follow the song syllable by syllable. Keep them in the player, go fullscreen, or float them in a mini-player. For karaoke, KittyTune can turn the vocals down right on your computer, so you can take the mic!
 
 **Together** gives you and your friends one room, one queue, and live reactions. Your friends can also hop in from Discord with the Listen Along button. **Connect** moves what you're playing between your desktop and your Android phone. The [Connect guide](docs/CONNECT.md) shows how to pair them.
 
-## Oh, and there's a cat
+## A cat on your desktop
 
 <p align="center">
   <img src="images/readme-ivy.png" width="100%" alt="Ivy, a grey and white pixel cat, sitting, mixing, dancing, playing guitar, and sleeping on top of the player bar">
@@ -47,15 +47,15 @@ Made something you love? Export it as MP3, FLAC, or WAV with the effects baked i
 
 A little pixel cat can hang out on your desktop while you listen. Dress it up, paint its coat, or make it look like your own cat from a photo ฅ^•ﻌ•^ฅ
 
-The one up there is Ivy, my real cat. You can adopt him in the app too, but I'm not telling you how (ﾉ>ω<)ﾉ
+The one up there is Ivy, my real cat. He's hidden somewhere in the app, and you can adopt him if you find him!
 
-## Bored? There's an arcade
+## Play in the arcade
 
 <p align="center">
   <img src="images/readme-arcade.png" width="100%" alt="Illustration of the Arcade: a cat running on lyrics in Lyric Run, next to Snake, Kitty Blocks, Kitty Stack, Minesweeper, Ball Blast, and 2048">
 </p>
 
-Seven little games to play between two songs. In **Lyric Run**, the cat runs on the lyrics of whatever you're playing. In **Snake**, you eat album covers and each one starts its song. "One last game" is a lie, by the way (¬‿¬)
+Seven little games to play between two songs. In **Lyric Run**, the cat runs on the lyrics of whatever you're playing. In **Snake**, you eat album covers and each one starts its song!
 
 ## Discover, then look back
 
@@ -66,7 +66,7 @@ Seven little games to play between two songs. In **Lyric Run**, the cat runs on 
 
 **My Wave** is an endless station that learns from your likes and skips. There are charts to dig through too, and when a song is playing around you, ShazamKit can tell you what it is.
 
-Your **listening stats** live on the home screen, and the **Music Passport** turns your history into a card you can share. At the end of the year, **SoundCloud Wrapped** plays it all back for you. No judging your top artist, promise (˶ᵔ ᵕ ᵔ˶)
+Your **listening stats** live on the home screen, and the **Music Passport** turns your history into a card you can share. At the end of the year, **SoundCloud Wrapped** plays it all back for you!
 
 ## For the picky ears
 
@@ -82,18 +82,18 @@ Move the 16 bands around yourself, or pick your headphones in AutoEQ and let it 
   <img src="images/readme-style.png" width="100%" alt="Six ready-made themes, Ocean, Forest, Sunset, Rose, Lavender, and Mint, then color styles such as Vibrant, Expressive, and Rainbow, and eight cat app icons drawn by shiro">
 </p>
 
-That's only a taste, there's a lot more to play with in the app. Start from a ready-made theme or any color you like, then switch the style to Vibrant, Expressive, Rainbow, Monochrome, and others. You can also let the colors follow the cover of the song that's playing, match your Windows accent color, or go full black on an AMOLED screen. Even the font is yours to change.
+There's a lot more to play with in the app! Start from a ready-made theme or any color you like, then switch the style to Vibrant, Expressive, Rainbow, Monochrome, and others. You can also let the colors follow the cover of the song that's playing, match your Windows accent color, or go full black on an AMOLED screen. Even the font is yours to change.
 
-There are dozens of app icons too. The cats up there were drawn by **shiro**, and I love them (っ˘ω˘ς )
+There are dozens of app icons too. The cats up there were drawn by **shiro**, and I love them!
 
 <details>
-<summary>Wait, there's more</summary>
+<summary>More features</summary>
 
 - **Your whole collection.** Likes, playlists, reposts, followed artists, and history sync with SoundCloud. Your feed and DMs are there, you can import playlists, and local files and offline downloads live in the same library.
 - **At home on your desktop.** Music keeps playing from the tray, your media keys work, and Private Session is one click away in the player bar.
 - **Share cards.** Turn a song or a few lines of its lyrics into a picture. The cover can even be a QR code.
 - **Discord.** Show what you're listening to on your profile.
-- **Sleep timer.** It can fade the volume out slowly while you fall asleep. Good night (ᴗ˳ᴗ) zzz
+- **Sleep timer.** It can fade the volume out slowly while you fall asleep.
 - **Background sounds.** Rain, a campfire, the ocean, or a café behind your music.
 
 </details>
@@ -104,7 +104,7 @@ There are dozens of app icons too. The cats up there were drawn by **shiro**, an
   <img src="images/ram-comparison.png" width="100%" alt="RAM while music plays on Windows: KittyTune 2.0 uses about 120 to 150 MiB with its window open and about 9 MiB in the tray. Google Chrome with one SoundCloud tab uses about 490 to 560 MiB.">
 </p>
 
-KittyTune 2.0 is a real native app. GraalVM Native Image turns it into an executable for each platform, so there's no Java to install and no JVM hiding in the package. Nucleus and Tao handle the windows and the tray, with native Wayland on Linux. Your RAM can go back to Chrome now (>ᴗ<)
+KittyTune 2.0 is a real native app. GraalVM Native Image turns it into an executable for each platform, so there's no Java to install and no JVM hiding in the package. Nucleus and Tao handle the windows and the tray, with native Wayland on Linux.
 
 I measured this on my own Windows 11 PC, so your numbers may differ. Chrome's figure counts the browser and its helper processes.
 
@@ -172,7 +172,7 @@ On Windows, run `.\gradlew.bat createGraalvmNativeDistributable -PdesktopOnly=tr
 
 ## Credits
 
-KittyTune Desktop grew out of KittyTune for Android, and I (alananasss) look after both. Thank you to everyone who sends code, translations, bug reports, and ideas. You're the best (づ｡◕‿‿◕｡)づ [Maintainer](https://github.com/alan7383) · [KittyTune for Android](https://github.com/alan7383/kittytune) · [Project credits](src/main/resources/credits.json)
+KittyTune Desktop grew out of KittyTune for Android, and I (alananasss) look after both. Thank you to everyone who sends code, translations, bug reports, and ideas. You're the best (>ᴗ<) [Maintainer](https://github.com/alan7383) · [KittyTune for Android](https://github.com/alan7383/kittytune) · [Project credits](src/main/resources/credits.json)
 
 - **Desktop.** Kotlin and Compose Multiplatform with Material 3, Skiko, and MaterialKolor for the interface. Nucleus and Tao power the native windows, and GraalVM Native Image builds the executable. [Compose Multiplatform](https://github.com/JetBrains/compose-multiplatform) · [Nucleus](https://github.com/NucleusFramework/Nucleus) · [GraalVM Native Image](https://www.graalvm.org/latest/reference-manual/native-image/)
 - **Audio and lyrics.** FFmpeg through JavaCV and JavaCPP for media decoding, Mocha Realm’s Accompanist for synced lyrics, and Demucs and ONNX Runtime for local stem separation. [FFmpeg](https://ffmpeg.org/) · [Accompanist](https://accompanist.docs.mocharealm.com/)
