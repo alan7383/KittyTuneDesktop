@@ -715,8 +715,8 @@ val generateGraalvmExtraMetadata = tasks.register("generateGraalvmExtraMetadata"
 // (Target_..._PointerIcon_desktopKt), so nothing loads libawt. Nucleus would still copy the AWT libraries and, for
 // them, HotSpot's own libjvm (15 MB on Windows): libawt links libjava, which links libjvm. Skiko only dlopens
 // libjawt for its AWT layer, which Tao windows never use. None of them is ever loaded, so none is shipped.
-// AWT's event classes stay (Compose carries input in them), their native library does not: see
-// src/main/java/.../nativeimage/AwtWithoutNativeLibrary.java. The sound library (jsound), copied by the same tasks,
+// Nor is any AWT event created: keys, drops and the wheel reach Compose through AwtFreeInput and AwtFreeScroll, by the
+// substitutions in src/main/java/.../nativeimage. The sound library (jsound), copied by the same tasks,
 // is javax.sound's and depends on neither libawt nor libjvm: it is kept, or playback finds no output line.
 tasks.matching {
     it.name in setOf("copyGraalvmJvmDll", "copyGraalvmJawtToBin", "copyGraalvmJawtToLib", "copyGraalvmJvmSo")

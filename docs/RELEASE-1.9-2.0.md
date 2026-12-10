@@ -43,7 +43,7 @@ Ne supprime pas `release/1.9` tant que des 1.x peuvent exister. Un correctif du 
   (tâches MSI de `build.gradle.kts`, sur les deux branches). Sans lui, la mise à jour 1.8 → 1.9 désépingle KittyTune.
   `*.ps1` est dans `.gitignore` : un nouveau script s'ajoute avec `git add -f`.
 - **Pas d'AWT ni de JVM dans la 2.x** : le paquet Windows ne contient ni `jvm.dll`, ni `java.dll`, ni `awt.dll`,
-  mais il **doit** contenir `jsound.dll` (le son). Voir `src/main/java/.../nativeimage/AwtWithoutNativeLibrary.java`.
+  mais il **doit** contenir `jsound.dll` (le son). Voir `build.gradle.kts` (`copyGraalvmAwtDlls`).
 - **AUR `kitty-tune-bin`** (maintenu par Felitendo) : depuis
   [Felitendo/PKGBUILDS#71](https://github.com/Felitendo/PKGBUILDS/pull/71) (fusionnée le 1er décembre 2026),
   `pkg.sh` prend la plus haute version stable, plus « latest », et le `PKGBUILD` sait installer le `.deb` 1.x comme
