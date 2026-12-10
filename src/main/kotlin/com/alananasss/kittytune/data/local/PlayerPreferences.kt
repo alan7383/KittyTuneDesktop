@@ -81,6 +81,33 @@ enum class FullPlayerHeartSide { START, END }
 
 enum class PlayerBarStyle { DEFAULT, ROUNDED, FLOATING }
 
+/**
+ * Windows title bar style (#56):
+ * - [NATIVE_THEMED] (default): the original native Windows caption tinted with KittyTune's live Material 3 palette.
+ * - [NATIVE_SYSTEM]: stock unthemed Windows caption following the OS light/dark theme.
+ * - [CUSTOM_MATERIAL]: custom KittyTune bar with Material 3 rounded-pill window controls.
+ * - [CUSTOM_TRAFFIC_LIGHTS]: custom KittyTune bar with colored circular dot controls (icons reveal on hover).
+ */
+enum class WindowsTitleBarStyle(val usesCustomChrome: Boolean) {
+    NATIVE_THEMED(usesCustomChrome = false),
+    NATIVE_SYSTEM(usesCustomChrome = false),
+    CUSTOM_MATERIAL(usesCustomChrome = true),
+    CUSTOM_TRAFFIC_LIGHTS(usesCustomChrome = true);
+
+    companion object {
+        /**
+         * Resolves the active title bar style from the persisted preference value and legacy
+         * `themed_title_bar` boolean. Defaults to [NATIVE_THEMED] (the original native DWM-tinted bar).
+         */
+        fun resolve(savedRaw: String?, legacyThemedTitleBar: Boolean = true): WindowsTitleBarStyle {
+            if (!savedRaw.isNullOrBlank()) {
+                runCatching { valueOf(savedRaw) }.getOrNull()?.let { return it }
+            }
+            return if (legacyThemedTitleBar) NATIVE_THEMED else NATIVE_SYSTEM
+        }
+    }
+}
+
 enum class TrackSourceBadgeStyle { ICON_AND_TEXT, ICON_ONLY, TEXT_ONLY, HIDDEN }
 
 /**
@@ -462,6 +489,7 @@ class PlayerPreferences {
             listOf(LIBRARY_TILE_LIKES, LIBRARY_TILE_DOWNLOADS, LIBRARY_TILE_TOGETHER, LIBRARY_TILE_LOCAL)
 
         private const val KEY_SIDEBAR_NAV_HIDDEN = "sidebar_nav_hidden"
+        private const val KEY_WINDOWS_TITLE_BAR_STYLE = "windows_title_bar_style"
 
         const val SIDEBAR_NAV_FEED = "feed"
         const val SIDEBAR_NAV_EXPLORE = "explore"
@@ -2093,11 +2121,29 @@ class PlayerPreferences {
 
     /**
      * Whether the Windows title bar is painted in the app's colours rather than left to the system.
-     * On by default — that was the point of the request — but reversible, because some people want
-     * the stock bar (issue #33). Has no effect off Windows.
+     * Kept for legacy callers; [getWindowsTitleBarStyle] is the primary multi-style preference.
      */
     fun getThemedTitleBar(): Boolean = Prefs.getBoolean("themed_title_bar", true)
     fun setThemedTitleBar(enabled: Boolean) = Prefs.putBoolean("themed_title_bar", enabled)
+
+    /**
+     * Windows title bar style choice (#56): defaults to [WindowsTitleBarStyle.NATIVE_THEMED]
+     * (the original DWM-tinted Windows caption) unless the user previously disabled themed title bar
+     * (migrated to [WindowsTitleBarStyle.NATIVE_SYSTEM]) or picked a custom KittyTune style.
+     */
+    fun getWindowsTitleBarStyle(): WindowsTitleBarStyle =
+        WindowsTitleBarStyle.resolve(
+            savedRaw = Prefs.getString(KEY_WINDOWS_TITLE_BAR_STYLE, null),
+            legacyThemedTitleBar = getThemedTitleBar(),
+        )
+
+    fun setWindowsTitleBarStyle(style: WindowsTitleBarStyle) {
+        Prefs.putString(KEY_WINDOWS_TITLE_BAR_STYLE, style.name)
+        Prefs.putBoolean("themed_title_bar", style != WindowsTitleBarStyle.NATIVE_SYSTEM)
+    }
+
+    fun windowsTitleBarStyleFlow(): Flow<WindowsTitleBarStyle> =
+        Prefs.flow.map { getWindowsTitleBarStyle() }.distinctUntilChanged()
 
     /**
      * Auto-scroll for lyrics with no timings, and how fast. Off by default: unsynced lyrics are

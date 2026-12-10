@@ -1833,6 +1833,15 @@
     <string name="pref_lyrics_wheel_step_value">%1$s строк</string>
     <string name="pref_themed_title_bar">Заголовок окна в цветах приложения</string>
     <string name="pref_themed_title_bar_sub">Окрашивать заголовок окна в цвета приложения вместо системных</string>
+    <string name="pref_title_bar_style_sub">Выберите классический заголовок Windows или фирменные стили KittyTune</string>
+    <string name="title_bar_style_native_themed">Windows (с темой)</string>
+    <string name="title_bar_style_native_themed_sub">По умолчанию · Системная панель в цветах темы</string>
+    <string name="title_bar_style_native_system">Windows (система)</string>
+    <string name="title_bar_style_native_system_sub">Стандартный системный заголовок без окраски</string>
+    <string name="title_bar_style_custom_material">KittyTune Material 3</string>
+    <string name="title_bar_style_custom_material_sub">Скруглённые кнопки Material 3 и цельная верхняя панель</string>
+    <string name="title_bar_style_custom_dots">Цветные точки</string>
+    <string name="title_bar_style_custom_dots_sub">Круглые цветные кнопки с символами при наведении</string>
     <string name="player_button_like">Нравится</string>
     <string name="player_button_panel">Панель настроек</string>
     <string name="player_button_queue">Очередь</string>
@@ -3967,4 +3976,8 @@
     <string name="btn_playing">Играет</string>
     <string name="btn_resume">Продолжить</string>
     <string name="btn_shuffling">Вперемешку</string>
+    <string name="window_minimize">Свернуть</string>
+    <string name="window_maximize">Развернуть</string>
+    <string name="window_restore">Восстановить</string>
+    <string name="btn_exit_fullscreen">Выйти из полноэкранного режима</string>
 </resources>

@@ -1806,6 +1806,15 @@
     <string name="pref_lyrics_wheel_step_value">%1$s satır</string>
     <string name="pref_themed_title_bar">Temalı başlık çubuğu</string>
     <string name="pref_themed_title_bar_sub">Pencere başlık çubuğunu sistem yerine uygulamanın renkleriyle renklendir</string>
+    <string name="pref_title_bar_style_sub">Klasik Windows başlık çubuğu ile özel KittyTune stilleri arasında seçim yap</string>
+    <string name="title_bar_style_native_themed">Windows (Temalı)</string>
+    <string name="title_bar_style_native_themed_sub">Varsayılan · Temanın renkleriyle boyanmış yerel çubuk</string>
+    <string name="title_bar_style_native_system">Windows (Sistem)</string>
+    <string name="title_bar_style_native_system_sub">Standart temasız sistem başlık çubuğu</string>
+    <string name="title_bar_style_custom_material">KittyTune Material 3</string>
+    <string name="title_bar_style_custom_material_sub">Yuvarlatılmış Material 3 düğmeleri ve bütünleşik üst çubuk</string>
+    <string name="title_bar_style_custom_dots">Renkli noktalar</string>
+    <string name="title_bar_style_custom_dots_sub">Üzerine gelince simge gösteren yuvarlak renkli düğmeler</string>
     <string name="player_button_like">Beğen</string>
     <string name="player_button_panel">Ayar paneli</string>
     <string name="player_button_queue">Sıra</string>
@@ -3935,4 +3944,8 @@
     <string name="btn_playing">Çalınıyor</string>
     <string name="btn_resume">Devam et</string>
     <string name="btn_shuffling">Karıştırılıyor</string>
+    <string name="window_minimize">Simge durumuna küçült</string>
+    <string name="window_maximize">Ekranı kapla</string>
+    <string name="window_restore">Önceki boyut</string>
+    <string name="btn_exit_fullscreen">Tam ekrandan çık</string>
 </resources>

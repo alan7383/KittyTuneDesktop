@@ -1828,6 +1828,15 @@
     <string name="pref_lyrics_wheel_step_value">%1$s lines</string>
     <string name="pref_themed_title_bar">Themed title bar</string>
     <string name="pref_themed_title_bar_sub">Paint the window title bar in the app's colours instead of the system's</string>
+    <string name="pref_title_bar_style_sub">Choose between the classic Windows title bar and custom KittyTune styles</string>
+    <string name="title_bar_style_native_themed">Windows (Themed)</string>
+    <string name="title_bar_style_native_themed_sub">Default · Native bar tinted with your theme</string>
+    <string name="title_bar_style_native_system">Windows (System)</string>
+    <string name="title_bar_style_native_system_sub">Standard unthemed system title bar</string>
+    <string name="title_bar_style_custom_material">KittyTune Material 3</string>
+    <string name="title_bar_style_custom_material_sub">Rounded Material 3 controls and seamless top bar</string>
+    <string name="title_bar_style_custom_dots">Colored dots</string>
+    <string name="title_bar_style_custom_dots_sub">Circular colored controls with symbols on hover</string>
     <string name="player_button_like">Like</string>
     <string name="player_button_panel">Settings panel</string>
     <string name="player_button_queue">Queue</string>
@@ -3943,4 +3952,8 @@
     <string name="btn_playing">Playing</string>
     <string name="btn_resume">Resume</string>
     <string name="btn_shuffling">Shuffling</string>
+    <string name="window_minimize">Minimize</string>
+    <string name="window_maximize">Maximize</string>
+    <string name="window_restore">Restore</string>
+    <string name="btn_exit_fullscreen">Exit full screen</string>
 </resources>

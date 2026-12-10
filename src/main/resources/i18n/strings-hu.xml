@@ -1793,6 +1793,15 @@
     <string name="pref_lyrics_wheel_step_value">%1$s sor</string>
     <string name="pref_themed_title_bar">Témázott címsor</string>
     <string name="pref_themed_title_bar_sub">A címsor az alkalmazás színeit kapja a rendszer színei helyett</string>
+    <string name="pref_title_bar_style_sub">Válassz a klasszikus Windows címsor és az egyedi KittyTune stílusok között</string>
+    <string name="title_bar_style_native_themed">Windows (Témázott)</string>
+    <string name="title_bar_style_native_themed_sub">Alapértelmezett · Natív címsor a témád színeivel</string>
+    <string name="title_bar_style_native_system">Windows (Rendszer)</string>
+    <string name="title_bar_style_native_system_sub">Hagyományos, rendszer színű címsor</string>
+    <string name="title_bar_style_custom_material">KittyTune Material 3</string>
+    <string name="title_bar_style_custom_material_sub">Lekerekített Material 3 gombok és egységes felső sáv</string>
+    <string name="title_bar_style_custom_dots">Színes pöttyök</string>
+    <string name="title_bar_style_custom_dots_sub">Kerek színes vezérlők rámutatáskor megjelenő ikonokkal</string>
     <string name="player_button_like">Kedvelés</string>
     <string name="player_button_panel">Beállítások panel</string>
     <string name="player_button_queue">Várólista</string>
@@ -3933,4 +3942,8 @@
     <string name="btn_playing">Lejátszás</string>
     <string name="btn_resume">Folytatás</string>
     <string name="btn_shuffling">Keverve</string>
+    <string name="window_minimize">Kis méret</string>
+    <string name="window_maximize">Teljes méret</string>
+    <string name="window_restore">Visszaállítás</string>
+    <string name="btn_exit_fullscreen">Kilépés a teljes képernyőből</string>
 </resources>

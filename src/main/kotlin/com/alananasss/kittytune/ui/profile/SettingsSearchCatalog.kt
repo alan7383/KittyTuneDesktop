@@ -130,7 +130,11 @@ internal fun buildSettingsSearchCatalog(os: String): List<SettingsSearchEntry> =
             icon = Icons.Rounded.AutoAwesome,
             aliases = listOf("mix", "your mix", "personalized", "home", "cards", "ton mix", "personnalisé", "accueil", "cartes", "микс", "персональный микс"),
         )
-        if (windows) control("pref_themed_title_bar", "pref_themed_title_bar_sub")
+        if (windows) control(
+            "pref_themed_title_bar",
+            "pref_title_bar_style_sub",
+            aliases = listOf("title bar", "barre de titre", "window", "fenêtre", "material", "macos", "traffic lights", "pastilles", "chrome"),
+        )
         control("theme_presets_title")
         control("theme_system", groupKey = "theme_presets_title")
         control("theme_light", groupKey = "theme_presets_title", aliases = listOf("light mode", "mode clair"))

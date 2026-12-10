@@ -1828,6 +1828,15 @@
     <string name="pref_lyrics_wheel_step_value">%1$s lignes</string>
     <string name="pref_themed_title_bar">Barre de titre thématisée</string>
     <string name="pref_themed_title_bar_sub">Colorer la barre de titre de la fenêtre aux couleurs de l'application au lieu de celles du système</string>
+    <string name="pref_title_bar_style_sub">Choisissez entre la barre Windows classique et les styles personnalisés KittyTune</string>
+    <string name="title_bar_style_native_themed">Windows (Thématisée)</string>
+    <string name="title_bar_style_native_themed_sub">Par défaut · Barre native teintée selon votre thème</string>
+    <string name="title_bar_style_native_system">Windows (Système)</string>
+    <string name="title_bar_style_native_system_sub">Barre de titre système standard sans thème</string>
+    <string name="title_bar_style_custom_material">KittyTune Material 3</string>
+    <string name="title_bar_style_custom_material_sub">Boutons Material 3 arrondis et barre intégrée</string>
+    <string name="title_bar_style_custom_dots">Pastilles colorées</string>
+    <string name="title_bar_style_custom_dots_sub">Boutons ronds colorés avec icônes au survol</string>
     <string name="player_button_like">J'aime</string>
     <string name="player_button_panel">Panneau de réglages</string>
     <string name="player_button_queue">File d'attente</string>
@@ -3944,4 +3953,8 @@
     <string name="btn_playing">En cours</string>
     <string name="btn_resume">Reprendre</string>
     <string name="btn_shuffling">Aléatoire</string>
+    <string name="window_minimize">Réduire</string>
+    <string name="window_maximize">Agrandir</string>
+    <string name="window_restore">Restaurer</string>
+    <string name="btn_exit_fullscreen">Quitter le plein écran</string>
 </resources>

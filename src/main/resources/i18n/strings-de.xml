@@ -2170,6 +2170,15 @@
     <string name="pref_storage_location_change">Speicherort ändern</string>
     <string name="pref_themed_title_bar">Farblich angepasste Titelleiste</string>
     <string name="pref_themed_title_bar_sub">Titelleiste des Fensters in den Farben der App statt des Systems darstellen</string>
+    <string name="pref_title_bar_style_sub">Zwischen der klassischen Windows-Titelleiste und eigenen KittyTune-Stilen wählen</string>
+    <string name="title_bar_style_native_themed">Windows (Design)</string>
+    <string name="title_bar_style_native_themed_sub">Standard · Native Leiste in deinen App-Farben</string>
+    <string name="title_bar_style_native_system">Windows (System)</string>
+    <string name="title_bar_style_native_system_sub">Standardmäßige Windows-Systemtitelleiste</string>
+    <string name="title_bar_style_custom_material">KittyTune Material 3</string>
+    <string name="title_bar_style_custom_material_sub">Abgerundete Material-3-Steuerung und nahtlose Leiste</string>
+    <string name="title_bar_style_custom_dots">Farbige Punkte</string>
+    <string name="title_bar_style_custom_dots_sub">Runde farbige Buttons mit Symbolen beim Überfahren</string>
     <string name="pref_vertical_volume_slider">Vertikaler Lautstärkeregler</string>
     <string name="pref_yandex_token">Yandex Music Token</string>
     <string name="pref_yandex_token_clear">Token entfernen</string>
@@ -4165,4 +4174,8 @@
     <string name="btn_playing">Wird abgespielt</string>
     <string name="btn_resume">Fortsetzen</string>
     <string name="btn_shuffling">Zufallswiedergabe</string>
+    <string name="window_minimize">Minimieren</string>
+    <string name="window_maximize">Maximieren</string>
+    <string name="window_restore">Wiederherstellen</string>
+    <string name="btn_exit_fullscreen">Vollbild beenden</string>
 </resources>

@@ -2022,6 +2022,15 @@
     <string name="pref_storage_location_change">Thay đổi vị trí</string>
     <string name="pref_themed_title_bar">Thanh tiêu đề theo chủ đề</string>
     <string name="pref_themed_title_bar_sub">Sử dụng màu sắc của ứng dụng cho thanh tiêu đề thay vì màu mặc định hệ thống</string>
+    <string name="pref_title_bar_style_sub">Chọn giữa thanh tiêu đề Windows cổ điển và các kiểu tùy chỉnh của KittyTune</string>
+    <string name="title_bar_style_native_themed">Windows (Theo chủ đề)</string>
+    <string name="title_bar_style_native_themed_sub">Mặc định · Thanh tiêu đề gốc đồng bộ màu chủ đề</string>
+    <string name="title_bar_style_native_system">Windows (Hệ thống)</string>
+    <string name="title_bar_style_native_system_sub">Thanh tiêu đề hệ thống chuẩn không đổi màu</string>
+    <string name="title_bar_style_custom_material">KittyTune Material 3</string>
+    <string name="title_bar_style_custom_material_sub">Nút bo tròn Material 3 và thanh trên liền mạch</string>
+    <string name="title_bar_style_custom_dots">Chấm tròn màu</string>
+    <string name="title_bar_style_custom_dots_sub">Nút tròn màu hiển thị biểu tượng khi di chuột</string>
     <string name="pref_vertical_volume_slider">Thanh trượt âm lượng dọc</string>
     <string name="pref_yandex_token">Mã xác thực Yandex Music</string>
     <string name="pref_yandex_token_clear">Xóa mã xác thực</string>
@@ -4015,4 +4024,8 @@
     <string name="btn_playing">Đang phát</string>
     <string name="btn_resume">Tiếp tục</string>
     <string name="btn_shuffling">Đang xáo trộn</string>
+    <string name="window_minimize">Thu nhỏ</string>
+    <string name="window_maximize">Phóng to</string>
+    <string name="window_restore">Khôi phục</string>
+    <string name="btn_exit_fullscreen">Thoát toàn màn hình</string>
 </resources>
