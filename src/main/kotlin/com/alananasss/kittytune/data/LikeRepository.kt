@@ -498,7 +498,8 @@ object LikeRepository {
                 t.copy(likedAt = validLikedAt)
             }
 
-            val combined = keptLocal + serverList
+            // Shared like the stored library is, so that an unchanged like is seen as unchanged when saved.
+            val combined = com.alananasss.kittytune.domain.TrackCompaction.compact(keptLocal + serverList)
 
             combined.sortedByDescending { it.likedAt ?: 0L }
         }
