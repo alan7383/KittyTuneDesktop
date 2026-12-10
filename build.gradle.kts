@@ -10,9 +10,9 @@ import java.util.zip.ZipOutputStream
 plugins {
     kotlin("jvm") version "2.4.21"
     kotlin("plugin.serialization") version "2.4.21"
-    id("org.jetbrains.compose") version "1.13.0-rc01"
+    id("org.jetbrains.compose") version "1.13.0"
     id("org.jetbrains.kotlin.plugin.compose") version "2.4.21"
-    id("dev.nucleusframework") version "3.0.0-dev-202611222143"
+    id("dev.nucleusframework") version "3.0.5"
 }
 
 group = "com.alananasss"
@@ -21,7 +21,7 @@ version = "2.0.0"
 val desktopIsWindows = System.getProperty("os.name").startsWith("Windows", ignoreCase = true)
 val desktopIsLinux = System.getProperty("os.name").startsWith("Linux", ignoreCase = true)
 val desktopIsMac = System.getProperty("os.name").lowercase().let { it.contains("mac") || it.contains("darwin") }
-/** The Skiko build Compose 1.13.0-rc01 and Nucleus 3.0 are compiled against. */
+/** The Skiko build Compose 1.13.0 and Nucleus 3.0 are compiled against. */
 val SKIKO_VERSION = "0.156.1"
 // Keep Windows app images separate by version, including when an older build is running.
 val desktopDistributionDirectory = layout.buildDirectory.dir(
@@ -60,9 +60,9 @@ dependencies {
     // Substitutions (@TargetClass) that keep library code off AWT in the native image: see
     // src/main/java/com/alananasss/kittytune/nativeimage. Never on the runtime classpath.
     compileOnly("org.graalvm.nativeimage:svm:25.0.1")
-    val nucleusVersion = "3.0.0-dev-202611222143"
+    val nucleusVersion = "3.0.5"
     implementation("dev.nucleusframework:nucleus.nucleus-application:$nucleusVersion")
-    implementation("dev.nucleusframework:nucleus.decorated-window-tao:$nucleusVersion")
+    implementation("dev.nucleusframework:nucleus.window-runtime:$nucleusVersion")
     implementation("dev.nucleusframework:nucleus.tray:$nucleusVersion")
     implementation("dev.nucleusframework:nucleus.notification-common:$nucleusVersion")
     implementation("dev.nucleusframework:nucleus.menu-macos:$nucleusVersion")
@@ -88,7 +88,7 @@ dependencies {
         }
     }
     implementation("com.mocharealm.accompanist:lyrics-core:0.5.1")
-    implementation("org.jetbrains.compose.material3:material3:1.13.0-rc01")
+    implementation("org.jetbrains.compose.material3:material3:1.13.0")
     implementation(compose.materialIconsExtended)
     implementation(compose.components.resources)
 
@@ -257,9 +257,7 @@ nucleus {
         // options apply to development runs (`./gradlew run`), which are a plain JVM; the shipped executable gets
         // its heap ceiling and collector from graalvm { maxHeapSize, garbageCollector } and its system
         // properties from NativeRuntime.configure().
-        jvmArgs("-Xmx512m", "-XX:+UseG1GC", "-DORT_DISABLE_TELEMETRY=1", "--enable-native-access=ALL-UNNAMED",
-            // TaoDelaySchedulerFix reaches the executor inside Executors' wrapper.
-            "--add-opens=java.base/java.util.concurrent=ALL-UNNAMED")
+        jvmArgs("-Xmx512m", "-XX:+UseG1GC", "-DORT_DISABLE_TELEMETRY=1", "--enable-native-access=ALL-UNNAMED")
 
         nativeDistributions {
             outputBaseDir.set(desktopDistributionDirectory)
@@ -410,8 +408,6 @@ nucleus {
                 // NativeRuntime.dumpHeapOnOutOfMemory writes a heap dump when an OutOfMemoryError reaches a crash
                 // handler, to see what filled the heap.
                 "--enable-monitoring=heapdump",
-                // TaoDelaySchedulerFix reaches the executor inside Executors' wrapper.
-                "--add-opens=java.base/java.util.concurrent=ALL-UNNAMED",
             )
             providers.gradleProperty("graalBuildHeap").orNull?.let { heap ->
                 require(Regex("[1-9][0-9]*[mMgG]").matches(heap)) { "graalBuildHeap must be a positive size such as 8g" }

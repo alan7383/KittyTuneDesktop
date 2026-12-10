@@ -16,26 +16,6 @@
    "type": "org.bytedeco.ffmpeg.global.postproc",
    "allDeclaredFields": true,
    "allDeclaredConstructors": true
-  },
-  {
-   "type": "dev.nucleusframework.window.tao.dispatch.DelayScheduler",
-   "fields": [
-    {
-     "name": "executor"
-    }
-   ]
-  },
-  {
-   "type": "java.util.concurrent.Executors$DelegatedExecutorService",
-   "fields": [
-    {
-     "name": "e"
-    }
-   ]
-  },
-  {
-   "type": "java.util.concurrent.Executors$DelegatedScheduledExecutorService",
-   "allDeclaredFields": true
   }
  ]
 }

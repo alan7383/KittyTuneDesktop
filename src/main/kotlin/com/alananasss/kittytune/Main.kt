@@ -153,8 +153,6 @@ fun main(args: Array<String>) {
     com.alananasss.kittytune.core.AppClassLoader.ensureOnCurrentThread()
     // Before anything reads a library path: the native build loads its libraries from beside the program.
     com.alananasss.kittytune.core.NativeRuntime.configure()
-    // Before the first window: cancelled main-thread delays must leave Nucleus's queue (see TaoDelaySchedulerFix).
-    com.alananasss.kittytune.core.TaoDelaySchedulerFix.apply()
     declareAppIdentity()
     // Before GTK starts: the window identity docks match against kittytune.desktop.
     com.alananasss.kittytune.core.LinuxAppIdHelper.setProgramName()
