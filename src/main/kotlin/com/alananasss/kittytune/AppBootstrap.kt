@@ -100,6 +100,7 @@ object AppBootstrap {
         com.alananasss.kittytune.utils.MemoryDiagnostics.start()
         // Native build: one heap dump if the live heap grows far past its usual size (leak hunting).
         com.alananasss.kittytune.core.NativeRuntime.startHeapWatch()
+        com.alananasss.kittytune.core.StartupTrim.start()
 
         // 1. Core config + persistence.
         Config.init()
