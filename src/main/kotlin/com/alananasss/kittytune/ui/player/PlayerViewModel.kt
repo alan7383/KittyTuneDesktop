@@ -6103,6 +6103,36 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         }
     }
 
+    /**
+     * My Wave started from [seeds] (an album, a playlist) and labelled with [label]: songs related to them first, then
+     * the wave goes on as usual (tester's list, 37).
+     */
+    fun startWaveFrom(seeds: List<Track>, label: String) {
+        if (seeds.isEmpty()) return
+        waveRefillJob?.cancel()
+        waveRefillJob = viewModelScope.launch {
+            isWaveLoading = true
+            try {
+                val exclude = playedTrackIds + seeds.map { it.id }
+                val batch = com.alananasss.kittytune.data.wave.MyWave.seededBatch(seeds, exclude)
+                    .ifEmpty { com.alananasss.kittytune.data.wave.MyWave.quickBatch(waveMode, exclude) }
+                if (batch.isEmpty()) {
+                    emitUiEvent(str("wave_nothing_yet"))
+                } else {
+                    playPlaylist(
+                        tracks = batch,
+                        startIndex = 0,
+                        context = PlaybackContext(displayText = str("wave_title") + " · " + label, navigationId = MY_WAVE_NAV_ID),
+                        maintainPlayerState = true,
+                        respectShuffle = false,
+                    )
+                }
+            } finally {
+                isWaveLoading = false
+            }
+        }
+    }
+
     /** More of the wave once fewer than [WAVE_LOW_WATER] songs are left after the current one. */
     private fun refillWaveIfLow() {
         if (!isMyWaveActive || waveRefillJob?.isActive == true) return

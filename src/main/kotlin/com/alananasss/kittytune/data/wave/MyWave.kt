@@ -94,6 +94,36 @@ object MyWave {
         interleave(chosenFresh, chosenFamiliar)
     }
 
+    /**
+     * A wave started from given songs (an album's, a playlist's): songs related to a few of them, taken in turn so no
+     * one seed fills it, with the listener's dislikes and silenced artists left out as in any wave. Empty when none of
+     * the seeds can be asked about (their related songs come from SoundCloud).
+     */
+    suspend fun seededBatch(seeds: List<Track>, exclude: Set<Long>, size: Int = BATCH_SIZE): List<Track> = withContext(Dispatchers.IO) {
+        val picks = seeds.filter { it.id > 0 }.shuffled().take(SEEDS_ASKED)
+        if (picks.isEmpty()) return@withContext emptyList()
+        val related = withTimeoutOrNull(QUICK_TIMEOUT_MS * 2) {
+            coroutineScope {
+                picks.map { seed ->
+                    async { runCatching { api.getRelatedTracks(seed.id, limit = 30).collection }.getOrDefault(emptyList()).shuffled() }
+                }.awaitAll()
+            }
+        }.orEmpty()
+        val taken = LinkedHashMap<Long, Track>()
+        var round = 0
+        while (taken.size < size && related.any { it.size > round }) {
+            for (list in related) {
+                val track = list.getOrNull(round) ?: continue
+                if (track.id !in exclude && track.id !in taken && WaveFeedback.isWelcome(track)) taken[track.id] = track
+            }
+            round++
+        }
+        taken.values.take(size)
+    }
+
+    /** How many of the seeds a seeded wave asks for related songs. */
+    private const val SEEDS_ASKED = 4
+
     /** How much of a batch is the listener's own favourites. */
     private fun familiarShare(mode: WaveMode): Float = when (mode) {
         WaveMode.BALANCED -> 0.3f

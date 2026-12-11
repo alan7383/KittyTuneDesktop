@@ -66,6 +66,7 @@ import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -1605,31 +1606,9 @@ fun PlaylistDetailScreen(
     val backgroundColor = MaterialTheme.colorScheme.surfaceContainerLow
 
     Box(modifier = Modifier.fillMaxSize()) {
-        // Blurred cover backdrop fading into the panel background.
+        // The sleeve's colour across the top (tester's list, 39): see CoverColorBanner.
         if (!playlistCover.isNullOrEmpty()) {
-            Box(modifier = Modifier.fillMaxWidth().height(340.dp)) {
-                AsyncImage(
-                    model = ImageRequest.Builder(PlatformContext.INSTANCE)
-                        .data(playlistCover)
-                        .size(Size(128, 128))
-                        .build(),
-                    contentDescription = null,
-                    modifier = Modifier.fillMaxSize().blur(40.dp).alpha(0.5f),
-                    contentScale = ContentScale.Crop
-                )
-                Box(
-                    modifier = Modifier.fillMaxSize().background(
-                        Brush.verticalGradient(
-                            colors = listOf(
-                                Color.Transparent,
-                                backgroundColor.copy(alpha = 0.3f),
-                                backgroundColor.copy(alpha = 0.8f),
-                                backgroundColor
-                            )
-                        )
-                    )
-                )
-            }
+            CoverColorBanner(cover = playlistCover!!, listState = listState, background = backgroundColor)
         }
 
         // The colour of the liked songs, from the top, while one of them plays (issue #66).
@@ -1954,71 +1933,66 @@ fun PlaylistDetailScreen(
                                 ) {
                                     Icon(Icons.Default.MoreVert, str("btn_options"))
                                 }
-                                DropdownMenu(expanded = showOptionsMenu, onDismissRequest = { showOptionsMenu = false }) {
+                                if (showOptionsMenu) com.alananasss.kittytune.ui.common.MenuAtPointer(onDismiss = { showOptionsMenu = false }, width = 360.dp) { _ ->
+                                Column(Modifier.padding(vertical = 12.dp)) {
+                                    // What the menu is about, then the four things done to it most, as tiles; the rest as
+                                    // plain rows, without an icon each (tester's list, 37: "too much junk and icons").
+                                    PlaylistMenuHeader(
+                                        cover = playlistCover,
+                                        title = playlistTitle,
+                                        subtitle = listOfNotNull(
+                                            if (isAlbum) str("release_kind_album") else null,
+                                            playlistUser?.username?.takeIf { it.isNotBlank() },
+                                        ).joinToString(" · "),
+                                    )
+                                    if (!isYoutubeRadio && tracksToDisplay.isNotEmpty()) {
+                                        Row(
+                                            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        ) {
+                                            PlaylistMenuTile(Icons.Rounded.Waves, str("wave_title"), Modifier.weight(1f)) {
+                                                playerViewModel.startWaveFrom(tracksToDisplay.toList(), playlistTitle)
+                                                showOptionsMenu = false
+                                            }
+                                            PlaylistMenuTile(Icons.AutoMirrored.Rounded.PlaylistPlay, str("menu_play_next"), Modifier.weight(1f)) {
+                                                playerViewModel.insertNext(tracksToDisplay.toList()); showOptionsMenu = false
+                                            }
+                                            PlaylistMenuTile(Icons.AutoMirrored.Rounded.QueueMusic, str("menu_add_queue"), Modifier.weight(1f)) {
+                                                playerViewModel.addToQueue(tracksToDisplay.toList()); showOptionsMenu = false
+                                            }
+                                            PlaylistMenuTile(Icons.Default.Add, str("menu_add_playlist"), Modifier.weight(1f)) {
+                                                playerViewModel.prepareBulkAdd(tracksToDisplay.toList()); showOptionsMenu = false
+                                            }
+                                        }
+                                    }
                                     val togetherCode by com.alananasss.kittytune.data.together.Together.active.collectAsState()
                                     togetherCode?.takeIf { tracksToDisplay.isNotEmpty() }?.let { code ->
-                                        DropdownMenuItem(
-                                            text = { Text(str("together_propose_playlist")) },
-                                            leadingIcon = { Icon(Icons.Rounded.Groups, null) },
-                                            onClick = {
+                                        PlaylistMenuRow(onClick = {
                                                 com.alananasss.kittytune.data.together.Together.proposePlaylist(code, tracksToDisplay.toList())
                                                 showOptionsMenu = false
-                                            },
-                                        )
+                                            }) { Text(str("together_propose_playlist")) }
                                     }
-                                    if (!isYoutubeRadio) {
-                                        DropdownMenuItem(
-                                            text = { Text(str("menu_play_next")) },
-                                            leadingIcon = { Icon(Icons.AutoMirrored.Rounded.PlaylistPlay, null) },
-                                            onClick = { playerViewModel.insertNext(tracksToDisplay.toList()); showOptionsMenu = false }
-                                        )
-                                        DropdownMenuItem(
-                                            text = { Text(str("menu_add_queue")) },
-                                            leadingIcon = { Icon(Icons.AutoMirrored.Rounded.QueueMusic, null) },
-                                            onClick = { playerViewModel.addToQueue(tracksToDisplay.toList()); showOptionsMenu = false }
-                                        )
-                                        DropdownMenuItem(
-                                            text = { Text(str("menu_add_playlist")) },
-                                            leadingIcon = { Icon(Icons.Default.Add, null) },
-                                            onClick = { playerViewModel.prepareBulkAdd(tracksToDisplay.toList()); showOptionsMenu = false }
-                                        )
-                                    }
-                                    if (tracksToDisplay.isNotEmpty()) {
-                                        DropdownMenuItem(
-                                            text = { Text(str("game_eat_playlist")) },
-                                            leadingIcon = { Icon(Icons.Rounded.SportsEsports, null) },
-                                            onClick = {
+                                    if (tracksToDisplay.isNotEmpty() && !isAlbum) {
+                                        PlaylistMenuRow(onClick = {
                                                 showOptionsMenu = false
                                                 SnakeGameLauncher.launch(
                                                     SnakeGameRequest(playlistTitle, SnakeGameMode.PLAYLIST, tracksToDisplay.toList(), playbackContext)
                                                 )
-                                            },
-                                        )
+                                            }) { Text(str("game_eat_playlist")) }
                                     }
                                     if (isAlbum && tracksToDisplay.isNotEmpty() && !isYoutubeRadio) {
-                                        DropdownMenuItem(
-                                            text = { Text(str("menu_like_all_songs")) },
-                                            leadingIcon = { Icon(Icons.Rounded.Favorite, null) },
-                                            onClick = {
+                                        PlaylistMenuRow(onClick = {
                                                 showOptionsMenu = false
                                                 LikeAllPrompt.ask(tracksToDisplay.toList())
-                                            }
-                                        )
+                                            }) { Text(str("menu_like_all_songs")) }
                                     }
                                     if (canEdit) {
-                                        HorizontalDivider()
-                                        DropdownMenuItem(
-                                            text = { Text(str("profile_edit")) },
-                                            leadingIcon = { Icon(Icons.Outlined.Edit, null) },
-                                            onClick = {
+                                        HorizontalDivider(Modifier.padding(horizontal = 16.dp, vertical = 6.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                                        PlaylistMenuRow(onClick = {
                                                 showOptionsMenu = false
                                                 if (isUserCreated) showEditDialog = true else showRenameDialog = true
-                                            }
-                                        )
-                                        DropdownMenuItem(
-                                            text = { Text(str("playlist_menu_change_cover")) },
-                                            leadingIcon = { Icon(Icons.Outlined.Image, null) },
-                                            onClick = {
+                                            }) { Text(str("profile_edit")) }
+                                        PlaylistMenuRow(onClick = {
                                                 showOptionsMenu = false
                                                 com.alananasss.kittytune.core.NativeFileDialog.launch {
                                                     val file = openFile(
@@ -2027,33 +2001,10 @@ fun PlaylistDetailScreen(
                                                     )
                                                     if (file != null && currentIdLong != 0L) DownloadManager.updatePlaylistCover(currentIdLong, file, title = playlistTitle, artist = playlistUser?.username)
                                                 }
-                                            }
-                                        )
+                                            }) { Text(str("playlist_menu_change_cover")) }
                                     }
                                     if (canDownload) {
-                                        DropdownMenuItem(
-                                            text = {
-                                                Text(
-                                                    str(
-                                                        when {
-                                                            isPlaylistDownloading -> "playlist_menu_cancel_download"
-                                                            isFullyDownloaded -> "playlist_menu_remove_download"
-                                                            else -> "playlist_menu_download"
-                                                        }
-                                                    )
-                                                )
-                                            },
-                                            leadingIcon = {
-                                                Icon(
-                                                    when {
-                                                        isPlaylistDownloading -> Icons.Rounded.Close
-                                                        isFullyDownloaded -> Icons.Rounded.DownloadDone
-                                                        else -> Icons.Rounded.Download
-                                                    },
-                                                    null,
-                                                )
-                                            },
-                                            onClick = {
+                                        PlaylistMenuRow(onClick = {
                                                 showOptionsMenu = false
                                                 val targetBatchId = if (playlistId == "likes") DownloadManager.LIKES_BATCH_ID else stableId
                                                 if (isPlaylistDownloading) {
@@ -2079,50 +2030,42 @@ fun PlaylistDetailScreen(
                                                         DownloadManager.downloadPlaylist(fakePlaylist, tracks.toList())
                                                     }
                                                 }
-                                            }
-                                        )
+                                            }) { Text(
+                                                    str(
+                                                        when {
+                                                            isPlaylistDownloading -> "playlist_menu_cancel_download"
+                                                            isFullyDownloaded -> "playlist_menu_remove_download"
+                                                            else -> "playlist_menu_download"
+                                                        }
+                                                    )
+                                                ) }
                                     }
                                     val isSystemPlaylist = playlistId.startsWith("system_playlist:")
                                     if (!isLocalPlaylist && (currentIdLong > 0 || isSystemPlaylist) && !isYoutubeRadio &&
                                         !playlistId.startsWith("station") && playlistId != "likes" &&
                                         playlistId != "downloads" && playlistId != "local_files"
                                     ) {
-                                        DropdownMenuItem(
-                                            text = { Text(str("menu_playlist_details")) },
-                                            leadingIcon = { Icon(Icons.Rounded.Info, null) },
-                                            onClick = { showOptionsMenu = false; showDetailsSheet = true }
-                                        )
+                                        PlaylistMenuRow(onClick = { showOptionsMenu = false; showDetailsSheet = true }) { Text(str("menu_playlist_details")) }
                                     }
                                     playlistUser?.id?.takeIf { it > 0 }?.let { ownerId ->
-                                        DropdownMenuItem(
-                                            text = { Text(str("menu_go_artist")) },
-                                            leadingIcon = { Icon(Icons.Default.Person, null) },
-                                            onClick = { showOptionsMenu = false; playerViewModel.navigateToArtist(ownerId) }
-                                        )
+                                        PlaylistMenuRow(onClick = { showOptionsMenu = false; playerViewModel.navigateToArtist(ownerId) }) { Text(str("menu_go_artist")) }
                                     }
                                     if (shareUrl.isNotEmpty()) {
-                                        DropdownMenuItem(
-                                            text = { Text(str("cover_copy_link")) },
-                                            leadingIcon = { Icon(Icons.Rounded.ContentCopy, null) },
-                                            onClick = {
+                                        PlaylistMenuRow(onClick = {
                                                 com.alananasss.kittytune.core.AppClipboard.set(StringSelection(shareUrl))
                                                 com.alananasss.kittytune.core.Toaster.confirm(str("artist_link_copied"))
                                                 showOptionsMenu = false
-                                            }
-                                        )
+                                            }) { Text(str("cover_copy_link")) }
                                     }
                                     if (canDelete) {
-                                        HorizontalDivider()
-                                        DropdownMenuItem(
-                                            text = { Text(str(if (isUserCreated) "menu_delete_playlist" else "dialog_delete_playlist_from_lib_title"), color = MaterialTheme.colorScheme.error) },
-                                            leadingIcon = { Icon(Icons.Rounded.Delete, null, tint = MaterialTheme.colorScheme.error) },
-                                            onClick = {
+                                        HorizontalDivider(Modifier.padding(horizontal = 16.dp, vertical = 6.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                                        PlaylistMenuRow(onClick = {
                                                 showOptionsMenu = false
                                                 showDeleteDialog = true
-                                            }
-                                        )
+                                            }) { Text(str(if (isUserCreated) "menu_delete_playlist" else "dialog_delete_playlist_from_lib_title"), color = MaterialTheme.colorScheme.error) }
                                     }
                                 }
+}
                             }
                         }
                     }
@@ -3373,3 +3316,116 @@ internal fun formatPlaylistTotalDuration(ms: Long): String {
     }
 }
 
+/** The top of a playlist's or album's menu: its sleeve, its name and what it is. */
+@Composable
+private fun PlaylistMenuHeader(cover: String?, title: String, subtitle: String) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        AsyncImage(
+            model = cover,
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.size(48.dp).clip(RoundedCornerShape(10.dp)).background(MaterialTheme.colorScheme.surfaceContainerHighest),
+        )
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (subtitle.isNotBlank()) {
+                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+    }
+}
+
+/** One of the four quick actions: a tonal tile with its icon over a short label. */
+@Composable
+private fun PlaylistMenuTile(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, modifier: Modifier, onClick: () -> Unit) {
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerHighest,
+        modifier = modifier,
+    ) {
+        Column(Modifier.padding(vertical = 12.dp, horizontal = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
+            Spacer(Modifier.height(6.dp))
+            Text(label, style = MaterialTheme.typography.labelSmall, textAlign = androidx.compose.ui.text.style.TextAlign.Center, maxLines = 2)
+        }
+    }
+}
+
+/** A plain row of the menu: just its words. */
+@Composable
+private fun PlaylistMenuRow(onClick: () -> Unit, content: @Composable () -> Unit) {
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 8.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 12.dp),
+    ) {
+        androidx.compose.runtime.CompositionLocalProvider(
+            androidx.compose.material3.LocalTextStyle provides MaterialTheme.typography.bodyLarge,
+        ) { content() }
+    }
+}
+
+
+/**
+ * The band of the sleeve's colour at the top of a playlist or album, as Spotify has it, without what goes wrong there:
+ *
+ * - The colour is the sleeve's dominant one, with its saturation and brightness held to a range that reads as the
+ *   sleeve's colour without glaring or going to mud, whatever the sleeve.
+ * - It washes in once known instead of popping, and a page opened again finds it at once (the extraction is cached
+ *   by address).
+ * - The fade into the page is computed colour by colour, not with transparency, so it does not band.
+ * - It follows the scroll, drifting up at half speed and fading as the header leaves, instead of standing still behind
+ *   the list; read in the layer, so scrolling redraws the band and recomposes nothing.
+ */
+@Composable
+private fun CoverColorBanner(cover: String, listState: androidx.compose.foundation.lazy.LazyListState, background: Color) {
+    val dark = 0.2126f * background.red + 0.7152f * background.green + 0.0722f * background.blue < 0.5f
+    var extracted by remember(cover) { mutableStateOf<Color?>(null) }
+    LaunchedEffect(cover, dark) {
+        extracted = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            com.alananasss.kittytune.ui.player.ArtworkPalette.dominantColorCached(cover, preferLight = !dark)
+        }?.let { bannerTone(it, dark) }
+    }
+    val tone by androidx.compose.animation.animateColorAsState(extracted ?: background, androidx.compose.animation.core.tween(BANNER_WASH_MS), label = "bannerTone")
+    val stops = remember(tone, background) {
+        Array(BANNER_STOPS) { i ->
+            val t = i / (BANNER_STOPS - 1f)
+            // Eased, so the colour holds near the top and lets go towards the page.
+            val eased = t * t * (3f - 2f * t)
+            t to androidx.compose.ui.graphics.lerp(tone, background, eased)
+        }
+    }
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .height(BANNER_HEIGHT)
+            .bannerScroll(listState)
+            .background(Brush.verticalGradient(*stops)),
+    )
+}
+
+/** The sleeve's colour held to a range that reads on this theme: deep on a dark one, soft on a light one. */
+private fun bannerTone(color: Color, dark: Boolean): Color {
+    val hsv = FloatArray(3)
+    java.awt.Color.RGBtoHSB((color.red * 255).toInt(), (color.green * 255).toInt(), (color.blue * 255).toInt(), hsv)
+    val saturation = if (hsv[1] < 0.08f) hsv[1] else hsv[1].coerceIn(0.35f, 0.72f)
+    val value = if (dark) hsv[2].coerceIn(0.32f, 0.56f) else hsv[2].coerceIn(0.78f, 0.94f)
+    return Color.hsv(hsv[0] * 360f, saturation, value)
+}
+
+private val BANNER_HEIGHT = 380.dp
+private const val BANNER_STOPS = 9
+private const val BANNER_WASH_MS = 450
+
+/** Drifts the band up at half the scroll and fades it as the header leaves; read in the layer, so it only redraws. */
+private fun Modifier.bannerScroll(listState: androidx.compose.foundation.lazy.LazyListState): Modifier =
+    this.then(Modifier.graphicsLayer {
+        val scrolled = if (listState.firstVisibleItemIndex > 0) size.height else listState.firstVisibleItemScrollOffset.toFloat().coerceAtMost(size.height)
+        translationY = -scrolled * 0.5f
+        alpha = 1f - 0.7f * (scrolled / size.height).coerceIn(0f, 1f)
+    })
