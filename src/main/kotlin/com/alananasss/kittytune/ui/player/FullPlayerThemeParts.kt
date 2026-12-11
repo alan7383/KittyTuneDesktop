@@ -116,7 +116,8 @@ internal fun chromeAlpha(chrome: ChromeAwake): Float {
     return alpha
 }
 
-private const val CHROME_REST_MS = 3_000L
+/** Sonora's own rest: a second without the pointer travelling. */
+private const val CHROME_REST_MS = 1_000L
 private const val WAKE_TRAVEL_PX = 3f
 
 /**
@@ -306,7 +307,7 @@ internal fun rememberTrackShape(trackKey: Any?, playing: () -> Boolean): TrackSh
  * PlaybackMotion), stepped on the shared ambient pulse so it asks for no frame of its own.
  */
 @Composable
-internal fun rememberPlaybackAngle(playing: () -> Boolean, degreesPerSecond: Float): androidx.compose.runtime.State<Float> {
+internal fun rememberPlaybackAngle(playing: () -> Boolean, degreesPerSecond: Float, wrap: Float = 360f): androidx.compose.runtime.State<Float> {
     val angle = remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
     val seen = com.alananasss.kittytune.core.LocalWindowSeen.current
     val clock = com.alananasss.kittytune.ui.common.LocalAmbientClock.current
@@ -319,7 +320,7 @@ internal fun rememberPlaybackAngle(playing: () -> Boolean, degreesPerSecond: Flo
             while (isPlaying || !motion.stopped) {
                 com.alananasss.kittytune.ui.common.withAmbientFrameNanos(clock) { now ->
                     val dt = ((now - last) / 1_000_000_000f).coerceIn(0f, 0.1f)
-                    angle.floatValue = (angle.floatValue + dt * motion.step(dt, isPlaying) * degreesPerSecond) % 360f
+                    angle.floatValue = (angle.floatValue + dt * motion.step(dt, isPlaying) * degreesPerSecond) % wrap
                     last = now
                 }
             }

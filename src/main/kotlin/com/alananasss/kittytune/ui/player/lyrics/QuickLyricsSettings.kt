@@ -405,8 +405,8 @@ private fun ColumnScope.LookTab(viewModel: PlayerViewModel, knobs: ModeKnobs, is
                 onChange = { viewModel.updateFullPlayerMaterialAppColors(it) },
             )
         }
-        // Material 3 draws its own tonal surface from the sleeve; the other two sit on the chosen background.
-        if (theme != com.alananasss.kittytune.data.local.FullPlayerTheme.MATERIAL_3) ChoiceRow(
+        // Sonora and Material 3 draw their own backgrounds; only Apple Music sits on the chosen one.
+        if (theme == com.alananasss.kittytune.data.local.FullPlayerTheme.APPLE_MUSIC) ChoiceRow(
             icon = Icons.Rounded.Wallpaper,
             title = str("full_player_bg_style"),
         ) {

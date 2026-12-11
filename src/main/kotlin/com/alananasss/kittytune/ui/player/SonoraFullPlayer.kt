@@ -1,11 +1,14 @@
 package com.alananasss.kittytune.ui.player
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -22,7 +25,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -40,9 +43,6 @@ import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material.icons.rounded.Tune
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -54,38 +54,35 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.focus.focusProperties
-import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.alananasss.kittytune.core.str
 import com.alananasss.kittytune.ui.player.cover.AnimatedArtwork
-import kotlin.math.PI
-import kotlin.math.cos
-import kotlin.math.sin
 
 /**
- * The Sonora full player (tester's list, 1): the sleeve fills one half of the screen, drifting slowly while the music
- * plays and melting into the background at its inner edge, the words take the other half, and the transport sits on
- * a contrasted plate under the sleeve so it never blends into the art.
+ * The Sonora full player, after Sonora's own full screen (crates/views/src/shells/fullscreen.rs):
  *
- * After Sonora's own full screen: a pill switches the half beside the sleeve between the words and what plays next,
- * the controls sleep once the pointer has rested (the title stays), and the leave button sits in a pill in the corner.
+ * - Behind it, Sonora's ambient field: five pools of the sleeve's colours folding into one another over a dark stage
+ *   (see [SonoraWavesBackground]), drifting only while the music plays.
+ * - The sleeve as a rounded card in its column, sized as Sonora sizes it (46% of the height, 34% of the width, at most
+ *   520 dp, while the controls are up), with the title and the artist centred under it.
+ * - The controls docked under them, at most 420 dp wide. After a second without the pointer travelling they go to
+ *   sleep, and the sleeve grows into the room they leave (56%, 40%, 560 dp), as Sonora's does.
+ * - The other column: a pill switching between the words and what plays next. The way out in the corner.
  */
 @Composable
 internal fun SonoraFullPlayer(
     viewModel: PlayerViewModel,
     palette: FullPlayerPalette,
-    drift: () -> Float,
+    @Suppress("UNUSED_PARAMETER") drift: () -> Float,
     showText: Boolean,
     onToggleText: () -> Unit,
     quickSettingsOpen: Boolean,
@@ -95,87 +92,87 @@ internal fun SonoraFullPlayer(
 ) {
     val track = viewModel.uiCurrentTrack ?: return
     var showQueue by remember { mutableStateOf(false) }
-    val chrome = rememberChromeAwake(keepAwake = !viewModel.uiIsPlaying || quickSettingsOpen || viewModel.showMenuSheet)
-    val chromeAlpha = chromeAlpha(chrome)
-    // How much of the width the half beside the sleeve has: it closes when the words are hidden, and the sleeve
-    // takes the whole screen.
-    val besideShare by animateFloatAsState(
-        if (showText) 1f else 0f,
-        spring(dampingRatio = 0.88f, stiffness = 280f),
-        label = "sonoraBeside",
+    val chrome = rememberChromeAwake(keepAwake = !viewModel.uiIsPlaying || quickSettingsOpen || viewModel.showMenuSheet || viewModel.isSearchingLyrics)
+    // 1 once the controls are asleep: the sleeve grows by it and the controls leave by it.
+    val hide by animateFloatAsState(
+        if (chrome.awake) 0f else 1f,
+        spring(dampingRatio = 1f, stiffness = 120f),
+        label = "sonoraHide",
     )
+    val panelShare by animateFloatAsState(
+        if (showText) 1f else 0f,
+        spring(dampingRatio = 0.9f, stiffness = 240f),
+        label = "sonoraPanel",
+    )
+    // The field's colours: the sleeve's accent and its second colour, as Sonora samples them.
+    val accent = com.alananasss.kittytune.ui.theme.ThemeState.coverSeedColor?.let { Color(it) } ?: palette.mesh.firstOrNull() ?: palette.base
+    val second = palette.mesh.getOrNull(1)
+    val fieldColors = remember(accent, second) { sonoraWaveColors(accent, second) }
+    val seconds = rememberPlaybackAngle(playing = { viewModel.uiIsPlaying }, degreesPerSecond = 1f, wrap = FIELD_TIME_WRAP)
 
     BoxWithConstraints(Modifier.fillMaxSize().wakesChrome(chrome)) {
-        val portrait = maxHeight > maxWidth
-        val sleeveWidth = if (portrait) maxWidth else maxWidth * (1f - 0.5f * besideShare)
-        val sleeveHeight = if (portrait) maxHeight * (1f - 0.42f * besideShare) else maxHeight
+        SonoraWavesBackground(fieldColors, SONORA_STAGE, seconds = { seconds.value }, modifier = Modifier.fillMaxSize())
 
-        // The sleeve, edge to edge on its half, drifting.
-        SonoraSleeve(
-            viewModel = viewModel,
-            artworkUrl = track.fullResArtwork,
-            drift = drift,
-            fadeEnd = !portrait && besideShare > 0.01f,
-            fadeBottom = true,
-            modifier = Modifier.size(sleeveWidth, sleeveHeight),
-        )
+        val viewportHeight = maxHeight
+        val viewportWidth = maxWidth
+        val portrait = viewportHeight > viewportWidth
+        // Sonora's fit: the smaller of a share of the height, a share of the width and a ceiling, from the
+        // awake size to the resting one as the controls sleep.
+        fun fit(tall: Float, wide: Float, ceiling: Dp): Dp = minOf(viewportHeight * tall, viewportWidth * wide, ceiling)
+        val near = if (portrait) fit(COVER_TALL_TIGHT, COVER_WIDE_TIGHT, viewportWidth) else fit(COVER_TALL, COVER_WIDE, COVER_MAX)
+        val far = if (portrait) fit(COVER_TALL_TIGHT_REST, COVER_WIDE_TIGHT, viewportWidth) else fit(COVER_TALL_REST, COVER_WIDE_REST, COVER_MAX_REST)
+        val side = (near + (far - near) * hide).coerceAtLeast(COVER_MIN)
 
-        // The other half: the words, or what plays next.
-        if (besideShare > 0.01f) {
-            val besideModifier = if (portrait) {
-                Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(0.42f * besideShare + 0.0001f)
-                    .padding(start = 24.dp, end = 24.dp, bottom = DECK_ROOM_PORTRAIT)
-            } else {
-                Modifier.align(Alignment.CenterEnd).fillMaxHeight().fillMaxWidth(0.5f)
-                    .padding(start = 16.dp, end = 40.dp, top = 76.dp, bottom = 32.dp)
+        Row(Modifier.fillMaxSize().padding(start = PAGE_SIDE, end = PAGE_SIDE, top = 56.dp, bottom = 24.dp)) {
+            Column(
+                Modifier.weight(1f).fillMaxHeight(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+            ) {
+                SonoraCover(viewModel, track.fullResArtwork, side)
+                Spacer(Modifier.height(20.dp))
+                SonoraMeta(viewModel, palette, Modifier.width(maxOf(side, DECK_MAX)))
+                AnimatedVisibility(
+                    visible = chrome.awake,
+                    enter = fadeIn(tween(220)) + expandVertically(tween(320), expandFrom = Alignment.Top),
+                    exit = fadeOut(tween(500)) + shrinkVertically(tween(700), shrinkTowards = Alignment.Top),
+                ) {
+                    Column {
+                        Spacer(Modifier.height(20.dp))
+                        SonoraDeck(viewModel, palette, showText, onToggleText, Modifier.width(DECK_MAX))
+                    }
+                }
             }
-            Column(besideModifier.graphicsLayer { alpha = besideShare }) {
-                SonoraPill(
-                    showQueue = showQueue,
-                    onChange = { showQueue = it },
-                    palette = palette,
-                    modifier = Modifier.graphicsLayer { alpha = chromeAlpha.coerceAtLeast(0.35f) },
-                )
-                Spacer(Modifier.height(12.dp))
-                AnimatedContent(
-                    targetState = showQueue || !viewModel.hasLyrics,
-                    transitionSpec = { fadeIn(tween(260)) togetherWith fadeOut(tween(180)) },
-                    label = "sonoraBeside",
-                    modifier = Modifier.weight(1f),
-                ) { queue ->
-                    if (queue) {
-                        UpNextList(viewModel, titleColor = palette.bright, subtitleColor = palette.dim, modifier = Modifier.fillMaxSize(), header = false)
-                    } else {
-                        Box(Modifier.fillMaxSize()) { LyricsOnCoverColour(viewModel, palette) }
+            if (!portrait && panelShare > 0.01f) {
+                Spacer(Modifier.width(ROW_GAP * panelShare))
+                Column(
+                    Modifier.weight(panelShare).fillMaxHeight().graphicsLayer { alpha = panelShare },
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    SonoraPill(showQueue, { showQueue = it }, palette)
+                    Spacer(Modifier.height(16.dp))
+                    AnimatedContent(
+                        targetState = showQueue || !viewModel.hasLyrics,
+                        transitionSpec = { fadeIn(tween(260)) togetherWith fadeOut(tween(180)) },
+                        label = "sonoraPanel",
+                        modifier = Modifier.weight(1f).fillMaxWidth(),
+                    ) { queue ->
+                        if (queue) {
+                            UpNextList(viewModel, titleColor = palette.bright, subtitleColor = palette.dim, modifier = Modifier.fillMaxSize(), header = false)
+                        } else {
+                            Box(Modifier.fillMaxSize()) { LyricsOnCoverColour(viewModel, palette) }
+                        }
                     }
                 }
             }
         }
 
-        // Under the sleeve: what is playing, and the plate the controls sit on.
-        Column(
-            Modifier
-                .align(Alignment.BottomStart)
-                .padding(start = 40.dp, bottom = 32.dp, end = 24.dp)
-                .widthIn(max = (sleeveWidth - 64.dp).coerceIn(280.dp, 560.dp)),
-        ) {
-            SonoraCredit(viewModel, palette)
-            Spacer(Modifier.height(16.dp))
-            SonoraDeck(
-                viewModel = viewModel,
-                palette = palette,
-                showText = showText,
-                onToggleText = onToggleText,
-                modifier = Modifier.graphicsLayer { alpha = chromeAlpha },
-            )
-        }
-
-        // The corner: search, settings and the way out, in one pill.
+        // The corner: search, settings and the way out, frosted, asleep with the rest.
         Surface(
             shape = CircleShape,
-            color = palette.base.copy(alpha = 0.45f),
+            color = Color.White.copy(alpha = FROST),
             border = BorderStroke(1.dp, Color.White.copy(alpha = 0.08f)),
-            modifier = Modifier.align(Alignment.TopEnd).padding(16.dp).graphicsLayer { alpha = chromeAlpha.coerceAtLeast(0.25f) },
+            modifier = Modifier.align(Alignment.TopEnd).padding(16.dp).graphicsLayer { alpha = 1f - hide },
         ) {
             Row(Modifier.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 com.alananasss.kittytune.ui.together.TogetherSyncBadge()
@@ -188,96 +185,75 @@ internal fun SonoraFullPlayer(
     }
 }
 
-/** Room the deck takes at the bottom of a tall window, kept clear by the words above it. */
-private val DECK_ROOM_PORTRAIT: Dp = 250.dp
+// Sonora's cover fit (fullscreen.rs): shares of the height and width, and the ceilings, awake and at rest.
+private const val COVER_TALL = 0.46f
+private const val COVER_WIDE = 0.34f
+private const val COVER_TALL_REST = 0.56f
+private const val COVER_WIDE_REST = 0.40f
+private const val COVER_TALL_TIGHT = 0.6f
+private const val COVER_WIDE_TIGHT = 0.86f
+private const val COVER_TALL_TIGHT_REST = 0.72f
+private val COVER_MIN: Dp = 96.dp
+private val COVER_MAX: Dp = 520.dp
+private val COVER_MAX_REST: Dp = 560.dp
 
-/**
- * The sleeve filling its half: cropped to cover it, slowly drifting and breathing while the music plays (the drift
- * is the background's clock, which glides to a halt on pause), and melting into the screen at its inner edge and
- * at the bottom, where the controls sit over it.
- */
+/** The seek bar and transport's widest (Sonora's `SEEK_MAX`). */
+private val DECK_MAX: Dp = 420.dp
+private val PAGE_SIDE: Dp = 32.dp
+private val ROW_GAP: Dp = 32.dp
+
+/** How much white the frosted controls carry over the field. */
+private const val FROST = 0.08f
+
+/** Where the field's clock starts over: long enough that nobody sits through one. */
+private const val FIELD_TIME_WRAP = 100_000f
+
+/** The sleeve as a rounded card over the field. */
 @Composable
-private fun SonoraSleeve(
-    viewModel: PlayerViewModel,
-    artworkUrl: String?,
-    drift: () -> Float,
-    fadeEnd: Boolean,
-    fadeBottom: Boolean,
-    modifier: Modifier,
-) {
-    val endFade by animateFloatAsState(if (fadeEnd) 1f else 0f, tween(400), label = "sleeveEndFade")
-    Box(
-        modifier
-            .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen; clip = true }
-            .drawWithContent {
-                drawContent()
-                if (endFade > 0f) {
-                    drawRect(
-                        Brush.horizontalGradient(
-                            0f to Color.Black,
-                            (1f - 0.42f * endFade) to Color.Black,
-                            1f to Color.Black.copy(alpha = 1f - endFade),
-                        ),
-                        blendMode = BlendMode.DstIn,
-                    )
-                }
-                if (fadeBottom) {
-                    drawRect(
-                        Brush.verticalGradient(0f to Color.Black, 0.55f to Color.Black, 1f to Color.Black.copy(alpha = 0.18f)),
-                        blendMode = BlendMode.DstIn,
-                    )
-                }
-            },
-    ) {
-        AnimatedArtwork(
-            artworkUrl = artworkUrl,
-            animatedCoverUrl = viewModel.uiCurrentAnimatedCoverUrl,
-            isPlaying = viewModel.uiIsPlaying,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxSize().graphicsLayer {
-                // Two slow waves, so the movement never repeats in a way the eye catches.
-                val t = drift() * 2f * PI.toFloat()
-                val breath = SLEEVE_ZOOM + SLEEVE_BREATH * sin(t * 0.5f)
-                scaleX = breath
-                scaleY = breath
-                translationX = size.width * SLEEVE_PAN * cos(t * 0.37f)
-                translationY = size.height * SLEEVE_PAN * sin(t * 0.29f)
-            },
+private fun SonoraCover(viewModel: PlayerViewModel, artworkUrl: String?, side: Dp) {
+    val shape = RoundedCornerShape(COVER_RADIUS)
+    AnimatedArtwork(
+        artworkUrl = artworkUrl,
+        animatedCoverUrl = viewModel.uiCurrentAnimatedCoverUrl,
+        isPlaying = viewModel.uiIsPlaying,
+        contentScale = ContentScale.Crop,
+        modifier = Modifier
+            .size(side)
+            .shadow(24.dp, shape, clip = false, ambientColor = Color.Black.copy(alpha = 0.3f), spotColor = Color.Black.copy(alpha = 0.5f))
+            .clip(shape),
+    )
+}
+
+private val COVER_RADIUS: Dp = 20.dp
+
+/** Title and artist, centred under the sleeve, with the stacked shadow Sonora gives them over the field. */
+@Composable
+private fun SonoraMeta(viewModel: PlayerViewModel, palette: FullPlayerPalette, modifier: Modifier) {
+    val track = viewModel.uiCurrentTrack ?: return
+    val shadow = Shadow(Color.Black.copy(alpha = 0.45f), blurRadius = 8f)
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(
+            track.title.orEmpty(),
+            style = MaterialTheme.typography.titleLarge.copy(shadow = shadow),
+            fontWeight = FontWeight.Bold,
+            color = palette.bright,
+            textAlign = TextAlign.Center,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Spacer(Modifier.height(4.dp))
+        Text(
+            track.displayArtist,
+            style = MaterialTheme.typography.bodyLarge.copy(shadow = shadow),
+            color = palette.dim,
+            textAlign = TextAlign.Center,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }
 
-/** Zoomed past the edges, so the drift never shows one. */
-private const val SLEEVE_ZOOM = 1.12f
-private const val SLEEVE_BREATH = 0.04f
-private const val SLEEVE_PAN = 0.025f
-
-/** Title and artist, large, with a soft shadow so they hold over any part of the sleeve. */
-@Composable
-private fun SonoraCredit(viewModel: PlayerViewModel, palette: FullPlayerPalette) {
-    val track = viewModel.uiCurrentTrack ?: return
-    val shadow = Shadow(Color.Black.copy(alpha = 0.55f), blurRadius = 18f)
-    Text(
-        track.title.orEmpty(),
-        style = MaterialTheme.typography.headlineLarge.copy(shadow = shadow),
-        fontWeight = FontWeight.ExtraBold,
-        color = palette.bright,
-        maxLines = 2,
-        overflow = TextOverflow.Ellipsis,
-    )
-    Text(
-        track.displayArtist,
-        style = MaterialTheme.typography.titleLarge.copy(shadow = shadow),
-        color = palette.bright.copy(alpha = 0.78f),
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
-    )
-}
-
-/**
- * The plate under the sleeve: the seek bar, the transport with a play button that stands out in the sleeve's own
- * colour, and the volume. Contrasted against the art on purpose, so it is never lost in it.
- */
+/** The docked controls: seek bar, transport and volume, frosted over the field. */
 @Composable
 private fun SonoraDeck(
     viewModel: PlayerViewModel,
@@ -286,76 +262,56 @@ private fun SonoraDeck(
     onToggleText: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Surface(
-        shape = RoundedCornerShape(28.dp),
-        color = palette.base.copy(alpha = 0.72f),
-        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.10f)),
-        shadowElevation = 12.dp,
-        modifier = modifier,
-    ) {
-        Column(Modifier.padding(horizontal = 20.dp, vertical = 16.dp)) {
-            FullPlayerSeekBar(viewModel, palette)
-            Spacer(Modifier.height(6.dp))
-            Row(
-                Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                QuietButton(
-                    if (viewModel.uiIsLiked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-                    str("player_like"),
-                    if (viewModel.uiIsLiked) palette.bright else palette.dim,
-                    onClick = { viewModel.toggleLike() },
-                )
-                QuietButton(
-                    Icons.Rounded.Shuffle,
-                    "Shuffle",
-                    if (viewModel.uiShuffleEnabled) palette.bright else palette.dim.copy(alpha = 0.6f),
-                    onClick = { viewModel.toggleShuffle() },
-                )
-                QuietButton(Icons.Rounded.SkipPrevious, str("player_previous"), palette.bright, size = 30.dp, onClick = { viewModel.smartPrevious() })
-                // The one thing on the plate in the sleeve's colour: a disc of the light tone with the dark one on it.
-                IconButton(
-                    onClick = { viewModel.togglePlayPause() },
-                    shapes = IconButtonDefaults.shapes(),
-                    colors = IconButtonDefaults.iconButtonColors(containerColor = palette.bright, contentColor = palette.base),
-                    modifier = Modifier.size(64.dp).focusProperties { canFocus = false },
-                ) {
-                    Icon(
-                        if (viewModel.uiIsPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                        contentDescription = str("player_play_pause"),
-                        modifier = Modifier.size(34.dp),
-                    )
-                }
-                QuietButton(Icons.Rounded.SkipNext, str("player_next"), palette.bright, size = 30.dp, onClick = { viewModel.playNext() })
-                QuietButton(
-                    if (viewModel.uiRepeatMode == RepeatMode.ONE) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat,
-                    "Repeat",
-                    if (viewModel.uiRepeatMode != RepeatMode.NONE) palette.bright else palette.dim.copy(alpha = 0.6f),
-                    onClick = { viewModel.toggleRepeatMode() },
-                )
-                QuietButton(Icons.Rounded.Lyrics, str("player_lyrics"), if (showText) palette.bright else palette.dim, onClick = onToggleText)
-            }
-            Spacer(Modifier.height(4.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.weight(1f)) { FullPlayerVolumeBar(viewModel, palette) }
-                QuietButton(
-                    Icons.Rounded.MoreHoriz,
-                    str("btn_more"),
-                    if (viewModel.showMenuSheet) palette.bright else palette.dim,
-                    onClick = { viewModel.uiCurrentTrack?.let { viewModel.showTrackOptions(it, fromPlayer = true) } },
-                )
-            }
+    Column(modifier) {
+        FullPlayerSeekBar(viewModel, palette)
+        Spacer(Modifier.height(4.dp))
+        Row(
+            Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            QuietButton(
+                if (viewModel.uiIsLiked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                str("player_like"),
+                if (viewModel.uiIsLiked) palette.bright else palette.dim,
+                onClick = { viewModel.toggleLike() },
+            )
+            QuietButton(Icons.Rounded.Shuffle, "Shuffle", if (viewModel.uiShuffleEnabled) palette.bright else palette.dim.copy(alpha = 0.6f), onClick = { viewModel.toggleShuffle() })
+            QuietButton(Icons.Rounded.SkipPrevious, str("player_previous"), palette.bright, size = 30.dp, onClick = { viewModel.smartPrevious() })
+            QuietButton(
+                if (viewModel.uiIsPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                str("player_play_pause"),
+                palette.bright,
+                size = 40.dp,
+                onClick = { viewModel.togglePlayPause() },
+            )
+            QuietButton(Icons.Rounded.SkipNext, str("player_next"), palette.bright, size = 30.dp, onClick = { viewModel.playNext() })
+            QuietButton(
+                if (viewModel.uiRepeatMode == RepeatMode.ONE) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat,
+                "Repeat",
+                if (viewModel.uiRepeatMode != RepeatMode.NONE) palette.bright else palette.dim.copy(alpha = 0.6f),
+                onClick = { viewModel.toggleRepeatMode() },
+            )
+            QuietButton(Icons.Rounded.Lyrics, str("player_lyrics"), if (showText) palette.bright else palette.dim, onClick = onToggleText)
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f)) { FullPlayerVolumeBar(viewModel, palette) }
+            QuietButton(
+                Icons.Rounded.MoreHoriz,
+                str("btn_more"),
+                if (viewModel.showMenuSheet) palette.bright else palette.dim,
+                onClick = { viewModel.uiCurrentTrack?.let { viewModel.showTrackOptions(it, fromPlayer = true) } },
+            )
         }
     }
 }
 
-/** Sonora's pill: the words or what plays next, beside the sleeve. */
+/** Sonora's pill over the panel: the words or what plays next, frosted over the field. */
 @Composable
 private fun SonoraPill(showQueue: Boolean, onChange: (Boolean) -> Unit, palette: FullPlayerPalette, modifier: Modifier = Modifier) {
     Surface(
-        shape = CircleShape,
-        color = palette.base.copy(alpha = 0.45f),
+        shape = RoundedCornerShape(14.dp),
+        color = Color.White.copy(alpha = FROST),
         border = BorderStroke(1.dp, Color.White.copy(alpha = 0.08f)),
         modifier = modifier,
     ) {
@@ -366,10 +322,10 @@ private fun SonoraPill(showQueue: Boolean, onChange: (Boolean) -> Unit, palette:
                     label,
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.SemiBold,
-                    color = if (selected) palette.base else palette.dim,
+                    color = if (selected) palette.bright else palette.dim,
                     modifier = Modifier
-                        .clip(CircleShape)
-                        .background(if (selected) palette.bright else Color.Transparent)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(if (selected) Color.White.copy(alpha = 0.14f) else Color.Transparent)
                         .clickable { onChange(queue) }
                         .padding(horizontal = 16.dp, vertical = 8.dp),
                 )

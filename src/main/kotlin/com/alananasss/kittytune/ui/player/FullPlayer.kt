@@ -263,8 +263,8 @@ fun FullPlayerScreen(viewModel: PlayerViewModel, onExitFullScreen: () -> Unit) {
             }
     ) {
         val theme = viewModel.fullPlayerTheme
-        // The Material 3 player draws its own tonal surface; the other two sit on the chosen background.
-        if (theme != com.alananasss.kittytune.data.local.FullPlayerTheme.MATERIAL_3) FullPlayerBackground(
+        // Sonora and Material 3 draw their own backgrounds; Apple Music sits on the chosen one.
+        if (theme == com.alananasss.kittytune.data.local.FullPlayerTheme.APPLE_MUSIC) FullPlayerBackground(
             style = viewModel.fullPlayerBgStyle,
             palette = palette,
             drift = { drift.value },
