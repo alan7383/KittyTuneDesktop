@@ -383,15 +383,17 @@ fun PlayerBar(
                             }
                             if (vm.uiIsYourMixActive) {
                                 Spacer(Modifier.width(4.dp))
+                                val dislike = com.alananasss.kittytune.ui.common.rememberDislikeFill(vm.uiCurrentTrack?.id)
                                 IconButton(
                                     shapes = iconShapes,
-                                    onClick = { vm.dislikeCurrentTrackInMix() }
+                                    onClick = { dislike.press { vm.dislikeCurrentTrackInMix() } }
                                 ) {
-                                    Icon(
-                                        androidx.compose.material.icons.Icons.Rounded.ThumbDown,
+                                    com.alananasss.kittytune.ui.common.DislikeFillIcon(
+                                        fill = dislike,
                                         contentDescription = str("mix_dislike"),
                                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.size(20.dp),
+                                        fillTint = MaterialTheme.colorScheme.primary,
+                                        size = 20.dp,
                                     )
                                 }
                             }

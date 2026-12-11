@@ -1320,13 +1320,22 @@ private fun TrackCredit(viewModel: PlayerViewModel, palette: FullPlayerPalette) 
                 onClick = { viewModel.toggleLike() },
             )
             if (viewModel.uiIsYourMixActive) {
-                QuietButton(
-                    icon = Icons.Rounded.ThumbDown,
-                    label = str("mix_dislike"),
-                    tint = palette.dim,
-                    size = 22.dp,
-                    onClick = { viewModel.dislikeCurrentTrackInMix() },
-                )
+                val dislike = com.alananasss.kittytune.ui.common.rememberDislikeFill(viewModel.uiCurrentTrack?.id)
+                androidx.compose.material3.IconButton(
+                    onClick = { dislike.press { viewModel.dislikeCurrentTrackInMix() } },
+                    shapes = IconButtonDefaults.shapes(),
+                    modifier = Modifier
+                        .size(22.dp + QUIET_BUTTON_INSET * 2)
+                        .focusProperties { canFocus = false },
+                ) {
+                    com.alananasss.kittytune.ui.common.DislikeFillIcon(
+                        fill = dislike,
+                        contentDescription = str("mix_dislike"),
+                        tint = palette.dim,
+                        fillTint = palette.bright,
+                        size = 22.dp,
+                    )
+                }
             }
         }
     }
