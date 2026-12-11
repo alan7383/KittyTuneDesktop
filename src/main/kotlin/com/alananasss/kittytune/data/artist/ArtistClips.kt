@@ -12,6 +12,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.launch
 import org.schabi.newpipe.extractor.ServiceList
 import org.schabi.newpipe.extractor.search.SearchInfo
 import org.schabi.newpipe.extractor.stream.DeliveryMethod
@@ -179,8 +180,40 @@ object ArtistClips {
             .distinctBy { it.videoUrl to it.audioUrl }
             .sortedWith(compareByDescending<ClipStream> { it.height }.thenBy { it.audioUrl != null })
 
-    /** Resolves fresh URLs each time the dialog is opened, or when the user retries. */
-    internal suspend fun streams(clip: Clip): List<ClipStream> = withContext(Dispatchers.IO) {
+    private class ResolvedStreams(val at: Long, val streams: kotlinx.coroutines.Deferred<List<ClipStream>>)
+
+    private val resolved = java.util.LinkedHashMap<String, ResolvedStreams>()
+    private val prefetchScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.IO)
+
+    /**
+     * The clip's streams, looked up at most once per [STREAMS_FRESH_MS]: resolving them is about a second, and it used
+     * to be paid after every click. A lookup already running is shared, so a click during a hover's [prefetchStreams]
+     * waits for that one instead of starting over. [fresh] (the retry button) always asks YouTube again.
+     */
+    internal suspend fun streams(clip: Clip, fresh: Boolean = false): List<ClipStream> {
+        val pending = synchronized(resolved) {
+            val now = System.currentTimeMillis()
+            val known = resolved[clip.url]?.takeIf { !fresh && now - it.at < STREAMS_FRESH_MS }
+            known ?: ResolvedStreams(now, prefetchScope.async { resolveStreams(clip) }).also {
+                resolved[clip.url] = it
+                while (resolved.size > CACHE_SIZE) resolved.remove(resolved.keys.first())
+            }
+        }
+        val result = pending.streams.await()
+        // A failed lookup is not kept: the next open tries again.
+        if (result.isEmpty()) synchronized(resolved) { if (resolved[clip.url] === pending) resolved.remove(clip.url) }
+        return result
+    }
+
+    /** Starts looking up [clip]'s streams ahead of a click, as the pointer rests on it. */
+    fun prefetchStreams(clip: Clip) {
+        prefetchScope.launch { streams(clip) }
+    }
+
+    /** How long resolved stream URLs are reused. YouTube's expire after a few hours; this stays well inside that. */
+    private const val STREAMS_FRESH_MS = 20 * 60 * 1000L
+
+    private suspend fun resolveStreams(clip: Clip): List<ClipStream> = withContext(Dispatchers.IO) {
         try {
             StreamResolver.init()
             val extractor = ServiceList.YouTube.getStreamExtractor(clip.url)
