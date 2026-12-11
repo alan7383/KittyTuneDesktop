@@ -3958,6 +3958,9 @@
     <string name="window_maximize">Agrandir</string>
     <string name="window_restore">Restaurer</string>
     <string name="btn_exit_fullscreen">Quitter le plein écran</string>
+    <string name="playlist_add_done">« %1$s » ajouté à %2$s</string>
+    <string name="playlist_add_already_there">« %1$s » est déjà dans %2$s</string>
+    <string name="playlist_add_change">Changer</string>
     <string name="lib_refresh">Actualiser la bibliothèque</string>
     <string name="lib_refreshing">Actualisation de la bibliothèque…</string>
 </resources>

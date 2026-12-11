@@ -610,7 +610,7 @@ private fun MenuSheetContent(viewModel: PlayerViewModel, onRequestClose: () -> U
                         viewModel.openTrackDetails(track)
                     })
                 }
-                add(MenuOptionItem("add_playlist", Icons.Rounded.Add, str("menu_add_playlist")) { viewModel.showMenuSheet = false; viewModel.showAddToPlaylistSheet = true })
+                add(MenuOptionItem("add_playlist", Icons.Rounded.Add, str("menu_add_playlist")) { viewModel.startAddToPlaylist(track) })
 
                 // Catalog tracks carry their album id: jump straight to it.
                 val albumId = track.publisherMetadata?.albumId?.takeIf { it.isNotBlank() }
@@ -821,8 +821,8 @@ private fun AddToPlaylistContent(viewModel: PlayerViewModel) {
             itemsIndexed(items = viewModel.userPlaylists) { _, playlist ->
                 Row(
                     modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable {
-                        if (bulkTracks != null) viewModel.addTracksToPlaylist(playlist.id, bulkTracks)
-                        else if (singleTrack != null) viewModel.addToPlaylist(playlist.id, singleTrack)
+                        if (bulkTracks != null) viewModel.addTracksToPlaylist(playlist.id, bulkTracks, playlist.title)
+                        else if (singleTrack != null) viewModel.addToPlaylist(playlist.id, singleTrack, playlist.title)
                     }.padding(vertical = 10.dp, horizontal = 4.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {

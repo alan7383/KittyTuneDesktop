@@ -3957,6 +3957,9 @@
     <string name="window_maximize">Maximize</string>
     <string name="window_restore">Restore</string>
     <string name="btn_exit_fullscreen">Exit full screen</string>
+    <string name="playlist_add_done">Added “%1$s” to %2$s</string>
+    <string name="playlist_add_already_there">“%1$s” is already in %2$s</string>
+    <string name="playlist_add_change">Change</string>
     <string name="lib_refresh">Refresh library</string>
     <string name="lib_refreshing">Refreshing library…</string>
 </resources>

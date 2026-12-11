@@ -4029,6 +4029,9 @@
     <string name="window_maximize">Phóng to</string>
     <string name="window_restore">Khôi phục</string>
     <string name="btn_exit_fullscreen">Thoát toàn màn hình</string>
+    <string name="playlist_add_done">Đã thêm “%1$s” vào %2$s</string>
+    <string name="playlist_add_already_there">“%1$s” đã có trong %2$s</string>
+    <string name="playlist_add_change">Thay đổi</string>
     <string name="lib_refresh">Làm mới thư viện</string>
     <string name="lib_refreshing">Đang làm mới thư viện…</string>
 </resources>

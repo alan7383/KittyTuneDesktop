@@ -357,6 +357,8 @@ object DownloadManager {
 
     fun addTrackToPlaylist(playlistId: Long, track: Track) = addTracksToPlaylistBulk(playlistId, listOf(track))
 
+    suspend fun isTrackInPlaylist(playlistId: Long, trackId: Long): Boolean = dao.getRef(playlistId, trackId) != null
+
     /** What happened to an edit of a SoundCloud playlist that the user should hear about (issue #171). */
     sealed class PlaylistEditEvent {
         abstract val playlistId: Long
@@ -1275,21 +1277,26 @@ object DownloadManager {
      * SoundCloud keeps. Tracks that did not fit, or a write that failed, are taken back out of the
      * local playlist and reported on [playlistEditEvents], so this device never shows a playlist
      * SoundCloud — and every other device — does not have.
+     *
+     * @return the ids this call put in the playlist, once SoundCloud has answered: not the ones that were already
+     *   there, nor the ones taken back out.
      */
-    fun addTracksToPlaylistBulk(playlistId: Long, tracks: List<Track>) {
+    fun addTracksToPlaylistBulk(playlistId: Long, tracks: List<Track>): Deferred<Set<Long>> {
         val unique = tracks.filter { it.id != 0L }.distinctBy { it.id }
-        if (unique.isEmpty()) return
+        if (unique.isEmpty()) return CompletableDeferred(emptySet())
         val ids = unique.map { it.id }
         // Only SoundCloud tracks go to SoundCloud, and only they count against its 500.
         val soundCloudIds = unique.filter { PlaylistTrackEdits.isSoundCloudTrack(it.id, it.source) }.map { it.id }
         val remote = playlistId > 0 && !tokenManager.isGuestMode() && soundCloudIds.isNotEmpty()
         if (remote) PlaylistTrackEdits.startAdding(playlistId, soundCloudIds)
-        scope.launch {
+        return scope.async {
+            var added = emptySet<Long>()
             try {
                 val alreadyLocal = dao.getTracksForPlaylistSync(playlistId).mapTo(HashSet()) { it.id }
                 unique.forEach { saveTrackStub(it) }
                 val addedLocally = ids.filter { it !in alreadyLocal }
                 addedLocally.forEach { dao.insertPlaylistTrackRef(PlaylistTrackCrossRef(playlistId, it)) }
+                added = addedLocally.toSet()
                 setLocalTrackCount(playlistId)
                 _libraryUpdated.tryEmit(Unit)
 
@@ -1305,6 +1312,8 @@ object DownloadManager {
                         }
                     }
                     outcome.onSuccess { plan ->
+                        // This device may not have known a track was already in the playlist; SoundCloud does.
+                        added = added.filterTo(HashSet()) { it !in soundCloudIds || it in plan.added }
                         if (plan.rejected.isNotEmpty()) {
                             plan.rejected.forEach { dao.removeTrackFromPlaylist(playlistId, it) }
                             Logger.i("DownloadManager", "playlist $playlistId is full: ${plan.rejected.size} tracks not added")
@@ -1314,6 +1323,7 @@ object DownloadManager {
                     }.onFailure { e ->
                         Logger.e("DownloadManager", "could not add ${soundCloudIds.size} tracks to playlist $playlistId: ${e.message}")
                         addedLocally.filter { it in soundCloudIds }.forEach { dao.removeTrackFromPlaylist(playlistId, it) }
+                        added = added - soundCloudIds.toSet()
                         setLocalTrackCount(playlistId)
                         _playlistEditEvents.tryEmit(PlaylistEditEvent.SyncFailed(playlistId))
                     }
@@ -1323,6 +1333,7 @@ object DownloadManager {
             }
             _storageTrigger.update { it + 1 }
             _libraryUpdated.tryEmit(Unit)
+            added
         }
     }
 

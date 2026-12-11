@@ -224,6 +224,8 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         }
         viewModelScope.launch {
             DownloadManager.playlistEditEvents.collect { event ->
+                // Full, or not ours to edit: the next track must not be sent there too.
+                stopQuickAdding(event.playlistId)
                 _uiEvent.emit(
                     when (event) {
                         is DownloadManager.PlaylistEditEvent.Full -> pluralStr("playlist_full_tracks_not_added", event.rejected)
@@ -833,8 +835,22 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         get() = _showAddToPlaylistSheet
         set(value) {
             _showAddToPlaylistSheet = value
-            if (value) fetchOnlinePlaylistsForAdd()
+            if (value) {
+                fetchOnlinePlaylistsForAdd()
+            } else {
+                // Left behind, these tracks would go in instead of the next track the sheet is opened for.
+                tracksToAddInBulk = null
+                noticeToMove = null
+            }
         }
+
+    private val quickAddPlaylist = com.alananasss.kittytune.data.QuickAddPlaylist()
+    var playlistAddNotice by mutableStateOf<PlaylistAddNotice?>(null)
+        private set
+    private var playlistAddCount = 0
+
+    /** The add being corrected from its notice, while the sheet asks where the track should go instead. */
+    private var noticeToMove: PlaylistAddNotice? = null
     var tracksToAddInBulk by mutableStateOf<List<Track>?>(null)
     val userPlaylists = mutableStateListOf<LocalPlaylist>()
 
@@ -2611,6 +2627,10 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
                     playlists.sortedWith(compareByDescending<LocalPlaylist> { it.isUserCreated || it.id < 0 }.thenByDescending { it.addedAt })
                 userPlaylists.addAll(sorted)
             }
+        }
+
+        viewModelScope.launch {
+            MusicManager.playlistDeletedFlow.collect { stopQuickAdding(it) }
         }
 
         viewModelScope.launch {
@@ -7046,12 +7066,71 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         tracksToAddInBulk = tracks; trackForMenu = null; showAddToPlaylistSheet = true
     }
 
-    fun addToPlaylist(playlistId: Long, track: Track) {
-        DownloadManager.addTrackToPlaylist(playlistId, track); showAddToPlaylistSheet =
-            false; emitUiEvent(str("success_generic"))
+    private val accountForQuickAdd: Long
+        get() = if (TokenManager.isGuestMode()) 0L else TokenManager.activeAccountId()
+
+    /** Adds [track] to the playlist the last one went to, or asks which one when there is none to reuse. */
+    fun startAddToPlaylist(track: Track) {
+        showMenuSheet = false
+        val target = quickAddPlaylist.current(accountForQuickAdd)
+            ?.takeIf { it.id !in DownloadManager.deletedPlaylistIds.value }
+        if (target != null) {
+            // The playlist may have been renamed since.
+            val title = userPlaylists.firstOrNull { it.id == target.id }?.title ?: target.title
+            addToPlaylist(target.id, track, title)
+        } else {
+            askPlaylistFor(track)
+        }
     }
 
-    fun addTracksToPlaylist(playlistId: Long, tracks: List<Track>) {
+    private fun askPlaylistFor(track: Track) {
+        tracksToAddInBulk = null
+        trackForMenu = track
+        showAddToPlaylistSheet = true
+    }
+
+    fun addToPlaylist(playlistId: Long, track: Track, playlistTitle: String) {
+        val moved = noticeToMove?.takeIf { it.track.id == track.id }
+        showAddToPlaylistSheet = false
+        quickAddPlaylist.remember(playlistId, playlistTitle, accountForQuickAdd)
+        viewModelScope.launch {
+            if (moved?.playlistId == playlistId) return@launch
+            val alreadyThere = DownloadManager.isTrackInPlaylist(playlistId, track.id)
+            val added = DownloadManager.addTrackToPlaylist(playlistId, track)
+            val notice = PlaylistAddNotice(track, playlistId, playlistTitle, alreadyThere, ++playlistAddCount, added)
+            playlistAddNotice = notice
+            if (moved != null) launch { undoPlaylistAdd(moved) }
+            if (track.id !in added.await() && playlistAddNotice == notice) {
+                playlistAddNotice = notice.copy(alreadyThere = true)
+            }
+        }
+    }
+
+    /** Only what that add put there: a track that was already in the playlist stays. */
+    private suspend fun undoPlaylistAdd(notice: PlaylistAddNotice) {
+        if (notice.track.id in notice.added.await()) {
+            DownloadManager.removeTrackFromPlaylist(notice.playlistId, notice.track.id)
+        }
+    }
+
+    fun changePlaylistOfNotice() {
+        val notice = playlistAddNotice ?: return
+        playlistAddNotice = null
+        askPlaylistFor(notice.track)
+        noticeToMove = notice
+    }
+
+    fun hidePlaylistAddNotice(notice: PlaylistAddNotice) {
+        if (playlistAddNotice?.number == notice.number) playlistAddNotice = null
+    }
+
+    private fun stopQuickAdding(playlistId: Long) {
+        quickAddPlaylist.forget(playlistId)
+        if (playlistAddNotice?.playlistId == playlistId) playlistAddNotice = null
+    }
+
+    fun addTracksToPlaylist(playlistId: Long, tracks: List<Track>, playlistTitle: String) {
+        quickAddPlaylist.remember(playlistId, playlistTitle, accountForQuickAdd)
         DownloadManager.addTracksToPlaylistBulk(playlistId, tracks)
         viewModelScope.launch {
             showAddToPlaylistSheet = false
@@ -7060,13 +7139,9 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
     }
 
     fun createAndAddToPlaylist(name: String, track: Track) {
-        viewModelScope.launch(Dispatchers.IO) {
-            val id = DownloadManager.createUserPlaylist(name)
-            DownloadManager.addTrackToPlaylist(id, track)
-            withContext(Dispatchers.Main) {
-                showAddToPlaylistSheet = false
-                emitUiEvent(str("success_generic"))
-            }
+        viewModelScope.launch {
+            val id = withContext(Dispatchers.IO) { DownloadManager.createUserPlaylist(name) }
+            addToPlaylist(id, track, name)
         }
     }
 
@@ -7075,6 +7150,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
             val id = DownloadManager.createUserPlaylist(name)
             DownloadManager.addTracksToPlaylistBulk(id, tracks)
             withContext(Dispatchers.Main) {
+                quickAddPlaylist.remember(id, name, accountForQuickAdd)
                 showAddToPlaylistSheet = false
                 emitUiEvent(str("success_generic"))
             }

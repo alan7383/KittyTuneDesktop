@@ -4179,6 +4179,9 @@
     <string name="window_maximize">Maximieren</string>
     <string name="window_restore">Wiederherstellen</string>
     <string name="btn_exit_fullscreen">Vollbild beenden</string>
+    <string name="playlist_add_done">„%1$s“ zu %2$s hinzugefügt</string>
+    <string name="playlist_add_already_there">„%1$s“ ist schon in %2$s</string>
+    <string name="playlist_add_change">Ändern</string>
     <string name="lib_refresh">Bibliothek aktualisieren</string>
     <string name="lib_refreshing">Bibliothek wird aktualisiert…</string>
 </resources>
