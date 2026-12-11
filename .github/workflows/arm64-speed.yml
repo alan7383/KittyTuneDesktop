@@ -12,8 +12,6 @@ env:
   GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
   MACOSX_DEPLOYMENT_TARGET: '12.0'
   URL_25I6: https://github.com/graalvm/graalvm-ce-builds/releases/download/graal-25.6.5.1/graalvm-community-jdk-25i6-25.0.5.1_macos-aarch64_bin.tar.gz
-  URL_2502: https://github.com/graalvm/graalvm-ce-builds/releases/download/jdk-25.0.2/graalvm-community-jdk-25.0.2_macos-aarch64_bin.tar.gz
-  URL_2502_X64: https://github.com/graalvm/graalvm-ce-builds/releases/download/jdk-25.0.2/graalvm-community-jdk-25.0.2_macos-x64_bin.tar.gz
 jobs:
   # Everything up to native-image, once: the exact inputs saved as a bundle.
   bundle:
@@ -22,7 +20,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        graal: ['25i6', '2502']
+        graal: ['25i6']
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-java@v6
@@ -33,7 +31,7 @@ jobs:
       - name: GraalVM
         run: |
           mkdir -p "$RUNNER_TEMP/graal" && cd "$RUNNER_TEMP/graal"
-          curl -fsSL --retry 5 "${{ matrix.graal == '25i6' && env.URL_25I6 || env.URL_2502 }}" | tar xz
+          curl -fsSL --retry 5 "$URL_25I6" | tar xz
           echo "GH_GRAAL=$(echo "$PWD"/*/Contents/Home)" >> "$GITHUB_ENV"
       - name: Shim native-image so that it only writes a bundle
         run: |
@@ -68,14 +66,16 @@ jobs:
     needs: bundle
     if: ${{ !cancelled() }}
     runs-on: macos-latest
-    timeout-minutes: 150
+    timeout-minutes: 240
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { name: compact-young500, args: '-J-Xmx9g -J-Xmn500m -J-XX:+UseCompactObjectHeaders --parallelism=3' }
-          - { name: compact, args: '-J-Xmx9g -J-XX:+UseCompactObjectHeaders --parallelism=3' }
-          - { name: compact-serial, args: '-J-Xmx9g -J-Xmn500m -J-XX:+UseCompactObjectHeaders -J-XX:-UseParallelGC -J-XX:+UseSerialGC --parallelism=3' }
+          # Same GraalVM, same image options: only the compiler's own memory settings differ.
+          - { name: today, args: '-J-Xmx9g --parallelism=1' }
+          - { name: young500, args: '-J-Xmx9g -J-Xmn500m --parallelism=1' }
+          - { name: young500-3threads, args: '-J-Xmx9g -J-Xmn500m --parallelism=3' }
+          - { name: serial-young500, args: '-J-Xmx9g -J-Xmn500m -J-XX:-UseParallelGC -J-XX:+UseSerialGC --parallelism=1' }
     name: arm64 ${{ matrix.name }}
     steps:
       - uses: actions/download-artifact@v7
@@ -106,45 +106,3 @@ jobs:
             gc.log
             mem.log
           retention-days: 3
-
-  # The C queries need an arm64 machine; the rest of a cross build does not.
-  capcache:
-    needs: bundle
-    if: ${{ !cancelled() }}
-    runs-on: macos-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/download-artifact@v7
-        with: { name: bundle-2502, path: in }
-      - run: |
-          mkdir graal && cd graal && curl -fsSL --retry 5 "$URL_2502" | tar xz
-          echo "GH_GRAAL=$(echo "$PWD"/*/Contents/Home)" >> "$GITHUB_ENV"
-      - run: |
-          mkdir cap
-          "$GH_GRAAL/bin/native-image" --bundle-apply=in/app.nib -J-Xmx4g -H:+UnlockExperimentalVMOptions -H:CAPCacheDir="$PWD/cap" -H:+NewCAPCache -H:+ExitAfterCAPCache || true
-          ls -l cap | head -50; test -n "$(ls cap)"
-          cd "$GH_GRAAL" && ls lib/svm/clibraries lib/static && tar czf "$GITHUB_WORKSPACE/arm64-libs.tgz" lib/svm/clibraries/darwin-aarch64 lib/static/darwin-aarch64
-      - uses: actions/upload-artifact@v7
-        with:
-          name: capcache
-          path: |
-            cap
-            arm64-libs.tgz
-          retention-days: 3
-
-  cross:
-    needs: capcache
-    runs-on: macos-15-intel
-    timeout-minutes: 120
-    steps:
-      - uses: actions/download-artifact@v7
-        with: { name: bundle-2502, path: in }
-      - uses: actions/download-artifact@v7
-        with: { name: capcache, path: capin }
-      - run: |
-          mkdir graal && cd graal && curl -fsSL --retry 5 "$URL_2502_X64" | tar xz
-          echo "GH_GRAAL=$(echo "$PWD"/*/Contents/Home)" >> "$GITHUB_ENV"
-          tar xzf ../capin/arm64-libs.tgz -C "$(echo "$PWD"/*/Contents/Home)"
-      - run: |
-          time "$GH_GRAAL/bin/native-image" --bundle-apply=in/app.nib --target=darwin-aarch64 -H:+UnlockExperimentalVMOptions -H:CAPCacheDir="$PWD/capin/cap" -H:+UseCAPCache -H:-CheckToolchain -H:CCompilerOption=-arch -H:CCompilerOption=arm64 -H:NativeLinkerOption=-arch -H:NativeLinkerOption=arm64
-          find . -name 'KittyTune*' -size +50M -exec ls -l {} \; -exec file {} \;
