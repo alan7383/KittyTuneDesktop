@@ -44,7 +44,7 @@ jobs:
           sudo apt-get -o Acquire::Retries=3 install -y build-essential cmake ninja-build python3 zlib1g-dev patchelf libgtk-3-dev libdbus-1-dev libglib2.0-dev libx11-dev fakeroot python3-dbus python3-gi dbus-x11 xvfb xauth playerctl libasound2t64 libgl1 libegl1
       - name: Test D-Bus services and build the native app
         run: |
-          dbus-run-session -- bash scripts/gradle-retry.sh :test --tests '*NativeDemucsPlatformTest' --tests '*ConfiguredDemucsTest' --tests '*KaraokeOnnxFallbackTest' --tests '*LinuxOAuthCallbackTest' --tests '*MprisServiceTest*' --tests '*LazyAudioEngineTest*' --tests '*LocalMediaScanIndexTest*' --tests 'TimeStretcherTest' --tests '*AmbientPcmTest' --tests '*StreamingAmbientPlaybackTest' --tests '*RainPlayerTest' --tests '*LinuxUpdateAssetsTest' -PdesktopOnly=true -Pkotlin.compiler.execution.strategy=in-process --no-daemon --console=plain
+          dbus-run-session -- bash scripts/gradle-retry.sh :test --tests '*NativeDemucsPlatformTest' --tests '*ConfiguredDemucsTest' --tests '*KaraokeOnnxFallbackTest' --tests '*LinuxOAuthCallbackTest' --tests '*MprisServiceTest*' --tests '*LazyAudioEngineTest*' --tests '*LocalMediaScanIndexTest*' --tests 'TimeStretcherTest' --tests '*AmbientPcmTest' --tests '*StreamingAmbientPlaybackTest' --tests '*RainPlayerTest' --tests '*LinuxUpdateAssetsTest' -PdesktopOnly=true -Pkotlin.compiler.execution.strategy=in-process '-Dorg.gradle.jvmargs=-Xmx4g -Dfile.encoding=UTF-8' --max-workers=2 --no-daemon --console=plain
           mkdir -p build/reports
           vmstat -w 15 > build/reports/native-build-memory.log &
           memory_monitor=$!
