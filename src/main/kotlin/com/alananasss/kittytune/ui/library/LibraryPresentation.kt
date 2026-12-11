@@ -2,6 +2,7 @@ package com.alananasss.kittytune.ui.library
 
 import com.alananasss.kittytune.data.local.LibraryFolder
 import com.alananasss.kittytune.data.local.LibraryItemMeta
+import com.alananasss.kittytune.domain.StationLibraryItem
 import com.alananasss.kittytune.domain.Track
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -50,6 +51,22 @@ private suspend fun cancellationCheckpoint(): () -> Unit {
     context.ensureActive()
     var steps = 0
     return { if (++steps and 255 == 0) context.ensureActive() }
+}
+
+/** How many of the newest library entries are enough to notice a change. */
+internal const val LIBRARY_HEAD_SIZE = 20
+
+/** One number for the newest entries: another one means something was added, removed, renamed or filled. */
+internal fun libraryHeadOf(items: List<StationLibraryItem>): Int = items.take(LIBRARY_HEAD_SIZE).map { item ->
+    // SoundCloud renames its own mixes and changes their tracks every day: only which ones are there counts.
+    item.systemPlaylist?.urn ?: item.playlist?.let { listOf(it.id, it.title, it.trackCount) }
+}.hashCode()
+
+/** Whether a new entry would come among the first [LIBRARY_HEAD_SIZE]. */
+internal fun isNewestFirst(items: List<StationLibraryItem>): Boolean {
+    val dates = items.map { it.createdAt ?: return false }
+    val rest = dates.drop(LIBRARY_HEAD_SIZE).maxOrNull() ?: ""
+    return dates.take(LIBRARY_HEAD_SIZE).all { it >= rest } && dates.maxOrNull() == dates.firstOrNull()
 }
 
 /** The account's list, plus the likes made here that it does not have yet. */

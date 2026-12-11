@@ -1326,9 +1326,34 @@ private fun LibrarySearchRow(libraryViewModel: LibraryViewModel) {
         }
 
         Spacer(Modifier.width(6.dp))
+        if (!libraryViewModel.isGuestUser) {
+            LibraryRefreshButton(libraryViewModel.isLoading) { libraryViewModel.loadData(forceRefresh = true) }
+            Spacer(Modifier.width(2.dp))
+        }
         LibraryCategoryButton(libraryViewModel)
         Spacer(Modifier.width(2.dp))
         SortAndViewMenuButton(libraryViewModel)
+    }
+}
+
+/** For what changed elsewhere (the website, a phone): what changes here shows on its own. Turns while it loads. */
+@Composable
+internal fun LibraryRefreshButton(isLoading: Boolean, onRefresh: () -> Unit) {
+    val label = str(if (isLoading) "lib_refreshing" else "lib_refresh")
+    Tip(label) {
+        FilledTonalIconButton(
+            // Not disabled while loading: that would grey out the one thing showing that it works.
+            onClick = { if (!isLoading) onRefresh() },
+            shapes = IconButtonDefaults.shapes(),
+            modifier = Modifier.size(32.dp),
+        ) {
+            val turn = if (isLoading) com.alananasss.kittytune.ui.common.rememberAmbientLoop(periodMs = 1_000, to = 360f) else null
+            Icon(
+                Icons.Rounded.Refresh,
+                contentDescription = label,
+                modifier = Modifier.size(18.dp).graphicsLayer { rotationZ = turn?.value ?: 0f },
+            )
+        }
     }
 }
 
@@ -1452,19 +1477,6 @@ private fun SortAndViewMenuButton(libraryViewModel: LibraryViewModel) {
                 libraryViewModel.viewMode = mode
                 dismiss()
             }
-        }
-        // For what changed elsewhere (the website, a phone): what changes here shows on its own.
-        if (!libraryViewModel.isGuestUser) {
-            HorizontalDivider(Modifier.padding(vertical = 4.dp))
-            DropdownMenuItem(
-                text = { Text(str(if (libraryViewModel.isLoading) "lib_refreshing" else "lib_refresh")) },
-                leadingIcon = { Icon(Icons.Rounded.Refresh, contentDescription = null) },
-                enabled = !libraryViewModel.isLoading,
-                onClick = {
-                    libraryViewModel.loadData(forceRefresh = true)
-                    dismiss()
-                },
-            )
         }
     }
 }

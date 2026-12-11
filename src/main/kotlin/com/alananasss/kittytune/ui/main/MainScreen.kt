@@ -144,6 +144,8 @@ private fun MainAccountScreen(playerViewModel: PlayerViewModel) {
     val libraryViewModel: LibraryViewModel = viewModel { LibraryViewModel(AppInstance.application) }
     com.alananasss.kittytune.utils.StartupTimeline.markOnce("main screen: view models created")
     LaunchedEffect(playerViewModel) { playerViewModel.resetAccountProfile() }
+    val windowFocused = com.alananasss.kittytune.core.LocalWindowFocused.current
+    LaunchedEffect(windowFocused) { if (windowFocused) libraryViewModel.refreshPlaylistsIfStale() }
 
     val navController = rememberNavController()
     val playerPrefs = remember { com.alananasss.kittytune.data.local.PlayerPreferences() }
