@@ -103,6 +103,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextAlign
+import com.alananasss.kittytune.ui.player.lyrics.withEvenWords
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.min
@@ -687,37 +688,74 @@ private fun CoverAndLineLayout(
 /**
  * The line being sung, sliding up as the next one takes its place. Two lines tall whatever it says, so the
  * credit under it does not bob as short and long lines alternate.
+ *
+ * Drawn by the same renderer as every other view of the lyrics, from the same smooth position: it used to be the
+ * plain text of the line, set all at once, while the list, the panel and the floating card all fill the words in
+ * as they are sung. A line timed only as a whole fills the way it does in the floating card, with its words spread
+ * across it, unless the top-to-bottom sweep is chosen; the line arrives as the song reaches it, not up to a quarter
+ * of a second later on the player's next report.
  */
 @Composable
 private fun CurrentLyricLine(viewModel: PlayerViewModel, palette: FullPlayerPalette, modifier: Modifier = Modifier) {
-    val line by remember {
+    val position = com.alananasss.kittytune.ui.player.lyrics.rememberSmoothPosition(
+        positionMs = { viewModel.uiCurrentPosition },
+        isPlaying = viewModel.uiIsPlaying,
+        speed = viewModel.effectsState.speed,
+    )
+    val index by remember {
         androidx.compose.runtime.derivedStateOf {
             val lines = viewModel.lyricsLines
-            lines.getOrNull(
-                com.alananasss.kittytune.ui.player.lyrics.LyricsUtils.activeLineIndex(
-                    lines, viewModel.uiCurrentPosition + viewModel.lyricsOffset
-                )
-            )?.text.orEmpty()
+            val i = com.alananasss.kittytune.ui.player.lyrics.LyricsUtils.activeLineIndex(
+                lines, (position.value + viewModel.lyricsOffset).toLong()
+            )
+            // Breaks show as no line at all, as before.
+            if (lines.getOrNull(i)?.text.isNullOrBlank()) -1 else i
         }
     }
+    val style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold)
+    val twoRows = with(androidx.compose.ui.platform.LocalDensity.current) { style.lineHeight.toDp() * 2 }
     AnimatedContent(
-        targetState = line,
+        // Keyed on the line, not its words, so a line sung twice in a row still moves on.
+        targetState = index,
         transitionSpec = {
             (fadeIn(tween(320)) + slideInVertically(tween(320)) { it / 2 })
                 .togetherWith(fadeOut(tween(200)) + slideOutVertically(tween(200)) { -it / 2 })
         },
         label = "currentLyricLine",
-        modifier = modifier,
-    ) { text ->
-        androidx.compose.material3.Text(
-            text = text,
-            style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.Bold,
-            color = palette.bright,
-            minLines = 2,
-            maxLines = 2,
-            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-            modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.heightIn(min = twoRows),
+    ) { i ->
+        val lines = viewModel.lyricsLines
+        val raw = lines.getOrNull(i) ?: return@AnimatedContent
+        val isEven = raw.words.isEmpty()
+        val sweep = isEven && viewModel.lyricsSweepEnabled
+        val line = remember(raw, lines) {
+            val main = com.alananasss.kittytune.ui.player.lyrics.separateBackingVocals(raw).first
+            // A line timed only as a whole gets its words spread across it, ending where the next line starts.
+            if (isEven && !sweep) main.withEvenWords(lines.getOrNull(i + 1)?.startTime) else main
+        }
+        com.alananasss.kittytune.ui.player.lyrics.LyricLineText(
+            line = line,
+            isActive = true,
+            positionMs = { position.value + viewModel.lyricsOffset },
+            // Words spread evenly over a line are only worth showing as a smooth fill, as in the floating card.
+            wordSync = viewModel.isWordSyncEnabled || (isEven && !sweep),
+            fillEffect = viewModel.isAppleMusicEffectEnabled || (isEven && !sweep),
+            activeStyle = style,
+            inactiveStyle = style,
+            activeColor = palette.bright,
+            inactiveColor = palette.bright.copy(alpha = 0.45f),
+            unsungColor = palette.bright.copy(alpha = 0.45f),
+            textAlign = TextAlign.Start,
+            sweep = if (sweep) com.alananasss.kittytune.ui.player.lyrics.LyricSweepSpec(
+                brightColor = palette.bright,
+                dimColor = palette.bright.copy(alpha = 0.45f),
+                progress = {
+                    val start = raw.startTime.toFloat()
+                    val end = (raw.endTime.takeIf { it > raw.startTime } ?: lines.getOrNull(i + 1)?.startTime ?: (raw.startTime + 4_000L))
+                        .toFloat().coerceAtLeast(start + 1f)
+                    ((position.value + viewModel.lyricsOffset - start) / (end - start)).coerceIn(0f, 1f)
+                },
+            ) else null,
         )
     }
 }
