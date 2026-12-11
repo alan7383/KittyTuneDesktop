@@ -73,6 +73,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.draw.clipToBounds
@@ -122,27 +123,58 @@ import java.text.NumberFormat
  * songs, follow, pin to the library, and a menu with the rest.
  */
 /**
- * The stand-in banner for an artist with none: the best songs' covers side by side in one row, blurred together.
- *
- * The blur is applied to the whole row, not to each cover, so the joins between covers dissolve into each other. The
- * earlier version laid separately blurred patches over a base cover, and where a patch ended it left a hard stripe across
- * the banner.
+ * The stand-in banner for an artist with none (tester's list, 40): a field of the colour of their best song's sleeve,
+ * deep enough for the name to read on it, and their best songs' sleeves fanned out across its right side, sharp, as
+ * records laid on a table. The blurred row of covers it replaces read as a smudge.
  */
 @Composable
 private fun ArtistCoverCollage(covers: List<String>, modifier: Modifier = Modifier) {
-    Box(modifier.clipToBounds()) {
-        Row(Modifier.fillMaxSize().blur(64.dp).graphicsLayer { scaleX = 1.35f; scaleY = 1.35f }) {
-            covers.take(4).forEach { url ->
+    val scheme = MaterialTheme.colorScheme
+    val lead = covers.first()
+    var extracted by remember(lead) { mutableStateOf<Color?>(null) }
+    androidx.compose.runtime.LaunchedEffect(lead) {
+        extracted = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            com.alananasss.kittytune.ui.player.ArtworkPalette.dominantColorCached(lead, preferLight = false)
+        }?.let(::collageTone)
+    }
+    val base by androidx.compose.animation.animateColorAsState(extracted ?: scheme.surfaceContainerHigh, androidx.compose.animation.core.tween(450), label = "collageTone")
+    BoxWithConstraints(
+        modifier
+            .clipToBounds()
+            .background(Brush.linearGradient(listOf(base, androidx.compose.ui.graphics.lerp(base, Color.Black, 0.6f)))),
+    ) {
+        val side = maxHeight * 0.6f
+        val shown = covers.take(4)
+        val middle = (shown.size - 1) / 2f
+        Box(Modifier.align(Alignment.CenterEnd).padding(end = side * 0.55f).offset(y = -maxHeight * 0.08f)) {
+            // Outermost first, so the middle ones lie on top.
+            shown.indices.sortedByDescending { kotlin.math.abs(it - middle) }.forEach { i ->
+                val step = i - middle
                 AsyncImage(
-                    model = url,
+                    model = shown[i],
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
-                    modifier = Modifier.weight(1f).fillMaxHeight(),
+                    modifier = Modifier
+                        .size(side)
+                        .graphicsLayer {
+                            translationX = step * side.toPx() * 0.52f
+                            translationY = kotlin.math.abs(step) * side.toPx() * 0.06f
+                            rotationZ = step * 7f
+                        }
+                        .shadow(18.dp, RoundedCornerShape(14.dp))
+                        .clip(RoundedCornerShape(14.dp)),
                 )
             }
         }
-        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.3f)))
     }
+}
+
+/** The sleeve's colour, deep and not dull: the field the artist's name sits on. */
+private fun collageTone(color: Color): Color {
+    val hsv = FloatArray(3)
+    java.awt.Color.RGBtoHSB((color.red * 255).toInt(), (color.green * 255).toInt(), (color.blue * 255).toInt(), hsv)
+    val saturation = if (hsv[1] < 0.08f) hsv[1] else hsv[1].coerceIn(0.4f, 0.75f)
+    return Color.hsv(hsv[0] * 360f, saturation, hsv[2].coerceIn(0.3f, 0.5f))
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
