@@ -20,7 +20,7 @@ Si une 1.8 voyait la 2.0 comme « latest », elle essaierait de l'installer comm
 
 | Branche | Contenu | Version |
 |---|---|---|
-| `master` | Ligne native 2.x | `2.0.0` (build.gradle.kts) |
+| `master` | Ligne native 2.x | `2.1.0` (build.gradle.kts) |
 | `release/1.9` | Pont JVM 1.9 (ancien `master`, arrêté au 2 décembre 2026) | `1.9.0` |
 
 Ne supprime pas `release/1.9` tant que des 1.x peuvent exister. Un correctif du pont se fait sur `release/1.9`
@@ -28,9 +28,9 @@ Ne supprime pas `release/1.9` tant que des 1.x peuvent exister. Un correctif du 
 
 ## Ce qui est déjà en place (à ne pas casser)
 
-- **Drapeau « latest »** : la 2.x prendra « latest » après la période de transition décrite plus bas. En attendant,
-  le workflow `build-installers.yml` de `master` publie avec `make_latest: "false"` et celui de `release/1.9` avec
-  `"true"`. Décision
+- **Drapeau « latest »** : la 2.x le prend depuis la 2.1.0 (`make_latest: "true"` dans `build-installers.yml` de
+  `master`), après la période de transition décrite plus bas. Le workflow de `release/1.9` publie aussi avec
+  `"true"` : voir « Après » avant de sortir un correctif du pont. Décision
   assumée : une 1.8 qui lit `/releases/latest` voit la 2.x et ne sait pas l'installer ; il lui faut passer par la
   1.9 ou une installation manuelle.
 - **Détection de la 2.x** : la 1.9 et la 2.x lisent `GET /releases?per_page=30` et prennent la plus haute version
@@ -108,8 +108,7 @@ Vérifie :
   `"false"` sur `release/1.9` avant le tag.
 - La 2.0.0 est publiée le 5 décembre 2026 sans garder « latest » : la 1.9.0 le garde quelques jours, le temps que
   les 1.8 passent par le pont (une 1.8 Windows qui installe directement la 2.x ne se relance pas et remet des
-  raccourcis cassés). Vers le 9 décembre : `gh release edit v2.0.0 --latest`, puis repasser `make_latest` à `"true"`
-  sur `master` pour que les 2.0.x suivantes le prennent elles-mêmes.
+  raccourcis cassés). La transition est terminée : la 2.1.0 et les suivantes prennent « latest » elles-mêmes.
 
 ## Valider sans publier
 

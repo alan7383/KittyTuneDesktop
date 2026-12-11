@@ -421,11 +421,10 @@ jobs:
           name: ${{ github.ref_type == 'tag' && github.ref_name || 'KittyTune Desktop v1.0.20' }}
           draft: false
           prerelease: false
-          # "latest" stays on the 1.9 JVM bridge for now: 1.8 and older only read /releases/latest and cannot install
-          # a native package themselves (on Windows the app does not come back and its shortcuts break). 1.9 and 2.x
-          # find 2.x from the release list (UpdateManager.newestRelease). Once 1.8 is gone, hand "latest" to 2.x
-          # with `gh release edit v2.x.y --latest` and set this back to "true".
-          make_latest: "false"
+          # 2.x holds "latest" since 2.1.0. 2.0.0 left it to the 1.9 JVM bridge for a while, because 1.8 and older
+          # only read /releases/latest and cannot install a native package themselves: whoever is still there has to
+          # go through 1.9 or install by hand, as the release notes say.
+          make_latest: "true"
           body_path: CHANGELOG_RELEASE.md
           files: ./release-files/*
         env:
