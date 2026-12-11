@@ -4,12 +4,15 @@ import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.disk.DiskCache
 import coil3.intercept.Interceptor
+import coil3.map.Mapper
 import coil3.memory.MemoryCache
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import coil3.request.SuccessResult
 import coil3.size.pxOrElse
 import com.alananasss.kittytune.core.AppDirs
 import com.alananasss.kittytune.core.PerformanceSettings
+import java.io.File
+import java.net.URI
 
 object ImageLoaderFactory {
 
@@ -28,6 +31,14 @@ object ImageLoaderFactory {
         return ImageLoader.Builder(PlatformContext.INSTANCE)
             .components {
                 add(OkHttpNetworkFetcherFactory(callFactory = { okHttp }))
+                // Coil takes a file address literally: a space, "%20" in it, was looked for under that name and the
+                // saved cover was missing. It does not know Java's "file:/C:/" either.
+                add(Mapper<String, File> { data, _ ->
+                    when {
+                        data.startsWith("file:", ignoreCase = true) -> runCatching { File(URI(data)) }.getOrNull()
+                        else -> File(data).takeIf { it.isAbsolute }
+                    }
+                })
                 add(Interceptor { chain ->
                     val request = chain.request
                     val url = request.data as? String ?: return@Interceptor chain.proceed()
