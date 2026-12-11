@@ -93,8 +93,13 @@ jobs:
             if ($LASTEXITCODE) { throw "could not download $v" }
           }
           Copy-Item dist-win\*.msi "$env:KITTYTUNE_UPDATE_MSI_DIR\new.msi"
-          .\gradlew.bat :test --tests "*WindowsUpdateInstallTest" -PdesktopOnly=true --no-configuration-cache --info
-          if ($LASTEXITCODE) { throw 'the in-app update is broken' }
+          .\gradlew.bat :test --tests "*WindowsUpdateInstallTest" -PdesktopOnly=true --no-configuration-cache
+          $failed = $LASTEXITCODE
+          $report = [xml](Get-Content -Raw -Encoding UTF8 (Get-Item build\test-results\test\TEST-*WindowsUpdateInstallTest.xml))
+          $report.testsuite.'system-out'.'#cdata-section'
+          $report.testsuite.testcase.failure.message
+          # Skipped is not passed: the test must have run.
+          if ($failed -or $report.testsuite.skipped -ne '0') { throw 'the in-app update is broken' }
         shell: powershell
 
       - name: Upload Windows Artifacts

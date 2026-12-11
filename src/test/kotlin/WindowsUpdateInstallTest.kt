@@ -48,6 +48,10 @@ class WindowsUpdateInstallTest {
                 "INSERT INTO ``Upgrade`` (``UpgradeCode``,``VersionMax``,``Attributes``,``ActionProperty``) VALUES ('${property(new, "UpgradeCode")}','99.0.0.0',513,'KT_UPGRADE_DETECTED')") {
                 ${'$'}v = ${'$'}db.OpenView(${'$'}sql); [void]${'$'}v.Execute(); [void]${'$'}v.Close()
             }
+            # Windows takes two packages with one package code for the same one.
+            ${'$'}summary = ${'$'}db.SummaryInformation(1)
+            [void]${'$'}summary.GetType().InvokeMember('Property', [Reflection.BindingFlags]::SetProperty, ${'$'}null, ${'$'}summary, @(9, '{${java.util.UUID.randomUUID().toString().uppercase()}}'))
+            [void]${'$'}summary.Persist()
             [void]${'$'}db.Commit()
         """)
         assertUpdated(update(ownScript(next, version)), version, registered = "99.0.0.0")
@@ -81,6 +85,10 @@ class WindowsUpdateInstallTest {
         val (exit, output) = run(script)
         val text = log.takeIf { it.isFile }?.readText().orEmpty()
         println("--- updater, exit $exit\n$text")
+        // Windows Installer's own words on what stopped it.
+        val msiLog = File(work, "msi.log").takeIf { it.isFile && succeeds && exit != 0 }?.readBytes()?.toString(Charsets.UTF_16LE).orEmpty().lines()
+        val stopped = msiLog.indexOfFirst { "Return value 3" in it }
+        if (stopped >= 0) println("--- msiexec\n" + msiLog.subList(maxOf(0, stopped - 25), minOf(msiLog.size, stopped + 3)).joinToString("\n"))
         stopKittyTune()
         assertEquals(succeeds, exit == 0, "$text\n$output")
         return text
@@ -97,10 +105,10 @@ class WindowsUpdateInstallTest {
         assertEquals(registered, products().single().substringBefore('|'), "one KittyTune only, of the version installed")
     }
 
-    /** version|folder of every KittyTune registered for this user, under any code. */
+    /** version|folder of every KittyTune registered, under any code. Not `Products`: an elevated process gets no per-user one from it. */
     private fun products() = powershell("""
         ${'$'}i = New-Object -ComObject WindowsInstaller.Installer
-        foreach (${'$'}p in ${'$'}i.Products) { if (${'$'}i.ProductInfo(${'$'}p, 'ProductName') -eq 'KittyTune') { ${'$'}i.ProductInfo(${'$'}p, 'VersionString') + '|' + ${'$'}i.ProductInfo(${'$'}p, 'InstallLocation') } }
+        foreach (${'$'}p in @(${'$'}i.ProductsEx('', '', 7) | ForEach-Object { ${'$'}_.ProductCode() })) { if (${'$'}i.ProductInfo(${'$'}p, 'ProductName') -eq 'KittyTune') { ${'$'}i.ProductInfo(${'$'}p, 'VersionString') + '|' + ${'$'}i.ProductInfo(${'$'}p, 'InstallLocation') } }
     """).lines().filter { it.isNotBlank() }
 
     private fun property(msi: File, name: String) = powershell("""
@@ -115,7 +123,7 @@ class WindowsUpdateInstallTest {
 
     private fun remove() = powershell("""
         ${'$'}i = New-Object -ComObject WindowsInstaller.Installer
-        foreach (${'$'}c in @(${'$'}i.Products)) { if (${'$'}i.ProductInfo(${'$'}c, 'ProductName') -eq 'KittyTune') {
+        foreach (${'$'}c in @(${'$'}i.ProductsEx('', '', 7) | ForEach-Object { ${'$'}_.ProductCode() })) { if (${'$'}i.ProductInfo(${'$'}c, 'ProductName') -eq 'KittyTune') {
             ${'$'}p = Start-Process msiexec.exe -ArgumentList '/x', ${'$'}c, '/qn', '/norestart' -Wait -PassThru
             if (${'$'}p.ExitCode -ne 0) { throw "msiexec /x: ${'$'}(${'$'}p.ExitCode)" }
         } }
