@@ -1920,6 +1920,10 @@
     <string name="mix_dislike">Nem tetszik</string>
     <string name="full_player_bg_style">Háttér stílus</string>
     <string name="full_player_bg_apple_music">Apple Music</string>
+    <string name="full_player_theme">Teljes képernyő stílusa</string>
+    <string name="full_player_theme_apple_music">Apple Music</string>
+    <string name="full_player_theme_sonora">Sonora</string>
+    <string name="full_player_theme_material">Material 3</string>
     <string name="full_player_layout">Elrendezés</string>
     <string name="full_player_layout_right">Szöveg jobbra</string>
     <string name="full_player_layout_left">Szöveg balra</string>

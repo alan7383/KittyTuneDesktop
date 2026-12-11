@@ -384,7 +384,20 @@ private fun DriftSync(viewModel: PlayerViewModel) {
 @Composable
 private fun ColumnScope.LookTab(viewModel: PlayerViewModel, knobs: ModeKnobs, isFullScreen: Boolean) {
     if (isFullScreen) {
-        ChoiceRow(
+        val theme = viewModel.fullPlayerTheme
+        // The look of the whole screen first: the rest of these choices depend on it.
+        ChoiceRow(icon = Icons.Rounded.Palette, title = str("full_player_theme")) {
+            ExpressiveConnectedButtonGroup(
+                options = com.alananasss.kittytune.data.local.FullPlayerTheme.entries,
+                selectedOption = theme,
+                onOptionSelected = { viewModel.updateFullPlayerTheme(it) },
+                fillMaxWidth = true,
+                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp),
+                labelProvider = { ChoiceLabel(themeLabel(it)) },
+            )
+        }
+        // Material 3 draws its own tonal surface from the sleeve; the other two sit on the chosen background.
+        if (theme != com.alananasss.kittytune.data.local.FullPlayerTheme.MATERIAL_3) ChoiceRow(
             icon = Icons.Rounded.Wallpaper,
             title = str("full_player_bg_style"),
         ) {
@@ -397,6 +410,8 @@ private fun ColumnScope.LookTab(viewModel: PlayerViewModel, knobs: ModeKnobs, is
                 sketch = { BackgroundSketch(it) },
             )
         }
+        // The layouts, the credit's alignment and the sleeve's feather and zoom are the Apple Music screen's.
+        if (theme == com.alananasss.kittytune.data.local.FullPlayerTheme.APPLE_MUSIC) {
         ChoiceRow(icon = Icons.Rounded.Dashboard, title = str("full_player_layout")) {
             SketchChoices(
                 options = FullPlayerLayout.entries,
@@ -458,6 +473,7 @@ private fun ColumnScope.LookTab(viewModel: PlayerViewModel, knobs: ModeKnobs, is
             onChange = { viewModel.updateFullPlayerCoverScale(it) },
             onReset = { viewModel.updateFullPlayerCoverScale(1f) },
         )
+        }
     }
     ChoiceRow(icon = Icons.Rounded.TextFields, title = str("pref_lyrics_font_title")) {
         val fonts = listOf(LyricsFont.APPLE, LyricsFont.APP_DEFAULT)
@@ -1154,6 +1170,13 @@ private fun infoAlignLabel(align: FullPlayerInfoAlign): String = when (align) {
 private fun heartSideLabel(side: FullPlayerHeartSide): String = when (side) {
     FullPlayerHeartSide.START -> str("full_player_align_left")
     FullPlayerHeartSide.END -> str("full_player_align_right")
+}
+
+@Composable
+private fun themeLabel(theme: com.alananasss.kittytune.data.local.FullPlayerTheme): String = when (theme) {
+    com.alananasss.kittytune.data.local.FullPlayerTheme.APPLE_MUSIC -> str("full_player_theme_apple_music")
+    com.alananasss.kittytune.data.local.FullPlayerTheme.SONORA -> str("full_player_theme_sonora")
+    com.alananasss.kittytune.data.local.FullPlayerTheme.MATERIAL_3 -> str("full_player_theme_material")
 }
 
 @Composable

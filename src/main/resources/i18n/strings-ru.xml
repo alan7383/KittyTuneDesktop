@@ -1962,6 +1962,10 @@
     <string name="mix_dislike">Не нравится</string>
     <string name="full_player_bg_style">Стиль фона</string>
     <string name="full_player_bg_apple_music">Apple Music</string>
+    <string name="full_player_theme">Стиль полноэкранного режима</string>
+    <string name="full_player_theme_apple_music">Apple Music</string>
+    <string name="full_player_theme_sonora">Sonora</string>
+    <string name="full_player_theme_material">Material 3</string>
     <string name="full_player_layout">Расположение</string>
     <string name="full_player_layout_right">Текст справа</string>
     <string name="full_player_layout_left">Текст слева</string>

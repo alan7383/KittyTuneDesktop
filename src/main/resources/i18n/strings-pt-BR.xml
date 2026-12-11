@@ -1957,6 +1957,10 @@
     <string name="mix_dislike">Não curti</string>
     <string name="full_player_bg_style">Estilo do fundo</string>
     <string name="full_player_bg_apple_music">Apple Music</string>
+    <string name="full_player_theme">Estilo da tela cheia</string>
+    <string name="full_player_theme_apple_music">Apple Music</string>
+    <string name="full_player_theme_sonora">Sonora</string>
+    <string name="full_player_theme_material">Material 3</string>
     <string name="full_player_layout">Layout</string>
     <string name="full_player_layout_right">Texto à direita</string>
     <string name="full_player_layout_left">Texto à esquerda</string>

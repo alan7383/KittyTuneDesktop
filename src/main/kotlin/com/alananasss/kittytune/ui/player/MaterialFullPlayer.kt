@@ -1,0 +1,446 @@
+package com.alananasss.kittytune.ui.player
+
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.QueueMusic
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.FavoriteBorder
+import androidx.compose.material.icons.rounded.Lyrics
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Repeat
+import androidx.compose.material.icons.rounded.RepeatOne
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Shuffle
+import androidx.compose.material.icons.rounded.SkipNext
+import androidx.compose.material.icons.rounded.SkipPrevious
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material3.ButtonGroupDefaults
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import com.alananasss.kittytune.core.str
+import com.alananasss.kittytune.ui.player.cover.AnimatedArtwork
+
+/**
+ * The Material 3 full player (tester's list, 2): the full screen made to look like the rest of KittyTune instead of
+ * like Apple Music. Everything is Material 3 Expressive, in a dark scheme generated from the playing sleeve:
+ *
+ * - The sleeve cut to one of Material's expressive shapes, the same for the same song, morphing into the next song's
+ *   shape and turning slowly while the music plays (after Essentials' ambient music and the media card of the ii
+ *   dotfiles). A click turns it over to show what plays next (tester's list, 8).
+ * - The transport as a connected button group, the play button a wide pill that rounds off while playing, every
+ *   button rounding further while pressed.
+ * - The words in a tonal surface beside it, with a connected toggle between them and the queue.
+ *
+ * Depth is tonal, not shadows, as Material 3 asks.
+ */
+@Composable
+internal fun MaterialFullPlayer(
+    viewModel: PlayerViewModel,
+    palette: FullPlayerPalette,
+    showText: Boolean,
+    onToggleText: () -> Unit,
+    onSearch: () -> Unit,
+    onSettings: () -> Unit,
+    onExit: () -> Unit,
+) {
+    val scheme = rememberCoverColorScheme(fallbackSeed = palette.mesh.firstOrNull() ?: palette.base)
+    MaterialTheme(colorScheme = scheme, typography = MaterialTheme.typography, shapes = MaterialTheme.shapes) {
+        MaterialFullPlayerContent(viewModel, showText, onToggleText, onSearch, onSettings, onExit)
+    }
+}
+
+@Composable
+private fun MaterialFullPlayerContent(
+    viewModel: PlayerViewModel,
+    showText: Boolean,
+    onToggleText: () -> Unit,
+    onSearch: () -> Unit,
+    onSettings: () -> Unit,
+    onExit: () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    // The palette the shared pieces (lyrics, seek bar, volume) are drawn with, in this scheme's roles.
+    val textPalette = remember(scheme) { FullPlayerPalette(scheme.surfaceContainer, listOf(scheme.primary), scheme.onSurface, scheme.onSurfaceVariant) }
+    val accentPalette = remember(scheme) { FullPlayerPalette(scheme.surfaceContainer, listOf(scheme.primary), scheme.primary, scheme.onSurfaceVariant) }
+    var showQueue by remember { mutableStateOf(false) }
+    val besideShare by animateFloatAsState(
+        if (showText) 1f else 0f,
+        spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow),
+        label = "m3Beside",
+    )
+
+    BoxWithConstraints(
+        Modifier
+            .fillMaxSize()
+            // Tonal: the surface, warmed at the top by the sleeve's primary container.
+            .background(Brush.verticalGradient(listOf(scheme.primaryContainer.copy(alpha = 0.35f), scheme.surface, scheme.surfaceContainerLowest))),
+    ) {
+        val portrait = maxHeight > maxWidth
+        if (portrait) {
+            Column(
+                Modifier.fillMaxSize().padding(start = 24.dp, end = 24.dp, top = 72.dp, bottom = 24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                if (showText && viewModel.hasLyrics) {
+                    MaterialSidePane(viewModel, textPalette, showQueue, { showQueue = it }, Modifier.weight(1f).fillMaxWidth())
+                    Spacer(Modifier.height(16.dp))
+                } else {
+                    Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                        MaterialCover(viewModel, Modifier.widthIn(max = 460.dp).fillMaxWidth().aspectRatio(1f))
+                    }
+                    Spacer(Modifier.height(24.dp))
+                }
+                MaterialNowPlaying(viewModel, accentPalette, showText, onToggleText, Modifier.widthIn(max = 520.dp))
+            }
+        } else {
+            Row(
+                Modifier.fillMaxSize().padding(start = 48.dp, end = 32.dp, top = 72.dp, bottom = 32.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(
+                    Modifier.weight(1f).fillMaxSize(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    BoxWithConstraints(Modifier.weight(1f, fill = false)) {
+                        val side = minOf(maxWidth, maxHeight - 250.dp, 520.dp).coerceAtLeast(160.dp)
+                        MaterialCover(viewModel, Modifier.size(side))
+                    }
+                    Spacer(Modifier.height(28.dp))
+                    MaterialNowPlaying(viewModel, accentPalette, showText, onToggleText, Modifier.widthIn(max = 520.dp))
+                }
+                if (besideShare > 0.01f) {
+                    Spacer(Modifier.width(32.dp * besideShare))
+                    MaterialSidePane(
+                        viewModel, textPalette, showQueue, { showQueue = it },
+                        Modifier.weight(1.15f * besideShare).fillMaxSize().graphicsLayer { alpha = besideShare },
+                    )
+                }
+            }
+        }
+
+        // Top bar actions: tonal icon buttons, as the app's own toolbars.
+        Row(
+            Modifier.align(Alignment.TopEnd).padding(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            com.alananasss.kittytune.ui.together.TogetherSyncBadge()
+            com.alananasss.kittytune.ui.together.TogetherReactionButton(tint = scheme.onSurfaceVariant)
+            TonalAction(Icons.Rounded.Search, str("lyrics_manual_search"), onSearch)
+            TonalAction(Icons.Rounded.Tune, str("pref_lyrics_title"), onSettings)
+            TonalAction(Icons.Rounded.Close, str("lyrics_exit_fullscreen"), onExit)
+        }
+    }
+}
+
+@Composable
+private fun TonalAction(icon: ImageVector, label: String, onClick: () -> Unit) {
+    FilledTonalIconButton(
+        onClick = onClick,
+        shapes = IconButtonDefaults.shapes(),
+        modifier = Modifier.focusProperties { canFocus = false },
+    ) {
+        Icon(icon, contentDescription = label)
+    }
+}
+
+/** The sleeve in its song's shape, turning over to what plays next. */
+@Composable
+private fun MaterialCover(viewModel: PlayerViewModel, modifier: Modifier) {
+    val track = viewModel.uiCurrentTrack ?: return
+    val scheme = MaterialTheme.colorScheme
+    var flipped by remember { mutableStateOf(false) }
+    val shape = rememberTrackShape(trackKey = track.id, playing = { viewModel.uiIsPlaying })
+    FlipCover(
+        flipped = flipped,
+        modifier = modifier,
+        front = {
+            AnimatedArtwork(
+                artworkUrl = track.fullResArtwork,
+                animatedCoverUrl = viewModel.uiCurrentAnimatedCoverUrl,
+                isPlaying = viewModel.uiIsPlaying,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .trackShapeClip(shape)
+                    .background(scheme.surfaceContainerHighest)
+                    .clickable { flipped = true },
+            )
+        },
+        back = {
+            Surface(
+                shape = RoundedCornerShape(32.dp),
+                color = scheme.surfaceContainerHigh,
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                Column {
+                    Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(str("queue_up_next"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = scheme.onSurface, modifier = Modifier.weight(1f))
+                        IconButton(onClick = { flipped = false }, shapes = IconButtonDefaults.shapes()) {
+                            Icon(Icons.Rounded.Close, contentDescription = str("btn_close"), tint = scheme.onSurfaceVariant)
+                        }
+                    }
+                    UpNextList(viewModel, scheme.onSurface, scheme.onSurfaceVariant, Modifier.fillMaxSize().padding(horizontal = 8.dp), header = false)
+                }
+            }
+        },
+    )
+}
+
+/** Title, artist, the seek bar, the connected transport and the volume. */
+@Composable
+private fun MaterialNowPlaying(
+    viewModel: PlayerViewModel,
+    accent: FullPlayerPalette,
+    showText: Boolean,
+    onToggleText: () -> Unit,
+    modifier: Modifier,
+) {
+    val track = viewModel.uiCurrentTrack ?: return
+    val scheme = MaterialTheme.colorScheme
+    Column(modifier.fillMaxWidth()) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(track.title.orEmpty(), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = scheme.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(track.displayArtist, style = MaterialTheme.typography.titleMedium, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            ToggleAction(
+                checked = viewModel.uiIsLiked,
+                icon = if (viewModel.uiIsLiked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                label = str("player_like"),
+                onClick = { viewModel.toggleLike() },
+            )
+            IconButton(
+                onClick = { viewModel.uiCurrentTrack?.let { viewModel.showTrackOptions(it, fromPlayer = true) } },
+                shapes = IconButtonDefaults.shapes(),
+                modifier = Modifier.focusProperties { canFocus = false },
+            ) {
+                Icon(Icons.Rounded.MoreVert, contentDescription = str("btn_more"), tint = scheme.onSurfaceVariant)
+            }
+        }
+        Spacer(Modifier.height(16.dp))
+        FullPlayerSeekBar(viewModel, accent)
+        Spacer(Modifier.height(12.dp))
+        // The transport, connected: the outer ends fully round, the joins tight, the play button the widest.
+        Row(
+            Modifier.fillMaxWidth().height(TRANSPORT_HEIGHT),
+            horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
+        ) {
+            ConnectedButton(
+                icon = Icons.Rounded.Shuffle, label = "Shuffle",
+                container = if (viewModel.uiShuffleEnabled) scheme.tertiaryContainer else scheme.surfaceContainerHighest,
+                content = if (viewModel.uiShuffleEnabled) scheme.onTertiaryContainer else scheme.onSurfaceVariant,
+                position = ButtonPosition.Start, modifier = Modifier.weight(0.8f),
+                onClick = { viewModel.toggleShuffle() },
+            )
+            ConnectedButton(
+                icon = Icons.Rounded.SkipPrevious, label = str("player_previous"),
+                container = scheme.secondaryContainer, content = scheme.onSecondaryContainer,
+                position = ButtonPosition.Middle, modifier = Modifier.weight(1f),
+                onClick = { viewModel.smartPrevious() },
+            )
+            PlayPauseButton(viewModel, Modifier.weight(1.6f))
+            ConnectedButton(
+                icon = Icons.Rounded.SkipNext, label = str("player_next"),
+                container = scheme.secondaryContainer, content = scheme.onSecondaryContainer,
+                position = ButtonPosition.Middle, modifier = Modifier.weight(1f),
+                onClick = { viewModel.playNext() },
+            )
+            ConnectedButton(
+                icon = if (viewModel.uiRepeatMode == RepeatMode.ONE) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat, label = "Repeat",
+                container = if (viewModel.uiRepeatMode != RepeatMode.NONE) scheme.tertiaryContainer else scheme.surfaceContainerHighest,
+                content = if (viewModel.uiRepeatMode != RepeatMode.NONE) scheme.onTertiaryContainer else scheme.onSurfaceVariant,
+                position = ButtonPosition.End, modifier = Modifier.weight(0.8f),
+                onClick = { viewModel.toggleRepeatMode() },
+            )
+        }
+        Spacer(Modifier.height(12.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f)) { FullPlayerVolumeBar(viewModel, accent) }
+            Spacer(Modifier.width(8.dp))
+            ToggleAction(checked = showText, icon = Icons.Rounded.Lyrics, label = str("player_lyrics"), onClick = onToggleText)
+        }
+    }
+}
+
+private val TRANSPORT_HEIGHT: Dp = 64.dp
+
+private enum class ButtonPosition { Start, Middle, End }
+
+/**
+ * One button of the connected transport: the outer corner of the group fully round, the inner ones tight, and every
+ * corner rounding off further while pressed, on a spring, as Material 3 Expressive's button groups do.
+ */
+@Composable
+private fun ConnectedButton(
+    icon: ImageVector,
+    label: String,
+    container: Color,
+    content: Color,
+    position: ButtonPosition,
+    modifier: Modifier,
+    onClick: () -> Unit,
+) {
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val full = TRANSPORT_HEIGHT / 2
+    val inner by animateDpAsState(if (pressed) full else INNER_CORNER, spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessMedium), label = "innerCorner")
+    val start = if (position == ButtonPosition.Start) full else inner
+    val end = if (position == ButtonPosition.End) full else inner
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(topStart = start, bottomStart = start, topEnd = end, bottomEnd = end),
+        color = container,
+        contentColor = content,
+        interactionSource = interaction,
+        modifier = modifier.fillMaxSize().focusProperties { canFocus = false },
+    ) {
+        Box(contentAlignment = Alignment.Center) { Icon(icon, contentDescription = label, modifier = Modifier.size(28.dp)) }
+    }
+}
+
+private val INNER_CORNER: Dp = 10.dp
+
+/** The widest of the group, in the primary role: a soft square while paused that rounds into a pill while playing. */
+@Composable
+private fun PlayPauseButton(viewModel: PlayerViewModel, modifier: Modifier) {
+    val scheme = MaterialTheme.colorScheme
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val corner by animateDpAsState(
+        when {
+            pressed -> TRANSPORT_HEIGHT / 2
+            viewModel.uiIsPlaying -> TRANSPORT_HEIGHT / 2
+            else -> 18.dp
+        },
+        spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessMediumLow),
+        label = "playCorner",
+    )
+    Surface(
+        onClick = { viewModel.togglePlayPause() },
+        shape = RoundedCornerShape(corner),
+        color = scheme.primary,
+        contentColor = scheme.onPrimary,
+        interactionSource = interaction,
+        modifier = modifier.fillMaxSize().focusProperties { canFocus = false },
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(
+                if (viewModel.uiIsPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                contentDescription = str("player_play_pause"),
+                modifier = Modifier.size(36.dp),
+            )
+        }
+    }
+}
+
+/** An icon button that fills in the secondary container while on. */
+@Composable
+private fun ToggleAction(checked: Boolean, icon: ImageVector, label: String, onClick: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    IconButton(
+        onClick = onClick,
+        shapes = IconButtonDefaults.shapes(),
+        colors = IconButtonDefaults.iconButtonColors(
+            containerColor = if (checked) scheme.secondaryContainer else Color.Transparent,
+            contentColor = if (checked) scheme.onSecondaryContainer else scheme.onSurfaceVariant,
+        ),
+        modifier = Modifier.focusProperties { canFocus = false },
+    ) {
+        Icon(icon, contentDescription = label)
+    }
+}
+
+/** The words, or what plays next, in a tonal surface with a connected toggle between the two. */
+@Composable
+private fun MaterialSidePane(
+    viewModel: PlayerViewModel,
+    textPalette: FullPlayerPalette,
+    showQueue: Boolean,
+    onShowQueue: (Boolean) -> Unit,
+    modifier: Modifier,
+) {
+    val scheme = MaterialTheme.colorScheme
+    Surface(shape = RoundedCornerShape(32.dp), color = scheme.surfaceContainerLow, modifier = modifier) {
+        Column(Modifier.padding(16.dp)) {
+            com.alananasss.kittytune.ui.common.ExpressiveConnectedButtonGroup(
+                options = listOf(false, true),
+                selectedOption = showQueue || !viewModel.hasLyrics,
+                onOptionSelected = onShowQueue,
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                labelProvider = { queue -> Text(if (queue) str("queue_up_next") else str("player_lyrics")) },
+                iconProvider = { queue ->
+                    Icon(if (queue) Icons.AutoMirrored.Rounded.QueueMusic else Icons.Rounded.Lyrics, contentDescription = null, modifier = Modifier.size(18.dp))
+                },
+            )
+            Spacer(Modifier.height(8.dp))
+            AnimatedContent(
+                targetState = showQueue || !viewModel.hasLyrics,
+                transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(150)) },
+                label = "m3SidePane",
+                modifier = Modifier.weight(1f),
+            ) { queue ->
+                if (queue) {
+                    UpNextList(viewModel, scheme.onSurface, scheme.onSurfaceVariant, Modifier.fillMaxSize(), header = false)
+                } else {
+                    Box(Modifier.fillMaxSize().clip(RoundedCornerShape(24.dp))) { LyricsOnCoverColour(viewModel, textPalette) }
+                }
+            }
+        }
+    }
+}

@@ -486,6 +486,9 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         private set
     var fullPlayerLayout by mutableStateOf(playerPrefs.getFullPlayerLayout())
         private set
+    /** The look of the whole full-screen player: Apple Music, Sonora or Material 3. */
+    var fullPlayerTheme by mutableStateOf(playerPrefs.getFullPlayerTheme())
+        private set
     var fullPlayerInfoAlign by mutableStateOf(playerPrefs.getFullPlayerInfoAlign())
         private set
     var fullPlayerHeartSide by mutableStateOf(playerPrefs.getFullPlayerHeartSide())
@@ -6367,6 +6370,11 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
     fun updateFullPlayerBgStyle(style: com.alananasss.kittytune.data.local.FullPlayerBgStyle) {
         fullPlayerBgStyle = style
         playerPrefs.setFullPlayerBgStyle(style)
+    }
+
+    fun updateFullPlayerTheme(theme: com.alananasss.kittytune.data.local.FullPlayerTheme) {
+        fullPlayerTheme = theme
+        playerPrefs.setFullPlayerTheme(theme)
     }
 
     fun updateFullPlayerLayout(layout: com.alananasss.kittytune.data.local.FullPlayerLayout) {

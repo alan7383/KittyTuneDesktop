@@ -1805,6 +1805,10 @@
     </plurals>
     <string name="feed_refresh">Làm mới bảng tin</string>
     <string name="full_player_bg_apple_music">Apple Music</string>
+    <string name="full_player_theme">Kiểu toàn màn hình</string>
+    <string name="full_player_theme_apple_music">Apple Music</string>
+    <string name="full_player_theme_sonora">Sonora</string>
+    <string name="full_player_theme_material">Material 3</string>
     <string name="full_player_layout">Bố cục</string>
     <string name="full_player_layout_right">Lời bên phải</string>
     <string name="full_player_layout_left">Lời bên trái</string>

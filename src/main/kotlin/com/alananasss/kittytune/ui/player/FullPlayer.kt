@@ -262,7 +262,9 @@ fun FullPlayerScreen(viewModel: PlayerViewModel, onExitFullScreen: () -> Unit) {
                 }
             }
     ) {
-        FullPlayerBackground(
+        val theme = viewModel.fullPlayerTheme
+        // The Material 3 player draws its own tonal surface; the other two sit on the chosen background.
+        if (theme != com.alananasss.kittytune.data.local.FullPlayerTheme.MATERIAL_3) FullPlayerBackground(
             style = viewModel.fullPlayerBgStyle,
             palette = palette,
             drift = { drift.value },
@@ -295,6 +297,28 @@ fun FullPlayerScreen(viewModel: PlayerViewModel, onExitFullScreen: () -> Unit) {
             end = endGutter,
         )
 
+        when (theme) {
+        com.alananasss.kittytune.data.local.FullPlayerTheme.SONORA -> SonoraFullPlayer(
+            viewModel = viewModel,
+            palette = palette,
+            drift = { drift.value },
+            showText = showText,
+            onToggleText = toggleLyricsAction,
+            quickSettingsOpen = showQuickSettings,
+            onSearch = { viewModel.isSearchingLyrics = true },
+            onSettings = { showQuickSettings = true },
+            onExit = onExitFullScreen,
+        )
+        com.alananasss.kittytune.data.local.FullPlayerTheme.MATERIAL_3 -> MaterialFullPlayer(
+            viewModel = viewModel,
+            palette = palette,
+            showText = showText,
+            onToggleText = toggleLyricsAction,
+            onSearch = { viewModel.isSearchingLyrics = true },
+            onSettings = { showQuickSettings = true },
+            onExit = onExitFullScreen,
+        )
+        com.alananasss.kittytune.data.local.FullPlayerTheme.APPLE_MUSIC -> {
         // The single line suits a tall window as well as a wide one, so it is the one layout a portrait window
         // honours; the others become the stacked portrait layout below (issue #33, round 5).
         if (layout == FullPlayerLayout.COVER_AND_LINE) {
@@ -431,6 +455,8 @@ fun FullPlayerScreen(viewModel: PlayerViewModel, onExitFullScreen: () -> Unit) {
                 tint = palette.dim,
                 onClick = onExitFullScreen,
             )
+        }
+        }
         }
 
         // Screensaver overlay — fades in over the full player after idle timeout or manual trigger.
@@ -771,7 +797,7 @@ private const val LYRICS_SHARE = 1.3f
  * does, and why a pale pink cover still gives a screen you can read. The bloom is the same hue lifted, not
  * white, or it would read as a lens flare rather than as light on a wall.
  */
-private class FullPlayerPalette(
+internal class FullPlayerPalette(
     val base: Color,
     /** Four soft lights of the record's own hue family, for [drawMesh]. */
     val mesh: List<Color>,
@@ -780,7 +806,7 @@ private class FullPlayerPalette(
 )
 
 @Composable
-private fun FullPlayerBackground(
+internal fun FullPlayerBackground(
     style: FullPlayerBgStyle,
     palette: FullPlayerPalette,
     drift: () -> Float,
@@ -1074,7 +1100,7 @@ private fun spreadFrom(seed: Color): List<Color> {
 private const val COLOUR_TRAVEL_MS = 900
 
 @Composable
-private fun LyricsOnCoverColour(viewModel: PlayerViewModel, palette: FullPlayerPalette) {
+internal fun LyricsOnCoverColour(viewModel: PlayerViewModel, palette: FullPlayerPalette) {
     // Faded at both ends. "Les lyrics à droite il faut le refaire car y'a pas de fond dégradé en sombre en
     // bas" — without it the lines are cut off mid-letter by the bottom of the window, which is the one detail
     // that makes a column of huge type look like a clipped list rather than like text passing through
@@ -1289,7 +1315,7 @@ private val COVER_MAX_ALONE = 620.dp
  * dots stay where they were, in the transport row, because he asked for them there.
  */
 @Composable
-private fun TrackCredit(viewModel: PlayerViewModel, palette: FullPlayerPalette) {
+internal fun TrackCredit(viewModel: PlayerViewModel, palette: FullPlayerPalette) {
     val track = viewModel.uiCurrentTrack ?: return
     val align = viewModel.fullPlayerInfoAlign
     // Centred text lets the heart go either side; at an edge it takes the other one (issue #66).
@@ -1507,7 +1533,7 @@ private fun FullPlayerControls(
  * anywhere on the row.
  */
 @Composable
-private fun FullPlayerVolumeBar(
+internal fun FullPlayerVolumeBar(
     viewModel: PlayerViewModel,
     palette: FullPlayerPalette,
 ) {
@@ -1558,7 +1584,7 @@ private fun FullPlayerVolumeBar(
 }
 
 /** Space between a [QuietButton]'s touch target and its glyph, on each side. */
-private val QUIET_BUTTON_INSET = 9.dp
+internal val QUIET_BUTTON_INSET = 9.dp
 
 /** The same for the volume row's 18 dp speaker. */
 private val VOLUME_BUTTON_INSET = 9.dp
@@ -1571,7 +1597,7 @@ private val VOLUME_LABEL_WIDTH = 18.dp + VOLUME_BUTTON_INSET * 2
 
 /** One glyph, no container, no ripple worth noticing. */
 @Composable
-private fun QuietButton(
+internal fun QuietButton(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     label: String,
     tint: Color,
@@ -1596,7 +1622,7 @@ private fun QuietButton(
 }
 
 @Composable
-private fun FullPlayerSeekBar(viewModel: PlayerViewModel, palette: FullPlayerPalette) {
+internal fun FullPlayerSeekBar(viewModel: PlayerViewModel, palette: FullPlayerPalette) {
     PlaybackSeekBar(
         viewModel = viewModel,
         colors = SliderDefaults.colors(

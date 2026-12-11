@@ -1957,6 +1957,10 @@
     <string name="mix_dislike">I don\'t like this</string>
     <string name="full_player_bg_style">Background style</string>
     <string name="full_player_bg_apple_music">Apple Music</string>
+    <string name="full_player_theme">Full screen look</string>
+    <string name="full_player_theme_apple_music">Apple Music</string>
+    <string name="full_player_theme_sonora">Sonora</string>
+    <string name="full_player_theme_material">Material 3</string>
     <string name="full_player_layout">Layout</string>
     <string name="full_player_layout_right">Text right</string>
     <string name="full_player_layout_left">Text left</string>
