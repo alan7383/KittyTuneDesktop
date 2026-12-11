@@ -138,7 +138,10 @@ jobs:
           ARM64_GRAAL_ARGS: ${{ inputs.macos_arm64_graal_args }}
         run: |
           GRAAL_ARGS=""
-          if [ "${{ matrix.arch }}" = "arm64" ]; then
+          RAM_GB=$(( $(sysctl -n hw.memsize) / 1073741824 ))
+          echo "runner: $(sysctl -n hw.ncpu) cores, ${RAM_GB} GB"
+          # Now and then the same label gives a 14 GB machine, where the defaults fit and take 15 minutes.
+          if [ "${{ matrix.arch }}" = "arm64" ] && [ "$RAM_GB" -lt 14 ]; then
             # native-image peaks at ~9.5 GB (8+ GB during analysis). Capped below that on the 7 GB runner, its
             # GC never frees enough and the build stalls in analysis for hours. A 9 GB heap lets macOS swap to
             # the SSD instead: slow, but it progresses. One thread keeps the per-thread compile peaks down.
