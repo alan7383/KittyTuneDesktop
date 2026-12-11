@@ -383,12 +383,6 @@ import kotlin.math.roundToInt
                     val isHovered by lineInteractionSource.collectIsHoveredAsState()
     
     
-                    val hzAlignment = when(alignment) {
-                        TextAlign.Left -> Alignment.Start
-                        TextAlign.Center -> Alignment.CenterHorizontally
-                        TextAlign.Right -> Alignment.End
-                        else -> Alignment.CenterHorizontally
-                    }
 
                     val effectiveSinger = line.effectiveDuetSinger(hasDuetLayout)
 
@@ -398,24 +392,22 @@ import kotlin.math.roundToInt
                         LyricSinger.BOTH -> TextAlign.Center
                         else -> alignment
                     }
-                    val lineHzAlignment = when (effectiveSinger) {
-                        LyricSinger.SINGER_1 -> Alignment.Start
-                        LyricSinger.SINGER_2 -> Alignment.End
-                        LyricSinger.BOTH -> Alignment.CenterHorizontally
-                        else -> hzAlignment
-                    }
+
+                    // Duet lines are constrained to ~72% width and pushed to their side; the move glides when the
+                    // voices arrive after the words are already up.
+                    val placement = com.alananasss.kittytune.ui.player.lyrics.animateLinePlacement(
+                        textAlign = lineTextAlign,
+                        start = if (effectiveSinger == LyricSinger.SINGER_2) 100.dp else 24.dp,
+                        end = if (effectiveSinger == LyricSinger.SINGER_1) 100.dp else 24.dp,
+                    )
 
                     // --- COLUMN GLOBALE DE LA LIGNE ---
                     Column(
-                        horizontalAlignment = lineHzAlignment,
+                        horizontalAlignment = placement.alignment,
                         modifier = Modifier
                             .fillMaxWidth()
                             .hoverable(lineInteractionSource)
-                            // Duet lines are constrained to ~72% width and pushed to their side
-                            .padding(
-                                start = if (effectiveSinger == LyricSinger.SINGER_2) 100.dp else 24.dp,
-                                end = if (effectiveSinger == LyricSinger.SINGER_1) 100.dp else 24.dp
-                            )
+                            .padding(start = placement.start, end = placement.end)
                             .lyricHoverHighlight(isHovered, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.07f))
                             // Grown from the side the line is aligned to. Scaled from its centre, a full-width
                             // line grew past both edges by more than its padding, and the second singer's
@@ -424,11 +416,7 @@ import kotlin.math.roundToInt
                                 scaleX = scale
                                 scaleY = scale
                                 transformOrigin = androidx.compose.ui.graphics.TransformOrigin(
-                                    pivotFractionX = when (lineHzAlignment) {
-                                        Alignment.Start -> 0f
-                                        Alignment.End -> 1f
-                                        else -> 0.5f
-                                    },
+                                    pivotFractionX = placement.pivotX,
                                     pivotFractionY = 0.5f,
                                 )
                             }
@@ -489,6 +477,8 @@ import kotlin.math.roundToInt
                             inactiveColor = MaterialTheme.colorScheme.onSurfaceVariant,
                             unsungColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
                             textAlign = lineTextAlign,
+                            // As wide as its words, so the column can slide it to a singer's side.
+                            fillWidth = false,
                             // The top-to-bottom fill of a line-timed line, when the Sweep animation is chosen.
                             sweep = if (viewModel.lyricsSweepEnabled) LyricSweepSpec(
                                 brightColor = MaterialTheme.colorScheme.onSurface,

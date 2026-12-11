@@ -347,11 +347,6 @@ private fun PanelLyricLine(
     // lyrics, si on met centré ça met centré" (issue #33). The full screen honoured it and the panel did not,
     // which is the same class of bug as every other one where these two disagreed.
     val defaultTextAlign = alignmentOf(vm, style)
-    val defaultColumnAlign = when (defaultTextAlign) {
-        TextAlign.Center -> Alignment.CenterHorizontally
-        TextAlign.End -> Alignment.End
-        else -> Alignment.Start
-    }
 
     val lineSinger = line.effectiveDuetSinger(hasDuetLayout)
     val textAlign = when (lineSinger) {
@@ -360,21 +355,19 @@ private fun PanelLyricLine(
         LyricSinger.BOTH -> TextAlign.Center
         else -> defaultTextAlign
     }
-    val columnAlign = when (lineSinger) {
-        LyricSinger.SINGER_1 -> Alignment.Start
-        LyricSinger.SINGER_2 -> Alignment.End
-        LyricSinger.BOTH -> Alignment.CenterHorizontally
-        else -> defaultColumnAlign
-    }
     val duetPadding = if (style.isFullScreen) 100.dp else 40.dp
-    val linePaddingStart = if (lineSinger == LyricSinger.SINGER_2) duetPadding else 0.dp
-    val linePaddingEnd = if (lineSinger == LyricSinger.SINGER_1) duetPadding else 0.dp
+    // Glides to a singer's side when the voices arrive after the words are already up.
+    val placement = com.alananasss.kittytune.ui.player.lyrics.animateLinePlacement(
+        textAlign = textAlign,
+        start = if (lineSinger == LyricSinger.SINGER_2) duetPadding else 0.dp,
+        end = if (lineSinger == LyricSinger.SINGER_1) duetPadding else 0.dp,
+    )
 
     val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     val isHovered by interaction.collectIsHoveredAsState()
 
     Column(
-        horizontalAlignment = columnAlign,
+        horizontalAlignment = placement.alignment,
         modifier = Modifier
             .fillMaxWidth()
             .hoverable(interaction)
@@ -383,7 +376,7 @@ private fun PanelLyricLine(
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)
             .lyricHoverHighlight(isHovered, scheme.onSurface.copy(alpha = 0.07f))
             .padding(vertical = style.lineSpacing)
-            .padding(start = linePaddingStart, end = linePaddingEnd)
+            .padding(start = placement.start, end = placement.end)
             .graphicsLayer {
                 // Scaled about whichever edge the text is aligned to, so a shrinking line does not drift away
                 // from its own margin. Centred text scales about its centre, which is what the lyrics screen
@@ -391,11 +384,7 @@ private fun PanelLyricLine(
                 scaleX = scale
                 scaleY = scale
                 transformOrigin = TransformOrigin(
-                    pivotFractionX = when (textAlign) {
-                        TextAlign.Center -> 0.5f
-                        TextAlign.End -> 1f
-                        else -> 0f
-                    },
+                    pivotFractionX = placement.pivotX,
                     pivotFractionY = 0.5f,
                 )
             }
@@ -428,6 +417,8 @@ private fun PanelLyricLine(
             inactiveColor = scheme.onSurfaceVariant,
             unsungColor = scheme.onSurfaceVariant.copy(alpha = 0.5f),
             textAlign = textAlign,
+            // As wide as its words, so the column can slide it to a singer's side.
+            fillWidth = false,
         )
         if (backingLine?.words?.isNotEmpty() == true) {
             com.alananasss.kittytune.ui.player.lyrics.accompanist.TimedBackingVocalText(
