@@ -47,8 +47,11 @@ class AtPointPositionProvider(
         layoutDirection: LayoutDirection,
         popupContentSize: IntSize,
     ): IntOffset {
-        val ax = anchorBounds.left + anchor.x
-        val ay = anchorBounds.top + anchor.y
+        // The press is noted in the window's own pixels, which is also what the popup is placed in: adding the parent's
+        // offset put a menu opened from inside a panel (the library's, a page header's) that far off, against the far
+        // edge of the window.
+        val ax = anchor.x
+        val ay = anchor.y
         val maxX = (windowSize.width - popupContentSize.width).coerceAtLeast(0)
         val spaceRight = (windowSize.width - ax).coerceAtLeast(0)
         // Prefer opening rightward (clamped within the right window edge) whenever reasonable
