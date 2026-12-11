@@ -325,8 +325,10 @@ import kotlin.math.roundToInt
         // active line index actually changes. Computing the index from a per-frame value — as the
         // `remember(adjustedPosition, lyrics)` this replaces did — recomposed the whole lyrics
         // screen 4–5 times a second for the whole song (audit Phase 3 CPU gain).
+        // From the smooth position, like the fill: off the raw one, reported every 250 ms, a line lit up to a
+        // quarter of a second late and its first short words appeared fully white at once.
         val activeIndex by remember(lyrics) {
-            derivedStateOf { LyricsUtils.activeLineIndex(lyrics, viewModel.uiCurrentPosition + viewModel.lyricsOffset) }
+            derivedStateOf { LyricsUtils.activeLineIndex(lyrics, (smoothDrawPosition.value + viewModel.lyricsOffset).toLong()) }
         }
     
         // Reading along by hand wins for a while; the panel's copy of the lyrics follows the same

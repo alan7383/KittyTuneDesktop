@@ -190,10 +190,21 @@ private fun PanelSyncedLyrics(
             initialFirstVisibleItemIndex = LyricsUtils.activeLineIndex(lines, vm.uiCurrentPosition + vm.lyricsOffset).coerceAtLeast(0)
         )
     }
+    // Interpolated between the player's four-per-second reports, so the word fill in the panel is as
+    // smooth as it is on the full screen instead of stepping (issue #33). The State is read inside
+    // the line's draw phase and in the derived active index — never here, where reading it would
+    // recompose the whole panel at the frame rate.
+    val smoothPosition = rememberSmoothPosition(
+        positionMs = { vm.uiCurrentPosition },
+        isPlaying = vm.uiIsPlaying,
+        speed = vm.effectsState.speed,
+    )
     // Derived rather than read straight from the position, so the lines recompose when the line
-    // changes and not on every progress tick.
+    // changes and not on every progress tick. From the same smooth position the fill draws with: off the
+    // raw position, reported every 250 ms, a line lit up to a quarter of a second late, by which time the
+    // fill was already past its first short words and they appeared fully white at once.
     val activeIndex by remember {
-        derivedStateOf { LyricsUtils.activeLineIndex(vm.lyricsLines, vm.uiCurrentPosition + vm.lyricsOffset) }
+        derivedStateOf { LyricsUtils.activeLineIndex(vm.lyricsLines, (smoothPosition.value + vm.lyricsOffset).toLong()) }
     }
     BoxWithConstraints(modifier) {
         val density = LocalDensity.current
@@ -228,16 +239,6 @@ private fun PanelSyncedLyrics(
 
         val readingByHand = FollowActiveLine(listState, activeIndex, anchorPx, contentKey = lines.size to lines.firstOrNull()?.startTime)
         val focusIndex = rememberFocusLine(listState, activeIndex, readingByHand)
-
-        // Interpolated between the player's four-per-second reports, so the word fill in the panel is as
-        // smooth as it is on the full screen instead of stepping (issue #33). The State is read inside
-        // the line's draw phase and in the derived active index — never here, where reading it would
-        // recompose the whole panel at the frame rate.
-        val smoothPosition = rememberSmoothPosition(
-            positionMs = { vm.uiCurrentPosition },
-            isPlaying = vm.uiIsPlaying,
-            speed = vm.effectsState.speed,
-        )
 
         val isDuetActive = vm.isDuetActiveForTrack(vm.uiCurrentTrack, isFullScreen = effectiveStyle.isFullScreen, isSidebar = !effectiveStyle.isFullScreen)
         val hasDuetLayout by remember(lines, isDuetActive) {
