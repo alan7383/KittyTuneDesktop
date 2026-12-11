@@ -1809,6 +1809,8 @@
     <string name="full_player_theme_apple_music">Apple Music</string>
     <string name="full_player_theme_sonora">Sonora</string>
     <string name="full_player_theme_material">Material 3</string>
+    <string name="full_player_material_app_colors">Dùng màu của ứng dụng</string>
+    <string name="full_player_material_app_colors_desc">Tô màu toàn màn hình Material 3 theo chủ đề của ứng dụng thay vì ảnh bìa</string>
     <string name="full_player_layout">Bố cục</string>
     <string name="full_player_layout_right">Lời bên phải</string>
     <string name="full_player_layout_left">Lời bên trái</string>

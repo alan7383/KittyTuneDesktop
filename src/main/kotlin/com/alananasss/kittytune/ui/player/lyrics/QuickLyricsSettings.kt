@@ -396,6 +396,15 @@ private fun ColumnScope.LookTab(viewModel: PlayerViewModel, knobs: ModeKnobs, is
                 labelProvider = { ChoiceLabel(themeLabel(it)) },
             )
         }
+        AnimatedVisibility(theme == com.alananasss.kittytune.data.local.FullPlayerTheme.MATERIAL_3) {
+            SwitchRow(
+                icon = Icons.Rounded.Palette,
+                title = str("full_player_material_app_colors"),
+                subtitle = str("full_player_material_app_colors_desc"),
+                checked = viewModel.fullPlayerMaterialAppColors,
+                onChange = { viewModel.updateFullPlayerMaterialAppColors(it) },
+            )
+        }
         // Material 3 draws its own tonal surface from the sleeve; the other two sit on the chosen background.
         if (theme != com.alananasss.kittytune.data.local.FullPlayerTheme.MATERIAL_3) ChoiceRow(
             icon = Icons.Rounded.Wallpaper,

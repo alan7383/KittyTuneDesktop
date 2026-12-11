@@ -489,6 +489,9 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
     /** The look of the whole full-screen player: Apple Music, Sonora or Material 3. */
     var fullPlayerTheme by mutableStateOf(playerPrefs.getFullPlayerTheme())
         private set
+    /** The Material 3 full player in the app's own colours instead of the sleeve's. */
+    var fullPlayerMaterialAppColors by mutableStateOf(com.alananasss.kittytune.core.Prefs.getBoolean(KEY_FULL_PLAYER_MATERIAL_APP_COLORS, false))
+        private set
     var fullPlayerInfoAlign by mutableStateOf(playerPrefs.getFullPlayerInfoAlign())
         private set
     var fullPlayerHeartSide by mutableStateOf(playerPrefs.getFullPlayerHeartSide())
@@ -6372,6 +6375,11 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         playerPrefs.setFullPlayerBgStyle(style)
     }
 
+    fun updateFullPlayerMaterialAppColors(enabled: Boolean) {
+        fullPlayerMaterialAppColors = enabled
+        com.alananasss.kittytune.core.Prefs.putBoolean(KEY_FULL_PLAYER_MATERIAL_APP_COLORS, enabled)
+    }
+
     fun updateFullPlayerTheme(theme: com.alananasss.kittytune.data.local.FullPlayerTheme) {
         fullPlayerTheme = theme
         playerPrefs.setFullPlayerTheme(theme)
@@ -8603,3 +8611,4 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
     }
 }
 
+private const val KEY_FULL_PLAYER_MATERIAL_APP_COLORS = "full_player_material_app_colors"

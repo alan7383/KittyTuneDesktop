@@ -61,6 +61,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.material3.toPath
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -97,7 +99,9 @@ internal fun MaterialFullPlayer(
     onSettings: () -> Unit,
     onExit: () -> Unit,
 ) {
-    val scheme = rememberCoverColorScheme(fallbackSeed = palette.mesh.firstOrNull() ?: palette.base)
+    // The sleeve's colours by default; the app's own theme when the listener prefers the full screen to match it.
+    val coverScheme = rememberCoverColorScheme(fallbackSeed = palette.mesh.firstOrNull() ?: palette.base)
+    val scheme = if (viewModel.fullPlayerMaterialAppColors) MaterialTheme.colorScheme else coverScheme
     MaterialTheme(colorScheme = scheme, typography = MaterialTheme.typography, shapes = MaterialTheme.shapes) {
         MaterialFullPlayerContent(viewModel, showText, onToggleText, onSearch, onSettings, onExit)
     }
@@ -116,19 +120,14 @@ private fun MaterialFullPlayerContent(
     // The palette the shared pieces (lyrics, seek bar, volume) are drawn with, in this scheme's roles.
     val textPalette = remember(scheme) { FullPlayerPalette(scheme.surfaceContainer, listOf(scheme.primary), scheme.onSurface, scheme.onSurfaceVariant) }
     val accentPalette = remember(scheme) { FullPlayerPalette(scheme.surfaceContainer, listOf(scheme.primary), scheme.primary, scheme.onSurfaceVariant) }
-    var showQueue by remember { mutableStateOf(false) }
     val besideShare by animateFloatAsState(
         if (showText) 1f else 0f,
         spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow),
         label = "m3Beside",
     )
 
-    BoxWithConstraints(
-        Modifier
-            .fillMaxSize()
-            // Tonal: the surface, warmed at the top by the sleeve's primary container.
-            .background(Brush.verticalGradient(listOf(scheme.primaryContainer.copy(alpha = 0.35f), scheme.surface, scheme.surfaceContainerLowest))),
-    ) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        ExpressiveBackdrop(playing = { viewModel.uiIsPlaying })
         val portrait = maxHeight > maxWidth
         if (portrait) {
             Column(
@@ -136,7 +135,7 @@ private fun MaterialFullPlayerContent(
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 if (showText && viewModel.hasLyrics) {
-                    MaterialSidePane(viewModel, textPalette, showQueue, { showQueue = it }, Modifier.weight(1f).fillMaxWidth())
+                    MaterialSidePane(viewModel, textPalette, Modifier.weight(1f).fillMaxWidth())
                     Spacer(Modifier.height(16.dp))
                 } else {
                     Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
@@ -157,7 +156,8 @@ private fun MaterialFullPlayerContent(
                     verticalArrangement = Arrangement.Center,
                 ) {
                     BoxWithConstraints(Modifier.weight(1f, fill = false)) {
-                        val side = minOf(maxWidth, maxHeight - 250.dp, 520.dp).coerceAtLeast(160.dp)
+                        // Measured after the controls under it (a weighted child), so this is the room actually left.
+                        val side = minOf(maxWidth * 0.86f, maxHeight, 600.dp).coerceAtLeast(160.dp)
                         MaterialCover(viewModel, Modifier.size(side))
                     }
                     Spacer(Modifier.height(28.dp))
@@ -166,7 +166,7 @@ private fun MaterialFullPlayerContent(
                 if (besideShare > 0.01f) {
                     Spacer(Modifier.width(32.dp * besideShare))
                     MaterialSidePane(
-                        viewModel, textPalette, showQueue, { showQueue = it },
+                        viewModel, textPalette,
                         Modifier.weight(1.15f * besideShare).fillMaxSize().graphicsLayer { alpha = besideShare },
                     )
                 }
@@ -222,23 +222,7 @@ private fun MaterialCover(viewModel: PlayerViewModel, modifier: Modifier) {
                     .clickable { flipped = true },
             )
         },
-        back = {
-            Surface(
-                shape = RoundedCornerShape(32.dp),
-                color = scheme.surfaceContainerHigh,
-                modifier = Modifier.fillMaxSize(),
-            ) {
-                Column {
-                    Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(str("queue_up_next"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = scheme.onSurface, modifier = Modifier.weight(1f))
-                        IconButton(onClick = { flipped = false }, shapes = IconButtonDefaults.shapes()) {
-                            Icon(Icons.Rounded.Close, contentDescription = str("btn_close"), tint = scheme.onSurfaceVariant)
-                        }
-                    }
-                    UpNextList(viewModel, scheme.onSurface, scheme.onSurfaceVariant, Modifier.fillMaxSize().padding(horizontal = 8.dp), header = false)
-                }
-            }
-        },
+        back = { NextUpCard(viewModel, onBack = { flipped = false }) },
     )
 }
 
@@ -406,41 +390,223 @@ private fun ToggleAction(checked: Boolean, icon: ImageVector, label: String, onC
     }
 }
 
-/** The words, or what plays next, in a tonal surface with a connected toggle between the two. */
+/**
+ * The words in a tonal pane, and under them what plays next as a Material 3 carousel of sleeves: a glance at the next
+ * few songs rather than a long list to read.
+ */
 @Composable
 private fun MaterialSidePane(
     viewModel: PlayerViewModel,
     textPalette: FullPlayerPalette,
-    showQueue: Boolean,
-    onShowQueue: (Boolean) -> Unit,
     modifier: Modifier,
 ) {
     val scheme = MaterialTheme.colorScheme
-    Surface(shape = RoundedCornerShape(32.dp), color = scheme.surfaceContainerLow, modifier = modifier) {
-        Column(Modifier.padding(16.dp)) {
-            com.alananasss.kittytune.ui.common.ExpressiveConnectedButtonGroup(
-                options = listOf(false, true),
-                selectedOption = showQueue || !viewModel.hasLyrics,
-                onOptionSelected = onShowQueue,
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-                labelProvider = { queue -> Text(if (queue) str("queue_up_next") else str("player_lyrics")) },
-                iconProvider = { queue ->
-                    Icon(if (queue) Icons.AutoMirrored.Rounded.QueueMusic else Icons.Rounded.Lyrics, contentDescription = null, modifier = Modifier.size(18.dp))
-                },
-            )
-            Spacer(Modifier.height(8.dp))
-            AnimatedContent(
-                targetState = showQueue || !viewModel.hasLyrics,
-                transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(150)) },
-                label = "m3SidePane",
-                modifier = Modifier.weight(1f),
-            ) { queue ->
-                if (queue) {
-                    UpNextList(viewModel, scheme.onSurface, scheme.onSurfaceVariant, Modifier.fillMaxSize(), header = false)
-                } else {
-                    Box(Modifier.fillMaxSize().clip(RoundedCornerShape(24.dp))) { LyricsOnCoverColour(viewModel, textPalette) }
+    Column(modifier) {
+        Surface(
+            shape = RoundedCornerShape(32.dp),
+            // Translucent, so the backdrop's shapes move behind the words; tonal, not raised.
+            color = scheme.surfaceContainerLow.copy(alpha = 0.72f),
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+        ) {
+            Box(Modifier.fillMaxSize().padding(8.dp).clip(RoundedCornerShape(24.dp))) { LyricsOnCoverColour(viewModel, textPalette) }
+        }
+        UpNextCarousel(viewModel, Modifier.fillMaxWidth().padding(top = 16.dp))
+    }
+}
+
+/** The next few songs as a multi-browse carousel: the first large, the rest narrowing; a click plays one. */
+@Composable
+private fun UpNextCarousel(viewModel: PlayerViewModel, modifier: Modifier) {
+    val queue = viewModel.uiQueueState
+    val current = viewModel.uiCurrentQueueIndex
+    val upcoming = remember(queue, current) { queue.withIndex().drop(current + 1).take(CAROUSEL_ITEMS).toList() }
+    if (upcoming.isEmpty()) return
+    val scheme = MaterialTheme.colorScheme
+    Column(modifier) {
+        Text(
+            str("queue_up_next"),
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+            color = scheme.onSurface,
+            modifier = Modifier.padding(start = 8.dp, bottom = 10.dp),
+        )
+        val state = androidx.compose.material3.carousel.rememberCarouselState { upcoming.size }
+        androidx.compose.material3.carousel.HorizontalMultiBrowseCarousel(
+            state = state,
+            preferredItemWidth = 168.dp,
+            itemSpacing = 8.dp,
+            modifier = Modifier.fillMaxWidth().height(CAROUSEL_HEIGHT),
+        ) { i ->
+            val (index, track) = upcoming[i]
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .maskClip(RoundedCornerShape(28.dp))
+                    .background(scheme.surfaceContainerHighest)
+                    .clickable { viewModel.skipToQueueItem(index) },
+            ) {
+                coil3.compose.AsyncImage(
+                    model = track.fullResArtwork,
+                    contentDescription = track.title,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .background(Brush.verticalGradient(0.45f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.7f))),
+                )
+                Text(
+                    track.title.orEmpty(),
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Color.White,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.align(Alignment.BottomStart).padding(12.dp),
+                )
+            }
+        }
+    }
+}
+
+private const val CAROUSEL_ITEMS = 10
+private val CAROUSEL_HEIGHT: Dp = 152.dp
+
+/**
+ * The back of the sleeve: the next song large, in its own shape, with a button to play it now, and the two after it
+ * small underneath. A click anywhere else turns the sleeve back.
+ */
+@Composable
+private fun NextUpCard(viewModel: PlayerViewModel, onBack: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    val queue = viewModel.uiQueueState
+    val current = viewModel.uiCurrentQueueIndex
+    val next = queue.getOrNull(current + 1)
+    Surface(
+        onClick = onBack,
+        shape = RoundedCornerShape(48.dp),
+        color = scheme.surfaceContainerHigh,
+        modifier = Modifier.fillMaxSize(),
+    ) {
+        BoxWithConstraints(Modifier.fillMaxSize().padding(24.dp)) {
+            if (next == null) {
+                Text(str("queue_up_next"), style = MaterialTheme.typography.titleLarge, color = scheme.onSurfaceVariant, modifier = Modifier.align(Alignment.Center))
+                return@BoxWithConstraints
+            }
+            val art = minOf(maxWidth, maxHeight) * 0.52f
+            val shape = rememberTrackShape(trackKey = next.id, playing = { false })
+            Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                Text(
+                    str("queue_up_next"),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = scheme.primary,
+                    fontWeight = FontWeight.Bold,
+                )
+                Spacer(Modifier.height(12.dp))
+                coil3.compose.AsyncImage(
+                    model = next.fullResArtwork,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.size(art).trackShapeClip(shape).background(scheme.surfaceContainerHighest),
+                )
+                Spacer(Modifier.height(14.dp))
+                Text(next.title.orEmpty(), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = scheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(next.displayArtist, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Spacer(Modifier.height(14.dp))
+                androidx.compose.material3.Button(
+                    onClick = { viewModel.skipToQueueItem(current + 1); onBack() },
+                    shapes = androidx.compose.material3.ButtonDefaults.shapes(),
+                ) {
+                    Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(str("btn_play"))
+                }
+                val after = queue.drop(current + 2).take(2)
+                if (after.isNotEmpty()) {
+                    Spacer(Modifier.height(16.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        after.forEachIndexed { i, track ->
+                            coil3.compose.AsyncImage(
+                                model = track.thumbnailUrl,
+                                contentDescription = track.title,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .clip(androidx.compose.foundation.shape.CircleShape)
+                                    .clickable { viewModel.skipToQueueItem(current + 2 + i); onBack() },
+                            )
+                        }
+                    }
                 }
             }
         }
     }
 }
+
+/**
+ * Behind everything: three of Material's shapes, huge and blurred into soft light in the scheme's container colours,
+ * turning slowly with the music and coming to rest on pause. Expressive without competing with the words: a scrim
+ * keeps the lower half calm.
+ */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun ExpressiveBackdrop(playing: () -> Boolean) {
+    val scheme = MaterialTheme.colorScheme
+    val angle = rememberPlaybackAngle(playing, BACKDROP_DEGREES_PER_SECOND)
+    val paths = listOf(
+        androidx.compose.material3.MaterialShapes.Cookie9Sided.toPath(),
+        androidx.compose.material3.MaterialShapes.Sunny.toPath(),
+        androidx.compose.material3.MaterialShapes.Clover8Leaf.toPath(),
+    )
+    val blobs = remember(scheme, paths) {
+        listOf(
+            BackdropShape(paths[0], scheme.primaryContainer, 0.02f, 0.05f, 0.6f, 1f),
+            BackdropShape(paths[1], scheme.tertiaryContainer, 1.0f, 0.98f, 0.55f, -0.8f),
+            BackdropShape(paths[2], scheme.secondaryContainer, 0.7f, -0.05f, 0.34f, 1.4f),
+        )
+    }
+    Box(Modifier.fillMaxSize().background(scheme.surfaceContainerLowest)) {
+        androidx.compose.foundation.Canvas(
+            Modifier
+                .fillMaxSize()
+                .blur(BACKDROP_BLUR, androidx.compose.ui.draw.BlurredEdgeTreatment.Rectangle),
+        ) {
+            val longest = maxOf(size.width, size.height)
+            for (blob in blobs) {
+                val bounds = blob.path.getBounds()
+                val side = longest * blob.size
+                val m = androidx.compose.ui.graphics.Matrix()
+                m.translate(size.width * blob.x, size.height * blob.y)
+                m.rotateZ(angle.value * blob.turn)
+                m.scale(side / bounds.width.coerceAtLeast(1e-3f), side / bounds.height.coerceAtLeast(1e-3f))
+                m.translate(-bounds.center.x, -bounds.center.y)
+                val path = androidx.compose.ui.graphics.Path().apply { addPath(blob.path); transform(m) }
+                drawPath(path, blob.color.copy(alpha = BACKDROP_ALPHA))
+            }
+        }
+        Box(
+            Modifier.fillMaxSize().background(
+                Brush.verticalGradient(0f to Color.Transparent, 0.55f to scheme.surfaceContainerLowest.copy(alpha = 0.35f), 1f to scheme.surfaceContainerLowest.copy(alpha = 0.75f)),
+            ),
+        )
+    }
+}
+
+private class BackdropShape(
+    val path: androidx.compose.ui.graphics.Path,
+    val color: Color,
+    /** Centre, as a share of the width and height. */
+    val x: Float,
+    val y: Float,
+    /** Side, as a share of the window's longer side. */
+    val size: Float,
+    /** How fast it turns, against the shared angle; negative turns the other way. */
+    val turn: Float,
+)
+
+private const val BACKDROP_DEGREES_PER_SECOND = 4f
+
+/** Soft light, not a light leak: at full strength the brightest container glared from its corner. */
+private const val BACKDROP_ALPHA = 0.42f
+private val BACKDROP_BLUR: Dp = 120.dp

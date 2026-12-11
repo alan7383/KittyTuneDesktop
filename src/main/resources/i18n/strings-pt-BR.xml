@@ -1961,6 +1961,8 @@
     <string name="full_player_theme_apple_music">Apple Music</string>
     <string name="full_player_theme_sonora">Sonora</string>
     <string name="full_player_theme_material">Material 3</string>
+    <string name="full_player_material_app_colors">Usar as cores do app</string>
+    <string name="full_player_material_app_colors_desc">Colore a tela cheia Material 3 com o tema do app em vez da capa</string>
     <string name="full_player_layout">Layout</string>
     <string name="full_player_layout_right">Texto à direita</string>
     <string name="full_player_layout_left">Texto à esquerda</string>

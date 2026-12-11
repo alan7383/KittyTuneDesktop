@@ -224,8 +224,9 @@ private const val UP_NEXT_ROWS = 40
  */
 @Stable
 internal class TrackShapeState {
-    internal var from: RoundedPolygon? = null
-    internal var to: RoundedPolygon? = null
+    // Observed, so the layer that clips to the shape redraws once the first one is set.
+    internal var from by mutableStateOf<RoundedPolygon?>(null)
+    internal var to by mutableStateOf<RoundedPolygon?>(null)
     internal val morph = Animatable(1f)
     internal var spin by mutableFloatStateOf(0f)
     private var cachedMorph: Morph? = null
@@ -293,7 +294,20 @@ internal fun rememberTrackShape(trackKey: Any?, playing: () -> Boolean): TrackSh
         state.morph.snapTo(0f)
         state.morph.animateTo(1f, tween(MORPH_MS, easing = MORPH_EASING))
     }
-    // The turn follows the music, gliding to a halt on pause (see PlaybackMotion), on the shared ambient pulse.
+    val angle = rememberPlaybackAngle(playing, SPIN_DEGREES_PER_SECOND)
+    androidx.compose.runtime.LaunchedEffect(angle) {
+        androidx.compose.runtime.snapshotFlow { angle.value }.collect { state.spin = it }
+    }
+    return state
+}
+
+/**
+ * An angle in degrees that turns at [degreesPerSecond] while the music plays and glides to a halt on pause (see
+ * PlaybackMotion), stepped on the shared ambient pulse so it asks for no frame of its own.
+ */
+@Composable
+internal fun rememberPlaybackAngle(playing: () -> Boolean, degreesPerSecond: Float): androidx.compose.runtime.State<Float> {
+    val angle = remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
     val seen = com.alananasss.kittytune.core.LocalWindowSeen.current
     val clock = com.alananasss.kittytune.ui.common.LocalAmbientClock.current
     val motion = remember { com.alananasss.kittytune.ui.common.PlaybackMotion(playing()) }
@@ -305,13 +319,13 @@ internal fun rememberTrackShape(trackKey: Any?, playing: () -> Boolean): TrackSh
             while (isPlaying || !motion.stopped) {
                 com.alananasss.kittytune.ui.common.withAmbientFrameNanos(clock) { now ->
                     val dt = ((now - last) / 1_000_000_000f).coerceIn(0f, 0.1f)
-                    state.spin = (state.spin + dt * motion.step(dt, isPlaying) * SPIN_DEGREES_PER_SECOND) % 360f
+                    angle.floatValue = (angle.floatValue + dt * motion.step(dt, isPlaying) * degreesPerSecond) % 360f
                     last = now
                 }
             }
         }
     }
-    return state
+    return angle
 }
 
 /** Clips to [state]'s shape for this frame. */
