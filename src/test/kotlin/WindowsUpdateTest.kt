@@ -13,12 +13,12 @@ class WindowsUpdateTest {
         assertNull(com.alananasss.kittytune.core.AppLocation.executable)
     }
 
-    @Test fun `failed install never relaunches the existing exe`() = runInstaller(1603, false, false)
-    @Test fun `successful exit with stale files is rejected`() = runInstaller(0, false, false)
+    @Test fun `failed install reopens the version still there`() = runInstaller(1603, false, false, reopened = true)
+    @Test fun `successful exit with stale files is rejected`() = runInstaller(0, false, false, reopened = true)
     @Test fun `verified update stays in place and writes its version`() = runInstaller(0, true, true)
     @Test fun `missing application library is rejected`() = runInstaller(0, true, false, missingLibrary = true)
     @Test fun `a registered MSI installation in another folder blocks the update`() =
-        runInstaller(0, true, false, conflictingInstall = true)
+        runInstaller(0, true, false, conflictingInstall = true, reopened = true)
     @Test fun `missing installed executable is rejected`() = runInstaller(0, true, false, missingExe = true)
     @Test fun `reboot initiated does not trigger another install`() = runInstaller(1641, true, false, true)
     @Test fun `reboot required is success rather than another install attempt`() = runInstaller(3010, true, false, true)
@@ -76,6 +76,7 @@ class WindowsUpdateTest {
 
     private fun runInstaller(exit: Int, replace: Boolean, success: Boolean, reboot: Boolean = false, missingLibrary: Boolean = false,
         conflictingInstall: Boolean = false, missingExe: Boolean = false,
+        reopened: Boolean = false,
     ) {
         assumeTrue(System.getProperty("os.name").startsWith("Windows"))
         val root = kotlin.io.path.createTempDirectory("kitty update Ω [mix] O'Brien ").toFile()
@@ -123,7 +124,7 @@ class WindowsUpdateTest {
             }
             val output = outputFile.readText()
             assertEquals(success || reboot, process.exitValue() == 0, output)
-            assertEquals(success, launched.exists(), output)
+            assertEquals(success || reopened, launched.exists(), output)
             if (conflictingInstall) {
                 assertFalse(arguments.exists(), "Windows Installer must not be launched for the other copy")
                 assertContains(File(root, "update.log").readText(), "another installation")

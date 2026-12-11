@@ -602,6 +602,16 @@ object UpdateManager {
                 "[${'$'}ts] ${'$'}msg" | Out-File -LiteralPath ${'$'}logFile -Append -Encoding utf8
             }
 
+            # KittyTune has closed for the update: give it back when there is none, if its files are all still there.
+            function Open-PreviousVersion {
+                try {
+                    ${'$'}previous = Get-KittyTuneVersion ${'$'}exePath
+                    try { ${'$'}null = (Get-Process -Id $targetPid -ErrorAction Stop).WaitForExit(30000) } catch {}
+                    Log "Reopening KittyTune ${'$'}previous"
+                    Start-Process -FilePath ${'$'}exePath
+                } catch { Log "Could not reopen KittyTune: ${'$'}(${'$'}_.Exception.Message)" }
+            }
+
             Log "Starting updater for PID $targetPid"
             try {
                 if (![IO.File]::Exists(${'$'}exePath)) { throw 'Cannot determine the running KittyTune installation.' }
@@ -616,7 +626,8 @@ object UpdateManager {
                 ${if (isMsi) "Assert-KittyTuneMsiTarget '$escapedInstaller' ${'$'}installDir" else ""}
             } catch {
                 Log "Cannot start update: ${'$'}(${'$'}_.Exception.Message)"
-                throw
+                Open-PreviousVersion
+                exit 1
             }
             ${'$'}targetPid = $targetPid
             try {
@@ -646,7 +657,7 @@ object UpdateManager {
             Start-Sleep -Seconds 2
 
             ${'$'}shortcuts = @(Save-KittyTuneShortcuts -Executable ${'$'}exePath)
-            ${'$'}installed = ${'$'}false
+            ${'$'}installed = ${'$'}failed = ${'$'}false
             try {
                 $installCmd
                 if (${'$'}p.ExitCode -notin @(0, 3010, 1641)) { throw "Installer failed with exit code ${'$'}(${'$'}p.ExitCode)." }
@@ -661,8 +672,9 @@ object UpdateManager {
                 ${'$'}installed = ${'$'}true
             } catch {
                 Log "Update failed: ${'$'}(${'$'}_.Exception.Message)"
-                throw
+                ${'$'}failed = ${'$'}true
             } finally { Restore-KittyTuneShortcuts -Snapshot ${'$'}shortcuts }
+            if (${'$'}failed) { Open-PreviousVersion; exit 1 }
             if (${'$'}installed) {
                 Log "Relaunching verified version ${'$'}actualVersion from ${'$'}exePath"
                 Start-Process -FilePath ${'$'}exePath

@@ -748,19 +748,21 @@ tasks.matching { it.name in setOf("copyGraalvmAwtDlls", "copyGraalvmAwtDylibs", 
     }
 }
 
-// Every MSI keeps the user's taskbar pin across upgrades: see packaging/windows/keep-taskbar-pin.ps1.
+// Every MSI keeps the user's taskbar pin across upgrades (keep-taskbar-pin.ps1), and lets the in-app update of
+// earlier versions install it (fix-msi-update.ps1): see both in packaging/windows.
 tasks.matching { it.name in setOf("packageGraalvmMsi", "packageMsi", "packageReleaseMsi") }.configureEach {
-    val pinScript = layout.projectDirectory.file("packaging/windows/keep-taskbar-pin.ps1").asFile
+    val msiScripts = listOf("keep-taskbar-pin.ps1", "fix-msi-update.ps1")
+        .map { layout.projectDirectory.file("packaging/windows/$it").asFile }
     doLast {
-        outputs.files.asFileTree.matching { include("**/*.msi") }.forEach { msi ->
+        outputs.files.asFileTree.matching { include("**/*.msi") }.forEach { msi -> msiScripts.forEach { script ->
             val proc = ProcessBuilder(
                 "powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
-                "-File", pinScript.absolutePath, "-Msi", msi.absolutePath,
+                "-File", script.absolutePath, "-Msi", msi.absolutePath,
             ).redirectErrorStream(true).start()
             val log = proc.inputStream.bufferedReader().readText()
             if (log.isNotBlank()) logger.lifecycle(log.trimEnd())
-            check(proc.waitFor() == 0) { "keep-taskbar-pin.ps1 failed for $msi" }
-        }
+            check(proc.waitFor() == 0) { "${script.name} failed for $msi" }
+        } }
     }
 }
 
