@@ -358,3 +358,20 @@ fun GoPlusBadge(
     }
 }
 
+
+/**
+ * The source's logo alone, in one colour: [tint], whatever the logo's own colours. For the audio quality pill, where
+ * it sits with text and must read as part of it rather than as a sticker.
+ */
+@Composable
+fun SourceGlyph(track: Track, resolvedSource: String?, tint: Color, height: androidx.compose.ui.unit.Dp = 12.dp) {
+    val sourceType = remember(track.id, track.source, resolvedSource) { AudioSourceType.fromTrack(track, resolvedSource) }
+    val width = (sourceType.inlineWidth.value * height.value / sourceType.inlineHeight.value).dp
+    val res = sourceType.iconRes
+    val exists = remember(res) { res != null && com.alananasss.kittytune.core.AppClassLoader.current().getResource(res) != null }
+    if (res != null && exists) {
+        Icon(appPainterResource(res), contentDescription = sourceType.displayName, tint = tint, modifier = Modifier.size(width = width, height = height))
+    } else {
+        Icon(Icons.Rounded.Folder, contentDescription = sourceType.displayName, tint = tint, modifier = Modifier.size(height))
+    }
+}

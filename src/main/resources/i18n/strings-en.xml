@@ -1964,9 +1964,9 @@
     <string name="full_player_material_app_colors">Use the app's colours</string>
     <string name="full_player_material_app_colors_desc">Colour the Material 3 full screen with the app's theme instead of the sleeve</string>
     <string name="full_player_show_source_logo">Source logo in full screen</string>
-    <string name="full_player_show_source_logo_desc">The platform logo beside the title on the full screen; the panel and the bar keep theirs</string>
+    <string name="full_player_show_source_logo_desc">The platform logo under the seek bar on the full screen; the bar keeps its own</string>
     <string name="full_player_show_codec">Codec in full screen</string>
-    <string name="full_player_show_codec_desc">The codec and bitrate badge beside the title on the full screen</string>
+    <string name="full_player_show_codec_desc">The codec, bitrate and sample rate under the seek bar on the full screen</string>
     <string name="full_player_layout">Layout</string>
     <string name="full_player_layout_right">Text right</string>
     <string name="full_player_layout_left">Text left</string>

@@ -268,13 +268,7 @@ fun PlayerBar(
                                         )
                                     }
                                 }
-                                com.alananasss.kittytune.ui.common.TrackSourceCoverBadge(
-                                    track = track,
-                                    resolvedSource = vm.uiCurrentStreamSource,
-                                    modifier = Modifier
-                                        .align(Alignment.BottomEnd)
-                                        .offset(x = 2.dp, y = 2.dp)
-                                )
+                                // The source is in the quality pill under the artist now, not stuck on the sleeve's corner.
                             }
                             val artworkGap by animateDpAsState(
                                 if (isVeryCompact) 8.dp else 12.dp, tween(BAR_MORPH_MS), label = "barArtworkGap",
@@ -361,9 +355,9 @@ fun PlayerBar(
                                     )
                                 }
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    CodecBadge(
+                                    com.alananasss.kittytune.ui.player.AudioQualityPill(
                                         viewModel = vm,
-                                        textColor = MaterialTheme.colorScheme.onSurface,
+                                        contentColor = MaterialTheme.colorScheme.onSurface,
                                         modifier = Modifier.padding(top = 2.dp),
                                     )
                                     com.alananasss.kittytune.ui.together.TogetherSyncBadge(Modifier.padding(start = 4.dp, top = 2.dp))

@@ -1382,17 +1382,6 @@ internal fun TrackCredit(viewModel: PlayerViewModel, palette: FullPlayerPalette)
                     textAlign = textAlign,
                     modifier = Modifier.weight(1f, fill = false),
                 )
-                // Its own switch here, so the full screen can go without it while the panel keeps it.
-                if (viewModel.fullPlayerSourceIndicatorEnabled && viewModel.fullPlayerShowSourceLogo) {
-                    com.alananasss.kittytune.ui.common.TrackSourceInlineDot(
-                        track = track,
-                        resolvedSource = viewModel.uiCurrentStreamSource,
-                        dotColor = palette.bright.copy(alpha = 0.6f),
-                        iconTint = Color.Unspecified,
-                        iconSize = 14.dp,
-                        modifier = Modifier.padding(start = 6.dp)
-                    )
-                }
                 // ArtifactNet AI-detection badge (issue #41)
                 com.alananasss.kittytune.ui.player.ai.AiDetectionBadge(
                     result = viewModel.uiAiDetectionResult,
@@ -1401,9 +1390,7 @@ internal fun TrackCredit(viewModel: PlayerViewModel, palette: FullPlayerPalette)
                     onClick = { viewModel.showAiDetectionSheet = true },
                     modifier = Modifier.padding(start = 6.dp),
                 )
-                if (viewModel.fullPlayerShowCodec) {
-                    CodecBadge(viewModel = viewModel, textColor = palette.bright, modifier = Modifier.padding(start = 6.dp))
-                }
+                // The source and the codec are under the seek bar now (see AudioQualityPill), not crowding the title.
             }
             androidx.compose.material3.Text(
                 // Artist and album on one line, separated by an em dash, which is how the reference reads and
@@ -1644,6 +1631,14 @@ internal fun FullPlayerSeekBar(viewModel: PlayerViewModel, palette: FullPlayerPa
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 TimeLabel(makeTimeString(position), palette)
+                // Where and how it plays, between the two times, as Apple Music sets its quality badge.
+                AudioQualityPill(
+                    viewModel = viewModel,
+                    contentColor = palette.bright,
+                    showLogo = viewModel.fullPlayerShowSourceLogo,
+                    showCodec = viewModel.fullPlayerShowCodec,
+                    modifier = Modifier.weight(1f, fill = false).padding(horizontal = 8.dp),
+                )
                 TimeLabel(
                     text = if (showRemaining) "-" + makeTimeString(duration - position) else makeTimeString(duration),
                     palette = palette,
