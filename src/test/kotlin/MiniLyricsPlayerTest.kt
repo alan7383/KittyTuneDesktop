@@ -382,5 +382,18 @@ class MiniLyricsPlayerTest {
             prefs.setMiniPlayerBlankWhenIdle(originalBlank)
         }
     }
-}
 
+    @Test
+    fun aLongLineTimedOnlyAsAWholeStillMovesOnToItsNextPart() {
+        val text = "This line is timed only as a whole and is far too long to fit in the mini player at once"
+        val line = LyricLine(text, startTime = 10_000L, endTime = 18_000L)
+        for (wordSync in listOf(true, false)) {
+            val chunks = miniLyricChunks(line, wordSync = wordSync, maxChunkChars = 30)
+            assertTrue(chunks.size > 1, "wordSync=$wordSync: a long line must break into parts, got ${chunks.size}")
+            assertEquals(text, chunks.joinToString("") { it.text }.trim().replace(Regex("\\s+"), " "))
+            assertEquals(0, resolveActiveChunk(chunks, 10_500f))
+            assertEquals(chunks.lastIndex, resolveActiveChunk(chunks, 17_900f))
+            if (!wordSync) assertTrue(chunks.all { it.words.isEmpty() }, "without word highlighting the parts draw as plain text")
+        }
+    }
+}

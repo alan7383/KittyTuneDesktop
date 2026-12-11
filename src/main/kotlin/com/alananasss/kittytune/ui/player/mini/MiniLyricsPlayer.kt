@@ -2,6 +2,7 @@
 
 package com.alananasss.kittytune.ui.player.mini
 
+import com.alananasss.kittytune.ui.player.lyrics.withEvenWords
 import com.alananasss.kittytune.core.tao
 import androidx.compose.ui.composed
 import androidx.compose.ui.layout.positionInWindow
@@ -1453,11 +1454,18 @@ internal data class LyricChunk(
 )
 
 internal fun miniLyricChunks(line: LyricLine, wordSync: Boolean, maxChunkChars: Int): List<LyricChunk> {
-    val words = if (wordSync) line.words.map { word ->
-        word.copy(text = LyricsUtils.decodeHtmlEntities(word.text))
-    } else emptyList()
-    val text = if (words.isNotEmpty()) words.joinToString("") { it.text } else LyricsUtils.decodeHtmlEntities(line.text)
-    return splitIntoChunks(text, words, maxChunkChars)
+    // The words time the chunks. A line with no timing of its own words, or shown without word highlighting, used
+    // to stay one chunk however long it was, and lost its end behind an ellipsis; its words are spread over the
+    // line's time instead (as in the floating card), so it moves on to its next part like any other line.
+    val timed = when {
+        line.words.isNotEmpty() -> line.words
+        line.text.length > maxChunkChars -> line.withEvenWords(null).words
+        else -> emptyList()
+    }.map { word -> word.copy(text = LyricsUtils.decodeHtmlEntities(word.text)) }
+    val text = if (timed.isNotEmpty()) timed.joinToString("") { it.text } else LyricsUtils.decodeHtmlEntities(line.text)
+    val chunks = splitIntoChunks(text, timed, maxChunkChars)
+    // Without word highlighting the chunks only take their timing from the words, and draw as plain text.
+    return if (wordSync) chunks else chunks.map { it.copy(words = emptyList()) }
 }
 
 /**
