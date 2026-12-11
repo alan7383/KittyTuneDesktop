@@ -30,17 +30,17 @@
 
 let
   pname = "kitty-tune";
-  version = "2.0.0";
+  version = "2.1.0";
 
   sources = {
     x86_64-linux = {
       arch = "amd64";
-      hash = "sha256-AT0YH1obr9YMft14R9ipRwFWIrSDmSAkX/IkhXOk76c=";
+      hash = "sha256-ewjWBgb0Hn+mNL15EWQVzREGPss8IO7rK6iGXO7LxIA=";
       pkgArch = "x86_64";
     };
     aarch64-linux = {
       arch = "arm64";
-      hash = "sha256-uzu/vQ8fakKarKdVDSWffbIJxFJkgYG/NrtAKkhfinI=";
+      hash = "sha256-dgCLVKTWJM3eq36inE+1V8PJ9NjFeinWss52toVZ+Q4=";
       pkgArch = "aarch64";
     };
   };
