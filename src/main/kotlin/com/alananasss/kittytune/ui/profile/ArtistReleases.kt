@@ -76,6 +76,52 @@ internal sealed interface ArtistRelease {
     }
 }
 
+/** Songs of one artist that keep their stream list, so that playing one starts without asking for it again. */
+private const val RELEASES_READY_TO_PLAY = 5
+
+/**
+ * One artist's releases (newest first) as the "From your artists" shelf keeps them for the whole session.
+ *
+ * The shelf follows every liked artist, so thousands of releases stayed in memory as full API answers: about
+ * 20 MB of stream lists, descriptions and complete track sheets of every album, for tiles that show a cover, a
+ * title and a date. Opening an album loads it by its id, and the player asks for the streams of a track that has
+ * none; the newest songs, the ones the shelf opens on, keep theirs.
+ */
+internal fun List<ArtistRelease>.forShelf(): List<ArtistRelease> {
+    val pool = com.alananasss.kittytune.domain.TrackCompaction.Pool()
+    var songs = 0
+    return map { release ->
+        when (release) {
+            is ArtistRelease.Song -> {
+                val ready = songs++ < RELEASES_READY_TO_PLAY
+                ArtistRelease.Song(
+                    pool.share(
+                        release.track.copy(
+                            media = release.track.media.takeIf { ready },
+                            description = null, tagList = null, caption = null, waveformUrl = null,
+                        ),
+                    ),
+                )
+            }
+            is ArtistRelease.Record -> {
+                val album = release.playlist
+                ArtistRelease.Record(
+                    album.copy(
+                        // The cover can come from the tracks: settled before they go.
+                        artworkUrl = album.artworkUrl?.takeIf { it.isNotEmpty() }
+                            ?: album.calculatedArtworkUrl?.takeIf { it.isNotEmpty() } ?: album.usableArtwork,
+                        // Only the ids are read again, to leave an album's own tracks out of the singles.
+                        tracks = album.tracks?.filterNotNull()?.map {
+                            Track(id = it.id, title = null, artworkUrl = null, durationMs = null, user = null, source = it.source)
+                        },
+                        description = null, tagList = null,
+                    ),
+                )
+            }
+        }
+    }
+}
+
 internal fun orderReleases(releases: List<ArtistRelease>, newestFirst: Boolean = true): List<ArtistRelease> {
     val dates = if (newestFirst) reverseOrder<LocalDate>() else naturalOrder<LocalDate>()
     return releases.sortedWith(compareBy(nullsLast(dates)) { it.day })

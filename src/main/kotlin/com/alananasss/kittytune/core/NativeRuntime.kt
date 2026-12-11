@@ -82,6 +82,78 @@ object NativeRuntime {
         default("compose.application.resources.dir", resolveResourcesDir(rootDir).absolutePath)
     }
 
+    @Volatile private var oomDumped = false
+
+    private val heapDumpDir: File get() = File(AppDirs.cacheDir, "heapdumps")
+
+    /**
+     * Writes a heap dump the first time an [OutOfMemoryError] reaches a crash handler, to see what filled the
+     * heap. GraalVM's own -XX:+HeapDumpOnOutOfMemoryError cannot be used: its path is fixed before `main`
+     * runs (immutable option), and the working directory may be the read-only install directory.
+     */
+    fun dumpHeapOnOutOfMemory(throwable: Throwable) {
+        if (!isNativeImage || oomDumped) return
+        if (generateSequence(throwable) { it.cause }.take(16).none { it is OutOfMemoryError }) return
+        oomDumped = true
+        try {
+            writeHeapDump("oom")
+        } catch (_: Throwable) {
+            // Out of memory: nothing more to try.
+        }
+    }
+
+    /**
+     * The live heap normally stays near 70-90 MB. When it stays above [HEAP_WATCH_DEFAULT_MB] after a full
+     * collection, something is accumulating: one heap dump is written then, long before the ceiling, so the
+     * leak can be found without the app having to crash first. Checked once a minute (one subtraction while
+     * below the threshold); stops after the dump. `KITTYTUNE_HEAP_DUMP_MB` changes the threshold, 0 turns
+     * it off. Dumps older than two weeks are removed.
+     */
+    fun startHeapWatch() {
+        if (!isNativeImage) return
+        val thresholdMb = System.getenv("KITTYTUNE_HEAP_DUMP_MB")?.toLongOrNull() ?: HEAP_WATCH_DEFAULT_MB
+        Thread({
+            runCatching {
+                val cutoff = System.currentTimeMillis() - 14L * 24 * 60 * 60 * 1000
+                heapDumpDir.listFiles { file -> file.isFile && file.lastModified() < cutoff }?.forEach { it.delete() }
+            }
+            if (thresholdMb <= 0) return@Thread
+            val threshold = thresholdMb * 1024 * 1024
+            val runtime = Runtime.getRuntime()
+            fun used() = runtime.totalMemory() - runtime.freeMemory()
+            try {
+                while (true) {
+                    Thread.sleep(60_000)
+                    if (used() < threshold) continue
+                    System.gc()
+                    if (used() < threshold) continue
+                    writeHeapDump("large")
+                    return@Thread
+                }
+            } catch (_: InterruptedException) {
+            } catch (_: Throwable) {
+                // A diagnostic must never take the app down.
+            }
+        }, "kittytune-heap-watch").apply {
+            isDaemon = true
+            priority = Thread.MIN_PRIORITY
+            start()
+        }
+    }
+
+    /** One dump per [reason] is kept: each can be as large as the heap. Needs `--enable-monitoring=heapdump`. */
+    private fun writeHeapDump(reason: String) {
+        val dir = heapDumpDir.apply { mkdirs() }
+        dir.listFiles { file -> file.isFile && file.name.startsWith("kittytune-$reason-") }?.forEach { it.delete() }
+        val runtime = Runtime.getRuntime()
+        val usedMb = (runtime.totalMemory() - runtime.freeMemory()) / (1024 * 1024)
+        val file = File(dir, "kittytune-$reason-${usedMb}mb-${System.currentTimeMillis()}.hprof")
+        org.graalvm.nativeimage.VMRuntime.dumpHeap(file.absolutePath, true)
+        System.err.println("KittyTune: heap dump ($reason, $usedMb MB in use) written to ${file.absolutePath}")
+    }
+
+    private const val HEAP_WATCH_DEFAULT_MB = 300L
+
     /**
      * Resolves the directory containing shipped app resources (`fonts/`): checks `resources/` first,
      * then the executable directory itself (used by Nucleus `copyGraalvmAppResources`), then macOS

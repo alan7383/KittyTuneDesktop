@@ -71,13 +71,17 @@ private class UnixDiscordSocket(private val channel: SocketChannel) : DiscordIpc
 
 internal class WindowsDiscordPipe private constructor(private val handle: WinNT.HANDLE) : DiscordIpcTransport {
     private val bytes = ByteArray(8_192)
+
+    /** JNA copies a whole array in and out of native memory: five polls a second ask for a header, not for 8 KB. */
+    private val small = ByteArray(8)
     private val transferred = IntByReference()
 
     override fun read(target: ByteBuffer): Int {
-        val length = minOf(bytes.size, target.remaining())
-        if (windows.ReadFile(handle, bytes, length, transferred, null)) {
+        val into = if (target.remaining() <= small.size) small else bytes
+        val length = minOf(into.size, target.remaining())
+        if (windows.ReadFile(handle, into, length, transferred, null)) {
             val count = transferred.value
-            target.put(bytes, 0, count)
+            target.put(into, 0, count)
             return count
         }
         val error = windows.GetLastError()

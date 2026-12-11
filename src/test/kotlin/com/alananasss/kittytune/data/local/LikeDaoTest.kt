@@ -83,4 +83,33 @@ class LikeDaoTest {
 
         assertTrue(dao.loadAll().isEmpty())
     }
+
+    private suspend fun rows(): Map<Long, String> = AppDatabase.query(
+        "SELECT trackId, trackJson FROM liked_tracks", mapper = { it.getLong(1) to it.getString(2) },
+    ).toMap()
+
+    @Test
+    fun savingAgainWritesOnlyWhatChanged() = runBlocking {
+        val dao = AppDatabase.likeDao
+        dao.replaceAll(listOf(track(1, 10L), track(2, 20L), track(3, 30L)))
+        // Marks the rows, so that a rewrite is visible.
+        AppDatabase.exec("UPDATE liked_tracks SET trackJson = REPLACE(trackJson, 'Artist', 'Untouched')")
+        dao.replaceAll(listOf(track(1, 10L).copy(playbackCount = 99), track(2, 20L).copy(title = "Renamed"), track(4, 40L)))
+        val rows = rows()
+        assertEquals(setOf(1L, 2L, 4L), rows.keys)
+        assertTrue("a play count alone must not rewrite the row", rows.getValue(1).contains("Untouched"))
+        assertTrue(rows.getValue(2).contains("Renamed"))
+        assertEquals(listOf(4L, 2L, 1L), dao.loadAll().map { it.id })
+    }
+
+    @Test
+    fun anUnreadableRowIsStillReplaced() = runBlocking {
+        val dao = AppDatabase.likeDao
+        dao.replaceAll(listOf(track(1, 10L), track(2, 20L)))
+        AppDatabase.exec("UPDATE liked_tracks SET trackJson = '{broken' WHERE trackId = 1")
+        val readable = dao.loadAll()
+        assertEquals(listOf(2L), readable.map { it.id })
+        dao.replaceAll(readable)
+        assertEquals(setOf(2L), rows().keys)
+    }
 }

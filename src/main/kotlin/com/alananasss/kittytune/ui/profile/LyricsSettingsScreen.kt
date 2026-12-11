@@ -723,6 +723,30 @@ import com.alananasss.kittytune.ui.common.Slider
                                 highlightKey = "pref_lyrics_one_line",
                             )
                         }
+                        if (oneLineLyrics) add { shape ->
+                            SettingsItem(
+                                shape = shape,
+                                title = str("pref_lyrics_one_line_idle_note"),
+                                icon = Icons.Rounded.MusicNote,
+                                subtitle = str("pref_lyrics_one_line_idle_note_sub"),
+                                hasSwitch = true,
+                                switchState = playerViewModel.oneLineIdleNote,
+                                onSwitchChange = { playerViewModel.updateOneLineIdleNote(it) },
+                                highlightKey = "pref_lyrics_one_line_idle_note",
+                            )
+                        }
+                        add { shape ->
+                            SettingsItem(
+                                shape = shape,
+                                title = str("pref_lyrics_hide_section_tags"),
+                                icon = Icons.Rounded.Tag,
+                                subtitle = str("pref_lyrics_hide_section_tags_sub"),
+                                hasSwitch = true,
+                                switchState = playerViewModel.hidePlainSectionTags,
+                                onSwitchChange = { playerViewModel.updateHidePlainSectionTags(it) },
+                                highlightKey = "pref_lyrics_hide_section_tags",
+                            )
+                        }
                         add { shape ->
                             SettingsItem(
                                 shape = shape,

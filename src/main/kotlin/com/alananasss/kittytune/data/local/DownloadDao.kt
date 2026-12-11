@@ -249,6 +249,16 @@ class DownloadDao(private val db: AppDatabase) {
     suspend fun deletePlaylist(playlistId: Long) =
         db.exec("DELETE FROM downloaded_playlists WHERE id = ?", playlistId)
 
+    /** Checked in the statement itself: a download started meanwhile keeps its playlist. */
+    suspend fun deleteLikedPlaylistCopy(playlistId: Long) = db.execTogether(
+        """DELETE FROM downloaded_playlists WHERE id = ? AND id > 0 AND isUserCreated = 0 AND isDownloaded = 0
+           AND (localCoverPath IS NULL OR localCoverPath = '')
+           AND NOT EXISTS (SELECT 1 FROM playlist_track_cross_ref R INNER JOIN downloaded_tracks T ON T.id = R.trackId
+                           WHERE R.playlistId = downloaded_playlists.id AND T.localAudioPath != '')""" to arrayOf<Any?>(playlistId),
+        """DELETE FROM playlist_track_cross_ref WHERE playlistId = ?
+           AND NOT EXISTS (SELECT 1 FROM downloaded_playlists P WHERE P.id = playlistId)""" to arrayOf<Any?>(playlistId),
+    )
+
     suspend fun deletePlaylistRefs(playlistId: Long) =
         db.exec("DELETE FROM playlist_track_cross_ref WHERE playlistId = ?", playlistId)
 
@@ -468,6 +478,13 @@ class DownloadDao(private val db: AppDatabase) {
      * log safe too (issue #33).
      */
     suspend fun insertStatsEvent(e: ListeningStatsEvent) = db.exec(INSERT_STATS_EVENT, *statsRow(e))
+
+    /** The sync events already in the statistics, by id. */
+    suspend fun syncedStatsEventIds(): Set<String> =
+        db.query(
+            "SELECT syncEventId FROM listening_stats WHERE syncEventId IS NOT NULL",
+            mapper = { it.getString(1) },
+        ).toHashSet()
 
     /**
      * A whole batch in one transaction, for what arrives from another device.

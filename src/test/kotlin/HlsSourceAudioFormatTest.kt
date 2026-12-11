@@ -97,8 +97,8 @@ class HlsSourceAudioFormatTest {
 
                 val unknownBitrate = assertNotNull(SourceAudioFormat.of(grabber, 0L))
                 assertEquals("AAC • 44.1 kHz", unknownBitrate.badgeText())
-                // At most the next fragment, which the adapter prefetches while the current one plays.
-                assertTrue(mediaRequests.get() <= openedFragments + 1, "reading the format fetched fragments")
+                // At most the window the adapter prefetches while the current fragment plays.
+                assertTrue(mediaRequests.get() <= openedFragments + HlsStreamAdapter.PREFETCH_AHEAD, "reading the format fetched fragments")
             }
         } finally {
             server.stop(0)
@@ -118,7 +118,7 @@ class HlsSourceAudioFormatTest {
             recorder.start()
             val pcm = ShortArray(1024 * 2)
             var sample = 0
-            repeat(560) {
+            repeat(700) {
                 for (i in 0 until 1024) {
                     pcm[i * 2] = (sin(sample * 0.09) * 18_000 + sin(sample * 0.37) * 9_000).toInt().toShort()
                     pcm[i * 2 + 1] = (sin(sample * 0.11) * 18_000 + sin(sample * 0.43) * 9_000).toInt().toShort()

@@ -318,5 +318,69 @@ class MiniLyricsPlayerTest {
             prefs.setMiniPlayerElongatedBounds(origX, origY, origW, origH)
         }
     }
+
+    @Test
+    fun blank_when_idle_hides_title_and_artist_when_paused_or_missing_lyrics() {
+        val prefs = PlayerPreferences()
+        val originalBlank = prefs.getMiniPlayerBlankWhenIdle()
+        try {
+            // Disabled by default
+            assertFalse(PlayerPreferences().getMiniPlayerBlankWhenIdle())
+
+            // Paused -> completely blank regardless of content mode or lyrics availability
+            for (mode in MiniPlayerContentMode.entries) {
+                val plan = resolveMiniPlayerTextPlan(
+                    mode = mode,
+                    hasLyrics = true,
+                    isPlaying = false,
+                    blankWhenIdle = true,
+                    hasTrackLyrics = true,
+                )
+                assertFalse(plan.showLyrics)
+                assertFalse(plan.showTrackInfo)
+            }
+
+            // Playing while lyrics not found yet -> blank
+            for (mode in MiniPlayerContentMode.entries) {
+                val plan = resolveMiniPlayerTextPlan(
+                    mode = mode,
+                    hasLyrics = false,
+                    isPlaying = true,
+                    blankWhenIdle = true,
+                    hasTrackLyrics = false,
+                )
+                assertFalse(plan.showLyrics)
+                assertFalse(plan.showTrackInfo)
+            }
+
+            // Playing with found lyrics & active line -> displays normally
+            assertEquals(
+                com.alananasss.kittytune.ui.player.mini.MiniPlayerTextPlan(true, false),
+                resolveMiniPlayerTextPlan(
+                    mode = MiniPlayerContentMode.AUTO,
+                    hasLyrics = true,
+                    isPlaying = true,
+                    blankWhenIdle = true,
+                    hasTrackLyrics = true,
+                ),
+            )
+            assertEquals(
+                com.alananasss.kittytune.ui.player.mini.MiniPlayerTextPlan(false, true),
+                resolveMiniPlayerTextPlan(
+                    mode = MiniPlayerContentMode.TITLE_AND_ARTIST,
+                    hasLyrics = false,
+                    isPlaying = true,
+                    blankWhenIdle = true,
+                    hasTrackLyrics = true,
+                ),
+            )
+
+            // Enabled vs default toggle persistence
+            prefs.setMiniPlayerBlankWhenIdle(true)
+            assertTrue(prefs.getMiniPlayerBlankWhenIdle())
+        } finally {
+            prefs.setMiniPlayerBlankWhenIdle(originalBlank)
+        }
+    }
 }
 

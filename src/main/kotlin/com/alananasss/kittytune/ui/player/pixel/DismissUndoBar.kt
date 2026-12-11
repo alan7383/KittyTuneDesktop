@@ -50,7 +50,8 @@ import com.alananasss.kittytune.core.str
  * Displays a pill-shaped snackbar with:
  * - Leading icon and message text
  * - Animated background progress bar ticking down to zero
- * - Inset shaped "Undo" button (surfaceContainerLow, primary text), left out when there is nothing to undo
+ * - Inset shaped "Undo" button (surfaceContainerLow, primary text), left out when there is nothing to undo;
+ *   [undoLabel] names it when it does something else
  * - Inset shaped close icon button (surfaceContainerLow, onSurface icon)
  */
 @Composable
@@ -59,6 +60,7 @@ fun DismissUndoBar(
     text: String = str("player_dismissed_message"),
     leadingIcon: ImageVector? = null,
     onUndo: (() -> Unit)?,
+    undoLabel: String = str("common_undo"),
     onClose: () -> Unit,
     durationMillis: Long = 5000L,
 ) {
@@ -153,7 +155,7 @@ fun DismissUndoBar(
                         modifier = Modifier.height(36.dp).pointerHoverIcon(PointerIcon.Hand),
                     ) {
                         Text(
-                            text = str("common_undo"),
+                            text = undoLabel,
                             style = MaterialTheme.typography.labelLarge.copy(
                                 fontWeight = FontWeight.SemiBold,
                             ),

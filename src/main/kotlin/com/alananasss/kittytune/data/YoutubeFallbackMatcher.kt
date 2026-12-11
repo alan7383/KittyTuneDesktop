@@ -127,17 +127,38 @@ object YoutubeFallbackMatcher {
             if (editionKeys(editionText) != wantedEditions) return@mapNotNull null
             val identityTitle = if (wantedEditions.isNotEmpty() && editionKeys(title.key) != wantedEditions) editionText else title.key
 
-            val titleWords = identityTitle.split(' ').toSet()
+            val titleWordList = identityTitle.split(' ').filter { it.isNotBlank() }
+            val wantedWordList = wanted.key.split(' ').filter { it.isNotBlank() }
+            val titleWords = titleWordList.toSet()
             val matchingWords = wantedWords.intersect(titleWords).size.toDouble()
             val recall = matchingWords / wantedWords.size
             val precision = matchingWords / titleWords.size
             val exactTitle = identityTitle.replace(" ", "") == wanted.key.replace(" ", "")
-            if (!exactTitle && (recall < 0.85 || precision < 0.70)) return@mapNotNull null
+            // Matches where the official release adds a companion descriptor after the sought title
+            // (e.g. searching "OD1NOKO" for "OD1NOKO FREESTYLE" #93) when editions & artist already match.
+            val isLeadingSubtitleExpansion = wantedWordList.isNotEmpty() &&
+                titleWordList.size > wantedWordList.size &&
+                titleWordList.take(wantedWordList.size) == wantedWordList &&
+                wantedWordList.any { it.length >= 5 } &&
+                titleWordList.size - wantedWordList.size <= 2
+            val isShortAliasExpansion = titleWordList.isNotEmpty() &&
+                wantedWordList.size > titleWordList.size &&
+                wantedWordList.take(titleWordList.size) == titleWordList &&
+                titleWordList.any { it.length >= 6 } &&
+                wantedWordList.size - titleWordList.size <= 2 &&
+                editionKeys(wanted.key) == editionKeys(identityTitle)
+            if (!exactTitle && !isLeadingSubtitleExpansion && !isShortAliasExpansion && (recall < 0.85 || precision < 0.70)) {
+                return@mapNotNull null
+            }
 
             val delta = abs(candidate.durationSec - recording.durationSec)
             if (durationKnown && candidate.durationSec > 0 && delta > if (recording.restricted) 60 else 25) return@mapNotNull null
             if (recording.snippetDuration && candidate.durationSec in 1..45) return@mapNotNull null
-            val identityScore = if (exactTitle) 2.0 else recall + precision / 2
+            val identityScore = when {
+                exactTitle -> 2.0
+                isLeadingSubtitleExpansion || isShortAliasExpansion -> 1.65
+                else -> recall + precision / 2
+            }
             val durationScore = if (candidate.durationSec <= 0) -1.0 else if (!durationKnown) 0.0 else -delta / 1000.0
             Triple(candidate, identityScore, durationScore)
         }.sortedWith(compareByDescending<Triple<Candidate, Double, Double>> { it.second }.thenByDescending { it.third })
