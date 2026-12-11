@@ -12,7 +12,7 @@ plugins {
     kotlin("plugin.serialization") version "2.4.21"
     id("org.jetbrains.compose") version "1.13.0"
     id("org.jetbrains.kotlin.plugin.compose") version "2.4.21"
-    id("dev.nucleusframework") version "3.0.5"
+    id("dev.nucleusframework") version "3.0.6"
 }
 
 group = "com.alananasss"
@@ -59,7 +59,7 @@ dependencies {
     // Substitutions (@TargetClass) that keep library code off AWT in the native image: see
     // src/main/java/com/alananasss/kittytune/nativeimage. Never on the runtime classpath.
     compileOnly("org.graalvm.nativeimage:svm:25.0.1")
-    val nucleusVersion = "3.0.5"
+    val nucleusVersion = "3.0.6"
     implementation("dev.nucleusframework:nucleus.nucleus-application:$nucleusVersion")
     implementation("dev.nucleusframework:nucleus.window-runtime:$nucleusVersion")
     implementation("dev.nucleusframework:nucleus.tray:$nucleusVersion")

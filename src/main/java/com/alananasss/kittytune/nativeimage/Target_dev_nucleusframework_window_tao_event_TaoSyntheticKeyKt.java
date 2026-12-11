@@ -3,7 +3,6 @@ package com.alananasss.kittytune.nativeimage;
 import androidx.compose.ui.input.key.KeyEvent;
 import androidx.compose.ui.scene.ComposeScene;
 import com.alananasss.kittytune.core.AwtFreeInput;
-import com.alananasss.kittytune.core.KeyboardLayout;
 import com.oracle.svm.core.annotate.Substitute;
 import com.oracle.svm.core.annotate.TargetClass;
 import dev.nucleusframework.window.tao.event.TaoKeyLinuxKt;
@@ -28,8 +27,7 @@ final class Target_dev_nucleusframework_window_tao_event_TaoSyntheticKeyKt {
     @Substitute
     public static Object taoKeyEvent(boolean keyDown, int vkCode, int keyLocation, boolean isShift, boolean isCtrl,
                                      boolean isAlt, boolean isMeta, int codePoint, boolean isRepeat) {
-        // Windows hand their keys over by position; dispatchNativeKeyEvent below gets them already named.
-        return AwtFreeInput.key(keyDown, KeyboardLayout.translate(vkCode), keyLocation, isShift, isCtrl, isAlt, isMeta, codePoint, isRepeat);
+        return AwtFreeInput.key(keyDown, vkCode, keyLocation, isShift, isCtrl, isAlt, isMeta, codePoint, isRepeat);
     }
 
     @Substitute
