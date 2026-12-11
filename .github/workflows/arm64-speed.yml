@@ -1,20 +1,44 @@
-# Throwaway: which hardware do the free arm64 macOS labels give? Not for master.
+# Throwaway: the release's own arm64 build with different memory settings for the compiler. Not for master.
 name: arm64 speed experiments
 on:
   push:
     branches: [ci/arm64-speed]
-permissions: {}
+permissions:
+  contents: read
+env:
+  GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+  MACOSX_DEPLOYMENT_TARGET: '12.0'
 jobs:
-  probe:
+  arm64:
+    name: arm64 ${{ matrix.name }}
+    runs-on: macos-latest
+    timeout-minutes: 240
     strategy:
       fail-fast: false
       matrix:
-        label: [macos-latest, macos-26, macos-15, macos-14]
-        n: [1, 2, 3, 4]
-        exclude:
-          - { label: macos-14, n: 3 }
-          - { label: macos-14, n: 4 }
-    runs-on: ${{ matrix.label }}
-    timeout-minutes: 5
+        include:
+          - { name: today, threads: 1, extra: '-J-Xlog:gc*:file=/tmp/gc.log' }
+          - { name: young500, threads: 1, extra: '-J-Xmn500m -J-Xlog:gc*:file=/tmp/gc.log' }
+          - { name: young500-3threads, threads: 3, extra: '-J-Xmn500m -J-Xlog:gc*:file=/tmp/gc.log' }
+          - { name: serial-young500, threads: 1, extra: '-J-Xmn500m -J-XX:-UseParallelGC -J-XX:+UseSerialGC -J-Xlog:gc*:file=/tmp/gc.log' }
     steps:
-      - run: echo "HW ${{ matrix.label }} cores=$(sysctl -n hw.ncpu) ramGB=$(( $(sysctl -n hw.memsize) / 1073741824 )) model=$(sysctl -n hw.model) cpu=$(sysctl -n machdep.cpu.brand_string) os=$(sw_vers -productVersion)"
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with: { distribution: temurin, java-version: '21' }
+      - uses: gradle/actions/setup-gradle@v6
+      - uses: actions/setup-node@v7
+        with: { node-version: '22' }
+      - run: |
+          echo "HW cores=$(sysctl -n hw.ncpu) ramGB=$(( $(sysctl -n hw.memsize) / 1073741824 ))"
+          chmod +x gradlew scripts/*.sh
+          bash scripts/gradle-retry.sh classes -PdesktopOnly=true -Pkotlin.compiler.execution.strategy=in-process --no-daemon --no-configuration-cache --console=plain
+        env: { GRADLE_OPTS: -Dorg.gradle.jvmargs=-Xmx4g }
+      - name: Build native image and DMG
+        env: { GRADLE_OPTS: -Dorg.gradle.jvmargs=-Xmx512m }
+        run: |
+          ( while sleep 120; do echo "$(date +%T) $(sysctl -n vm.swapusage) | $(ps -Ao rss,comm | sort -rn | head -3 | tr '\n' ' ')"; done ) > /tmp/mem.log &
+          bash scripts/gradle-retry.sh createGraalvmNativeDistributable packageGraalvmDmg -PdesktopOnly=true -Pkotlin.compiler.execution.strategy=in-process '-Dorg.gradle.jvmargs=-Xmx512m -Dfile.encoding=UTF-8' -PgraalBuildHeap=9g -PgraalBuildThreads=${{ matrix.threads }} -PgraalFallbackCompilation=true "-PgraalExtraBuildArgs=${{ matrix.extra }}" --no-daemon --no-configuration-cache --console=plain
+      - if: always()
+        run: |
+          cat /tmp/mem.log; grep -E "Pause Full" /tmp/gc.log | tail -40; grep -c "Pause Young" /tmp/gc.log
+          find build/compose/binaries -name '*.dmg' -exec ls -l {} \;
