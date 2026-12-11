@@ -1906,16 +1906,17 @@ fun PlaylistDetailScreen(
                                                 title = playlistTitle,
                                                 artworkUrl = playlistCover,
                                                 calculatedArtworkUrl = null,
-                                                trackCount = tracksToDisplay.size,
+                                                // Everything in it, not what a search or a filter leaves; unknown while loading.
+                                                trackCount = unfilteredTracks.size.takeIf { it > 0 },
                                                 user = playlistUser ?: User(0, playlistUser?.username ?: "", null),
-                                                tracks = tracksToDisplay.toList(),
+                                                tracks = unfilteredTracks.toList(),
                                                 isAlbum = isAlbum,
                                                 permalinkUrl = savedPermalink ?: shareUrl,
                                                 urn = playlistUrn
                                             )
                                             DownloadManager.importPlaylistToLibrary(
                                                 playlist = targetPlaylist,
-                                                tracks = tracksToDisplay.toList(),
+                                                tracks = unfilteredTracks.toList(),
                                                 syncToCloud = radioRoutePermalink == null &&
                                                     !ExternalPlaylists.isExternalPermalink(savedPermalink ?: shareUrl) &&
                                                     !(playlistId.startsWith("spotify") || playlistId.startsWith("station_spotify") || playlistUrn?.startsWith("spotify:") == true || playlistPermalinkUrl?.contains("spotify") == true),

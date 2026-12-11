@@ -38,6 +38,7 @@ object LikeRepository {
     private val initialization = com.alananasss.kittytune.core.ProcessInitializer()
     /** Legacy: the whole library as one JSON string, before it moved to the [com.alananasss.kittytune.data.local.LikeDao] table. Kept only to migrate it away. */
     private const val KEY_LIKED_TRACKS = "liked_tracks_full"
+    private const val JUST_LIKED_MS = 2 * 60_000L
     private const val KEY_LIKED_PLAYLISTS = "liked_playlists_ids"
     private const val KEY_LOCALLY_UNLIKED_IDS = "locally_unliked_ids"
     private val SET_SEP = 31.toChar().toString()
@@ -357,6 +358,21 @@ object LikeRepository {
 
     fun isTrackLiked(trackId: Long): Boolean = trackId in likedTrackIds()
 
+    /** A playlist liked here, until the account's own list comes back with it. */
+    data class RecentPlaylistLike(val playlist: com.alananasss.kittytune.domain.Playlist, val likedAt: Long)
+
+    private val _recentPlaylistLikes = MutableStateFlow<List<RecentPlaylistLike>>(emptyList())
+
+    /** What the library shows of a like at once, without a copy in the database (see [LocalPlaylistCopy]). */
+    val recentPlaylistLikes: List<RecentPlaylistLike>
+        get() = _recentPlaylistLikes.value.filter { it.playlist.id in _likedPlaylists.value }
+
+    fun rememberPlaylistLike(playlist: com.alananasss.kittytune.domain.Playlist) {
+        val like = RecentPlaylistLike(playlist.copy(tracks = null), System.currentTimeMillis())
+        _recentPlaylistLikes.update { recent -> recent.filter { it.playlist.id != playlist.id } + like }
+        DownloadManager.notifyLibraryUpdated()
+    }
+
     fun isPlaylistLiked(playlistId: Long): Boolean = _likedPlaylists.value.contains(playlistId)
 
     fun setLikedPlaylists(ids: Set<Long>) {
@@ -365,7 +381,12 @@ object LikeRepository {
         // without waiting for a DB round-trip. The locally-preserved ids (downloaded / Spotify /
         // user-created) are merged in asynchronously — they were the source of a runBlocking on
         // the UI thread that froze playlist toggles (audit issue).
-        _likedPlaylists.value = ids
+        // SoundCloud takes a moment to list a like: one made just now is not gone because it is missing there.
+        val justLiked = System.currentTimeMillis() - JUST_LIKED_MS
+        _recentPlaylistLikes.update { recent ->
+            recent.filter { it.playlist.id !in ids && it.playlist.id in currentLiked && it.likedAt > justLiked }
+        }
+        _likedPlaylists.value = ids + _recentPlaylistLikes.value.map { it.playlist.id }
         scope.launch {
             val preservedLocalIds = try {
                 val dao = com.alananasss.kittytune.data.local.AppDatabase.downloadDao
@@ -625,6 +646,7 @@ object LikeRepository {
 
     fun clear() {
         cachedUserId = null
+        _recentPlaylistLikes.value = emptyList()
         _likedTracks.value = emptyList()
         _likedPlaylists.value = emptySet()
         _isSyncing.value = false

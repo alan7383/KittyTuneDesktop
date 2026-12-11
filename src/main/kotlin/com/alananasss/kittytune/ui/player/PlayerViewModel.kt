@@ -2621,7 +2621,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         }
 
         viewModelScope.launch {
-            DownloadManager.getAllPlaylistsFlow().collect { playlists ->
+            DownloadManager.getUserPlaylistsFlow().collect { playlists ->
                 userPlaylists.clear()
                 val sorted =
                     playlists.sortedWith(compareByDescending<LocalPlaylist> { it.isUserCreated || it.id < 0 }.thenByDescending { it.addedAt })

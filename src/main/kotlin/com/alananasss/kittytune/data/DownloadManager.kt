@@ -587,6 +587,16 @@ object DownloadManager {
             }
 
             val existing = dao.getPlaylist(targetPlaylist.id)
+            // Another service's list says so through syncToCloud when its link and urn do not.
+            val isOnSoundCloud = (syncToCloud || targetPlaylist.urn?.startsWith("soundcloud:") == true) &&
+                LocalPlaylistCopy.isOnSoundCloud(targetPlaylist.id, targetPlaylist.permalinkUrl, targetPlaylist.urn)
+            if (isOnSoundCloud && LikeRepository.isPlaylistLiked(targetPlaylist.id)) {
+                LikeRepository.rememberPlaylistLike(targetPlaylist)
+            }
+            if (isOnSoundCloud && isDownloaded != true &&
+                LocalPlaylistCopy.isNeedlessForLike(targetPlaylist, existing, tokenManager.isGuestMode())
+            ) return@launch
+
             val isUserCreatedFinal = targetPlaylist.id < 0 || (existing?.isUserCreated == true)
             val localCover = existing?.localCoverPath ?: (if (targetPlaylist.id < 0) targetPlaylist.calculatedArtworkUrl ?: targetPlaylist.artworkUrl else null)
             val isDownloadedFinal = isDownloaded ?: (existing?.isDownloaded ?: false)
@@ -607,7 +617,8 @@ object DownloadManager {
                 artist = targetPlaylist.user?.username ?: str("unknown_artist"),
                 artworkUrl = rawArt,
                 localCoverPath = localCover,
-                trackCount = tracks.size,
+                // The tracks may not be loaded yet.
+                trackCount = maxOf(tracks.size, targetPlaylist.trackCount ?: 0),
                 isUserCreated = isUserCreatedFinal,
                 permalinkUrl = targetPlaylist.permalinkUrl,
                 isAlbum = targetPlaylist.isRealAlbum,
@@ -636,6 +647,18 @@ object DownloadManager {
             }
             _libraryUpdated.tryEmit(Unit)
         }
+    }
+
+    /** Drops the copies older versions made of liked playlists, for those the account does list. */
+    suspend fun dropNeedlessPlaylistCopies(listedOnline: Set<Long>) {
+        val needless = dao.getAllPlaylists().first().filter {
+            it.id in listedOnline && LocalPlaylistCopy.isNeedless(it, tokenManager.isGuestMode()) &&
+                // A station is filed in its folder under the key of its copy.
+                it.permalinkUrl?.contains("-stations") != true
+        }
+        if (needless.isEmpty()) return
+        needless.forEach { dao.deleteLikedPlaylistCopy(it.id) }
+        dao.cleanUnreferencedEmptyTracks()
     }
 
     fun deletePlaylist(playlistId: Long, syncToCloud: Boolean = true, forceUserCreated: Boolean? = null, forcePermalink: String? = null) {

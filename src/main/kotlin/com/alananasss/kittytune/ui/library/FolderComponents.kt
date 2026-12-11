@@ -739,6 +739,7 @@ fun LibraryPlaylistOptionsDialog(
                             playlist.permalinkUrl ?: "",
                             playlist.urn ?: ""
                         )
+                        if (!isPlaylistLiked) com.alananasss.kittytune.data.LikeRepository.rememberPlaylistLike(playlist)
                     }
                 )
                 add(LibraryPlaylistActionItem(Icons.Rounded.Info, str("menu_playlist_details")) {

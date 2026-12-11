@@ -60,7 +60,9 @@ sealed class LibraryItem(open val timestamp: Long, open val key: String, open va
         val playlist: Playlist,
         override val timestamp: Long,
         override val key: String = getPlaylistCanonicalKey(playlist),
-        override val isPinned: Boolean = false
+        override val isPinned: Boolean = false,
+        /** Stored here as one of the user's own. A copy carries no author id to tell it from. */
+        val isOwn: Boolean = false,
     ) : LibraryItem(timestamp, key, isPinned)
 
     data class ArtistItem(
@@ -686,7 +688,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                         )
 
                         val key = LibraryItem.getPlaylistCanonicalKey(p)
-                        LibraryItem.PlaylistItem(p, local.addedAt, key)
+                        LibraryItem.PlaylistItem(p, local.addedAt, key, isOwn = local.isUserCreated)
                     }
                 }
                 rebuildAllItems()
@@ -704,7 +706,8 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     }
 
     private fun rebuildAllItems() {
-        val request = LibraryBuildRequest(onlineItemsCache, localItemsCache, savedArtistsCache,
+        val justLiked = LikeRepository.recentPlaylistLikes.map { LibraryItem.PlaylistItem(it.playlist, it.likedAt) }
+        val request = LibraryBuildRequest(withRecentLikes(onlineItemsCache, justLiked), localItemsCache, savedArtistsCache,
             allFoldersCache, allItemMetasCache, DownloadManager.deletedPlaylistIds.value)
         currentBuild = request
         rebuildRequests.trySend(request)
@@ -1051,7 +1054,8 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                             }
                             newOnlineItems.add(LibraryItem.PlaylistItem(adjustedPlaylist, date))
 
-                            launch(Dispatchers.IO) {
+                            // Only the user's own: someone else's liked playlist stays on the account.
+                            if (isUserOwned) launch(Dispatchers.IO) {
                                 try {
                                     val existing = db.getPlaylist(pl.id)
                                     if (existing == null) {
@@ -1063,13 +1067,13 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                                                 artworkUrl = pl.fullResArtwork,
                                                 localCoverPath = null,
                                                 trackCount = pl.trackCount ?: pl.tracks?.size ?: 0,
-                                                isUserCreated = isUserOwned,
+                                                isUserCreated = true,
                                                 permalinkUrl = pl.permalinkUrl,
                                                 isAlbum = pl.isRealAlbum,
                                                 isDownloaded = false
                                             )
                                         )
-                                    } else if (isUserOwned && !existing.isUserCreated) {
+                                    } else if (!existing.isUserCreated) {
                                         db.updatePlaylist(existing.copy(isUserCreated = true))
                                     }
                                 } catch (e: Exception) {
@@ -1109,6 +1113,14 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                     isCurrent
                 }
                 if (!published) return@withContext
+                launch {
+                    try {
+                        DownloadManager.dropNeedlessPlaylistCopies(addedPlaylistIds.toSet())
+                    } catch (e: Exception) {
+                        currentCoroutineContext().ensureActive()
+                        Logger.w("LibraryVM", "Failed to drop copies of liked playlists", e)
+                    }
+                }
 
                 runLibraryHydration(
                     acquire = {
