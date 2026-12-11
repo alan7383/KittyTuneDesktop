@@ -2231,15 +2231,33 @@ fun PlaylistDetailScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
-                                com.alananasss.kittytune.ui.common.AppSearchField(
-                                    query = playlistSearchQuery,
-                                    onQueryChange = { playlistSearchQuery = it },
-                                    placeholder = str(playlistSearchHintKey(playlistId)),
-                                    modifier = Modifier.weight(1f),
-                                    onEscape = {
-                                        playlistSearchQuery = ""
-                                        focusManager.clearFocus()
+                                OutlinedTextField(
+                                    value = playlistSearchQuery,
+                                    onValueChange = { playlistSearchQuery = it },
+                                    placeholder = {
+                                        Text(str(playlistSearchHintKey(playlistId)), maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     },
+                                    leadingIcon = { Icon(Icons.Default.Search, null) },
+                                    trailingIcon = {
+                                        if (playlistSearchQuery.isNotEmpty()) {
+                                            IconButton(shapes = IconButtonDefaults.shapes(), onClick = {
+                                                playlistSearchQuery = ""
+                                                focusManager.clearFocus()
+                                            }) { Icon(Icons.Rounded.Close, null) }
+                                        }
+                                    },
+                                    singleLine = true,
+                                    shape = CircleShape,
+                                    colors = OutlinedTextFieldDefaults.colors(
+                                        unfocusedBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)
+                                    ),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .trackTextInput()
+                                        .escapeDismisses {
+                                            playlistSearchQuery = ""
+                                            focusManager.clearFocus()
+                                        }
                                 )
                                 // The same buttons every list's sort and view use: the icon of what is chosen, its name
                                 // in the tooltip, the options with their icons in the menu (issue #66).
