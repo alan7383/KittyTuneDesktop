@@ -84,6 +84,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -207,7 +208,7 @@ fun FullPlayerScreen(viewModel: PlayerViewModel, onExitFullScreen: () -> Unit) {
     }
 
     val palette = rememberFullPlayerPalette()
-    val drift = rememberMeshDrift()
+    val drift = rememberMeshDrift(playing = { viewModel.uiIsPlaying })
 
     // — Screensaver / Focus mode (Point 22) —
     // Auto standby after inactivity in fullscreen displaying large clock, cover, track info, and session stats.
@@ -264,6 +265,7 @@ fun FullPlayerScreen(viewModel: PlayerViewModel, onExitFullScreen: () -> Unit) {
             style = viewModel.fullPlayerBgStyle,
             palette = palette,
             drift = { drift.value },
+            playing = { viewModel.uiIsPlaying },
             artworkUrl = track.fullResArtwork,
             animatedVideoUrl = viewModel.currentAnimatedCoverTallUrl ?: viewModel.uiCurrentAnimatedCoverUrl,
             fadeUiEnabled = viewModel.playerPrefs.getAnimatedCoversFadeUiEnabled()
@@ -744,6 +746,7 @@ private fun FullPlayerBackground(
     style: FullPlayerBgStyle,
     palette: FullPlayerPalette,
     drift: () -> Float,
+    playing: () -> Boolean,
     artworkUrl: String?,
     animatedVideoUrl: String? = null,
     fadeUiEnabled: Boolean = false,
@@ -776,7 +779,7 @@ private fun FullPlayerBackground(
 
     when (style) {
         FullPlayerBgStyle.APPLE_MUSIC -> {
-            FluidArtworkBackground(artworkUrl = artworkUrl, modifier = Modifier.fillMaxSize()) {
+            FluidArtworkBackground(artworkUrl = artworkUrl, modifier = Modifier.fillMaxSize(), playing = playing) {
                 // The lights are the stand-in, not the effect. A sleeve has to be fetched and decoded before
                 // there is anything to twist, and the honest alternative — a flat rectangle for a second or
                 // two after the screen opens — is the thing three rounds of the old background were spent
@@ -946,8 +949,10 @@ private const val BLOB_RADIUS = 0.80f
  * looked at a minute ago.
  */
 @Composable
-private fun rememberMeshDrift(): androidx.compose.runtime.State<Float> {
+private fun rememberMeshDrift(playing: () -> Boolean): androidx.compose.runtime.State<Float> {
     val drift = remember { mutableFloatStateOf(0f) }
+    // The lights drift with the music: they glide to a halt on pause and back up to speed on play.
+    val motion = remember { com.alananasss.kittytune.ui.common.PlaybackMotion(playing()) }
     val isSeen = com.alananasss.kittytune.core.LocalWindowSeen.current
     // Returned as state and read while drawing, and paced by `delay`: it used to be read at the top of
     // the screen and advanced by awaiting every frame, so the whole full player recomposed at the display
@@ -959,12 +964,15 @@ private fun rememberMeshDrift(): androidx.compose.runtime.State<Float> {
     val ambientClock = com.alananasss.kittytune.ui.common.LocalAmbientClock.current
     LaunchedEffect(isSeen, ambientClock) {
         if (!isSeen) return@LaunchedEffect
-        var last = com.alananasss.kittytune.ui.common.withAmbientFrameNanos(ambientClock) { it }
-        while (true) {
-            com.alananasss.kittytune.ui.common.withAmbientFrameNanos(ambientClock) { now ->
-                val seconds = ((now - last) / 1_000_000_000f).coerceIn(0f, 0.1f)
-                last = now
-                drift.floatValue += seconds / (MESH_CYCLE_MS / 1000f)
+        androidx.compose.runtime.snapshotFlow { playing() }.collectLatest { isPlaying ->
+            if (!isPlaying && motion.stopped) return@collectLatest
+            var last = com.alananasss.kittytune.ui.common.withAmbientFrameNanos(ambientClock) { it }
+            while (isPlaying || !motion.stopped) {
+                com.alananasss.kittytune.ui.common.withAmbientFrameNanos(ambientClock) { now ->
+                    val seconds = ((now - last) / 1_000_000_000f).coerceIn(0f, 0.1f)
+                    last = now
+                    drift.floatValue += seconds * motion.step(seconds, isPlaying) / (MESH_CYCLE_MS / 1000f)
+                }
             }
         }
     }

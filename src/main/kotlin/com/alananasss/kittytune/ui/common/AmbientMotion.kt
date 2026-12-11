@@ -88,3 +88,35 @@ internal fun ambientLoopValue(
     val progress = if (reverse && iteration % 2L != 0L) 1f - fraction else fraction
     return from + (to - from) * easing.transform(progress)
 }
+
+/**
+ * How fast a playback-bound decoration runs, from 0 (still) to 1 (full speed), easing towards [playing].
+ *
+ * The full player's backgrounds turn with the music: pausing let them carry on at full speed as if nothing had
+ * happened, and a hard stop would be just as wrong the other way. So the rate glides: about a second to settle
+ * when the music stops, the same to get going again, never a jump. Stepped on the caller's own ticks (the ambient
+ * pulse), so it asks for no frame of its own.
+ */
+internal class PlaybackMotion(playing: Boolean) {
+    var rate: Float = if (playing) 1f else 0f
+        private set
+
+    /** True once the rate has come to rest at zero: the caller can stop asking for frames until play resumes. */
+    val stopped: Boolean get() = rate == 0f
+
+    /** Advances the rate by [dtSeconds] towards [playing] and returns it. */
+    fun step(dtSeconds: Float, playing: Boolean): Float {
+        rate = playbackMotionRate(rate, dtSeconds, playing)
+        return rate
+    }
+}
+
+/** Time constant of [PlaybackMotion]: three of these (about a second) bring the rate within 5% of its target. */
+internal const val PLAYBACK_MOTION_TAU_S = 0.35f
+
+/** Pure step of [PlaybackMotion], so the glide can be pinned by a test. Snaps to the target once within 0.1%. */
+internal fun playbackMotionRate(rate: Float, dtSeconds: Float, playing: Boolean): Float {
+    val target = if (playing) 1f else 0f
+    val next = rate + (target - rate) * (1f - kotlin.math.exp(-dtSeconds.coerceAtLeast(0f) / PLAYBACK_MOTION_TAU_S))
+    return if (kotlin.math.abs(next - target) < 0.001f) target else next
+}

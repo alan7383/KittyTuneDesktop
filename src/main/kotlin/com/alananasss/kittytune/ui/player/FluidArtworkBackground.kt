@@ -12,6 +12,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.asComposeRenderEffect
@@ -24,6 +25,7 @@ import coil3.SingletonImageLoader
 import coil3.request.ImageRequest
 import coil3.request.SuccessResult
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.withContext
 import org.intellij.lang.annotations.Language
 import org.jetbrains.skia.FilterTileMode
@@ -432,6 +434,7 @@ internal fun fluidBlurSigma(width: Float, height: Float): Float =
 fun FluidArtworkBackground(
     artworkUrl: String?,
     modifier: Modifier = Modifier,
+    playing: () -> Boolean = { true },
     fallback: @Composable () -> Unit,
 ) {
     val effect = fluidEffect
@@ -488,17 +491,24 @@ fun FluidArtworkBackground(
     // resumes from where it was, since `seconds` is kept.
     val isSeen = com.alananasss.kittytune.core.LocalWindowSeen.current
     val ambientClock = com.alananasss.kittytune.ui.common.LocalAmbientClock.current
+    // Turns with the music: it glides to a halt on pause and back up to speed on play (see PlaybackMotion).
+    val motion = remember { com.alananasss.kittytune.ui.common.PlaybackMotion(playing()) }
     LaunchedEffect(isSeen, ambientClock) {
         if (!isSeen) return@LaunchedEffect
         // On the shared ambient pulse rather than every frame: awaiting the window's frames would have it rendered
         // at the display's rate. It was paced by its own 30 fps `delay` before, which kept the rate down but landed
         // between the frames the lyrics and the progress bar ask for, adding up to thirty more redraws a second;
         // stepping on the same pulse as them, it costs no frame of its own (see AmbientClock).
-        var last = com.alananasss.kittytune.ui.common.withAmbientFrameNanos(ambientClock) { it }
-        while (true) {
-            com.alananasss.kittytune.ui.common.withAmbientFrameNanos(ambientClock) { now ->
-                seconds += ((now - last) / 1_000_000_000f).coerceIn(0f, 0.1f)
-                last = now
+        snapshotFlow { playing() }.collectLatest { isPlaying ->
+            // Once at rest on pause nothing changes, so no frame is asked for until play comes back.
+            if (!isPlaying && motion.stopped) return@collectLatest
+            var last = com.alananasss.kittytune.ui.common.withAmbientFrameNanos(ambientClock) { it }
+            while (isPlaying || !motion.stopped) {
+                com.alananasss.kittytune.ui.common.withAmbientFrameNanos(ambientClock) { now ->
+                    val dt = ((now - last) / 1_000_000_000f).coerceIn(0f, 0.1f)
+                    seconds += dt * motion.step(dt, isPlaying)
+                    last = now
+                }
             }
         }
     }
