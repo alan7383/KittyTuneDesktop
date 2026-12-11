@@ -317,6 +317,19 @@ internal suspend fun LazyListState.returnToLine(
         distance = distanceToLine(targetIndex(), offset) ?: return
     }
     val durationMs = RETURN_BASE_MS + RETURN_PER_VIEWPORT_MS * kotlin.math.abs(distance) / viewport
+    easeToLine(targetIndex, offset, durationMs, FastOutSlowInEasing)
+}
+
+/**
+ * One eased movement onto line [targetIndex], measured again on every frame so it ends exactly on the line even
+ * when the line was not laid out when it started.
+ */
+private suspend fun LazyListState.easeToLine(
+    targetIndex: () -> Int,
+    offset: () -> Int,
+    durationMs: Float,
+    easing: androidx.compose.animation.core.Easing,
+) {
     scroll {
         var prevFrac = 0f
         val startNanos = withFrameNanos { it }
@@ -324,7 +337,7 @@ internal suspend fun LazyListState.returnToLine(
             val now = withFrameNanos { it }
             val t = ((now - startNanos) / 1_000_000f / durationMs).coerceIn(0f, 1f)
             val left = distanceToLine(targetIndex(), offset) ?: break
-            val frac = FastOutSlowInEasing.transform(t)
+            val frac = easing.transform(t)
             val step = if (t >= 1f) {
                 left
             } else {
@@ -369,6 +382,9 @@ private const val GLIDE_RUN_UP_LINES = 3
  * [LazyListState.animateScrollToItem] only animates to a line it can measure; anything further away it
  * reaches with a jump at the end, which is what returning from a long scroll looked like. A line that is not
  * on screen is first brought within a few lines, then the rest is animated.
+ *
+ * The movement itself is a long, soft ease-out rather than the list's stock spring, which was quick and the same
+ * as every scrolling list: the next line starts moving at once and settles gently, the way the song moves on.
  */
 internal suspend fun LazyListState.glideToLine(index: Int, offset: () -> Int) {
     val visible = layoutInfo.visibleItemsInfo.any { it.index == index }
@@ -376,8 +392,14 @@ internal suspend fun LazyListState.glideToLine(index: Int, offset: () -> Int) {
         val runUp = if (firstVisibleItemIndex < index) index - GLIDE_RUN_UP_LINES else index + GLIDE_RUN_UP_LINES
         scrollToItem(runUp.coerceIn(0, (layoutInfo.totalItemsCount - 1).coerceAtLeast(0)))
     }
-    animateScrollToItem(index, offset())
+    easeToLine({ index }, offset, LINE_GLIDE_MS, LINE_GLIDE_EASING)
 }
+
+/** How long the list takes to move on to the next line. */
+private const val LINE_GLIDE_MS = 640f
+
+/** Material's emphasized curve: starts moving at once, spends most of the time settling. */
+private val LINE_GLIDE_EASING = androidx.compose.animation.core.CubicBezierEasing(0.2f, 0f, 0f, 1f)
 
 /**
  * The line the view is about: the one being sung, or — while the reader scrolls by hand — the one nearest

@@ -480,8 +480,11 @@ import kotlin.math.roundToInt
                             positionMs = { smoothDrawPosition.value + viewModel.lyricsOffset },
                             wordSync = viewModel.isWordSyncEnabled,
                             fillEffect = viewModel.isAppleMusicEffectEnabled,
+                            // One weight for every line: switching Bold to ExtraBold as a line came up widened its
+                            // letters on the spot, so the words shifted, and sometimes wrapped anew, as it lit.
+                            // Scale, brightness and the fill set the sung line apart.
                             activeStyle = lineFont.copy(fontWeight = FontWeight.ExtraBold),
-                            inactiveStyle = lineFont.copy(fontWeight = FontWeight.Bold),
+                            inactiveStyle = lineFont.copy(fontWeight = FontWeight.ExtraBold),
                             activeColor = MaterialTheme.colorScheme.onSurface,
                             inactiveColor = MaterialTheme.colorScheme.onSurfaceVariant,
                             unsungColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),

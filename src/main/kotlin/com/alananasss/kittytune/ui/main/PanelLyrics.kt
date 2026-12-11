@@ -340,7 +340,8 @@ private fun PanelLyricLine(
         lineHeight = panelSize * 1.35f,
     )
     val activeStyle = base.copy(fontWeight = FontWeight.ExtraBold, lineHeight = base.fontSize * 1.35f)
-    val inactiveStyle = base.copy(fontWeight = FontWeight.Bold, lineHeight = base.fontSize * 1.35f)
+    // The same weight as the sung line: switching weight as a line came up shifted its words, and could re-wrap it.
+    val inactiveStyle = base.copy(fontWeight = FontWeight.ExtraBold, lineHeight = base.fontSize * 1.35f)
 
     // The reader's own alignment, which this view used to ignore: "ça doit prendre en compte les paramètres
     // lyrics, si on met centré ça met centré" (issue #33). The full screen honoured it and the panel did not,
@@ -433,6 +434,7 @@ private fun PanelLyricLine(
                 line = line,
                 currentTimeProvider = { positionMs().toInt() },
                 textStyle = inactiveStyle.copy(
+                    fontWeight = FontWeight.Bold,
                     fontSize = inactiveStyle.fontSize * BACKING_SCALE,
                     lineHeight = inactiveStyle.lineHeight * BACKING_SCALE,
                 ),
@@ -451,7 +453,8 @@ private fun PanelLyricLine(
                 androidx.compose.animation.shrinkVertically(tween(BACKING_ANIM_MS), shrinkTowards = Alignment.Top),
           ) {
             val backingStyle = { style: androidx.compose.ui.text.TextStyle ->
-                style.copy(fontSize = style.fontSize * BACKING_SCALE, lineHeight = style.lineHeight * BACKING_SCALE)
+                // Lighter than the words they back, as they were before the main lines took one weight.
+                style.copy(fontWeight = FontWeight.Bold, fontSize = style.fontSize * BACKING_SCALE, lineHeight = style.lineHeight * BACKING_SCALE)
             }
             LyricLineText(
                 line = backingLine,
