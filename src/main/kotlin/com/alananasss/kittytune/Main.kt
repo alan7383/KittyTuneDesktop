@@ -155,6 +155,8 @@ fun main(args: Array<String>) {
     com.alananasss.kittytune.core.AppClassLoader.ensureOnCurrentThread()
     // Before anything reads a library path: the native build loads its libraries from beside the program.
     com.alananasss.kittytune.core.NativeRuntime.configure()
+    // Before the first window: Nucleus reads it once, when its first window attaches.
+    com.alananasss.kittytune.data.theme.WindowsFullScreen.turnOffFrameMirror()
     declareAppIdentity()
     // Before GTK starts: the window identity docks match against kittytune.desktop.
     com.alananasss.kittytune.core.LinuxAppIdHelper.setProgramName()

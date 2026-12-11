@@ -31,6 +31,29 @@ object WindowsFullScreen {
 
     val isWindows: Boolean = System.getProperty("os.name").lowercase().contains("win")
 
+    /**
+     * Turns off Nucleus's DirectComposition copy of every frame, which froze the mouse pointer in full screen.
+     *
+     * Nucleus presents each frame through a blt swapchain, and while a window overhangs the desktop it copies the
+     * frame into a flip-model DirectComposition swapchain as well, for the pixels a blt present loses off-screen.
+     * Its full screen overhangs the monitor on purpose (two pixels, to stay out of independent flip), so in full
+     * screen the copy runs on every frame, and PresentMon showed it promoted to a hardware overlay plane
+     * ("Hardware Composed: Independent Flip") over the whole monitor. There the pointer stopped being redrawn: the
+     * mouse still moved, clicked and hovered, the picture of the pointer stood still (seen on an AMD GPU, native
+     * build, since the move to Nucleus). Without the copy the full screen is one composed blt present, as it was.
+     *
+     * What the copy buys elsewhere is small for this app: a window dragged partly off-screen is repainted when it
+     * moves back instead of being copied (Nucleus's path for GPUs without the mirror), and the off-screen pixels of a
+     * maximised window's invisible border are not drawn. `-Dnucleus.tao.windowsFrameMirror=true` brings it back.
+     */
+    fun turnOffFrameMirror() {
+        if (isWindows && System.getProperty(FRAME_MIRROR_PROPERTY) == null) {
+            System.setProperty(FRAME_MIRROR_PROPERTY, "false")
+        }
+    }
+
+    private const val FRAME_MIRROR_PROPERTY = "nucleus.tao.windowsFrameMirror"
+
     private val CLSID_TaskbarList = Guid.GUID("{56FDF344-FD6D-11d0-958A-006097C9A090}")
     private val IID_ITaskbarList2 = Guid.GUID("{602D4995-B13A-429B-A66E-1935E44F4317}")
     private val HWND_NOTOPMOST = WinDef.HWND(Pointer.createConstant(-2))
