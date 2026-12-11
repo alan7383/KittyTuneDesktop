@@ -30,6 +30,7 @@ import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.OpenInFull
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
@@ -283,7 +284,8 @@ private fun LyricsPreview(vm: PlayerViewModel, onOpenFullLyrics: () -> Unit) {
             )
             PanelToolButton(Icons.Rounded.Search, str("lyrics_manual_search"), onClick = { vm.isSearchingLyrics = true })
             Spacer(Modifier.width(6.dp))
-            PanelToolButton(Icons.Rounded.Settings, str("pref_lyrics_title"), onClick = { showQuickSettings = true })
+            // The same three as the full screen, in the same order and with the same icons.
+            PanelToolButton(Icons.Rounded.Tune, str("pref_lyrics_title"), onClick = { showQuickSettings = true })
             Spacer(Modifier.width(6.dp))
             PanelToolButton(Icons.Rounded.OpenInFull, str("btn_fullscreen"), onClick = onOpenFullLyrics)
         }
