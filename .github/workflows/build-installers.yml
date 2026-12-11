@@ -81,6 +81,22 @@ jobs:
           Copy-Item -LiteralPath "release\KittyTune-${{ steps.get_version.outputs.VERSION }}-Windows-Portable-x64.zip" -Destination dist-win
         shell: powershell
 
+      # Installs the released versions for real and updates them with the MSI just built, as the app does it.
+      - name: Check the in-app update from earlier versions
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          KITTYTUNE_UPDATE_MSI_DIR: ${{ runner.temp }}\update-msi
+        run: |
+          mkdir $env:KITTYTUNE_UPDATE_MSI_DIR
+          foreach ($v in '2.0.0', '2.1.0') {
+            gh release download "v$v" --pattern "KittyTune-$v-x64.msi" --output "$env:KITTYTUNE_UPDATE_MSI_DIR\$v.msi"
+            if ($LASTEXITCODE) { throw "could not download $v" }
+          }
+          Copy-Item dist-win\*.msi "$env:KITTYTUNE_UPDATE_MSI_DIR\new.msi"
+          .\gradlew.bat :test --tests "*WindowsUpdateInstallTest" -PdesktopOnly=true --no-configuration-cache --info
+          if ($LASTEXITCODE) { throw 'the in-app update is broken' }
+        shell: powershell
+
       - name: Upload Windows Artifacts
         uses: actions/upload-artifact@v7
         with:
