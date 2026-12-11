@@ -558,8 +558,9 @@ internal fun ArtistSectionTitle(title: String, onOpen: (() -> Unit)?, modifier: 
 
 /**
  * A release for the right of the artist's popular songs: its cover, whether it is a song or a record, who made it,
- * and when. The newest one is shown in full; the one before it is [previous], held back in quieter colours so the
- * two never read as equals.
+ * and when. The newest one is shown in full; the ones before it are [previous], in a compact card of the same kind:
+ * the same tonal surface and shapes, a smaller sleeve and title. They used to be a small sleeve on the page's own
+ * colour, which melted into the background and did not belong with the card above (tester's list, 42).
  */
 @Composable
 internal fun NewReleaseCard(
@@ -575,12 +576,12 @@ internal fun NewReleaseCard(
     val scheme = MaterialTheme.colorScheme
     val container = com.alananasss.kittytune.ui.theme.animatePaletteColor(
         selected = hovered,
-        selectedColor = if (previous) scheme.surfaceContainer else scheme.surfaceContainerHigh,
-        unselectedColor = if (previous) scheme.surfaceContainerLow else scheme.surfaceContainer,
+        selectedColor = scheme.surfaceContainerHigh,
+        unselectedColor = scheme.surfaceContainer,
         label = "newReleaseContainer",
     )
-    val cover = if (previous) 64.dp else 132.dp
-    val shape = RoundedCornerShape(if (previous) 16.dp else 24.dp)
+    val cover = if (previous) 72.dp else 132.dp
+    val shape = RoundedCornerShape(if (previous) 20.dp else 24.dp)
     Surface(
         shape = shape,
         color = container,
@@ -592,25 +593,26 @@ internal fun NewReleaseCard(
                 playerViewModel.openArtistRelease(release, context, onNavigate)
             },
     ) {
-        Row(Modifier.padding(if (previous) 10.dp else 16.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.padding(if (previous) 12.dp else 16.dp), verticalAlignment = Alignment.CenterVertically) {
             AsyncImage(
                 model = release.artworkUrl,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
-                modifier = Modifier.size(cover).clip(RoundedCornerShape(if (previous) 10.dp else 16.dp)).background(scheme.surfaceVariant),
+                modifier = Modifier.size(cover).clip(RoundedCornerShape(if (previous) 14.dp else 16.dp)).background(scheme.surfaceVariant),
             )
-            Spacer(Modifier.width(if (previous) 10.dp else 16.dp))
+            Spacer(Modifier.width(if (previous) 14.dp else 16.dp))
             Column(Modifier.weight(1f)) {
                 val today = java.time.LocalDate.now()
-                release.freshness(today)?.let {
+                // Only the newest says how fresh it is; on the others it would only crowd a smaller card.
+                if (!previous) release.freshness(today)?.let {
                     ReleaseFreshnessBadge(it)
                     Spacer(Modifier.height(6.dp))
                 }
                 Text(
                     release.title,
-                    style = if (previous) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleLarge,
+                    style = if (previous) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
-                    color = if (previous) scheme.onSurface.copy(alpha = 0.85f) else scheme.onSurface,
+                    color = scheme.onSurface,
                     maxLines = if (previous) 1 else 2,
                     overflow = TextOverflow.Ellipsis,
                 )

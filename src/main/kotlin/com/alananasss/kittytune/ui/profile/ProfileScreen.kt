@@ -401,7 +401,9 @@ fun ProfileScreen(
                 if (isArtistPage) {
                     item {
                         val popular = popularTracks.ifEmpty { allTracks }
-                        val latest = rememberArtistReleases(profileViewModel).take(2)
+                        // The newest in full and the two before it compact, about as tall together as the five popular songs
+                        // beside them, so neither column leaves a gap under it (tester's list, 42).
+                        val latest = rememberArtistReleases(profileViewModel).take(3)
                         val artistId = user.urn?.takeIf { it.startsWith("spotify:artist:") }
                             ?.substringAfterLast(':') ?: user.id.toString()
                         BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -422,7 +424,7 @@ fun ProfileScreen(
                                     latest.forEachIndexed { index, release ->
                                         NewReleaseCard(
                                             release, playerViewModel, artistPlaybackContext, onNavigate,
-                                            Modifier.padding(start = 16.dp, end = 16.dp, top = if (index == 0) 0.dp else 16.dp).fillMaxWidth(),
+                                            Modifier.padding(start = 16.dp, end = 16.dp, top = if (index == 0) 0.dp else 12.dp).fillMaxWidth(),
                                             previous = index > 0,
                                         )
                                     }
