@@ -214,6 +214,7 @@ private fun settingsSearchSwitches(prefs: PlayerPreferences, player: PlayerViewM
     toggle("pref_sidebar_hover_expand", prefs.isSidebarHoverExpandEnabled(), prefs::setSidebarHoverExpandEnabled)
     toggle("pref_vertical_volume_slider", prefs.getVerticalVolumeSlider(), prefs::setVerticalVolumeSlider)
     toggle("mini_player_blank_when_idle", prefs.getMiniPlayerBlankWhenIdle(), prefs::setMiniPlayerBlankWhenIdle)
+    toggle("mini_player_over_full_screen", prefs.getMiniPlayerOverFullScreen(), prefs::setMiniPlayerOverFullScreen)
     toggle("pref_show_remaining_time", prefs.getShowRemainingTime(), prefs::setShowRemainingTime)
     toggle("pref_screensaver_title", player.fullPlayerScreensaverEnabled, player::updateFullPlayerScreensaverEnabled)
     toggle("pref_full_player_source_title", player.fullPlayerSourceIndicatorEnabled, player::updateFullPlayerSourceIndicatorEnabled)

@@ -3927,6 +3927,8 @@
     <string name="pref_lyrics_one_line_idle_note_sub">Hangjegy megjelenítése az egysoros szövegben ének nélküli részeknél</string>
     <string name="mini_player_blank_when_idle">Üres szöveg szünetben vagy dalszöveg nélkül</string>
     <string name="mini_player_blank_when_idle_desc">Cím és előadó elrejtése a minilejátszóban szüneteltetéskor vagy amíg nincs dalszöveg</string>
+    <string name="mini_player_over_full_screen">Megjelenítés a teljes képernyő felett</string>
+    <string name="mini_player_over_full_screen_desc">A mini lejátszó felül, látható marad, amikor a lejátszó vagy egy klip teljes képernyős</string>
     <string name="detail_sort_recent">Legutóbbi</string>
     <string name="detail_sort_popular">Népszerű</string>
     <string name="detail_sort_followers">Legtöbb követő</string>

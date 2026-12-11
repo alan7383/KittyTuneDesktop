@@ -3938,6 +3938,8 @@
     <string name="pref_lyrics_one_line_idle_note_sub">Afficher une note musicale dans les paroles sur une ligne quand rien n'est chanté</string>
     <string name="mini_player_blank_when_idle">Laisser vide en pause ou sans paroles</string>
     <string name="mini_player_blank_when_idle_desc">Masquer le titre et l'artiste dans le mini-lecteur en pause ou avant que les paroles soient trouvées</string>
+    <string name="mini_player_over_full_screen">Afficher par-dessus le plein écran</string>
+    <string name="mini_player_over_full_screen_desc">Garde le mini-lecteur visible, au premier plan, quand le lecteur ou un clip est en plein écran</string>
     <string name="detail_sort_recent">Récent</string>
     <string name="detail_sort_popular">Populaire</string>
     <string name="detail_sort_followers">Plus d’abonnés</string>

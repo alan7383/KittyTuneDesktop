@@ -464,6 +464,7 @@ fun MiniPlayerSettingsPage() {
             toggle("mini_player_controls_on_hover", remember(snapshot) { prefs.getMiniPlayerControlsOnHover() }) { prefs.setMiniPlayerControlsOnHover(it) },
             toggle("mini_player_hover_effect", remember(snapshot) { prefs.getMiniPlayerHoverEffect() }) { prefs.setMiniPlayerHoverEffect(it) },
             toggle("mini_player_blank_when_idle", remember(snapshot) { prefs.getMiniPlayerBlankWhenIdle() }) { prefs.setMiniPlayerBlankWhenIdle(it) },
+            toggle("mini_player_over_full_screen", remember(snapshot) { prefs.getMiniPlayerOverFullScreen() }) { prefs.setMiniPlayerOverFullScreen(it) },
         ),
     )
 }
@@ -561,6 +562,10 @@ private fun MiniPlayerSettingsItems(prefs: PlayerPreferences) {
         }
         SwitchRow(str("mini_player_blank_when_idle"), blankWhenIdle, str("mini_player_blank_when_idle_desc")) {
             prefs.setMiniPlayerBlankWhenIdle(!blankWhenIdle)
+        }
+        val overFullScreen = remember(prefsSnapshot) { prefs.getMiniPlayerOverFullScreen() }
+        SwitchRow(str("mini_player_over_full_screen"), overFullScreen, str("mini_player_over_full_screen_desc")) {
+            prefs.setMiniPlayerOverFullScreen(!overFullScreen)
         }
 
         // Windows only: opaque floating windows, for setups (RTSS) where a transparent one froze the app.

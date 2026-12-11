@@ -3937,6 +3937,8 @@
     <string name="pref_lyrics_one_line_idle_note_sub">Mostrar nota musical na linha única quando nada estiver sendo cantado</string>
     <string name="mini_player_blank_when_idle">Manter vazio em pausa ou sem letra</string>
     <string name="mini_player_blank_when_idle_desc">Ocultar título e artista no miniplayer quando pausado ou antes da letra ser encontrada</string>
+    <string name="mini_player_over_full_screen">Mostrar sobre a tela cheia</string>
+    <string name="mini_player_over_full_screen_desc">Mantém o mini player visível, por cima, quando o player ou um clipe está em tela cheia</string>
     <string name="detail_sort_recent">Recentes</string>
     <string name="detail_sort_popular">Populares</string>
     <string name="detail_sort_followers">Mais seguidores</string>

@@ -350,6 +350,7 @@ internal fun buildSettingsSearchCatalog(os: String): List<SettingsSearchEntry> =
         control("mini_player_controls_on_hover", "mini_player_controls_on_hover_desc")
         control("mini_player_hover_effect", "mini_player_hover_effect_desc")
         control("mini_player_blank_when_idle", "mini_player_blank_when_idle_desc")
+        control("mini_player_over_full_screen", "mini_player_over_full_screen_desc")
     }
     controls(PET.place) {
         control("pet_settings_name")

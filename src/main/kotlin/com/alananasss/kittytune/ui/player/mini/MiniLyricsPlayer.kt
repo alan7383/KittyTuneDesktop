@@ -271,8 +271,11 @@ fun MiniLyricsPlayerWindow(
         viewModel.toggleMiniPlayer(false)
     }
 
-    // Out of the way while the app is full screen, like any overlay.
+    // Out of the way while the app is full screen, like any overlay, unless the listener asked to keep it up there; it
+    // then stays above the full-screen window, which is not topmost, whether or not it is pinned.
     val isFullScreen = isAppFullScreen || com.alananasss.kittytune.core.AppWindowState.fullScreen
+    val overFullScreen = remember(prefsSnapshot) { prefs.getMiniPlayerOverFullScreen() }
+    val hiddenByFullScreen = isFullScreen && !overFullScreen
 
     // Opaque on machines where a transparent window froze the app (RTSS); see FloatingWindowCompat. The
     // transparency of a shown window cannot change, so switching the mode builds the window again.
@@ -289,8 +292,8 @@ fun MiniLyricsPlayerWindow(
     FloatingComposeWindow(
         onCloseRequest = { closeMiniPlayer("os-close-request") },
         state = windowState,
-        visible = !isFullScreen && windowReady,
-        alwaysOnTop = isPinned,
+        visible = !hiddenByFullScreen && windowReady,
+        alwaysOnTop = isPinned || (isFullScreen && overFullScreen),
         transparent = !compat,
         // Bounded resize handles below; the native frame has no limits of ours.
         resizable = false,
@@ -422,7 +425,7 @@ fun MiniLyricsPlayerWindow(
 
         // Its own window, so its own "can anyone see this": a mini player left behind a full-screen app, or
         // hidden while the full player shows, must not keep animating for nobody (see LocalWindowSeen).
-        val windowSeenFlow = com.alananasss.kittytune.core.rememberWindowSeenFlow(window, !isFullScreen)
+        val windowSeenFlow = com.alananasss.kittytune.core.rememberWindowSeenFlow(window, !hiddenByFullScreen)
         val windowSeen by windowSeenFlow.collectAsState()
         CompositionLocalProvider(
             LocalDensity provides customDensity,

@@ -4009,6 +4009,8 @@
     <string name="pref_lyrics_one_line_idle_note_sub">Hiện nốt nhạc ở chế độ một dòng khi không có lời hát</string>
     <string name="mini_player_blank_when_idle">Để trống khi tạm dừng hoặc chưa có lời</string>
     <string name="mini_player_blank_when_idle_desc">Ẩn tiêu đề và nghệ sĩ trên trình phát thu gọn khi tạm dừng hoặc chưa tìm thấy lời</string>
+    <string name="mini_player_over_full_screen">Hiện trên chế độ toàn màn hình</string>
+    <string name="mini_player_over_full_screen_desc">Giữ trình phát mini hiển thị trên cùng khi trình phát hoặc clip ở chế độ toàn màn hình</string>
     <string name="detail_sort_recent">Gần đây</string>
     <string name="detail_sort_popular">Phổ biến</string>
     <string name="detail_sort_followers">Nhiều người theo dõi</string>

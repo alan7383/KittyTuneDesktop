@@ -4159,6 +4159,8 @@
     <string name="pref_lyrics_one_line_idle_note_sub">Musiknote in der Einzeilen-Anzeige einblenden, wenn nicht gesungen wird</string>
     <string name="mini_player_blank_when_idle">Leer lassen bei Pause oder ohne Text</string>
     <string name="mini_player_blank_when_idle_desc">Titel und Künstler im Mini-Player ausblenden, wenn pausiert oder kein Text gefunden</string>
+    <string name="mini_player_over_full_screen">Über dem Vollbild anzeigen</string>
+    <string name="mini_player_over_full_screen_desc">Mini-Player im Vordergrund sichtbar lassen, wenn der Player oder ein Clip im Vollbild ist</string>
     <string name="detail_sort_recent">Neueste</string>
     <string name="detail_sort_popular">Beliebt</string>
     <string name="detail_sort_followers">Meiste Follower</string>

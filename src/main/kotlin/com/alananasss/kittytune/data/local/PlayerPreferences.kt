@@ -351,6 +351,7 @@ class PlayerPreferences {
         private const val KEY_MINI_PLAYER_PROGRESS_FILL = "mini_player_progress_fill"
         private const val KEY_MINI_PLAYER_SHOW_PROGRESS = "mini_player_show_progress"
         private const val KEY_MINI_PLAYER_BLANK_WHEN_IDLE = "mini_player_blank_when_idle"
+        private const val KEY_MINI_PLAYER_OVER_FULL_SCREEN = "mini_player_over_full_screen"
         private const val KEY_MINI_PLAYER_CONTENT_MODE = "mini_player_content_mode"
         const val DEFAULT_MINI_PLAYER_CONTENT_MODE = "AUTO"
         private const val KEY_MINI_PLAYER_STYLE = "mini_player_style"
@@ -1440,6 +1441,10 @@ class PlayerPreferences {
     fun getMiniPlayerBlankWhenIdle(): Boolean = Prefs.getBoolean(KEY_MINI_PLAYER_BLANK_WHEN_IDLE, false)
     fun setMiniPlayerBlankWhenIdle(enabled: Boolean) = Prefs.putBoolean(KEY_MINI_PLAYER_BLANK_WHEN_IDLE, enabled)
     fun miniPlayerBlankWhenIdleFlow() = Prefs.booleanFlow(KEY_MINI_PLAYER_BLANK_WHEN_IDLE, false)
+
+    /** Keep the mini player up, above everything, while the app is full screen (the full player, a clip). Off by default. */
+    fun getMiniPlayerOverFullScreen(): Boolean = Prefs.getBoolean(KEY_MINI_PLAYER_OVER_FULL_SCREEN, false)
+    fun setMiniPlayerOverFullScreen(enabled: Boolean) = Prefs.putBoolean(KEY_MINI_PLAYER_OVER_FULL_SCREEN, enabled)
 
     fun getMiniPlayerContentMode(): MiniPlayerContentMode {
         val name = Prefs.getString(KEY_MINI_PLAYER_CONTENT_MODE, MiniPlayerContentMode.AUTO.name)

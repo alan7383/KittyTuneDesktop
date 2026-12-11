@@ -3929,6 +3929,8 @@
     <string name="pref_lyrics_one_line_idle_note_sub">Şarkıda söz söylenmeyen anlarda tek satırda nota simgesi göster</string>
     <string name="mini_player_blank_when_idle">Duraklatıldığında veya söz yokken boş bırak</string>
     <string name="mini_player_blank_when_idle_desc">Duraklatıldığında veya söz bulunamadığında mini oynatıcıda başlık ve sanatçıyı gizle</string>
+    <string name="mini_player_over_full_screen">Tam ekranın üzerinde göster</string>
+    <string name="mini_player_over_full_screen_desc">Oynatıcı veya bir klip tam ekrandayken mini oynatıcı en üstte görünür kalır</string>
     <string name="detail_sort_recent">En yeni</string>
     <string name="detail_sort_popular">Popüler</string>
     <string name="detail_sort_followers">En çok takipçi</string>

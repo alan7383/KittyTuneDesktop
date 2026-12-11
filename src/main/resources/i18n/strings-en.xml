@@ -3937,6 +3937,8 @@
     <string name="pref_lyrics_one_line_idle_note_sub">Show a musical note in one-line lyrics when nothing is sung</string>
     <string name="mini_player_blank_when_idle">Keep text blank when paused or without lyrics</string>
     <string name="mini_player_blank_when_idle_desc">Hide title and artist on the mini player while paused or before lyrics are found</string>
+    <string name="mini_player_over_full_screen">Show over full screen</string>
+    <string name="mini_player_over_full_screen_desc">Keep the mini player visible, on top, while the player or a clip is full screen</string>
     <string name="detail_sort_recent">Recent</string>
     <string name="detail_sort_popular">Popular</string>
     <string name="detail_sort_followers">Most followers</string>
