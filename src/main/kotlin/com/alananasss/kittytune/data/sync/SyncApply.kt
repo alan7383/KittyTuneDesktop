@@ -21,7 +21,7 @@ object SyncApply {
 
     suspend fun mergeAndApply(incoming: List<SyncEvent>): List<SyncEvent> = gate.withLock {
         val events = SyncLog.merge(incoming)
-        projectListens(if (needsListenReplay) SyncLog.ofKind(SyncKinds.LISTEN) else events)
+        projectListens(if (needsListenReplay) missingListens() else events)
         if (events.any { it.kind == SyncKinds.LIKE || it.kind == SyncKinds.PLAYLIST_LIKE }) {
             runCatching { SyncLikes.reconcile() }
         }
@@ -32,10 +32,19 @@ object SyncApply {
     suspend fun reconcile(): Int = withContext(Dispatchers.IO) {
         val restored = gate.withLock {
             needsListenReplay = true
-            projectListens(SyncLog.ofKind(SyncKinds.LISTEN))
+            projectListens(missingListens())
         }
         val likes = if (SyncPeers.isEmpty()) 0 else runCatching { SyncLikes.reconcile() }.getOrDefault(0)
         restored + likes
+    }
+
+    /**
+     * The logged listens the statistics lack. Decoding the whole listening history, only to have every row refused
+     * as a duplicate, was the normal case at each start.
+     */
+    private suspend fun missingListens(): List<SyncEvent> {
+        val known = runCatching { AppDatabase.downloadDao.syncedStatsEventIds() }.getOrDefault(emptySet())
+        return SyncLog.ofKindExcept(SyncKinds.LISTEN, known)
     }
 
     private suspend fun projectListens(events: List<SyncEvent>): Int {

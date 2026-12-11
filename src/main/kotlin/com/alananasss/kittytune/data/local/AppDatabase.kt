@@ -2,14 +2,13 @@ package com.alananasss.kittytune.data.local
 
 import com.alananasss.kittytune.core.AppDirs
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.debounce
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.sql.Connection
 import java.sql.DriverManager
@@ -386,9 +385,31 @@ object AppDatabase {
     internal suspend fun scalarInt(sql: String, vararg args: Any?): Int =
         queryOne(sql, *args) { it.getInt(1) } ?: 0
 
-    @OptIn(FlowPreview::class)
-    internal fun <T> observe(block: suspend () -> T): Flow<T> =
-        invalidation.debounce(250L).map { block() }.onStart { emit(block()) }
+    /**
+     * [block] now, then again after every write.
+     *
+     * A burst of writes is answered once, [QUIET_MS] after its last one, but never later than [MAX_WAIT_MS] after its
+     * first. A plain debounce had no such limit: while something kept writing, observers heard nothing at all, and a
+     * playlist created meanwhile was missing from the library until the app was restarted.
+     */
+    internal fun <T> observe(block: suspend () -> T): Flow<T> = flow {
+        // Read before the query: a write landing during it is a new version, so it is never missed.
+        var seen = invalidation.value
+        emit(block())
+        while (true) {
+            var latest = invalidation.first { it != seen }
+            withTimeoutOrNull(MAX_WAIT_MS) {
+                while (true) {
+                    latest = withTimeoutOrNull(QUIET_MS) { invalidation.first { it != latest } } ?: break
+                }
+            }
+            seen = latest
+            emit(block())
+        }
+    }
+
+    private const val QUIET_MS = 250L
+    private const val MAX_WAIT_MS = 1_000L
 
     private fun bind(ps: java.sql.PreparedStatement, args: Array<out Any?>) {
         args.forEachIndexed { i, a ->

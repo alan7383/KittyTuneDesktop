@@ -53,6 +53,16 @@ import com.materialkolor.rememberDynamicColorScheme
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.ButtonDefaults
 
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.pointerHoverIcon
+import com.alananasss.kittytune.ui.main.MaterialPillWindowButton
+import com.alananasss.kittytune.ui.main.NativeWindowsTitleBarButton
+import com.alananasss.kittytune.ui.main.TrafficLightWindowButton
+import dev.nucleusframework.window.WindowControlType
+
 private val isWindows = System.getProperty("os.name").lowercase().contains("win")
 
 /**
@@ -63,7 +73,9 @@ private val isWindows = System.getProperty("os.name").lowercase().contains("win"
  * they are one switch now, and picking a ready-made palette turns it off, since the two cannot both win.
  */
 @Composable
-fun ThemesSettingsPage(onOpenCustomTheme: () -> Unit) {
+fun ThemesSettingsPage(
+    onOpenCustomTheme: () -> Unit,
+) {
     val prefs = remember { PlayerPreferences() }
     val systemDark = androidx.compose.foundation.isSystemInDarkTheme()
 
@@ -71,11 +83,12 @@ fun ThemesSettingsPage(onOpenCustomTheme: () -> Unit) {
     var keyColor by remember { mutableIntStateOf(prefs.getKeyColor()) }
     var themeMode by remember { mutableStateOf(prefs.getThemeMode()) }
     var pureBlack by remember { mutableStateOf(prefs.getPureBlack()) }
-    var themedTitleBar by remember { mutableStateOf(prefs.getThemedTitleBar()) }
+    val titleBarStyle by prefs.windowsTitleBarStyleFlow().collectAsState(initial = prefs.getWindowsTitleBarStyle())
     var appFont by remember { mutableStateOf(com.alananasss.kittytune.ui.theme.AppFont.parse(prefs.getAppFont())) }
     val appIconVariant by prefs.appIconVariantFlow().collectAsState(initial = prefs.getAppIconVariant())
     val uiScale by prefs.uiScaleFlow().collectAsState(initial = prefs.getUiScale())
 
+    var showTitleBarDialog by remember { mutableStateOf(false) }
     var showIconDialog by remember { mutableStateOf(false) }
     var showFontDialog by remember { mutableStateOf(false) }
     var showFontAxesDialog by remember { mutableStateOf(false) }
@@ -87,6 +100,15 @@ fun ThemesSettingsPage(onOpenCustomTheme: () -> Unit) {
             "dialog_font_weight", "dialog_font_width", "dialog_font_slant", "dialog_font_roundness" -> showFontAxesDialog = true
             else -> if (highlight?.key?.startsWith(FONT_SEARCH_PREFIX) == true) showFontDialog = true
         }
+    }
+    if (showTitleBarDialog) {
+        TitleBarStyleDialog(
+            selectedStyle = titleBarStyle,
+            appIconVariant = appIconVariant,
+            systemDark = systemDark,
+            onSelect = { prefs.setWindowsTitleBarStyle(it) },
+            onDismiss = { showTitleBarDialog = false },
+        )
     }
     if (showIconDialog) AppIconDialog(prefs, appIconVariant) { showIconDialog = false }
     if (showFontAxesDialog) FontAxesDialog(prefs) { showFontAxesDialog = false }
@@ -176,13 +198,9 @@ fun ThemesSettingsPage(onOpenCustomTheme: () -> Unit) {
                     shape = shape,
                     title = str("pref_themed_title_bar"),
                     highlightKey = "pref_themed_title_bar",
-                    subtitle = str("pref_themed_title_bar_sub"),
-                    hasSwitch = true,
-                    switchState = themedTitleBar,
-                    onSwitchChange = {
-                        themedTitleBar = it
-                        prefs.setThemedTitleBar(it)
-                    },
+                    subtitle = str("pref_title_bar_style_sub"),
+                    trailingText = str(titleBarStyleTitleKey(titleBarStyle)),
+                    onClick = { showTitleBarDialog = true },
                 )
             }
             add { shape ->
@@ -966,5 +984,290 @@ internal fun SwitchRow(
         Spacer(Modifier.width(12.dp))
         // The row is the target; the switch only shows the state, so one click never toggles twice.
         com.alananasss.kittytune.ui.common.SettingsSwitch(checked = checked, onCheckedChange = null)
+    }
+}
+
+/**
+ * Popup picker for Windows title bar styles (#56).
+ * Displays the 4 real-component style cards in a 2×2 grid; selecting any option updates the live
+ * window title bar immediately in-place without recreating the window.
+ */
+@Composable
+private fun TitleBarStyleDialog(
+    selectedStyle: WindowsTitleBarStyle,
+    appIconVariant: String,
+    systemDark: Boolean,
+    onSelect: (WindowsTitleBarStyle) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val appIcon = remember(appIconVariant) {
+        com.alananasss.kittytune.core.AppIconRuntime.loadAppPainter(appIconVariant)
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(str("pref_themed_title_bar")) },
+        text = {
+            Column(
+                modifier = Modifier.widthIn(min = 460.dp, max = 512.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Text(
+                    text = str("pref_title_bar_style_sub"),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+
+                val rows = listOf(
+                    WindowsTitleBarStyle.NATIVE_THEMED to WindowsTitleBarStyle.NATIVE_SYSTEM,
+                    WindowsTitleBarStyle.CUSTOM_MATERIAL to WindowsTitleBarStyle.CUSTOM_TRAFFIC_LIGHTS,
+                )
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    rows.forEach { (left, right) ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(IntrinsicSize.Max),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            TitleBarStyleOptionCard(
+                                style = left,
+                                selected = selectedStyle == left,
+                                appIcon = appIcon,
+                                systemDark = systemDark,
+                                onClick = { onSelect(left) },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight(),
+                            )
+                            TitleBarStyleOptionCard(
+                                style = right,
+                                selected = selectedStyle == right,
+                                appIcon = appIcon,
+                                systemDark = systemDark,
+                                onClick = { onSelect(right) },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight(),
+                            )
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(shapes = ButtonDefaults.shapes(), onClick = onDismiss) {
+                Text(str("btn_close"))
+            }
+        },
+    )
+}
+
+private fun titleBarStyleTitleKey(style: WindowsTitleBarStyle): String = when (style) {
+    WindowsTitleBarStyle.NATIVE_THEMED -> "title_bar_style_native_themed"
+    WindowsTitleBarStyle.NATIVE_SYSTEM -> "title_bar_style_native_system"
+    WindowsTitleBarStyle.CUSTOM_MATERIAL -> "title_bar_style_custom_material"
+    WindowsTitleBarStyle.CUSTOM_TRAFFIC_LIGHTS -> "title_bar_style_custom_dots"
+}
+
+@Composable
+private fun TitleBarStyleOptionCard(
+    style: WindowsTitleBarStyle,
+    selected: Boolean,
+    appIcon: androidx.compose.ui.graphics.painter.Painter?,
+    systemDark: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val interactionSource = remember { MutableInteractionSource() }
+    val hovered by interactionSource.collectIsHoveredAsState()
+
+    // Two steps (hover, then selection) over the live palette: animating the colours themselves would animate a
+    // theme transition a second time.
+    val borderColor = com.alananasss.kittytune.ui.theme.animatePaletteColor(
+        selected = selected,
+        selectedColor = scheme.primary,
+        unselectedColor = com.alananasss.kittytune.ui.theme.animatePaletteColor(
+            selected = hovered,
+            selectedColor = scheme.outline.copy(alpha = 0.55f),
+            unselectedColor = scheme.outlineVariant.copy(alpha = 0.35f),
+            label = "titleBarCardBorderHover",
+        ),
+        label = "titleBarCardBorder",
+    )
+    val cardBg = com.alananasss.kittytune.ui.theme.animatePaletteColor(
+        selected = selected,
+        selectedColor = scheme.primaryContainer.copy(alpha = 0.28f),
+        unselectedColor = com.alananasss.kittytune.ui.theme.animatePaletteColor(
+            selected = hovered,
+            selectedColor = scheme.surfaceContainerHighest.copy(alpha = 0.65f),
+            unselectedColor = scheme.surfaceContainerLow,
+            label = "titleBarCardBgHover",
+        ),
+        label = "titleBarCardBg",
+    )
+
+    val titleKey = titleBarStyleTitleKey(style)
+    val descKey = when (style) {
+        WindowsTitleBarStyle.NATIVE_THEMED -> "title_bar_style_native_themed_sub"
+        WindowsTitleBarStyle.NATIVE_SYSTEM -> "title_bar_style_native_system_sub"
+        WindowsTitleBarStyle.CUSTOM_MATERIAL -> "title_bar_style_custom_material_sub"
+        WindowsTitleBarStyle.CUSTOM_TRAFFIC_LIGHTS -> "title_bar_style_custom_dots_sub"
+    }
+
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(16.dp),
+        color = cardBg,
+        border = BorderStroke(if (selected) 2.dp else 1.dp, borderColor),
+        interactionSource = interactionSource,
+        modifier = modifier
+            .pressScale(interactionSource, pressedScale = 0.97f)
+            .hoverable(interactionSource)
+            .pointerHoverIcon(PointerIcon.Hand),
+    ) {
+        Column(
+            modifier = Modifier.padding(10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            // Compact close-up preview using the real title bar control components
+            Surface(
+                shape = RoundedCornerShape(8.dp),
+                color = scheme.surfaceContainerLowest,
+                border = BorderStroke(1.dp, scheme.outlineVariant.copy(alpha = 0.4f)),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                TitleBarPreviewStrip(
+                    style = style,
+                    appIcon = appIcon,
+                    systemDark = systemDark,
+                )
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = str(titleKey),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
+                        color = if (selected) scheme.primary else scheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text = str(descKey),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = scheme.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                if (selected) {
+                    Icon(
+                        imageVector = Icons.Rounded.CheckCircle,
+                        contentDescription = null,
+                        tint = scheme.primary,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Renders an authentic close-up title bar strip for any [WindowsTitleBarStyle] using the real
+ * button composables from `WindowsCustomTitleBar.kt`.
+ */
+@Composable
+private fun TitleBarPreviewStrip(
+    style: WindowsTitleBarStyle,
+    appIcon: androidx.compose.ui.graphics.painter.Painter?,
+    systemDark: Boolean,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val bg = when (style) {
+        WindowsTitleBarStyle.NATIVE_THEMED -> scheme.surfaceContainerLow
+        WindowsTitleBarStyle.NATIVE_SYSTEM -> if (systemDark) Color(0xFF202020) else Color(0xFFF3F3F3)
+        WindowsTitleBarStyle.CUSTOM_MATERIAL,
+        WindowsTitleBarStyle.CUSTOM_TRAFFIC_LIGHTS -> scheme.surfaceContainerLowest
+    }
+    val fg = when (style) {
+        WindowsTitleBarStyle.NATIVE_SYSTEM -> if (systemDark) Color(0xFFF2F2F2) else Color(0xFF1A1A1A)
+        else -> scheme.onSurface
+    }
+    val nativeHover = when (style) {
+        WindowsTitleBarStyle.NATIVE_SYSTEM -> if (systemDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.06f)
+        else -> scheme.onSurface.copy(alpha = 0.08f)
+    }
+
+    val clusterInteraction = remember { MutableInteractionSource() }
+    val clusterHovered by clusterInteraction.collectIsHoveredAsState()
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(26.dp)
+            .background(bg)
+            .padding(
+                start = 8.dp,
+                end = when {
+                    !style.usesCustomChrome -> 0.dp
+                    style == WindowsTitleBarStyle.CUSTOM_TRAFFIC_LIGHTS -> 5.dp
+                    else -> 3.dp
+                },
+            ),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (appIcon != null) {
+            Image(
+                painter = appIcon,
+                contentDescription = null,
+                modifier = Modifier
+                    .size(12.dp)
+                    .clip(RoundedCornerShape(3.dp)),
+            )
+            Spacer(Modifier.width(5.dp))
+        }
+        Text(
+            text = "KittyTune",
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.Medium,
+            color = fg.copy(alpha = 0.88f),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+
+        Row(
+            modifier = Modifier.hoverable(clusterInteraction),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            when (style) {
+                WindowsTitleBarStyle.NATIVE_THEMED,
+                WindowsTitleBarStyle.NATIVE_SYSTEM -> {
+                    NativeWindowsTitleBarButton(WindowControlType.Minimize, fg.copy(alpha = 0.85f), nativeHover, compact = true)
+                    NativeWindowsTitleBarButton(WindowControlType.Maximize, fg.copy(alpha = 0.85f), nativeHover, compact = true)
+                    NativeWindowsTitleBarButton(WindowControlType.Close, fg.copy(alpha = 0.85f), nativeHover, compact = true)
+                }
+
+                WindowsTitleBarStyle.CUSTOM_MATERIAL -> {
+                    MaterialPillWindowButton(WindowControlType.Minimize, focused = true, description = "", onClick = {}, compact = true)
+                    MaterialPillWindowButton(WindowControlType.Maximize, focused = true, description = "", onClick = {}, compact = true)
+                    MaterialPillWindowButton(WindowControlType.Close, focused = true, description = "", onClick = {}, compact = true)
+                }
+
+                WindowsTitleBarStyle.CUSTOM_TRAFFIC_LIGHTS -> {
+                    TrafficLightWindowButton(WindowControlType.Minimize, focused = true, clusterHovered = clusterHovered, description = "", onClick = {}, compact = true)
+                    TrafficLightWindowButton(WindowControlType.Maximize, focused = true, clusterHovered = clusterHovered, description = "", onClick = {}, compact = true)
+                    TrafficLightWindowButton(WindowControlType.Close, focused = true, clusterHovered = clusterHovered, description = "", onClick = {}, compact = true)
+                }
+            }
+        }
     }
 }

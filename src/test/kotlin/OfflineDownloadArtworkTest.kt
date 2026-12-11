@@ -11,7 +11,6 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import coil3.PlatformContext
 import coil3.SingletonImageLoader
-import coil3.compose.setSingletonImageLoaderFactory
 import com.alananasss.kittytune.core.AppDirs
 import com.alananasss.kittytune.core.Application
 import com.alananasss.kittytune.data.MusicManager
@@ -175,9 +174,11 @@ class OfflineDownloadArtworkTest {
     }
 
     private suspend fun renderPlayer(vm: PlayerViewModel): BufferedImage {
+        // Another test may have drawn an image already, and the loader is the process's.
+        @OptIn(coil3.annotation.DelicateCoilApi::class)
+        SingletonImageLoader.setUnsafe(ImageLoaderFactory.create())
         val scene = withContext(Dispatchers.Main) {
             ImageComposeScene(width = 380, height = 540) {
-                setSingletonImageLoaderFactory { ImageLoaderFactory.create() }
                 MaterialTheme {
                     Surface {
                         Column(Modifier.padding(18.dp)) {

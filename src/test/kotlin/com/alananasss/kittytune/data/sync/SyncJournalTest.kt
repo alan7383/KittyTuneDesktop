@@ -38,6 +38,15 @@ class SyncJournalTest {
         assertEquals(before + 1, journal.payloadReads)
     }
 
+    @Test fun `events already known are skipped without being read`() {
+        val journal = SyncJournal(file())
+        journal.append(listOf(event(1), event(2), event(3, kind = SyncKinds.LIKE), event(4)))
+        val before = journal.payloadReads
+        assertEquals(listOf(event(2)), journal.ofKindExcept(SyncKinds.LISTEN, setOf("phone#1", "phone#4")))
+        assertEquals(1, journal.payloadReads - before)
+        assertEquals(emptyList<SyncEvent>(), journal.ofKindExcept(SyncKinds.LISTEN, setOf("phone#1", "phone#2", "phone#4")))
+    }
+
     @Test fun `indexed outgoing batches match existing merge policy with gaps ties and unknown kinds`() {
         val events = listOf(event(8, "tablet"), event(2), event(1), event(3, "desktop"), event(1, "tablet", "future"))
         val journal = SyncJournal(file())

@@ -79,7 +79,10 @@ fun Modifier.focusLossDismisses(onDismiss: () -> Unit): Modifier {
  * had a chance to consume their clicks.
  */
 @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
-fun Modifier.clearFocusOnEmptyClick(focusManager: FocusManager): Modifier = this.pointerInput(focusManager) {
+fun Modifier.clearFocusOnEmptyClick(
+    focusManager: FocusManager,
+    onEmptyClick: () -> Unit = {},
+): Modifier = this.pointerInput(focusManager, onEmptyClick) {
     awaitPointerEventScope {
         while (true) {
             val event = awaitPointerEvent(PointerEventPass.Final)
@@ -91,6 +94,7 @@ fun Modifier.clearFocusOnEmptyClick(focusManager: FocusManager): Modifier = this
                 // border width/color animations) execute once cleanly without waiting for Release or
                 // restarting an animation mid-way (which previously caused a double shutdown animation).
                 focusManager.clearFocus()
+                onEmptyClick()
             }
         }
     }

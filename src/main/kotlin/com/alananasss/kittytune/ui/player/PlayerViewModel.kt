@@ -4,6 +4,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Timeline
 import androidx.compose.material.icons.rounded.Update
+import com.alananasss.kittytune.core.pluralStr
 import com.alananasss.kittytune.core.str
 import com.alananasss.kittytune.core.Application
 import androidx.compose.runtime.*
@@ -223,9 +224,11 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         }
         viewModelScope.launch {
             DownloadManager.playlistEditEvents.collect { event ->
+                // Full, or not ours to edit: the next track must not be sent there too.
+                stopQuickAdding(event.playlistId)
                 _uiEvent.emit(
                     when (event) {
-                        is DownloadManager.PlaylistEditEvent.Full -> str("playlist_full_tracks_not_added", event.rejected)
+                        is DownloadManager.PlaylistEditEvent.Full -> pluralStr("playlist_full_tracks_not_added", event.rejected)
                         is DownloadManager.PlaylistEditEvent.SyncFailed -> str("playlist_sync_failed")
                     }
                 )
@@ -373,6 +376,36 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
     val hasLyrics by derivedStateOf { lyricsLines.isNotEmpty() || !rawPlainLyrics.isNullOrBlank() }
     var commentSort by mutableStateOf(CommentSort.NEWEST)
 
+    private val rawLyricsLines = mutableListOf<LyricLine>()
+
+    private fun setAndFilterLyricsLines(lines: List<LyricLine>) {
+        rawLyricsLines.clear()
+        rawLyricsLines.addAll(lines)
+        applyTrimToLyricsLines()
+    }
+
+    private fun clearLyricsLinesAll() {
+        rawLyricsLines.clear()
+        lyricsLines.clear()
+    }
+
+    private fun applyTrimToLyricsLines() {
+        val duration = (uiDuration.takeIf { it > 0L }
+            ?: uiCurrentTrack?.effectiveFullDurationMs
+            ?: uiCurrentTrack?.durationMs
+            ?: 0L)
+        val filtered = LyricsUtils.filterLyricsForTrim(rawLyricsLines, currentTrim, duration)
+        lyricsLines.clear()
+        lyricsLines.addAll(filtered)
+    }
+
+    private fun reapplyTrimToLyricsLines(trackId: Long?) {
+        if (trackId != null && uiCurrentTrack?.id == trackId && rawLyricsLines.isNotEmpty()) {
+            applyTrimToLyricsLines()
+            lyricsRevision++
+        }
+    }
+
     var currentContext by mutableStateOf<PlaybackContext?>(null)
     val automixDebugInfo = com.alananasss.kittytune.audio.automix.AutomixManager.automixDebugInfo
     val isAutomixing = com.alananasss.kittytune.audio.automix.AutomixManager.isAutomixing
@@ -468,6 +501,10 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
     var fullPlayerScreensaverTimeoutSeconds by mutableIntStateOf(playerPrefs.getFullPlayerScreensaverTimeout())
         private set
     var fullPlayerSourceIndicatorEnabled by mutableStateOf(playerPrefs.getFullPlayerSourceIndicatorEnabled())
+        private set
+    var oneLineIdleNote by mutableStateOf(playerPrefs.getOneLineIdleNote())
+        private set
+    var hidePlainSectionTags by mutableStateOf(playerPrefs.getHidePlainSectionTags())
         private set
 
     /**
@@ -798,8 +835,22 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         get() = _showAddToPlaylistSheet
         set(value) {
             _showAddToPlaylistSheet = value
-            if (value) fetchOnlinePlaylistsForAdd()
+            if (value) {
+                fetchOnlinePlaylistsForAdd()
+            } else {
+                // Left behind, these tracks would go in instead of the next track the sheet is opened for.
+                tracksToAddInBulk = null
+                noticeToMove = null
+            }
         }
+
+    private val quickAddPlaylist = com.alananasss.kittytune.data.QuickAddPlaylist()
+    var playlistAddNotice by mutableStateOf<PlaylistAddNotice?>(null)
+        private set
+    private var playlistAddCount = 0
+
+    /** The add being corrected from its notice, while the sheet asks where the track should go instead. */
+    private var noticeToMove: PlaylistAddNotice? = null
     var tracksToAddInBulk by mutableStateOf<List<Track>?>(null)
     val userPlaylists = mutableStateListOf<LocalPlaylist>()
 
@@ -1648,6 +1699,8 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
     var showLyricsSheet by mutableStateOf(false)
     var showEqualizerScreen by mutableStateOf(false)
     var lyricsLines = mutableStateListOf<LyricLine>()
+    var lyricsRevision by mutableIntStateOf(0)
+        private set
     var isLyricsLoading by mutableStateOf(false)
     var isSearchingLyrics by mutableStateOf(false)
     var isManualSearchLoading by mutableStateOf(false)
@@ -1851,10 +1904,12 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         trimJob?.cancel()
         if (trackId == null) {
             currentTrim = com.alananasss.kittytune.audio.TrackTrim.none()
+            reapplyTrimToLyricsLines(null)
             return
         }
         trimJob = viewModelScope.launch {
             currentTrim = com.alananasss.kittytune.data.TrackTrimRepository.get(trackId)
+            reapplyTrimToLyricsLines(trackId)
         }
     }
 
@@ -1862,6 +1917,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
     fun saveCurrentTrim(trim: com.alananasss.kittytune.audio.TrackTrim) {
         val trackId = currentTrack?.id ?: return
         currentTrim = trim
+        reapplyTrimToLyricsLines(trackId)
         viewModelScope.launch {
             com.alananasss.kittytune.data.TrackTrimRepository.put(trackId, trim)
             // Applied at once rather than at the next track: editing a trim while listening to the part you
@@ -1873,6 +1929,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
     fun clearCurrentTrim() {
         val trackId = currentTrack?.id ?: return
         currentTrim = com.alananasss.kittytune.audio.TrackTrim.none()
+        reapplyTrimToLyricsLines(trackId)
         viewModelScope.launch { com.alananasss.kittytune.data.TrackTrimRepository.remove(trackId) }
     }
 
@@ -2482,11 +2539,6 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
                 return@trackChangeHandler
             }
 
-            if (!isRemotePlayback) {
-                lyricsLines.clear()
-                rawPlainLyrics = null
-            }
-
             val expectedTrackId = _queue.getOrNull(currentQueueIndex)?.id
             if (expectedTrackId != null && expectedTrackId != newTrack.id) {
                 return@trackChangeHandler
@@ -2569,12 +2621,16 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         }
 
         viewModelScope.launch {
-            DownloadManager.getAllPlaylistsFlow().collect { playlists ->
+            DownloadManager.getUserPlaylistsFlow().collect { playlists ->
                 userPlaylists.clear()
                 val sorted =
                     playlists.sortedWith(compareByDescending<LocalPlaylist> { it.isUserCreated || it.id < 0 }.thenByDescending { it.addedAt })
                 userPlaylists.addAll(sorted)
             }
+        }
+
+        viewModelScope.launch {
+            MusicManager.playlistDeletedFlow.collect { stopQuickAdding(it) }
         }
 
         viewModelScope.launch {
@@ -3143,13 +3199,11 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
             } else it
         }
         lyricsJob?.cancel()
-        lyricsLines.clear()
         lyricsSync = com.alananasss.kittytune.data.LyricsSync.NONE
         trackAutoScrollSpeed = null
         showLyricsOffsetControls = false
         isLyricsLoading = track != null
         isSearchingLyrics = false
-        rawPlainLyrics = null
         if (lyricSearchTrackId != track?.id || track == null) {
             manualLyricSearchJob?.cancel()
             unifiedLyricSearchResults.clear()
@@ -3157,9 +3211,12 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
             isManualSearchLoading = false
             lyricSearchTrackId = null
         }
-        currentLyricsSource = null
-        currentLyricsResultKey = null
         if (track == null) {
+            clearLyricsLinesAll()
+            rawPlainLyrics = null
+            currentLyricsSource = null
+            currentLyricsResultKey = null
+            lyricsRevision++
             manualSearchQuery = ""
             return
         }
@@ -3211,6 +3268,16 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
                 return@launch
             }
 
+            withContext(Dispatchers.Main) {
+                if (isActive && track.playbackKey() == uiCurrentTrack?.playbackKey()) {
+                    clearLyricsLinesAll()
+                    rawPlainLyrics = null
+                    currentLyricsSource = null
+                    currentLyricsResultKey = null
+                    lyricsRevision++
+                }
+            }
+
             val payload = resolveLyrics(track, queries, variant)
             if (!isActive) return@launch
 
@@ -3246,13 +3313,13 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         }?.takeIf { it.isNotBlank() }
             // Last line of defence: never publish an unparsed XML document as plain lyrics.
             ?.takeUnless { LyricsUtils.looksLikeTtml(it) }
-        lyricsLines.clear()
-        lyricsLines.addAll(payload.lines)
+        setAndFilterLyricsLines(payload.lines)
         rawPlainLyrics = sanitizedPlain
         currentLyricsSource = payload.provider.takeUnless { payload.isEmpty }
         uiCurrentTrack?.let { refineLyricVoices(it) }
         lyricsMode = if (payload.lines.isNotEmpty()) LyricsMode.SYNCED else LyricsMode.PLAIN
         isLyricsLoading = false
+        lyricsRevision++
     }
 
     /** Genius attributes voices to a particular recording and sequence of lead lyrics. */
@@ -3266,19 +3333,18 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
      */
     private fun refineLyricVoices(track: Track) {
         lyricVoicesJob?.cancel()
-        if (lyricsLines.isEmpty() || isTrackDuetBlacklisted(track.id)) return
+        if (rawLyricsLines.isEmpty() || isTrackDuetBlacklisted(track.id)) return
         if (!isDuetViewEnabled && !lyricsFullScreenDuetViewEnabled && !lyricsSidebarDuetViewEnabled) return
-        val lines = lyricsLines.toList()
+        val lines = rawLyricsLines.toList()
         val trackKey = track.playbackKey()
         lyricVoicesJob = viewModelScope.launch(Dispatchers.IO) {
             val key = trackKey to lines.map { line -> line.text.takeIf { line.isLeadVocal() } }
             val voices = lyricVoicesCache[key] ?: findLyricVoices(track, lines).also { lyricVoicesCache[key] = it }
             if (voices.size != lines.size) return@launch
             withContext(Dispatchers.Main) {
-                if (uiCurrentTrack?.playbackKey() != trackKey || lyricsLines.toList() != lines) return@withContext
+                if (uiCurrentTrack?.playbackKey() != trackKey || rawLyricsLines.toList() != lines) return@withContext
                 val voiced = lines.mapIndexed { i, line -> line.copy(singer = voices[i], agent = null) }
-                lyricsLines.clear()
-                lyricsLines.addAll(voiced)
+                setAndFilterLyricsLines(voiced)
             }
         }
     }
@@ -3814,11 +3880,10 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
 
     fun loadCustomLyrics(content: String) {
         viewModelScope.launch {
-            val trackDuration = uiCurrentTrack?.durationMs ?: 0L
+            val trackDuration = uiCurrentTrack?.effectiveFullDurationMs ?: uiCurrentTrack?.durationMs ?: 0L
             val resultLines = LyricsUtils.parseLyricsContent(content, trackDuration)
             withContext(Dispatchers.Main) {
-                lyricsLines.clear()
-                lyricsLines.addAll(resultLines)
+                setAndFilterLyricsLines(resultLines)
                 rawPlainLyrics = when {
                     resultLines.isNotEmpty() -> resultLines.joinToString("\n") { it.text }
                     // Unparsed TTML stays hidden rather than dumped as raw XML tags.
@@ -3841,8 +3906,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         val resultLines = parsed.lines
 
         withContext(Dispatchers.Main) {
-            lyricsLines.clear()
-            lyricsLines.addAll(resultLines)
+            setAndFilterLyricsLines(resultLines)
 
             rawPlainLyrics = (parsed.plain ?: if (resultLines.isNotEmpty()) {
                 resultLines.joinToString("\n") { it.text }
@@ -4067,24 +4131,24 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
             }
             withContext(Dispatchers.Main) {
                 if (finalLines.isNotEmpty()) {
-                    lyricsLines.clear()
-                    lyricsLines.addAll(finalLines)
+                    setAndFilterLyricsLines(finalLines)
                     rawPlainLyrics = finalPlain
                     lyricsMode = LyricsMode.SYNCED
                     uiCurrentTrack?.let { refineLyricVoices(it) }
                 } else if (!finalPlain.isNullOrBlank()) {
                     // Picked by hand, so shown, even over synced lyrics: keeping the synced ones on screen
                     // made a click on a plain LrcLib result look like it did nothing (issue #66).
-                    lyricsLines.clear()
+                    clearLyricsLinesAll()
                     rawPlainLyrics = finalPlain
                     lyricsMode = LyricsMode.PLAIN
                 } else {
-                    lyricsLines.clear()
+                    clearLyricsLinesAll()
                     rawPlainLyrics = null
                     lyricsMode = LyricsMode.PLAIN
                 }
                 isLyricsLoading = false
                 isSearchingLyrics = false
+                lyricsRevision++
                 currentLyricsSource = result.provider.takeIf { finalLines.isNotEmpty() || !finalPlain.isNullOrBlank() }
                 currentLyricsResultKey = result.key.takeIf { finalLines.isNotEmpty() || !finalPlain.isNullOrBlank() }
             }
@@ -6310,7 +6374,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
     }
 
     fun updateFullPlayerCoverScale(scale: Float) {
-        val clamped = scale.coerceIn(0.6f, 1.4f)
+        val clamped = scale.coerceIn(0.9f, 2.0f)
         fullPlayerCoverScale = clamped
         playerPrefs.setFullPlayerCoverScale(clamped)
     }
@@ -6333,6 +6397,16 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
     fun updateFullPlayerSourceIndicatorEnabled(enabled: Boolean) {
         fullPlayerSourceIndicatorEnabled = enabled
         playerPrefs.setFullPlayerSourceIndicatorEnabled(enabled)
+    }
+
+    fun updateOneLineIdleNote(enabled: Boolean) {
+        oneLineIdleNote = enabled
+        playerPrefs.setOneLineIdleNote(enabled)
+    }
+
+    fun updateHidePlainSectionTags(enabled: Boolean) {
+        hidePlainSectionTags = enabled
+        playerPrefs.setHidePlainSectionTags(enabled)
     }
 
     fun toggleRain() {
@@ -6992,12 +7066,71 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         tracksToAddInBulk = tracks; trackForMenu = null; showAddToPlaylistSheet = true
     }
 
-    fun addToPlaylist(playlistId: Long, track: Track) {
-        DownloadManager.addTrackToPlaylist(playlistId, track); showAddToPlaylistSheet =
-            false; emitUiEvent(str("success_generic"))
+    private val accountForQuickAdd: Long
+        get() = if (TokenManager.isGuestMode()) 0L else TokenManager.activeAccountId()
+
+    /** Adds [track] to the playlist the last one went to, or asks which one when there is none to reuse. */
+    fun startAddToPlaylist(track: Track) {
+        showMenuSheet = false
+        val target = quickAddPlaylist.current(accountForQuickAdd)
+            ?.takeIf { it.id !in DownloadManager.deletedPlaylistIds.value }
+        if (target != null) {
+            // The playlist may have been renamed since.
+            val title = userPlaylists.firstOrNull { it.id == target.id }?.title ?: target.title
+            addToPlaylist(target.id, track, title)
+        } else {
+            askPlaylistFor(track)
+        }
     }
 
-    fun addTracksToPlaylist(playlistId: Long, tracks: List<Track>) {
+    private fun askPlaylistFor(track: Track) {
+        tracksToAddInBulk = null
+        trackForMenu = track
+        showAddToPlaylistSheet = true
+    }
+
+    fun addToPlaylist(playlistId: Long, track: Track, playlistTitle: String) {
+        val moved = noticeToMove?.takeIf { it.track.id == track.id }
+        showAddToPlaylistSheet = false
+        quickAddPlaylist.remember(playlistId, playlistTitle, accountForQuickAdd)
+        viewModelScope.launch {
+            if (moved?.playlistId == playlistId) return@launch
+            val alreadyThere = DownloadManager.isTrackInPlaylist(playlistId, track.id)
+            val added = DownloadManager.addTrackToPlaylist(playlistId, track)
+            val notice = PlaylistAddNotice(track, playlistId, playlistTitle, alreadyThere, ++playlistAddCount, added)
+            playlistAddNotice = notice
+            if (moved != null) launch { undoPlaylistAdd(moved) }
+            if (track.id !in added.await() && playlistAddNotice == notice) {
+                playlistAddNotice = notice.copy(alreadyThere = true)
+            }
+        }
+    }
+
+    /** Only what that add put there: a track that was already in the playlist stays. */
+    private suspend fun undoPlaylistAdd(notice: PlaylistAddNotice) {
+        if (notice.track.id in notice.added.await()) {
+            DownloadManager.removeTrackFromPlaylist(notice.playlistId, notice.track.id)
+        }
+    }
+
+    fun changePlaylistOfNotice() {
+        val notice = playlistAddNotice ?: return
+        playlistAddNotice = null
+        askPlaylistFor(notice.track)
+        noticeToMove = notice
+    }
+
+    fun hidePlaylistAddNotice(notice: PlaylistAddNotice) {
+        if (playlistAddNotice?.number == notice.number) playlistAddNotice = null
+    }
+
+    private fun stopQuickAdding(playlistId: Long) {
+        quickAddPlaylist.forget(playlistId)
+        if (playlistAddNotice?.playlistId == playlistId) playlistAddNotice = null
+    }
+
+    fun addTracksToPlaylist(playlistId: Long, tracks: List<Track>, playlistTitle: String) {
+        quickAddPlaylist.remember(playlistId, playlistTitle, accountForQuickAdd)
         DownloadManager.addTracksToPlaylistBulk(playlistId, tracks)
         viewModelScope.launch {
             showAddToPlaylistSheet = false
@@ -7006,13 +7139,9 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
     }
 
     fun createAndAddToPlaylist(name: String, track: Track) {
-        viewModelScope.launch(Dispatchers.IO) {
-            val id = DownloadManager.createUserPlaylist(name)
-            DownloadManager.addTrackToPlaylist(id, track)
-            withContext(Dispatchers.Main) {
-                showAddToPlaylistSheet = false
-                emitUiEvent(str("success_generic"))
-            }
+        viewModelScope.launch {
+            val id = withContext(Dispatchers.IO) { DownloadManager.createUserPlaylist(name) }
+            addToPlaylist(id, track, name)
         }
     }
 
@@ -7021,6 +7150,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
             val id = DownloadManager.createUserPlaylist(name)
             DownloadManager.addTracksToPlaylistBulk(id, tracks)
             withContext(Dispatchers.Main) {
+                quickAddPlaylist.remember(id, name, accountForQuickAdd)
                 showAddToPlaylistSheet = false
                 emitUiEvent(str("success_generic"))
             }
@@ -7382,9 +7512,26 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
                         val debugOverlayEnabled = playerPrefs.getAutomixDebugOverlayEnabled()
                         val crossfadeMs = playerPrefs.getCrossfadeDuration() * 1000L
                         val exoDur = if (MusicManager.player.duration > 0) MusicManager.player.duration else 0L
-                        val trackDur = currentTrack?.durationMs ?: 0L
+                        val trackDur = currentTrack?.effectiveFullDurationMs ?: currentTrack?.durationMs ?: 0L
                         val dur = if (exoDur > 0L) exoDur else trackDur
-                        if (exoDur > 0L && exoDur != duration) duration = exoDur
+                        if (exoDur > 0L && exoDur != duration) {
+                            duration = exoDur
+                            val ct = currentTrack
+                            if (ct != null && exoDur > 45_000L && (ct.effectiveFullDurationMs ?: ct.durationMs ?: 0L) in 1L..45_000L) {
+                                val healed = ct.copy(fullDurationMs = exoDur, durationMs = exoDur)
+                                currentTrack = healed
+                                MusicManager.currentTrack = healed
+                                LikeRepository.healSnippetDuration(ct.id, exoDur)
+                                viewModelScope.launch(Dispatchers.IO) {
+                                    runCatching {
+                                        val dao = com.alananasss.kittytune.data.local.AppDatabase.downloadDao
+                                        dao.getTrack(ct.id)?.takeIf { it.duration in 1L..45_000L }?.let { local ->
+                                            dao.updateTrack(local.copy(duration = exoDur))
+                                        }
+                                    }
+                                }
+                            }
+                        }
 
                         val currTrack = currentTrack
                         val nextIdx = if (repeatMode == RepeatMode.ONE) currentQueueIndex else currentQueueIndex + 1

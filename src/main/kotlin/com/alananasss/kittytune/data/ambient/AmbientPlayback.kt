@@ -1,8 +1,8 @@
 package com.alananasss.kittytune.data.ambient
 
+import com.alananasss.kittytune.audio.OutputGainStage
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
-import javax.sound.sampled.FloatControl
 import javax.sound.sampled.SourceDataLine
 
 internal interface AmbientPlayback : AutoCloseable {
@@ -19,7 +19,7 @@ internal class StreamingAmbientPlayback(
     private val stopped = AtomicBoolean(false)
     private val started = AtomicBoolean(false)
     private val output = AtomicReference<SourceDataLine?>()
-    @Volatile private var volume = initialVolume
+    @Volatile private var volume = initialVolume.coerceIn(0f, 1f)
     private val worker = Thread(::run, "ambient-audio").apply { isDaemon = true }
 
     override fun start() {
@@ -27,18 +27,7 @@ internal class StreamingAmbientPlayback(
     }
 
     @Synchronized override fun setVolume(volume: Float) {
-        this.volume = volume
-        output.get()?.let(::applyVolume)
-    }
-
-    @Synchronized private fun applyVolume(line: SourceDataLine) {
-        runCatching {
-            if (line.isControlSupported(FloatControl.Type.MASTER_GAIN)) {
-                val gain = line.getControl(FloatControl.Type.MASTER_GAIN) as FloatControl
-                gain.value = if (volume <= 0.0001f) gain.minimum
-                    else (20.0 * Math.log10(volume.toDouble())).toFloat().coerceIn(gain.minimum, gain.maximum)
-            }
-        }
+        this.volume = volume.coerceIn(0f, 1f)
     }
 
     private fun run() {
@@ -49,8 +38,11 @@ internal class StreamingAmbientPlayback(
             line = active
             output.set(active)
             if (stopped.get()) return
-            applyVolume(active)
+            // Scale PCM in software rather than via MASTER_GAIN: OpenJDK's DirectAudioDevice.nWrite
+            // streams uninitialized/stale memory for gains in (0.99, 1.01) \ {1.0} on GraalVM Native Image.
+            val gainStage = OutputGainStage(sampleRate = 44100, channels = 2)
             val buffer = ByteArray(8192)
+            val scaled = ByteArray(OutputGainStage.CHUNK_FRAMES * 4)
             var ready = false
             while (!stopped.get()) {
                 var loopBytes = 0L
@@ -66,13 +58,20 @@ internal class StreamingAmbientPlayback(
                             active.start()
                             ready = true
                         }
-                        var offset = 0
-                        while (offset < size && !stopped.get()) {
-                            val count = active.write(buffer, offset, size - offset)
-                            check(count > 0 || stopped.get()) { "Ambient output stopped accepting audio" }
-                            offset += count
+                        var pos = 0
+                        while (pos < size && !stopped.get()) {
+                            val chunkSize = minOf(scaled.size, size - pos)
+                            val targetGain = OutputGainStage.linearGainFor(volume, 0f)
+                            val bytes = gainStage.renderPcmBytes(buffer, pos, chunkSize, targetGain, scaled)
+                            var offset = 0
+                            while (offset < bytes && !stopped.get()) {
+                                val count = active.write(scaled, offset, bytes - offset)
+                                check(count > 0 || stopped.get()) { "Ambient output stopped accepting audio" }
+                                offset += count
+                            }
+                            pos += chunkSize
+                            loopBytes += offset
                         }
-                        loopBytes += offset
                     }
                 }
                 if (loopBytes == 0L) break

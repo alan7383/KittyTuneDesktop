@@ -22,6 +22,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import coil3.compose.AsyncImage
 import com.alananasss.kittytune.R
 import com.alananasss.kittytune.core.AppInstance
+import com.alananasss.kittytune.core.pluralStringResource
 import com.alananasss.kittytune.core.stringResource
 import com.alananasss.kittytune.data.musicimport.MusicImportGraphQL.ExternalPlaylist
 import com.alananasss.kittytune.ui.common.SettingsGroup
@@ -279,10 +280,12 @@ private fun PlaylistSelectionItem(
                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                 )
                 Spacer(modifier = Modifier.height(2.dp))
+                val itemCount = playlist.totalItems ?: 0
                 Text(
-                    text = stringResource(
-                        R.string.music_import_playlist_count,
-                        playlist.totalItems ?: 0
+                    text = pluralStringResource(
+                        R.plurals.music_import_playlist_count,
+                        itemCount,
+                        itemCount
                     ),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant

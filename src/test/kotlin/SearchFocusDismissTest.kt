@@ -34,12 +34,17 @@ class SearchFocusDismissTest {
     }
 
     @Test
-    fun `MainScreen root Column has clearFocusOnEmptyClick modifier`() {
+    fun `MainScreen root Column clears focus and closes empty search on empty click`() {
         val file = File("src/main/kotlin/com/alananasss/kittytune/ui/main/MainScreen.kt")
         assertTrue(file.exists(), "MainScreen.kt must exist")
         val content = file.readText()
 
         assertTrue(content.contains("clearFocusOnEmptyClick(focusManager)"), "MainScreen root Column must have clearFocusOnEmptyClick")
+        assertTrue(
+            content.contains("homeViewModel.isSearching && homeViewModel.searchQuery.isBlank()") &&
+                content.contains("homeViewModel.isSearching = false"),
+            "MainScreen must close blank global search on empty-area clicks",
+        )
     }
 
     @Test

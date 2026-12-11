@@ -98,11 +98,11 @@ class AnimationBudgetTest {
     @Test
     fun `every window provides its own seen state`() {
         // A window without one would fall back to the default `true` and animate while minimised or covered.
+        // The floating menu is not one: a popup that closes at the first click elsewhere, with nothing looping in it.
         for (window in listOf(
             "com/alananasss/kittytune/Main.kt",
             "com/alananasss/kittytune/ui/player/mini/MiniLyricsPlayer.kt",
             "com/alananasss/kittytune/ui/pet/PetWindow.kt",
-            "com/alananasss/kittytune/ui/common/FloatingMenuWindow.kt",
         )) {
             assertTrue(
                 source(window).contains("LocalWindowSeen provides"),

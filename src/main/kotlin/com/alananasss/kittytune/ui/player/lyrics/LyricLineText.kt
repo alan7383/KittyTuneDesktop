@@ -12,6 +12,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
@@ -411,15 +412,33 @@ internal fun rememberSmoothPosition(
 ): State<Float> {
     val initial = positionMs()
     val smooth = remember { mutableFloatStateOf(initial.toFloat()) }
+    var hasBeenPlaying by remember { mutableStateOf(false) }
     // The playback position for the words moves on the shared ambient pulse, not every frame: it is what kept the full
     // player redrawing at the display's rate — 240 times a second on a 240 Hz monitor — for as long as a song played
     // (see AmbientClock). Line changes and scrolls the reader starts are animations of their own and keep the full rate.
     val ambientClock = com.alananasss.kittytune.ui.common.LocalAmbientClock.current
     LaunchedEffect(isPlaying, speed, ambientClock) {
         if (!isPlaying) {
-            smooth.floatValue = positionMs().toFloat()
+            if (!hasBeenPlaying) {
+                smooth.floatValue = positionMs().toFloat()
+            }
+            val pausedAtWallMs = System.currentTimeMillis()
+            var isFirstEmission = true
+            snapshotFlow { positionMs() }.collect { reported ->
+                if (isFirstEmission) {
+                    isFirstEmission = false
+                    return@collect
+                }
+                val reportedF = reported.toFloat()
+                val delta = kotlin.math.abs(reportedF - smooth.floatValue)
+                val settledAfterPause = (System.currentTimeMillis() - pausedAtWallMs) >= PAUSE_SETTLE_WINDOW_MS
+                if (!hasBeenPlaying || reported == 0L || delta > PAUSE_SETTLE_TOLERANCE_MS || settledAfterPause) {
+                    smooth.floatValue = reportedF
+                }
+            }
             return@LaunchedEffect
         }
+        hasBeenPlaying = true
         var lastReported = positionMs().toFloat()
         var lastReportedAtMs = System.currentTimeMillis()
         while (isActive) {
@@ -431,7 +450,13 @@ internal fun rememberSmoothPosition(
                     lastReportedAtMs = now
                 }
                 val elapsed = (now - lastReportedAtMs).coerceIn(0L, MAX_EXTRAPOLATION_MS)
-                smooth.floatValue = lastReported + (elapsed * speed)
+                val candidate = lastReported + (elapsed * speed)
+                val backwardsLag = smooth.floatValue - candidate
+                smooth.floatValue = if (backwardsLag in 0.001f..PAUSE_SETTLE_TOLERANCE_MS) {
+                    smooth.floatValue
+                } else {
+                    candidate
+                }
             }
             // [slow]: the half-rate ticks the player bar's seek bar also moves on, so the line beside it costs no
             // frames of its own (each one repaints the whole window).
@@ -444,6 +469,8 @@ internal fun rememberSmoothPosition(
 
 /** One report interval plus slack. Past this the estimate is guessing, not interpolating. */
 private const val MAX_EXTRAPOLATION_MS = 400L
+private const val PAUSE_SETTLE_TOLERANCE_MS = 700f
+private const val PAUSE_SETTLE_WINDOW_MS = 500L
 
 /**
  * This line with its words timed evenly across it, when it has none of its own timings (a line timed only as a whole).

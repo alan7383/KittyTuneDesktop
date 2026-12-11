@@ -16,6 +16,7 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.currentBackStackEntryAsState
 
 import androidx.savedstate.read
+import com.alananasss.kittytune.ui.home.HomeViewModel
 import com.alananasss.kittytune.ui.player.PlayerViewModel
 import com.alananasss.kittytune.ui.profile.SettingsNavigation
 import com.alananasss.kittytune.ui.profile.settingsBackDestination
@@ -48,6 +49,8 @@ class HistoryNavigator internal constructor(
     private val go: (String) -> Unit,
     private val isLyricsOpen: () -> Boolean = { false },
     private val setLyricsOpen: (Boolean) -> Unit = {},
+    private val isSearchFiltered: () -> Boolean = { false },
+    private val returnToSearchOverview: () -> Unit = {},
 ) {
 
     /** Routes popped by [back], most recent last. */
@@ -56,7 +59,9 @@ class HistoryNavigator internal constructor(
     /** Set around our own navigations, so the observer can tell them from the reader's. */
     internal var moving = false
 
-    val canGoBack: Boolean get() = isLyricsOpen() || hasPrevious() || canGoUpInSettings(currentRoute())
+    val canGoBack: Boolean
+        get() = isLyricsOpen() || hasPrevious() ||
+            canReturnToSearchOverview(currentRoute()) || canGoUpInSettings(currentRoute())
 
     val canGoForward: Boolean get() = forward.isNotEmpty()
 
@@ -65,6 +70,9 @@ class HistoryNavigator internal constructor(
 
     private fun canGoUpInSettings(route: String?): Boolean =
         route == "settings" && SettingsNavigation.current.subPage != null
+
+    private fun canReturnToSearchOverview(route: String?): Boolean =
+        route == "home" && isSearchFiltered()
 
     fun back() {
         if (isLyricsOpen()) {
@@ -76,6 +84,10 @@ class HistoryNavigator internal constructor(
             return
         }
         val leaving = currentRoute() ?: return
+        if (canReturnToSearchOverview(leaving)) {
+            returnToSearchOverview()
+            return
+        }
         if (canGoUpInSettings(leaving)) {
             SettingsNavigation.up()
             return
@@ -124,9 +136,10 @@ class HistoryNavigator internal constructor(
 @Composable
 fun rememberHistoryNavigator(
     navController: NavHostController,
-    playerViewModel: PlayerViewModel? = null
+    playerViewModel: PlayerViewModel? = null,
+    homeViewModel: HomeViewModel? = null,
 ): HistoryNavigator {
-    val navigator = remember(navController, playerViewModel) {
+    val navigator = remember(navController, playerViewModel, homeViewModel) {
         HistoryNavigator(
             currentRoute = {
                 val entry = navController.currentBackStackEntry
@@ -157,7 +170,9 @@ fun rememberHistoryNavigator(
             },
             go = { navController.navigate(it) },
             isLyricsOpen = { playerViewModel?.showLyricsSheet == true },
-            setLyricsOpen = { playerViewModel?.showLyricsSheet = it }
+            setLyricsOpen = { playerViewModel?.showLyricsSheet = it },
+            isSearchFiltered = { homeViewModel?.canReturnToSearchOverview == true },
+            returnToSearchOverview = { homeViewModel?.returnToSearchOverview() },
         )
     }
     val entry by navController.currentBackStackEntryAsState()

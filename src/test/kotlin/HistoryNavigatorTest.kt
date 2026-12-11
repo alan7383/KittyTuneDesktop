@@ -20,11 +20,16 @@ class HistoryNavigatorTest {
     private val stack = ArrayDeque(listOf("home"))
     private lateinit var nav: HistoryNavigator
 
-    private fun navigator() = HistoryNavigator(
+    private fun navigator(
+        isSearchFiltered: () -> Boolean = { false },
+        returnToSearchOverview: () -> Unit = {},
+    ) = HistoryNavigator(
         currentRoute = { stack.lastOrNull() },
         hasPrevious = { stack.size > 1 },
         pop = { if (stack.size > 1) { stack.removeLast(); true } else false },
         go = { stack.addLast(it) },
+        isSearchFiltered = isSearchFiltered,
+        returnToSearchOverview = returnToSearchOverview,
     ).also { nav = it }
 
     /** What the composable does when the route changes, for whatever reason. */
@@ -99,6 +104,27 @@ class HistoryNavigatorTest {
         } finally {
             SettingsNavigation.go(start)
         }
+    }
+
+    @Test
+    fun `back from a filtered home search returns to its overview`() {
+        var searchFiltered = true
+        navigator(
+            isSearchFiltered = { searchFiltered },
+            returnToSearchOverview = { searchFiltered = false },
+        )
+
+        assertTrue(nav.canGoBack, "Back must be available even without a previous route")
+        nav.back()
+        assertFalse(searchFiltered)
+        assertEquals(listOf("home"), stack.toList())
+
+        visit("feed")
+        visit("home")
+        searchFiltered = true
+        nav.back()
+        assertFalse(searchFiltered)
+        assertEquals(listOf("home", "feed", "home"), stack.toList())
     }
 
     @Test

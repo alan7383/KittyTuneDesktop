@@ -1,359 +1,184 @@
 <p align="center">
-  <a href="https://alan7383.github.io/kittytune-website/download" title="Download KittyTune"><img src="images/banner.png" alt="KittyTune Desktop (click to download)"></a>
+  <a href="https://github.com/alan7383/KittyTuneDesktop/releases/tag/v2.0.0">
+    <img src=".github/release-notes/banner-2.0.0.png" width="900" alt="KittyTune 2.0 release banner for Windows, macOS, and Linux">
+  </a>
+</p>
+
+# KittyTune Desktop
+
+Hi! KittyTune is a free, open-source music player for **SoundCloud**, made for Windows, macOS, and Linux. Sign in and your likes, playlists, and the artists you follow are all there!
+
+<p align="center">
+  <a href="https://github.com/alan7383/KittyTuneDesktop/releases/tag/v2.0.0"><img src="images/readme-download-windows.png" width="32%" alt="Download for Windows: MSI or portable ZIP"></a>
+  <a href="https://github.com/alan7383/KittyTuneDesktop/releases/tag/v2.0.0"><img src="images/readme-download-macos.png" width="32%" alt="Download for macOS: DMG for Intel or Apple silicon"></a>
+  <a href="https://github.com/alan7383/KittyTuneDesktop/releases/tag/v2.0.0"><img src="images/readme-download-linux.png" width="32%" alt="Download for Linux: AppImage, deb, rpm, AUR, or Nix"></a>
 </p>
 
 <p align="center">
-  <img src=".github/assets/badges.svg" alt="Android | Kotlin | Material Design | Jetpack Compose" width="100%"/>
+  <a href="#installation">Install help</a> · <a href="https://discord.gg/thyHQH9jV9">Discord</a> · <a href="https://github.com/alan7383/kittytune">KittyTune for Android</a>
 </p>
+
+## Slowed, reverbed, underwater
+
 <p align="center">
-  <a href="https://alan7383.github.io/kittytune-website/download" title="Download KittyTune"><img src=".github/assets/download-kittytune.svg" alt="Download KittyTune" width="460"/></a>
+  <img src="images/readme-fx.png" width="100%" alt="Illustration of Audio FX: the speed slider at 0.85× with Pitch turned on, tiles for effects such as Bass Boost, 8D Audio, Vinyl Lo-Fi, Underwater, and Night Drive, and an export button">
 </p>
+
+Slow a song down, speed it up, and choose whether the pitch follows. Then pile on the effects. There are more than 30 of them, from a huge reverb to an empty mall, a party next door, or an old Walkman. You can save your favorite mixes as presets.
+
+Made something you love? Export it as MP3, FLAC, or WAV with the effects baked in!
+
+## Sing, or bring your friends
 
 <p align="center">
-  <sub>KittyTune Desktop is in active beta. Found a bug? <a href="https://github.com/alan7383/KittyTuneDesktop/issues">Open an issue</a>.</sub><br/>
-  <sub>Looking for Android? KittyTune is also available on <a href="https://github.com/alan7383/kittytune">Android</a>.</sub>
+  <img src="images/readme-lyrics.png" width="49%" alt="Illustration of synced lyrics lighting up as they are sung, with a karaoke card where the vocals are turned down and Ivy the cat sings">
+  <img src="images/readme-together.png" width="49%" alt="Illustration of a Together room with three cats sharing one queue and sending reactions, and Connect linking a PC to a phone">
 </p>
 
-> [!NOTE]
-> KittyTune Desktop is developed and tested primarily on Linux. Builds for Windows and especially macOS are experimental. If you hit bugs or rough edges on Windows or macOS, please report them in an issue or submit a pull request.
+**Lyrics** follow the song syllable by syllable. Keep them in the player, go fullscreen, or float them in a mini-player. For karaoke, KittyTune can turn the vocals down right on your computer, so you can take the mic!
 
-# About
+**Together** gives you and your friends one room, one queue, and live reactions. Your friends can also hop in from Discord with the Listen Along button. **Connect** moves what you're playing between your desktop and your Android phone. The [Connect guide](docs/CONNECT.md) shows how to pair them.
 
-KittyTune Desktop is a native desktop music player built with Kotlin and Compose Multiplatform, running directly in a JVM with zero Electron overhead.
+## A cat on your desktop
 
-Connect your SoundCloud account full two-way synchronization: your likes, playlists, reposts, followed artists, listening history, and in-app direct messages stay in sync. You can stream your entire collection with instant full-library shuffle and zero ads!
+<p align="center">
+  <img src="images/readme-ivy.png" width="100%" alt="Ivy, a grey and white pixel cat, sitting, mixing, dancing, playing guitar, and sleeping on top of the player bar">
+</p>
 
-<br>
+A little pixel cat can hang out on your desktop while you listen. Dress it up, paint its coat, or make it look like your own cat from a photo ฅ^•ﻌ•^ฅ
 
-# Core features
+The one up there is Ivy, my real cat. He's hidden somewhere in the app, and you can adopt him if you find him!
 
-| Feature | What it does | Details |
-| :--- | :--- | :--- |
-| Real SoundCloud sync | Connects to your actual SoundCloud account | OAuth PKCE syncs likes, playlists, reposts, stream feed, and in-app DMs |
-| Lossless and protected HLS | Upgrades streams and decrypts protected audio | ISRC matching pulls studio masters (Qobuz, TIDAL, Deezer); native Widevine CDM on Linux and Windows |
-| Audio Effects | Real-time audio transformations on any track | Independent pitch and speed shift, plus 34 DSP effects |
-| Studio EQ and AutoEQ | 16-band graphic EQ paired with headphone tuning | 8,850+ measured AutoEQ profiles, peak limiting, spatial 8D audio, and lo-fi filters |
-| Real-time lyrics | Syllable-level synchronized karaoke text | 14 providers, duet split, spring animations, and script translation |
-| AI stem isolation | Separates vocals and instruments on your machine | HTDemucs v4 model accelerated by Vulkan GPU or ONNX Runtime |
-| DJ Automix | Seamless transitions between tracks | Real-time beat tracking, Camelot wheel harmonic mixing, and bass ducking |
-| Desktop companion | Ivy, an animated cat living on your screen | Reacts to playback mood and tempo; roams your desktop or docks in the app |
-| Looping video canvas | Fullscreen video backgrounds and animated artwork | Plays Apple Music Canvas and TIDAL animated album art |
-| Together rooms | Synchronized shared listening rooms | Real-time playback and shared queues over MQTT with invite codes |
-| Native integrations | System-level desktop integration across platforms | Linux MPRIS v2, Windows SMTC, Discord Rich Presence, and Zapret proxy bypass |
+## Play in the arcade
 
-<br>
+<p align="center">
+  <img src="images/readme-arcade.png" width="100%" alt="Illustration of the Arcade: a cat running on lyrics in Lyric Run, next to Snake, Kitty Blocks, Kitty Stack, Minesweeper, Ball Blast, and 2048">
+</p>
+
+Seven little games to play between two songs. In **Lyric Run**, the cat runs on the lyrics of whatever you're playing. In **Snake**, you eat album covers and each one starts its song!
+
+## Discover, then look back
+
+<p align="center">
+  <img src="images/readme-discover.png" width="49%" alt="Illustration of My Wave with its Mixed, Favourites, Discover, and Popular modes, and ShazamKit song recognition">
+  <img src="images/readme-stats.png" width="49%" alt="Illustration of a week of listening stats, the Music Passport card, and SoundCloud Wrapped 2026">
+</p>
+
+**My Wave** is an endless station that learns from your likes and skips. There are charts to dig through too, and when a song is playing around you, ShazamKit can tell you what it is.
+
+Your **listening stats** live on the home screen, and the **Music Passport** turns your history into a card you can share. At the end of the year, **SoundCloud Wrapped** plays it all back for you!
+
+## For the picky ears
+
+<p align="center">
+  <img src="images/readme-sound.png" width="100%" alt="Illustration of the sound tools: a 16-band EQ from 32 Hz to 20 kHz, DJ Automix blending one track into the next, FLAC lossless, and more than 8000 AutoEQ profiles">
+</p>
+
+Move the 16 bands around yourself, or pick your headphones in AutoEQ and let it do the work. Automix (still in beta) matches the beat between songs, and lossless matching is there for the tracks that support it.
+
+## Dress it up
+
+<p align="center">
+  <img src="images/readme-style.png" width="100%" alt="Six ready-made themes, Ocean, Forest, Sunset, Rose, Lavender, and Mint, then color styles such as Vibrant, Expressive, and Rainbow, and eight cat app icons drawn by shiro">
+</p>
+
+There's a lot more to play with in the app! Start from a ready-made theme or any color you like, then switch the style to Vibrant, Expressive, Rainbow, Monochrome, and others. You can also let the colors follow the cover of the song that's playing, match your Windows accent color, or go full black on an AMOLED screen. Even the font is yours to change.
+
+There are dozens of app icons too. The cats up there were drawn by **shiro**, and I love them!
 
 <details>
-<summary>Other notable features</summary>
+<summary>More features</summary>
 
-| Area | Capabilities |
+- **Your whole collection.** Likes, playlists, reposts, followed artists, and history sync with SoundCloud. Your feed and DMs are there, you can import playlists, and local files and offline downloads live in the same library.
+- **At home on your desktop.** Music keeps playing from the tray, your media keys work, and Private Session is one click away in the player bar.
+- **Share cards.** Turn a song or a few lines of its lyrics into a picture. The cover can even be a QR code.
+- **Discord.** Show what you're listening to on your profile.
+- **Sleep timer.** It can fade the volume out slowly while you fall asleep.
+- **Background sounds.** Rain, a campfire, the ocean, or a café behind your music.
+
+</details>
+
+## Light on your RAM
+
+<p align="center">
+  <img src="images/ram-comparison.png" width="100%" alt="RAM while music plays on Windows: KittyTune 2.0 uses about 120 to 150 MiB with its window open and about 9 MiB in the tray. Google Chrome with one SoundCloud tab uses about 490 to 560 MiB.">
+</p>
+
+KittyTune 2.0 is a real native app. GraalVM Native Image turns it into an executable for each platform, so there's no Java to install and no JVM hiding in the package. Nucleus and Tao handle the windows and the tray, with native Wayland on Linux.
+
+I measured this on my own Windows 11 PC, so your numbers may differ. Chrome's figure counts the browser and its helper processes.
+
+<details>
+<summary>Exact readings and test setup</summary>
+
+| Player | What was running | RAM |
+| :--- | :--- | ---: |
+| **KittyTune 2.0 native** | Local track, window open | **~120–150 MiB** |
+| **KittyTune 2.0 native** | Same track, playing in the tray | **~9 MiB** |
+| Google Chrome | One SoundCloud tab | ~490–560 MiB |
+
+- **KittyTune.** The official Windows x64 portable build played a 10-minute WAV in a fresh guest profile. Its executable matched the installed copy byte for byte. Playback kept advancing after the window closed to the tray.
+- **Chrome.** Chrome 158 had one Incognito window with one tab open to *Skyward* by Scott Buckley. The first batch was sampled during playback, with later readings from the same window. [SoundCloud track](https://soundcloud.com/scottbuckley/skyward)
+- **Measurement.** Windows private working set, summed by app, on a Ryzen 5 7600X PC with 32 GB of RAM. The KittyTune figures round five-sample medians and the Task Manager captures show live readings ([KittyTune](images/ram-kittytune-windows.jpg), [Chrome](images/ram-chrome-soundcloud.jpg)). Track, browser state, and cache can affect the figures.
+
+</details>
+
+## Installation
+
+Grab the file for your system and CPU from the [2.0 release](https://github.com/alan7383/KittyTuneDesktop/releases/tag/v2.0.0).
+
+| Platform | Packages |
 | :--- | :--- |
-| Library management | Nested playlist folders, vibe filters, and playlist imports from Spotify, Apple Music, and Deezer |
-| SoundCloud creator tools | Direct track uploader with cover art cropper, full artist discographies, and in-app direct messaging |
-| Offline and local files | Offline track downloads, local folder media scanner, and full JSON library backup and restore |
-| Music discovery | My Wave personalized endless radio, ShazamKit song recognition, and collectible Music Passport |
-| Android & Desktop synchronized playback | Control your Music no matter where you go, completely wirelessly!
-
- <sub><sup>To synchronize playback between paired Android and desktop devices, see the [Connect guide](docs/CONNECT.md).</sup></sub>
-
-</details>
-
-<br>
-
-# Screenshots
-
-<p align="center">
-  <img src="images/fullscreen_player.png" width="850" style="border-radius: 12px;" alt="Fullscreen player">
-  <br><em>Fullscreen player with dynamic artwork canvas and expressive wavy slider.</em>
-</p>
-
-<br>
-
-<p align="center">
-  <img src="images/lyrics_preview.gif" width="800" style="border-radius: 12px;" alt="Synchronized lyrics">
-  <br><em>Synchronized lyrics with karaoke tracking, spring animations, and duet singer split.</em>
-</p>
-
-<br>
-
-<p align="center">
-  <img src="images/homescreen.png" width="850" style="border-radius: 12px;" alt="Home screen">
-  <br><em>Home screen with SoundCloud stream, likes, playlists, and user library.</em>
-</p>
-
-<br>
-
-# What makes Kittytune better than Soundcloud?
-
-| Capability | SoundCloud web | KittyTune Desktop |
-| :--- | :--- | :--- |
-| Application runtime | Browser tab | Native JVM desktop application |
-| Account login and sync | Basic web session | Real OAuth PKCE sync: likes, playlists, reposts, and DMs |
-| Playlist shuffle | Limited by lazy loading | Instant full-library shuffle without pagination |
-| Audio quality upgrades | Standard 128 kbps MP3 or 256 kbps AAC | Lossless matching via Qobuz, TIDAL, Deezer |
-| Protected stream playback (`ctr-encrypted-hls`) | Web player only | Native Widevine CDM on Linux and Windows with raw PCM routing |
-| Audio Effects | None | Speed and pitch shift, 16-band EQ, 34 DSP effects |
-| Advertisements | Audio and banner ads | Zero ads |
-| Synchronized lyrics | None | Syllable-level tracking, duet split |
-| Video canvas | None | Apple Music Canvas and TIDAL animated artwork |
-| Headphone calibration | None | AutoEQ database with 8,850+ profiles |
-| DJ Automix | None | Beat-matched transitions and harmonic mixing |
-| AI tools | None | Stem isolation via Demucs and ArtifactNet detector |
-| Offline downloads | None | Full track and playlist downloads |
-| Desktop pet companion | None | Interactive reactive cat (Ivy) |
-| Listen Together | None | Real-time synchronized listening rooms |
-| Song recognition | None | Built-in ShazamKit music recognition |
-| Operating system media controls | Basic browser media keys | Native MPRIS D-Bus (Linux) and SMTC (Windows) |
-| Discord status | Third-party browser extension required | Native Discord Rich Presence |
-| Network circumvention | None | Built-in HTTP and SOCKS5 proxy with Zapret DPI tools |
-
-<br>
+| Windows (x64) | `.msi` installer or portable `.zip`. Extract the ZIP and open `KittyTune.exe`. |
+| macOS (Intel or Apple silicon) | Open the `.dmg` and drag KittyTune to Applications. Choose `x64` for Intel or `arm64` for Apple silicon. |
+| Linux (x86_64 or ARM64) | AppImage, `.deb`, `.rpm`, or `.pkg.tar.zst`. Also available through the AUR and Nix. |
 
 <details>
-<summary>Keyboard shortcuts</summary>
+<summary>Linux install commands</summary>
 
-### Playback and track controls
+For AppImage, DEB, RPM, or Pacman, download the matching package from the release first.
 
-| Shortcut | Action |
+| Package | Command |
 | :--- | :--- |
-| `Spacebar` | Play or pause |
-| `Shift + Right` | Next track |
-| `Shift + Left` | Previous track |
-| `Right` | Seek forward 5 seconds |
-| `Left` | Seek backward 5 seconds |
-| `0` to `9` | Seek to percentage (0% to 90%) |
-| `Shift + L` | Toggle repeat mode |
-| `Shift + S` | Toggle shuffle mode |
-| `L` | Like or unlike active track |
-| `R` | Repost or un-repost active track |
+| AppImage | `chmod +x KittyTune-*.AppImage` then `./KittyTune-*.AppImage` |
+| Debian, Ubuntu, Mint | `sudo apt install ./kitty-tune_*.deb` |
+| Fedora | `sudo dnf install ./kitty-tune-*.rpm` |
+| openSUSE | `sudo zypper install ./kitty-tune-*.rpm` |
+| Arch package | `sudo pacman -U kitty-tune-*.pkg.tar.zst` |
+| [AUR](https://aur.archlinux.org/packages/kitty-tune-bin) | `yay -S kitty-tune-bin` |
+| Nix | `nix run github:alan7383/KittyTuneDesktop` |
 
-### Volume and audio
-
-| Shortcut | Action |
-| :--- | :--- |
-| `Shift + Up` | Increase volume |
-| `Shift + Down` | Decrease volume |
-| `M` | Mute or unmute |
-
-### Navigation and panels
-
-| Shortcut | Action |
-| :--- | :--- |
-| `S` | Open search |
-| `P` | Open track details |
-| `Q` | Toggle queue panel |
-| `H` | Open keyboard shortcuts modal |
-| `Escape` | Close overlay or navigate back |
-| `Mouse Back / Forward` | Navigate history back or forward |
-| `G` then `L` | Go to likes |
-| `G` then `C` | Go to library |
-| `G` then `H` | Go to history |
-| `G` then `S` | Go to feed |
-| `G` then `P` | Go to profile |
-
-### Interface scaling
-
-| Shortcut | Action |
-| :--- | :--- |
-| `Ctrl + +` / `Ctrl + =` | Zoom in |
-| `Ctrl + -` | Zoom out |
-| `Ctrl + 0` | Reset zoom to 100% |
+For declarative NixOS installs, add this repository as a flake input, import its `nixosModules.default`, and set `programs.kittytune.enable = true`. The flake also exposes `packages.<system>.default` for Home Manager.
 
 </details>
 
-<br>
+### Upgrading from 1.x
 
-# Download and installation
+Want to update in the app? Start on [1.9.0](https://github.com/alan7383/KittyTuneDesktop/releases/tag/v1.9.0) and choose **Switch to KittyTune 2.0**. It carries over your data and cleans up the old Java runtime. You can also install 2.0 by hand. On AUR or Nix, update through your usual package manager.
 
-Pre-built binaries for Linux, Windows, and macOS are available on the [releases page](https://github.com/alan7383/KittyTuneDesktop/releases).
+## Build from source
 
-| Platform or distribution | Method | Package or command |
-| :--- | :--- | :--- |
-| Windows and macOS | Installer / DMG (Experimental) | [GitHub Releases](https://github.com/alan7383/KittyTuneDesktop/releases) |
-| Portable Linux | Standalone AppImage | `chmod +x KittyTune-*.AppImage && ./KittyTune-*.AppImage` |
-| Arch Linux | [AUR (kitty-tune-bin)](https://aur.archlinux.org/packages/kitty-tune-bin) | `yay -S kitty-tune-bin` |
-| Arch Linux | Pacman package | `sudo pacman -U kitty-tune-*.pkg.tar.zst` |
-| NixOS / Nix | Flake / Package | `nix run github:alan7383/KittyTuneDesktop` |
-| Debian / Ubuntu / Mint | Debian package (`.deb`) | `sudo apt install ./kitty-tune_*_amd64.deb` |
-| Fedora / RHEL | RPM package (`.rpm`) | `sudo dnf install ./kitty-tune-*.rpm` |
-| openSUSE / SUSE | RPM package (`.rpm`) | `sudo zypper install ./kitty-tune-*.rpm` |
-| Windows x64 | Portable ZIP with bundled Java runtime | [Windows guide](docs/WINDOWS.md) |
-
-## Windows and macOS
-
-<details>
-<summary>Click to expand</summary>
-
-Download pre-compiled binaries from the [releases](https://github.com/alan7383/KittyTuneDesktop/releases) page:
-* Windows: MSI installer or portable ZIP archive
-* MacOS: DMG disk image
-
-Detailed Windows build and runtime notes are available in the [Windows guide](docs/WINDOWS.md).
-
-</details>
-
-## Portable Linux AppImage (Universal)
-
-<details>
-<summary>Click to expand</summary>
-
-Download the standalone `.AppImage` from the [releases](https://github.com/alan7383/KittyTuneDesktop/releases) page:
-```bash
-chmod +x KittyTune-*.AppImage
-./KittyTune-*.AppImage
-```
-</details>
-
-## Debian, Ubuntu, and Linux Mint
-
-<details>
-<summary>Click to expand</summary>
-
-Download the `.deb` file from the [releases](https://github.com/alan7383/KittyTuneDesktop/releases) page and install with apt:
-```bash
-sudo apt install ./kitty-tune_*_amd64.deb
-```
-</details>
-
-## Fedora, openSUSE, and RHEL
-
-<details>
-<summary>Click to expand</summary>
-
-Download the `.rpm` file from the [releases](https://github.com/alan7383/KittyTuneDesktop/releases) page and install with dnf:
-```bash
-sudo dnf install ./kitty-tune-*.rpm
-```
-
-On openSUSE/SUSE, use:
-```bash
-sudo zypper install ./kitty-tune-*.rpm
-```
-
-Choose the package for your CPU architecture (`x86_64`/`amd64` or `aarch64`/`arm64`). The in-app updater uses the distribution's `ID` and `ID_LIKE` metadata to choose the existing package family, including derivatives. It falls back to a compatible AppImage when that family's package is missing; native library requirements still apply.
-</details>
-
-## Arch Linux
-<details>
-<summary>Click to expand</summary>
-
-* Option 1: AUR package
-
-The package `kitty-tune-bin` is available on the [Arch User Repository](https://aur.archlinux.org/packages/kitty-tune-bin), maintained by Felitendo.
-
-Install with yay:
-```bash
-yay -S kitty-tune-bin
-```
-
-Or with paru:
-```bash
-paru -S kitty-tune-bin
-```
-* Option 2: Pacman package
-
-Download the latest `.pkg.tar.zst` archive directly from [releases](https://github.com/alan7383/KittyTuneDesktop/releases) page and install with pacman:
-```bash
-sudo pacman -U kitty-tune-*.pkg.tar.zst
-```
-
-</details>
-
-## NixOS and Nix
-<details>
-<summary>Click to expand</summary>
-
-KittyTune Desktop has Flake support, a package derivation, and a NixOS module.
-
-Run directly without installing:
-```bash
-nix run github:alan7383/KittyTuneDesktop
-```
-Temporary shell:
-```bash
-nix shell github:alan7383/KittyTuneDesktop
-```
-
-Declarative NixOS configuration (Flake):
-* Add KittyTune Desktop to your `flake.nix` inputs:
-
-```nix
-{
-  inputs = {
-    nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
-    kittytune.url = "github:alan7383/KittyTuneDesktop";
-  };
-
-  outputs = { self, nixpkgs, kittytune, ... }: {
-    nixosConfigurations.myhostname = nixpkgs.lib.nixosSystem {
-      system = "x86_64-linux";
-      modules = [
-        kittytune.nixosModules.default
-        {
-          programs.kittytune.enable = true;
-        }
-      ];
-    };
-  };
-}
-```
-
-Home Manager:
-```nix
-{ inputs, pkgs, ... }: {
-  home.packages = [
-    inputs.kittytune.packages.${pkgs.system}.default
-  ];
-}
-```
-
-Legacy Nix:
-```bash
-nix-build
-./result/bin/kitty-tune
-```
-
-Development shell:
-```bash
-nix develop
-./gradlew run
-```
-
-</details>
-
-## Building from source
-
-### Prerequisites
-* JDK 21 or higher
-* Git
+You’ll need Git and a JDK 21 or newer to run Gradle. A native build also needs Python 3 and your platform’s C/C++ toolchain. Packaging uses Node.js. The Nucleus plugin fetches the GraalVM toolchain. [Native build guide](native/README.md)
 
 ```bash
 git clone https://github.com/alan7383/KittyTuneDesktop.git
 cd KittyTuneDesktop
-
-# Run application
-./gradlew run
-
-# Package binary for your operating system
-./gradlew packageDistributionForCurrentOS
+./gradlew createGraalvmNativeDistributable -PdesktopOnly=true
 ```
 
-Additional guides and development notes are listed in the [documentation index](docs/README.md).
+On Windows, run `.\gradlew.bat createGraalvmNativeDistributable -PdesktopOnly=true`. The app lands under `build/compose/binaries/` in `main/graalvm-app`. For everyday development, `./gradlew run -PdesktopOnly=true` runs the app on the development JVM.
 
-# Credits and license
+[Windows build guide](docs/WINDOWS.md) · [Documentation index](docs/README.md) · [Report a bug](https://github.com/alan7383/KittyTuneDesktop/issues)
 
-* Based on KittyTune for Android.
-* Built with [Compose Multiplatform](https://github.com/JetBrains/compose-multiplatform), [MaterialKolor](https://github.com/jordond/MaterialKolor), and [FFmpeg](https://ffmpeg.org/).
-* Together reactions use artwork by Twitter, Inc. and other Twemoji contributors. [Twemoji](https://github.com/jdecked/twemoji/tree/v17.0.3) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+## Credits
 
-KittyTune Desktop is licensed under the GNU General Public License v3.0. See [LICENSE](LICENSE) for details.
+KittyTune Desktop grew out of KittyTune for Android, and I (alananasss) look after both. Thank you to everyone who sends code, translations, bug reports, and ideas. You're the best (>ᴗ<) [Maintainer](https://github.com/alan7383) · [KittyTune for Android](https://github.com/alan7383/kittytune) · [Project credits](src/main/resources/credits.json)
 
-## Contributors
+- **Desktop.** Kotlin and Compose Multiplatform with Material 3, Skiko, and MaterialKolor for the interface. Nucleus and Tao power the native windows, and GraalVM Native Image builds the executable. [Compose Multiplatform](https://github.com/JetBrains/compose-multiplatform) · [Nucleus](https://github.com/NucleusFramework/Nucleus) · [GraalVM Native Image](https://www.graalvm.org/latest/reference-manual/native-image/)
+- **Audio and lyrics.** FFmpeg through JavaCV and JavaCPP for media decoding, Mocha Realm’s Accompanist for synced lyrics, and Demucs and ONNX Runtime for local stem separation. [FFmpeg](https://ffmpeg.org/) · [Accompanist](https://accompanist.docs.mocharealm.com/)
+- **Library and online services.** SQLite stores the local library, Coil loads artwork, Retrofit, OkHttp, and Ktor handle networking, and Eclipse Paho MQTT connects Together rooms. [Gradle dependencies](build.gradle.kts)
+- **Animation and type.** Rive for animated recaps and KittyTune Flex, a Cyrillic extension of Google Sans Flex, for typography. [Rive runtime](https://github.com/rive-app/rive-runtime) · [Font license](src/main/resources/fonts/OFL-KittyTuneFlex.txt)
 
-Thanks to everyone who contributes to KittyTune Desktop!
+Together reactions, in the app and in the picture above, use Twemoji artwork by Twitter, Inc. and the Twemoji contributors. [Twemoji](https://github.com/jdecked/twemoji) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
 
-[![Contributors](https://contrib.rocks/image?repo=alan7383/KittyTuneDesktop)](https://github.com/alan7383/KittyTuneDesktop/graphs/contributors)
-
-<p align="center">
-  Maintained by <a href="https://github.com/alan7383">alan7383</a>.
-</p>
+KittyTune Desktop is licensed under the [GNU General Public License v3.0](LICENSE).

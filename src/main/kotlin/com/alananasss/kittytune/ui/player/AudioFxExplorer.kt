@@ -218,26 +218,11 @@ internal fun AudioFxExplorer(
         )
         Spacer(Modifier.height(14.dp))
 
-        OutlinedTextField(
-            value = query,
-            onValueChange = { query = it },
-            modifier = Modifier.fillMaxWidth().trackTextInput(),
-            placeholder = { Text(str("fx_search_hint")) },
-            leadingIcon = { Icon(Icons.Rounded.Search, null) },
-            trailingIcon = {
-                AnimatedVisibility(query.isNotEmpty(), enter = fadeIn(), exit = fadeOut()) {
-                    IconButton(onClick = { query = "" }, shapes = IconButtonDefaults.shapes()) {
-                        Icon(Icons.Rounded.Close, contentDescription = str("btn_clear"))
-                    }
-                }
-            },
-            singleLine = true,
-            shape = CircleShape,
-            colors = OutlinedTextFieldDefaults.colors(
-                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                unfocusedBorderColor = Color.Transparent,
-            ),
+        com.alananasss.kittytune.ui.common.AppSearchField(
+            query = query,
+            onQueryChange = { query = it },
+            placeholder = str("fx_search_hint"),
+            modifier = Modifier.fillMaxWidth(),
         )
         Spacer(Modifier.height(12.dp))
 

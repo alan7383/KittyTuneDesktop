@@ -23,9 +23,10 @@ internal object HomeCacheFiles {
     private fun fileFor(lang: String) = File(dir, lang.filter { it.isLetterOrDigit() || it == '-' || it == '_' }.ifEmpty { "default" } + ".json")
 
     @Synchronized
-    fun read(lang: String): String? {
+    fun <T> read(lang: String, parse: (java.io.Reader) -> T): T? {
         migrateLegacy()
-        return runCatching { fileFor(lang).takeIf { it.exists() }?.readText() }.getOrNull()
+        // Parsed as it is read: the whole text in memory first was several times the size of what is kept.
+        return fileFor(lang).takeIf { it.exists() }?.bufferedReader()?.use(parse)
     }
 
     @Synchronized
