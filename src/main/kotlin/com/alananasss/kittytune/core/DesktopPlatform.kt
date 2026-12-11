@@ -94,8 +94,7 @@ object AppClipboard {
                 val content = clipEntry?.nativeClipEntry as? Transferable ?: return
                 withContext(Dispatchers.IO) { direct.write(content) }
             }
-            override val nativeClipboard: androidx.compose.ui.platform.NativeClipboard
-                get() = error("No AWT clipboard in KittyTune")
+            override val nativeClipboard: androidx.compose.ui.platform.NativeClipboard get() = AwtFreePlatform.clipboardView
         }
     }
 
@@ -145,6 +144,58 @@ private class OsClipboardManager(private val os: OsClipboard) : androidx.compose
 
     override fun getText(): androidx.compose.ui.text.AnnotatedString? =
         os.readText()?.let { androidx.compose.ui.text.AnnotatedString(it) }
+}
+
+/** Holds nothing: for a Linux session without GTK's clipboard, where a copy that does nothing beats a crash. */
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
+private object NoClipboard : Clipboard {
+    override suspend fun getClipEntry(): ClipEntry? = null
+    override suspend fun setClipEntry(clipEntry: ClipEntry?) = Unit
+    override val nativeClipboard: androidx.compose.ui.platform.NativeClipboard get() = this
+}
+
+@Suppress("DEPRECATION")
+private object NoClipboardManager : androidx.compose.ui.platform.ClipboardManager {
+    override fun setText(annotatedString: androidx.compose.ui.text.AnnotatedString) = Unit
+    override fun getText(): androidx.compose.ui.text.AnnotatedString? = null
+}
+
+/**
+ * The clipboards given to Compose in place of AWT's, in every window, dialog, menu and popup of the native build
+ * (through the `nativeimage` substitutions): the OS's own on Windows and macOS, GTK's on Linux.
+ */
+object AwtFreePlatform {
+    fun createClipboard(): Clipboard = AppClipboard.composeClipboard
+        ?: if (hasGtk()) GtkClipboards.clipboard(NoClipboard) else NoClipboard
+
+    @Suppress("DEPRECATION")
+    fun createClipboardManager(): androidx.compose.ui.platform.ClipboardManager = OsClipboard.current?.let(::OsClipboardManager)
+        ?: if (hasGtk()) GtkClipboards.manager(NoClipboardManager) else NoClipboardManager
+
+    /**
+     * What Compose looks at to offer "Paste" in a text field's menu. The class is a plain Java holder, from the same
+     * AWT-free package as [Transferable]; what it answers comes from the system.
+     */
+    val clipboardView: java.awt.datatransfer.Clipboard by lazy {
+        @Suppress("DEPRECATION")
+        val manager = createClipboardManager()
+        object : java.awt.datatransfer.Clipboard("System") {
+            @Suppress("DEPRECATION")
+            private fun hasText() = runCatching { manager.hasText() }.getOrDefault(false)
+            override fun isDataFlavorAvailable(flavor: DataFlavor) = flavor == DataFlavor.stringFlavor && hasText()
+            override fun getAvailableDataFlavors(): Array<DataFlavor> = if (hasText()) arrayOf(DataFlavor.stringFlavor) else emptyArray()
+            @Suppress("DEPRECATION")
+            override fun getContents(requestor: Any?): Transferable? = manager.getText()?.let { StringSelection(it.text) }
+            @Suppress("DEPRECATION")
+            override fun setContents(contents: Transferable?, owner: java.awt.datatransfer.ClipboardOwner?) {
+                val text = runCatching { contents?.getTransferData(DataFlavor.stringFlavor) as? String }.getOrNull() ?: return
+                manager.setText(androidx.compose.ui.text.AnnotatedString(text))
+            }
+        }
+    }
+
+    private fun hasGtk() =
+        runCatching { GtkClipboards.isAvailable() }.getOrDefault(false)
 }
 
 /**
