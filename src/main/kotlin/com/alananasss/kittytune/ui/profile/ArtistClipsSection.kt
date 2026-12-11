@@ -49,6 +49,8 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.runtime.getValue
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -67,6 +69,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.graphics.RectangleShape
@@ -116,6 +119,13 @@ internal fun ArtistClipsSection(artistName: String, playerViewModel: PlayerViewM
 @Composable
 internal fun ClipCard(clip: Clip, onClick: () -> Unit) {
     val interaction = remember { MutableInteractionSource() }
+    // Resting the pointer on a clip looks up its streams, so the click starts the video instead of the lookup.
+    val hovered by interaction.collectIsHoveredAsState()
+    LaunchedEffect(hovered, clip.url) {
+        if (!hovered) return@LaunchedEffect
+        kotlinx.coroutines.delay(CLIP_PREFETCH_HOVER_MS)
+        ArtistClips.prefetchStreams(clip)
+    }
     Column(Modifier.width(CLIP_CARD_WIDTH)) {
         Box(
             Modifier
@@ -124,6 +134,7 @@ internal fun ClipCard(clip: Clip, onClick: () -> Unit) {
                 .pressScale(interaction)
                 .clip(RoundedCornerShape(18.dp))
                 .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+                .hoverable(interaction)
                 .clickable(interactionSource = interaction, indication = androidx.compose.material3.ripple(), onClick = onClick),
         ) {
             AsyncImage(model = clip.thumbnailUrl, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
@@ -190,7 +201,8 @@ internal fun ClipPlayerDialog(clip: Clip, playerViewModel: PlayerViewModel, onDi
         }
     }
     LaunchedEffect(clip, reload) {
-        streams = ArtistClips.streams(clip)
+        // The retry asks YouTube again; the first open takes what a hover may already have found.
+        streams = ArtistClips.streams(clip, fresh = reload > 0)
     }
     LaunchedEffect(choices, maxHeight, reload) {
         if (choices.isNotEmpty()) playback.play(choices, playback.positionMs, playback.isPaused) else playback.stop()
@@ -208,6 +220,23 @@ internal fun ClipPlayerDialog(clip: Clip, playerViewModel: PlayerViewModel, onDi
     val focus = remember { androidx.compose.ui.focus.FocusRequester() }
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
 
+    // Full screen is for the picture: the controls fade out once the pointer has been still for a moment, and come
+    // back as soon as it moves. They stay while the clip is paused, loading or over, when they are what is needed.
+    var lastPointerMove by remember { mutableStateOf(0L) }
+    var controlsShown by remember { mutableStateOf(true) }
+    val keepControls = !fullscreen || playback.isPaused || playback.isLoading || playback.hasEnded || playback.hasFailed
+    LaunchedEffect(lastPointerMove, keepControls) {
+        controlsShown = true
+        if (keepControls) return@LaunchedEffect
+        kotlinx.coroutines.delay(CLIP_CONTROLS_HIDE_MS)
+        controlsShown = false
+    }
+    val controlsAlpha by androidx.compose.animation.core.animateFloatAsState(
+        if (controlsShown) 1f else 0f,
+        androidx.compose.animation.core.tween(if (controlsShown) 180 else 600),
+        label = "clipControls",
+    )
+
     BackHandler(onBack = { if (fullscreen) fullscreen = false else onDismiss() })
     Dialog(onDismissRequest = { if (fullscreen) fullscreen = false else onDismiss() }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(
@@ -215,6 +244,16 @@ internal fun ClipPlayerDialog(clip: Clip, playerViewModel: PlayerViewModel, onDi
             color = if (fullscreen) Color.Black else MaterialTheme.colorScheme.surfaceContainerHigh,
             modifier = (if (fullscreen) Modifier.fillMaxSize() else Modifier.widthIn(max = 960.dp).fillMaxWidth(0.86f))
                 .focusRequester(focus)
+                .pointerInput(Unit) {
+                    awaitPointerEventScope {
+                        while (true) {
+                            val event = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+                            if (event.type == PointerEventType.Move || event.type == PointerEventType.Press) {
+                                lastPointerMove = System.nanoTime()
+                            }
+                        }
+                    }
+                }
                 .onPreviewKeyEvent { event ->
                     if (event.type == KeyEventType.KeyDown && event.key == Key.Escape) {
                         if (fullscreen) fullscreen = false else onDismiss()
@@ -280,7 +319,8 @@ internal fun ClipPlayerDialog(clip: Clip, playerViewModel: PlayerViewModel, onDi
                         streams == null || playback.isLoading -> ContainedLoadingIndicator(Modifier.size(56.dp))
                     }
                 }
-                Box(if (fullscreen) Modifier.padding(16.dp) else Modifier) {
+                // Faded rather than removed, so the picture keeps its size as they come and go.
+                Box((if (fullscreen) Modifier.padding(16.dp) else Modifier).graphicsLayer { alpha = controlsAlpha }) {
                     ClipControls(playback, fullscreen, onToggleFullscreen = { fullscreen = !fullscreen })
                 }
             }
@@ -376,6 +416,12 @@ private fun formatClock(ms: Long): String {
 }
 
 private val CLIP_CARD_WIDTH = 260.dp
+
+/** How long the pointer stays still in a full-screen clip before its controls fade out. */
+private const val CLIP_CONTROLS_HIDE_MS = 2_500L
+
+/** How long the pointer rests on a clip before its streams are looked up: passing over the row looks up nothing. */
+private const val CLIP_PREFETCH_HOVER_MS = 150L
 
 /**
  * Clips on the home page: the videos of the artists the listener plays most (round 3 of the tester's list, 24). The
