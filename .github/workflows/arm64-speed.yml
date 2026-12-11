@@ -1,108 +1,20 @@
-# Throwaway: measures ways to build the macOS arm64 native image faster. Not for master.
+# Throwaway: which hardware do the free arm64 macOS labels give? Not for master.
 name: arm64 speed experiments
 on:
   push:
     branches: [ci/arm64-speed]
-permissions:
-  contents: read
-concurrency:
-  group: arm64-speed
-  cancel-in-progress: true
-env:
-  GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-  MACOSX_DEPLOYMENT_TARGET: '12.0'
-  URL_25I6: https://github.com/graalvm/graalvm-ce-builds/releases/download/graal-25.6.5.1/graalvm-community-jdk-25i6-25.0.5.1_macos-aarch64_bin.tar.gz
+permissions: {}
 jobs:
-  # Everything up to native-image, once: the exact inputs saved as a bundle.
-  bundle:
-    runs-on: macos-latest
-    timeout-minutes: 60
+  probe:
     strategy:
       fail-fast: false
       matrix:
-        graal: ['25i6']
+        label: [macos-latest, macos-26, macos-15, macos-14]
+        n: [1, 2, 3, 4]
+        exclude:
+          - { label: macos-14, n: 3 }
+          - { label: macos-14, n: 4 }
+    runs-on: ${{ matrix.label }}
+    timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-java@v6
-        with: { distribution: temurin, java-version: '21' }
-      - uses: gradle/actions/setup-gradle@v6
-      - uses: actions/setup-node@v7
-        with: { node-version: '22' }
-      - name: GraalVM
-        run: |
-          mkdir -p "$RUNNER_TEMP/graal" && cd "$RUNNER_TEMP/graal"
-          curl -fsSL --retry 5 "$URL_25I6" | tar xz
-          echo "GH_GRAAL=$(echo "$PWD"/*/Contents/Home)" >> "$GITHUB_ENV"
-      - name: Shim native-image so that it only writes a bundle
-        run: |
-          cd "$GH_GRAAL/bin"; ls -l native-image
-          mv native-image native-image.real
-          cat > native-image <<'SH'
-          #!/bin/bash
-          here=$(cd "$(dirname "$0")" && pwd)
-          case "$*" in *--version*) exec "$here/native-image.real" "$@";; esac
-          pwd > /tmp/ni-cwd; printf '%s\n' "$@" > /tmp/ni-args
-          for a in "$@"; do case "$a" in @*) cp "${a#@}" /tmp/ni-argfile;; esac; done
-          exec "$here/native-image.real" --bundle-create=/tmp/app.nib,dry-run "$@"
-          SH
-          chmod +x native-image
-      - name: Gradle up to native-image
-        env:
-          GRADLE_OPTS: -Dorg.gradle.jvmargs=-Xmx3g
-        run: |
-          chmod +x gradlew scripts/*.sh
-          bash scripts/gradle-retry.sh createGraalvmNativeDistributable -PdesktopOnly=true -PgraalvmHome="$GH_GRAAL" -Pkotlin.compiler.execution.strategy=in-process --no-daemon --no-configuration-cache --console=plain || true
-          cat /tmp/ni-cwd /tmp/ni-args; cat /tmp/ni-argfile || true
-          ls -l /tmp/app.nib
-      - uses: actions/upload-artifact@v7
-        with:
-          name: bundle-${{ matrix.graal }}
-          path: |
-            /tmp/app.nib
-            /tmp/ni-*
-          retention-days: 3
-
-  arm64:
-    needs: bundle
-    if: ${{ !cancelled() }}
-    runs-on: macos-latest
-    timeout-minutes: 240
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          # Same GraalVM, same image options: only the compiler's own memory settings differ.
-          - { name: today, args: '-J-Xmx9g --parallelism=1' }
-          - { name: young500, args: '-J-Xmx9g -J-Xmn500m --parallelism=1' }
-          - { name: young500-3threads, args: '-J-Xmx9g -J-Xmn500m --parallelism=3' }
-          - { name: serial-young500, args: '-J-Xmx9g -J-Xmn500m -J-XX:-UseParallelGC -J-XX:+UseSerialGC --parallelism=1' }
-    name: arm64 ${{ matrix.name }}
-    steps:
-      - uses: actions/download-artifact@v7
-        with: { name: bundle-25i6, path: in }
-      - name: GraalVM
-        run: |
-          mkdir graal && cd graal && curl -fsSL --retry 5 "$URL_25I6" | tar xz
-          echo "GH_GRAAL=$(echo "$PWD"/*/Contents/Home)" >> "$GITHUB_ENV"
-      - name: Memory before
-        run: |
-          sudo mdutil -a -i off || true
-          sysctl hw.memsize hw.ncpu vm.swapusage; vm_stat
-          ps -Ao rss,comm | sort -rn | head -25
-      - name: native-image
-        run: |
-          ( while sleep 60; do echo "$(date +%T) $(sysctl -n vm.swapusage) | $(ps -Ao rss,comm | sort -rn | head -2 | tr '\n' ' ')"; done ) > mem.log &
-          time "$GH_GRAAL/bin/native-image" --bundle-apply=in/app.nib ${{ matrix.args }} -J-Xlog:gc*:file=gc.log -H:+UnlockExperimentalVMOptions -H:+EnableFallbackCompilation
-      - if: always()
-        run: |
-          cat mem.log; grep -E "Pause Full" gc.log | tail -60 || true
-          grep -cE "Pause Young" gc.log || true
-          find . -name 'KittyTune*' -size +50M -exec ls -l {} \; -exec file {} \;
-      - if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: logs-${{ matrix.name }}
-          path: |
-            gc.log
-            mem.log
-          retention-days: 3
+      - run: echo "HW ${{ matrix.label }} cores=$(sysctl -n hw.ncpu) ramGB=$(( $(sysctl -n hw.memsize) / 1073741824 )) model=$(sysctl -n hw.model) cpu=$(sysctl -n machdep.cpu.brand_string) os=$(sw_vers -productVersion)"
