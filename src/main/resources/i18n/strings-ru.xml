@@ -3981,4 +3981,6 @@
     <string name="window_maximize">Развернуть</string>
     <string name="window_restore">Восстановить</string>
     <string name="btn_exit_fullscreen">Выйти из полноэкранного режима</string>
+    <string name="lib_refresh">Обновить библиотеку</string>
+    <string name="lib_refreshing">Библиотека обновляется…</string>
 </resources>

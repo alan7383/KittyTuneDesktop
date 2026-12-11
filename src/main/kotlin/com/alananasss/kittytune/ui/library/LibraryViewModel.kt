@@ -39,7 +39,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.first
@@ -78,9 +78,12 @@ sealed class LibraryItem(open val timestamp: Long, open val key: String, open va
             } else if (playlist.urn?.startsWith("soundcloud:system-playlists:") == true) {
                 "system_playlist:${playlist.urn}"
             } else {
-                if (playlist.id < 0) "local_playlist:${playlist.id}" else "playlist_${playlist.id}"
+                getPlaylistCanonicalKey(playlist.id)
             }
         }
+
+        fun getPlaylistCanonicalKey(playlistId: Long): String =
+            if (playlistId < 0) "local_playlist:$playlistId" else "playlist_$playlistId"
     }
 }
 
@@ -320,10 +323,13 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     fun createPlaylist(title: String, isPublic: Boolean, onCreated: (Long) -> Unit = {}) {
         val name = title.trim()
         if (name.isEmpty() || isCreatingPlaylist) return
+        // Created from inside a folder, it belongs there; at the root it would not show in the list being looked at.
+        val folderId = currentFolderId
         viewModelScope.launch {
             isCreatingPlaylist = true
             try {
                 val id = DownloadManager.createUserPlaylist(name, isPublic)
+                if (folderId != null) moveItemToFolder(LibraryItem.getPlaylistCanonicalKey(id), folderId)
                 com.alananasss.kittytune.core.Toaster.show(str("lib_playlist_created"))
                 onCreated(id)
             } catch (e: Exception) {
@@ -644,7 +650,9 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                 allLocalPlaylists.filter { local ->
                     !deletedIds.contains(local.id) && (local.id < 0 || local.isUserCreated || !local.localCoverPath.isNullOrEmpty() || local.isDownloaded || likedIds.contains(local.id) || local.permalinkUrl?.contains("spotify") == true)
                 }
-            }.flowOn(Dispatchers.Default).collectLatest { localPlaylists ->
+            }.flowOn(Dispatchers.Default).conflate().collect { localPlaylists ->
+                // conflate, not collectLatest: a large library takes a while to map, and writes that keep coming would
+                // cancel every attempt before it reached the screen.
                 val localIds = localPlaylists.map { it.id }.toSet()
                 if (DownloadManager.deletedPlaylistIds.value.any { localIds.contains(it) }) {
                     DownloadManager.clearDeletedPlaylistIds(localIds)

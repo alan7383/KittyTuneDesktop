@@ -3947,4 +3947,6 @@
     <string name="window_maximize">Teljes méret</string>
     <string name="window_restore">Visszaállítás</string>
     <string name="btn_exit_fullscreen">Kilépés a teljes képernyőből</string>
+    <string name="lib_refresh">Könyvtár frissítése</string>
+    <string name="lib_refreshing">Könyvtár frissítése folyamatban…</string>
 </resources>

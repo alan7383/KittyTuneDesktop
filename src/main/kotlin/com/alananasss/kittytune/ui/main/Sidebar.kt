@@ -1453,6 +1453,19 @@ private fun SortAndViewMenuButton(libraryViewModel: LibraryViewModel) {
                 dismiss()
             }
         }
+        // For what changed elsewhere (the website, a phone): what changes here shows on its own.
+        if (!libraryViewModel.isGuestUser) {
+            HorizontalDivider(Modifier.padding(vertical = 4.dp))
+            DropdownMenuItem(
+                text = { Text(str(if (libraryViewModel.isLoading) "lib_refreshing" else "lib_refresh")) },
+                leadingIcon = { Icon(Icons.Rounded.Refresh, contentDescription = null) },
+                enabled = !libraryViewModel.isLoading,
+                onClick = {
+                    libraryViewModel.loadData(forceRefresh = true)
+                    dismiss()
+                },
+            )
+        }
     }
 }
 

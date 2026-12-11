@@ -3949,4 +3949,6 @@
     <string name="window_maximize">Ekranı kapla</string>
     <string name="window_restore">Önceki boyut</string>
     <string name="btn_exit_fullscreen">Tam ekrandan çık</string>
+    <string name="lib_refresh">Kitaplığı yenile</string>
+    <string name="lib_refreshing">Kitaplık yenileniyor…</string>
 </resources>

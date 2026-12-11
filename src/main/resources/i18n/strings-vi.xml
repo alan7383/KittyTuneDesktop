@@ -4029,4 +4029,6 @@
     <string name="window_maximize">Phóng to</string>
     <string name="window_restore">Khôi phục</string>
     <string name="btn_exit_fullscreen">Thoát toàn màn hình</string>
+    <string name="lib_refresh">Làm mới thư viện</string>
+    <string name="lib_refreshing">Đang làm mới thư viện…</string>
 </resources>

@@ -3957,4 +3957,6 @@
     <string name="window_maximize">Maximizar</string>
     <string name="window_restore">Restaurar</string>
     <string name="btn_exit_fullscreen">Sair da tela cheia</string>
+    <string name="lib_refresh">Atualizar biblioteca</string>
+    <string name="lib_refreshing">Atualizando biblioteca…</string>
 </resources>

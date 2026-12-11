@@ -3958,4 +3958,6 @@
     <string name="window_maximize">Agrandir</string>
     <string name="window_restore">Restaurer</string>
     <string name="btn_exit_fullscreen">Quitter le plein écran</string>
+    <string name="lib_refresh">Actualiser la bibliothèque</string>
+    <string name="lib_refreshing">Actualisation de la bibliothèque…</string>
 </resources>
