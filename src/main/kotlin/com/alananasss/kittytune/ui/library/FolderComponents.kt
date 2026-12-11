@@ -300,17 +300,15 @@ fun FolderOptionsMenu(
     onRename: () -> Unit,
     onDelete: () -> Unit,
 ) {
-    EscapableAlertDialog(
-        onDismissRequest = onDismiss,
-        title = {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Rounded.Folder, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                Spacer(Modifier.width(12.dp))
-                Text(folder.name, fontWeight = FontWeight.Bold)
-            }
-        },
-        text = {
-            Column(Modifier.fillMaxWidth()) {
+    // At the pointer, like every other right-click menu: it was a dialog in the middle of the window. A click outside
+    // or Escape closes it, which is what its Cancel button did.
+    com.alananasss.kittytune.ui.common.MenuAtPointer(onDismiss = onDismiss, width = 320.dp) { _ ->
+            Column(Modifier.fillMaxWidth().padding(16.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 8.dp, bottom = 8.dp)) {
+                    Icon(Icons.Rounded.Folder, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                    Spacer(Modifier.width(12.dp))
+                    Text(folder.name, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                }
                 FolderOptionItem(
                     icon = Icons.Rounded.PlayArrow,
                     label = str("lib_folder_play_ordered"),
@@ -349,17 +347,7 @@ fun FolderOptionsMenu(
                     onClick = { onDismiss(); onDelete() }
                 )
             }
-        },
-        confirmButton = {},
-        dismissButton = {
-            TextButton(
-                onClick = onDismiss,
-                shapes = ButtonDefaults.shapes()
-            ) {
-                Text(str("btn_cancel"))
-            }
-        }
-    )
+    }
 }
 
 @Composable
@@ -825,12 +813,9 @@ fun LibraryPlaylistOptionsDialog(
         }
     }
 
-    androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
-        Surface(
-            shape = RoundedCornerShape(28.dp),
-            color = MaterialTheme.colorScheme.surfaceContainer,
-            modifier = Modifier.width(420.dp),
-        ) {
+    // Opened at the pointer, like the track menu: right-clicking a playlist in the library put this in the middle of
+    // the window, a long way from the row that asked for it.
+    com.alananasss.kittytune.ui.common.MenuAtPointer(onDismiss = onDismiss, width = 420.dp) { _ ->
             Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 20.dp)) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -906,7 +891,6 @@ fun LibraryPlaylistOptionsDialog(
                     }
                 }
             }
-        }
     }
 }
 
