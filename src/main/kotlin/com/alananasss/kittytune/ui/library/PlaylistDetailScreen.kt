@@ -66,6 +66,8 @@ import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.material3.toPath
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
@@ -1606,10 +1608,6 @@ fun PlaylistDetailScreen(
     val backgroundColor = MaterialTheme.colorScheme.surfaceContainerLow
 
     Box(modifier = Modifier.fillMaxSize()) {
-        // The sleeve's colour across the top (tester's list, 39): see CoverColorBanner.
-        if (!playlistCover.isNullOrEmpty()) {
-            CoverColorBanner(cover = playlistCover!!, listState = listState, background = backgroundColor)
-        }
 
         // The colour of the liked songs, from the top, while one of them plays (issue #66).
         if (playlistId == "likes" && likedTracksRepo.size >= 4) {
@@ -1626,8 +1624,10 @@ fun PlaylistDetailScreen(
                 // Narrow, with the right panel open: the cover gives way so the title and the artist keep their room.
                 BoxWithConstraints(Modifier.fillMaxWidth()) {
                 val coverSize = if (maxWidth < 520.dp) 120.dp else 180.dp
+                // The header as a tonal card in the sleeve's colours, Material 3 Expressive (tester's list, 39).
+                CoverHeroCard(cover = playlistCover, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 12.dp)) {
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(24.dp).padding(top = 32.dp),
+                    modifier = Modifier.fillMaxWidth().padding(24.dp),
                     verticalAlignment = Alignment.Bottom
                 ) {
                     Card(shape = RoundedCornerShape(12.dp), elevation = CardDefaults.cardElevation(12.dp), modifier = Modifier.size(coverSize)) {
@@ -2069,6 +2069,7 @@ fun PlaylistDetailScreen(
                             }
                         }
                     }
+                }
                 }
                 }
             }
@@ -3370,62 +3371,71 @@ private fun PlaylistMenuRow(onClick: () -> Unit, content: @Composable () -> Unit
     }
 }
 
-
 /**
- * The band of the sleeve's colour at the top of a playlist or album, as Spotify has it, without what goes wrong there:
- *
- * - The colour is the sleeve's dominant one, with its saturation and brightness held to a range that reads as the
- *   sleeve's colour without glaring or going to mud, whatever the sleeve.
- * - It washes in once known instead of popping, and a page opened again finds it at once (the extraction is cached
- *   by address).
- * - The fade into the page is computed colour by colour, not with transparency, so it does not band.
- * - It follows the scroll, drifting up at half speed and fading as the header leaves, instead of standing still behind
- *   the list; read in the layer, so scrolling redraws the band and recomposes nothing.
+ * The header of a playlist or album as a Material 3 Expressive card (tester's list, 39): a tonal surface from a scheme
+ * generated from the sleeve, with large rounded corners and margins so it touches neither the toolbar nor the panels
+ * beside the page, and two of Material's shapes, crisp and large, spilling from its corner and cut by it, in the
+ * scheme's container colours. It replaces a band of colour that began on a hard line under the toolbar. The colours
+ * wash in once the sleeve's is known, cached by address so a page seen before has them at once.
  */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun CoverColorBanner(cover: String, listState: androidx.compose.foundation.lazy.LazyListState, background: Color) {
-    val dark = 0.2126f * background.red + 0.7152f * background.green + 0.0722f * background.blue < 0.5f
-    var extracted by remember(cover) { mutableStateOf<Color?>(null) }
-    LaunchedEffect(cover, dark) {
-        extracted = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-            com.alananasss.kittytune.ui.player.ArtworkPalette.dominantColorCached(cover, preferLight = !dark)
-        }?.let { bannerTone(it, dark) }
-    }
-    val tone by androidx.compose.animation.animateColorAsState(extracted ?: background, androidx.compose.animation.core.tween(BANNER_WASH_MS), label = "bannerTone")
-    val stops = remember(tone, background) {
-        Array(BANNER_STOPS) { i ->
-            val t = i / (BANNER_STOPS - 1f)
-            // Eased, so the colour holds near the top and lets go towards the page.
-            val eased = t * t * (3f - 2f * t)
-            t to androidx.compose.ui.graphics.lerp(tone, background, eased)
+private fun CoverHeroCard(cover: String?, modifier: Modifier, content: @Composable () -> Unit) {
+    val app = MaterialTheme.colorScheme
+    val dark = 0.2126f * app.surface.red + 0.7152f * app.surface.green + 0.0722f * app.surface.blue < 0.5f
+    var seed by remember(cover) { mutableStateOf<Color?>(null) }
+    LaunchedEffect(cover) {
+        seed = cover?.takeIf { it.isNotBlank() }?.let { url ->
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                com.alananasss.kittytune.ui.player.ArtworkPalette.dominantColorCached(url, preferLight = false)
+            }
         }
     }
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .height(BANNER_HEIGHT)
-            .bannerScroll(listState)
-            .background(Brush.verticalGradient(*stops)),
+    val scheme = com.materialkolor.rememberDynamicColorScheme(
+        seedColor = seed ?: app.primary,
+        isDark = dark,
+        isAmoled = false,
+        style = com.materialkolor.PaletteStyle.Fidelity,
+        specVersion = com.materialkolor.dynamiccolor.ColorSpec.SpecVersion.SPEC_2025,
+        platform = com.materialkolor.scheme.DynamicScheme.Platform.PHONE,
     )
+    val spec = androidx.compose.animation.core.tween<Color>(HERO_WASH_MS)
+    // A touch of the sleeve's hue in the surface, so the card reads as the record's.
+    val container by androidx.compose.animation.animateColorAsState(
+        if (seed != null) androidx.compose.ui.graphics.lerp(scheme.surfaceContainerHigh, scheme.primaryContainer, 0.22f) else app.surfaceContainer,
+        spec,
+        label = "heroContainer",
+    )
+    val big by androidx.compose.animation.animateColorAsState(if (seed != null) scheme.primaryContainer else app.surfaceContainerHigh, spec, label = "heroShape")
+    // The second shape in the same hue, lighter: the tertiary role drifts to another colour and clashed.
+    val small by androidx.compose.animation.animateColorAsState(
+        if (seed != null) androidx.compose.ui.graphics.lerp(scheme.primaryContainer, scheme.primary, 0.45f) else app.surfaceContainerHigh,
+        spec,
+        label = "heroShape2",
+    )
+    val cookie = androidx.compose.material3.MaterialShapes.Cookie9Sided.toPath()
+    val sunny = androidx.compose.material3.MaterialShapes.Sunny.toPath()
+    Box(modifier.clip(RoundedCornerShape(HERO_CORNER)).background(container)) {
+        androidx.compose.foundation.Canvas(Modifier.matchParentSize()) {
+            fun place(path: androidx.compose.ui.graphics.Path, cx: Float, cy: Float, side: Float, degrees: Float): androidx.compose.ui.graphics.Path {
+                val b = path.getBounds()
+                val m = androidx.compose.ui.graphics.Matrix()
+                m.translate(cx, cy)
+                m.rotateZ(degrees)
+                m.scale(side / b.width.coerceAtLeast(1e-3f), side / b.height.coerceAtLeast(1e-3f))
+                m.translate(-b.center.x, -b.center.y)
+                return androidx.compose.ui.graphics.Path().apply { addPath(path); transform(m) }
+            }
+            val h = size.height
+            drawPath(place(cookie, size.width - h * 0.18f, h * 0.12f, h * 1.25f, 12f), big)
+            drawPath(place(sunny, size.width - h * 0.95f, h * 1.02f, h * 0.62f, -8f), small)
+        }
+        // The buttons and words of the header in the same scheme, once it is the sleeve's.
+        MaterialTheme(colorScheme = if (seed != null) scheme else app, typography = MaterialTheme.typography, shapes = MaterialTheme.shapes) {
+            content()
+        }
+    }
 }
 
-/** The sleeve's colour held to a range that reads on this theme: deep on a dark one, soft on a light one. */
-private fun bannerTone(color: Color, dark: Boolean): Color {
-    val hsv = FloatArray(3)
-    java.awt.Color.RGBtoHSB((color.red * 255).toInt(), (color.green * 255).toInt(), (color.blue * 255).toInt(), hsv)
-    val saturation = if (hsv[1] < 0.08f) hsv[1] else hsv[1].coerceIn(0.35f, 0.72f)
-    val value = if (dark) hsv[2].coerceIn(0.32f, 0.56f) else hsv[2].coerceIn(0.78f, 0.94f)
-    return Color.hsv(hsv[0] * 360f, saturation, value)
-}
-
-private val BANNER_HEIGHT = 380.dp
-private const val BANNER_STOPS = 9
-private const val BANNER_WASH_MS = 450
-
-/** Drifts the band up at half the scroll and fades it as the header leaves; read in the layer, so it only redraws. */
-private fun Modifier.bannerScroll(listState: androidx.compose.foundation.lazy.LazyListState): Modifier =
-    this.then(Modifier.graphicsLayer {
-        val scrolled = if (listState.firstVisibleItemIndex > 0) size.height else listState.firstVisibleItemScrollOffset.toFloat().coerceAtMost(size.height)
-        translationY = -scrolled * 0.5f
-        alpha = 1f - 0.7f * (scrolled / size.height).coerceIn(0f, 1f)
-    })
+private val HERO_CORNER = 36.dp
+private const val HERO_WASH_MS = 450
