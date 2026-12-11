@@ -1646,13 +1646,7 @@ fun PlaylistDetailScreen(
             item {
                 // Narrow, with the right panel open: the cover gives way so the title and the artist keep their room.
                 BoxWithConstraints(Modifier.fillMaxWidth()) {
-                // An album's sleeve is what it is: larger, as Spotify gives it (tester's list, 35).
-                val albumHeader = isAlbum && !isArtistView
-                val coverSize = when {
-                    albumHeader -> if (maxWidth < 520.dp) 150.dp else 232.dp
-                    maxWidth < 520.dp -> 120.dp
-                    else -> 180.dp
-                }
+                val coverSize = if (maxWidth < 520.dp) 120.dp else 180.dp
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(24.dp).padding(top = 32.dp),
                     verticalAlignment = Alignment.Bottom
@@ -1672,16 +1666,6 @@ fun PlaylistDetailScreen(
                     }
                     Spacer(Modifier.width(24.dp))
                     Column(Modifier.weight(1f)) {
-                        if (albumHeader) {
-                            // Says what the page is, above its name.
-                            Text(
-                                str("release_kind_album"),
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                            Spacer(Modifier.height(4.dp))
-                        }
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
                                 text = playlistTitle,
@@ -1775,8 +1759,7 @@ fun PlaylistDetailScreen(
                         Spacer(Modifier.height(4.dp))
 
                         // Catalog subtitle ("2025 • Album" / follower count)
-                        // An album says its year in its own line below, with the date in full.
-                        if (!playlistMetaSubtitle.isNullOrBlank() && !albumHeader) {
+                        if (!playlistMetaSubtitle.isNullOrBlank()) {
                             Text(
                                 text = playlistMetaSubtitle!!,
                                 style = MaterialTheme.typography.bodyMedium,
@@ -1802,12 +1785,6 @@ fun PlaylistDetailScreen(
                             isYoutubeRadio -> str("radio") + " • YouTube"
                             isSpotifyRadioRoute -> str("radio") + " • Spotify"
                             isLoading && playlistId != "likes" -> "..."
-                            // The release date moved here from every row (tester's list, 34): in full when known.
-                            albumHeader && tracksToDisplay.isNotEmpty() -> listOfNotNull(
-                                formatAlbumReleaseDate(playlistReleaseDate ?: tracksToDisplay.firstNotNullOfOrNull { it.releaseDate }),
-                                pluralStr("playlist_num_tracks", tracksToDisplay.size),
-                                durationText.takeIf { it.isNotEmpty() },
-                            ).joinToString(" • ")
                             else -> {
                                 val count = tracksToDisplay.size
                                 if (count == 0 && playlistSearchQuery.isNotEmpty()) {
@@ -1865,8 +1842,7 @@ fun PlaylistDetailScreen(
                                     )
                                 }
                                 Spacer(Modifier.width(8.dp))
-                                // An album offers its teaser instead (below).
-                                if (!albumHeader) FilledTonalButton(
+                                FilledTonalButton(
                                     shapes = ButtonDefaults.shapes(),
                                     colors = if (isShuffleActive) {
                                         ButtonDefaults.filledTonalButtonColors(
@@ -1906,37 +1882,6 @@ fun PlaylistDetailScreen(
                                     )
                                 }
                                 Spacer(Modifier.width(8.dp))
-                                // On an album the second button is its teaser: twenty seconds of each song, from where the
-                                // hook usually is, as on an artist's page (tester's list, 35).
-                                if (albumHeader) {
-                                    val isTrailer = playerViewModel.currentContext?.navigationId ==
-                                        com.alananasss.kittytune.ui.player.PlayerViewModel.TRAILER_NAV_PREFIX + playbackContext.navigationId
-                                    FilledTonalButton(
-                                        shapes = ButtonDefaults.shapes(),
-                                        onClick = {
-                                            if (isTrailer) playerViewModel.togglePlayPause()
-                                            else playerViewModel.playTrailer(tracksToDisplay.toList(), playbackContext)
-                                        },
-                                        modifier = Modifier.height(44.dp),
-                                    ) {
-                                        if (isTrailer) {
-                                            com.alananasss.kittytune.ui.common.PlayingBars(
-                                                isPlaying = playerViewModel.uiIsPlaying,
-                                                color = LocalContentColor.current,
-                                                modifier = Modifier.size(18.dp),
-                                            )
-                                        } else {
-                                            Icon(Icons.Rounded.SlowMotionVideo, null)
-                                        }
-                                        Spacer(Modifier.width(8.dp))
-                                        Text(
-                                            str(if (!isTrailer) "artist_trailer" else if (playerViewModel.uiIsPlaying) "artist_trailer_playing" else "btn_resume"),
-                                            fontWeight = FontWeight.Bold,
-                                            maxLines = 1,
-                                        )
-                                    }
-                                    Spacer(Modifier.width(8.dp))
-                                }
                             }
 
                             // Play and shuffle are the page's two buttons; the heart is the one thing about a
@@ -1997,19 +1942,6 @@ fun PlaylistDetailScreen(
                                 ) {
                                     if (isPlaylistLiked) Icon(Icons.Rounded.Favorite, str("lib_liked_tracks"), tint = MaterialTheme.colorScheme.primary)
                                     else Icon(Icons.Outlined.FavoriteBorder, str("menu_add_playlist"))
-                                }
-                                // Beside an album's heart, how much its songs are liked, all together (tester's list, 35).
-                                if (albumHeader) {
-                                    val albumLikes = tracksToDisplay.sumOf { it.likesCount.toLong().coerceAtLeast(0L) }
-                                    if (albumLikes > 0L) {
-                                        Spacer(Modifier.width(6.dp))
-                                        Text(
-                                            com.alananasss.kittytune.ui.home.formatCompactNumber(albumLikes),
-                                            style = MaterialTheme.typography.labelLarge,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        )
-                                    }
                                 }
                                 Spacer(Modifier.width(8.dp))
                             }
@@ -2370,9 +2302,9 @@ fun PlaylistDetailScreen(
                     if (tracksToDisplay.isNotEmpty()) {
                         item(key = "table_header") {
                             if (TrackViewModePref.mode == TrackViewMode.COMPACT) {
-                                TrackCompactHeaderRow(showAlbum = !isAlbum, showDate = showDateColumn && !isAlbum, releaseDateMode = useReleaseDate)
+                                TrackCompactHeaderRow(showAlbum = !isAlbum, showDate = showDateColumn, releaseDateMode = useReleaseDate)
                             } else {
-                                TrackTableHeaderRow(showAlbum = !isAlbum, showDate = showDateColumn && !isAlbum, releaseDateMode = useReleaseDate)
+                                TrackTableHeaderRow(showAlbum = !isAlbum, showDate = showDateColumn, releaseDateMode = useReleaseDate)
                             }
                         }
                     }
@@ -2435,8 +2367,7 @@ fun PlaylistDetailScreen(
                                     onAlbumClick = { onNavigate(it) },
                                     onArtistClick = playerViewModel::navigateToTrackArtist,
                                     showAlbum = !isAlbum,
-                                    // An album's date is the album's, in its header, not repeated on every row.
-                                    showDate = showDateColumn && !isAlbum,
+                                    showDate = showDateColumn,
                                     dragHandleModifier = dragHandleModifier,
                                     isDragging = isDraggingThis,
                                     mixMode = isMixMode,
@@ -2468,9 +2399,8 @@ fun PlaylistDetailScreen(
                                     onAlbumClick = { onNavigate(it) },
                                     onArtistClick = playerViewModel::navigateToTrackArtist,
                                     showAlbum = !isAlbum,
-                                    showDate = showDateColumn && !isAlbum,
+                                    showDate = showDateColumn,
                                     useReleaseDate = useReleaseDate,
-                                    showArtwork = !isAlbum,
                                     dragHandleModifier = dragHandleModifier,
                                     isDragging = isDraggingThis,
                                     mixMode = isMixMode,
@@ -2811,8 +2741,6 @@ fun TrackTableItem(
     mixBadge: MixBadgeUi? = null,
     /** Tighter left edge padding and larger rank numeral for artist track sections. */
     compactIndexLeading: Boolean = false,
-    /** Off on an album page, where every row would show the same sleeve: the number, title, artist and time say it all. */
-    showArtwork: Boolean = true,
 ) {
     val isCurrent = currentlyPlayingTrack?.id == track.id
     val titleColor = if (isCurrent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
@@ -2859,9 +2787,6 @@ fun TrackTableItem(
                     )
                 } else if (isCurrent && !isDownloading) {
                     Icon(Icons.Rounded.GraphicEq, str("player_playing_now"), tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
-                } else if (isDownloading && !showArtwork) {
-                    // With no sleeve to draw it over, the download's progress takes the number's place.
-                    CircularWavyProgressIndicator(progress = { downloadProgress / 100f }, modifier = Modifier.size(22.dp))
                 } else {
                     Text(
                         text = (index + 1).toString(),
@@ -2883,7 +2808,7 @@ fun TrackTableItem(
             Spacer(Modifier.width(if (compactIndexLeading) 12.dp else 16.dp))
             Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
             Row(modifier = Modifier.weight(TrackTableColumns.title), verticalAlignment = Alignment.CenterVertically) {
-                if (showArtwork) Box(contentAlignment = Alignment.Center) {
+                Box(contentAlignment = Alignment.Center) {
                     AsyncImage(
                         model = track.thumbnailUrl,
                         contentDescription = null,
@@ -2903,7 +2828,7 @@ fun TrackTableItem(
                         )
                     }
                 }
-                if (showArtwork) Spacer(Modifier.width(12.dp))
+                Spacer(Modifier.width(12.dp))
                 Column {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
@@ -3448,16 +3373,3 @@ internal fun formatPlaylistTotalDuration(ms: Long): String {
     }
 }
 
-/**
- * An album's release date for its header: in full and in the app's language when the date is known ("23 sept. 2023"),
- * the year alone when only that is, nothing otherwise.
- */
-internal fun formatAlbumReleaseDate(raw: String?): String? {
-    val value = raw?.trim()?.takeIf { it.isNotEmpty() } ?: return null
-    val locale = runCatching { java.util.Locale.forLanguageTag(com.alananasss.kittytune.core.Strings.resolvedLanguage) }.getOrDefault(java.util.Locale.getDefault())
-    runCatching {
-        val date = java.time.LocalDate.parse(value.take(10))
-        return java.time.format.DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.MEDIUM).withLocale(locale).format(date)
-    }
-    return Regex("""^(\d{4})""").find(value)?.groupValues?.get(1)
-}
