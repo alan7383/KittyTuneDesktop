@@ -43,6 +43,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.material3.toPath
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -112,8 +114,8 @@ private const val SHEET_EXIT_MS = 120
  * Slower in than out, which is the usual asymmetry and the right one here: arriving is the thing worth
  * watching, and leaving is something you asked for and want over with.
  */
-private const val FULLSCREEN_ENTER_MS = 320
-private const val FULLSCREEN_EXIT_MS = 220
+private const val FULLSCREEN_ENTER_MS = 520
+private const val FULLSCREEN_EXIT_MS = 340
 
 @Composable
 fun MainScreen(
@@ -1721,21 +1723,45 @@ private fun MainAccountScreen(playerViewModel: PlayerViewModel) {
     // so a full player rendered in it can only ever be a third of the window. Placed alongside the other two
     // overlays it covers the window, and the lyrics screen goes back to being what it was — with a button
     // that brings this up.
-    androidx.compose.animation.AnimatedVisibility(
-        visible = playerViewModel.isLyricsFullScreen,
-        enter = androidx.compose.animation.fadeIn(
-            androidx.compose.animation.core.tween(FULLSCREEN_ENTER_MS)
-        ) + androidx.compose.animation.scaleIn(
-            androidx.compose.animation.core.tween(FULLSCREEN_ENTER_MS),
-            initialScale = 0.98f,
-        ),
-        exit = androidx.compose.animation.fadeOut(
-            androidx.compose.animation.core.tween(FULLSCREEN_EXIT_MS)
-        ),
-    ) {
+    //
+    // It opens as a Material 3 shape growing from the middle of the screen and closes the same way back (the
+    // circular reveal of the request, in the cookie shape Material's expressive set uses). It used to fade and
+    // grow by 2% while the window turned full screen under it, so the whole player was laid out again at the new
+    // size half-way through: the opening "jerked". The window now changes size while the shape is still nothing,
+    // and the shape is a clip on one layer, so growing it moves no layout.
+    val reveal = remember { androidx.compose.animation.core.Animatable(0f) }
+    var fullPlayerShown by remember { mutableStateOf(false) }
+    LaunchedEffect(playerViewModel.isLyricsFullScreen) {
+        if (playerViewModel.isLyricsFullScreen) {
+            fullPlayerShown = true
+            // Two frames with nothing showing: the window goes full screen on the first, and is laid out at its
+            // new size by the second.
+            repeat(2) { androidx.compose.runtime.withFrameNanos { } }
+            reveal.animateTo(1f, androidx.compose.animation.core.tween(FULLSCREEN_ENTER_MS, easing = REVEAL_ENTER_EASING))
+        } else if (fullPlayerShown) {
+            reveal.animateTo(0f, androidx.compose.animation.core.tween(FULLSCREEN_EXIT_MS, easing = REVEAL_EXIT_EASING))
+            fullPlayerShown = false
+        }
+    }
+    if (fullPlayerShown) {
+        val revealShapes = rememberRevealShapes()
         // Out here it is not under the root that notes where the pointer pressed, so the track menu opened at the
         // last press made somewhere else: to the left of its three dots, as if the player were not full screen.
-        Box(Modifier.fillMaxSize().notePointerPresses()) {
+        Box(
+            Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    val progress = reveal.value
+                    // A clip only while it is growing or shrinking: a clipped layer costs a little on every frame.
+                    if (progress < 1f) {
+                        shape = revealShapes.at(progress)
+                        clip = true
+                    } else {
+                        clip = false
+                    }
+                }
+                .notePointerPresses()
+        ) {
         com.alananasss.kittytune.ui.player.FullPlayerScreen(
             viewModel = playerViewModel,
             onExitFullScreen = {
@@ -1932,3 +1958,52 @@ private fun wrappedPlaylistDetailRoute(rawId: String): String {
     }
     return "playlist_detail/${java.net.URLEncoder.encode(normalized, "UTF-8")}"
 }
+
+@OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+internal fun rememberRevealShapes(): RevealShapes {
+    val unit = androidx.compose.material3.MaterialShapes.Cookie12Sided.toPath()
+    return remember(unit) { RevealShapes(unit) }
+}
+
+/** Material's emphasized decelerate: the shape bursts out and spends most of its time settling. */
+private val REVEAL_ENTER_EASING = androidx.compose.animation.core.CubicBezierEasing(0.05f, 0.7f, 0.1f, 1f)
+
+/** Material's emphasized accelerate, for the way back. */
+private val REVEAL_EXIT_EASING = androidx.compose.animation.core.CubicBezierEasing(0.3f, 0f, 0.8f, 0.15f)
+
+/**
+ * The full player's reveal: [unit], a Material shape, centred on the window, scaled from nothing at 0 to large enough
+ * at 1 that its innermost dips are past every corner, and turning a little as it grows.
+ */
+internal class RevealShapes(private val unit: androidx.compose.ui.graphics.Path) {
+    private val bounds = unit.getBounds()
+    private val matrix = androidx.compose.ui.graphics.Matrix()
+
+    fun at(progress: Float): androidx.compose.ui.graphics.Shape = object : androidx.compose.ui.graphics.Shape {
+        override fun createOutline(
+            size: androidx.compose.ui.geometry.Size,
+            layoutDirection: androidx.compose.ui.unit.LayoutDirection,
+            density: androidx.compose.ui.unit.Density,
+        ): androidx.compose.ui.graphics.Outline {
+            val halfDiagonal = kotlin.math.hypot(size.width / 2f, size.height / 2f)
+            val radius = halfDiagonal / COOKIE_INNER_RATIO * progress.coerceIn(0f, 1f)
+            matrix.reset()
+            matrix.translate(size.width / 2f, size.height / 2f)
+            matrix.rotateZ(REVEAL_TURN_DEGREES * (1f - progress))
+            matrix.scale(2f * radius / bounds.width.coerceAtLeast(1e-3f), 2f * radius / bounds.height.coerceAtLeast(1e-3f))
+            matrix.translate(-bounds.center.x, -bounds.center.y)
+            val path = androidx.compose.ui.graphics.Path().apply {
+                addPath(unit)
+                transform(matrix)
+            }
+            return androidx.compose.ui.graphics.Outline.Generic(path)
+        }
+    }
+}
+
+/** How far in a cookie's dips reach, as a share of its outer radius, with margin. */
+private const val COOKIE_INNER_RATIO = 0.72f
+
+/** How far the shape has still to turn when it starts growing. */
+private const val REVEAL_TURN_DEGREES = -40f
