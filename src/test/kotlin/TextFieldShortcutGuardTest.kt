@@ -63,9 +63,9 @@ class TextFieldShortcutGuardTest {
      *
      * Generously wide. A false pass costs one field missing the guard, which is the status quo; a false failure
      * costs somebody chasing a test that is wrong, and the upload screen has fields whose parameter lists run to
-     * forty lines.
+     * forty lines; AppSearchField, which the search bars share, has sixty.
      */
-    private val CALL_WINDOW = 45
+    private val CALL_WINDOW = 80
 
     private fun sourceFiles(): List<File> {
         val root = File("src/main/kotlin")
