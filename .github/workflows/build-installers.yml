@@ -31,6 +31,9 @@ on:
 
 env:
   GRADLE_OPTS: -Dorg.gradle.jvmargs=-Xmx4g
+  # scripts/gradle-retry.sh: a runner can lose a repository for a few minutes, and one lost job holds back the release.
+  GRADLE_RETRY_ATTEMPTS: '6'
+  GRADLE_RETRY_DELAY_SECONDS: '60'
   # The GraalVM CE download goes through the GitHub releases API: authenticated, it is not rate limited.
   GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
