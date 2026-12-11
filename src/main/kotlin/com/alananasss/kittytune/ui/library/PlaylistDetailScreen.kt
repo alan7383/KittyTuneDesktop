@@ -1625,7 +1625,7 @@ fun PlaylistDetailScreen(
                 BoxWithConstraints(Modifier.fillMaxWidth()) {
                 val coverSize = if (maxWidth < 520.dp) 120.dp else 180.dp
                 // The header as a tonal card in the sleeve's colours, Material 3 Expressive (tester's list, 39).
-                CoverHeroCard(cover = playlistCover, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 12.dp)) {
+                CoverHeroCard(cover = playlistCover, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 12.dp, bottom = 20.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(24.dp),
                     verticalAlignment = Alignment.Bottom
@@ -3400,16 +3400,17 @@ private fun CoverHeroCard(cover: String?, modifier: Modifier, content: @Composab
         platform = com.materialkolor.scheme.DynamicScheme.Platform.PHONE,
     )
     val spec = androidx.compose.animation.core.tween<Color>(HERO_WASH_MS)
-    // A touch of the sleeve's hue in the surface, so the card reads as the record's.
-    val container by androidx.compose.animation.animateColorAsState(
-        if (seed != null) androidx.compose.ui.graphics.lerp(scheme.surfaceContainerHigh, scheme.primaryContainer, 0.22f) else app.surfaceContainer,
+    // The card is the user's theme; only its shapes carry the sleeve, and only a sleeve with a colour of its own: a
+    // black and white one made the whole card grey, out of keeping with the rest of the app.
+    val colourful = seed?.let { chroma(it) >= MIN_SLEEVE_CHROMA } == true
+    val container by androidx.compose.animation.animateColorAsState(app.surfaceContainerHigh, spec, label = "heroContainer")
+    val big by androidx.compose.animation.animateColorAsState(
+        if (colourful) androidx.compose.ui.graphics.lerp(app.primaryContainer, scheme.primaryContainer, 0.65f) else app.primaryContainer,
         spec,
-        label = "heroContainer",
+        label = "heroShape",
     )
-    val big by androidx.compose.animation.animateColorAsState(if (seed != null) scheme.primaryContainer else app.surfaceContainerHigh, spec, label = "heroShape")
-    // The second shape in the same hue, lighter: the tertiary role drifts to another colour and clashed.
     val small by androidx.compose.animation.animateColorAsState(
-        if (seed != null) androidx.compose.ui.graphics.lerp(scheme.primaryContainer, scheme.primary, 0.45f) else app.surfaceContainerHigh,
+        if (colourful) androidx.compose.ui.graphics.lerp(app.secondaryContainer, scheme.secondaryContainer, 0.65f) else app.secondaryContainer,
         spec,
         label = "heroShape2",
     )
@@ -3430,12 +3431,14 @@ private fun CoverHeroCard(cover: String?, modifier: Modifier, content: @Composab
             drawPath(place(cookie, size.width - h * 0.18f, h * 0.12f, h * 1.25f, 12f), big)
             drawPath(place(sunny, size.width - h * 0.95f, h * 1.02f, h * 0.62f, -8f), small)
         }
-        // The buttons and words of the header in the same scheme, once it is the sleeve's.
-        MaterialTheme(colorScheme = if (seed != null) scheme else app, typography = MaterialTheme.typography, shapes = MaterialTheme.shapes) {
-            content()
-        }
+        content()
     }
 }
 
 private val HERO_CORNER = 36.dp
+
+/** Below this the sleeve is taken for black and white, and the card keeps to the theme's own colours. */
+private const val MIN_SLEEVE_CHROMA = 0.12f
+
+private fun chroma(color: Color): Float = maxOf(color.red, color.green, color.blue) - minOf(color.red, color.green, color.blue)
 private const val HERO_WASH_MS = 450
