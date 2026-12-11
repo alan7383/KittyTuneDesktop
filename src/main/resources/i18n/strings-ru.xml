@@ -1968,6 +1968,10 @@
     <string name="full_player_theme_material">Material 3</string>
     <string name="full_player_material_app_colors">Цвета приложения</string>
     <string name="full_player_material_app_colors_desc">Окрашивать полноэкранный режим Material 3 в цвета темы приложения, а не обложки</string>
+    <string name="full_player_show_source_logo">Логотип источника в полноэкранном режиме</string>
+    <string name="full_player_show_source_logo_desc">Логотип платформы рядом с названием в полноэкранном режиме; панель и плеер сохраняют свой</string>
+    <string name="full_player_show_codec">Кодек в полноэкранном режиме</string>
+    <string name="full_player_show_codec_desc">Значок кодека и битрейта рядом с названием в полноэкранном режиме</string>
     <string name="full_player_layout">Расположение</string>
     <string name="full_player_layout_right">Текст справа</string>
     <string name="full_player_layout_left">Текст слева</string>

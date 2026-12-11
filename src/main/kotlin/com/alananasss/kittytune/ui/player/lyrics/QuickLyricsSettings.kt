@@ -858,6 +858,21 @@ private fun ColumnScope.FeaturesTab(
             checked = viewModel.fullPlayerSourceIndicatorEnabled,
             onChange = { viewModel.updateFullPlayerSourceIndicatorEnabled(it) },
         )
+        // The full screen's own say over the two badges beside the title; the panel and the bar keep theirs.
+        SwitchRow(
+            icon = Icons.Rounded.GraphicEq,
+            title = str("full_player_show_source_logo"),
+            subtitle = str("full_player_show_source_logo_desc"),
+            checked = viewModel.fullPlayerShowSourceLogo,
+            onChange = { viewModel.updateFullPlayerShowSourceLogo(it) },
+        )
+        SwitchRow(
+            icon = Icons.Rounded.GraphicEq,
+            title = str("full_player_show_codec"),
+            subtitle = str("full_player_show_codec_desc"),
+            checked = viewModel.fullPlayerShowCodec,
+            onChange = { viewModel.updateFullPlayerShowCodec(it) },
+        )
     }
 }
 

@@ -1926,6 +1926,10 @@
     <string name="full_player_theme_material">Material 3</string>
     <string name="full_player_material_app_colors">Az alkalmazás színei</string>
     <string name="full_player_material_app_colors_desc">A Material 3 teljes képernyő az alkalmazás témájának színeit használja a borító helyett</string>
+    <string name="full_player_show_source_logo">Forrás logója teljes képernyőn</string>
+    <string name="full_player_show_source_logo_desc">A platform logója a cím mellett teljes képernyőn; a panel és a sáv megtartja a sajátját</string>
+    <string name="full_player_show_codec">Kodek teljes képernyőn</string>
+    <string name="full_player_show_codec_desc">A kodek és bitráta jelvény a cím mellett teljes képernyőn</string>
     <string name="full_player_layout">Elrendezés</string>
     <string name="full_player_layout_right">Szöveg jobbra</string>
     <string name="full_player_layout_left">Szöveg balra</string>

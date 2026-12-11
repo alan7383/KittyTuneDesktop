@@ -6375,6 +6375,23 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         playerPrefs.setFullPlayerBgStyle(style)
     }
 
+    /** The sleeve's source logo beside the title in the full screen only; the rest of the app keeps its own setting. */
+    var fullPlayerShowSourceLogo by mutableStateOf(com.alananasss.kittytune.core.Prefs.getBoolean(KEY_FULL_PLAYER_SHOW_SOURCE_LOGO, true))
+        private set
+    /** The codec badge beside the title in the full screen only. */
+    var fullPlayerShowCodec by mutableStateOf(com.alananasss.kittytune.core.Prefs.getBoolean(KEY_FULL_PLAYER_SHOW_CODEC, true))
+        private set
+
+    fun updateFullPlayerShowSourceLogo(enabled: Boolean) {
+        fullPlayerShowSourceLogo = enabled
+        com.alananasss.kittytune.core.Prefs.putBoolean(KEY_FULL_PLAYER_SHOW_SOURCE_LOGO, enabled)
+    }
+
+    fun updateFullPlayerShowCodec(enabled: Boolean) {
+        fullPlayerShowCodec = enabled
+        com.alananasss.kittytune.core.Prefs.putBoolean(KEY_FULL_PLAYER_SHOW_CODEC, enabled)
+    }
+
     fun updateFullPlayerMaterialAppColors(enabled: Boolean) {
         fullPlayerMaterialAppColors = enabled
         com.alananasss.kittytune.core.Prefs.putBoolean(KEY_FULL_PLAYER_MATERIAL_APP_COLORS, enabled)
@@ -8612,3 +8629,5 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
 }
 
 private const val KEY_FULL_PLAYER_MATERIAL_APP_COLORS = "full_player_material_app_colors"
+private const val KEY_FULL_PLAYER_SHOW_SOURCE_LOGO = "full_player_show_source_logo"
+private const val KEY_FULL_PLAYER_SHOW_CODEC = "full_player_show_codec"

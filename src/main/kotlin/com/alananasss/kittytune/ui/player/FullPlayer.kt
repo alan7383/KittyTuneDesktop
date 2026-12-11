@@ -1382,7 +1382,8 @@ internal fun TrackCredit(viewModel: PlayerViewModel, palette: FullPlayerPalette)
                     textAlign = textAlign,
                     modifier = Modifier.weight(1f, fill = false),
                 )
-                if (viewModel.fullPlayerSourceIndicatorEnabled) {
+                // Its own switch here, so the full screen can go without it while the panel keeps it.
+                if (viewModel.fullPlayerSourceIndicatorEnabled && viewModel.fullPlayerShowSourceLogo) {
                     com.alananasss.kittytune.ui.common.TrackSourceInlineDot(
                         track = track,
                         resolvedSource = viewModel.uiCurrentStreamSource,
@@ -1400,7 +1401,9 @@ internal fun TrackCredit(viewModel: PlayerViewModel, palette: FullPlayerPalette)
                     onClick = { viewModel.showAiDetectionSheet = true },
                     modifier = Modifier.padding(start = 6.dp),
                 )
-                CodecBadge(viewModel = viewModel, textColor = palette.bright, modifier = Modifier.padding(start = 6.dp))
+                if (viewModel.fullPlayerShowCodec) {
+                    CodecBadge(viewModel = viewModel, textColor = palette.bright, modifier = Modifier.padding(start = 6.dp))
+                }
             }
             androidx.compose.material3.Text(
                 // Artist and album on one line, separated by an em dash, which is how the reference reads and

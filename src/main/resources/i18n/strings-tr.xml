@@ -1941,6 +1941,10 @@
     <string name="full_player_theme_material">Material 3</string>
     <string name="full_player_material_app_colors">Uygulamanın renklerini kullan</string>
     <string name="full_player_material_app_colors_desc">Material 3 tam ekranı kapak yerine uygulamanın temasıyla renklendir</string>
+    <string name="full_player_show_source_logo">Tam ekranda kaynak logosu</string>
+    <string name="full_player_show_source_logo_desc">Tam ekranda başlığın yanındaki platform logosu; panel ve çubuk kendininkini korur</string>
+    <string name="full_player_show_codec">Tam ekranda kodek</string>
+    <string name="full_player_show_codec_desc">Tam ekranda başlığın yanındaki kodek ve bit hızı rozeti</string>
     <string name="full_player_layout">Düzen</string>
     <string name="full_player_layout_right">Metin sağda</string>
     <string name="full_player_layout_left">Metin solda</string>

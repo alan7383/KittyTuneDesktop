@@ -1811,6 +1811,10 @@
     <string name="full_player_theme_material">Material 3</string>
     <string name="full_player_material_app_colors">Dùng màu của ứng dụng</string>
     <string name="full_player_material_app_colors_desc">Tô màu toàn màn hình Material 3 theo chủ đề của ứng dụng thay vì ảnh bìa</string>
+    <string name="full_player_show_source_logo">Logo nguồn khi toàn màn hình</string>
+    <string name="full_player_show_source_logo_desc">Logo nền tảng cạnh tiêu đề khi toàn màn hình; bảng và thanh phát vẫn giữ logo</string>
+    <string name="full_player_show_codec">Codec khi toàn màn hình</string>
+    <string name="full_player_show_codec_desc">Huy hiệu codec và bitrate cạnh tiêu đề khi toàn màn hình</string>
     <string name="full_player_layout">Bố cục</string>
     <string name="full_player_layout_right">Lời bên phải</string>
     <string name="full_player_layout_left">Lời bên trái</string>
