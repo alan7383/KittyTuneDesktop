@@ -10,18 +10,18 @@ import java.util.zip.ZipOutputStream
 plugins {
     kotlin("jvm") version "2.4.21"
     kotlin("plugin.serialization") version "2.4.21"
-    id("org.jetbrains.compose") version "1.13.0-rc01"
+    id("org.jetbrains.compose") version "1.13.0"
     id("org.jetbrains.kotlin.plugin.compose") version "2.4.21"
-    id("dev.nucleusframework") version "3.0.0-dev-202611222143"
+    id("dev.nucleusframework") version "3.0.6"
 }
 
 group = "com.alananasss"
-version = "2.0.0"
+version = "2.1.0"
 
 val desktopIsWindows = System.getProperty("os.name").startsWith("Windows", ignoreCase = true)
 val desktopIsLinux = System.getProperty("os.name").startsWith("Linux", ignoreCase = true)
 val desktopIsMac = System.getProperty("os.name").lowercase().let { it.contains("mac") || it.contains("darwin") }
-/** The Skiko build Compose 1.13.0-rc01 and Nucleus 3.0 are compiled against. */
+/** The Skiko build Compose 1.13.0 and Nucleus 3.0 are compiled against. */
 val SKIKO_VERSION = "0.156.1"
 // Keep Windows app images separate by version, including when an older build is running.
 val desktopDistributionDirectory = layout.buildDirectory.dir(
@@ -38,7 +38,6 @@ repositories {
             excludeGroup("com.github.hypfvieh")
         }
     }
-    maven("https://maven.pkg.jetbrains.space/public/p/compose/dev")
 }
 
 configurations.all {
@@ -60,9 +59,9 @@ dependencies {
     // Substitutions (@TargetClass) that keep library code off AWT in the native image: see
     // src/main/java/com/alananasss/kittytune/nativeimage. Never on the runtime classpath.
     compileOnly("org.graalvm.nativeimage:svm:25.0.1")
-    val nucleusVersion = "3.0.0-dev-202611222143"
+    val nucleusVersion = "3.0.6"
     implementation("dev.nucleusframework:nucleus.nucleus-application:$nucleusVersion")
-    implementation("dev.nucleusframework:nucleus.decorated-window-tao:$nucleusVersion")
+    implementation("dev.nucleusframework:nucleus.window-runtime:$nucleusVersion")
     implementation("dev.nucleusframework:nucleus.tray:$nucleusVersion")
     implementation("dev.nucleusframework:nucleus.notification-common:$nucleusVersion")
     implementation("dev.nucleusframework:nucleus.menu-macos:$nucleusVersion")
@@ -88,7 +87,7 @@ dependencies {
         }
     }
     implementation("com.mocharealm.accompanist:lyrics-core:0.5.1")
-    implementation("org.jetbrains.compose.material3:material3:1.13.0-rc01")
+    implementation("org.jetbrains.compose.material3:material3:1.13.0")
     implementation(compose.materialIconsExtended)
     implementation(compose.components.resources)
 
@@ -397,7 +396,18 @@ nucleus {
                     dev.nucleusframework.desktop.application.dsl.NativeImageOptimization.LEVEL_2
                 },
             )
-            maxHeapSize.set(if (desktopIsLinux || desktopIsMac) "384m" else "512m")
+            // A guard, not a reservation: the live heap stays near 70-90 MB and the Serial GC only commits what it
+            // uses. The former 384m (Linux, macOS) / 512m ceilings ended long sessions with "Garbage-collected heap
+            // size exceeded".
+            maxHeapSize.set("2g")
+            buildArgs.addAll(
+                // The young generation defaults to 10% of the ceiling; pin it where the old ceilings put it, so the
+                // eden kept resident does not grow with the higher ceiling.
+                "-R:MaxNewSize=${if (desktopIsLinux || desktopIsMac) "38m" else "51m"}",
+                // NativeRuntime.dumpHeapOnOutOfMemory writes a heap dump when an OutOfMemoryError reaches a crash
+                // handler, to see what filled the heap.
+                "--enable-monitoring=heapdump",
+            )
             providers.gradleProperty("graalBuildHeap").orNull?.let { heap ->
                 require(Regex("[1-9][0-9]*[mMgG]").matches(heap)) { "graalBuildHeap must be a positive size such as 8g" }
                 buildArgs.add("-J-Xmx$heap")
@@ -520,6 +530,9 @@ abstract class ExtractExternalNativesTask : DefaultTask() {
                     "org/sqlite/native/Mac/$sqliteArch/",
                 )
             }
+            // Opened before the first window: left in the image, it was written to the temporary folder and loaded
+            // from there at every start (10 ms). The others are needed later, and keep JavaCPP's own cache.
+            "windows" -> listOf("org/sqlite/native/Windows/x86_64/")
             else -> emptyList()
         }
 
@@ -535,6 +548,7 @@ abstract class ExtractExternalNativesTask : DefaultTask() {
                     val isMatchingLib = when (platform) {
                         "linux" -> name.contains(".so")
                         "macos" -> name.endsWith(".dylib") || name.endsWith(".jnilib")
+                        "windows" -> name.endsWith(".dll")
                         else -> false
                     }
                     if (!isMatchingLib || prefixes.none { name.startsWith(it) }) continue
@@ -624,6 +638,16 @@ val prepareMacExternalNatives = tasks.register<ExtractExternalNativesTask>("prep
     outputDir.set(layout.buildDirectory.dir("generated/app-resources/macos"))
 }
 
+val prepareWindowsExternalNatives = tasks.register<ExtractExternalNativesTask>("prepareWindowsExternalNatives") {
+    group = "distribution"
+    description = "Extracts SQLite's library beside the executable, for a start that does not unpack it."
+    enabled = desktopIsWindows
+    runtimeJars.from(configurations.named("runtimeClasspath"))
+    targetPlatform.set("windows")
+    osArch.set(System.getProperty("os.arch"))
+    outputDir.set(layout.buildDirectory.dir("generated/app-resources/windows"))
+}
+
 val prepareBundledAppResources = tasks.register<Copy>("prepareBundledAppResources") {
     group = "distribution"
     description = "Stages external font files into appResourcesRootDir without duplicating them in source control."
@@ -637,11 +661,13 @@ tasks.matching {
     it.name != "prepareBundledAppResources" &&
         it.name != "prepareLinuxExternalNatives" &&
         it.name != "prepareMacExternalNatives" &&
+        it.name != "prepareWindowsExternalNatives" &&
         it.name.contains("AppResources")
 }.configureEach {
     dependsOn(prepareBundledAppResources)
     if (desktopIsLinux) dependsOn(prepareLinuxExternalNatives)
     if (desktopIsMac) dependsOn(prepareMacExternalNatives)
+    if (desktopIsWindows) dependsOn(prepareWindowsExternalNatives)
 }
 
 tasks.matching { it.name == "runGraalvmNative" }.configureEach {
@@ -704,8 +730,8 @@ val generateGraalvmExtraMetadata = tasks.register("generateGraalvmExtraMetadata"
 // (Target_..._PointerIcon_desktopKt), so nothing loads libawt. Nucleus would still copy the AWT libraries and, for
 // them, HotSpot's own libjvm (15 MB on Windows): libawt links libjava, which links libjvm. Skiko only dlopens
 // libjawt for its AWT layer, which Tao windows never use. None of them is ever loaded, so none is shipped.
-// AWT's event classes stay (Compose carries input in them), their native library does not: see
-// src/main/java/.../nativeimage/AwtWithoutNativeLibrary.java. The sound library (jsound), copied by the same tasks,
+// Nor is any AWT event created: keys, drops and the wheel reach Compose through AwtFreeInput and AwtFreeScroll, by the
+// substitutions in src/main/java/.../nativeimage. The sound library (jsound), copied by the same tasks,
 // is javax.sound's and depends on neither libawt nor libjvm: it is kept, or playback finds no output line.
 tasks.matching {
     it.name in setOf("copyGraalvmJvmDll", "copyGraalvmJawtToBin", "copyGraalvmJawtToLib", "copyGraalvmJvmSo")

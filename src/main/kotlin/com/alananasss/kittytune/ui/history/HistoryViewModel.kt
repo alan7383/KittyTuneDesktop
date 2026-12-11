@@ -325,11 +325,7 @@ class HistoryViewModel(application: Application) : AndroidViewModel(application)
                 emptyList()
             }
             val localMapped = localItems.map { historyItem ->
-                val isLikes = historyItem.id == "likes" || historyItem.numericId == -1L ||
-                        historyItem.title.equals("Titres Likés", ignoreCase = true) ||
-                        historyItem.title.equals(str("lib_liked_tracks"), ignoreCase = true) ||
-                        historyItem.title.equals(str("history_title_likes"), ignoreCase = true) ||
-                        historyItem.title.equals("Liked Tracks", ignoreCase = true)
+                val isLikes = HistoryRepository.isLikesEntry(historyItem.id, historyItem.title, historyItem.numericId)
 
                 val type = when {
                     isLikes -> HistoryContextType.LIKES

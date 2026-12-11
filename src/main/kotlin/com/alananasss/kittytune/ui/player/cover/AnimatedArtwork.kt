@@ -31,10 +31,10 @@ fun AnimatedArtwork(
         // (local files without embedded art) or it fails. It used to be an empty black square.
         ArtworkPlaceholder(Modifier.fillMaxSize())
 
-        // Base static artwork cross-faded cleanly on track changes.
+        // Base static artwork cross-faded cleanly on track changes / automix switches.
         Crossfade(
             targetState = artworkUrl?.takeIf { it.isNotBlank() },
-            animationSpec = tween(250),
+            animationSpec = tween(450),
             label = "artworkCrossfade",
             modifier = Modifier.fillMaxSize(),
         ) { url ->

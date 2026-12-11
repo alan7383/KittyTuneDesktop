@@ -52,7 +52,10 @@
     <string name="action_unlike">Remover curtida</string>
     <string name="add_comment_hint">Comentar…</string>
     <string name="add_to_playlist_new">Nova playlist</string>
-    <string name="add_to_playlist_title_multi">Adicionar %1$d faixas a…</string>
+    <plurals name="add_to_playlist_title_multi">
+        <item quantity="one">Adicionar %1$d faixa a…</item>
+        <item quantity="other">Adicionar %1$d faixas a…</item>
+    </plurals>
     <string name="add_to_playlist_title_single">Adicionar a…</string>
     <string name="ai_badge_ai_tag">IA %d%%</string>
     <string name="ai_badge_human_tag">Humano %d%%</string>
@@ -177,7 +180,10 @@
     <string name="karaoke_gpu_desc">Use a placa de vídeo para acelerar a separação de pistas em até 10 vezes em relação à CPU.</string>
     <string name="karaoke_cache_title">Cache de pistas instrumentais</string>
     <string name="karaoke_cache_desc">As pistas instrumentais extraídas ficam no cache local para reprodução imediata, sem reprocessamento.</string>
-    <string name="karaoke_cache_stats">%1$d faixas em cache · %2$s MB</string>
+    <plurals name="karaoke_cache_stats">
+        <item quantity="one">%1$d faixa em cache · %2$s MB</item>
+        <item quantity="other">%1$d faixas em cache · %2$s MB</item>
+    </plurals>
     <string name="karaoke_cache_clear_btn">Limpar cache de pistas</string>
     <string name="karaoke_auto_separate_label">Separar automaticamente durante a reprodução</string>
     <string name="karaoke_delete_model_title">Excluir modelo de IA?</string>
@@ -547,7 +553,10 @@
     <string name="sdui_category_unavailable">Esta categoria não está disponível. Entre na sua conta para explorar as categorias do SoundCloud.</string>
     <string name="feed_empty">Seu feed ainda está vazio. Siga pessoas para ver as publicações delas aqui.</string>
     <string name="feed_ep">EP</string>
-    <string name="feed_playlist_tracks">%1$d faixas</string>
+    <plurals name="feed_playlist_tracks">
+        <item quantity="one">%1$d faixa</item>
+        <item quantity="other">%1$d faixas</item>
+    </plurals>
     <string name="feed_refresh">Atualizar feed</string>
     <string name="filter_all">Tudo</string>
     <string name="filter_artists">Artistas</string>
@@ -802,10 +811,16 @@
     <string name="mix_in_the_style_of">No estilo de um artista</string>
     <string name="mix_artist_hint">Yeat, Fred again.., …</string>
     <string name="mix_by_genre">Ou de um gênero</string>
-    <string name="mix_track_count">%1$d faixas</string>
+    <plurals name="mix_track_count">
+        <item quantity="one">%1$d faixa</item>
+        <item quantity="other">%1$d faixas</item>
+    </plurals>
     <string name="mix_basis">Com base em %1$s</string>
     <string name="mix_basis_more">Mais %1$d</string>
-    <string name="mix_done">%1$d faixas de %2$s na sua fila.</string>
+    <plurals name="mix_done">
+        <item quantity="one">%1$d faixa de %2$s na sua fila.</item>
+        <item quantity="other">%1$d faixas de %2$s na sua fila.</item>
+    </plurals>
     <string name="mix_customise_sub">Crie uma mix a partir de um artista ou gênero.</string>
     <string name="mix_genre_search_hint">Busque um gênero ou digite um marcador</string>
     <string name="mix_genre_custom">Mix de «%1$s»</string>
@@ -930,7 +945,10 @@
     <string name="music_import_login_required">Para usar essa função, é preciso entrar em uma conta SoundCloud</string>
     <string name="music_import_manage">Gerenciar</string>
     <string name="music_import_platforms_header">Escolha seu serviço de música</string>
-    <string name="music_import_playlist_count">%1$d faixas</string>
+    <plurals name="music_import_playlist_count">
+        <item quantity="one">%1$d faixa</item>
+        <item quantity="other">%1$d faixas</item>
+    </plurals>
     <string name="music_import_playlists_header">Playlists</string>
     <string name="music_import_select_all">Selecionar tudo</string>
     <string name="music_import_selected_count">%1$d selecionados</string>
@@ -951,10 +969,16 @@
     <string name="vk_import_private">O VK não disponibilizou a playlist. Ela é privada ou o link não tem chave de acesso. No VK, toque em Compartilhar, depois em Copiar link, e cole aqui.</string>
     <string name="vk_import_empty">Esta playlist está vazia.</string>
     <string name="vk_import_failed">Não foi possível acessar o VK: %1$s</string>
-    <string name="vk_import_tracks">%1$d faixas</string>
+    <plurals name="vk_import_tracks">
+        <item quantity="one">%1$d faixa</item>
+        <item quantity="other">%1$d faixas</item>
+    </plurals>
     <string name="vk_import_start">Importar playlist</string>
     <string name="vk_import_progress">Buscando faixas: %1$d de %2$d · %3$d encontradas</string>
-    <string name="vk_import_done">Concluído: %1$d de %2$d faixas estão na playlist «%3$s»</string>
+    <plurals name="vk_import_done">
+        <item quantity="one">Concluído: %1$d de %2$d faixa está na playlist «%3$s»</item>
+        <item quantity="other">Concluído: %1$d de %2$d faixas estão na playlist «%3$s»</item>
+    </plurals>
     <string name="vk_import_missing">Não encontradas (%1$d)</string>
     <string name="vk_import_open">Abrir playlist</string>
     <string name="vk_import_another">Importar outra</string>
@@ -1009,7 +1033,10 @@
     <string name="player_special_effects">Efeitos de áudio</string>
     <string name="playlist_by_user">Por %1$s</string>
     <string name="playlist_downloading_progress">Baixando… %1$d%%</string>
-    <string name="playlist_num_tracks">%1$d faixas</string>
+    <plurals name="playlist_num_tracks">
+        <item quantity="one">%1$d faixa</item>
+        <item quantity="other">%1$d faixas</item>
+    </plurals>
     <string name="pref_audio_device_default">Padrão do sistema</string>
     <string name="pref_audio_device_title">Dispositivo de reprodução</string>
     <string name="pref_audio_mono">Áudio mono</string>
@@ -1801,6 +1828,15 @@
     <string name="pref_lyrics_wheel_step_value">%1$s linhas</string>
     <string name="pref_themed_title_bar">Barra de título com tema</string>
     <string name="pref_themed_title_bar_sub">Usa as cores do aplicativo na barra de título da janela em vez das cores do sistema</string>
+    <string name="pref_title_bar_style_sub">Escolha entre a barra clássica do Windows e os estilos personalizados do KittyTune</string>
+    <string name="title_bar_style_native_themed">Windows (Com tema)</string>
+    <string name="title_bar_style_native_themed_sub">Padrão · Barra nativa tingida com o seu tema</string>
+    <string name="title_bar_style_native_system">Windows (Sistema)</string>
+    <string name="title_bar_style_native_system_sub">Barra de título padrão do sistema sem tema</string>
+    <string name="title_bar_style_custom_material">KittyTune Material 3</string>
+    <string name="title_bar_style_custom_material_sub">Botões arredondados Material 3 e barra integrada</string>
+    <string name="title_bar_style_custom_dots">Pontos coloridos</string>
+    <string name="title_bar_style_custom_dots_sub">Controles circulares coloridos com ícones ao passar o mouse</string>
     <string name="player_button_like">Curtir</string>
     <string name="player_button_panel">Painel de configurações</string>
     <string name="player_button_queue">Fila</string>
@@ -2404,7 +2440,7 @@
     <string name="artist_mix_label_rare">RARIDADES</string>
     <string name="fx_reset_speed">Voltar à velocidade normal</string>
     <string name="fx_active_count">%1$d ativos</string>
-    <string name="together_title">Playlist compartilhada</string>
+    <string name="together_title">Juntos</string>
     <string name="together_create">Nova playlist compartilhada</string>
     <string name="together_join">Entrar com um código</string>
     <string name="together_name_hint">Nome da playlist</string>
@@ -2453,7 +2489,10 @@
     <string name="artist_share_image_copied">Imagem copiada</string>
     <string name="release_kind_track">Faixa</string>
     <string name="like_all_prompt_title">Curtir estas músicas?</string>
-    <string name="like_all_prompt_text">Este álbum tem %1$d faixas. %2$d são muito curtas ou longas, como introduções, áudios falados ou pausas longas.</string>
+    <plurals name="like_all_prompt_text">
+        <item quantity="one">Este álbum tem %1$d faixa. %2$d é muito curta ou longa, como introdução, áudio falado ou pausa longa.</item>
+        <item quantity="other">Este álbum tem %1$d faixas. %2$d são muito curtas ou longas, como introduções, áudios falados ou pausas longas.</item>
+    </plurals>
     <string name="like_all_prompt_skip_odd">Pular as faixas fora do padrão</string>
     <string name="like_all_prompt_all">Curtir todas</string>
     <string name="search_sources_title">Fontes de pesquisa</string>
@@ -3887,6 +3926,40 @@
     <string name="sc_telemetry_previews_title">Prévias e modo trailer</string>
     <string name="sc_telemetry_previews_sub">Também informa os trechos curtos tocados no modo trailer.</string>
     <string name="player_button_private_session_desc">Pausa o envio das suas reproduções ao SoundCloud até você desativar ou reiniciar o app.</string>
-    <string name="playlist_full_tracks_not_added">Esta playlist está cheia: o SoundCloud guarda até 500 faixas por playlist, então %d faixa(s) não foram adicionadas.</string>
+    <plurals name="playlist_full_tracks_not_added">
+        <item quantity="one">Esta playlist está cheia: o SoundCloud guarda até 500 faixas por playlist, então %1$d faixa não foi adicionada.</item>
+        <item quantity="other">Esta playlist está cheia: o SoundCloud guarda até 500 faixas por playlist, então %1$d faixas não foram adicionadas.</item>
+    </plurals>
     <string name="playlist_sync_failed">Não foi possível atualizar a playlist no SoundCloud. A alteração foi desfeita, tente novamente.</string>
+    <string name="pref_lyrics_hide_section_tags">Ocultar rótulos de seção</string>
+    <string name="pref_lyrics_hide_section_tags_sub">Remover marcadores como [Intro], [Verso], [Refrão] em letras sem sincronia</string>
+    <string name="pref_lyrics_one_line_idle_note">Ícone de nota nas pausas</string>
+    <string name="pref_lyrics_one_line_idle_note_sub">Mostrar nota musical na linha única quando nada estiver sendo cantado</string>
+    <string name="mini_player_blank_when_idle">Manter vazio em pausa ou sem letra</string>
+    <string name="mini_player_blank_when_idle_desc">Ocultar título e artista no miniplayer quando pausado ou antes da letra ser encontrada</string>
+    <string name="detail_sort_recent">Recentes</string>
+    <string name="detail_sort_popular">Populares</string>
+    <string name="detail_sort_followers">Mais seguidores</string>
+    <string name="detail_about_track">Sobre esta faixa</string>
+    <string name="detail_released">Lançamento</string>
+    <string name="detail_uploaded">Enviado</string>
+    <string name="detail_label">Gravadora</string>
+    <string name="detail_license">Licença</string>
+    <string name="detail_slow_sort_title">Ainda ordenando…</string>
+    <string name="detail_slow_sort_playlists_body">O SoundCloud não retorna playlists já ordenadas por curtidas, então o KittyTune analisa várias páginas para destacar as mais populares (%1$d analisadas).</string>
+    <string name="detail_slow_sort_users_body">O SoundCloud não retorna perfis já ordenados por seguidores, então o KittyTune analisa várias páginas para destacar as maiores contas (%1$d analisados).</string>
+    <string name="detail_slow_sort_switch_recent">Mudar para recentes</string>
+    <string name="btn_playing">Tocando</string>
+    <string name="btn_resume">Retomar</string>
+    <string name="btn_shuffling">Aleatório</string>
+    <string name="search_liked_tracks_hint">Pesquisar nas faixas curtidas</string>
+    <string name="window_minimize">Minimizar</string>
+    <string name="window_maximize">Maximizar</string>
+    <string name="window_restore">Restaurar</string>
+    <string name="btn_exit_fullscreen">Sair da tela cheia</string>
+    <string name="playlist_add_done">“%1$s” adicionada a %2$s</string>
+    <string name="playlist_add_already_there">“%1$s” já está em %2$s</string>
+    <string name="playlist_add_change">Alterar</string>
+    <string name="lib_refresh">Atualizar biblioteca</string>
+    <string name="lib_refreshing">Atualizando biblioteca…</string>
 </resources>

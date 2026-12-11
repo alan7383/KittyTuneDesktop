@@ -252,6 +252,27 @@ object LyricsUtils {
         return rest.size <= 3
     }
 
+    private val PLAIN_SECTION_TAG_LINE = Regex("""^\s*\[[^\]\r\n]{1,80}\]\s*$""")
+    private val PLAIN_REPEAT_MARKER = Regex("""^\[\s*(?:x\s*\d+|\d+\s*x)\s*\]$""", RegexOption.IGNORE_CASE)
+    private val EXCESS_BLANK_LINES = Regex("""\n{3,}""")
+
+    /**
+     * Removes bracketed section headers (e.g. `[Intro]`, `[Куплет]`, `[текст песни]`) from
+     * plain/unsynced lyrics when [hideSectionTags] is enabled, preserving vocal repeat tags like `[x2]`.
+     */
+    fun formatPlainLyricsForDisplay(raw: String, hideSectionTags: Boolean): String {
+        val decoded = decodeHtmlEntities(raw)
+        if (!hideSectionTags || decoded.isBlank()) return decoded.trim('\n')
+        return decoded.lines()
+            .filterNot { line ->
+                val trimmed = line.trim()
+                PLAIN_SECTION_TAG_LINE.matches(trimmed) && !PLAIN_REPEAT_MARKER.matches(trimmed)
+            }
+            .joinToString("\n")
+            .replace(EXCESS_BLANK_LINES, "\n\n")
+            .trim('\n')
+    }
+
     /**
      * Words to show as plain text: LRC timestamps and `[ar:…]`-style header tags taken out, watermark lines
      * dropped. A file whose timings do not advance ends up here, and used to show its `[00:00.00]` stamps.
@@ -740,6 +761,126 @@ object LyricsUtils {
         val words: List<LyricWord> = emptyList(),
         val singer: LyricSinger = LyricSinger.DEFAULT
     )
+
+    /**
+     * Filters synced [lines] against an active [com.alananasss.kittytune.audio.TrackTrim],
+     * dropping lines/words inside cut segments and tightening straddling boundaries so
+     * playback jumps cleanly to the next kept lyric line.
+     */
+    fun filterLyricsForTrim(
+        lines: List<LyricLine>,
+        trim: com.alananasss.kittytune.audio.TrackTrim,
+        fallbackDurationMs: Long = 0L,
+    ): List<LyricLine> {
+        if (lines.isEmpty()) return lines
+        if (trim.segments.isEmpty() && trim.mode == com.alananasss.kittytune.audio.TrimMode.CUT) {
+            return lines
+        }
+        val maxLineEnd = lines.maxOf { maxOf(it.endTime, it.startTime + it.durationMs.coerceAtLeast(0L)) }
+        val maxTrimEnd = trim.segments.maxOfOrNull { it.endMs } ?: 0L
+        val maxEndMs = maxOf(fallbackDurationMs, maxLineEnd, maxTrimEnd) + 60_000L
+        val keptIntervals = trim.keptIntervals(maxEndMs)
+        if (keptIntervals.isEmpty()) return emptyList()
+        if (keptIntervals.size == 1 && keptIntervals[0].first == 0L && keptIntervals[0].second >= maxEndMs) {
+            return lines
+        }
+
+        fun overlapMs(startMs: Long, endMs: Long, interval: Pair<Long, Long>): Long =
+            (minOf(endMs, interval.second) - maxOf(startMs, interval.first)).coerceAtLeast(0L)
+
+        fun totalOverlapMs(startMs: Long, endMs: Long): Long =
+            keptIntervals.sumOf { overlapMs(startMs, endMs, it) }
+
+        val filtered = ArrayList<LyricLine>(lines.size)
+        for (i in lines.indices) {
+            val line = lines[i]
+            val lineStart = line.startTime
+            val nextStart = lines.getOrNull(i + 1)?.startTime ?: maxEndMs
+            val lineEnd = when {
+                line.endTime > lineStart -> line.endTime
+                line.durationMs > 0L -> lineStart + line.durationMs
+                line.words.isNotEmpty() -> maxOf(line.words.last().endTime, line.words.last().startTime + 250L)
+                else -> minOf(nextStart, lineStart + 5_000L).coerceAtLeast(lineStart + 1L)
+            }
+            val span = (lineEnd - lineStart).coerceAtLeast(1L)
+
+            if (keptIntervals.any { (ks, ke) -> lineStart >= ks && lineEnd <= ke }) {
+                filtered += line
+                continue
+            }
+
+            if (line.words.isNotEmpty()) {
+                val keptWords = mutableListOf<LyricWord>()
+                var changed = false
+                for (word in line.words) {
+                    val wStart = word.startTime
+                    val wEnd = maxOf(word.endTime, wStart + 1L)
+                    val wSpan = (wEnd - wStart).coerceAtLeast(1L)
+                    val total = totalOverlapMs(wStart, wEnd)
+                    if (total <= 0L) {
+                        changed = true
+                        continue
+                    }
+                    val passesThreshold = wSpan <= 1L || total * 2 >= wSpan || total >= 200L
+                    if (!passesThreshold) {
+                        changed = true
+                        continue
+                    }
+                    val best = keptIntervals.maxByOrNull { overlapMs(wStart, wEnd, it) } ?: continue
+                    val clampedStart = maxOf(word.startTime, best.first)
+                    val clampedEnd = if (word.endTime > word.startTime) {
+                        minOf(word.endTime, best.second).coerceAtLeast(clampedStart)
+                    } else {
+                        word.endTime
+                    }
+                    if (clampedStart != word.startTime || clampedEnd != word.endTime) {
+                        changed = true
+                    }
+                    keptWords += word.copy(startTime = clampedStart, endTime = clampedEnd)
+                }
+                if (keptWords.isEmpty()) continue
+                if (!changed) {
+                    filtered += line
+                    continue
+                }
+                val firstCleaned = keptWords.first().let { it.copy(text = it.text.trimStart()) }
+                val lastIdx = keptWords.lastIndex
+                keptWords[0] = firstCleaned
+                keptWords[lastIdx] = keptWords[lastIdx].let { it.copy(text = it.text.trimEnd()) }
+                val newText = keptWords.joinToString("") { it.text }.trim()
+                if (newText.isBlank()) continue
+                val newStart = keptWords.first().startTime
+                val newEnd = keptWords.maxOf { maxOf(it.endTime, it.startTime) }
+                val newDuration = if (line.durationMs > 0L && newEnd >= newStart) newEnd - newStart else line.durationMs
+                filtered += line.copy(
+                    text = newText,
+                    startTime = newStart,
+                    endTime = newEnd,
+                    words = keptWords,
+                    durationMs = newDuration,
+                )
+            } else {
+                val best = keptIntervals.maxByOrNull { overlapMs(lineStart, lineEnd, it) } ?: continue
+                val bestOverlap = overlapMs(lineStart, lineEnd, best)
+                if (bestOverlap <= 0L) continue
+                val passesThreshold = span <= 1L || bestOverlap * 2 >= span || bestOverlap >= 450L
+                if (!passesThreshold) continue
+                val newStart = maxOf(lineStart, best.first)
+                val newEnd = if (line.endTime > line.startTime) {
+                    minOf(line.endTime, best.second).coerceAtLeast(newStart)
+                } else {
+                    line.endTime
+                }
+                val newDuration = if (line.durationMs > 0L && newEnd > newStart) newEnd - newStart else line.durationMs
+                filtered += if (newStart == lineStart && newEnd == line.endTime) {
+                    line
+                } else {
+                    line.copy(startTime = newStart, endTime = newEnd, durationMs = newDuration)
+                }
+            }
+        }
+        return filtered
+    }
 
     fun extractLocalLyrics(filePath: String): String? {
         return try {

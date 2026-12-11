@@ -100,7 +100,7 @@ class MenuTilesTest {
     }
 
     @Test
-    fun `track menu removes requested items and keeps radio and download`() {
+    fun `track menu removes requested items and keeps details, radio and download`() {
         val ids = MenuTiles.TRACK.map { it.id }.toSet()
         val removed = setOf(
             "repeat",
@@ -108,12 +108,12 @@ class MenuTilesTest {
             "comments",
             "lyrics",
             "go_artist",
-            "details",
             "duet_lyrics_blacklist",
         )
         removed.forEach { id ->
             assertFalse(id in ids, "Track menu should not include removed tile '$id'")
         }
+        assertTrue("details" in ids, "Track menu should keep details tile")
         assertTrue("track_radio" in ids, "Track menu should keep track_radio")
         assertFalse("save_to_downloads" in ids, "Track menu should not include save_to_downloads")
         assertTrue("download" in ids, "Track menu should keep download tile")

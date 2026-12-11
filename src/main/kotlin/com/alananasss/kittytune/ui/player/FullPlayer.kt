@@ -1150,7 +1150,7 @@ private fun CoverColumn(
         val side = min(min(maxWidth, maxCoverHeight), cap)
         val controlsWidth = maxOf(side, min(maxWidth, 400.dp))
 
-        Column(horizontalAlignment = Alignment.Start) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
             // The sleeve alone. During a mix it used to light up from behind and have bands of colour run up it,
             // which read as the cover lifting and lines crossing it; the mix shows on the seek bar now, as in
             // the window (issue #66).
@@ -1178,19 +1178,7 @@ private fun CoverColumn(
                     // With the words beside it the sleeve's edges melt into the screen rather than stopping at a line.
                     .then(if (showText && viewModel.fullPlayerCoverFeather) Modifier.featheredEdges(featherFraction(viewModel.fullPlayerCoverFeatherAmount)) else Modifier)
                     // A hairline, so the sleeve's edge and corners read even when it is as dark as the wall.
-                    .border(1.dp, Color.White.copy(alpha = 0.08f), coverShape)
-                    .pointerInput(Unit) {
-                        awaitPointerEventScope {
-                            while (true) {
-                                val event = awaitPointerEvent()
-                                val scrollDelta = event.changes.firstOrNull()?.scrollDelta?.y ?: 0f
-                                if (scrollDelta != 0f) {
-                                    val next = (viewModel.fullPlayerCoverScale - scrollDelta * 0.04f).coerceIn(0.6f, 1.4f)
-                                    viewModel.updateFullPlayerCoverScale(next)
-                                }
-                            }
-                        }
-                    },
+                    .border(1.dp, Color.White.copy(alpha = 0.08f), coverShape),
             )
 
             AnimatedVisibility(
@@ -1590,7 +1578,7 @@ private fun FullPlayerSeekBar(viewModel: PlayerViewModel, palette: FullPlayerPal
 private fun TimeLabel(text: String, palette: FullPlayerPalette, modifier: Modifier = Modifier) {
     androidx.compose.material3.Text(
         text = text,
-        style = MaterialTheme.typography.labelMedium,
+        style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
         color = palette.dim,
         modifier = modifier,
     )

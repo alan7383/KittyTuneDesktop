@@ -64,6 +64,10 @@ class MiniPlayerAppearanceTest {
             graphics.dispose()
         }
 
+        // The app's loader: the default one cannot read the address of a local file.
+        @OptIn(coil3.annotation.DelicateCoilApi::class)
+        coil3.SingletonImageLoader.setUnsafe(com.alananasss.kittytune.ui.ImageLoaderFactory.create())
+
         val scene = ImageComposeScene(width = 320, height = 72) {
             MaterialTheme(colorScheme = darkColorScheme()) {
                 Box(Modifier.fillMaxSize().background(Color(0xFF181820))) {

@@ -53,6 +53,7 @@ import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import com.alananasss.kittytune.core.pluralStr
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.Button
@@ -458,7 +459,7 @@ private fun Modifier.libClicks(onClick: () -> Unit, onRightClick: (() -> Unit)?)
  * A single item shown in the library, regardless of display mode: either a
  * pinned collection (icon over a gradient) or a playlist/album/artist artwork.
  */
-private data class LibEntry(
+internal data class LibEntry(
     val key: String,
     val title: String,
     val subtitle: String,
@@ -780,7 +781,7 @@ fun LibraryPanel(
  * The dynamic theme gives these tiles tonal fills. The fixed theme uses a gradient for each tile.
  */
 @Composable
-private fun rememberFixedLibraryTiles(): List<LibEntry> {
+internal fun rememberFixedLibraryTiles(): List<LibEntry> {
     val prefs = remember { PlayerPreferences() }
     val hidden by prefs.hiddenLibraryTilesFlow()
         .collectAsState(initial = prefs.getHiddenLibraryTiles())
@@ -799,20 +800,22 @@ private fun rememberFixedLibraryTiles(): List<LibEntry> {
         .collectAsState(initial = prefs.getLibraryTileIcon(PlayerPreferences.LIBRARY_TILE_LOCAL))
 
     val scheme = MaterialTheme.colorScheme
+    val likesSubtitle = rememberLikedTracksSubtitle()
+    // Built-in collection tiles stay at the top by structure and keep their own leading icons;
+    // reserve the pin badge for items the user pinned.
     return buildList {
         if (PlayerPreferences.LIBRARY_TILE_LIKES !in hidden) {
             add(
                 LibEntry(
                     key = "pin_likes",
                     title = str("lib_liked_tracks"),
-                    subtitle = str("lib_liked_subtitle"),
+                    subtitle = likesSubtitle,
                     icon = Icons.Filled.Favorite,
                     iconPath = likesIcon,
                     gradient = if (themed) null else listOf(Color(0xFF7C4DFF), Color(0xFFB388FF)),
                     flatColor = if (themed) scheme.primaryContainer else null,
                     iconTint = if (themed) scheme.onPrimaryContainer else Color.White,
                     destination = "likes",
-                    isPinned = true,
                 )
             )
         }
@@ -828,7 +831,6 @@ private fun rememberFixedLibraryTiles(): List<LibEntry> {
                     flatColor = if (themed) scheme.secondaryContainer else null,
                     iconTint = if (themed) scheme.onSecondaryContainer else Color.White,
                     destination = "downloads",
-                    isPinned = true,
                 )
             )
         }
@@ -845,7 +847,6 @@ private fun rememberFixedLibraryTiles(): List<LibEntry> {
                     flatColor = if (themed) look.flat else null,
                     iconTint = if (themed) look.onFlat else Color.White,
                     destination = "together",
-                    isPinned = true,
                 )
             )
         }
@@ -861,7 +862,6 @@ private fun rememberFixedLibraryTiles(): List<LibEntry> {
                     flatColor = if (themed) scheme.tertiaryContainer else null,
                     iconTint = if (themed) scheme.onTertiaryContainer else Color.White,
                     destination = "local_files",
-                    isPinned = true,
                 )
             )
         }
@@ -927,19 +927,18 @@ private fun buildLibraryEntries(libraryViewModel: LibraryViewModel): List<LibEnt
                     else -> pl.id.toString()
                 }
 
+                val typeLabel = if (pl.isRealAlbum) str("release_kind_album") else str("search_kind_playlist")
+                val trackCount = pl.trackCount ?: pl.tracks?.size
                 LibEntry(
                     key = "pl_${pl.id}_${pl.permalinkUrl ?: ""}",
                     title = pl.title ?: "",
-                    subtitle = listOfNotNull(
-                        when {
-                            isYoutubeShortcut -> str("radio") + " • YouTube"
-                            isSpotifyRadioShortcut -> str("radio") + " • Spotify"
-                            isTrackStation || isArtistStation -> str("lib_stations")
-                            pl.isRealAlbum -> str("lib_albums")
-                            else -> str("lib_playlists")
-                        },
-                        pl.user?.username,
-                    ).joinToString(" • "),
+                    subtitle = when {
+                        isYoutubeShortcut -> str("radio") + " • YouTube"
+                        isSpotifyRadioShortcut -> str("radio") + " • Spotify"
+                        isTrackStation || isArtistStation -> str("lib_stations")
+                        trackCount != null -> "$typeLabel • ${pluralStr("playlist_num_tracks", trackCount)}"
+                        else -> listOfNotNull(typeLabel, pl.user?.username).joinToString(" • ")
+                    },
                     // Deliberately not fullResArtwork: EntryArtwork resolves the real
                     // first-track cover instead of falling back to a stock image.
                     artworkUrl = pl.usableArtwork,
@@ -1327,9 +1326,34 @@ private fun LibrarySearchRow(libraryViewModel: LibraryViewModel) {
         }
 
         Spacer(Modifier.width(6.dp))
+        if (!libraryViewModel.isGuestUser) {
+            LibraryRefreshButton(libraryViewModel.isLoading) { libraryViewModel.loadData(forceRefresh = true) }
+            Spacer(Modifier.width(2.dp))
+        }
         LibraryCategoryButton(libraryViewModel)
         Spacer(Modifier.width(2.dp))
         SortAndViewMenuButton(libraryViewModel)
+    }
+}
+
+/** For what changed elsewhere (the website, a phone): what changes here shows on its own. Turns while it loads. */
+@Composable
+internal fun LibraryRefreshButton(isLoading: Boolean, onRefresh: () -> Unit) {
+    val label = str(if (isLoading) "lib_refreshing" else "lib_refresh")
+    Tip(label) {
+        FilledTonalIconButton(
+            // Not disabled while loading: that would grey out the one thing showing that it works.
+            onClick = { if (!isLoading) onRefresh() },
+            shapes = IconButtonDefaults.shapes(),
+            modifier = Modifier.size(32.dp),
+        ) {
+            val turn = if (isLoading) com.alananasss.kittytune.ui.common.rememberAmbientLoop(periodMs = 1_000, to = 360f) else null
+            Icon(
+                Icons.Rounded.Refresh,
+                contentDescription = label,
+                modifier = Modifier.size(18.dp).graphicsLayer { rotationZ = turn?.value ?: 0f },
+            )
+        }
     }
 }
 

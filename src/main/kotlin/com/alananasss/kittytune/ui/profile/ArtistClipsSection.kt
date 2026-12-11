@@ -37,8 +37,11 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
+import com.alananasss.kittytune.core.Prefs
+import com.alananasss.kittytune.data.local.PlayerPreferences
+import com.alananasss.kittytune.ui.main.StyledVolumeTrack
+import com.alananasss.kittytune.ui.player.slider.PlayerSlider
 import androidx.compose.material3.Text
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.DropdownMenu
@@ -290,6 +293,9 @@ internal fun ClipPlayerDialog(clip: Clip, playerViewModel: PlayerViewModel, onDi
 private fun ClipControls(playback: ClipPlayback, fullscreen: Boolean, onToggleFullscreen: () -> Unit) {
     var dragged by remember { mutableStateOf<Float?>(null) }
     val duration = playback.durationMs.coerceAtLeast(1L)
+    val prefsSnapshot by Prefs.flow.collectAsState()
+    val sliderStyle = remember(prefsSnapshot) { PlayerPreferences().getPlayerSliderStyle() }
+    val isClipPlaying = !playback.isPaused && !playback.hasEnded && !playback.isLoading
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         FilledIconButton(onClick = { playback.togglePause() }, enabled = !playback.isLoading, shapes = IconButtonDefaults.shapes()) {
             Icon(
@@ -301,31 +307,43 @@ private fun ClipControls(playback: ClipPlayback, fullscreen: Boolean, onToggleFu
                 contentDescription = null,
             )
         }
-        Text(formatClock(playback.positionMs), style = MaterialTheme.typography.labelMedium)
-        Slider(
+        Text(
+            formatClock(playback.positionMs),
+            style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+        )
+        PlayerSlider(
             value = dragged ?: (playback.positionMs.toFloat() / duration).coerceIn(0f, 1f),
             onValueChange = { dragged = it },
             onValueChangeFinished = {
                 dragged?.let { playback.seekTo((it * duration).toLong()) }
                 dragged = null
             },
+            sliderStyle = sliderStyle,
+            isPlaying = isClipPlaying,
             enabled = playback.durationMs > 0,
             // The wheel over the bar moves the clip, five seconds a notch.
             modifier = Modifier.weight(1f).wheelSteps { notches ->
                 if (playback.durationMs > 0) playback.seekTo((playback.positionMs - (notches * CLIP_WHEEL_SEEK_MS).toLong()).coerceIn(0L, playback.durationMs))
             },
         )
-        Text(formatClock(playback.durationMs), style = MaterialTheme.typography.labelMedium)
+        Text(
+            formatClock(playback.durationMs),
+            style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+        )
         Icon(
             if (playback.volume <= 0.001f) Icons.AutoMirrored.Rounded.VolumeOff else Icons.AutoMirrored.Rounded.VolumeUp,
             contentDescription = null,
             modifier = Modifier.size(20.dp),
         )
-        Slider(
-            value = playback.volume,
-            onValueChange = { playback.volume = it },
+        StyledVolumeTrack(
+            volume = playback.volume,
+            isPlaying = isClipPlaying,
+            activeColor = MaterialTheme.colorScheme.primary,
+            inactiveColor = MaterialTheme.colorScheme.surfaceVariant,
+            onVolumeChange = { playback.volume = it },
+            onVolumeChangeFinished = {},
             // And over the volume, five per cent a notch.
-            modifier = Modifier.width(110.dp).wheelSteps { notches -> playback.volume = (playback.volume - notches * 0.05f).coerceIn(0f, 1f) },
+            modifier = Modifier.width(110.dp).height(24.dp).wheelSteps { notches -> playback.volume = (playback.volume - notches * 0.05f).coerceIn(0f, 1f) },
         )
         IconButton(onClick = onToggleFullscreen, shapes = IconButtonDefaults.shapes()) {
             Icon(if (fullscreen) Icons.Rounded.FullscreenExit else Icons.Rounded.Fullscreen, contentDescription = null)
@@ -368,8 +386,9 @@ internal fun HomeClipsShelf(
     playerViewModel: PlayerViewModel,
     clips: List<Clip> = ArtistClips.homeClips.collectAsState().value,
 ) {
+    val orderedClips = remember(clips) { ArtistClips.orderHomeClipsByDate(clips) }
     var watching by remember { mutableStateOf<Clip?>(null) }
-    if (clips.isEmpty()) return
+    if (orderedClips.isEmpty()) return
 
     Column {
         ArtistSectionTitle(str("home_clips_title"), onOpen = null)
@@ -378,7 +397,7 @@ internal fun HomeClipsShelf(
             horizontalArrangement = Arrangement.spacedBy(16.dp),
             fadeColor = MaterialTheme.colorScheme.background,
         ) {
-            items(clips, key = { it.url }) { clip -> ClipCard(clip) { watching = clip } }
+            items(orderedClips, key = { it.url }) { clip -> ClipCard(clip) { watching = clip } }
         }
     }
     watching?.let { clip -> ClipPlayerDialog(clip, playerViewModel, onDismiss = { watching = null }) }

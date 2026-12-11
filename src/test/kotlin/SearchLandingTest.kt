@@ -239,17 +239,10 @@ class SearchLandingTest {
     // ── New from your artists ──
 
     @Test
-    fun testLikedArtistUpdatesSkipWhatIsAlreadyLiked() {
+    fun testTheReleasesShelfIsFedByTheFavouriteArtists() {
         val vm = source("ui/home/HomeViewModel.kt")
-        assertTrue(vm.contains("fetchLikedArtistUpdates"), "The shelf has to be built from the liked list")
-        assertTrue(
-            vm.contains("it.id !in likedIds"),
-            "A song already liked is not news, and would fill the shelf with what is already known",
-        )
-        assertTrue(
-            vm.contains("ARTIST_UPDATE_SOURCES = 10"),
-            "One request per artist, on the home screen's critical path: a handful, not all of them",
-        )
+        assertTrue(vm.contains("fetchFavoriteArtistReleases(target)"), "The shelf has to be built from the artists followed")
+        assertTrue(vm.contains("ArtistRelease.latestOf("), "Newest first, with an album's songs collapsed (ArtistReleaseTest)")
     }
 
     // ── Localisation ──
@@ -278,7 +271,7 @@ class SearchLandingTest {
     fun testFrenchReadsNaturally() {
         val fr = table("fr")
         assertEquals("Recherches récentes", fr["search_recent_searches"])
-        assertEquals("Nouveautés de vos artistes", fr["home_from_your_artists"])
+        assertEquals("Nouveautés", fr["home_from_your_artists"])
         assertEquals("Nouveautés du moment", fr["chart_kind_trending"])
     }
 

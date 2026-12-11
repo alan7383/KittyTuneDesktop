@@ -330,8 +330,10 @@ class SettingsSearchTest {
             content.contains("SettingsSearchField(searchQuery, onSearchQueryChange, Modifier.width(320.dp))"),
             "Search field in the pane must have adequate width (320dp) to fit placeholder text without compression"
         )
+        val sharedSearchField = File("src/main/kotlin/com/alananasss/kittytune/ui/common/AppSearchField.kt").readText()
         assertTrue(
-            searchFieldSection.contains("surfaceContainerHigh"),
+            searchFieldSection.contains("surfaceContainerHigh") ||
+                (searchFieldSection.contains("AppSearchField(") && sharedSearchField.contains("surfaceContainerHigh")),
             "Search field should use surfaceContainerHigh for consistent pill styling"
         )
     }

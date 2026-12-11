@@ -449,20 +449,26 @@ object BeatAnalyzer {
     }
 
     /**
-     * First block where energy reaches and sustains near body level, snapped forward
-     * onto the beat grid. Null when the track starts hot (no intro worth skipping).
+     * First block where sustained musical/vocal activity begins, snapped *down* onto the beat grid
+     * so quiet vocal openings or soft intros are never skipped (#22). Null when the track starts
+     * early or has no genuine silent/sparse intro worth trimming.
      */
     fun detectMixIn(env: FloatArray, firstBeatOffsetMs: Long, periodMs: Float): Long? {
-        if (env.size < 8) return null
+        if (env.size < 8 || periodMs <= 0f) return null
         val ref = percentile(env, 0.75f)
         if (ref <= 0f) return null
 
+        // Sensitive enough to catch soft vocals and acoustic verses (0.28 / 0.22 of body level,
+        // above an absolute noise floor so near-silence / tape hiss can still be skipped).
+        val triggerLevel = maxOf(0.28f * ref, 0.015f)
+        val sustainLevel = maxOf(0.22f * ref, 0.012f)
+
         var candidateBlock = -1
         for (i in 0 until env.size - 4) {
-            if (env[i] >= 0.55f * ref &&
-                env[i + 1] >= 0.4f * ref &&
-                env[i + 2] >= 0.4f * ref &&
-                env[i + 3] >= 0.4f * ref
+            if (env[i] >= triggerLevel &&
+                env[i + 1] >= sustainLevel &&
+                env[i + 2] >= sustainLevel &&
+                env[i + 3] >= sustainLevel
             ) {
                 candidateBlock = i
                 break
@@ -471,10 +477,13 @@ object BeatAnalyzer {
         if (candidateBlock <= 0) return null
 
         val candidateMs = candidateBlock.toLong() * ENERGY_BLOCK_MS
-        if (candidateMs > MAX_INTRO_SKIP_MS) return null
+        if (candidateMs < LyricsIntroGuard.MIN_USEFUL_INTRO_SKIP_MS || candidateMs > MAX_INTRO_SKIP_MS) return null
 
-        val k = kotlin.math.ceil((candidateMs - firstBeatOffsetMs) / periodMs.toDouble()).toLong()
-        return (firstBeatOffsetMs + max(0L, k) * periodMs.toDouble()).roundToLong()
+        // Floor (never ceil) onto a 4-beat bar boundary so we enter on the bar *before* vocals/body.
+        val barMs = periodMs.toDouble() * 4.0
+        val k = kotlin.math.floor((candidateMs - firstBeatOffsetMs) / barMs).toLong()
+        val snapped = (firstBeatOffsetMs + max(0L, k) * barMs).roundToLong()
+        return snapped.takeIf { it >= LyricsIntroGuard.MIN_USEFUL_INTRO_SKIP_MS && it <= MAX_INTRO_SKIP_MS }
     }
 
     /**

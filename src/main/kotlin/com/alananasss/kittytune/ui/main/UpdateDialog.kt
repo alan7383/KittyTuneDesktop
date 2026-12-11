@@ -16,6 +16,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -465,6 +466,25 @@ fun UpdateDialog(
     }
 }
 
+internal sealed interface ReleaseNotePart {
+    data class Line(val text: String) : ReleaseNotePart
+    data class Image(val url: String) : ReleaseNotePart
+}
+
+private val NOTE_IMAGE = Regex("""!\[[^\]]*]\((https://[^\s)]+)\)|<img\b[^>]*\bsrc="(https://[^"]+)"[^>]*>""", RegexOption.IGNORE_CASE)
+private val NOTE_TAG = Regex("""</?[a-zA-Z][^>]*>""")
+
+/**
+ * Release notes are written for GitHub: their images are taken out to be drawn, and their HTML is dropped. Up to
+ * 2.0.0 the tags were shown as text, so the notes those versions read carry none: "is here![](banner)" leaves them
+ * "is here!".
+ */
+internal fun releaseNoteParts(markdown: String): List<ReleaseNotePart> = markdown.lines().flatMap { line ->
+    val images = NOTE_IMAGE.findAll(line).map { ReleaseNotePart.Image(it.groupValues[1].ifEmpty { it.groupValues[2] }) }.toList()
+    val text = line.replace(NOTE_IMAGE) { if (it.value.startsWith("!")) "!" else "" }.replace(NOTE_TAG, "").trim()
+    listOfNotNull(text.takeIf { it.isNotEmpty() && it != "!" }?.let { ReleaseNotePart.Line(it) }) + images
+}
+
 @Composable
 fun MarkdownText(
     markdown: String,
@@ -475,11 +495,17 @@ fun MarkdownText(
     val linkColor = MaterialTheme.colorScheme.primary
 
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        val lines = markdown.lines()
-        for (line in lines) {
-            val trimmed = line.trim()
-            if (trimmed.isEmpty()) continue
-
+        for (part in releaseNoteParts(markdown)) {
+            if (part is ReleaseNotePart.Image) {
+                coil3.compose.AsyncImage(
+                    model = part.url,
+                    contentDescription = null,
+                    contentScale = androidx.compose.ui.layout.ContentScale.FillWidth,
+                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)),
+                )
+                continue
+            }
+            val trimmed = (part as ReleaseNotePart.Line).text
             when {
                 trimmed.startsWith("### ") -> {
                     val annotated = parseInlineMarkdown(trimmed.removePrefix("### "), linkColor)

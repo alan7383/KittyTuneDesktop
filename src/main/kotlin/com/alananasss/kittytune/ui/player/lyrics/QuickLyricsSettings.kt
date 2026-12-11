@@ -453,8 +453,8 @@ private fun ColumnScope.LookTab(viewModel: PlayerViewModel, knobs: ModeKnobs, is
             title = str("full_player_cover_zoom"),
             value = viewModel.fullPlayerCoverScale,
             valueText = "${(viewModel.fullPlayerCoverScale * 100).roundToInt()}%",
-            range = 0.6f..1.4f,
-            steps = 15,
+            range = 0.9f..2.0f,
+            steps = 21,
             onChange = { viewModel.updateFullPlayerCoverScale(it) },
             onReset = { viewModel.updateFullPlayerCoverScale(1f) },
         )
@@ -642,6 +642,22 @@ private fun ColumnScope.FeaturesTab(
             oneLine = it
             prefs.setOneLineLyricsEnabled(it)
         },
+    )
+    AnimatedVisibility(oneLine) {
+        SwitchRow(
+            icon = Icons.Rounded.MusicNote,
+            title = str("pref_lyrics_one_line_idle_note"),
+            subtitle = str("pref_lyrics_one_line_idle_note_sub"),
+            checked = viewModel.oneLineIdleNote,
+            onChange = { viewModel.updateOneLineIdleNote(it) },
+        )
+    }
+    SwitchRow(
+        icon = Icons.Rounded.Tag,
+        title = str("pref_lyrics_hide_section_tags"),
+        subtitle = str("pref_lyrics_hide_section_tags_sub"),
+        checked = viewModel.hidePlainSectionTags,
+        onChange = { viewModel.updateHidePlainSectionTags(it) },
     )
     SwitchRow(
         icon = Icons.Rounded.RecordVoiceOver,

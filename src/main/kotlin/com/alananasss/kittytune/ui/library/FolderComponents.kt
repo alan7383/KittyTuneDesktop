@@ -37,6 +37,7 @@ import com.alananasss.kittytune.ui.game.SnakeGameLauncher
 import com.alananasss.kittytune.ui.game.SnakeGameMode
 import com.alananasss.kittytune.ui.game.SnakeGameRequest
 import com.alananasss.kittytune.core.EscapableAlertDialog
+import com.alananasss.kittytune.core.pluralStr
 import com.alananasss.kittytune.core.str
 import com.alananasss.kittytune.core.trackTextInput
 import com.alananasss.kittytune.data.DownloadManager
@@ -738,6 +739,7 @@ fun LibraryPlaylistOptionsDialog(
                             playlist.permalinkUrl ?: "",
                             playlist.urn ?: ""
                         )
+                        if (!isPlaylistLiked) com.alananasss.kittytune.data.LikeRepository.rememberPlaylistLike(playlist)
                     }
                 )
                 add(LibraryPlaylistActionItem(Icons.Rounded.Info, str("menu_playlist_details")) {
@@ -856,7 +858,7 @@ fun LibraryPlaylistOptionsDialog(
                         subtitleParts.add(str("lib_playlists"))
                         playlist.user?.username?.let { subtitleParts.add(it) }
                         val count = if (tracks.isNotEmpty()) tracks.size else (playlist.trackCount ?: 0)
-                        if (count > 0) subtitleParts.add(str("playlist_num_tracks", count))
+                        if (count > 0) subtitleParts.add(pluralStr("playlist_num_tracks", count))
                         Text(
                             text = subtitleParts.joinToString(" • "),
                             style = MaterialTheme.typography.bodyMedium,

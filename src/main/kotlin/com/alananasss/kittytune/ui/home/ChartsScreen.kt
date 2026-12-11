@@ -26,6 +26,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
+import com.alananasss.kittytune.core.pluralStr
 import com.alananasss.kittytune.core.str
 import com.alananasss.kittytune.data.SessionManager
 import com.alananasss.kittytune.domain.Track
@@ -158,7 +159,7 @@ internal fun ChartsContent(
                                 color = MaterialTheme.colorScheme.surfaceContainer,
                             ) {
                                 Text(
-                                    text = str("playlist_num_tracks", entries.size),
+                                    text = pluralStr("playlist_num_tracks", entries.size),
                                     style = MaterialTheme.typography.labelLarge,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 1,
@@ -457,7 +458,7 @@ fun ChartPlaylistCard(
                 )
                 Spacer(Modifier.height(4.dp))
                 val subtitle = when {
-                    playlist.trackCount != null && playlist.trackCount > 0 -> str("playlist_num_tracks", playlist.trackCount)
+                    playlist.trackCount != null && playlist.trackCount > 0 -> pluralStr("playlist_num_tracks", playlist.trackCount)
                     !playlist.user?.username.isNullOrBlank() -> playlist.user.username
                     else -> str("lib_playlists")
                 }
