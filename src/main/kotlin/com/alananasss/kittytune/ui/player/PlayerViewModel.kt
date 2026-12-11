@@ -6069,19 +6069,14 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
             isWaveLoading = true
             try {
                 val exclude = playedTrackIds + _queue.map { it.id }
-                // The first press starts from a quick handful and lets the full batch follow into the queue; waiting
-                // for the full one took the better part of half a minute.
-                val batch = if (changingMode) {
-                    com.alananasss.kittytune.data.wave.MyWave.nextBatch(mode, exclude)
-                } else {
-                    com.alananasss.kittytune.data.wave.MyWave.quickBatch(mode, exclude)
-                        .ifEmpty { com.alananasss.kittytune.data.wave.MyWave.nextBatch(mode, exclude) }
-                }
+                // Starts from a quick handful and lets the full batch follow into the queue; waiting for the full one
+                // took the better part of half a minute. A change of mode does the same and moves on from the song
+                // playing too: it used to wait for a full batch and change only what came after the current song, so
+                // the new mode was not heard until that song ended.
+                val batch = com.alananasss.kittytune.data.wave.MyWave.quickBatch(mode, exclude)
+                    .ifEmpty { com.alananasss.kittytune.data.wave.MyWave.nextBatch(mode, exclude) }
                 if (batch.isEmpty()) {
                     emitUiEvent(str("wave_nothing_yet"))
-                } else if (changingMode) {
-                    clearUpcoming()
-                    appendToQueue(batch)
                 } else {
                     playPlaylist(
                         tracks = batch,
