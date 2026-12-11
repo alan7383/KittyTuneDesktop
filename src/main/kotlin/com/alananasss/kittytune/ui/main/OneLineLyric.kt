@@ -42,6 +42,7 @@ import com.alananasss.kittytune.ui.player.lyrics.LyricsScrolling
 import com.alananasss.kittytune.ui.player.lyrics.LyricsUtils
 import com.alananasss.kittytune.ui.player.lyrics.rememberSmoothPosition
 import com.alananasss.kittytune.ui.player.lyrics.separateBackingVocals
+import com.alananasss.kittytune.ui.player.lyrics.shouldShowFloatingLyricChipContent
 import com.alananasss.kittytune.ui.player.lyrics.withEvenWords
 
 /**
@@ -56,7 +57,11 @@ import com.alananasss.kittytune.ui.player.lyrics.withEvenWords
 @Composable
 internal fun FloatingLyricChip(vm: PlayerViewModel, modifier: Modifier = Modifier, visible: Boolean = true) {
     val syncedLines = vm.lyricsLines
-    val plainText = vm.rawPlainLyrics.orEmpty()
+    val rawPlain = vm.rawPlainLyrics.orEmpty()
+    val hideSectionTags = vm.hidePlainSectionTags
+    val plainText = remember(rawPlain, hideSectionTags) {
+        LyricsUtils.formatPlainLyricsForDisplay(rawPlain, hideSectionTags)
+    }
     val plainSpeed = vm.effectivePlainAutoScrollSpeed
     // Whenever the words have no timings, whatever the auto-scroll switch says: the card is the only place they move.
     val followsPlain = plainText.isNotBlank() && (vm.lyricsMode == LyricsMode.PLAIN || syncedLines.isEmpty())
@@ -67,11 +72,29 @@ internal fun FloatingLyricChip(vm: PlayerViewModel, modifier: Modifier = Modifie
     }
     val lines = if (followsPlain) plainLines else syncedLines
     val isTimed = (followsPlain || vm.lyricsMode == LyricsMode.SYNCED) && lines.isNotEmpty() && !vm.isLyricsLoading
+    val canEvaluate = visible && isTimed
+    // Compute the active line before AnimatedVisibility so disabling "Note icon during breaks"
+    // collapses the entire chip during silences instead of rendering an empty pill or note icon.
+    val positionState = if (canEvaluate) {
+        rememberSmoothPosition({ vm.currentPosition }, vm.isPlaying, vm.effectsState.speed, slow = true)
+    } else {
+        null
+    }
+    val lyricsOffset = if (followsPlain) 0L else vm.lyricsOffset
+    val activeIndex by remember(lines, lyricsOffset, positionState) {
+        derivedStateOf {
+            if (positionState == null) -1
+            else LyricsUtils.activeLineIndex(lines, (positionState.value + lyricsOffset).toLong())
+        }
+    }
+    val active = lines.getOrNull(activeIndex)
+    val showsWords = active != null && !active.isInstrumental && active.text.isNotBlank()
+    val showIdleNote = vm.oneLineIdleNote
     val gapPx = with(androidx.compose.ui.platform.LocalDensity.current) { CHIP_GAP.roundToPx() }
     val maxChipPx = with(androidx.compose.ui.platform.LocalDensity.current) { (MAX_LINE_WIDTH + 40.dp).roundToPx() }
 
     AnimatedVisibility(
-        visible = visible && isTimed,
+        visible = canEvaluate && shouldShowFloatingLyricChipContent(showsWords, showIdleNote),
         enter = fadeIn(tween(220)) + scaleIn(tween(260, easing = FastOutSlowInEasing), initialScale = 0.9f),
         exit = fadeOut(tween(180, easing = FastOutSlowInEasing)) + scaleOut(tween(200, easing = FastOutSlowInEasing), targetScale = 0.9f),
         modifier = modifier.layout { measurable, constraints ->
@@ -81,16 +104,6 @@ internal fun FloatingLyricChip(vm: PlayerViewModel, modifier: Modifier = Modifie
             layout(chip.width, 0) { chip.place(0, -chip.height - gapPx) }
         },
     ) {
-        // The smooth state feeds two derived things only: the active index (recomputed per frame,
-        // but observed only when the line actually changes) and the fill (read in its draw phase).
-        // Reading it as a value here, as this used to, recomposed the whole chip at 60 fps.
-        val positionState = rememberSmoothPosition({ vm.currentPosition }, vm.isPlaying, vm.effectsState.speed, slow = true)
-        val lyricsOffset = if (followsPlain) 0L else vm.lyricsOffset
-        val activeIndex by remember(lines, lyricsOffset) {
-            derivedStateOf { LyricsUtils.activeLineIndex(lines, (positionState.value + lyricsOffset).toLong()) }
-        }
-        val active = lines.getOrNull(activeIndex)
-        val showsWords = active != null && !active.isInstrumental && active.text.isNotBlank()
         val scheme = MaterialTheme.colorScheme
         // Quiet: one step above the panel, hardly raised and with no outline, so it reads as part of the bar and the
         // words are what stands out. It was the lightest thing on the screen, with a rim and a deep shadow.
@@ -122,7 +135,7 @@ internal fun FloatingLyricChip(vm: PlayerViewModel, modifier: Modifier = Modifie
                             tint = scheme.onSurfaceVariant,
                             modifier = Modifier.size(16.dp),
                         )
-                    } else {
+                    } else if (positionState != null) {
                         // A line timed only as a whole gets the words spread across it, so it fills in as smoothly as one
                         // timed word by word; the next line's start is where it ends when it has no end of its own.
                         SungLine(vm, line.withEvenWords(lines.getOrNull(index + 1)?.startTime), { positionState.value + lyricsOffset }, isEven = line.words.isEmpty())

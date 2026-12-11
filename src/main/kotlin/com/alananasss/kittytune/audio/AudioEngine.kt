@@ -18,7 +18,6 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.ShortBuffer
 import java.util.concurrent.atomic.AtomicReference
-import javax.sound.sampled.FloatControl
 import javax.sound.sampled.SourceDataLine
 import kotlin.concurrent.thread
 import javax.sound.sampled.AudioFormat as JavaAudioFormat
@@ -274,11 +273,14 @@ class AudioEngine(private val isolated: Boolean = false) {
      * Per-track trim in dB, added on top of [volume] (issue #33).
      *
      * Kept apart from [volume] so the slider keeps meaning what it says: the trim belongs to the
-     * track and follows it, the slider belongs to the session. Applied at the output line's gain
-     * control rather than to the samples, which is why a boost cannot clip anything of ours — the
-     * mixer is doing it, downstream of our float pipeline and its limiter.
+     * track and follows it, the slider belongs to the session. Applied in [outputGain] right
+     * before writing to the output line (with soft-knee headroom for positive boosts), leaving
+     * the line's native `MASTER_GAIN` at unity.
      */
+    @Volatile
     private var trackGainDb: Float = 0f
+
+    private val outputGain = OutputGainStage(outputSampleRate, outputChannels)
 
     private class SeekRequest(val positionMs: Long, val warmUp: Boolean = false)
 
@@ -591,14 +593,12 @@ class AudioEngine(private val isolated: Boolean = false) {
     fun setVolume(v: Float) {
         if (released) return
         volume = if (v <= 0.001f) 0f else v.coerceIn(0f, 1f)
-        applyLineVolume()
     }
 
     /** @param db the current track's trim, clamped to [TRACK_GAIN_MIN_DB]..[TRACK_GAIN_MAX_DB]. */
     fun setTrackGainDb(db: Float) {
         if (released) return
         trackGainDb = db.coerceIn(TRACK_GAIN_MIN_DB, TRACK_GAIN_MAX_DB)
-        applyLineVolume()
     }
 
     fun getVolume(): Float = volume
@@ -991,7 +991,7 @@ class AudioEngine(private val isolated: Boolean = false) {
                     // reached us, and only a fresh URL can fix it.
                     setOption("reconnect_on_http_error", "429,5xx")
                     setOption("reconnect_delay_max", "2")
-                    setOption("rw_timeout", "3000000") // 3s timeout
+                    setOption("rw_timeout", "5000000") // 5s timeout for slow CDN edge bursts (#17)
                     setOption("tcp_nodelay", "1")
                 }
                 sampleRate = outputSampleRate
@@ -1316,6 +1316,7 @@ class AudioEngine(private val isolated: Boolean = false) {
                     initializedDsp.get()?.forEach { it.flush() }
                     liveBeat.onFlush(seek.toDouble())
                     localLine?.flush()
+                    outputGain.reset()
                     if (!seekRequest.compareAndSet(request, null)) continue
 
                     if (request.warmUp && paused) {
@@ -1629,19 +1630,30 @@ class AudioEngine(private val isolated: Boolean = false) {
 
     private fun writeToLine(samples: ShortArray, count: Int, localLine: SourceDataLine?) {
         val l = localLine ?: line ?: return
-        val requiredBytes = count * 2
-        if (lineWriteBuffer.size < requiredBytes) {
-            lineWriteBuffer = ByteArray(requiredBytes)
+        val totalFrames = count / outputChannels
+        if (totalFrames <= 0) return
+        val maxChunkFrames = OutputGainStage.CHUNK_FRAMES
+        val maxChunkBytes = minOf(totalFrames, maxChunkFrames) * outputChannels * 2
+        if (lineWriteBuffer.size < maxChunkBytes) {
+            lineWriteBuffer = ByteArray(maxChunkBytes)
         }
-        var bi = 0
-        for (i in 0 until count) {
-            val s = samples[i].toInt()
-            lineWriteBuffer[bi++] = (s and 0xFF).toByte()
-            lineWriteBuffer[bi++] = ((s shr 8) and 0xFF).toByte()
-        }
-        try {
-            l.write(lineWriteBuffer, 0, requiredBytes)
-        } catch (_: Exception) {
+        var frameOffset = 0
+        while (frameOffset < totalFrames && !stopFlag) {
+            val chunkFrames = minOf(maxChunkFrames, totalFrames - frameOffset)
+            val targetGain = OutputGainStage.linearGainFor(volume, trackGainDb)
+            val bytes = outputGain.renderChunk(
+                samples = samples,
+                sampleOffset = frameOffset * outputChannels,
+                frames = chunkFrames,
+                targetGain = targetGain,
+                outBytes = lineWriteBuffer,
+            )
+            try {
+                l.write(lineWriteBuffer, 0, bytes)
+            } catch (_: Exception) {
+                return
+            }
+            frameOffset += chunkFrames
         }
     }
 
@@ -1650,25 +1662,13 @@ class AudioEngine(private val isolated: Boolean = false) {
         val fmt = JavaAudioFormat(
             outputSampleRate.toFloat(), 16, outputChannels, true, false,
         )
-        val l = openPlaybackLine(fmt, outputSampleRate * outputChannels * 2 * 200 / 1000)
-        applyLineVolume(l)
-        return l
-    }
-
-    private fun applyLineVolume(targetLine: SourceDataLine? = line) {
-        val l = targetLine ?: return
-        try {
-            if (l.isControlSupported(FloatControl.Type.MASTER_GAIN)) {
-                val ctrl = l.getControl(FloatControl.Type.MASTER_GAIN) as FloatControl
-                // Silent stays silent whatever the track's trim says, so muting is never
-                // undone by a track that happens to carry a boost.
-                val db = if (volume <= 0.0001f) ctrl.minimum
-                else ((20.0 * Math.log10(volume.toDouble())).toFloat() + trackGainDb)
-                    .coerceIn(ctrl.minimum, ctrl.maximum)
-                ctrl.value = db
-            }
-        } catch (_: Exception) {
-        }
+        // Leave MASTER_GAIN untouched at its 0 dB default: OpenJDK's DirectAudioDevice.nWrite
+        // corrupts audio for gains in (0.99, 1.01) \ {1.0} when GetByteArrayElements pins without
+        // copying (GraalVM Native Image). Volume and track trim are applied in [outputGain].
+        outputGain.reset()
+        // 400 ms hardware buffer cushions brief GC / CDN hiccups without affecting seek/pause
+        // (flush/stop silence it immediately, and audiblePositionMs subtracts queuedMs) (#17).
+        return openPlaybackLine(fmt, outputSampleRate * outputChannels * 2 * 400 / 1000)
     }
 
     private fun closeLineInstance(localLine: SourceDataLine?, drain: Boolean = true) {
@@ -1725,6 +1725,7 @@ class AudioEngine(private val isolated: Boolean = false) {
         worker = null
         reapFinishedWorkers()
         silenceAndCloseLater(line)
+        outputGain.reset()
         if (stretcherState.isInitialized()) stretcher.flush()
         if (limiterState.isInitialized()) limiter.flush()
         initializedDsp.get()?.forEach { it.flush() }

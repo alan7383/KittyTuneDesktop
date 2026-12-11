@@ -87,7 +87,11 @@ class SidebarLyricsToolbarSmokeTest {
                 tap(assertNotNull(description(str("player_lyrics"))))
                 advance()
                 val search = assertNotNull(description(str("lyrics_manual_search")), "Expected the toolbar. Visible labels: " + nodes().mapNotNull { it.config.getOrNull(SemanticsProperties.ContentDescription) })
-                val settings = assertNotNull(description(str("pref_lyrics_title")))
+                // The Lyrics tab above has the same label: the button is the one on the search button's row.
+                val settings = assertNotNull(nodes().firstOrNull { node ->
+                    str("pref_lyrics_title") in node.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty() &&
+                        kotlin.math.abs(node.boundsInRoot.center.y - search.boundsInRoot.center.y) < 2f
+                })
                 assertTrue(search.boundsInRoot.center.x < settings.boundsInRoot.center.x)
                 tap(search)
                 advance()

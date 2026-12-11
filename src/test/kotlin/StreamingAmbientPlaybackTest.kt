@@ -57,7 +57,7 @@ class StreamingAmbientPlaybackTest {
         val pcm = byteArrayOf(1, 2, 3, 4, 5, 6, 7, 8)
         val playback = StreamingAmbientPlayback(
             { source(if (opens.incrementAndGet() <= 2) pcm else byteArrayOf()) { closes.incrementAndGet() } },
-            { output.line }, 0.4f, { ready.incrementAndGet() },
+            { output.line }, 1f, { ready.incrementAndGet() },
         )
         playback.start()
         playback.start()
@@ -116,15 +116,68 @@ class StreamingAmbientPlaybackTest {
         assertEquals(0, opens.get())
     }
 
-    @Test fun gainIsSetBeforePlaybackAndTracksVolumeChanges() {
+    @Test fun volumeScalesPcmInSoftwareWithoutTouchingMasterGain() {
         val gain = object : FloatControl(FloatControl.Type.MASTER_GAIN, -80f, 6f, 0.1f, -1, 0f, "dB") { }
-        val output = Output(blockWrites = true, gain = gain)
-        val playback = StreamingAmbientPlayback({ source(ByteArray(8)) }, { output.line }, 0.5f)
+        val output = Output(gain = gain)
+        // Two stereo frames of +10000 on both channels (LE 16-bit: 0x2710 -> 0x10, 0x27).
+        val pcm = byteArrayOf(0x10, 0x27, 0x10, 0x27, 0x10, 0x27, 0x10, 0x27)
+        val reads = AtomicInteger()
+        val playback = StreamingAmbientPlayback(
+            {
+                val round = reads.incrementAndGet()
+                when (round) {
+                    1 -> source(pcm)
+                    else -> source(byteArrayOf())
+                }
+            },
+            { output.line },
+            initialVolume = 0.5f,
+        )
         playback.start()
-        assertTrue(output.writing.await(5, TimeUnit.SECONDS))
-        assertEquals(-6.0206f, gain.value, 0.001f)
-        playback.setVolume(0f)
-        assertEquals(-80f, gain.value, 0f)
+        assertTrue(output.closed.await(5, TimeUnit.SECONDS))
+        // MASTER_GAIN must remain untouched at 0 dB so DirectAudioDevice.nWrite stays on its zero-copy path.
+        assertEquals(0f, gain.value, 0f)
+        val rendered = output.bytes.toByteArray()
+        assertEquals(pcm.size, rendered.size)
+        for (i in 0 until rendered.size step 2) {
+            val sample = ((rendered[i + 1].toInt() shl 8) or (rendered[i].toInt() and 0xFF)).toShort().toInt()
+            assertEquals(5000, sample)
+        }
+        playback.close()
+    }
+
+    @Test fun volumeChangesTakeEffectDuringPlayback() {
+        val output = Output()
+        // 512 frames (2048 bytes) per chunk at +10000 so a 10 ms ramp settles within the second read.
+        val block = ByteArray(2048) { idx -> if (idx % 2 == 0) 0x10 else 0x27 }
+        val reads = AtomicInteger()
+        lateinit var playback: StreamingAmbientPlayback
+        playback = StreamingAmbientPlayback(
+            {
+                when (reads.incrementAndGet()) {
+                    1 -> source(block)
+                    2 -> {
+                        playback.setVolume(0f)
+                        source(block)
+                    }
+                    3 -> source(block)
+                    else -> source(byteArrayOf())
+                }
+            },
+            { output.line },
+            initialVolume = 0.995f,
+        )
+        playback.start()
+        assertTrue(output.closed.await(5, TimeUnit.SECONDS))
+        val rendered = output.bytes.toByteArray()
+        assertEquals(block.size * 3, rendered.size)
+        // First block rendered cleanly at 0.995 (the exact range that broke DirectAudioDevice.nWrite).
+        val firstSample = ((rendered[1].toInt() shl 8) or (rendered[0].toInt() and 0xFF)).toShort().toInt()
+        assertEquals(9950, firstSample)
+        // Last block settled cleanly to digital silence after setVolume(0f).
+        val lastOffset = rendered.size - 2
+        val lastSample = ((rendered[lastOffset + 1].toInt() shl 8) or (rendered[lastOffset].toInt() and 0xFF)).toShort().toInt()
+        assertEquals(0, lastSample)
         playback.close()
     }
 }

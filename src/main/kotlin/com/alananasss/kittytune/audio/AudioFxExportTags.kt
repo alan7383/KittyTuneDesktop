@@ -5,7 +5,7 @@ import com.alananasss.kittytune.ui.player.AudioEffectsState
 import okhttp3.Request
 import org.jaudiotagger.audio.AudioFileIO
 import org.jaudiotagger.tag.FieldKey
-import org.jaudiotagger.tag.images.ArtworkFactory
+import org.jaudiotagger.tag.images.StandardArtwork
 import java.io.File
 import java.util.concurrent.TimeUnit
 
@@ -24,7 +24,7 @@ internal object AudioFxExportTags {
             track.displayArtist.takeIf { it.isNotBlank() }?.let { tag.setField(FieldKey.ARTIST, it) }
             tag.setField(FieldKey.COMMENT, "KittyTune FX · ${speedLabel(effects)}")
             artwork(track)?.let { bytes ->
-                val art = ArtworkFactory.getNew().apply {
+                val art = CoverArtwork().apply {
                     binaryData = bytes
                     mimeType = if (bytes.size > 3 && bytes[0] == 0x89.toByte()) "image/png" else "image/jpeg"
                     pictureType = 3
@@ -52,4 +52,17 @@ internal object AudioFxExportTags {
             response.body?.bytes()?.takeIf { it.size in 1..8_000_000 }
         }
     }.getOrNull()
+}
+
+/**
+ * A cover whose size is read by Skia. A FLAC file stores it, and jaudiotagger reads it with AWT's images: without
+ * AWT's library, as in the native build, that failed and the exported file kept none of its tags.
+ */
+internal class CoverArtwork : StandardArtwork() {
+    override fun setImageFromData(): Boolean {
+        val image = com.alananasss.kittytune.core.image.SkiaImages.decode(binaryData) ?: return false
+        width = image.width
+        height = image.height
+        return true
+    }
 }

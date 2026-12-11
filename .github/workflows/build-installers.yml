@@ -31,6 +31,9 @@ on:
 
 env:
   GRADLE_OPTS: -Dorg.gradle.jvmargs=-Xmx4g
+  # scripts/gradle-retry.sh: a runner can lose a repository for a few minutes, and one lost job holds back the release.
+  GRADLE_RETRY_ATTEMPTS: '6'
+  GRADLE_RETRY_DELAY_SECONDS: '60'
   # The GraalVM CE download goes through the GitHub releases API: authenticated, it is not rate limited.
   GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
@@ -135,7 +138,10 @@ jobs:
           ARM64_GRAAL_ARGS: ${{ inputs.macos_arm64_graal_args }}
         run: |
           GRAAL_ARGS=""
-          if [ "${{ matrix.arch }}" = "arm64" ]; then
+          RAM_GB=$(( $(sysctl -n hw.memsize) / 1073741824 ))
+          echo "runner: $(sysctl -n hw.ncpu) cores, ${RAM_GB} GB"
+          # Now and then the same label gives a 14 GB machine, where the defaults fit and take 15 minutes.
+          if [ "${{ matrix.arch }}" = "arm64" ] && [ "$RAM_GB" -lt 14 ]; then
             # native-image peaks at ~9.5 GB (8+ GB during analysis). Capped below that on the 7 GB runner, its
             # GC never frees enough and the build stalls in analysis for hours. A 9 GB heap lets macOS swap to
             # the SSD instead: slow, but it progresses. One thread keeps the per-thread compile peaks down.
@@ -421,11 +427,10 @@ jobs:
           name: ${{ github.ref_type == 'tag' && github.ref_name || 'KittyTune Desktop v1.0.20' }}
           draft: false
           prerelease: false
-          # "latest" stays on the 1.9 JVM bridge for now: 1.8 and older only read /releases/latest and cannot install
-          # a native package themselves (on Windows the app does not come back and its shortcuts break). 1.9 and 2.x
-          # find 2.x from the release list (UpdateManager.newestRelease). Once 1.8 is gone, hand "latest" to 2.x
-          # with `gh release edit v2.x.y --latest` and set this back to "true".
-          make_latest: "false"
+          # 2.x holds "latest" since 2.1.0. 2.0.0 left it to the 1.9 JVM bridge for a while, because 1.8 and older
+          # only read /releases/latest and cannot install a native package themselves: whoever is still there has to
+          # go through 1.9 or install by hand, as the release notes say.
+          make_latest: "true"
           body_path: CHANGELOG_RELEASE.md
           files: ./release-files/*
         env:
@@ -456,6 +461,8 @@ jobs:
 
           changelog = re.sub(r'<p align="center">.*?</p>', '', changelog, flags=re.DOTALL)
           changelog = re.sub(r'<details>.*?</details>', '', changelog, flags=re.DOTALL)
+          # an image: Discord gets the banner below, and only the "!" is text
+          changelog = re.sub(r'!\[[^\]]*\]\([^)]*\)', '!', changelog)
           changelog = re.sub(r'\n{3,}', '\n\n', changelog).strip()
 
           if len(changelog) > 2200:

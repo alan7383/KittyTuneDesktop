@@ -15,7 +15,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.CalendarToday
+import androidx.compose.material.icons.rounded.Event
 import androidx.compose.material.icons.rounded.Comment
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Info
@@ -251,7 +251,7 @@ private fun ReleaseDatePill(track: Track) {
     val date = remember(track.id, track.releaseDate, track.createdAt) {
         com.alananasss.kittytune.ui.profile.ReleaseDate.shortText(track.releaseDate ?: track.createdAt)
     }
-    if (date.isNotEmpty()) StatPill(Icons.Rounded.CalendarToday, date)
+    if (date.isNotEmpty()) StatPill(Icons.Rounded.Event, date)
 }
 
 @Composable

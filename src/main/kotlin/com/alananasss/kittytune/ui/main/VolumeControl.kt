@@ -121,8 +121,11 @@ internal fun VolumeControl(
     onVolumeScrolled: (Float) -> Unit,
     onToggleMute: () -> Unit,
     shapes: IconButtonShapes = IconButtonDefaults.shapes(),
-    /** A right click on the speaker lists the output devices; see [OutputDevicePicker]. */
+    /** A right click on the speaker lists output + connected devices; see [OutputDevicePicker]. */
     onSelectDevice: (String) -> Unit = {},
+    onOpenSyncSettings: (() -> Unit)? = null,
+    externalDeviceMenuExpanded: Boolean = false,
+    onDismissExternalDeviceMenu: () -> Unit = {},
 ) {
     val style = rememberVolumeStyle()
     androidx.compose.runtime.CompositionLocalProvider(LocalWaveMoving provides isPlaying) {
@@ -142,7 +145,14 @@ internal fun VolumeControl(
             label = "volumeLayout",
         ) { usesPopup ->
             if (usesPopup) {
-                VolumeHoverControl(volume, style, onVolumeChange, onVolumeChangeFinished, onVolumeScrolled, onToggleMute, shapes = shapes, onSelectDevice = onSelectDevice)
+                VolumeHoverControl(
+                    volume, style, onVolumeChange, onVolumeChangeFinished, onVolumeScrolled, onToggleMute,
+                    shapes = shapes,
+                    onSelectDevice = onSelectDevice,
+                    onOpenSyncSettings = onOpenSyncSettings,
+                    externalDeviceMenuExpanded = externalDeviceMenuExpanded,
+                    onDismissExternalDeviceMenu = onDismissExternalDeviceMenu,
+                )
             } else {
                 InlineVolumeControl(
                     volume = volume,
@@ -154,6 +164,9 @@ internal fun VolumeControl(
                     onToggleMute = onToggleMute,
                     shapes = shapes,
                     onSelectDevice = onSelectDevice,
+                    onOpenSyncSettings = onOpenSyncSettings,
+                    externalDeviceMenuExpanded = externalDeviceMenuExpanded,
+                    onDismissExternalDeviceMenu = onDismissExternalDeviceMenu,
                 )
             }
         }
@@ -205,11 +218,19 @@ private fun InlineVolumeControl(
     onToggleMute: () -> Unit,
     shapes: IconButtonShapes = IconButtonDefaults.shapes(),
     onSelectDevice: (String) -> Unit = {},
+    onOpenSyncSettings: (() -> Unit)? = null,
+    externalDeviceMenuExpanded: Boolean = false,
+    onDismissExternalDeviceMenu: () -> Unit = {},
 ) {
     val isMuted = volume <= 0.001f
     val iconColor = speakerTint(isMuted)
     Row(verticalAlignment = Alignment.CenterVertically) {
-        OutputDevicePicker(onSelect = onSelectDevice) { pickerModifier ->
+        OutputDevicePicker(
+            onSelect = onSelectDevice,
+            onOpenSyncSettings = onOpenSyncSettings,
+            externalExpanded = externalDeviceMenuExpanded,
+            onExternalDismiss = onDismissExternalDeviceMenu,
+        ) { pickerModifier ->
             IconButton(
                 onClick = onToggleMute,
                 shapes = shapes,
@@ -708,6 +729,9 @@ private fun VolumeHoverControl(
     onToggleMute: () -> Unit,
     shapes: IconButtonShapes = IconButtonDefaults.shapes(),
     onSelectDevice: (String) -> Unit = {},
+    onOpenSyncSettings: (() -> Unit)? = null,
+    externalDeviceMenuExpanded: Boolean = false,
+    onDismissExternalDeviceMenu: () -> Unit = {},
 ) {
     var overButton by remember { mutableStateOf(false) }
     var overPanel by remember { mutableStateOf(false) }
@@ -727,7 +751,12 @@ private fun VolumeHoverControl(
     val iconColor = speakerTint(isMuted)
 
     Box {
-        OutputDevicePicker(onSelect = onSelectDevice) { pickerModifier ->
+        OutputDevicePicker(
+            onSelect = onSelectDevice,
+            onOpenSyncSettings = onOpenSyncSettings,
+            externalExpanded = externalDeviceMenuExpanded,
+            onExternalDismiss = onDismissExternalDeviceMenu,
+        ) { pickerModifier ->
             IconButton(
                 onClick = onToggleMute,
                 shapes = shapes,

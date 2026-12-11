@@ -39,7 +39,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.first
@@ -60,7 +60,9 @@ sealed class LibraryItem(open val timestamp: Long, open val key: String, open va
         val playlist: Playlist,
         override val timestamp: Long,
         override val key: String = getPlaylistCanonicalKey(playlist),
-        override val isPinned: Boolean = false
+        override val isPinned: Boolean = false,
+        /** Stored here as one of the user's own. A copy carries no author id to tell it from. */
+        val isOwn: Boolean = false,
     ) : LibraryItem(timestamp, key, isPinned)
 
     data class ArtistItem(
@@ -78,9 +80,12 @@ sealed class LibraryItem(open val timestamp: Long, open val key: String, open va
             } else if (playlist.urn?.startsWith("soundcloud:system-playlists:") == true) {
                 "system_playlist:${playlist.urn}"
             } else {
-                if (playlist.id < 0) "local_playlist:${playlist.id}" else "playlist_${playlist.id}"
+                getPlaylistCanonicalKey(playlist.id)
             }
         }
+
+        fun getPlaylistCanonicalKey(playlistId: Long): String =
+            if (playlistId < 0) "local_playlist:$playlistId" else "playlist_$playlistId"
     }
 }
 
@@ -320,10 +325,13 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     fun createPlaylist(title: String, isPublic: Boolean, onCreated: (Long) -> Unit = {}) {
         val name = title.trim()
         if (name.isEmpty() || isCreatingPlaylist) return
+        // Created from inside a folder, it belongs there; at the root it would not show in the list being looked at.
+        val folderId = currentFolderId
         viewModelScope.launch {
             isCreatingPlaylist = true
             try {
                 val id = DownloadManager.createUserPlaylist(name, isPublic)
+                if (folderId != null) moveItemToFolder(LibraryItem.getPlaylistCanonicalKey(id), folderId)
                 com.alananasss.kittytune.core.Toaster.show(str("lib_playlist_created"))
                 onCreated(id)
             } catch (e: Exception) {
@@ -644,7 +652,9 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                 allLocalPlaylists.filter { local ->
                     !deletedIds.contains(local.id) && (local.id < 0 || local.isUserCreated || !local.localCoverPath.isNullOrEmpty() || local.isDownloaded || likedIds.contains(local.id) || local.permalinkUrl?.contains("spotify") == true)
                 }
-            }.flowOn(Dispatchers.Default).collectLatest { localPlaylists ->
+            }.flowOn(Dispatchers.Default).conflate().collect { localPlaylists ->
+                // conflate, not collectLatest: a large library takes a while to map, and writes that keep coming would
+                // cancel every attempt before it reached the screen.
                 val localIds = localPlaylists.map { it.id }.toSet()
                 if (DownloadManager.deletedPlaylistIds.value.any { localIds.contains(it) }) {
                     DownloadManager.clearDeletedPlaylistIds(localIds)
@@ -678,7 +688,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                         )
 
                         val key = LibraryItem.getPlaylistCanonicalKey(p)
-                        LibraryItem.PlaylistItem(p, local.addedAt, key)
+                        LibraryItem.PlaylistItem(p, local.addedAt, key, isOwn = local.isUserCreated)
                     }
                 }
                 rebuildAllItems()
@@ -696,7 +706,8 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     }
 
     private fun rebuildAllItems() {
-        val request = LibraryBuildRequest(onlineItemsCache, localItemsCache, savedArtistsCache,
+        val justLiked = LikeRepository.recentPlaylistLikes.map { LibraryItem.PlaylistItem(it.playlist, it.likedAt) }
+        val request = LibraryBuildRequest(withRecentLikes(onlineItemsCache, justLiked), localItemsCache, savedArtistsCache,
             allFoldersCache, allItemMetasCache, DownloadManager.deletedPlaylistIds.value)
         currentBuild = request
         rebuildRequests.trySend(request)
@@ -711,6 +722,8 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         uploadedTracks = emptyList()
         if (previousSession != null) {
             userProfile = null
+            refreshJob?.cancel()
+            libraryHead = null
             onlineItemsCache = emptyList()
             rebuildAllItems()
         }
@@ -735,10 +748,47 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     }
 
     private var loadJob: Job? = null
+    private var refreshJob: Job? = null
+    private var playlistsAskedAt = 0L
+
+    /** [libraryHeadOf] the list on screen, or null when it says nothing about the rest. */
+    private var libraryHead: Int? = null
 
     private companion object {
         /** Waits between library load attempts; null = last attempt. */
         val LOAD_RETRY_DELAYS_MS = listOf(3_000L, 10_000L, 30_000L, null)
+        const val PLAYLISTS_STALE_MS = 5 * 60_000L
+        /** When the newest entries cannot tell whether anything changed, and the whole list has to be read. */
+        const val PLAYLISTS_STALE_UNCHECKED_MS = 30 * 60_000L
+    }
+
+    /**
+     * Picks up what changed elsewhere (the website, a phone) when the user comes back to the app.
+     *
+     * Nothing runs while the app is used or in the background: no timer, only this call when the window gets the
+     * focus back. It then asks for the newest few entries, and goes no further when they are the ones it had, which
+     * is nearly always. Otherwise it reads the playlists again, never the thousands of likes; [loadData] does that.
+     */
+    fun refreshPlaylistsIfStale() {
+        val user = userProfile ?: return
+        if (tokenManager.isGuestMode() || loadJob?.isActive == true || refreshJob?.isActive == true) return
+        val now = System.currentTimeMillis()
+        val known = libraryHead
+        val staleAfter = if (known != null) PLAYLISTS_STALE_MS else PLAYLISTS_STALE_UNCHECKED_MS
+        if (now - playlistsAskedAt < staleAfter || !NetworkUtils.isInternetAvailable()) return
+        playlistsAskedAt = now
+        refreshJob = viewModelScope.launch {
+            if (known != null) {
+                val head = try {
+                    withContext(Dispatchers.IO) { libraryHeadOf(api.getMyLibraryAll(limit = LIBRARY_HEAD_SIZE).collection) }
+                } catch (e: Exception) {
+                    currentCoroutineContext().ensureActive()
+                    return@launch
+                }
+                if (head == known) return@launch
+            }
+            loadOnlineData(user, uploadsSession, playlistsOnly = true)
+        }
     }
 
     fun loadData(forceRefresh: Boolean = false) {
@@ -768,6 +818,8 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
 
         val previousLoad = loadJob
         previousLoad?.cancel()
+        refreshJob?.cancel()
+        playlistsAskedAt = System.currentTimeMillis()
         loadJob = viewModelScope.launch {
             previousLoad?.join()
             isLoading = true
@@ -801,8 +853,10 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
-    private suspend fun loadOnlineData(user: User, session: LibraryUploadsCache.Session?) {
-        DownloadManager.refreshFollowings()
+    private suspend fun loadOnlineData(user: User, session: LibraryUploadsCache.Session?, playlistsOnly: Boolean = false) {
+        if (!playlistsOnly) DownloadManager.refreshFollowings()
+        // A list that failed is cut short, not shorter: it must not replace the one on screen.
+        val cutShort = java.util.concurrent.atomic.AtomicBoolean(false)
         try {
             withContext(Dispatchers.IO) {
                 val likedPlaylistsDeferred = async {
@@ -815,6 +869,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                             allLiked.addAll(resp.collection)
                         }
                     } catch (e: Exception) {
+                        cutShort.set(true)
                         Logger.e("LibraryVM", "Failed to fetch playlist likes", e)
                     }
                     allLiked
@@ -829,6 +884,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                             allCreated.addAll(resp.collection)
                         }
                     } catch (e: Exception) {
+                        cutShort.set(true)
                         Logger.e("LibraryVM", "Failed to fetch created playlists", e)
                     }
                     allCreated
@@ -840,6 +896,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                     } catch (e: kotlinx.coroutines.CancellationException) {
                         throw e
                     } catch (e: Exception) {
+                        cutShort.set(true)
                         Logger.e("LibraryVM", "Failed to fetch reposted playlists", e)
                         com.alananasss.kittytune.domain.RepostCollection(emptyList(), null)
                     }
@@ -860,13 +917,14 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                             allItems.addAll(resp.collection)
                         }
                     } catch (e: Exception) {
+                        cutShort.set(true)
                         Logger.e("LibraryVM", "Failed to fetch library/all", e)
                     }
                     allItems
                 }
                 val uploadedTracksDeferred = async {
                     val tracks = mutableListOf<Track>()
-                    try {
+                    if (!playlistsOnly) try {
                         val firstPage = api.getUserTracks(user.id, limit = 50)
                         tracks.addAll(firstPage.collection.filterNotNull())
                         var nextUrl = firstPage.next_href
@@ -889,7 +947,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                 val libraryAllResponse = libraryAllDeferred.await()
                 val uploadedResponse = uploadedTracksDeferred.await()
 
-                withContext(Dispatchers.Main) {
+                if (!playlistsOnly) withContext(Dispatchers.Main) {
                     if (session == uploadsSession && session?.isCurrent() == true) {
                         uploadsState.replace(uploadedResponse)
                         publishUploads()
@@ -1000,8 +1058,8 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                                         isDownloaded = false
                                     )
                                 )
-                            } else if (!localInDb.isUserCreated) {
-                                db.updatePlaylist(localInDb.copy(isUserCreated = true))
+                            } else {
+                                DownloadManager.refreshOwnPlaylist(playlist)
                             }
                         } catch (e: Exception) {
                             e.printStackTrace()
@@ -1043,7 +1101,8 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                             }
                             newOnlineItems.add(LibraryItem.PlaylistItem(adjustedPlaylist, date))
 
-                            launch(Dispatchers.IO) {
+                            // Only the user's own: someone else's liked playlist stays on the account.
+                            if (isUserOwned) launch(Dispatchers.IO) {
                                 try {
                                     val existing = db.getPlaylist(pl.id)
                                     if (existing == null) {
@@ -1055,14 +1114,14 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                                                 artworkUrl = pl.fullResArtwork,
                                                 localCoverPath = null,
                                                 trackCount = pl.trackCount ?: pl.tracks?.size ?: 0,
-                                                isUserCreated = isUserOwned,
+                                                isUserCreated = true,
                                                 permalinkUrl = pl.permalinkUrl,
                                                 isAlbum = pl.isRealAlbum,
                                                 isDownloaded = false
                                             )
                                         )
-                                    } else if (isUserOwned && !existing.isUserCreated) {
-                                        db.updatePlaylist(existing.copy(isUserCreated = true))
+                                    } else {
+                                        DownloadManager.refreshOwnPlaylist(pl)
                                     }
                                 } catch (e: Exception) {
                                     e.printStackTrace()
@@ -1093,14 +1152,25 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
 
                 val published = withContext(Dispatchers.Main) {
                     val isCurrent = session == uploadsSession && session?.isCurrent() == true
-                    if (isCurrent) {
+                    if (isCurrent && !(cutShort.get() && onlineItemsCache.isNotEmpty())) {
                         LikeRepository.setLikedPlaylists(trulyLikedIds)
                         onlineItemsCache = newOnlineItems
+                        libraryHead = if (!cutShort.get() && isNewestFirst(libraryAllResponse)) libraryHeadOf(libraryAllResponse) else null
                         rebuildAllItems()
                     }
                     isCurrent
                 }
                 if (!published) return@withContext
+                launch {
+                    try {
+                        DownloadManager.dropNeedlessPlaylistCopies(addedPlaylistIds.toSet())
+                    } catch (e: Exception) {
+                        currentCoroutineContext().ensureActive()
+                        Logger.w("LibraryVM", "Failed to drop copies of liked playlists", e)
+                    }
+                }
+
+                if (playlistsOnly) return@withContext
 
                 runLibraryHydration(
                     acquire = {

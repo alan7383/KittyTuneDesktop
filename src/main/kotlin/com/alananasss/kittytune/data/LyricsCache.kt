@@ -113,6 +113,18 @@ object LyricsCache {
         return entry
     }
 
+    /**
+     * Lightweight synced-lyrics lookup regardless of translation/romanization settings, used by
+     * Automix's [com.alananasss.kittytune.audio.automix.LyricsIntroGuard] (#22) so smart intro skip
+     * never jumps over the opening lines of a song.
+     */
+    fun getAnySyncedLines(trackId: Long): List<LyricLine>? {
+        val entry = memory[trackId] ?: readFromDisk(trackId) ?: return null
+        if (!entry.found || entry.lines.isEmpty()) return null
+        if (System.currentTimeMillis() - entry.savedAtMs > FOUND_TTL_MS) return null
+        return entry.lines
+    }
+
     fun put(trackId: Long, entry: Entry) {
         val cleanEntry = entry.sanitized().copy(schema = CURRENT_SCHEMA)
         remember(trackId, cleanEntry)

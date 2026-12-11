@@ -145,9 +145,9 @@ fun MainTopBar(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.Center,
             ) {
-                OutlinedTextField(
-                    value = vm.searchQuery,
-                    onValueChange = {
+                com.alananasss.kittytune.ui.common.AppSearchField(
+                    query = vm.searchQuery,
+                    onQueryChange = {
                         vm.onSearchQueryChanged(it)
                         if (it.isNotBlank()) {
                             vm.isSearching = true
@@ -158,38 +158,15 @@ fun MainTopBar(
                             }
                         }
                     },
-                    // The hint is a full sentence and it is longer in some languages than in English,
-                    // so it has to be allowed to truncate: left to wrap it makes the field two lines
-                    // tall and bends the pill out of shape whenever the bar is tight (issue #33).
-                    placeholder = {
-                        Text(str("search_hint"), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    placeholder = str("search_hint"),
+                    onEscape = {
+                        vm.clearSearch()
+                        vm.isSearching = false
+                        focusManager.clearFocus()
                     },
-                    leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
-                    trailingIcon = {
-                        if (vm.searchQuery.isNotBlank() || vm.isSearching) {
-                            IconButton(
-                                shapes = IconButtonDefaults.shapes(),
-                                onClick = {
-                                    vm.clearSearch()
-                                    vm.isSearching = false
-                                    focusManager.clearFocus()
-                                }
-                            ) {
-                                Icon(Icons.Filled.Close, contentDescription = null)
-                            }
-                        }
-                    },
-                    singleLine = true,
-                    shape = CircleShape,
-                    colors = OutlinedTextFieldDefaults.colors(
-                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        unfocusedBorderColor = androidx.compose.ui.graphics.Color.Transparent,
-                    ),
                     modifier = Modifier
                         .weight(1f, fill = false)
                         .widthIn(min = 90.dp, max = 480.dp)
-                        .trackTextInput()
                         .onFocusChanged { focusState ->
                             if (focusState.isFocused) {
                                 vm.isSearching = true
@@ -199,14 +176,6 @@ fun MainTopBar(
                                     }
                                 }
                             }
-                            // Losing focus does not close search: picking a source or a filter takes the
-                            // focus, and closing then threw away the very page being set up. The close
-                            // button, Escape, or going somewhere else ends it.
-                        }
-                        .escapeDismisses {
-                            vm.clearSearch()
-                            vm.isSearching = false
-                            focusManager.clearFocus()
                         },
                 )
 

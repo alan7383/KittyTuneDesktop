@@ -33,6 +33,8 @@ import com.alananasss.kittytune.data.TokenManager
 import com.alananasss.kittytune.data.together.Together
 import com.alananasss.kittytune.ui.ImageLoaderFactory
 import com.alananasss.kittytune.ui.main.MainScreen
+import com.alananasss.kittytune.ui.main.WindowsCustomTitleBar
+import dev.nucleusframework.window.WindowScaffold
 import com.alananasss.kittytune.ui.setup.SetupScreen
 import com.alananasss.kittytune.ui.theme.KittyTuneTheme
 import com.alananasss.kittytune.data.local.PlayerPreferences
@@ -435,7 +437,10 @@ fun main(args: Array<String>) {
         CompositionLocalProvider(
             dev.nucleusframework.window.tao.LocalWindowExceptionHandlerFactory provides dev.nucleusframework.window.tao.WindowExceptionHandlerFactory { _ ->
                 androidx.compose.ui.window.WindowExceptionHandler { throwable ->
-                    if (!isBenignWindowFailure(throwable)) throw throwable
+                    if (!isBenignWindowFailure(throwable)) {
+                        com.alananasss.kittytune.core.NativeRuntime.dumpHeapOnOutOfMemory(throwable)
+                        throw throwable
+                    }
                 }
             }
         ) {
@@ -444,143 +449,91 @@ fun main(args: Array<String>) {
         // full player had been clicked with the mouse it kept the focus, and Space then paused on the press and
         // played again on the release — the pause that "only works every other time".
         val shortcutKeysHeld = remember { mutableSetOf<Key>() }
-        if (isWindowComposed) dev.nucleusframework.application.Window(
-            visible = isWindowVisible,
-            onCloseRequest = {
-                if (stopOnTaskClear) {
-                    exitApp()
-                } else {
-                    isWindowVisible = false
+        val mainWindowClose: () -> Unit = {
+            if (stopOnTaskClear) {
+                exitApp()
+            } else {
+                isWindowVisible = false
+            }
+        }
+        val mainPreviewKey: (androidx.compose.ui.input.key.KeyEvent) -> Boolean = { event ->
+            handleMainWindowKey(event, shortcutKeysHeld)
+        }
+        val mainKeyEvent: (androidx.compose.ui.input.key.KeyEvent) -> Boolean = { event ->
+            if (com.alananasss.kittytune.ui.game.GameKeys.active) {
+                false
+            } else if (!com.alananasss.kittytune.core.TextInputTracker.isFocused()) {
+                com.alananasss.kittytune.core.GlobalShortcutDispatcher.dispatch(event)
+            } else false
+        }
+
+        val windowsTitleBarStyle by prefsForTray.windowsTitleBarStyleFlow()
+            .collectAsState(initial = prefsForTray.getWindowsTitleBarStyle())
+
+        if (isWindowComposed) {
+            // On Windows, always host the app in a single DecoratedWindow so switching between all
+            // 4 title bar styles (Windows Themed, Windows System, KittyTune Material 3, Colored dots)
+            // updates in-place with zero window recreation and zero UI reset (#56).
+            if (isWindowsHost) {
+                dev.nucleusframework.application.DecoratedWindow(
+                    visible = isWindowVisible,
+                    onCloseRequest = mainWindowClose,
+                    title = "KittyTune",
+                    icon = appIcon,
+                    state = windowState,
+                    onPreviewKeyEvent = mainPreviewKey,
+                    onKeyEvent = mainKeyEvent,
+                ) {
+                    MainWindowBody(
+                        window = nucleusWindow,
+                        decoratedScope = this,
+                        windowsTitleBarStyle = windowsTitleBarStyle,
+                        appIcon = appIcon,
+                        windowState = windowState,
+                        placementBeforeFullScreen = placementBeforeFullScreen,
+                        onPlacementBeforeFullScreen = { placementBeforeFullScreen = it },
+                        isAppFullScreen = isAppFullScreen,
+                        isWindowVisible = isWindowVisible,
+                        mainWindowDrawn = mainWindowDrawn,
+                        onMainWindowDrawn = { mainWindowDrawn = true },
+                        trainStartupCache = trainStartupCache,
+                        onExitApplication = { exitApplication() },
+                        showMacAbout = showMacAbout,
+                        onDismissMacAbout = { showMacAbout = false },
+                        playerViewModel = playerViewModel,
+                    )
                 }
-            },
-            title = "KittyTune",
-            icon = appIcon,
-            state = windowState,
-            onPreviewKeyEvent = { event -> handleMainWindowKey(event, shortcutKeysHeld) },
-            onKeyEvent = { event ->
-                if (com.alananasss.kittytune.ui.game.GameKeys.active) {
-                    false
-                } else if (!com.alananasss.kittytune.core.TextInputTracker.isFocused()) {
-                    com.alananasss.kittytune.core.GlobalShortcutDispatcher.dispatch(event)
-                } else false
-            },
-        ) {
-            val window = nucleusWindow
-            com.alananasss.kittytune.utils.StartupTimeline.markOnce("window content composing")
-            androidx.compose.runtime.DisposableEffect(window) {
-                MainWindowHandle.window = window
-                com.alananasss.kittytune.core.NativeFileDialog.owner = window
-                onDispose {
-                    if (MainWindowHandle.window === window) MainWindowHandle.window = null
-                    if (com.alananasss.kittytune.core.NativeFileDialog.owner === window) com.alananasss.kittytune.core.NativeFileDialog.owner = null
-                }
-            }
-            com.alananasss.kittytune.core.AppClipboard.attach(androidx.compose.ui.platform.LocalClipboard.current)
-            LaunchedEffect(window) {
-                val timeline = com.alananasss.kittytune.utils.StartupTimeline
-                if (timeline.isEnabled) {
-                    androidx.compose.runtime.withFrameNanos { timeline.markOnce("first frame callback") }
-                    timeline.traceUntilWindowVisible({ window.isShowingOnScreen() })
-                }
-            }
-            com.alananasss.kittytune.utils.StartupTimeline.markOnce("coil: start")
-            setSingletonImageLoaderFactory { ImageLoaderFactory.create() }
-            com.alananasss.kittytune.utils.StartupTimeline.markOnce("coil: done")
-
-            // Coming back to the app re-reads where a synced session stands.
-            LaunchedEffect(window) {
-                window.focusFlow.collect { focused -> if (focused) playerViewModel.refreshSyncedPlaybackOnForeground() }
-            }
-
-            // Below this the three-panel layout breaks down and the app can crash (issue #27).
-            LaunchedEffect(window) {
-                val usable = com.alananasss.kittytune.core.ScreenGeometry.usableAt(window = window.tao)
-                window.setMinimumSize(DpSize(minOf(960, usable.width).dp, minOf(600, usable.height).dp))
-            }
-
-            // Full screen, asked by the full player or the lyrics.
-            LaunchedEffect(isAppFullScreen) {
-                val placement = windowState.placement
-                if (isAppFullScreen) {
-                    if (placement != androidx.compose.ui.window.WindowPlacement.Fullscreen) placementBeforeFullScreen = placement
-                    if (com.alananasss.kittytune.data.theme.WindowsFullScreen.isWindows) {
-                        com.alananasss.kittytune.data.theme.WindowsFullScreen.enter(window)
-                    }
-                    windowState.placement = androidx.compose.ui.window.WindowPlacement.Fullscreen
-                } else if (placement == androidx.compose.ui.window.WindowPlacement.Fullscreen) {
-                    if (com.alananasss.kittytune.data.theme.WindowsFullScreen.isWindows) {
-                        com.alananasss.kittytune.data.theme.WindowsFullScreen.exit(window)
-                    }
-                    windowState.placement = placementBeforeFullScreen
-                }
-            }
-            // Left by the system (Escape in the macOS full-screen Space, a minimise): the app follows.
-            LaunchedEffect(window) {
-                window.fullscreenFlow.collect { fullscreen ->
-                    if (!fullscreen && com.alananasss.kittytune.core.AppWindowState.fullScreen) {
-                        com.alananasss.kittytune.core.AppWindowState.fullScreen = false
-                    }
-                }
-            }
-
-            val prefs = remember { PlayerPreferences() }
-            val uiScale by prefs.uiScaleFlow().collectAsState(initial = prefs.getUiScale())
-            val currentDensity = LocalDensity.current
-            val customDensity = currentDensity.withUiScale(uiScale)
-
-            val windowSeenFlow = com.alananasss.kittytune.core.rememberWindowSeenFlow(window, isWindowVisible)
-            val windowSeen by windowSeenFlow.collectAsState()
-            com.alananasss.kittytune.core.TrimMemoryWhileHidden(window, isWindowVisible)
-
-            CompositionLocalProvider(
-                LocalDensity provides customDensity,
-                com.alananasss.kittytune.core.LocalWindowSeen provides windowSeen,
-                com.alananasss.kittytune.core.LocalWindowSeenFlow provides windowSeenFlow,
-                com.alananasss.kittytune.core.LocalWindowFocused provides com.alananasss.kittytune.core.rememberWindowFocused(window),
-                *com.alananasss.kittytune.core.awtFreeLocals(),
-            ) {
-                KittyTuneTheme {
-                    if (showMacAbout) {
-                        com.alananasss.kittytune.ui.profile.AboutDialog(
-                            onDismiss = { showMacAbout = false },
-                            onCreditsClick = { playerViewModel.navigateToPlaylistId = "credits" }
-                        )
-                    }
-                    // Inside the theme, so the title bar tracks the live palette — the cover-seeded dynamic theme
-                    // included — instead of a colour read once at startup (issue #33).
-                    ThemedTitleBarEffect(window)
-                    com.alananasss.kittytune.core.CaptureGraphicsInUseEffect()
-                    androidx.compose.foundation.layout.Box(
-                        modifier = if (mainWindowDrawn) Modifier else Modifier.drawWithContent {
-                            drawContent()
-                            if (!mainWindowDrawn) {
-                                com.alananasss.kittytune.core.UiThread.post {
-                                    if (!mainWindowDrawn) {
-                                        com.alananasss.kittytune.utils.StartupTimeline.markOnce("window content drawn")
-                                        mainWindowDrawn = true
-                                        if (trainStartupCache) {
-                                            println("KittyTune startup cache training finished")
-                                            exitApplication()
-                                        }
-                                    }
-                                }
-                            }
-                        },
-                        propagateMinConstraints = true,
-                    ) {
-                        Surface {
-                            if (System.getProperty("kittytune.splashProbe") == "true") {
-                                androidx.compose.material3.Text("KittyTune")
-                            } else {
-                                AppRouter(playerViewModel = playerViewModel)
-                            }
-                        }
-                        // Closing dialogs fade out over the app, drawn above it.
-                        com.alananasss.kittytune.core.DialogExitHost()
-                    }
+            } else {
+                dev.nucleusframework.application.Window(
+                    visible = isWindowVisible,
+                    onCloseRequest = mainWindowClose,
+                    title = "KittyTune",
+                    icon = appIcon,
+                    state = windowState,
+                    onPreviewKeyEvent = mainPreviewKey,
+                    onKeyEvent = mainKeyEvent,
+                ) {
+                    MainWindowBody(
+                        window = nucleusWindow,
+                        decoratedScope = null,
+                        windowsTitleBarStyle = windowsTitleBarStyle,
+                        appIcon = appIcon,
+                        windowState = windowState,
+                        placementBeforeFullScreen = placementBeforeFullScreen,
+                        onPlacementBeforeFullScreen = { placementBeforeFullScreen = it },
+                        isAppFullScreen = isAppFullScreen,
+                        isWindowVisible = isWindowVisible,
+                        mainWindowDrawn = mainWindowDrawn,
+                        onMainWindowDrawn = { mainWindowDrawn = true },
+                        trainStartupCache = trainStartupCache,
+                        onExitApplication = { exitApplication() },
+                        showMacAbout = showMacAbout,
+                        onDismissMacAbout = { showMacAbout = false },
+                        playerViewModel = playerViewModel,
+                    )
                 }
             }
-        } // End Window
+        } // End Main Window
         } // End CompositionLocalProvider
 
         // Menus of the floating windows, as standalone native panels (see FloatingMenuWindow).
@@ -612,6 +565,175 @@ fun main(args: Array<String>) {
         }
     } // End application
 } // End main
+
+@OptIn(androidx.compose.ui.InternalComposeUiApi::class, androidx.compose.ui.ExperimentalComposeUiApi::class)
+@Composable
+private fun MainWindowBody(
+    window: dev.nucleusframework.application.NucleusWindow,
+    decoratedScope: dev.nucleusframework.window.DecoratedWindowScope?,
+    windowsTitleBarStyle: com.alananasss.kittytune.data.local.WindowsTitleBarStyle,
+    appIcon: androidx.compose.ui.graphics.painter.Painter?,
+    windowState: androidx.compose.ui.window.WindowState,
+    placementBeforeFullScreen: androidx.compose.ui.window.WindowPlacement,
+    onPlacementBeforeFullScreen: (androidx.compose.ui.window.WindowPlacement) -> Unit,
+    isAppFullScreen: Boolean,
+    isWindowVisible: Boolean,
+    mainWindowDrawn: Boolean,
+    onMainWindowDrawn: () -> Unit,
+    trainStartupCache: Boolean,
+    onExitApplication: () -> Unit,
+    showMacAbout: Boolean,
+    onDismissMacAbout: () -> Unit,
+    playerViewModel: PlayerViewModel,
+) {
+    com.alananasss.kittytune.utils.StartupTimeline.markOnce("window content composing")
+    androidx.compose.runtime.DisposableEffect(window) {
+        MainWindowHandle.window = window
+        com.alananasss.kittytune.core.NativeFileDialog.owner = window
+        onDispose {
+            if (MainWindowHandle.window === window) MainWindowHandle.window = null
+            if (com.alananasss.kittytune.core.NativeFileDialog.owner === window) com.alananasss.kittytune.core.NativeFileDialog.owner = null
+        }
+    }
+    com.alananasss.kittytune.core.AppClipboard.attach(androidx.compose.ui.platform.LocalClipboard.current)
+    LaunchedEffect(window) {
+        val timeline = com.alananasss.kittytune.utils.StartupTimeline
+        if (timeline.isEnabled) {
+            androidx.compose.runtime.withFrameNanos { timeline.markOnce("first frame callback") }
+            timeline.traceUntilWindowVisible({ window.isShowingOnScreen() })
+        }
+    }
+    com.alananasss.kittytune.utils.StartupTimeline.markOnce("coil: start")
+    setSingletonImageLoaderFactory { ImageLoaderFactory.create() }
+    com.alananasss.kittytune.utils.StartupTimeline.markOnce("coil: done")
+
+    // Coming back to the app re-reads where a synced session stands, and releases/re-engages the
+    // Windows fullscreen taskbar hint so taskbar apps can surface cleanly on top of fullscreen (#10).
+    LaunchedEffect(window) {
+        window.focusFlow.collect { focused ->
+            if (com.alananasss.kittytune.data.theme.WindowsFullScreen.isWindows) {
+                com.alananasss.kittytune.data.theme.WindowsFullScreen.onFocusChanged(window, focused)
+            }
+            if (focused) playerViewModel.refreshSyncedPlaybackOnForeground()
+        }
+    }
+
+    // Below this the three-panel layout breaks down and the app can crash (issue #27).
+    LaunchedEffect(window) {
+        val usable = com.alananasss.kittytune.core.ScreenGeometry.usableAt(window = window.tao)
+        window.setMinimumSize(DpSize(minOf(960, usable.width).dp, minOf(600, usable.height).dp))
+    }
+
+    // Full screen, asked by the full player or the lyrics.
+    LaunchedEffect(isAppFullScreen) {
+        val placement = windowState.placement
+        if (isAppFullScreen) {
+            if (placement != androidx.compose.ui.window.WindowPlacement.Fullscreen) {
+                onPlacementBeforeFullScreen(placement)
+            }
+            if (com.alananasss.kittytune.data.theme.WindowsFullScreen.isWindows) {
+                com.alananasss.kittytune.data.theme.WindowsFullScreen.enter(window)
+            }
+            windowState.placement = androidx.compose.ui.window.WindowPlacement.Fullscreen
+        } else if (placement == androidx.compose.ui.window.WindowPlacement.Fullscreen) {
+            if (com.alananasss.kittytune.data.theme.WindowsFullScreen.isWindows) {
+                com.alananasss.kittytune.data.theme.WindowsFullScreen.exit(window)
+            }
+            windowState.placement = placementBeforeFullScreen
+        }
+    }
+    // Left by the system (Escape in the macOS full-screen Space, a minimise): the app follows.
+    LaunchedEffect(window) {
+        window.fullscreenFlow.collect { fullscreen ->
+            if (!fullscreen && com.alananasss.kittytune.core.AppWindowState.fullScreen) {
+                com.alananasss.kittytune.core.AppWindowState.fullScreen = false
+            }
+        }
+    }
+
+    val prefs = remember { PlayerPreferences() }
+    val uiScale by prefs.uiScaleFlow().collectAsState(initial = prefs.getUiScale())
+    val currentDensity = LocalDensity.current
+    val customDensity = currentDensity.withUiScale(uiScale)
+
+    val windowSeenFlow = com.alananasss.kittytune.core.rememberWindowSeenFlow(window, isWindowVisible)
+    val windowSeen by windowSeenFlow.collectAsState()
+    com.alananasss.kittytune.core.TrimMemoryWhileHidden(window, isWindowVisible)
+
+    CompositionLocalProvider(
+        LocalDensity provides customDensity,
+        com.alananasss.kittytune.core.LocalWindowSeen provides windowSeen,
+        com.alananasss.kittytune.core.LocalWindowSeenFlow provides windowSeenFlow,
+        com.alananasss.kittytune.core.LocalWindowFocused provides com.alananasss.kittytune.core.rememberWindowFocused(window),
+        *com.alananasss.kittytune.core.awtFreeLocals(),
+    ) {
+        KittyTuneTheme {
+            if (showMacAbout) {
+                com.alananasss.kittytune.ui.profile.AboutDialog(
+                    onDismiss = onDismissMacAbout,
+                    onCreditsClick = { playerViewModel.navigateToPlaylistId = "credits" }
+                )
+            }
+            // Keeps DWM caption / border & immersive dark mode synced with the chosen title bar style.
+            ThemedTitleBarEffect(window, windowsTitleBarStyle)
+            com.alananasss.kittytune.core.CaptureGraphicsInUseEffect()
+
+            val windowContent: @Composable () -> Unit = {
+                androidx.compose.foundation.layout.Box(
+                    modifier = if (mainWindowDrawn) Modifier else Modifier.drawWithContent {
+                        drawContent()
+                        if (!mainWindowDrawn) {
+                            com.alananasss.kittytune.core.UiThread.post {
+                                if (!mainWindowDrawn) {
+                                    com.alananasss.kittytune.utils.StartupTimeline.markOnce("window content drawn")
+                                    onMainWindowDrawn()
+                                    if (trainStartupCache) {
+                                        println("KittyTune startup cache training finished")
+                                        onExitApplication()
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    propagateMinConstraints = true,
+                ) {
+                    Surface {
+                        if (System.getProperty("kittytune.splashProbe") == "true") {
+                            androidx.compose.material3.Text("KittyTune")
+                        } else {
+                            AppRouter(playerViewModel = playerViewModel)
+                        }
+                    }
+                    // Closing dialogs fade out over the app, drawn above it.
+                    com.alananasss.kittytune.core.DialogExitHost()
+                }
+            }
+
+            if (decoratedScope != null) {
+                with(decoratedScope) {
+                    WindowScaffold(
+                        titleBar = {
+                            if (!isAppFullScreen) {
+                                WindowsCustomTitleBar(
+                                    window = window,
+                                    title = "KittyTune",
+                                    appIcon = appIcon,
+                                    style = windowsTitleBarStyle,
+                                )
+                            }
+                        },
+                        titleBarPlacement = dev.nucleusframework.window.TitleBarPlacement.Docked,
+                        controlButtonsDirection = dev.nucleusframework.window.ControlButtonsDirection.Ltr,
+                    ) {
+                        windowContent()
+                    }
+                }
+            } else {
+                windowContent()
+            }
+        }
+    }
+}
 
 /** Failures of a window being torn down while a frame was still in flight: nothing to report. */
 private fun isBenignWindowFailure(throwable: Throwable): Boolean {
@@ -709,12 +831,14 @@ private fun handleMainWindowKey(event: androidx.compose.ui.input.key.KeyEvent, s
  * colours on the window's HWND). macOS and Linux keep the system's own title bar.
  */
 @Composable
-private fun ThemedTitleBarEffect(window: dev.nucleusframework.application.NucleusWindow) {
-    val prefsSnapshot by com.alananasss.kittytune.core.Prefs.flow.collectAsState()
-    val enabled = remember(prefsSnapshot) { PlayerPreferences().getThemedTitleBar() }
+private fun ThemedTitleBarEffect(
+    window: dev.nucleusframework.application.NucleusWindow,
+    style: com.alananasss.kittytune.data.local.WindowsTitleBarStyle,
+) {
+    val enabled = style != com.alananasss.kittytune.data.local.WindowsTitleBarStyle.NATIVE_SYSTEM
 
     val scheme = androidx.compose.material3.MaterialTheme.colorScheme
-    val caption = scheme.surfaceContainerLow
+    val caption = if (style.usesCustomChrome) scheme.surfaceContainerLowest else scheme.surfaceContainerLow
     val captionText = scheme.onSurface
     val dark = caption.luminance() < 0.5f
 

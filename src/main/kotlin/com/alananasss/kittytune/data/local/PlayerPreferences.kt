@@ -73,6 +73,16 @@ enum class FullPlayerBgStyle { APPLE_MUSIC, BLUR, GRADIENT, PURE_BLACK }
  */
 enum class FullPlayerLayout { LYRICS_RIGHT, LYRICS_LEFT, LYRICS_CENTRED, COVER_AND_LINE }
 
+/**
+ * The look of the whole full-screen player (Lot 2, #1 and #2):
+ * - [APPLE_MUSIC] (default): the original Apple Music style screen, unchanged.
+ * - [SONORA]: Cider's immersive style: the sleeve fills half the screen and melts into the background, the words
+ *   on the other half, and the transport on a contrasted plate under the sleeve so it never blends into the art.
+ * - [MATERIAL_3]: Material 3 Expressive: tonal surfaces generated from the sleeve, expressive shapes and a
+ *   connected, filled transport, so the full screen looks like the rest of KittyTune.
+ */
+enum class FullPlayerTheme { APPLE_MUSIC, SONORA, MATERIAL_3 }
+
 /** Where the full player sets the title and artist under the cover. The heart goes on the other side. */
 enum class FullPlayerInfoAlign { START, CENTER, END }
 
@@ -80,6 +90,33 @@ enum class FullPlayerInfoAlign { START, CENTER, END }
 enum class FullPlayerHeartSide { START, END }
 
 enum class PlayerBarStyle { DEFAULT, ROUNDED, FLOATING }
+
+/**
+ * Windows title bar style (#56):
+ * - [NATIVE_THEMED] (default): the original native Windows caption tinted with KittyTune's live Material 3 palette.
+ * - [NATIVE_SYSTEM]: stock unthemed Windows caption following the OS light/dark theme.
+ * - [CUSTOM_MATERIAL]: custom KittyTune bar with Material 3 rounded-pill window controls.
+ * - [CUSTOM_TRAFFIC_LIGHTS]: custom KittyTune bar with colored circular dot controls (icons reveal on hover).
+ */
+enum class WindowsTitleBarStyle(val usesCustomChrome: Boolean) {
+    NATIVE_THEMED(usesCustomChrome = false),
+    NATIVE_SYSTEM(usesCustomChrome = false),
+    CUSTOM_MATERIAL(usesCustomChrome = true),
+    CUSTOM_TRAFFIC_LIGHTS(usesCustomChrome = true);
+
+    companion object {
+        /**
+         * Resolves the active title bar style from the persisted preference value and legacy
+         * `themed_title_bar` boolean. Defaults to [NATIVE_THEMED] (the original native DWM-tinted bar).
+         */
+        fun resolve(savedRaw: String?, legacyThemedTitleBar: Boolean = true): WindowsTitleBarStyle {
+            if (!savedRaw.isNullOrBlank()) {
+                runCatching { valueOf(savedRaw) }.getOrNull()?.let { return it }
+            }
+            return if (legacyThemedTitleBar) NATIVE_THEMED else NATIVE_SYSTEM
+        }
+    }
+}
 
 enum class TrackSourceBadgeStyle { ICON_AND_TEXT, ICON_ONLY, TEXT_ONLY, HIDDEN }
 
@@ -313,6 +350,7 @@ class PlayerPreferences {
         private const val KEY_MINI_PLAYER_COVER_AS_BACKGROUND = "mini_player_cover_as_background"
         private const val KEY_MINI_PLAYER_PROGRESS_FILL = "mini_player_progress_fill"
         private const val KEY_MINI_PLAYER_SHOW_PROGRESS = "mini_player_show_progress"
+        private const val KEY_MINI_PLAYER_BLANK_WHEN_IDLE = "mini_player_blank_when_idle"
         private const val KEY_MINI_PLAYER_CONTENT_MODE = "mini_player_content_mode"
         const val DEFAULT_MINI_PLAYER_CONTENT_MODE = "AUTO"
         private const val KEY_MINI_PLAYER_STYLE = "mini_player_style"
@@ -330,6 +368,7 @@ class PlayerPreferences {
         const val MINI_PLAYER_ELONGATED_DEFAULT_WIDTH = 500
         private const val KEY_FULL_PLAYER_BG_STYLE = "full_player_bg_style"
         private const val KEY_FULL_PLAYER_LAYOUT = "full_player_layout"
+        private const val KEY_FULL_PLAYER_THEME = "full_player_theme"
         private const val KEY_FULL_PLAYER_INFO_ALIGN = "full_player_info_align"
         private const val KEY_FULL_PLAYER_HEART_SIDE = "full_player_heart_side"
 
@@ -417,12 +456,22 @@ class PlayerPreferences {
         private const val KEY_RIGHT_PANEL_OPEN = "right_panel_open"
 
         private const val KEY_PANEL_TABS_HIDDEN = "now_playing_tabs_hidden"
+        private const val KEY_PANEL_TAB_DEVICES_DEFAULT_HIDDEN_MIGRATED = "panel_tab_devices_default_hidden_migrated"
 
         const val PANEL_TAB_TRACK = "track"
         const val PANEL_TAB_QUEUE = "queue"
         const val PANEL_TAB_LYRICS = "lyrics"
         const val PANEL_TAB_EFFECTS = "effects"
         const val PANEL_TAB_DEVICES = "devices"
+
+        /** The Devices tab is disabled by default and can be enabled in Settings → Right panel. */
+        val DEFAULT_HIDDEN_PANEL_TABS = setOf(PANEL_TAB_DEVICES)
+
+        internal fun resolveHiddenPanelTabs(raw: String?, devicesDefaultMigrated: Boolean): Set<String> {
+            if (raw == null) return DEFAULT_HIDDEN_PANEL_TABS
+            val parsed = raw.split(',').map { it.trim() }.filter { it.isNotEmpty() }.toSet()
+            return if (devicesDefaultMigrated) parsed else parsed + PANEL_TAB_DEVICES
+        }
 
         private const val KEY_PANEL_TRACK_STATS_HIDDEN = "now_playing_track_stats_hidden"
 
@@ -451,6 +500,7 @@ class PlayerPreferences {
             listOf(LIBRARY_TILE_LIKES, LIBRARY_TILE_DOWNLOADS, LIBRARY_TILE_TOGETHER, LIBRARY_TILE_LOCAL)
 
         private const val KEY_SIDEBAR_NAV_HIDDEN = "sidebar_nav_hidden"
+        private const val KEY_WINDOWS_TITLE_BAR_STYLE = "windows_title_bar_style"
 
         const val SIDEBAR_NAV_FEED = "feed"
         const val SIDEBAR_NAV_EXPLORE = "explore"
@@ -567,6 +617,8 @@ class PlayerPreferences {
         private const val KEY_WIDEVINE_CDM_PATH = "widevine_cdm_path"
         private const val KEY_SHOW_LYRICS_BUTTON = "show_lyrics_button_enabled"
         private const val KEY_ONE_LINE_LYRICS = "one_line_lyrics_enabled"
+        private const val KEY_ONE_LINE_IDLE_NOTE = "one_line_idle_note_enabled"
+        private const val KEY_HIDE_PLAIN_SECTION_TAGS = "hide_plain_section_tags"
         private const val KEY_WAVE_MODE = "wave_mode"
         private const val KEY_DISCORD_ENABLED = "discord_rpc_enabled"
         private const val KEY_PRECISE_LYRICS_SEARCH = "precise_lyrics_search_enabled"
@@ -899,6 +951,12 @@ class PlayerPreferences {
     fun getOneLineLyricsEnabled(): Boolean = Prefs.getBoolean(KEY_ONE_LINE_LYRICS, false)
     fun setOneLineLyricsEnabled(enabled: Boolean) = Prefs.putBoolean(KEY_ONE_LINE_LYRICS, enabled)
 
+    fun getOneLineIdleNote(): Boolean = Prefs.getBoolean(KEY_ONE_LINE_IDLE_NOTE, true)
+    fun setOneLineIdleNote(enabled: Boolean) = Prefs.putBoolean(KEY_ONE_LINE_IDLE_NOTE, enabled)
+
+    fun getHidePlainSectionTags(): Boolean = Prefs.getBoolean(KEY_HIDE_PLAIN_SECTION_TAGS, true)
+    fun setHidePlainSectionTags(enabled: Boolean) = Prefs.putBoolean(KEY_HIDE_PLAIN_SECTION_TAGS, enabled)
+
     fun getShowLyricsButtonEnabled(): Boolean = Prefs.getBoolean(KEY_SHOW_LYRICS_BUTTON, true)
     fun setShowLyricsButtonEnabled(enabled: Boolean) = Prefs.putBoolean(KEY_SHOW_LYRICS_BUTTON, enabled)
 
@@ -1081,6 +1139,7 @@ class PlayerPreferences {
 
     fun getAudioDevice(): String = Prefs.getString(KEY_AUDIO_DEVICE, "") ?: ""
     fun setAudioDevice(deviceName: String) = Prefs.putString(KEY_AUDIO_DEVICE, deviceName)
+    fun audioDeviceFlow(): Flow<String> = Prefs.stringFlow(KEY_AUDIO_DEVICE, "").map { it ?: "" }
 
     fun getLyricsAlignment(): LyricsAlignment {
         val name = Prefs.getString(KEY_LYRICS_ALIGNMENT, LyricsAlignment.LEFT.name)
@@ -1378,6 +1437,10 @@ class PlayerPreferences {
     fun setMiniPlayerShowProgress(show: Boolean) = Prefs.putBoolean(KEY_MINI_PLAYER_SHOW_PROGRESS, show)
     fun miniPlayerShowProgressFlow() = Prefs.booleanFlow(KEY_MINI_PLAYER_SHOW_PROGRESS, true)
 
+    fun getMiniPlayerBlankWhenIdle(): Boolean = Prefs.getBoolean(KEY_MINI_PLAYER_BLANK_WHEN_IDLE, false)
+    fun setMiniPlayerBlankWhenIdle(enabled: Boolean) = Prefs.putBoolean(KEY_MINI_PLAYER_BLANK_WHEN_IDLE, enabled)
+    fun miniPlayerBlankWhenIdleFlow() = Prefs.booleanFlow(KEY_MINI_PLAYER_BLANK_WHEN_IDLE, false)
+
     fun getMiniPlayerContentMode(): MiniPlayerContentMode {
         val name = Prefs.getString(KEY_MINI_PLAYER_CONTENT_MODE, MiniPlayerContentMode.AUTO.name)
         return try {
@@ -1435,6 +1498,11 @@ class PlayerPreferences {
             ?: FullPlayerLayout.LYRICS_RIGHT
     fun setFullPlayerLayout(layout: FullPlayerLayout) = Prefs.putString(KEY_FULL_PLAYER_LAYOUT, layout.name)
 
+    fun getFullPlayerTheme(): FullPlayerTheme =
+        FullPlayerTheme.entries.firstOrNull { it.name == Prefs.getString(KEY_FULL_PLAYER_THEME, null) }
+            ?: FullPlayerTheme.APPLE_MUSIC
+    fun setFullPlayerTheme(theme: FullPlayerTheme) = Prefs.putString(KEY_FULL_PLAYER_THEME, theme.name)
+
     fun getFullPlayerInfoAlign(): FullPlayerInfoAlign =
         FullPlayerInfoAlign.entries.firstOrNull { it.name == Prefs.getString(KEY_FULL_PLAYER_INFO_ALIGN, null) }
             ?: FullPlayerInfoAlign.START
@@ -1445,8 +1513,8 @@ class PlayerPreferences {
             ?: FullPlayerHeartSide.END
     fun setFullPlayerHeartSide(side: FullPlayerHeartSide) = Prefs.putString(KEY_FULL_PLAYER_HEART_SIDE, side.name)
 
-    fun getFullPlayerCoverScale(): Float = Prefs.getFloat(KEY_FULL_PLAYER_COVER_SCALE, 1.0f).coerceIn(0.6f, 1.4f)
-    fun setFullPlayerCoverScale(scale: Float) = Prefs.putFloat(KEY_FULL_PLAYER_COVER_SCALE, scale.coerceIn(0.6f, 1.4f))
+    fun getFullPlayerCoverScale(): Float = Prefs.getFloat(KEY_FULL_PLAYER_COVER_SCALE, 1.0f).coerceIn(0.9f, 2.0f)
+    fun setFullPlayerCoverScale(scale: Float) = Prefs.putFloat(KEY_FULL_PLAYER_COVER_SCALE, scale.coerceIn(0.9f, 2.0f))
 
     fun getFullPlayerCoverFeather(): Boolean = Prefs.getBoolean(KEY_FULL_PLAYER_COVER_FEATHER, false)
     fun setFullPlayerCoverFeather(enabled: Boolean) = Prefs.putBoolean(KEY_FULL_PLAYER_COVER_FEATHER, enabled)
@@ -1939,17 +2007,22 @@ class PlayerPreferences {
      * refuses to hide the last.
      */
     fun getHiddenPanelTabs(): Set<String> {
-        val raw = Prefs.getString(KEY_PANEL_TABS_HIDDEN, null) ?: return emptySet()
-        return raw.split(',').map { it.trim() }.filter { it.isNotEmpty() }.toSet()
+        val raw = Prefs.getString(KEY_PANEL_TABS_HIDDEN, null)
+        val migrated = Prefs.getBoolean(KEY_PANEL_TAB_DEVICES_DEFAULT_HIDDEN_MIGRATED, false)
+        val resolved = resolveHiddenPanelTabs(raw, migrated)
+        if (!migrated && raw != null) {
+            setHiddenPanelTabs(resolved)
+        }
+        return resolved
     }
 
-    fun setHiddenPanelTabs(tabs: Set<String>) =
+    fun setHiddenPanelTabs(tabs: Set<String>) {
+        Prefs.putBoolean(KEY_PANEL_TAB_DEVICES_DEFAULT_HIDDEN_MIGRATED, true)
         Prefs.putString(KEY_PANEL_TABS_HIDDEN, tabs.joinToString(","))
+    }
 
     fun hiddenPanelTabsFlow(): Flow<Set<String>> =
-        Prefs.stringFlow(KEY_PANEL_TABS_HIDDEN, null).map { raw ->
-            raw?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() }?.toSet() ?: emptySet()
-        }
+        Prefs.flow.map { getHiddenPanelTabs() }.distinctUntilChanged()
 
     /**
      * Which of the track stat buttons (plays, likes, reposts, comments, info) under the song header in the
@@ -2064,11 +2137,29 @@ class PlayerPreferences {
 
     /**
      * Whether the Windows title bar is painted in the app's colours rather than left to the system.
-     * On by default — that was the point of the request — but reversible, because some people want
-     * the stock bar (issue #33). Has no effect off Windows.
+     * Kept for legacy callers; [getWindowsTitleBarStyle] is the primary multi-style preference.
      */
     fun getThemedTitleBar(): Boolean = Prefs.getBoolean("themed_title_bar", true)
     fun setThemedTitleBar(enabled: Boolean) = Prefs.putBoolean("themed_title_bar", enabled)
+
+    /**
+     * Windows title bar style choice (#56): defaults to [WindowsTitleBarStyle.NATIVE_THEMED]
+     * (the original DWM-tinted Windows caption) unless the user previously disabled themed title bar
+     * (migrated to [WindowsTitleBarStyle.NATIVE_SYSTEM]) or picked a custom KittyTune style.
+     */
+    fun getWindowsTitleBarStyle(): WindowsTitleBarStyle =
+        WindowsTitleBarStyle.resolve(
+            savedRaw = Prefs.getString(KEY_WINDOWS_TITLE_BAR_STYLE, null),
+            legacyThemedTitleBar = getThemedTitleBar(),
+        )
+
+    fun setWindowsTitleBarStyle(style: WindowsTitleBarStyle) {
+        Prefs.putString(KEY_WINDOWS_TITLE_BAR_STYLE, style.name)
+        Prefs.putBoolean("themed_title_bar", style != WindowsTitleBarStyle.NATIVE_SYSTEM)
+    }
+
+    fun windowsTitleBarStyleFlow(): Flow<WindowsTitleBarStyle> =
+        Prefs.flow.map { getWindowsTitleBarStyle() }.distinctUntilChanged()
 
     /**
      * Auto-scroll for lyrics with no timings, and how fast. Off by default: unsynced lyrics are

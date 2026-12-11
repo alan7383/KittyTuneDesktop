@@ -542,11 +542,22 @@ object AutomixManager {
             }
             else -> { // AUTOMIX_START_OFFSET_AUTO
                 val rawStart = if (prefs.getAutomixDynamicMixPointsEnabled()) {
-                    inBeat.mixInPointMs?.takeIf { it > 0 } ?: inBeat.firstBeatOffsetMs
-                } else inBeat.firstBeatOffsetMs
-                val inPhraseMs = inPeriodMs * 8
-                val inK = ceil((rawStart - inBeat.firstBeatOffsetMs) / inPhraseMs).toLong().coerceAtLeast(0)
-                (inBeat.firstBeatOffsetMs + inK * inPhraseMs).toLong()
+                    inBeat.mixInPointMs?.takeIf { it > 0 }
+                } else null
+                val cachedLines = com.alananasss.kittytune.data.LyricsCache.getAnySyncedLines(nextTrack.id)
+                val firstVocalMs = cachedLines?.let { lines ->
+                    val sync = runCatching {
+                        com.alananasss.kittytune.data.LyricsOffsetRepository.get(nextTrack.id)
+                    }.getOrDefault(com.alananasss.kittytune.data.LyricsSync.NONE)
+                    LyricsIntroGuard.firstVocalTimestampMs(lines, sync)
+                }
+                LyricsIntroGuard.resolveSafeIntroStartMs(
+                    rawMixInMs = rawStart,
+                    anchorMs = inBeat.firstBeatOffsetMs,
+                    periodMs = inPeriodMs,
+                    phraseBeats = 8,
+                    firstVocalMs = firstVocalMs,
+                )
             }
         }
         // Where the incoming deck enters, when it was drawn by hand in the editor, snapped to its own bar grid.

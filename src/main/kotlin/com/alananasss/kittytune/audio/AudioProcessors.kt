@@ -7,6 +7,9 @@ import kotlin.math.pow
 import kotlin.math.sin
 import kotlin.math.sqrt
 
+/** Stands for the delay lines of an effect that is off. */
+private val NO_SAMPLES = FloatArray(0)
+
 class EightDAudioProcessor : BaseAudioProcessor() {
     private var enabled = false
     private var time: Double = 0.0
@@ -230,7 +233,7 @@ class FxAudioProcessor : BaseAudioProcessor() {
 class ReverbAudioProcessor : BaseAudioProcessor() {
     private var enabled = false
     private val delayMs = 150
-    private var buffer: ShortArray = ShortArray((44100 * (delayMs / 1000.0) * 2).toInt())
+    private var buffer: ShortArray = ShortArray(0)
     private var cursor = 0
     private var decay = 0.5f
 
@@ -251,9 +254,7 @@ class ReverbAudioProcessor : BaseAudioProcessor() {
                 ensureBuffer()
             } else {
                 cursor = 0
-                if (buffer.isNotEmpty()) {
-                    buffer.fill(0)
-                }
+                buffer = ShortArray(0)
             }
         }
     }
@@ -263,7 +264,7 @@ class ReverbAudioProcessor : BaseAudioProcessor() {
     }
 
     override fun onConfigure(inputAudioFormat: AudioFormat): AudioFormat {
-        ensureBuffer()
+        if (enabled) ensureBuffer()
         return inputAudioFormat
     }
 
@@ -1378,8 +1379,8 @@ class FlangerAudioProcessor : BaseAudioProcessor() {
     private val bufferSize = 4096
     private val bufferMask = bufferSize - 1
 
-    private var delayBufferL = FloatArray(bufferSize)
-    private var delayBufferR = FloatArray(bufferSize)
+    private var delayBufferL = NO_SAMPLES
+    private var delayBufferR = NO_SAMPLES
     private var writePos = 0
 
     private var lfoPhase = 0.0
@@ -1389,9 +1390,22 @@ class FlangerAudioProcessor : BaseAudioProcessor() {
     private var fbHpfR_x = 0f
     private var fbHpfR_y = 0f
 
+    /** The delay lines, only while the effect is on: off, it copies its input and never reads them. */
+    private fun allocateBuffers() {
+        if (delayBufferL.isNotEmpty()) return
+        delayBufferL = FloatArray(bufferSize)
+        delayBufferR = FloatArray(bufferSize)
+    }
+
+    private fun releaseBuffers() {
+        delayBufferL = NO_SAMPLES
+        delayBufferR = NO_SAMPLES
+    }
+
     fun setEnabled(enabled: Boolean) {
         this.enabled = enabled
         if (!enabled) resetFilterState()
+        if (!enabled) releaseBuffers()
     }
 
     fun setIntensity(intensity: Float) {
@@ -1439,6 +1453,7 @@ class FlangerAudioProcessor : BaseAudioProcessor() {
             buffer.flip()
             return
         }
+        allocateBuffers()
 
         val buffer = replaceOutputBuffer(remaining)
 
@@ -1545,30 +1560,51 @@ class PartyNextDoorAudioProcessor : BaseAudioProcessor() {
 
     private val combLengthsL = intArrayOf(1116, 1188, 1277, 1356)
     private val combLengthsR = intArrayOf(1139, 1211, 1300, 1379)
-    private val combBuffersL = Array(4) { FloatArray(1400) }
-    private val combBuffersR = Array(4) { FloatArray(1400) }
+    private var combBuffersL = Array(4) { NO_SAMPLES }
+    private var combBuffersR = Array(4) { NO_SAMPLES }
     private val combIndicesL = IntArray(4)
     private val combIndicesR = IntArray(4)
     private val combFiltersL = FloatArray(4)
     private val combFiltersR = FloatArray(4)
 
     private val apLengthL1 = 225;
-    private val apBufferL1 = FloatArray(250);
+    private var apBufferL1 = NO_SAMPLES;
     private var apIndexL1 = 0
     private val apLengthR1 = 245;
-    private val apBufferR1 = FloatArray(250);
+    private var apBufferR1 = NO_SAMPLES;
     private var apIndexR1 = 0
     private val apLengthL2 = 556;
-    private val apBufferL2 = FloatArray(600);
+    private var apBufferL2 = NO_SAMPLES;
     private var apIndexL2 = 0
     private val apLengthR2 = 576;
-    private val apBufferR2 = FloatArray(600);
+    private var apBufferR2 = NO_SAMPLES;
     private var apIndexR2 = 0
+
+    /** The delay lines, only while the effect is on: off, it copies its input and never reads them. */
+    private fun allocateBuffers() {
+        if (apBufferL1.isNotEmpty()) return
+        combBuffersL = Array(4) { FloatArray(1400) }
+        combBuffersR = Array(4) { FloatArray(1400) }
+        apBufferL1 = FloatArray(250)
+        apBufferR1 = FloatArray(250)
+        apBufferL2 = FloatArray(600)
+        apBufferR2 = FloatArray(600)
+    }
+
+    private fun releaseBuffers() {
+        combBuffersL = Array(4) { NO_SAMPLES }
+        combBuffersR = Array(4) { NO_SAMPLES }
+        apBufferL1 = NO_SAMPLES
+        apBufferR1 = NO_SAMPLES
+        apBufferL2 = NO_SAMPLES
+        apBufferR2 = NO_SAMPLES
+    }
 
     fun setEnabled(enabled: Boolean) {
         this.enabled = enabled
         if (!enabled) resetFilterState()
         else updateCoefficients()
+        if (!enabled) releaseBuffers()
     }
 
     fun setIsolation(isolation: Float) {
@@ -1676,6 +1712,7 @@ class PartyNextDoorAudioProcessor : BaseAudioProcessor() {
             buffer.flip()
             return
         }
+        allocateBuffers()
 
         val buffer = replaceOutputBuffer(remaining)
 
@@ -2937,16 +2974,29 @@ class PingPongDelayAudioProcessor : BaseAudioProcessor() {
     private val bufferSize = 32768
     private val bufferMask = bufferSize - 1
 
-    private val delayBufferL = FloatArray(bufferSize)
-    private val delayBufferR = FloatArray(bufferSize)
+    private var delayBufferL = NO_SAMPLES
+    private var delayBufferR = NO_SAMPLES
     private var writePos = 0
 
     private var fbLpL = 0f
     private var fbLpR = 0f
 
+    /** The delay lines, only while the effect is on: off, it copies its input and never reads them. */
+    private fun allocateBuffers() {
+        if (delayBufferL.isNotEmpty()) return
+        delayBufferL = FloatArray(bufferSize)
+        delayBufferR = FloatArray(bufferSize)
+    }
+
+    private fun releaseBuffers() {
+        delayBufferL = NO_SAMPLES
+        delayBufferR = NO_SAMPLES
+    }
+
     fun setEnabled(enabled: Boolean) {
         this.enabled = enabled
         if (!enabled) resetState()
+        if (!enabled) releaseBuffers()
     }
 
     fun setDelayTime(delayTime: Float) {
@@ -2985,6 +3035,7 @@ class PingPongDelayAudioProcessor : BaseAudioProcessor() {
             buffer.flip()
             return
         }
+        allocateBuffers()
 
         val buffer = replaceOutputBuffer(remaining)
 
@@ -3123,36 +3174,61 @@ class ShimmerReverbAudioProcessor : BaseAudioProcessor() {
 
     private val combLengthsL = intArrayOf(1553, 1787, 2011, 2339)
     private val combLengthsR = intArrayOf(1579, 1811, 2039, 2371)
-    private val combBuffersL = Array(4) { FloatArray(2400) }
-    private val combBuffersR = Array(4) { FloatArray(2400) }
+    private var combBuffersL = Array(4) { NO_SAMPLES }
+    private var combBuffersR = Array(4) { NO_SAMPLES }
     private val combIndicesL = IntArray(4)
     private val combIndicesR = IntArray(4)
     private val combFiltersL = FloatArray(4)
     private val combFiltersR = FloatArray(4)
 
     private val apLength1 = 347;
-    private val apBufL1 = FloatArray(360);
+    private var apBufL1 = NO_SAMPLES;
     private var apIdxL1 = 0
     private val apLength2 = 797;
-    private val apBufL2 = FloatArray(820);
+    private var apBufL2 = NO_SAMPLES;
     private var apIdxL2 = 0
     private val apLengthR1 = 367;
-    private val apBufR1 = FloatArray(380);
+    private var apBufR1 = NO_SAMPLES;
     private var apIdxR1 = 0
     private val apLengthR2 = 821;
-    private val apBufR2 = FloatArray(850);
+    private var apBufR2 = NO_SAMPLES;
     private var apIdxR2 = 0
 
     private val pitchBufSize = 2048
     private val pitchBufMask = pitchBufSize - 1
-    private val pitchBufL = FloatArray(pitchBufSize)
-    private val pitchBufR = FloatArray(pitchBufSize)
+    private var pitchBufL = NO_SAMPLES
+    private var pitchBufR = NO_SAMPLES
     private var pitchWrite = 0
     private var pitchPhase = 0.0
+
+    /** The delay lines, only while the effect is on: off, it copies its input and never reads them. */
+    private fun allocateBuffers() {
+        if (apBufL1.isNotEmpty()) return
+        combBuffersL = Array(4) { FloatArray(2400) }
+        combBuffersR = Array(4) { FloatArray(2400) }
+        apBufL1 = FloatArray(360)
+        apBufL2 = FloatArray(820)
+        apBufR1 = FloatArray(380)
+        apBufR2 = FloatArray(850)
+        pitchBufL = FloatArray(pitchBufSize)
+        pitchBufR = FloatArray(pitchBufSize)
+    }
+
+    private fun releaseBuffers() {
+        combBuffersL = Array(4) { NO_SAMPLES }
+        combBuffersR = Array(4) { NO_SAMPLES }
+        apBufL1 = NO_SAMPLES
+        apBufL2 = NO_SAMPLES
+        apBufR1 = NO_SAMPLES
+        apBufR2 = NO_SAMPLES
+        pitchBufL = NO_SAMPLES
+        pitchBufR = NO_SAMPLES
+    }
 
     fun setEnabled(enabled: Boolean) {
         this.enabled = enabled
         if (!enabled) resetState()
+        if (!enabled) releaseBuffers()
     }
 
     fun setSize(size: Float) {
@@ -3197,6 +3273,7 @@ class ShimmerReverbAudioProcessor : BaseAudioProcessor() {
             buffer.flip()
             return
         }
+        allocateBuffers()
 
         val buffer = replaceOutputBuffer(remaining)
 
@@ -3698,32 +3775,53 @@ class EmptyMallAudioProcessor : BaseAudioProcessor() {
 
     private val combLengthsL = intArrayOf(1423, 1619, 1867, 2131, 2477, 2789)
     private val combLengthsR = intArrayOf(1447, 1637, 1889, 2153, 2503, 2819)
-    private val combBuffersL = Array(6) { FloatArray(3000) }
-    private val combBuffersR = Array(6) { FloatArray(3000) }
+    private var combBuffersL = Array(6) { NO_SAMPLES }
+    private var combBuffersR = Array(6) { NO_SAMPLES }
     private val combIndicesL = IntArray(6)
     private val combIndicesR = IntArray(6)
     private val combFiltersL = FloatArray(6)
     private val combFiltersR = FloatArray(6)
 
     private val apLen1 = 443;
-    private val apBufL1 = FloatArray(460);
+    private var apBufL1 = NO_SAMPLES;
     private var apIdxL1 = 0
     private val apLen2 = 919;
-    private val apBufL2 = FloatArray(940);
+    private var apBufL2 = NO_SAMPLES;
     private var apIdxL2 = 0
     private val apLenR1 = 461;
-    private val apBufR1 = FloatArray(480);
+    private var apBufR1 = NO_SAMPLES;
     private var apIdxR1 = 0
     private val apLenR2 = 941;
-    private val apBufR2 = FloatArray(960);
+    private var apBufR2 = NO_SAMPLES;
     private var apIdxR2 = 0
 
     private var hvacRng = 987654321L
+
+    /** The delay lines, only while the effect is on: off, it copies its input and never reads them. */
+    private fun allocateBuffers() {
+        if (apBufL1.isNotEmpty()) return
+        combBuffersL = Array(6) { FloatArray(3000) }
+        combBuffersR = Array(6) { FloatArray(3000) }
+        apBufL1 = FloatArray(460)
+        apBufL2 = FloatArray(940)
+        apBufR1 = FloatArray(480)
+        apBufR2 = FloatArray(960)
+    }
+
+    private fun releaseBuffers() {
+        combBuffersL = Array(6) { NO_SAMPLES }
+        combBuffersR = Array(6) { NO_SAMPLES }
+        apBufL1 = NO_SAMPLES
+        apBufL2 = NO_SAMPLES
+        apBufR1 = NO_SAMPLES
+        apBufR2 = NO_SAMPLES
+    }
 
     fun setEnabled(enabled: Boolean) {
         this.enabled = enabled
         if (!enabled) resetState()
         else updateCoefficients()
+        if (!enabled) releaseBuffers()
     }
 
     fun setDistance(distance: Float) {
@@ -3793,6 +3891,7 @@ class EmptyMallAudioProcessor : BaseAudioProcessor() {
             buffer.flip()
             return
         }
+        allocateBuffers()
 
         val buffer = replaceOutputBuffer(remaining)
 
@@ -4081,17 +4180,30 @@ class ReverseEchoAudioProcessor : BaseAudioProcessor() {
     private val bufferSize = 65536
     private val bufferMask = bufferSize - 1
 
-    private val recordBufferL = FloatArray(bufferSize)
-    private val recordBufferR = FloatArray(bufferSize)
+    private var recordBufferL = NO_SAMPLES
+    private var recordBufferR = NO_SAMPLES
     private var writePos = 0
 
     private var grainPhase = 0.0
     private var fbLpL = 0f
     private var fbLpR = 0f
 
+    /** The delay lines, only while the effect is on: off, it copies its input and never reads them. */
+    private fun allocateBuffers() {
+        if (recordBufferL.isNotEmpty()) return
+        recordBufferL = FloatArray(bufferSize)
+        recordBufferR = FloatArray(bufferSize)
+    }
+
+    private fun releaseBuffers() {
+        recordBufferL = NO_SAMPLES
+        recordBufferR = NO_SAMPLES
+    }
+
     fun setEnabled(enabled: Boolean) {
         this.enabled = enabled
         if (!enabled) resetState()
+        if (!enabled) releaseBuffers()
     }
 
     fun setTime(time: Float) {
@@ -4129,6 +4241,7 @@ class ReverseEchoAudioProcessor : BaseAudioProcessor() {
             buffer.flip()
             return
         }
+        allocateBuffers()
 
         val buffer = replaceOutputBuffer(remaining)
 
@@ -4189,8 +4302,8 @@ class StadiumAudioProcessor : BaseAudioProcessor() {
 
     private val erBufferSize = 32768
     private val erBufferMask = erBufferSize - 1
-    private val erBufferL = FloatArray(erBufferSize)
-    private val erBufferR = FloatArray(erBufferSize)
+    private var erBufferL = NO_SAMPLES
+    private var erBufferR = NO_SAMPLES
     private var erWrite = 0
 
     private val erTapsMs = doubleArrayOf(32.0, 68.0, 105.0, 142.0, 185.0, 228.0, 275.0, 320.0)
@@ -4198,16 +4311,33 @@ class StadiumAudioProcessor : BaseAudioProcessor() {
 
     private val combLengthsL = intArrayOf(2687, 3163, 3719, 4273)
     private val combLengthsR = intArrayOf(2711, 3191, 3761, 4327)
-    private val combBuffersL = Array(4) { FloatArray(5000) }
-    private val combBuffersR = Array(4) { FloatArray(5000) }
+    private var combBuffersL = Array(4) { NO_SAMPLES }
+    private var combBuffersR = Array(4) { NO_SAMPLES }
     private val combIndicesL = IntArray(4)
     private val combIndicesR = IntArray(4)
     private val combFiltersL = FloatArray(4)
     private val combFiltersR = FloatArray(4)
 
+    /** The delay lines, only while the effect is on: off, it copies its input and never reads them. */
+    private fun allocateBuffers() {
+        if (erBufferL.isNotEmpty()) return
+        erBufferL = FloatArray(erBufferSize)
+        erBufferR = FloatArray(erBufferSize)
+        combBuffersL = Array(4) { FloatArray(5000) }
+        combBuffersR = Array(4) { FloatArray(5000) }
+    }
+
+    private fun releaseBuffers() {
+        erBufferL = NO_SAMPLES
+        erBufferR = NO_SAMPLES
+        combBuffersL = Array(4) { NO_SAMPLES }
+        combBuffersR = Array(4) { NO_SAMPLES }
+    }
+
     fun setEnabled(enabled: Boolean) {
         this.enabled = enabled
         if (!enabled) resetState()
+        if (!enabled) releaseBuffers()
     }
 
     fun setStadiumSize(size: Float) {
@@ -4248,6 +4378,7 @@ class StadiumAudioProcessor : BaseAudioProcessor() {
             buffer.flip()
             return
         }
+        allocateBuffers()
 
         val buffer = replaceOutputBuffer(remaining)
 

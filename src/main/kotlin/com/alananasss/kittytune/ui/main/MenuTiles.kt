@@ -29,6 +29,7 @@ internal object MenuTiles {
         Tile("together_next", "together_propose_session"),
         Tile("together_suggest", "together_suggest"),
         Tile("repost", "menu_repost"),
+        Tile("details", "menu_details"),
         Tile("add_playlist", "menu_add_playlist"),
         Tile("go_album", "menu_go_album"),
         Tile("edit_track", "menu_edit_track"),

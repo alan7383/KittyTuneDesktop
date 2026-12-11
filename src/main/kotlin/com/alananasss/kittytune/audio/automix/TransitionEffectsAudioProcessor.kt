@@ -68,7 +68,7 @@ class TransitionEffectsAudioProcessor : BaseAudioProcessor() {
         sampleRate = inputAudioFormat.sampleRate
         channelCount = inputAudioFormat.channelCount.coerceAtLeast(1)
         bufferFrames = ((maxDelayMs / 1000f) * sampleRate).toInt().coerceAtLeast(1)
-        buffer = FloatArray(bufferFrames * channelCount)
+        buffer = FloatArray(0) // 0.5 MB that only a transition with a tail needs: made on its first block
         damp = FloatArray(channelCount)
         delayFrames = (targetDelayMs / 1000f * sampleRate).toInt().coerceIn(1, bufferFrames)
 
@@ -116,6 +116,7 @@ class TransitionEffectsAudioProcessor : BaseAudioProcessor() {
             output.flip()
             return
         }
+        if (buffer.isEmpty()) buffer = FloatArray(bufferFrames * channelCount)
 
         // Per-buffer delay glide: step the delay line length towards its target no faster
         // than the buffer's own duration, so the repeats speed up like a tape, not a click.

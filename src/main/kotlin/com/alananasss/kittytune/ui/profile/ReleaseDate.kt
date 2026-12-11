@@ -29,6 +29,13 @@ internal object ReleaseDate {
         return DateTimeFormatter.ofPattern(pattern, locale).format(date)
     }
 
+    /** Release year string (e.g. "2024"), handling full ISO timestamps as well as bare years like "2024" or "2024-05". */
+    fun year(raw: String?): String? {
+        parse(raw)?.year?.let { return it.toString() }
+        val text = raw?.trim().orEmpty()
+        return Regex("""^(19|20)\d{2}\b""").find(text)?.value
+    }
+
     /** Short month with day and year: "15 сент. 2025", "Sep 15, 2025". */
     internal fun shortFormat(date: LocalDate, locale: Locale = Strings.locale()): String {
         val pattern = SHORT_PATTERNS[locale.language] ?: DEFAULT_SHORT_PATTERN
@@ -41,9 +48,23 @@ internal object ReleaseDate {
         return DateTimeFormatter.ofPattern(pattern, locale).format(date)
     }
 
+    /** "2026-01-31…" read in place: thousands of releases are dated again each time the home shelf is ordered. */
+    private fun isoDate(text: String): LocalDate? {
+        if (text.length < 10 || text[4] != '-' || text[7] != '-') return null
+        fun digits(from: Int, to: Int): Int {
+            var value = 0
+            for (i in from until to) { val c = text[i]; if (c !in '0'..'9') return -1; value = value * 10 + (c - '0') }
+            return value
+        }
+        val year = digits(0, 4); val month = digits(5, 7); val day = digits(8, 10)
+        if (year < 0 || month !in 1..12 || day !in 1..java.time.YearMonth.of(year, month).lengthOfMonth()) return null
+        return LocalDate.of(year, month, day)
+    }
+
     internal fun parse(raw: String?): LocalDate? {
         val text = raw?.trim().orEmpty()
         if (text.isEmpty()) return null
+        isoDate(text)?.let { return it }
         // A bare date, which is what catalogues give.
         runCatching { return LocalDate.parse(text.take(10)) }
         val date = TIMESTAMP_FORMATS.firstNotNullOfOrNull { pattern ->

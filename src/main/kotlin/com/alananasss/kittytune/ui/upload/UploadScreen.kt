@@ -34,6 +34,7 @@ import com.alananasss.kittytune.data.upload.*
 import com.alananasss.kittytune.ui.common.ExpressiveConnectedButtonGroup
 import java.awt.datatransfer.DataFlavor
 import androidx.compose.foundation.draganddrop.dragAndDropTarget
+import com.alananasss.kittytune.core.droppedPayload
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.*
@@ -4304,8 +4305,5 @@ private fun extractFilesFromTransferable(transferable: java.awt.datatransfer.Tra
 
 @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 private fun droppedFiles(event: androidx.compose.ui.draganddrop.DragAndDropEvent): List<File> {
-    (event.nativeEvent as? dev.nucleusframework.window.tao.TaoDragAndDropPayload)?.let { payload ->
-        return payload.files.map(::File)
-    }
-    return emptyList()
+    return event.droppedPayload?.files.orEmpty().map(::File)
 }

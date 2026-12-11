@@ -3,10 +3,17 @@ package com.alananasss.kittytune.ui.library
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Group
 import androidx.compose.material3.ColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
+import com.alananasss.kittytune.core.pluralStr
+import com.alananasss.kittytune.core.str
+import com.alananasss.kittytune.data.LikeRepository
 import com.alananasss.kittytune.data.local.PlayerPreferences
+import com.alananasss.kittytune.ui.common.rememberFilteredTracks
 import com.materialkolor.hct.Hct
 
 internal class LibraryTileLook(
@@ -31,4 +38,21 @@ internal fun sharedPlaylistTileLook(scheme: ColorScheme): LibraryTileLook {
         flat = Color(mutedContainer.toInt()).copy(alpha = scheme.primaryContainer.alpha),
         onFlat = scheme.onPrimaryContainer,
     )
+}
+
+/**
+ * Subtitle shown under the Liked Tracks collection tile: shows the syncing label only while
+ * empty during initial sync, otherwise the pluralized track count.
+ */
+internal fun likedTracksSubtitle(trackCount: Int, isSyncing: Boolean): String =
+    if (isSyncing && trackCount == 0) str("lib_liked_subtitle_syncing")
+    else pluralStr("playlist_num_tracks", trackCount)
+
+/** Reactive Liked Tracks tile subtitle excluding tracks/artists blocked by ContentFilter. */
+@Composable
+internal fun rememberLikedTracksSubtitle(): String {
+    val likedTracks by LikeRepository.likedTracks.collectAsState()
+    val isSyncing by LikeRepository.isSyncing.collectAsState()
+    val visibleCount = rememberFilteredTracks(likedTracks).size
+    return likedTracksSubtitle(trackCount = visibleCount, isSyncing = isSyncing)
 }

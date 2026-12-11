@@ -149,29 +149,13 @@ private fun SearchField(
         IconButton(onClick = onClose, shapes = IconButtonDefaults.shapes()) {
             Icon(Icons.AutoMirrored.Rounded.ArrowBack, str("btn_close"), tint = MaterialTheme.colorScheme.onSurface)
         }
-        OutlinedTextField(
-            value = query,
-            onValueChange = onQueryChange,
-            modifier = Modifier.weight(1f).trackTextInput().escapeDismisses(onClose),
-            placeholder = { Text(str("lyrics_search_hint"), maxLines = 1, overflow = TextOverflow.Ellipsis) },
-            leadingIcon = { Icon(Icons.Rounded.Search, null) },
-            trailingIcon = {
-                AnimatedVisibility(query.isNotEmpty(), enter = fadeIn(), exit = fadeOut()) {
-                    IconButton(onClick = { onQueryChange("") }, shapes = IconButtonDefaults.shapes()) {
-                        Icon(Icons.Rounded.Close, str("lyrics_search_clear"))
-                    }
-                }
-            },
-            singleLine = true,
-            shape = CircleShape,
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedBorderColor = MaterialTheme.colorScheme.primary,
-                unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
-                focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-            ),
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-            keyboardActions = KeyboardActions(onSearch = { onSearch() }),
+        com.alananasss.kittytune.ui.common.AppSearchField(
+            query = query,
+            onQueryChange = onQueryChange,
+            placeholder = str("lyrics_search_hint"),
+            onSearch = onSearch,
+            onEscape = onClose,
+            modifier = Modifier.weight(1f),
         )
     }
 }
@@ -244,7 +228,13 @@ private fun SearchStatus(viewModel: PlayerViewModel) {
     val pending = viewModel.pendingLyricSources.size
     val found = viewModel.unifiedLyricSearchResults.size
     val parts = buildList {
-        if (source != null) add(str("lyrics_search_now_showing", source))
+        if (source != null) {
+            val nowShowing = formatNowShowingWithSyncMode(
+                str("lyrics_search_now_showing", source),
+                localizedLyricsSyncLabel(viewModel.lyricsLines, viewModel.rawPlainLyrics),
+            )
+            add(nowShowing)
+        }
         if (pending > 0) add(str("lyrics_search_progress", found, pending))
     }
     Text(

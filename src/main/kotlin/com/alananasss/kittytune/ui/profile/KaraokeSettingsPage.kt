@@ -86,6 +86,7 @@ import com.alananasss.kittytune.audio.ai.GpuDetector
 import com.alananasss.kittytune.audio.ai.karaoke.KaraokeManager
 import com.alananasss.kittytune.core.EscapableAlertDialog
 import com.alananasss.kittytune.core.Toaster
+import com.alananasss.kittytune.core.pluralStr
 import com.alananasss.kittytune.core.str
 import com.alananasss.kittytune.data.MusicManager
 import com.alananasss.kittytune.data.local.KaraokeEngineMode
@@ -412,7 +413,7 @@ fun KaraokeSettingsPage(
                                                     fontWeight = FontWeight.Bold,
                                                 )
                                                 Text(
-                                                    text = str("karaoke_cache_stats", totalCount, "%.1f".format(totalSizeMb)),
+                                                    text = pluralStr("karaoke_cache_stats", totalCount, totalCount, "%.1f".format(totalSizeMb)),
                                                     style = MaterialTheme.typography.bodySmall,
                                                     color = MaterialTheme.colorScheme.primary,
                                                     fontWeight = FontWeight.SemiBold,
