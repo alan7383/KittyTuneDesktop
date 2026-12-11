@@ -197,6 +197,8 @@ fun MiniLyricsPlayerWindow(
     val miniPlayerStyle by prefs.miniPlayerStyleFlow().collectAsState(initial = prefs.getMiniPlayerStyle())
     val contentMode by prefs.miniPlayerContentModeFlow().collectAsState(initial = prefs.getMiniPlayerContentMode())
     val transparentBg by prefs.miniPlayerTransparentBgFlow().collectAsState(initial = prefs.getMiniPlayerTransparentBg())
+    val prefsSnapshot by Prefs.flow.collectAsState()
+    val blankWhenIdle = remember(prefsSnapshot) { prefs.getMiniPlayerBlankWhenIdle() }
     val isElongated = miniPlayerStyle == MiniPlayerStyle.ELONGATED
 
     val minW = if (isElongated) PlayerPreferences.MINI_PLAYER_ELONGATED_MIN_WIDTH else PlayerPreferences.MINI_PLAYER_MIN_WIDTH
@@ -532,6 +534,7 @@ fun MiniLyricsPlayerWindow(
                                         smoothPosition = smoothPosition,
                                         transparentBg = transparentBg,
                                         isDragging = isDragging,
+                                        blankWhenIdle = blankWhenIdle,
                                     )
                                 } else {
                                     MiniLyricsContent(
@@ -546,6 +549,7 @@ fun MiniLyricsPlayerWindow(
                                         smoothPosition = smoothPosition,
                                         transparentBg = transparentBg,
                                         isDragging = isDragging,
+                                        blankWhenIdle = blankWhenIdle,
                                     )
                                 }
                             }
@@ -680,6 +684,7 @@ private fun MiniLyricsContent(
     smoothPosition: State<Float>,
     transparentBg: Boolean = false,
     isDragging: Boolean = false,
+    blankWhenIdle: Boolean = false,
 ) {
     val track = viewModel.uiCurrentTrack
     val isPlaying = viewModel.uiIsPlaying
@@ -696,8 +701,15 @@ private fun MiniLyricsContent(
     }
     val activeLine = lyrics.getOrNull(activeIndex)
     val lyricLine = activeLine?.takeIf { it.text.isNotBlank() }
-    val textPlan = remember(contentMode, lyricLine != null) {
-        resolveMiniPlayerTextPlan(contentMode, lyricLine != null)
+    val hasTrackLyrics = lyrics.isNotEmpty() || !viewModel.rawPlainLyrics.isNullOrBlank()
+    val textPlan = remember(contentMode, lyricLine != null, isPlaying, blankWhenIdle, hasTrackLyrics) {
+        resolveMiniPlayerTextPlan(
+            mode = contentMode,
+            hasLyrics = lyricLine != null,
+            isPlaying = isPlaying,
+            blankWhenIdle = blankWhenIdle,
+            hasTrackLyrics = hasTrackLyrics,
+        )
     }
     val trackInfo = track?.let {
         val artist = it.displayArtist.ifBlank { it.user?.username.orEmpty() }
@@ -815,7 +827,7 @@ private fun MiniLyricsContent(
                             textShadow = textShadow,
                         )
                     }
-                    else -> {
+                    textPlan.showTrackInfo -> {
                         Column(verticalArrangement = Arrangement.Center) {
                             Text(
                                 text = track.title.orEmpty(),
@@ -834,6 +846,7 @@ private fun MiniLyricsContent(
                             )
                         }
                     }
+                    else -> Spacer(Modifier.fillMaxWidth())
                 }
             }
 
@@ -960,6 +973,7 @@ private fun MiniLyricsElongatedContent(
     smoothPosition: State<Float>,
     transparentBg: Boolean = false,
     isDragging: Boolean = false,
+    blankWhenIdle: Boolean = false,
 ) {
     val track = viewModel.uiCurrentTrack
     val isPlaying = viewModel.uiIsPlaying
@@ -976,8 +990,15 @@ private fun MiniLyricsElongatedContent(
     }
     val activeLine = lyrics.getOrNull(activeIndex)
     val lyricLine = activeLine?.takeIf { it.text.isNotBlank() }
-    val textPlan = remember(contentMode, lyricLine != null) {
-        resolveMiniPlayerTextPlan(contentMode, lyricLine != null)
+    val hasTrackLyrics = lyrics.isNotEmpty() || !viewModel.rawPlainLyrics.isNullOrBlank()
+    val textPlan = remember(contentMode, lyricLine != null, isPlaying, blankWhenIdle, hasTrackLyrics) {
+        resolveMiniPlayerTextPlan(
+            mode = contentMode,
+            hasLyrics = lyricLine != null,
+            isPlaying = isPlaying,
+            blankWhenIdle = blankWhenIdle,
+            hasTrackLyrics = hasTrackLyrics,
+        )
     }
     val trackInfo = remember(track?.title, track?.displayArtist, track?.user?.username) {
         val current = track
@@ -1106,7 +1127,7 @@ private fun MiniLyricsElongatedContent(
                             compact = true,
                         )
                     }
-                    else -> {
+                    textPlan.showTrackInfo -> {
                         Text(
                             text = trackInfo,
                             style = MaterialTheme.typography.bodyMedium.copy(
@@ -1118,6 +1139,7 @@ private fun MiniLyricsElongatedContent(
                             overflow = TextOverflow.Ellipsis
                         )
                     }
+                    else -> Spacer(Modifier.fillMaxWidth())
                 }
             }
 
@@ -1397,14 +1419,30 @@ internal data class MiniPlayerTextPlan(
 internal fun resolveMiniPlayerTextPlan(
     mode: MiniPlayerContentMode,
     hasLyrics: Boolean,
-): MiniPlayerTextPlan = when (mode) {
-    MiniPlayerContentMode.AUTO ->
-        if (hasLyrics) MiniPlayerTextPlan(true, false) else MiniPlayerTextPlan(false, true)
-    MiniPlayerContentMode.TITLE_AND_ARTIST -> MiniPlayerTextPlan(false, true)
-    MiniPlayerContentMode.LYRICS ->
-        if (hasLyrics) MiniPlayerTextPlan(true, false) else MiniPlayerTextPlan(false, true)
-    MiniPlayerContentMode.BOTH ->
-        MiniPlayerTextPlan(showLyrics = hasLyrics, showTrackInfo = true)
+    isPlaying: Boolean = true,
+    blankWhenIdle: Boolean = false,
+    hasTrackLyrics: Boolean = hasLyrics,
+): MiniPlayerTextPlan {
+    if (blankWhenIdle && (!isPlaying || !hasTrackLyrics)) {
+        return MiniPlayerTextPlan(showLyrics = false, showTrackInfo = false)
+    }
+    if (blankWhenIdle && !hasLyrics) {
+        return when (mode) {
+            MiniPlayerContentMode.TITLE_AND_ARTIST -> MiniPlayerTextPlan(false, true)
+            MiniPlayerContentMode.AUTO,
+            MiniPlayerContentMode.LYRICS,
+            MiniPlayerContentMode.BOTH -> MiniPlayerTextPlan(showLyrics = false, showTrackInfo = false)
+        }
+    }
+    return when (mode) {
+        MiniPlayerContentMode.AUTO ->
+            if (hasLyrics) MiniPlayerTextPlan(true, false) else MiniPlayerTextPlan(false, true)
+        MiniPlayerContentMode.TITLE_AND_ARTIST -> MiniPlayerTextPlan(false, true)
+        MiniPlayerContentMode.LYRICS ->
+            if (hasLyrics) MiniPlayerTextPlan(true, false) else MiniPlayerTextPlan(false, true)
+        MiniPlayerContentMode.BOTH ->
+            MiniPlayerTextPlan(showLyrics = hasLyrics, showTrackInfo = true)
+    }
 }
 
 internal data class LyricChunk(

@@ -2,6 +2,7 @@ package com.alananasss.kittytune.ui.library
 
 import com.alananasss.kittytune.data.local.LibraryFolder
 import com.alananasss.kittytune.data.local.LibraryItemMeta
+import com.alananasss.kittytune.domain.StationLibraryItem
 import com.alananasss.kittytune.domain.Track
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -52,6 +53,31 @@ private suspend fun cancellationCheckpoint(): () -> Unit {
     return { if (++steps and 255 == 0) context.ensureActive() }
 }
 
+/** How many of the newest library entries are enough to notice a change. */
+internal const val LIBRARY_HEAD_SIZE = 20
+
+/** One number for the newest entries: another one means something was added, removed, renamed or filled. */
+internal fun libraryHeadOf(items: List<StationLibraryItem>): Int = items.take(LIBRARY_HEAD_SIZE).map { item ->
+    // SoundCloud renames its own mixes and changes their tracks every day: only which ones are there counts.
+    item.systemPlaylist?.urn ?: item.playlist?.let { listOf(it.id, it.title, it.trackCount) }
+}.hashCode()
+
+/** Whether a new entry would come among the first [LIBRARY_HEAD_SIZE]. */
+internal fun isNewestFirst(items: List<StationLibraryItem>): Boolean {
+    val dates = items.map { it.createdAt ?: return false }
+    val rest = dates.drop(LIBRARY_HEAD_SIZE).maxOrNull() ?: ""
+    return dates.take(LIBRARY_HEAD_SIZE).all { it >= rest } && dates.maxOrNull() == dates.firstOrNull()
+}
+
+/** The account's list, plus the likes made here that it does not have yet. */
+internal fun withRecentLikes(online: List<LibraryItem>, recent: List<LibraryItem.PlaylistItem>): List<LibraryItem> {
+    if (recent.isEmpty()) return online
+    val listed = online.filterIsInstance<LibraryItem.PlaylistItem>()
+    val ids = listed.mapTo(HashSet()) { it.playlist.id }
+    val urns = listed.mapNotNullTo(HashSet()) { it.playlist.urn }
+    return online + recent.filter { it.playlist.id !in ids && it.playlist.urn !in urns }
+}
+
 internal class LibraryBuildRequest(
     private val onlineItems: List<LibraryItem>,
     private val localItems: List<LibraryItem>,
@@ -85,7 +111,14 @@ internal class LibraryBuildRequest(
             if (item is LibraryItem.PlaylistItem) {
                 val meta = metas[item.key]
                 val isPinned = if (meta?.folderId == null) (meta?.isPinned == true) else false
-                val onlinePl = onlinePlaylistMap[item.playlist.id]?.playlist
+                val online = onlinePlaylistMap[item.playlist.id]
+                val onlinePl = online?.playlist
+                // Someone else's playlist is what SoundCloud says it is; the copy only lends its cover.
+                if (onlinePl != null && !item.isOwn) return@map item.copy(
+                    playlist = onlinePl.copy(artworkUrl = item.playlist.artworkUrl?.ifEmpty { null } ?: onlinePl.artworkUrl),
+                    timestamp = online.timestamp,
+                    isPinned = isPinned,
+                )
                 val fixedPl = if (onlinePl != null && onlinePl.isRealAlbum && !item.playlist.isRealAlbum) {
                     item.playlist.copy(
                         isAlbum = true,
@@ -203,7 +236,7 @@ internal class LibraryDisplayRequest(
                     val matchesOwnership = if (matchesType && !isStation) {
                         when (ownershipFilter) {
                             OwnershipFilter.ALL -> true
-                            OwnershipFilter.CREATED -> item.playlist.user?.id == userId || item.playlist.user?.id == 0L || item.playlist.id < 0L
+                            OwnershipFilter.CREATED -> item.isOwn || item.playlist.id < 0L || (userId != null && userId != 0L && item.playlist.user?.id == userId)
                             OwnershipFilter.LIKED -> item.playlist.id in likedIds
                         }
                     } else true

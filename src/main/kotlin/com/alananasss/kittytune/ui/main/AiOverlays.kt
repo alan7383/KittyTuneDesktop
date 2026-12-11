@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.SmartToy
@@ -32,6 +33,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -41,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import androidx.navigation.NavController
 import com.alananasss.kittytune.core.str
+import com.alananasss.kittytune.data.PlaylistAddNotice
 import com.alananasss.kittytune.ui.player.PlayerViewModel
 import com.alananasss.kittytune.ui.player.ai.AiDetectionDialog
 import com.alananasss.kittytune.ui.profile.SettingsCategory
@@ -48,6 +51,27 @@ import com.alananasss.kittytune.ui.profile.SettingsNavigation
 import com.alananasss.kittytune.ui.profile.SettingsPlace
 import com.alananasss.kittytune.ui.profile.SettingsSubPage
 import kotlinx.coroutines.delay
+
+/** Says which playlist a track went to, and offers another one. */
+@Composable
+private fun PlaylistAddBar(notice: PlaylistAddNotice, viewModel: PlayerViewModel) {
+    // A new add restarts the countdown, even for the same track.
+    key(notice.number) {
+        com.alananasss.kittytune.ui.player.pixel.DismissUndoBar(
+            text = str(
+                if (notice.alreadyThere) "playlist_add_already_there" else "playlist_add_done",
+                PlaylistAddNotice.shorten(notice.track.title ?: str("untitled_track"), 26),
+                PlaylistAddNotice.shorten(notice.playlistTitle, 24),
+            ),
+            leadingIcon = Icons.Rounded.CheckCircle,
+            undoLabel = str("playlist_add_change"),
+            onUndo = { viewModel.changePlaylistOfNotice() },
+            onClose = { viewModel.hidePlaylistAddNotice(notice) },
+            durationMillis = 6000L,
+            modifier = Modifier.widthIn(min = 380.dp, max = 640.dp),
+        )
+    }
+}
 
 /**
  * Desktop hosts for the content-filtering overlays (issue #41):
@@ -144,6 +168,25 @@ fun AiDetectionOverlays(viewModel: PlayerViewModel, navController: NavController
                 durationMillis = 4500L,
                 modifier = Modifier.widthIn(min = 380.dp, max = 640.dp),
             )
+        }
+
+        val addNotice = viewModel.playlistAddNotice
+        // Keeps its text while it slides out.
+        var lastAddNotice by remember { mutableStateOf(addNotice) }
+        if (addNotice != null) lastAddNotice = addNotice
+        AnimatedVisibility(
+            visible = addNotice != null,
+            enter = slideInVertically(
+                initialOffsetY = { it },
+                animationSpec = tween(durationMillis = 350, easing = FastOutSlowInEasing),
+            ) + fadeIn(animationSpec = tween(durationMillis = 300)),
+            exit = slideOutVertically(
+                targetOffsetY = { it },
+                animationSpec = tween(durationMillis = 300, easing = FastOutSlowInEasing),
+            ) + fadeOut(animationSpec = tween(durationMillis = 250)),
+            modifier = Modifier.zIndex(22f),
+        ) {
+            lastAddNotice?.let { PlaylistAddBar(it, viewModel) }
         }
     }
 }

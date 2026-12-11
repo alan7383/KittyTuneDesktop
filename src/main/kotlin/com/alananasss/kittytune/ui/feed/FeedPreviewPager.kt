@@ -239,7 +239,7 @@ private fun PreviewCard(
                     IconButton(onClick = { player.openComments(track) }) {
                         Icon(Icons.Rounded.Comment, str("feed_comments"), tint = Color.White)
                     }
-                    IconButton(onClick = { player.prepareBulkAdd(listOf(track)) }) {
+                    IconButton(onClick = { player.startAddToPlaylist(track) }) {
                         Icon(Icons.Rounded.PlaylistAdd, str("feed_add_to_playlist"), tint = Color.White)
                     }
                     IconButton(onClick = { player.openTrackDetails(track) }) {

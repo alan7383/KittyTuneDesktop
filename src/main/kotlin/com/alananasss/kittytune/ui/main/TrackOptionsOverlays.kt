@@ -115,6 +115,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import coil3.compose.AsyncImage
 import com.alananasss.kittytune.core.BackHandler
+import com.alananasss.kittytune.core.pluralStr
 import com.alananasss.kittytune.core.str
 import com.alananasss.kittytune.data.DownloadManager
 import androidx.compose.material.icons.rounded.Album
@@ -206,7 +207,7 @@ fun TrackOptionsOverlays(viewModel: PlayerViewModel) {
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(track.displayArtist.ifBlank { str("unknown_artist") })
-                        val duration = com.alananasss.kittytune.utils.makeTimeString(track.durationMs ?: 0L)
+                        val duration = com.alananasss.kittytune.utils.makeTimeString(track.effectiveFullDurationMs ?: track.durationMs ?: 0L)
                         Text("${str("detail_duration")} · $duration")
                     }
                 },
@@ -604,7 +605,12 @@ private fun MenuSheetContent(viewModel: PlayerViewModel, onRequestClose: () -> U
                         })
                     }
                 }
-                add(MenuOptionItem("add_playlist", Icons.Rounded.Add, str("menu_add_playlist")) { viewModel.showMenuSheet = false; viewModel.showAddToPlaylistSheet = true })
+                if (track.source != "youtube" && !isSpotify) {
+                    add(MenuOptionItem("details", Icons.Rounded.Info, str("menu_details")) {
+                        viewModel.openTrackDetails(track)
+                    })
+                }
+                add(MenuOptionItem("add_playlist", Icons.Rounded.Add, str("menu_add_playlist")) { viewModel.startAddToPlaylist(track) })
 
                 // Catalog tracks carry their album id: jump straight to it.
                 val albumId = track.publisherMetadata?.albumId?.takeIf { it.isNotBlank() }
@@ -769,7 +775,7 @@ private fun AddToPlaylistContent(viewModel: PlayerViewModel) {
     var newName by remember { mutableStateOf("") }
     Column(modifier = Modifier.fillMaxWidth().padding(24.dp)) {
         Text(
-            if (bulkTracks != null) str("add_to_playlist_title_multi", bulkTracks.size) else str("add_to_playlist_title_single"),
+            if (bulkTracks != null) pluralStr("add_to_playlist_title_multi", bulkTracks.size) else str("add_to_playlist_title_single"),
             style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
             modifier = Modifier.padding(bottom = 16.dp)
         )
@@ -815,8 +821,8 @@ private fun AddToPlaylistContent(viewModel: PlayerViewModel) {
             itemsIndexed(items = viewModel.userPlaylists) { _, playlist ->
                 Row(
                     modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable {
-                        if (bulkTracks != null) viewModel.addTracksToPlaylist(playlist.id, bulkTracks)
-                        else if (singleTrack != null) viewModel.addToPlaylist(playlist.id, singleTrack)
+                        if (bulkTracks != null) viewModel.addTracksToPlaylist(playlist.id, bulkTracks, playlist.title)
+                        else if (singleTrack != null) viewModel.addToPlaylist(playlist.id, singleTrack, playlist.title)
                     }.padding(vertical = 10.dp, horizontal = 4.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -830,7 +836,7 @@ private fun AddToPlaylistContent(viewModel: PlayerViewModel) {
                     Column {
                         Text(playlist.title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold)
                         Text(
-                            str("playlist_num_tracks", playlist.trackCount),
+                            pluralStr("playlist_num_tracks", playlist.trackCount),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -1168,7 +1174,7 @@ private fun PlaylistMenuSheetContent(viewModel: PlayerViewModel) {
                 val subtitleParts = mutableListOf<String>()
                 playlist.user?.username?.let { subtitleParts.add(it) }
                 val count = if (tracks.isNotEmpty()) tracks.size else (playlist.trackCount ?: 0)
-                if (count > 0) subtitleParts.add(str("playlist_num_tracks", count))
+                if (count > 0) subtitleParts.add(pluralStr("playlist_num_tracks", count))
                 Text(
                     text = subtitleParts.joinToString(" • "),
                     style = MaterialTheme.typography.bodyMedium,

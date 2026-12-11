@@ -213,7 +213,9 @@ fun NowPlayingPanel(
                     NowPlayingTab.LYRICS -> LyricsPreview(vm, onOpenFullLyrics)
                     NowPlayingTab.EFFECTS -> com.alananasss.kittytune.ui.player.EffectsPanel(vm)
                     NowPlayingTab.DEVICES -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp)) {
-                        com.alananasss.kittytune.ui.profile.ConnectPanel()
+                        com.alananasss.kittytune.ui.profile.ConnectPanel(
+                            onSelectOutputDevice = { vm.changeOutputDevice(it) },
+                        )
                     }
                     else -> TrackInfoTab(vm)
                 }
@@ -265,8 +267,14 @@ private fun LyricsPreview(vm: PlayerViewModel, onOpenFullLyrics: () -> Unit) {
             val source = vm.currentLyricsSource?.let {
                 com.alananasss.kittytune.data.lyrics.providers.PreferredLyricsProvider.fromName(it)?.displayName ?: it
             }
+            val nowShowingText = source?.let {
+                com.alananasss.kittytune.ui.player.lyrics.formatNowShowingWithSyncMode(
+                    str("lyrics_search_now_showing", it),
+                    com.alananasss.kittytune.ui.player.lyrics.localizedLyricsSyncLabel(vm.lyricsLines, vm.rawPlainLyrics),
+                )
+            }.orEmpty()
             Text(
-                text = source?.let { str("lyrics_search_now_showing", it) }.orEmpty(),
+                text = nowShowingText,
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,

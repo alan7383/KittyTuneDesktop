@@ -4,12 +4,9 @@ package com.alananasss.kittytune.ui.common
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -338,13 +335,8 @@ fun WhatsNewDialog(onDone: () -> Unit, onAction: (WhatsNewAction) -> Unit) {
 /** A slowly turning Material shape holding the slide's icon, with a few shapes drifting around it. */
 @Composable
 private fun WhatsNewHero(slide: WhatsNewSlide, modifier: Modifier = Modifier) {
-    val motion = rememberInfiniteTransition(label = "whatsNewHero")
-    val spin by motion.animateFloat(
-        0f, 360f, infiniteRepeatable(tween(24_000, easing = LinearEasing)), label = "spin"
-    )
-    val drift by motion.animateFloat(
-        -1f, 1f, infiniteRepeatable(tween(2_600), RepeatMode.Reverse), label = "drift"
-    )
+    val spin by rememberAmbientLoop(24_000, 0f, 360f)
+    val drift by rememberAmbientLoop(2_600, -1f, 1f, RepeatMode.Reverse, FastOutSlowInEasing)
     val container = slide.accent.container()
     val strong = slide.accent.strong()
     Box(

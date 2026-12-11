@@ -52,7 +52,10 @@
     <string name="action_unlike">Unlike</string>
     <string name="add_comment_hint">Comment…</string>
     <string name="add_to_playlist_new">New playlist</string>
-    <string name="add_to_playlist_title_multi">Add %1$d tracks to&#8230;</string>
+    <plurals name="add_to_playlist_title_multi">
+        <item quantity="one">Add %1$d track to&#8230;</item>
+        <item quantity="other">Add %1$d tracks to&#8230;</item>
+    </plurals>
     <string name="add_to_playlist_title_single">Add to&#8230;</string>
     <string name="ai_badge_ai_tag">AI %d%%</string>
     <string name="ai_badge_human_tag">Human %d%%</string>
@@ -177,7 +180,10 @@
     <string name="karaoke_gpu_desc">Utilize your graphics card to drastically accelerate stem separation (up to 10x faster than CPU).</string>
     <string name="karaoke_cache_title">Instrumental Stems Cache</string>
     <string name="karaoke_cache_desc">Extracted instrumental stems are cached locally for instantaneous playback without reprocessing.</string>
-    <string name="karaoke_cache_stats">%1$d cached tracks · %2$s MB</string>
+    <plurals name="karaoke_cache_stats">
+        <item quantity="one">%1$d cached track · %2$s MB</item>
+        <item quantity="other">%1$d cached tracks · %2$s MB</item>
+    </plurals>
     <string name="karaoke_cache_clear_btn">Clear Stems Cache</string>
     <string name="karaoke_auto_separate_label">Automatically separate on playback</string>
     <string name="karaoke_delete_model_title">Delete AI Model?</string>
@@ -547,7 +553,10 @@
     <string name="sdui_category_unavailable">This category is not available. Sign in to browse SoundCloud’s own categories.</string>
     <string name="feed_empty">Nothing in your feed yet. Follow people to see their posts here.</string>
     <string name="feed_ep">EP</string>
-    <string name="feed_playlist_tracks">%1$d tracks</string>
+    <plurals name="feed_playlist_tracks">
+        <item quantity="one">%1$d track</item>
+        <item quantity="other">%1$d tracks</item>
+    </plurals>
     <string name="feed_refresh">Refresh feed</string>
     <string name="filter_all">All</string>
     <string name="filter_artists">Artists</string>
@@ -802,10 +811,16 @@
     <string name="mix_in_the_style_of">In the style of an artist</string>
     <string name="mix_artist_hint">Yeat, Fred again.., …</string>
     <string name="mix_by_genre">Or a genre</string>
-    <string name="mix_track_count">%1$d tracks</string>
+    <plurals name="mix_track_count">
+        <item quantity="one">%1$d track</item>
+        <item quantity="other">%1$d tracks</item>
+    </plurals>
     <string name="mix_basis">Based on %1$s</string>
     <string name="mix_basis_more">+%1$d more</string>
-    <string name="mix_done">%1$d tracks from %2$s, in your queue.</string>
+    <plurals name="mix_done">
+        <item quantity="one">%1$d track from %2$s, in your queue.</item>
+        <item quantity="other">%1$d tracks from %2$s, in your queue.</item>
+    </plurals>
     <string name="mix_customise_sub">Build it around one artist, or one genre.</string>
     <string name="mix_genre_search_hint">Search a genre, or type any tag</string>
     <string name="mix_genre_custom">Mix “%1$s”</string>
@@ -930,7 +945,10 @@
     <string name="music_import_login_required">To use this feature, you must log in to a SoundCloud account</string>
     <string name="music_import_manage">Manage</string>
     <string name="music_import_platforms_header">Choose your music platform</string>
-    <string name="music_import_playlist_count">%1$d tracks</string>
+    <plurals name="music_import_playlist_count">
+        <item quantity="one">%1$d track</item>
+        <item quantity="other">%1$d tracks</item>
+    </plurals>
     <string name="music_import_playlists_header">Playlists</string>
     <string name="music_import_select_all">Select all</string>
     <string name="music_import_selected_count">%1$d selected</string>
@@ -951,10 +969,16 @@
     <string name="vk_import_private">VK will not open this playlist: it is private, or the link has no access key. In VK, press Share, then Copy link, and paste that here.</string>
     <string name="vk_import_empty">This playlist is empty.</string>
     <string name="vk_import_failed">Could not reach VK: %1$s</string>
-    <string name="vk_import_tracks">%1$d tracks</string>
+    <plurals name="vk_import_tracks">
+        <item quantity="one">%1$d track</item>
+        <item quantity="other">%1$d tracks</item>
+    </plurals>
     <string name="vk_import_start">Import playlist</string>
     <string name="vk_import_progress">Looking up tracks: %1$d of %2$d · %3$d found</string>
-    <string name="vk_import_done">Done: %1$d of %2$d tracks are in the playlist “%3$s”</string>
+    <plurals name="vk_import_done">
+        <item quantity="one">Done: %1$d of %2$d track is in the playlist “%3$s”</item>
+        <item quantity="other">Done: %1$d of %2$d tracks are in the playlist “%3$s”</item>
+    </plurals>
     <string name="vk_import_missing">Not found (%1$d)</string>
     <string name="vk_import_open">Open playlist</string>
     <string name="vk_import_another">Import another</string>
@@ -1009,7 +1033,10 @@
     <string name="player_special_effects">Audio FX</string>
     <string name="playlist_by_user">By %1$s</string>
     <string name="playlist_downloading_progress">Downloading&#8230; %1$d%%</string>
-    <string name="playlist_num_tracks">%1$d tracks</string>
+    <plurals name="playlist_num_tracks">
+        <item quantity="one">%1$d track</item>
+        <item quantity="other">%1$d tracks</item>
+    </plurals>
     <string name="pref_audio_device_default">System default</string>
     <string name="pref_audio_device_title">Playback device</string>
     <string name="pref_audio_mono">Mono Audio</string>
@@ -1801,6 +1828,15 @@
     <string name="pref_lyrics_wheel_step_value">%1$s lines</string>
     <string name="pref_themed_title_bar">Themed title bar</string>
     <string name="pref_themed_title_bar_sub">Paint the window title bar in the app's colours instead of the system's</string>
+    <string name="pref_title_bar_style_sub">Choose between the classic Windows title bar and custom KittyTune styles</string>
+    <string name="title_bar_style_native_themed">Windows (Themed)</string>
+    <string name="title_bar_style_native_themed_sub">Default · Native bar tinted with your theme</string>
+    <string name="title_bar_style_native_system">Windows (System)</string>
+    <string name="title_bar_style_native_system_sub">Standard unthemed system title bar</string>
+    <string name="title_bar_style_custom_material">KittyTune Material 3</string>
+    <string name="title_bar_style_custom_material_sub">Rounded Material 3 controls and seamless top bar</string>
+    <string name="title_bar_style_custom_dots">Colored dots</string>
+    <string name="title_bar_style_custom_dots_sub">Circular colored controls with symbols on hover</string>
     <string name="player_button_like">Like</string>
     <string name="player_button_panel">Settings panel</string>
     <string name="player_button_queue">Queue</string>
@@ -2404,7 +2440,7 @@
     <string name="artist_mix_label_rare">RARE</string>
     <string name="fx_reset_speed">Back to normal speed</string>
     <string name="fx_active_count">%1$d on</string>
-    <string name="together_title">Shared playlist</string>
+    <string name="together_title">Together</string>
     <string name="together_create">New shared playlist</string>
     <string name="together_join">Join with a code</string>
     <string name="together_name_hint">Name of the playlist</string>
@@ -2453,7 +2489,10 @@
     <string name="artist_share_image_copied">Picture copied</string>
     <string name="release_kind_track">Track</string>
     <string name="like_all_prompt_title">Like these songs?</string>
-    <string name="like_all_prompt_text">This album has %1$d tracks, %2$d of them very short or very long: intros, voice notes, long silences.</string>
+    <plurals name="like_all_prompt_text">
+        <item quantity="one">This album has %1$d track, %2$d of them very short or very long: intros, voice notes, long silences.</item>
+        <item quantity="other">This album has %1$d tracks, %2$d of them very short or very long: intros, voice notes, long silences.</item>
+    </plurals>
     <string name="like_all_prompt_skip_odd">Skip the odd ones</string>
     <string name="like_all_prompt_all">Like all</string>
     <string name="search_sources_title">Search sources</string>
@@ -3887,6 +3926,40 @@
     <string name="sc_telemetry_previews_title">Previews and trailer mode</string>
     <string name="sc_telemetry_previews_sub">Also report the short excerpts played in trailer mode.</string>
     <string name="player_button_private_session_desc">Pauses reporting your plays to SoundCloud until you turn it off or restart the app.</string>
-    <string name="playlist_full_tracks_not_added">This playlist is full: SoundCloud keeps 500 tracks per playlist, so %d track(s) were not added.</string>
+    <plurals name="playlist_full_tracks_not_added">
+        <item quantity="one">This playlist is full: SoundCloud keeps 500 tracks per playlist, so %1$d track was not added.</item>
+        <item quantity="other">This playlist is full: SoundCloud keeps 500 tracks per playlist, so %1$d tracks were not added.</item>
+    </plurals>
     <string name="playlist_sync_failed">Could not update the playlist on SoundCloud. The change was undone, try again.</string>
+    <string name="pref_lyrics_hide_section_tags">Hide section labels in plain lyrics</string>
+    <string name="pref_lyrics_hide_section_tags_sub">Remove tags like [Intro], [Verse], [Chorus] when lyrics are unsynced</string>
+    <string name="pref_lyrics_one_line_idle_note">Note icon during breaks</string>
+    <string name="pref_lyrics_one_line_idle_note_sub">Show a musical note in one-line lyrics when nothing is sung</string>
+    <string name="mini_player_blank_when_idle">Keep text blank when paused or without lyrics</string>
+    <string name="mini_player_blank_when_idle_desc">Hide title and artist on the mini player while paused or before lyrics are found</string>
+    <string name="detail_sort_recent">Recent</string>
+    <string name="detail_sort_popular">Popular</string>
+    <string name="detail_sort_followers">Most followers</string>
+    <string name="detail_about_track">About this track</string>
+    <string name="detail_released">Released</string>
+    <string name="detail_uploaded">Uploaded</string>
+    <string name="detail_label">Label</string>
+    <string name="detail_license">License</string>
+    <string name="detail_slow_sort_title">Still sorting…</string>
+    <string name="detail_slow_sort_playlists_body">SoundCloud doesn’t return playlists pre-sorted by likes, so KittyTune scans several pages to surface the most popular ones (%1$d scanned so far).</string>
+    <string name="detail_slow_sort_users_body">SoundCloud doesn’t return profiles pre-sorted by followers, so KittyTune scans several pages to surface the biggest accounts (%1$d scanned so far).</string>
+    <string name="detail_slow_sort_switch_recent">Switch to recent</string>
+    <string name="btn_playing">Playing</string>
+    <string name="btn_resume">Resume</string>
+    <string name="btn_shuffling">Shuffling</string>
+    <string name="search_liked_tracks_hint">Search liked tracks</string>
+    <string name="window_minimize">Minimize</string>
+    <string name="window_maximize">Maximize</string>
+    <string name="window_restore">Restore</string>
+    <string name="btn_exit_fullscreen">Exit full screen</string>
+    <string name="playlist_add_done">Added “%1$s” to %2$s</string>
+    <string name="playlist_add_already_there">“%1$s” is already in %2$s</string>
+    <string name="playlist_add_change">Change</string>
+    <string name="lib_refresh">Refresh library</string>
+    <string name="lib_refreshing">Refreshing library…</string>
 </resources>

@@ -92,6 +92,7 @@ import com.alananasss.kittytune.ui.player.cover.CanvasVideo
 import com.alananasss.kittytune.core.AppInstance
 import com.alananasss.kittytune.core.BackHandler
 import com.alananasss.kittytune.core.EscapableAlertDialog
+import com.alananasss.kittytune.core.pluralStr
 import com.alananasss.kittytune.core.str
 import com.alananasss.kittytune.core.trackTextInput
 import com.alananasss.kittytune.data.DownloadManager
@@ -498,7 +499,7 @@ fun ProfileScreen(
                             title = str("spotify_popular_releases"),
                             items = profileViewModel.popularReleases
                         ) { playlist ->
-                            ProfileSquareCard(playlist) { onNavigate(if (playlist.urn?.contains("spotify") == true) playlist.urn!! else playlist.id.toString()) }
+                            ProfileSquareCard(playlist, isAlbumStyle = true) { onNavigate(if (playlist.urn?.contains("spotify") == true) playlist.urn!! else playlist.id.toString()) }
                         }
                     }
                 }
@@ -512,7 +513,7 @@ fun ProfileScreen(
                             onMoreClick = { profileViewModel.loadMoreDiscography() },
                             onTitleClick = if (isArtistPage) ({ onNavigate("profile_collection:${user.id}:albums") }) else null,
                         ) { playlist ->
-                            ProfileSquareCard(playlist) { onNavigate(if (playlist.urn?.contains("spotify") == true) playlist.urn!! else playlist.id.toString()) }
+                            ProfileSquareCard(playlist, isAlbumStyle = true) { onNavigate(if (playlist.urn?.contains("spotify") == true) playlist.urn!! else playlist.id.toString()) }
                         }
                     }
                 }
@@ -526,7 +527,7 @@ fun ProfileScreen(
                             onMoreClick = { profileViewModel.loadMoreDiscography() },
                             onTitleClick = if (isArtistPage) ({ onNavigate("profile_collection:${user.id}:singles") }) else null,
                         ) { playlist ->
-                            ProfileSquareCard(playlist) { onNavigate(if (playlist.urn?.contains("spotify") == true) playlist.urn!! else playlist.id.toString()) }
+                            ProfileSquareCard(playlist, isAlbumStyle = true) { onNavigate(if (playlist.urn?.contains("spotify") == true) playlist.urn!! else playlist.id.toString()) }
                         }
                     }
                 }
@@ -540,7 +541,7 @@ fun ProfileScreen(
                             onMoreClick = { profileViewModel.loadMoreDiscography() },
                             onTitleClick = if (isArtistPage) ({ onNavigate("profile_collection:${user.id}:compilations") }) else null,
                         ) { playlist ->
-                            ProfileSquareCard(playlist) { onNavigate(if (playlist.urn?.contains("spotify") == true) playlist.urn!! else playlist.id.toString()) }
+                            ProfileSquareCard(playlist, isAlbumStyle = true) { onNavigate(if (playlist.urn?.contains("spotify") == true) playlist.urn!! else playlist.id.toString()) }
                         }
                     }
                 }
@@ -584,7 +585,7 @@ fun ProfileScreen(
                             title = str("spotify_appears_on"),
                             items = profileViewModel.appearsOn
                         ) { playlist ->
-                            ProfileSquareCard(playlist) { onNavigate(if (playlist.urn?.contains("spotify") == true) playlist.urn!! else playlist.id.toString()) }
+                            ProfileSquareCard(playlist, isAlbumStyle = true) { onNavigate(if (playlist.urn?.contains("spotify") == true) playlist.urn!! else playlist.id.toString()) }
                         }
                     }
                 }
@@ -655,6 +656,19 @@ fun ProfileScreen(
                     }
                 }
 
+                if (similarArtists.isNotEmpty()) {
+                    item { Spacer(Modifier.height(24.dp)) }
+                    item {
+                        ProfileHorizontalCarouselRow(
+                            title = str("profile_similar_artists"),
+                            // The biggest neighbours first: the order SoundCloud gave read as random (issue #66).
+                            items = similarArtists.sortedByDescending { it.followersCount }
+                        ) { artist ->
+                            ArtistCircle(artist) { onNavigate(artist.profileNavId) }
+                        }
+                    }
+                }
+
                 // What an artist has made of the platform besides their music (their playlists, what they liked and
                 // reposted, what they commented) is rarely what somebody opened their page for: a row of buttons
                 // at the foot, not five reposted songs of other people between their music and the artists like them.
@@ -669,19 +683,6 @@ fun ProfileScreen(
                     if (entries.isNotEmpty()) {
                         item(key = "artist_more") {
                             ArtistMoreRow(entries) { section -> onNavigate("profile_collection:${user.id}:$section") }
-                        }
-                    }
-                }
-
-                if (similarArtists.isNotEmpty()) {
-                    item { Spacer(Modifier.height(24.dp)) }
-                    item {
-                        ProfileHorizontalCarouselRow(
-                            title = str("profile_similar_artists"),
-                            // The biggest neighbours first: the order SoundCloud gave read as random (issue #66).
-                            items = similarArtists.sortedByDescending { it.followersCount }
-                        ) { artist ->
-                            ArtistCircle(artist) { onNavigate(artist.profileNavId) }
                         }
                     }
                 }
@@ -1549,6 +1550,7 @@ fun ProfileTrackItem(
         track = track,
         currentlyPlayingTrack = playerViewModel.uiCurrentTrack,
         index = index,
+        compactIndexLeading = true,
         isDownloading = isDownloading,
         isDownloaded = isDownloaded,
         downloadProgress = progress ?: 0,
@@ -1714,7 +1716,8 @@ fun <T> ProfileHorizontalCarouselRow(
 }
 
 @Composable
-fun ProfileSquareCard(playlist: Playlist, onClick: () -> Unit) {
+fun ProfileSquareCard(playlist: Playlist, isAlbumStyle: Boolean = playlist.isRealAlbum, onClick: () -> Unit) {
+    val cardSize = if (isAlbumStyle) 180.dp else 140.dp
     val interactionSource = remember { MutableInteractionSource() }
     val isHovered by interactionSource.collectIsHoveredAsState()
     val cardBg = com.alananasss.kittytune.ui.theme.animatePaletteColor(
@@ -1726,7 +1729,7 @@ fun ProfileSquareCard(playlist: Playlist, onClick: () -> Unit) {
 
     Column(
         modifier = Modifier
-            .width(140.dp)
+            .width(cardSize)
             .clip(RoundedCornerShape(12.dp))
             .background(cardBg)
             .clickable(
@@ -1741,7 +1744,7 @@ fun ProfileSquareCard(playlist: Playlist, onClick: () -> Unit) {
             model = playlist.fullResArtwork,
             contentDescription = null,
             contentScale = ContentScale.Crop,
-            modifier = Modifier.size(140.dp).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceVariant)
+            modifier = Modifier.size(cardSize).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceVariant)
         )
         Spacer(Modifier.height(8.dp))
         Text(
@@ -1752,14 +1755,18 @@ fun ProfileSquareCard(playlist: Playlist, onClick: () -> Unit) {
             fontWeight = FontWeight.SemiBold,
             modifier = Modifier.padding(horizontal = 8.dp)
         )
-        // Spotify's artist page does not carry a track count for the "Appears on" /
-        // "Discovered on" cards, and printing "0 tracks" there was worse than printing
-        // nothing. Fall back to the owner, which is the useful line on those cards anyway.
-        val countText = playlist.trackCount?.takeIf { it > 0 }?.let { str("playlist_num_tracks", it) }
-        val likesText = playlist.likesCount?.takeIf { it > 0 }?.let { "$it likes" }
-        val subtitle = listOfNotNull(countText, likesText)
-            .ifEmpty { listOfNotNull(playlist.user?.username) }
-            .joinToString(" • ")
+        val subtitle = if (isAlbumStyle) {
+            ReleaseDate.year(playlist.releaseDate ?: playlist.createdAt).orEmpty()
+        } else {
+            // Spotify's artist page does not carry a track count for the "Appears on" /
+            // "Discovered on" cards, and printing "0 tracks" there was worse than printing
+            // nothing. Fall back to the owner, which is the useful line on those cards anyway.
+            val countText = playlist.trackCount?.takeIf { it > 0 }?.let { pluralStr("playlist_num_tracks", it) }
+            val likesText = playlist.likesCount?.takeIf { it > 0 }?.let { "$it likes" }
+            listOfNotNull(countText, likesText)
+                .ifEmpty { listOfNotNull(playlist.user?.username) }
+                .joinToString(" • ")
+        }
         if (subtitle.isNotBlank()) {
             Text(
                 text = subtitle,

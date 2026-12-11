@@ -92,7 +92,14 @@ object Config {
      * Stable per-install device id. On Android this derived from ANDROID_ID;
      * on desktop we generate & persist a random UUID once.
      */
-    fun getOrCreateSoundCloudDeviceId(): String {
+    /** Asked for by every request to SoundCloud, so the file is read once. */
+    @Volatile
+    private var deviceId: String? = null
+
+    @Synchronized
+    fun getOrCreateSoundCloudDeviceId(): String = deviceId ?: readOrCreateDeviceId().also { deviceId = it }
+
+    private fun readOrCreateDeviceId(): String {
         val map = readJson(authFlowFile)
         map["soundcloud_device_id"]?.takeIf { it.isNotBlank() }?.let { return it }
 

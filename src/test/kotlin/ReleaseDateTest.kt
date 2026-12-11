@@ -61,4 +61,13 @@ class ReleaseDateTest {
         assertEquals("15 sept. 2025", ReleaseDate.shortFormat(LocalDate.of(2025, 9, 15), Locale.forLanguageTag("fr")))
         assertEquals("15. Sept. 2025", ReleaseDate.shortFormat(LocalDate.of(2025, 9, 15), Locale.forLanguageTag("de")))
     }
+
+    @Test
+    fun `year helper extracts four digit years from ISO timestamps and bare strings`() {
+        assertEquals("2024", ReleaseDate.year("2024-05-12T10:00:00Z"))
+        assertEquals("2024", ReleaseDate.year("2024-05"))
+        assertEquals("2024", ReleaseDate.year("2024"))
+        assertNull(ReleaseDate.year(""))
+        assertNull(ReleaseDate.year("soon"))
+    }
 }

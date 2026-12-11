@@ -160,22 +160,32 @@ class HlsStreamAdapter(
 
     companion object {
         // Derived from ProxyManager's shared client: same connection pool and dispatcher as every
-        // other caller, with this module's own short timeouts (RAM, issue #33).
+        // other caller, with balanced timeouts so slow CDN edges do not abort nearly-complete fragments (#17).
         private val client = com.alananasss.kittytune.data.network.ProxyManager.getOkHttpClient().newBuilder()
-            .connectTimeout(5, java.util.concurrent.TimeUnit.SECONDS)
-            .readTimeout(5, java.util.concurrent.TimeUnit.SECONDS)
+            .connectTimeout(6, java.util.concurrent.TimeUnit.SECONDS)
+            .readTimeout(8, java.util.concurrent.TimeUnit.SECONDS)
             .retryOnConnectionFailure(true)
             .build()
 
         /** How long to leave a refresh that did not help alone, so a dead track cannot spin. */
         private const val REFRESH_RETRY_BACKOFF_MS = 5_000L
 
+        /**
+         * Number of HLS fragments prefetched ahead of the currently playing one (#17).
+         * With 10 s SoundCloud fragments, two fragments ahead (~400 KB) keeps segment 2 (at 20 s)
+         * and onward ready long before the decoder reaches the boundary even through brief CDN stalls.
+         */
+        internal const val PREFETCH_AHEAD = 2
+
+        /** Retries for transient network errors (socket timeout/reset/5xx) before refreshing the playlist. */
+        internal const val TRANSIENT_SEGMENT_RETRIES = 2
+
         /** About fifty minutes of AAC 160: enough for nearly every track, bounded for mixes. */
         private const val CLEAR_CACHE_LIMIT = 64L * 1024 * 1024
 
         private val drmCleanupScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
-        /** Downloads the fragment after the one being read; see [HlsInputStream.schedulePrefetch]. */
+        /** Downloads fragments ahead of the one being read; see [HlsInputStream.schedulePrefetch]. */
         private val prefetchExecutor = java.util.concurrent.Executors.newCachedThreadPool { task ->
             Thread(task, "hls-fragment-prefetch").apply { isDaemon = true }
         }
@@ -302,10 +312,10 @@ class HlsStreamAdapter(
      */
     private fun decryptSegment(bytes: ByteArray): ByteArray {
         if (!isEncrypted) return bytes
-        val track = trackEncryption
-            ?: throw IOException("Protected stream whose init segment carried no tenc box")
-        val session = acquireSession()
         return try {
+            val track = trackEncryption
+                ?: throw IOException("Protected stream whose init segment carried no tenc box")
+            val session = acquireSession()
             try {
                 SoundCloudDrm.decryptSegment(bytes, track, session)
             } catch (e: Exception) {
@@ -315,7 +325,7 @@ class HlsStreamAdapter(
             }
         } catch (e: Exception) {
             Logger.e("HlsStreamAdapter", "Fragment decryption failed: ${e.message}")
-            throw IOException(e.message ?: "DRM fragment could not be decrypted", e)
+            throw FragmentDecryptException(e.message ?: "DRM fragment could not be decrypted", e)
         }
     }
 
@@ -479,34 +489,87 @@ class HlsStreamAdapter(
         return HlsInputStream(startPositionMs)
     }
 
+    private class HttpStatusException(val code: Int, message: String) : IOException(message)
+
     /**
-     * Downloads fragment [index] whole (decrypted when protected), re-signing the playlist when its
-     * signature has run out. [onCall] receives each request so a cancelled prefetch can abort it.
+     * The fragment arrived but could not be decrypted: a refused licence, a CDM that failed. Trying again gets the
+     * same answer and only delays the fallback to another source, so it is never treated as a network glitch.
      */
-    private fun fetchFragment(index: Int, onCall: (okhttp3.Call) -> Unit): ByteArray {
+    private class FragmentDecryptException(message: String, cause: Throwable) : IOException(message, cause)
+
+    /**
+     * Downloads fragment [index] whole (decrypted when protected), retrying transient network glitches
+     * before re-signing the playlist when its signature has run out (#17). [onCall] receives each request
+     * so a cancelled prefetch can abort it.
+     */
+    private fun fetchFragment(
+        index: Int,
+        isCancelled: () -> Boolean = { false },
+        onCall: (okhttp3.Call) -> Unit,
+    ): ByteArray {
         fun attempt(): ByteArray {
             val url = segmentUrlAt(index) ?: throw IOException("No fragment to read")
             val request = Request.Builder().url(url).apply { headers.forEach { (k, v) -> header(k, v) } }.build()
             val call = client.newCall(request)
             onCall(call)
             return call.execute().use { response ->
-                if (!response.isSuccessful) throw IOException("HTTP ${response.code} for segment")
+                if (!response.isSuccessful) {
+                    throw HttpStatusException(response.code, "HTTP ${response.code} for segment $index")
+                }
                 response.body?.bytes()?.takeIf { it.isNotEmpty() } ?: throw IOException("Empty segment body")
             }
         }
         if (SignedUrl.isExpired(segmentUrlAt(index) ?: throw IOException("No fragment to read"))) {
             refreshSegments()
         }
-        val raw = try {
-            attempt()
-        } catch (e: IOException) {
-            if (!refreshSegments()) throw e
-            attempt()
+        var lastError: IOException? = null
+        var refreshed = false
+        for (tryIdx in 0..TRANSIENT_SEGMENT_RETRIES) {
+            if (isCancelled() || retired.get()) throw java.io.InterruptedIOException("Fragment $index fetch cancelled")
+            try {
+                val raw = attempt()
+                val bytes = decryptSegment(raw)
+                recordFragmentSize(index, bytes.size.toLong())
+                rememberClear(index, bytes)
+                return bytes
+            } catch (e: HttpStatusException) {
+                lastError = e
+                val isAuthOrExpired = e.code == 401 || e.code == 403 || e.code == 410
+                if (isAuthOrExpired) {
+                    if (!refreshed && refreshSegments()) {
+                        refreshed = true
+                        continue
+                    }
+                    throw e
+                }
+                if (e.code in 400..499 && e.code != 429) throw e
+            } catch (e: FragmentDecryptException) {
+                if (refreshed || !refreshSegments()) throw e
+                lastError = e
+                refreshed = true
+                continue
+            } catch (e: IOException) {
+                if (isCancelled() || retired.get()) throw e
+                lastError = e
+            }
+            if (tryIdx < TRANSIENT_SEGMENT_RETRIES) {
+                val backoffMs = if (tryIdx == 0) 250L else 600L
+                try {
+                    Thread.sleep(backoffMs)
+                } catch (ie: InterruptedException) {
+                    Thread.currentThread().interrupt()
+                    throw java.io.InterruptedIOException("Interrupted retrying fragment $index").apply { initCause(ie) }
+                }
+            }
         }
-        val bytes = decryptSegment(raw)
-        recordFragmentSize(index, bytes.size.toLong())
-        rememberClear(index, bytes)
-        return bytes
+        if (!refreshed && !isCancelled() && !retired.get() && refreshSegments()) {
+            val raw = attempt()
+            val bytes = decryptSegment(raw)
+            recordFragmentSize(index, bytes.size.toLong())
+            rememberClear(index, bytes)
+            return bytes
+        }
+        throw lastError ?: IOException("Failed to fetch segment $index")
     }
 
     /** The background download of one fragment, ahead of the decoder reaching it. */
@@ -518,10 +581,14 @@ class HlsStreamAdapter(
         private var call: okhttp3.Call? = null
 
         private val task = prefetchExecutor.submit(java.util.concurrent.Callable {
-            fetchFragment(index) { next ->
-                call = next
-                if (cancelled) next.cancel()
-            }
+            fetchFragment(
+                index = index,
+                isCancelled = { cancelled },
+                onCall = { next ->
+                    call = next
+                    if (cancelled) next.cancel()
+                },
+            )
         })
 
         /** The fragment's bytes, or null when the download failed and the caller should fetch it itself. */
@@ -553,29 +620,36 @@ class HlsStreamAdapter(
         private var measuringFragment = false
         private var fragmentBytesRead = 0L
 
-        @Volatile
-        private var prefetch: FragmentPrefetch? = null
+        /** Sliding window of up to [PREFETCH_AHEAD] background fragment downloads (#17). */
+        private val prefetches = LinkedHashMap<Int, FragmentPrefetch>()
 
         /**
-         * Starts downloading fragment [index] while the one before it is being decoded.
+         * Starts downloading up to [PREFETCH_AHEAD] fragments ahead of the one currently decoding (#17).
          *
-         * The decoder runs only ~200 ms ahead of the speakers (the output line's buffer). Fetching a
-         * fragment only once the decoder reached it, on the decoder's thread, meant any fragment slower
-         * than that to arrive emptied the line: on SoundCloud's 10 s fragments, the track froze every ten
-         * seconds on a slow or distant connection. Fetched one fragment early, it has the whole length of
-         * the current one to arrive. One fragment is held at a time (~200 KB of AAC 160).
+         * Keeping 2 fragments (~400 KB) in flight ahead of the playback cursor ensures that by the
+         * time SoundCloud's 10 s segments cross 10 s or 20 s boundaries, the next two segments are
+         * already cached in memory with transient retry headroom.
          */
-        private fun schedulePrefetch(index: Int) {
-            if (isClosed || index >= segmentCount() || clearFragments.containsKey(index)) return
-            if (prefetch?.index == index) return
-            prefetch?.cancel()
-            prefetch = FragmentPrefetch(index)
+        private fun schedulePrefetch(fromIndex: Int) {
+            if (isClosed) return
+            val total = segmentCount()
+            val windowEnd = minOf(total, fromIndex + PREFETCH_AHEAD)
+            synchronized(prefetches) {
+                val stale = prefetches.keys.filter { it < fromIndex || it >= windowEnd }
+                for (k in stale) {
+                    prefetches.remove(k)?.cancel()
+                }
+                for (idx in fromIndex until windowEnd) {
+                    if (idx !in prefetches && !clearFragments.containsKey(idx)) {
+                        prefetches[idx] = FragmentPrefetch(idx)
+                    }
+                }
+            }
         }
 
         /** The prefetched bytes of [index], or null when there are none and it has to be fetched now. */
         private fun takePrefetched(index: Int): ByteArray? {
-            val pending = prefetch?.takeIf { it.index == index } ?: return null
-            prefetch = null
+            val pending = synchronized(prefetches) { prefetches.remove(index) } ?: return null
             return pending.await()
         }
 
@@ -656,9 +730,8 @@ class HlsStreamAdapter(
         }
 
         /**
-         * Opens whatever [url] resolves to, re-signing the playlist first when that URL has run
-         * out of time and once more if the CDN turns it down anyway. [url] is re-read after a
-         * refresh so it picks up the new signature.
+         * Opens whatever [url] resolves to, retrying transient network errors before re-signing the
+         * playlist when that URL has run out of time (#17).
          */
         private fun openSigned(index: Int?, url: () -> String?): InputStream {
             val current = url() ?: throw IOException("No fragment to read")
@@ -666,12 +739,45 @@ class HlsStreamAdapter(
                 Logger.e("HlsStreamAdapter", "Fragment signature lapsed; re-signing the playlist")
                 refreshSegments()
             }
-            return try {
-                openHttpStream(url() ?: current, index)
-            } catch (e: IOException) {
-                if (!refreshSegments()) throw e
-                openHttpStream(url() ?: throw e, index)
+            var lastError: IOException? = null
+            var refreshed = false
+            for (tryIdx in 0..TRANSIENT_SEGMENT_RETRIES) {
+                if (isClosed || retired.get()) throw java.io.InterruptedIOException("HLS stream closed")
+                try {
+                    return openHttpStream(url() ?: current, index)
+                } catch (e: HttpStatusException) {
+                    lastError = e
+                    val isAuthOrExpired = e.code == 401 || e.code == 403 || e.code == 410
+                    if (isAuthOrExpired) {
+                        if (!refreshed && refreshSegments()) {
+                            refreshed = true
+                            continue
+                        }
+                        throw e
+                    }
+                    if (e.code in 400..499 && e.code != 429) throw e
+                } catch (e: FragmentDecryptException) {
+                    if (refreshed || !refreshSegments()) throw e
+                    lastError = e
+                    refreshed = true
+                    continue
+                } catch (e: IOException) {
+                    if (isClosed || retired.get()) throw e
+                    lastError = e
+                }
+                if (tryIdx < TRANSIENT_SEGMENT_RETRIES) {
+                    try {
+                        Thread.sleep(if (tryIdx == 0) 200L else 500L)
+                    } catch (ie: InterruptedException) {
+                        Thread.currentThread().interrupt()
+                        throw java.io.InterruptedIOException("Interrupted opening segment").apply { initCause(ie) }
+                    }
+                }
             }
+            if (!refreshed && !isClosed && !retired.get() && refreshSegments()) {
+                return openHttpStream(url() ?: throw (lastError ?: IOException("No fragment to read")), index)
+            }
+            throw lastError ?: IOException("Failed to open segment")
         }
 
         /** [index] is the fragment's place in the playlist, or null for the init segment. */
@@ -684,8 +790,9 @@ class HlsStreamAdapter(
             val response = client.newCall(req).execute()
             Logger.e("HlsStreamAdapter", "Response received in ${System.currentTimeMillis() - t0}ms")
             if (!response.isSuccessful) {
+                val code = response.code
                 response.close()
-                throw IOException("HTTP ${response.code} for segment")
+                throw HttpStatusException(code, "HTTP $code for segment")
             }
             if (!isEncrypted) {
                 val body = response.body ?: run {
@@ -711,8 +818,10 @@ class HlsStreamAdapter(
 
         override fun close() {
             isClosed = true
-            prefetch?.cancel()
-            prefetch = null
+            synchronized(prefetches) {
+                prefetches.values.forEach { it.cancel() }
+                prefetches.clear()
+            }
             runCatching { currentStream?.close() }
             currentStream = null
         }

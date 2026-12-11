@@ -18,6 +18,23 @@ class LyricsSearchInputTest {
     }
 
     @Test
+    fun `punctuation inside an artist name is kept`() {
+        assertEquals("Au/Ra" to "Young Giants", LyricsMatcher.splitArtistAndTitle("Young Giants", "Au/Ra"))
+        assertEquals("AC/DC", LyricsMatcher.splitArtistAndTitle("Thunderstruck", "AC/DC").first)
+        assertEquals("P!nk", LyricsMatcher.splitArtistAndTitle("So What", "P!nk").first)
+        assertEquals("will.i.am", LyricsMatcher.splitArtistAndTitle("Scream & Shout", "will.i.am").first)
+        assertEquals("Au/Ra", LyricsMatcher.splitArtistAndTitle("Au/Ra - Young Giants", "some label").first)
+    }
+
+    @Test
+    fun `decoration around an artist name is still dropped`() {
+        assertEquals("Artist", LyricsMatcher.splitArtistAndTitle("Song", "★ Artist ★").first)
+        assertEquals("Artist", LyricsMatcher.splitArtistAndTitle("Song", "Artist |").first)
+        assertEquals("Artist", LyricsMatcher.splitArtistAndTitle("Song", "【Artist】").first)
+        assertEquals("Artist", LyricsMatcher.splitArtistAndTitle("Song", "Artist™").first)
+    }
+
+    @Test
     fun `a spaced dash still separates artist and title`() {
         val (artist, title) = LyricsMatcher.splitArtistAndTitle("9mice - ELA-ELA", "some label")
         assertEquals("9mice", artist)

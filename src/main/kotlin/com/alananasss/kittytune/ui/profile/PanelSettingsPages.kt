@@ -463,6 +463,7 @@ fun MiniPlayerSettingsPage() {
         items = listOf(
             toggle("mini_player_controls_on_hover", remember(snapshot) { prefs.getMiniPlayerControlsOnHover() }) { prefs.setMiniPlayerControlsOnHover(it) },
             toggle("mini_player_hover_effect", remember(snapshot) { prefs.getMiniPlayerHoverEffect() }) { prefs.setMiniPlayerHoverEffect(it) },
+            toggle("mini_player_blank_when_idle", remember(snapshot) { prefs.getMiniPlayerBlankWhenIdle() }) { prefs.setMiniPlayerBlankWhenIdle(it) },
         ),
     )
 }
@@ -496,6 +497,7 @@ private fun MiniPlayerSettingsItems(prefs: PlayerPreferences) {
     val coverAsBackground = remember(prefsSnapshot) { prefs.getMiniPlayerCoverAsBackground() }
     val progressFill = remember(prefsSnapshot) { prefs.getMiniPlayerProgressFill() }
     val showProgress = remember(prefsSnapshot) { prefs.getMiniPlayerShowProgress() }
+    val blankWhenIdle = remember(prefsSnapshot) { prefs.getMiniPlayerBlankWhenIdle() }
     val contentMode = remember(prefsSnapshot) { prefs.getMiniPlayerContentMode() }
     var showContentModeDialog by remember { mutableStateOf(false) }
 
@@ -556,6 +558,9 @@ private fun MiniPlayerSettingsItems(prefs: PlayerPreferences) {
         }
         SwitchRow(str("mini_player_hover_effect"), hoverEffect, str("mini_player_hover_effect_desc")) {
             prefs.setMiniPlayerHoverEffect(!hoverEffect)
+        }
+        SwitchRow(str("mini_player_blank_when_idle"), blankWhenIdle, str("mini_player_blank_when_idle_desc")) {
+            prefs.setMiniPlayerBlankWhenIdle(!blankWhenIdle)
         }
 
         // Windows only: opaque floating windows, for setups (RTSS) where a transparent one froze the app.

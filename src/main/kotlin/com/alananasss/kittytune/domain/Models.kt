@@ -8,7 +8,10 @@
     // collections
     data class LikerCollection(val collection: List<User>, val next_href: String?)
     data class ReposterCollection(val collection: List<User>, val next_href: String?)
-    data class InPlaylistCollection(val collection: List<Playlist>, val next_href: String?)
+    data class InPlaylistCollection(
+        @JsonAdapter(ListedPlaylistsAdapter::class) val collection: List<Playlist>,
+        val next_href: String?,
+    )
     
     // home / stream
     data class ChartsResponse(val collection: List<ChartItem>, val next_href: String?)
@@ -869,26 +872,6 @@
         @SerializedName("licenseAuthToken") val licenseAuthToken: String? = null
     )
     
-    class PlaylistTracksAdapter : com.google.gson.JsonDeserializer<List<Track>> {
-        override fun deserialize(
-            json: com.google.gson.JsonElement,
-            typeOfT: java.lang.reflect.Type,
-            context: com.google.gson.JsonDeserializationContext
-        ): List<Track>? {
-            if (json.isJsonArray) {
-                val list = mutableListOf<Track>()
-                json.asJsonArray.forEach { 
-                    list.add(context.deserialize(it, Track::class.java))
-                }
-                return list
-            }
-            return null
-        }
-    }
-    
-
-
-
 // Helper to safely check if avatar is a default placeholder
 fun String?.isDefaultAvatar(): Boolean {
     if (this.isNullOrBlank()) return true

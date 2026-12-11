@@ -39,6 +39,7 @@ import com.alananasss.kittytune.ui.common.escapeDismisses
 import com.alananasss.kittytune.ui.common.TrackArtistClick
 import androidx.compose.ui.platform.LocalFocusManager
 import com.alananasss.kittytune.core.EscapableAlertDialog
+import com.alananasss.kittytune.core.pluralStr
 import com.alananasss.kittytune.core.str
 import com.alananasss.kittytune.ui.common.ArtistLinkText
 import coil3.compose.AsyncImage
@@ -460,8 +461,7 @@ fun LibraryScreen(
                                     }
                                 },
                                 onFolderRightClick = { folderForMenu = it },
-                                onPlaylistRightClick = { playlistForMenu = it },
-                                isGuest = isGuest
+                                onPlaylistRightClick = { playlistForMenu = it }
                             )
                         }
                     }
@@ -479,8 +479,7 @@ fun LibraryScreen(
         onPlaylistClick: (String) -> Unit,
         onArtistClick: (Long) -> Unit,
         onFolderRightClick: (LibraryFolder) -> Unit = {},
-        onPlaylistRightClick: (Playlist) -> Unit = {},
-        isGuest: Boolean
+        onPlaylistRightClick: (Playlist) -> Unit = {}
     ) {
         val columns = if (viewModel.isGridLayout) GridCells.Fixed(2) else GridCells.Fixed(1)
         val isSyncing by viewModel.isSyncing.collectAsState()
@@ -559,15 +558,11 @@ fun LibraryScreen(
             if (shouldShowPlaylists) {
                 item(span = { GridItemSpan(1) }, key = "liked_tracks") {
                     Box(modifier = Modifier.animateItem()) {
-                        val subtitle = if (isGuest) str("lib_liked_subtitle_local")
-                        else if(isSyncing) str("lib_liked_subtitle_syncing")
-                        else str("lib_liked_subtitle")
                         StaticLibraryCard(
                             title = str("lib_liked_tracks"),
-                            subtitle = subtitle,
+                            subtitle = rememberLikedTracksSubtitle(),
                             icon = Icons.Rounded.Favorite,
                             isGrid = viewModel.isGridLayout,
-                            isPinned = true,
                             onClick = onLikedTracksClick,
                             isLoading = isSyncing
                         )
@@ -581,7 +576,6 @@ fun LibraryScreen(
                             subtitle = str("lib_downloads_subtitle"),
                             icon = Icons.Rounded.Folder,
                             isGrid = viewModel.isGridLayout,
-                            isPinned = true,
                             onClick = { onPlaylistClick("downloads") },
                             isLoading = false
                         )
@@ -596,7 +590,6 @@ fun LibraryScreen(
                                 subtitle = str("lib_local_media_subtitle"),
                                 icon = Icons.Default.SdStorage,
                                 isGrid = viewModel.isGridLayout,
-                                isPinned = true,
                                 onClick = { onPlaylistClick("local_files") },
                                 isLoading = false
                             )
@@ -697,54 +690,28 @@ fun LibraryScreen(
             onQueryChange("")
             focusManager.clearFocus()
         }
-        TextField(
-            value = query,
-            onValueChange = onQueryChange,
+        com.alananasss.kittytune.ui.common.AppSearchField(
+            query = query,
+            onQueryChange = onQueryChange,
+            placeholder = str("search_library_hint"),
             modifier = Modifier
                 .fillMaxWidth()
-                .trackTextInput()
-                .padding(horizontal = 16.dp)
-                .escapeDismisses {
-                    onQueryChange("")
-                    focusManager.clearFocus()
-                },
-            placeholder = {
-                Text(str("search_library_hint"), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                .padding(horizontal = 16.dp),
+            onEscape = {
+                onQueryChange("")
+                focusManager.clearFocus()
             },
-            leadingIcon = {
-                Icon(Icons.Default.Search, contentDescription = str("search_library_hint"))
-            },
-            trailingIcon = {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (query.isNotEmpty()) {
-                        IconButton(
-                            onClick = { onQueryChange("") },
-                            shapes = IconButtonDefaults.shapes()
-                        ) {
-                            Icon(Icons.Rounded.Close, contentDescription = "Clear search")
-                        }
-                    }
-                    Box(modifier = Modifier
-                        .padding(end = 8.dp)
-                        .clip(CircleShape)
-                        .clickable { onProfileClick() }
-                    ) {
-                        ArtistAvatar(
-                            avatarUrl = if (isGuest) null else avatarUrl,
-                            modifier = Modifier.size(32.dp).clip(CircleShape)
-                        )
-                    }
+            trailingExtraContent = {
+                Box(modifier = Modifier
+                    .clip(CircleShape)
+                    .clickable { onProfileClick() }
+                ) {
+                    ArtistAvatar(
+                        avatarUrl = if (isGuest) null else avatarUrl,
+                        modifier = Modifier.size(32.dp).clip(CircleShape)
+                    )
                 }
             },
-            shape = CircleShape,
-            colors = TextFieldDefaults.colors(
-                focusedIndicatorColor = Color.Transparent,
-                unfocusedIndicatorColor = Color.Transparent,
-                disabledIndicatorColor = Color.Transparent,
-                focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-            ),
-            singleLine = true
         )
     }
     
@@ -971,16 +938,17 @@ fun LibraryScreen(
         // Resolves the first track's cover for playlists that ship none, rather than
         // letting fullResArtwork hand every one of them the same stock photo.
         val art = com.alananasss.kittytune.ui.common.rememberPlaylistCover(playlist)
-        val isRadioShortcut = playlist.permalinkUrl?.startsWith("yt_radio:") == true
-        val subtitleText = if (isRadioShortcut) {
-            str("radio")
-        } else {
-            str("playlist_num_tracks", playlist.trackCount ?: 0)
+        val isRadioShortcut = playlist.permalinkUrl?.startsWith("yt_radio:") == true ||
+            playlist.permalinkUrl?.startsWith("spotify_radio:") == true
+        val typeLabel = if (playlist.isRealAlbum) str("release_kind_album") else str("search_kind_playlist")
+        val trackCount = playlist.trackCount ?: playlist.tracks?.size ?: 0
+        val finalSubtitle = when {
+            isRadioShortcut -> {
+                val radioPlatform = if (playlist.permalinkUrl?.startsWith("spotify_radio:") == true) "Spotify" else "YouTube"
+                "${str("radio")} • $radioPlatform"
+            }
+            else -> "$typeLabel • ${pluralStr("playlist_num_tracks", trackCount)}"
         }
-    
-        val authorText = playlist.user?.username ?: str("me_artist")
-        val likesText = if (playlist.likesCount != null && playlist.likesCount > 0) " • ${playlist.likesCount} likes" else ""
-        val finalSubtitle = if (isRadioShortcut) "$subtitleText • YouTube" else "$subtitleText • $authorText$likesText"
     
         val interaction = remember { MutableInteractionSource() }
         val hovered by interaction.collectIsHoveredAsState()
@@ -1207,7 +1175,7 @@ fun LibraryScreen(
                             )
                             Spacer(modifier = Modifier.width(4.dp))
                         }
-                        Text(text = str("menu_go_artist") + " • " + str("playlist_num_tracks", artist.trackCount), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(text = str("menu_go_artist") + " • " + pluralStr("playlist_num_tracks", artist.trackCount), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }

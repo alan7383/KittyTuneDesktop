@@ -63,6 +63,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import com.alananasss.kittytune.core.pluralStr
 import com.alananasss.kittytune.core.str
 import com.alananasss.kittytune.core.trackTextInput
 import com.alananasss.kittytune.data.vk.VkPlaylist
@@ -143,7 +144,7 @@ fun VkImportCard(
                     VkImportState.Loading -> Box(Modifier.fillMaxWidth().padding(8.dp), contentAlignment = Alignment.Center) { ContainedLoadingIndicator() }
                     is VkImportState.Problem -> ProblemLine(shown)
                     is VkImportState.Ready -> Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        PlaylistHeader(shown.playlist, str("vk_import_tracks", shown.playlist.tracks.size))
+                        PlaylistHeader(shown.playlist, pluralStr("vk_import_tracks", shown.playlist.tracks.size))
                         Button(onClick = { VkImportSession.start() }, shapes = ButtonDefaults.shapes(), modifier = Modifier.fillMaxWidth().height(48.dp)) {
                             Icon(Icons.Rounded.QueueMusic, null, modifier = Modifier.size(20.dp))
                             Spacer(Modifier.width(8.dp))
@@ -211,7 +212,7 @@ private fun DoneSection(done: VkImportState.Done, onOpenPlaylist: (Long) -> Unit
             Icon(Icons.Rounded.CheckCircle, null, tint = MaterialTheme.colorScheme.primary)
             Spacer(Modifier.width(10.dp))
             Text(
-                str("vk_import_done", result.imported, done.playlist.tracks.size, done.playlist.title),
+                pluralStr("vk_import_done", done.playlist.tracks.size, result.imported, done.playlist.tracks.size, done.playlist.title),
                 style = MaterialTheme.typography.bodyLarge,
                 fontWeight = FontWeight.Medium,
             )
