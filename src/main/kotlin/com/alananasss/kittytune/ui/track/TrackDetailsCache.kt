@@ -17,6 +17,7 @@ internal object TrackDetailsCache {
 
     class Snapshot(
         val track: Track?,
+        val trackAlbum: Playlist? = null,
         val likers: List<User>,
         val reposters: List<User>,
         val playlists: List<Playlist>,
@@ -25,6 +26,7 @@ internal object TrackDetailsCache {
         val likersNext: String?,
         val repostersNext: String?,
         val playlistsNext: String?,
+        val playlistsPopularNext: String? = null,
         val relatedNext: String?,
         val usersByFollowers: Boolean,
         val playlistsByLikes: Boolean,
@@ -37,6 +39,8 @@ internal object TrackDetailsCache {
         cache[trackId]?.takeIf { nowMs - it.takenAtMs < TTL_MS }
 
     fun put(trackId: Long, snapshot: Snapshot) {
+        // What has expired is never shown again: it only goes when something takes its place, so do it here.
+        cache.retainWhere { snapshot.takenAtMs - it.takenAtMs < TTL_MS }
         cache[trackId] = snapshot
     }
 

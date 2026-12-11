@@ -38,6 +38,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import coil3.compose.AsyncImage
 import com.alananasss.kittytune.core.AppInstance
+import com.alananasss.kittytune.core.pluralStr
 import com.alananasss.kittytune.core.str
 import com.alananasss.kittytune.ui.common.ArtistLinkText
 import com.alananasss.kittytune.domain.Playlist
@@ -524,7 +525,7 @@ private fun PlaylistFeedItem(
                             val kind = playlist.kind
                             val label = when {
                                 kind == "album" -> str("detail_album")
-                                trackCount != null -> str("feed_playlist_tracks", trackCount)
+                                trackCount != null -> pluralStr("feed_playlist_tracks", trackCount)
                                 else -> str("feed_ep")
                             }
                             Text(

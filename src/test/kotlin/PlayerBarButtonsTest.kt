@@ -21,6 +21,8 @@ class PlayerBarButtonsTest {
         Prefs.remove("player_bar_pet_migrated")
         Prefs.remove("player_bar_together_migrated")
         Prefs.remove("player_bar_together_reactions_migrated")
+        Prefs.remove("now_playing_tabs_hidden")
+        Prefs.remove("panel_tab_devices_default_hidden_migrated")
     }
 
     @After
@@ -114,13 +116,15 @@ class PlayerBarButtonsTest {
     fun testPanelTabDevicesConstantAndHiding() {
         assertEquals("devices", PlayerPreferences.PANEL_TAB_DEVICES)
         val initialHidden = prefs.getHiddenPanelTabs()
-        assertFalse(initialHidden.contains(PlayerPreferences.PANEL_TAB_DEVICES))
+        assertTrue(
+            "Devices right-panel tab should be disabled by default",
+            initialHidden.contains(PlayerPreferences.PANEL_TAB_DEVICES),
+        )
 
-        prefs.setHiddenPanelTabs(initialHidden + PlayerPreferences.PANEL_TAB_DEVICES)
-        val updatedHidden = prefs.getHiddenPanelTabs()
-        assertTrue(updatedHidden.contains(PlayerPreferences.PANEL_TAB_DEVICES))
-
-        prefs.setHiddenPanelTabs(updatedHidden - PlayerPreferences.PANEL_TAB_DEVICES)
+        prefs.setHiddenPanelTabs(initialHidden - PlayerPreferences.PANEL_TAB_DEVICES)
         assertFalse(prefs.getHiddenPanelTabs().contains(PlayerPreferences.PANEL_TAB_DEVICES))
+
+        prefs.setHiddenPanelTabs(prefs.getHiddenPanelTabs() + PlayerPreferences.PANEL_TAB_DEVICES)
+        assertTrue(prefs.getHiddenPanelTabs().contains(PlayerPreferences.PANEL_TAB_DEVICES))
     }
 }

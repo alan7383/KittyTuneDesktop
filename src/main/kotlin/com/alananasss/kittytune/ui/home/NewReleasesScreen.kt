@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil3.compose.AsyncImage
 import com.alananasss.kittytune.core.AppInstance
+import com.alananasss.kittytune.core.pluralStr
 import com.alananasss.kittytune.core.str
 import com.alananasss.kittytune.ui.common.ArtistLinkText
 import com.alananasss.kittytune.domain.Playlist
@@ -290,7 +291,7 @@ fun PopularTrackRow(
                     text = " • ${formatNumber(track.playbackCount)} ${str("playback_count_formatted")}",
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
@@ -333,7 +334,7 @@ fun NewReleasePlaylistCard(
                 )
                 val subtitle = when {
                     !playlist.user?.username.isNullOrBlank() -> playlist.user.username
-                    playlist.trackCount != null && playlist.trackCount > 0 -> str("playlist_num_tracks", playlist.trackCount)
+                    playlist.trackCount != null && playlist.trackCount > 0 -> pluralStr("playlist_num_tracks", playlist.trackCount)
                     else -> str("lib_playlists")
                 }
                 Text(

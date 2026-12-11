@@ -111,7 +111,10 @@
     <string name="karaoke_gpu_desc">Nutzen Sie Ihre Grafikkarte, um die Stem-Trennung drastisch zu beschleunigen (bis zu 10x schneller als die CPU).</string>
     <string name="karaoke_cache_title">Instrumental-Stems-Cache</string>
     <string name="karaoke_cache_desc">Extrahierte Instrumentalspuren werden lokal zwischengespeichert für sofortige Wiedergabe ohne Neuberechnung.</string>
-    <string name="karaoke_cache_stats">%1$d zwischengespeicherte Titel · %2$s MB</string>
+    <plurals name="karaoke_cache_stats">
+        <item quantity="one">%1$d zwischengespeicherter Titel · %2$s MB</item>
+        <item quantity="other">%1$d zwischengespeicherte Titel · %2$s MB</item>
+    </plurals>
     <string name="karaoke_cache_clear_btn">Stems-Cache leeren</string>
     <string name="karaoke_auto_separate_label">Bei Wiedergabe automatisch trennen</string>
     <string name="karaoke_delete_model_title">RoFormer-Modell löschen?</string>
@@ -385,12 +388,18 @@
 
     <string name="lib_create_playlist_title">Neue Playlist</string>
     <string name="lib_create_playlist_hint">Name der Playlist</string>
-    <string name="playlist_num_tracks">%1$d Titel</string>
+    <plurals name="playlist_num_tracks">
+        <item quantity="one">%1$d Titel</item>
+        <item quantity="other">%1$d Titel</item>
+    </plurals>
     <string name="playlist_by_user">Von %1$s</string>
     <string name="playlist_downloading_progress">Wird heruntergeladen&#8230; %1$d%%</string>
     <string name="add_to_playlist_new">Neue Playlist</string>
     <string name="add_to_playlist_title_single">Zu … hinzufügen</string>
-    <string name="add_to_playlist_title_multi">%1$d Titel zu … hinzufügen</string>
+    <plurals name="add_to_playlist_title_multi">
+        <item quantity="one">%1$d Titel zu … hinzufügen</item>
+        <item quantity="other">%1$d Titel zu … hinzufügen</item>
+    </plurals>
 
     <string name="dialog_delete_playlist_title">Playlist löschen?</string>
     <string name="dialog_delete_playlist_msg">Diese Aktion kann nicht rückgängig gemacht werden.</string>
@@ -1012,10 +1021,16 @@
     <string name="vk_import_private">VK öffnet diese Playlist nicht: Sie ist privat oder der Link hat keinen Zugriffsschlüssel. Tippe in VK auf Teilen, dann Link kopieren, und füge ihn hier ein.</string>
     <string name="vk_import_empty">Diese Playlist ist leer.</string>
     <string name="vk_import_failed">VK ist nicht erreichbar: %1$s</string>
-    <string name="vk_import_tracks">%1$d Titel</string>
+    <plurals name="vk_import_tracks">
+        <item quantity="one">%1$d Titel</item>
+        <item quantity="other">%1$d Titel</item>
+    </plurals>
     <string name="vk_import_start">Playlist importieren</string>
     <string name="vk_import_progress">Titel werden gesucht: %1$d von %2$d · %3$d gefunden</string>
-    <string name="vk_import_done">Fertig: %1$d von %2$d Titeln in der Playlist „%3$s“</string>
+    <plurals name="vk_import_done">
+        <item quantity="one">Fertig: %1$d von %2$d Titel in der Playlist „%3$s“</item>
+        <item quantity="other">Fertig: %1$d von %2$d Titeln in der Playlist „%3$s“</item>
+    </plurals>
     <string name="vk_import_missing">Nicht gefunden (%1$d)</string>
     <string name="vk_import_open">Playlist öffnen</string>
     <string name="vk_import_another">Weitere importieren</string>
@@ -1032,7 +1047,10 @@
     <string name="music_import_likes_title">Meine Likes importieren</string>
     <string name="music_import_likes_subtitle">%1$d gelikte Songs werden übertragen</string>
     <string name="music_import_playlists_header">Playlists</string>
-    <string name="music_import_playlist_count">%1$d Titel</string>
+    <plurals name="music_import_playlist_count">
+        <item quantity="one">%1$d Titel</item>
+        <item quantity="other">%1$d Titel</item>
+    </plurals>
     <string name="music_import_empty">Auf dieser Plattform wurden keine Playlists oder Likes gefunden.</string>
     <string name="music_import_start">Auswahl importieren</string>
     <string name="music_import_transfer_title">Übertragung läuft</string>
@@ -1928,7 +1946,10 @@
     <string name="edit_playlist_type_single">Single</string>
     <string name="feed_empty">Noch nichts in deinem Feed. Folge Leuten, um ihre Beiträge hier zu sehen.</string>
     <string name="feed_ep">EP</string>
-    <string name="feed_playlist_tracks">%1$d Titel</string>
+    <plurals name="feed_playlist_tracks">
+        <item quantity="one">%1$d Titel</item>
+        <item quantity="other">%1$d Titel</item>
+    </plurals>
     <string name="feed_refresh">Feed aktualisieren</string>
     <string name="full_player_bg_apple_music">Apple Music</string>
     <string name="full_player_layout">Anordnung</string>
@@ -2046,7 +2067,10 @@
     <string name="mix_customise">Mix anpassen</string>
     <string name="mix_customise_sub">Baue ihn um einen Künstler oder ein Genre herum auf.</string>
     <string name="mix_dislike">Gefällt mir nicht</string>
-    <string name="mix_done">%1$d Titel von %2$s in deiner Warteschlange.</string>
+    <plurals name="mix_done">
+        <item quantity="one">%1$d Titel von %2$s in deiner Warteschlange.</item>
+        <item quantity="other">%1$d Titel von %2$s in deiner Warteschlange.</item>
+    </plurals>
     <string name="mix_enable">Mix aktivieren</string>
     <string name="mix_genre_custom">Mix „%1$s“</string>
     <string name="mix_genre_search_hint">Suche nach einem Genre oder gib ein beliebiges Tag ein</string>
@@ -2058,7 +2082,10 @@
     <string name="mix_resume">Mix fortsetzen</string>
     <string name="mix_start">Mix starten</string>
     <string name="mix_title">Dein Mix</string>
-    <string name="mix_track_count">%1$d Titel</string>
+    <plurals name="mix_track_count">
+        <item quantity="one">%1$d Titel</item>
+        <item quantity="other">%1$d Titel</item>
+    </plurals>
     <string name="mix_trusted_sources_sub">Bevorzuge Künstler mit mehr Followern. Deaktivieren, um Remixes, Bootlegs und kleinere Creator einzuschließen.</string>
     <string name="mix_trusted_sources_title">Vertrauenswürdige Quellen &amp; verifizierte Künstler</string>
     <string name="mix_vibe_artist">Im Stil von %1$s</string>
@@ -2143,6 +2170,15 @@
     <string name="pref_storage_location_change">Speicherort ändern</string>
     <string name="pref_themed_title_bar">Farblich angepasste Titelleiste</string>
     <string name="pref_themed_title_bar_sub">Titelleiste des Fensters in den Farben der App statt des Systems darstellen</string>
+    <string name="pref_title_bar_style_sub">Zwischen der klassischen Windows-Titelleiste und eigenen KittyTune-Stilen wählen</string>
+    <string name="title_bar_style_native_themed">Windows (Design)</string>
+    <string name="title_bar_style_native_themed_sub">Standard · Native Leiste in deinen App-Farben</string>
+    <string name="title_bar_style_native_system">Windows (System)</string>
+    <string name="title_bar_style_native_system_sub">Standardmäßige Windows-Systemtitelleiste</string>
+    <string name="title_bar_style_custom_material">KittyTune Material 3</string>
+    <string name="title_bar_style_custom_material_sub">Abgerundete Material-3-Steuerung und nahtlose Leiste</string>
+    <string name="title_bar_style_custom_dots">Farbige Punkte</string>
+    <string name="title_bar_style_custom_dots_sub">Runde farbige Buttons mit Symbolen beim Überfahren</string>
     <string name="pref_vertical_volume_slider">Vertikaler Lautstärkeregler</string>
     <string name="pref_yandex_token">Yandex Music Token</string>
     <string name="pref_yandex_token_clear">Token entfernen</string>
@@ -2601,7 +2637,7 @@
     <string name="artist_mix_label_rare">SELTEN</string>
     <string name="fx_reset_speed">Normales Tempo</string>
     <string name="fx_active_count">%1$d aktiv</string>
-    <string name="together_title">Gemeinsame Playlist</string>
+    <string name="together_title">Zusammen</string>
     <string name="together_create">Neue gemeinsame Playlist</string>
     <string name="together_join">Mit Code beitreten</string>
     <string name="together_name_hint">Name der Playlist</string>
@@ -2650,7 +2686,10 @@
     <string name="artist_share_image_copied">Bild kopiert</string>
     <string name="release_kind_track">Titel</string>
     <string name="like_all_prompt_title">Diese Titel liken?</string>
-    <string name="like_all_prompt_text">Dieses Album hat %1$d Titel, %2$d davon sehr kurz oder sehr lang: Intros, Sprachnotizen, lange Stille.</string>
+    <plurals name="like_all_prompt_text">
+        <item quantity="one">Dieses Album hat %1$d Titel, %2$d davon sehr kurz oder sehr lang: Intros, Sprachnotizen, lange Stille.</item>
+        <item quantity="other">Dieses Album hat %1$d Titel, %2$d davon sehr kurz oder sehr lang: Intros, Sprachnotizen, lange Stille.</item>
+    </plurals>
     <string name="like_all_prompt_skip_odd">Die komischen auslassen</string>
     <string name="like_all_prompt_all">Alle liken</string>
     <string name="search_sources_title">Suchquellen</string>
@@ -4109,6 +4148,40 @@
     <string name="sc_telemetry_previews_title">Vorschauen und Trailer-Modus</string>
     <string name="sc_telemetry_previews_sub">Meldet auch die kurzen Ausschnitte im Trailer-Modus.</string>
     <string name="player_button_private_session_desc">Pausiert das Melden deiner Wiedergaben an SoundCloud, bis du es ausschaltest oder die App neu startest.</string>
-    <string name="playlist_full_tracks_not_added">Diese Playlist ist voll: SoundCloud speichert höchstens 500 Titel pro Playlist, daher wurden %d Titel nicht hinzugefügt.</string>
+    <plurals name="playlist_full_tracks_not_added">
+        <item quantity="one">Diese Playlist ist voll: SoundCloud speichert höchstens 500 Titel pro Playlist, daher wurde %1$d Titel nicht hinzugefügt.</item>
+        <item quantity="other">Diese Playlist ist voll: SoundCloud speichert höchstens 500 Titel pro Playlist, daher wurden %1$d Titel nicht hinzugefügt.</item>
+    </plurals>
     <string name="playlist_sync_failed">Die Playlist konnte auf SoundCloud nicht aktualisiert werden. Die Änderung wurde rückgängig gemacht, versuche es erneut.</string>
+    <string name="pref_lyrics_hide_section_tags">Abschnittsmarkierungen ausblenden</string>
+    <string name="pref_lyrics_hide_section_tags_sub">Tags wie [Intro], [Verse], [Chorus] in unsynchronisierten Texten entfernen</string>
+    <string name="pref_lyrics_one_line_idle_note">Notensymbol in Pausen</string>
+    <string name="pref_lyrics_one_line_idle_note_sub">Musiknote in der Einzeilen-Anzeige einblenden, wenn nicht gesungen wird</string>
+    <string name="mini_player_blank_when_idle">Leer lassen bei Pause oder ohne Text</string>
+    <string name="mini_player_blank_when_idle_desc">Titel und Künstler im Mini-Player ausblenden, wenn pausiert oder kein Text gefunden</string>
+    <string name="detail_sort_recent">Neueste</string>
+    <string name="detail_sort_popular">Beliebt</string>
+    <string name="detail_sort_followers">Meiste Follower</string>
+    <string name="detail_about_track">Über diesen Titel</string>
+    <string name="detail_released">Veröffentlicht</string>
+    <string name="detail_uploaded">Hochgeladen</string>
+    <string name="detail_label">Label</string>
+    <string name="detail_license">Lizenz</string>
+    <string name="detail_slow_sort_title">Sortierung läuft noch…</string>
+    <string name="detail_slow_sort_playlists_body">SoundCloud liefert Playlists nicht nach Likes sortiert, daher durchsucht KittyTune mehrere Seiten, um die beliebtesten zuerst anzuzeigen (%1$d geprüft).</string>
+    <string name="detail_slow_sort_users_body">SoundCloud liefert Profile nicht nach Followern sortiert, daher durchsucht KittyTune mehrere Seiten, um die größten Konten zuerst anzuzeigen (%1$d geprüft).</string>
+    <string name="detail_slow_sort_switch_recent">Zu Neueste wechseln</string>
+    <string name="btn_playing">Wird abgespielt</string>
+    <string name="btn_resume">Fortsetzen</string>
+    <string name="btn_shuffling">Zufallswiedergabe</string>
+    <string name="search_liked_tracks_hint">Lieblingssongs durchsuchen</string>
+    <string name="window_minimize">Minimieren</string>
+    <string name="window_maximize">Maximieren</string>
+    <string name="window_restore">Wiederherstellen</string>
+    <string name="btn_exit_fullscreen">Vollbild beenden</string>
+    <string name="playlist_add_done">„%1$s“ zu %2$s hinzugefügt</string>
+    <string name="playlist_add_already_there">„%1$s“ ist schon in %2$s</string>
+    <string name="playlist_add_change">Ändern</string>
+    <string name="lib_refresh">Bibliothek aktualisieren</string>
+    <string name="lib_refreshing">Bibliothek wird aktualisiert…</string>
 </resources>

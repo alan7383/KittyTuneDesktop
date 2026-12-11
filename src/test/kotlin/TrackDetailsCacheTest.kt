@@ -53,4 +53,63 @@ class TrackDetailsCacheTest {
         assertEquals(listOf(2L, 3L, 1L), TrackDetailOrder.playlists(arrived, byLikes = true).map { it.id })
         assertEquals(listOf(1L, 2L, 3L), TrackDetailOrder.playlists(arrived, byLikes = false).map { it.id })
     }
+
+    @Test
+    fun `upgradeLimitTo200 rewrites any limit query param or appends it`() {
+        assertEquals(
+            "https://api-v2.soundcloud.com/tracks/1/playlists?offset=50&limit=200",
+            TrackDetailViewModel.upgradeLimitTo200("https://api-v2.soundcloud.com/tracks/1/playlists?offset=50&limit=50"),
+        )
+        assertEquals(
+            "https://api-v2.soundcloud.com/tracks/1/playlists?limit=200&linked_partitioning=1",
+            TrackDetailViewModel.upgradeLimitTo200("https://api-v2.soundcloud.com/tracks/1/playlists?limit=20&linked_partitioning=1"),
+        )
+        assertEquals(
+            "https://api-v2.soundcloud.com/tracks/1/playlists?offset=10&limit=200",
+            TrackDetailViewModel.upgradeLimitTo200("https://api-v2.soundcloud.com/tracks/1/playlists?offset=10"),
+        )
+        assertNull(TrackDetailViewModel.upgradeLimitTo200(null))
+        assertNull(TrackDetailViewModel.upgradeLimitTo200("   "))
+    }
+
+    @Test
+    fun `parseTrackTags handles quoted phrases and deduplicates case-insensitively`() {
+        assertEquals(
+            listOf("Hip-Hop/Rap", "Minecraft", "c418", "Ambient Piano"),
+            parseTrackTags("\"Hip-Hop/Rap\" Minecraft c418 \"Ambient Piano\" minecraft"),
+        )
+        assertEquals(emptyList(), parseTrackTags(null))
+    }
+
+    @Test
+    fun `formatTrackLicense formats standard SoundCloud license codes`() {
+        assertEquals("All rights reserved", formatTrackLicense("all-rights-reserved"))
+        assertEquals("CC BY-NC-SA", formatTrackLicense("cc-by-nc-sa"))
+        assertNull(formatTrackLicense("  "))
+    }
+
+    @Test
+    fun `snapshot keeps separate recent and popular playlist pagination cursors`() {
+        val snap = TrackDetailsCache.Snapshot(
+            track = null,
+            likers = emptyList(),
+            reposters = emptyList(),
+            playlists = emptyList(),
+            playlistsPopular = emptyList(),
+            related = emptyList(),
+            likersNext = null,
+            repostersNext = null,
+            playlistsNext = "recent-cursor",
+            playlistsPopularNext = "popular-cursor",
+            relatedNext = null,
+            usersByFollowers = true,
+            playlistsByLikes = true,
+            takenAtMs = 5_000L,
+        )
+        TrackDetailsCache.put(904L, snap)
+        val restored = TrackDetailsCache.get(904L, nowMs = 6_000L)
+        assertNotNull(restored)
+        assertEquals("recent-cursor", restored.playlistsNext)
+        assertEquals("popular-cursor", restored.playlistsPopularNext)
+    }
 }

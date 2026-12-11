@@ -2,6 +2,7 @@
 
 package com.alananasss.kittytune.ui.main
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -55,9 +56,12 @@ import androidx.compose.ui.unit.isSpecified
 import androidx.compose.ui.unit.sp
 import com.alananasss.kittytune.core.str
 import com.alananasss.kittytune.ui.common.ScrollableLazyColumn as LazyColumn
+import com.alananasss.kittytune.data.playbackKey
 import com.alananasss.kittytune.ui.player.PlayerViewModel
 import com.alananasss.kittytune.ui.player.lyrics.FollowActiveLine
+import com.alananasss.kittytune.ui.player.lyrics.lyricsSwitchTransitionSpec
 import com.alananasss.kittytune.ui.player.lyrics.rememberFocusLine
+import com.alananasss.kittytune.ui.player.lyrics.rememberSettledLyricsSnapshot
 import com.alananasss.kittytune.ui.player.lyrics.LyricLine
 import com.alananasss.kittytune.ui.player.lyrics.LyricSinger
 import com.alananasss.kittytune.ui.player.lyrics.LyricLineStyling
@@ -90,7 +94,13 @@ fun PanelLyrics(
     /** How much room the words get around themselves. See [PanelLyricsStyle]. */
     style: PanelLyricsStyle = PanelLyricsStyle.Panel,
 ) {
-    val lines = vm.lyricsLines
+    val snapshot = rememberSettledLyricsSnapshot(
+        trackKey = vm.uiCurrentTrack?.playbackKey()?.toString(),
+        lines = vm.lyricsLines.toList(),
+        plainText = vm.rawPlainLyrics,
+        isLoading = vm.isLyricsLoading,
+        revision = vm.lyricsRevision,
+    )
     val isFullScreen = style.isFullScreen
     val isSidebar = !style.isFullScreen
     val effectiveFontSize = vm.fontSizeFor(isFullScreen, isSidebar)
@@ -101,35 +111,44 @@ fun PanelLyrics(
         else -> null
     }
     val textColor = MaterialTheme.colorScheme.onSurface
-    when {
-        lines.isNotEmpty() -> {
-            com.alananasss.kittytune.ui.player.lyrics.LyricsEnhanced(
-                viewModel = vm,
-                modifier = modifier,
-                textColorOverride = textColor,
-                fontSizeOverride = effectiveFontSize,
-                lineSpacingOverride = effectiveSpacingOverride,
-                isFullScreen = isFullScreen,
-                isSidebar = isSidebar
+    AnimatedContent(
+        targetState = snapshot,
+        transitionSpec = { lyricsSwitchTransitionSpec() },
+        contentKey = { "${it.trackKey}_${it.hasContent}_${it.isLoading}_${it.revision}" },
+        label = "panelLyricsSwitch",
+        modifier = modifier,
+    ) { snap ->
+        when {
+            snap.lines.isNotEmpty() -> {
+                com.alananasss.kittytune.ui.player.lyrics.LyricsEnhanced(
+                    viewModel = vm,
+                    modifier = Modifier.fillMaxSize(),
+                    textColorOverride = textColor,
+                    fontSizeOverride = effectiveFontSize,
+                    lineSpacingOverride = effectiveSpacingOverride,
+                    isFullScreen = isFullScreen,
+                    isSidebar = isSidebar,
+                    linesOverride = snap.lines,
+                    plainTextOverride = snap.plainText,
+                    trackKeyOverride = snap.trackKey,
+                )
+            }
+            !snap.plainText.isNullOrBlank() -> PanelPlainLyrics(vm, Modifier.fillMaxSize(), style, snap.plainText)
+            snap.isLoading -> com.alananasss.kittytune.ui.player.lyrics.LyricsSearchingIndicator(
+                fontFamily = com.alananasss.kittytune.ui.theme.rememberLyricsFontFamily(vm.lyricsFontFor(isFullScreen, isSidebar)),
+                modifier = Modifier.fillMaxSize(),
+                large = style.isFullScreen,
             )
-        }
-        !vm.rawPlainLyrics.isNullOrBlank() -> PanelPlainLyrics(vm, modifier, style)
-        vm.isLyricsLoading -> com.alananasss.kittytune.ui.player.lyrics.LyricsSearchingIndicator(
-            fontFamily = com.alananasss.kittytune.ui.theme.rememberLyricsFontFamily(vm.lyricsFontFor(isFullScreen, isSidebar)),
-            modifier = modifier.fillMaxWidth(),
-            large = style.isFullScreen,
-        )
-        else -> Column(
-            modifier = modifier.fillMaxWidth().padding(24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center
-        ) {
-            Text(
-                text = str("lyrics_no_data"),
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            if (style.isFullScreen) {
+            else -> Column(
+                modifier = Modifier.fillMaxSize().padding(24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center
+            ) {
+                Text(
+                    text = str("lyrics_no_data"),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
                 Spacer(Modifier.height(16.dp))
                 androidx.compose.material3.Button(
                     onClick = { vm.isSearchingLyrics = true },
@@ -487,8 +506,17 @@ private fun PanelLyricLine(
  * a given speed means.
  */
 @Composable
-private fun PanelPlainLyrics(vm: PlayerViewModel, modifier: Modifier, style: PanelLyricsStyle) {
-    val text = vm.rawPlainLyrics.orEmpty()
+private fun PanelPlainLyrics(
+    vm: PlayerViewModel,
+    modifier: Modifier,
+    style: PanelLyricsStyle,
+    plainTextOverride: String? = vm.rawPlainLyrics,
+) {
+    val rawText = plainTextOverride.orEmpty()
+    val hideSectionTags = vm.hidePlainSectionTags
+    val text = remember(rawText, hideSectionTags) {
+        LyricsUtils.formatPlainLyricsForDisplay(rawText, hideSectionTags)
+    }
     val lines = remember(text) { text.split("\n") }
     val listState = key(vm.uiCurrentTrack?.id) { rememberLazyListState() }
     val scope = rememberCoroutineScope()
@@ -632,8 +660,8 @@ data class PanelLyricsStyle(
         val Compact = PanelLyricsStyle(
             startPadding = 16.dp,
             endPadding = 16.dp,
-            topInsetFraction = 0.40f,
-            tailFraction = 0.40f,
+            topInsetFraction = 0.03f,
+            tailFraction = 0.50f,
             anchorFraction = 0.50f,
             lineSpacing = 4.dp,
             isFullScreen = false,

@@ -146,7 +146,7 @@ private fun ReleaseDetailsCard(vm: PlayerViewModel, track: Track) {
             DetailInfoRow(str("detail_release_date"), formatReleaseDate(it))
         }
         meta?.albumTitle?.let { DetailInfoRow(str("profile_tab_albums"), it) }
-        DetailInfoRow(str("detail_duration"), makeTimeString(track.durationMs ?: 0L))
+        DetailInfoRow(str("detail_duration"), makeTimeString(track.effectiveFullDurationMs ?: track.durationMs ?: 0L))
         meta?.publisher?.let { DetailInfoRow(str("spotify_credits_sources"), it) }
     }
 }

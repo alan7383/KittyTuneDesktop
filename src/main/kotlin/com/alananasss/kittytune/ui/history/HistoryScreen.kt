@@ -35,6 +35,7 @@ import com.alananasss.kittytune.core.EscapableAlertDialog
 import com.alananasss.kittytune.core.str
 import com.alananasss.kittytune.core.trackTextInput
 import com.alananasss.kittytune.data.BlockManager
+import com.alananasss.kittytune.data.HistoryRepository
 import com.alananasss.kittytune.ui.common.ArtistLinkText
 import com.alananasss.kittytune.ui.common.ExpressiveConnectedButtonGroup
 import com.alananasss.kittytune.domain.Track
@@ -668,11 +669,7 @@ fun HistoryContextRow(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            val isLikes = item.type == HistoryContextType.LIKES || item.id == "likes" || item.id == "pin_likes" ||
-                    item.title.equals("Titres Likés", ignoreCase = true) ||
-                    item.title.equals(str("lib_liked_tracks"), ignoreCase = true) ||
-                    item.title.equals(str("history_title_likes"), ignoreCase = true) ||
-                    item.title.equals("Liked Tracks", ignoreCase = true)
+            val isLikes = item.type == HistoryContextType.LIKES || HistoryRepository.isLikesEntry(item.id, item.title)
             val isCircle = item.type == HistoryContextType.ARTIST
             Box(
                 modifier = Modifier

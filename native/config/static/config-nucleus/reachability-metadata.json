@@ -1,18 +1,6 @@
 {
  "reflection": [
   {
-   "type": "dev.nucleusframework.window.tao.event.TaoSyntheticMouseWheelEvent$source$1",
-   "allDeclaredMethods": true
-  },
-  {
-   "type": "dev.nucleusframework.window.tao.event.TaoSyntheticKeyKt$SyntheticAwtKeyEventSource$1",
-   "allDeclaredMethods": true
-  },
-  {
-   "type": "dev.nucleusframework.window.tao.dnd.TaoSyntheticDropContext$shadowComponent$1",
-   "allDeclaredMethods": true
-  },
-  {
    "type": "org.bytedeco.ffmpeg.global.postproc",
    "allDeclaredFields": true,
    "allDeclaredConstructors": true

@@ -46,9 +46,15 @@ jobs:
             exit 0
           fi
 
-          latest_tag=$(gh api "repos/$GH_REPO/releases/latest" --jq .tag_name)
-          if [[ "$latest_tag" != "$RELEASE_TAG" ]]; then
-            echo "Skipping $RELEASE_TAG because the latest release is $latest_tag"
+          # Nix follows the newest stable release even while GitHub's "latest" badge stays on an
+          # older one (kept there so old in-app updaters migrate first). nix/update-release.py
+          # refuses downgrades, so an older tag can never replace a newer package.
+          if ! state=$(gh api "repos/$GH_REPO/releases/tags/$RELEASE_TAG" --jq '"\(.draft) \(.prerelease)"'); then
+            echo "No published release for $RELEASE_TAG"
+            exit 1
+          fi
+          if [[ "$state" != "false false" ]]; then
+            echo "Skipping $RELEASE_TAG because it is a draft or a prerelease"
             exit 0
           fi
           echo 'eligible=true' >> "$GITHUB_OUTPUT"
@@ -75,10 +81,10 @@ jobs:
             base_commit=$(git rev-parse FETCH_HEAD)
             git checkout --detach "$base_commit"
 
-            release=$(gh api "repos/$GH_REPO/releases/latest")
-            latest_tag=$(jq -er '.tag_name' <<< "$release")
-            if [[ "$latest_tag" != "$RELEASE_TAG" ]]; then
-              echo "Skipping $RELEASE_TAG because the latest release is $latest_tag"
+            release=$(gh api "repos/$GH_REPO/releases/tags/$RELEASE_TAG")
+            current_version=$(sed -nE 's/^  version = "([0-9.]+)";$/\1/p' nix/package.nix)
+            if [[ "$(printf '%s\n' "$current_version" "${RELEASE_TAG#v}" | sort -V | tail -1)" != "${RELEASE_TAG#v}" ]]; then
+              echo "Skipping $RELEASE_TAG because Nix already packages the newer $current_version"
               exit 0
             fi
             python3 nix/update-release.py <<< "$release"
@@ -101,11 +107,6 @@ jobs:
             test -x "$package_output/bin/KittyTune"
 
             if [[ "$changed" == false ]]; then
-              exit 0
-            fi
-            latest_tag=$(gh api "repos/$GH_REPO/releases/latest" --jq .tag_name)
-            if [[ "$latest_tag" != "$RELEASE_TAG" ]]; then
-              echo "A newer release ($latest_tag) is available. Skipping $RELEASE_TAG."
               exit 0
             fi
             if git push origin "HEAD:$base_ref"; then

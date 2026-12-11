@@ -109,7 +109,9 @@
     <string name="karaoke_gpu_desc">Sử dụng card đồ họa để tăng tốc độ tách stem đáng kể (nhanh hơn tới 10 lần so với CPU).</string>
     <string name="karaoke_cache_title">Bộ nhớ đệm stem nhạc cụ</string>
     <string name="karaoke_cache_desc">Các bản nhạc cụ đã tách được lưu trữ cục bộ để phát lại ngay lập tức mà không cần tính toán lại.</string>
-    <string name="karaoke_cache_stats">%1$d bài hát trong bộ nhớ đệm · %2$s MB</string>
+    <plurals name="karaoke_cache_stats">
+        <item quantity="other">%1$d bài hát trong bộ nhớ đệm · %2$s MB</item>
+    </plurals>
     <string name="karaoke_cache_clear_btn">Xóa bộ nhớ đệm stem</string>
     <string name="karaoke_auto_separate_label">Tự động tách khi phát</string>
     <string name="karaoke_delete_model_title">Xóa mô hình RoFormer?</string>
@@ -361,12 +363,16 @@
     <string name="lib_local_media_subtitle">Âm thanh trên thiết bị này</string>
     <string name="lib_create_playlist_title">Danh sách phát mới</string>
     <string name="lib_create_playlist_hint">Tên danh sách phát</string>
-    <string name="playlist_num_tracks">%1$d bài hát</string>
+    <plurals name="playlist_num_tracks">
+        <item quantity="other">%1$d bài hát</item>
+    </plurals>
     <string name="playlist_by_user">Bởi %1$s</string>
     <string name="playlist_downloading_progress">Đang tải xuống&#8230; %1$d%%</string>
     <string name="add_to_playlist_new">Danh sách phát mới</string>
     <string name="add_to_playlist_title_single">Thêm vào&#8230;</string>
-    <string name="add_to_playlist_title_multi">Thêm %1$d bài hát vào&#8230;</string>
+    <plurals name="add_to_playlist_title_multi">
+        <item quantity="other">Thêm %1$d bài hát vào&#8230;</item>
+    </plurals>
     <string name="dialog_delete_playlist_title">Xóa danh sách phát?</string>
     <string name="dialog_delete_playlist_msg">Hành động này không thể hoàn tác</string>
     <string name="dialog_delete_playlist_from_lib_title">Xóa khỏi thư viện?</string>
@@ -937,10 +943,14 @@
     <string name="vk_import_private">VK không mở playlist này: playlist ở chế độ riêng tư, hoặc liên kết thiếu khóa truy cập. Trong VK, nhấn Chia sẻ, rồi Sao chép liên kết và dán vào đây.</string>
     <string name="vk_import_empty">Playlist này trống.</string>
     <string name="vk_import_failed">Không thể kết nối VK: %1$s</string>
-    <string name="vk_import_tracks">%1$d bài hát</string>
+    <plurals name="vk_import_tracks">
+        <item quantity="other">%1$d bài hát</item>
+    </plurals>
     <string name="vk_import_start">Nhập playlist</string>
     <string name="vk_import_progress">Đang tìm bài hát: %1$d / %2$d · đã tìm thấy %3$d</string>
-    <string name="vk_import_done">Xong: %1$d / %2$d bài hát trong playlist “%3$s”</string>
+    <plurals name="vk_import_done">
+        <item quantity="other">Xong: %1$d / %2$d bài hát trong playlist “%3$s”</item>
+    </plurals>
     <string name="vk_import_missing">Không tìm thấy (%1$d)</string>
     <string name="vk_import_open">Mở playlist</string>
     <string name="vk_import_another">Nhập playlist khác</string>
@@ -957,7 +967,9 @@
     <string name="music_import_likes_title">Nhập các bài hát đã thích</string>
     <string name="music_import_likes_subtitle">%1$d bài hát đã thích sẽ được chuyển đổi</string>
     <string name="music_import_playlists_header">Danh sách phát</string>
-    <string name="music_import_playlist_count">%1$d bài hát</string>
+    <plurals name="music_import_playlist_count">
+        <item quantity="other">%1$d bài hát</item>
+    </plurals>
     <string name="music_import_empty">Không tìm thấy danh sách phát hay bài hát đã thích nào trên nền tảng này.</string>
     <string name="music_import_start">Nhập mục đã chọn</string>
     <string name="music_import_transfer_title">Đang chuyển đổi</string>
@@ -1788,7 +1800,9 @@
     <string name="edit_playlist_type_single">Đĩa đơn (Single)</string>
     <string name="feed_empty">Chưa có gì trong bảng tin của bạn. Hãy theo dõi mọi người để xem bài viết của họ tại đây.</string>
     <string name="feed_ep">EP</string>
-    <string name="feed_playlist_tracks">%1$d bài hát</string>
+    <plurals name="feed_playlist_tracks">
+        <item quantity="other">%1$d bài hát</item>
+    </plurals>
     <string name="feed_refresh">Làm mới bảng tin</string>
     <string name="full_player_bg_apple_music">Apple Music</string>
     <string name="full_player_layout">Bố cục</string>
@@ -1907,7 +1921,9 @@
     <string name="mix_customise">Tùy chỉnh bản phối</string>
     <string name="mix_customise_sub">Xây dựng dựa trên một nghệ sĩ hoặc một thể loại cụ thể.</string>
     <string name="mix_dislike">Tôi không thích bài này</string>
-    <string name="mix_done">%1$d bài hát từ %2$s, đã thêm vào hàng đợi.</string>
+    <plurals name="mix_done">
+        <item quantity="other">%1$d bài hát từ %2$s, đã thêm vào hàng đợi.</item>
+    </plurals>
     <string name="mix_enable">Bật bản phối</string>
     <string name="mix_genre_custom">Phối theo “%1$s”</string>
     <string name="mix_genre_search_hint">Tìm kiếm thể loại, hoặc nhập thẻ bất kỳ</string>
@@ -1919,7 +1935,9 @@
     <string name="mix_resume">Tiếp tục bản phối</string>
     <string name="mix_start">Bắt đầu phối nhạc</string>
     <string name="mix_title">Bản phối của bạn</string>
-    <string name="mix_track_count">%1$d bài hát</string>
+    <plurals name="mix_track_count">
+        <item quantity="other">%1$d bài hát</item>
+    </plurals>
     <string name="mix_trusted_sources_sub">Ưu tiên các nghệ sĩ có nhiều người theo dõi hơn. Tắt tùy chọn này để thoải mái khám phá các bản remix, bootleg và nghệ sĩ độc lập nhỏ.</string>
     <string name="mix_trusted_sources_title">Nguồn đáng tin cậy &amp; nghệ sĩ đã xác minh</string>
     <string name="mix_vibe_artist">Theo phong cách của %1$s</string>
@@ -2004,6 +2022,15 @@
     <string name="pref_storage_location_change">Thay đổi vị trí</string>
     <string name="pref_themed_title_bar">Thanh tiêu đề theo chủ đề</string>
     <string name="pref_themed_title_bar_sub">Sử dụng màu sắc của ứng dụng cho thanh tiêu đề thay vì màu mặc định hệ thống</string>
+    <string name="pref_title_bar_style_sub">Chọn giữa thanh tiêu đề Windows cổ điển và các kiểu tùy chỉnh của KittyTune</string>
+    <string name="title_bar_style_native_themed">Windows (Theo chủ đề)</string>
+    <string name="title_bar_style_native_themed_sub">Mặc định · Thanh tiêu đề gốc đồng bộ màu chủ đề</string>
+    <string name="title_bar_style_native_system">Windows (Hệ thống)</string>
+    <string name="title_bar_style_native_system_sub">Thanh tiêu đề hệ thống chuẩn không đổi màu</string>
+    <string name="title_bar_style_custom_material">KittyTune Material 3</string>
+    <string name="title_bar_style_custom_material_sub">Nút bo tròn Material 3 và thanh trên liền mạch</string>
+    <string name="title_bar_style_custom_dots">Chấm tròn màu</string>
+    <string name="title_bar_style_custom_dots_sub">Nút tròn màu hiển thị biểu tượng khi di chuột</string>
     <string name="pref_vertical_volume_slider">Thanh trượt âm lượng dọc</string>
     <string name="pref_yandex_token">Mã xác thực Yandex Music</string>
     <string name="pref_yandex_token_clear">Xóa mã xác thực</string>
@@ -2449,7 +2476,7 @@
     <string name="artist_mix_label_rare">HIẾM</string>
     <string name="fx_reset_speed">Tốc độ bình thường</string>
     <string name="fx_active_count">%1$d đang bật</string>
-    <string name="together_title">Danh sách phát chung</string>
+    <string name="together_title">Cùng nhau</string>
     <string name="together_create">Danh sách chung mới</string>
     <string name="together_join">Tham gia bằng mã</string>
     <string name="together_name_hint">Tên danh sách</string>
@@ -2498,7 +2525,9 @@
     <string name="artist_share_image_copied">Đã sao chép ảnh</string>
     <string name="release_kind_track">Bài hát</string>
     <string name="like_all_prompt_title">Thích các bài này?</string>
-    <string name="like_all_prompt_text">Album này có %1$d bài, trong đó %2$d bài rất ngắn hoặc rất dài: intro, ghi âm, im lặng dài.</string>
+    <plurals name="like_all_prompt_text">
+        <item quantity="other">Album này có %1$d bài, trong đó %2$d bài rất ngắn hoặc rất dài: intro, ghi âm, im lặng dài.</item>
+    </plurals>
     <string name="like_all_prompt_skip_odd">Bỏ qua bài lạ</string>
     <string name="like_all_prompt_all">Thích tất cả</string>
     <string name="search_sources_title">Nguồn tìm kiếm</string>
@@ -3970,6 +3999,39 @@
     <string name="sc_telemetry_previews_title">Bản xem trước và chế độ trailer</string>
     <string name="sc_telemetry_previews_sub">Báo cáo cả các đoạn ngắn phát trong chế độ trailer.</string>
     <string name="player_button_private_session_desc">Tạm dừng báo cáo lượt nghe cho SoundCloud cho đến khi bạn tắt hoặc khởi động lại ứng dụng.</string>
-    <string name="playlist_full_tracks_not_added">Danh sách phát này đã đầy: SoundCloud chỉ giữ tối đa 500 bài mỗi danh sách, nên %d bài chưa được thêm.</string>
+    <plurals name="playlist_full_tracks_not_added">
+        <item quantity="other">Danh sách phát này đã đầy: SoundCloud chỉ giữ tối đa 500 bài mỗi danh sách, nên %1$d bài chưa được thêm.</item>
+    </plurals>
     <string name="playlist_sync_failed">Không thể cập nhật danh sách phát trên SoundCloud. Thay đổi đã được hoàn tác, hãy thử lại.</string>
+    <string name="pref_lyrics_hide_section_tags">Ẩn nhãn đoạn trong lời thường</string>
+    <string name="pref_lyrics_hide_section_tags_sub">Xóa các thẻ như [Intro], [Verse], [Chorus] khi lời không đồng bộ</string>
+    <string name="pref_lyrics_one_line_idle_note">Biểu tượng nốt nhạc khi nghỉ</string>
+    <string name="pref_lyrics_one_line_idle_note_sub">Hiện nốt nhạc ở chế độ một dòng khi không có lời hát</string>
+    <string name="mini_player_blank_when_idle">Để trống khi tạm dừng hoặc chưa có lời</string>
+    <string name="mini_player_blank_when_idle_desc">Ẩn tiêu đề và nghệ sĩ trên trình phát thu gọn khi tạm dừng hoặc chưa tìm thấy lời</string>
+    <string name="detail_sort_recent">Gần đây</string>
+    <string name="detail_sort_popular">Phổ biến</string>
+    <string name="detail_sort_followers">Nhiều người theo dõi</string>
+    <string name="detail_about_track">Về bài hát này</string>
+    <string name="detail_released">Phát hành</string>
+    <string name="detail_uploaded">Đã tải lên</string>
+    <string name="detail_label">Hãng đĩa</string>
+    <string name="detail_license">Giấy phép</string>
+    <string name="detail_slow_sort_title">Vẫn đang sắp xếp…</string>
+    <string name="detail_slow_sort_playlists_body">SoundCloud không trả về danh sách phát được sắp xếp sẵn theo lượt thích nên KittyTune đang quét nhiều trang để đưa các danh sách phổ biến lên đầu (đã quét %1$d).</string>
+    <string name="detail_slow_sort_users_body">SoundCloud không trả về hồ sơ được sắp xếp sẵn theo người theo dõi nên KittyTune đang quét nhiều trang để đưa các tài khoản lớn lên đầu (đã quét %1$d).</string>
+    <string name="detail_slow_sort_switch_recent">Chuyển sang gần đây</string>
+    <string name="btn_playing">Đang phát</string>
+    <string name="btn_resume">Tiếp tục</string>
+    <string name="btn_shuffling">Đang xáo trộn</string>
+    <string name="search_liked_tracks_hint">Tìm kiếm bài hát đã thích</string>
+    <string name="window_minimize">Thu nhỏ</string>
+    <string name="window_maximize">Phóng to</string>
+    <string name="window_restore">Khôi phục</string>
+    <string name="btn_exit_fullscreen">Thoát toàn màn hình</string>
+    <string name="playlist_add_done">Đã thêm “%1$s” vào %2$s</string>
+    <string name="playlist_add_already_there">“%1$s” đã có trong %2$s</string>
+    <string name="playlist_add_change">Thay đổi</string>
+    <string name="lib_refresh">Làm mới thư viện</string>
+    <string name="lib_refreshing">Đang làm mới thư viện…</string>
 </resources>

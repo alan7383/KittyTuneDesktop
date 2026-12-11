@@ -347,7 +347,7 @@ class Player {
     var volume: Float = 1f
         set(value) {
             field = value
-            activeEngine.setVolume(volumeAmplitude)
+            if (fadingEngine == null) activeEngine.setVolume(volumeAmplitude)
         }
 
     private val volumeAmplitude: Float
@@ -688,7 +688,6 @@ class Player {
                         }
                     }
 
-                    val targetVolume = volumeAmplitude
                     synchronized(this@Player) {
                         if (!isActive || !isCurrentTransition(transitionId)) return@launch
                         if (activeEngine !== newEngine || fadingEngine !== oldEngine) return@launch
@@ -769,6 +768,7 @@ class Player {
 
                             synchronized(this@Player) {
                                 if (!isActive || !isCurrentTransition(transitionId)) return@launch
+                                val targetVolume = volumeAmplitude
                                 newEngine.setVolume(targetVolume * fadeIn)
                                 oldEngine.setVolume(targetVolume * fadeOut)
                                 _crossfadePlayback.value = _crossfadePlayback.value?.copy(progress = progress)
