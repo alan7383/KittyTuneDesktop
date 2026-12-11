@@ -455,6 +455,8 @@ jobs:
 
           changelog = re.sub(r'<p align="center">.*?</p>', '', changelog, flags=re.DOTALL)
           changelog = re.sub(r'<details>.*?</details>', '', changelog, flags=re.DOTALL)
+          # an image: Discord gets the banner below, and only the "!" is text
+          changelog = re.sub(r'!\[[^\]]*\]\([^)]*\)', '!', changelog)
           changelog = re.sub(r'\n{3,}', '\n\n', changelog).strip()
 
           if len(changelog) > 2200:
