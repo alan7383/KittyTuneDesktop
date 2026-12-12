@@ -1695,18 +1695,6 @@ private fun MainAccountScreen(playerViewModel: PlayerViewModel) {
     }
     com.alananasss.kittytune.utils.StartupTimeline.markOnce("main screen: overlays composed")
 
-    Box(
-        modifier = Modifier.fillMaxSize(),
-        contentAlignment = Alignment.BottomEnd
-    ) {
-        com.alananasss.kittytune.ui.player.automix.AutomixDebugOverlay(
-            // A lambda, not the value: reading the position here recomposed this whole screen
-            // several times a second for the sake of a debug overlay that is usually hidden.
-            currentPositionMs = { playerViewModel.uiCurrentPosition },
-            modifier = Modifier.padding(bottom = 100.dp, end = 20.dp)
-        )
-    }
-
     if (playerViewModel.isSearchingLyrics && !playerViewModel.isLyricsFullScreen) {
         com.alananasss.kittytune.ui.player.lyrics.SearchLyricsDialog(
             viewModel = playerViewModel,

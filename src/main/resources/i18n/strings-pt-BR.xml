@@ -2108,8 +2108,18 @@
 
     <string name="automix">Automix (beta)</string>
     <string name="automix_desc">Transições que alinham a batida, o andamento e a tonalidade das faixas</string>
-    <string name="automix_debug">Painel de depuração do Automix</string>
-    <string name="automix_debug_desc">Mostre no player a análise das batidas e o plano de transição em tempo real</string>
+    <string name="automix_state_off">Desativado</string>
+    <string name="automix_state_analyzing">Analisando a faixa…</string>
+    <string name="automix_state_ready">Transição em %1$d s</string>
+    <string name="automix_state_mixing">Mixando</string>
+    <string name="automix_state_waiting">Aguardando a próxima faixa</string>
+    <string name="automix_deck_now">Agora</string>
+    <string name="automix_deck_next">A seguir</string>
+    <string name="automix_style">Estilo de transição</string>
+    <string name="mix_mode_setting">Modo Mix nas suas playlists</string>
+    <string name="mix_mode_setting_desc">Mostra o andamento e o tom de cada faixa nas suas playlists, com as transições entre elas e uma ordenação harmônica</string>
+    <string name="automix_debug">Detalhes do automix</string>
+    <string name="automix_debug_desc">Mostrar a confiabilidade do andamento detectado e o plano de mixagem no cartão Automix dos efeitos</string>
     <string name="automix_tempo_match">Sincronizar andamento</string>
     <string name="automix_tempo_match_desc">Ajuste a velocidade discretamente (até ±8%) para alinhar a batida</string>
     <string name="automix_harmonic_mix">Mixagem harmônica</string>

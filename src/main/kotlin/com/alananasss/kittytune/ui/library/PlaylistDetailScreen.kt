@@ -500,8 +500,9 @@ fun PlaylistDetailScreen(
     // Every row shows its analysed tempo and Camelot key, a transition connector sits between rows, and the
     // harmonic smart sort is offered. Only on the user's own playlists: a mix belongs to a list they curate.
     val mixAvailable = isUserCreated && !isSpecialPlaylist
-    var isMixMode by remember(playlistId) { mutableStateOf(false) }
-    LaunchedEffect(mixAvailable) { if (!mixAvailable) isMixMode = false }
+    // One setting, in the Automix card of the effects; it was a toggle here that reset on every visit (tester's list, 70).
+    val mixModeSetting by com.alananasss.kittytune.data.mix.MixModePref.enabled.collectAsState()
+    val isMixMode = mixAvailable && mixModeSetting
     // The pair whose transition is being edited; non-null shows the editor on top of the page.
     var transitionEditor by remember { mutableStateOf<Pair<Track, Track>?>(null) }
     // The order before the smart sort, restored when Mix Mode is switched off unless a drag saved a new one.
@@ -527,9 +528,8 @@ fun PlaylistDetailScreen(
             }
         }
     }
-    val setMixMode: (Boolean) -> Unit = { on ->
-        isMixMode = on
-        if (!on) {
+    LaunchedEffect(isMixMode) {
+        if (!isMixMode) {
             transitionEditor = null
             // Leaving Mix Mode drops the smart sort: the playlist shows its own order again.
             preMixOrder?.let { original ->
@@ -2245,10 +2245,7 @@ fun PlaylistDetailScreen(
                                     Triple(TrackViewMode.COMPACT, str("view_mode_compact"), Icons.Rounded.Menu),
                                     Triple(TrackViewMode.LIST, str("view_mode_list"), Icons.AutoMirrored.Rounded.FormatListBulleted),
                                 )
-                                if (mixAvailable) {
-                                    if (isMixMode) MixSmartSortButton(onClick = applySmartMixSort)
-                                    MixModeToggleButton(enabled = isMixMode, onToggle = { setMixMode(!isMixMode) })
-                                }
+                                if (isMixMode) MixSmartSortButton(onClick = applySmartMixSort)
                                 com.alananasss.kittytune.ui.common.IconChoiceButton(
                                     options = viewModes,
                                     selected = viewModes.firstOrNull { it.first == TrackViewModePref.mode } ?: viewModes.first(),

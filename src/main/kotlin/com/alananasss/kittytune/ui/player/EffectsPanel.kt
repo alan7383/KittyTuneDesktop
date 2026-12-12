@@ -485,6 +485,9 @@ fun EffectsPanel(viewModel: PlayerViewModel, modifier: Modifier = Modifier) {
         ) {
             // The tab already says what this is, so the speed card leads (issue #66).
             SpeedCard(viewModel, allowPitch = true)
+            Spacer(Modifier.height(16.dp))
+            // Automix lives here now, instead of a HUD floating over the page (tester's list, 75 and 70).
+            com.alananasss.kittytune.ui.player.automix.AutomixCard(viewModel)
             Spacer(Modifier.height(24.dp))
             // With nothing saved the section would only hold a hint; the Save button at the bottom is enough.
             AudioFxPresetsSection(

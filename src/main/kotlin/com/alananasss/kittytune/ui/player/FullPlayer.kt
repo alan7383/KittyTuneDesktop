@@ -1451,11 +1451,6 @@ private fun FullPlayerControls(
     onToggleText: () -> Unit,
 ) {
     Column(Modifier.fillMaxWidth()) {
-        com.alananasss.kittytune.ui.player.automix.AutomixDebugOverlay(
-            currentPositionMs = { viewModel.uiCurrentPosition },
-            modifier = Modifier.align(Alignment.CenterHorizontally).padding(bottom = 8.dp)
-        )
-
         FullPlayerSeekBar(viewModel, palette)
 
         Spacer(Modifier.height(8.dp))
