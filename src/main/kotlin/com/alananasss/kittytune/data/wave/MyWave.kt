@@ -43,7 +43,7 @@ enum class WaveMode {
 object MyWave {
 
     /** How many songs one batch adds. */
-    const val BATCH_SIZE = 20
+    const val BATCH_SIZE = 10
 
     private val api by lazy { RetrofitClient.create() }
 
@@ -60,7 +60,7 @@ object MyWave {
         val chosenFresh = fresh.take(freshCount)
         // Short of new songs: the gap is filled with favourites rather than left.
         val chosenFamiliar = familiar.take(familiarCount + (freshCount - chosenFresh.size).coerceAtLeast(0))
-        interleave(chosenFresh, chosenFamiliar)
+        WaveTaste.distinctVersions(interleave(chosenFresh, chosenFamiliar))
     }
 
     /**
@@ -91,7 +91,7 @@ object MyWave {
         val fresh = pool.distinctBy { it.id }.filter { it.id !in exclude && WaveFeedback.isWelcome(it) }.shuffled()
         val chosenFresh = fresh.take(freshCount)
         val chosenFamiliar = familiar.take(familiarCount + (freshCount - chosenFresh.size).coerceAtLeast(0))
-        interleave(chosenFresh, chosenFamiliar)
+        WaveTaste.distinctVersions(interleave(chosenFresh, chosenFamiliar))
     }
 
     /**
@@ -118,7 +118,7 @@ object MyWave {
             }
             round++
         }
-        taken.values.take(size)
+        WaveTaste.distinctVersions(taken.values.toList()).take(size)
     }
 
     /** How many of the seeds a seeded wave asks for related songs. */
@@ -142,9 +142,10 @@ object MyWave {
             }.getOrDefault(emptyList())
         }
         val usable = mixed.filter { it.id !in exclude && WaveFeedback.isWelcome(it) }
-        val ordered = if (mode == WaveMode.POPULAR) usable.sortedByDescending { it.playbackCount } else usable
-        // Artists the listener has warmed to come forward; the order is otherwise the engine's.
-        return ordered.sortedByDescending { WaveFeedback.artistScore(it).coerceAtLeast(0f) }
+        // What this listener is likely to want comes forward (their artists, genres and versions, and the mood of
+        // the session); Popular alone goes by how much a song is played.
+        return if (mode == WaveMode.POPULAR) usable.sortedByDescending { it.playbackCount }
+        else usable.withIndex().sortedByDescending { (i, t) -> WaveTaste.score(t, null) - i * 0.02f }.map { it.value }
     }
 
     /** The listener's liked songs, newest likes most likely, none skipped away or excluded. */
@@ -227,8 +228,10 @@ object WaveFeedback {
     fun onSkipped(track: Track, listenedMs: Long, durationMs: Long) {
         val share = if (durationMs > 0) listenedMs.toFloat() / durationMs else 1f
         val weight = when {
-            listenedMs < 10_000 || share < 0.1f -> -1f
-            listenedMs < 30_000 || share < 0.3f -> -0.6f
+            // A skip is mostly "not now" (WaveTaste's session takes that); it only counts against the artist a little,
+            // and adds up when it keeps happening.
+            listenedMs < 10_000 || share < 0.1f -> -0.4f
+            listenedMs < 30_000 || share < 0.3f -> -0.2f
             else -> 0f
         }
         if (weight != 0f) adjust(track, weight)

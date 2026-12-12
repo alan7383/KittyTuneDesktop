@@ -5287,7 +5287,11 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
             }
             noteWaveSkip()
         } else if (isMyWaveActive) {
-            currentTrack?.let { com.alananasss.kittytune.data.wave.WaveFeedback.onCompleted(it) }
+            currentTrack?.let {
+                com.alananasss.kittytune.data.wave.WaveFeedback.onCompleted(it)
+                // Heard again on repeat says more than heard to the end.
+                waveEvent(it, if (!ignoreRepeatOne && repeatMode == RepeatMode.ONE) com.alananasss.kittytune.data.wave.WaveTaste.Event.REPEATED else com.alananasss.kittytune.data.wave.WaveTaste.Event.COMPLETED)
+            }
         }
 
         if (!manual && !ignoreRepeatOne && repeatMode == RepeatMode.ONE) {
@@ -6033,7 +6037,10 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
 
         if (isLiked) {
             LikeRepository.addLike(t)
-            if (isMyWaveActive) com.alananasss.kittytune.data.wave.WaveFeedback.onLiked(t)
+            if (isMyWaveActive) {
+                com.alananasss.kittytune.data.wave.WaveFeedback.onLiked(t)
+                waveEvent(t, com.alananasss.kittytune.data.wave.WaveTaste.Event.LIKED)
+            }
         } else {
             LikeRepository.removeLike(t.id)
         }
@@ -6071,6 +6078,8 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
             return
         }
         waveRefillJob?.cancel()
+        com.alananasss.kittytune.data.wave.WaveTaste.startSession()
+        waveQueuedIds.clear()
         waveRefillJob = viewModelScope.launch {
             isWaveLoading = true
             try {
@@ -6084,6 +6093,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
                 if (batch.isEmpty()) {
                     emitUiEvent(str("wave_nothing_yet"))
                 } else {
+                    waveQueuedIds += batch.map { it.id }
                     playPlaylist(
                         tracks = batch,
                         startIndex = 0,
@@ -6110,6 +6120,9 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
     fun startWaveFrom(seeds: List<Track>, label: String) {
         if (seeds.isEmpty()) return
         waveRefillJob?.cancel()
+        com.alananasss.kittytune.data.wave.WaveTaste.startSession()
+        com.alananasss.kittytune.data.wave.WaveTaste.noteQueued(seeds)
+        waveQueuedIds.clear()
         waveRefillJob = viewModelScope.launch {
             isWaveLoading = true
             try {
@@ -6119,6 +6132,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
                 if (batch.isEmpty()) {
                     emitUiEvent(str("wave_nothing_yet"))
                 } else {
+                    waveQueuedIds += batch.map { it.id }
                     playPlaylist(
                         tracks = batch,
                         startIndex = 0,
@@ -6151,9 +6165,59 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         )
         _queue.addAll(fresh)
         _originalQueue.addAll(fresh)
+        if (isMyWaveActive) waveQueuedIds += fresh.map { it.id }
         updateQueueState()
         saveStateAsync(saveQueue = true)
         if (MusicManager.player.mediaItemCount <= 1) preloadNextTrack(currentQueueIndex + 1)
+    }
+
+    /** The songs the wave put in the queue, as opposed to ones the listener added; only these are reordered. */
+    private val waveQueuedIds = HashSet<Long>()
+
+    /**
+     * One thing the listener did to a song of the wave (tester's list, 48 and 51): the wave's reading of them moves,
+     * and what is left of the wave is put in the order it now wants, the songs that no longer fit taken out, instead
+     * of playing on through a batch chosen before the listener said anything.
+     */
+    private fun waveEvent(track: Track, event: com.alananasss.kittytune.data.wave.WaveTaste.Event) {
+        viewModelScope.launch {
+            val bpm = runCatching {
+                com.alananasss.kittytune.data.mix.MixPlaylistAnalyzer.profilesFor(listOf(track))[track.id]?.bpm?.takeIf { it > 0 }
+            }.getOrNull()
+            com.alananasss.kittytune.data.wave.WaveTaste.record(track, bpm, event)
+            reshapeWave()
+        }
+    }
+
+    private suspend fun reshapeWave() {
+        if (!isMyWaveActive || com.alananasss.kittytune.audio.automix.AutomixManager.isAutomixing.value) return
+        val from = currentQueueIndex + 1
+        val slots = (from until _queue.size).filter { _queue[it].id in waveQueuedIds }
+        if (slots.isEmpty()) return
+        val before = slots.map { _queue[it] }
+        val profiles = runCatching { com.alananasss.kittytune.data.mix.MixPlaylistAnalyzer.profilesFor(before) }.getOrDefault(emptyMap())
+        val bpmOf: (Track) -> Int? = { profiles[it.id]?.bpm?.takeIf { b -> b > 0 } }
+        // Tempo is learned from analysed songs: the next few get analysed in the background.
+        before.take(3).filter { profiles[it.id] == null }.forEach {
+            com.alananasss.kittytune.audio.automix.AutomixManager.maybeAnalyzeBeat(it, com.alananasss.kittytune.audio.automix.BeatAnalysisPriority.LOOKAHEAD)
+        }
+        val (ordered, dropped) = com.alananasss.kittytune.data.wave.WaveTaste.reshape(before, bpmOf)
+        // The queue may have moved while the profiles were read: only apply to the queue they were read from.
+        if (!isMyWaveActive || currentQueueIndex + 1 != from || slots.any { it !in _queue.indices } ||
+            slots.map { _queue[it] }.zip(before).any { (a, b) -> a !== b }
+        ) return
+        if (ordered == before && dropped.isEmpty()) return
+        ordered.forEachIndexed { i, t -> _queue[slots[i]] = t }
+        slots.drop(ordered.size).sortedDescending().forEach { _queue.removeAt(it) }
+        if (dropped.isNotEmpty()) {
+            val gone = dropped.map { it.id }.toHashSet()
+            _originalQueue.removeAll { it.id in gone }
+            waveQueuedIds -= gone
+        }
+        updateQueueState()
+        refreshPreloadedNext()
+        saveStateAsync(saveQueue = true)
+        refillWaveIfLow()
     }
 
     // ─── Shared playlist ─────────────────────────────────────────────────────────────────────────────
@@ -6364,6 +6428,11 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         val track = currentTrack ?: return
         if (isMyWaveActive) {
             com.alananasss.kittytune.data.wave.WaveFeedback.onSkipped(track, currentPosition, duration)
+            val share = if (duration > 0) currentPosition.toFloat() / duration else 1f
+            when {
+                currentPosition < 10_000 || share < 0.1f -> waveEvent(track, com.alananasss.kittytune.data.wave.WaveTaste.Event.SKIPPED_EARLY)
+                currentPosition < 30_000 || share < 0.3f -> waveEvent(track, com.alananasss.kittytune.data.wave.WaveTaste.Event.SKIPPED)
+            }
         }
     }
 
@@ -6371,7 +6440,10 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         if (routeRemote("dislike")) return
         val track = currentTrack ?: return
         com.alananasss.kittytune.ui.pet.PetEvents.emit(com.alananasss.kittytune.ui.pet.PetEvent.Dislike)
-        if (isMyWaveActive) com.alananasss.kittytune.data.wave.WaveFeedback.onDisliked(track)
+        if (isMyWaveActive) {
+            com.alananasss.kittytune.data.wave.WaveFeedback.onDisliked(track)
+            waveEvent(track, com.alananasss.kittytune.data.wave.WaveTaste.Event.DISLIKED)
+        }
         playerPrefs.addMixDislikedTrack(track.id)
         if (isLiked) {
             isLiked = false
@@ -7352,7 +7424,10 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
                     isLiked = shouldLike
                     if (shouldLike) {
                         LikeRepository.addLike(t)
-                        if (isMyWaveActive) com.alananasss.kittytune.data.wave.WaveFeedback.onLiked(t)
+                        if (isMyWaveActive) {
+                            com.alananasss.kittytune.data.wave.WaveFeedback.onLiked(t)
+                            waveEvent(t, com.alananasss.kittytune.data.wave.WaveTaste.Event.LIKED)
+                        }
                     } else {
                         LikeRepository.removeLike(t.id)
                     }
