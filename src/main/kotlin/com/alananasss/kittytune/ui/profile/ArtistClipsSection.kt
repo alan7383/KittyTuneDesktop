@@ -1,5 +1,7 @@
 package com.alananasss.kittytune.ui.profile
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -18,10 +20,15 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.VolumeOff
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Close
@@ -30,14 +37,19 @@ import androidx.compose.material.icons.rounded.FullscreenExit
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Replay
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ContainedLoadingIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import com.alananasss.kittytune.core.Prefs
 import com.alananasss.kittytune.data.local.PlayerPreferences
 import com.alananasss.kittytune.ui.main.StyledVolumeTrack
@@ -70,6 +82,8 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.graphics.RectangleShape
@@ -91,6 +105,7 @@ import com.alananasss.kittytune.data.artist.ArtistClips
 import com.alananasss.kittytune.data.artist.Clip
 import com.alananasss.kittytune.data.playbackKey
 import com.alananasss.kittytune.media.ClipPlayback
+import com.alananasss.kittytune.media.ClipPreviewPlayback
 import com.alananasss.kittytune.ui.home.formatCompactNumber
 import com.alananasss.kittytune.ui.player.PlayerViewModel
 import com.alananasss.kittytune.core.str
@@ -98,35 +113,94 @@ import com.alananasss.kittytune.ui.common.pressScale
 
 /** The artist's music videos, watched right here (tester's list, 5.5). Nothing is shown when there are none. */
 @Composable
-internal fun ArtistClipsSection(artistName: String, playerViewModel: PlayerViewModel) {
+internal fun ArtistClipsSection(
+    artistName: String,
+    playerViewModel: PlayerViewModel,
+    onSeeAll: (() -> Unit)? = null,
+) {
     val clips by produceState(emptyList<Clip>(), artistName) { value = ArtistClips.clipsFor(artistName) }
     var watching by remember { mutableStateOf<Clip?>(null) }
+    LaunchedEffect(clips) {
+        if (clips.isNotEmpty()) ArtistClips.prefetchShelf(clips)
+    }
     if (clips.isEmpty()) return
 
     Column {
-        ArtistSectionTitle(str("artist_clips_title"), onOpen = null)
+        ArtistSectionTitle(str("artist_clips_title"), onOpen = onSeeAll)
         // Arrows at the ends, and a held left button drags it: the row is longer than the page.
         com.alananasss.kittytune.ui.common.ScrollableLazyRow(
             contentPadding = PaddingValues(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            items(clips, key = { it.url }) { clip -> ClipCard(clip) { watching = clip } }
+            items(clips, key = { it.url }) { clip ->
+                ClipCard(clip = clip, previewEnabled = watching == null) { watching = clip }
+            }
         }
     }
     watching?.let { clip -> ClipPlayerDialog(clip, playerViewModel, onDismiss = { watching = null }) }
 }
 
 @Composable
-internal fun ClipCard(clip: Clip, onClick: () -> Unit) {
+internal fun ClipCard(
+    clip: Clip,
+    modifier: Modifier = Modifier.width(CLIP_CARD_WIDTH),
+    previewEnabled: Boolean = true,
+    onClick: () -> Unit,
+) {
     val interaction = remember { MutableInteractionSource() }
-    // Resting the pointer on a clip looks up its streams, so the click starts the video instead of the lookup.
+    val scope = rememberCoroutineScope()
+    val preview = remember(clip.url) { ClipPreviewPlayback(scope) }
     val hovered by interaction.collectIsHoveredAsState()
-    LaunchedEffect(hovered, clip.url) {
-        if (!hovered) return@LaunchedEffect
-        kotlinx.coroutines.delay(CLIP_PREFETCH_HOVER_MS)
-        ArtistClips.prefetchStreams(clip)
+    val windowSeen = com.alananasss.kittytune.core.LocalWindowSeen.current
+    var resolvingPreview by remember(clip.url) { mutableStateOf(false) }
+
+    DisposableEffect(preview) {
+        onDispose { preview.stop() }
     }
-    Column(Modifier.width(CLIP_CARD_WIDTH)) {
+
+    // Hovering uses already-prefetched streams right away (or runs a single-POST VisionOS lookup) and starts
+    // a muted YouTube-style inline preview from 0:00 as fast as possible, cancelling instantly on leave/click.
+    LaunchedEffect(hovered, previewEnabled, windowSeen, clip.url) {
+        if (!hovered || !previewEnabled || !windowSeen) {
+            resolvingPreview = false
+            preview.stop()
+            return@LaunchedEffect
+        }
+        val cached = ArtistClips.cachedStreams(clip)
+        if (cached != null) {
+            // Brief settle so sweeping the pointer across a row does not flash previews on skipped cards.
+            kotlinx.coroutines.delay(CLIP_PREVIEW_START_MS)
+            val previewStreams = ArtistClips.previewOrder(cached)
+            if (previewStreams.isNotEmpty()) preview.start(previewStreams)
+            return@LaunchedEffect
+        }
+        kotlinx.coroutines.delay(CLIP_PREFETCH_HOVER_MS)
+        resolvingPreview = true
+        try {
+            val resolved = ArtistClips.streams(clip)
+            val previewStreams = ArtistClips.previewOrder(resolved)
+            if (previewStreams.isNotEmpty()) preview.start(previewStreams)
+        } finally {
+            resolvingPreview = false
+        }
+    }
+
+    val previewFrame = preview.frame
+    val isPreviewPlaying = previewFrame != null && hovered && previewEnabled
+    val isPreviewBuffering = hovered && previewEnabled && !isPreviewPlaying && (resolvingPreview || preview.isLoading)
+    val previewAlpha by animateFloatAsState(
+        targetValue = if (isPreviewPlaying) 1f else 0f,
+        animationSpec = tween(160),
+        label = "clipPreviewAlpha",
+    )
+    val playIconAlpha by animateFloatAsState(
+        targetValue = if (isPreviewPlaying) 0f else 1f,
+        animationSpec = tween(160),
+        label = "clipPlayIconAlpha",
+    )
+    val totalDurationMs = preview.durationMs.takeIf { it > 0L } ?: (clip.durationSec * 1000L)
+
+    Column(modifier) {
         Box(
             Modifier
                 .fillMaxWidth()
@@ -135,26 +209,85 @@ internal fun ClipCard(clip: Clip, onClick: () -> Unit) {
                 .clip(RoundedCornerShape(18.dp))
                 .background(MaterialTheme.colorScheme.surfaceContainerHighest)
                 .hoverable(interaction)
+                .pointerHoverIcon(PointerIcon.Hand)
                 .clickable(interactionSource = interaction, indication = androidx.compose.material3.ripple(), onClick = onClick),
         ) {
             AsyncImage(model = clip.thumbnailUrl, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-            Box(
-                Modifier.align(Alignment.Center).size(48.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.55f)),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(Icons.Rounded.PlayArrow, null, tint = Color.White, modifier = Modifier.size(30.dp))
+            if (previewFrame != null && previewAlpha > 0.01f) {
+                androidx.compose.foundation.Image(
+                    bitmap = previewFrame,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize().graphicsLayer { alpha = previewAlpha },
+                )
             }
-            Text(
-                formatClock(clip.durationSec * 1000),
-                style = MaterialTheme.typography.labelSmall,
-                color = Color.White,
+            if (playIconAlpha > 0.01f) {
+                Box(
+                    Modifier
+                        .align(Alignment.Center)
+                        .size(48.dp)
+                        .graphicsLayer { alpha = playIconAlpha }
+                        .clip(CircleShape)
+                        .background(Color.Black.copy(alpha = 0.55f)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (isPreviewBuffering) {
+                        CircularProgressIndicator(
+                            color = Color.White,
+                            strokeWidth = 2.dp,
+                            modifier = Modifier.size(22.dp),
+                        )
+                    } else {
+                        Icon(Icons.Rounded.PlayArrow, null, tint = Color.White, modifier = Modifier.size(30.dp))
+                    }
+                }
+            }
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
                     .padding(8.dp)
                     .clip(RoundedCornerShape(6.dp))
-                    .background(Color.Black.copy(alpha = 0.7f))
+                    .background(Color.Black.copy(alpha = 0.72f))
                     .padding(horizontal = 6.dp, vertical = 2.dp),
-            )
+            ) {
+                if (isPreviewPlaying) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.VolumeOff,
+                        contentDescription = null,
+                        tint = Color.White.copy(alpha = 0.9f),
+                        modifier = Modifier.size(12.dp),
+                    )
+                }
+                val displayedMs = if (isPreviewPlaying && totalDurationMs > 0L) {
+                    (totalDurationMs - preview.positionMs).coerceAtLeast(0L)
+                } else {
+                    clip.durationSec * 1000L
+                }
+                Text(
+                    formatClock(displayedMs),
+                    style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                    color = Color.White,
+                )
+            }
+            if (isPreviewPlaying && totalDurationMs > 0L) {
+                val fraction = (preview.positionMs.toFloat() / totalDurationMs.toFloat()).coerceIn(0f, 1f)
+                Box(
+                    Modifier
+                        .align(Alignment.BottomStart)
+                        .fillMaxWidth()
+                        .height(3.dp)
+                        .background(Color.White.copy(alpha = 0.25f))
+                ) {
+                    Box(
+                        Modifier
+                            .fillMaxHeight()
+                            .fillMaxWidth(fraction)
+                            .background(MaterialTheme.colorScheme.primary)
+                    )
+                }
+            }
         }
         Spacer(Modifier.height(8.dp))
         Text(clip.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -420,8 +553,11 @@ private val CLIP_CARD_WIDTH = 260.dp
 /** How long the pointer stays still in a full-screen clip before its controls fade out. */
 private const val CLIP_CONTROLS_HIDE_MS = 2_500L
 
-/** How long the pointer rests on a clip before its streams are looked up: passing over the row looks up nothing. */
-private const val CLIP_PREFETCH_HOVER_MS = 150L
+/** How long the pointer rests on an uncached clip before resolving its streams. */
+private const val CLIP_PREFETCH_HOVER_MS = 50L
+
+/** Brief settle before starting preview on an already-prefetched clip, so quick mouse sweeps don't flash. */
+private const val CLIP_PREVIEW_START_MS = 80L
 
 /**
  * Clips on the home page: the videos of the artists the listener plays most (round 3 of the tester's list, 24). The
@@ -431,19 +567,104 @@ private const val CLIP_PREFETCH_HOVER_MS = 150L
 internal fun HomeClipsShelf(
     playerViewModel: PlayerViewModel,
     clips: List<Clip> = ArtistClips.homeClips.collectAsState().value,
+    onSeeAll: (() -> Unit)? = null,
 ) {
     val orderedClips = remember(clips) { ArtistClips.orderHomeClipsByDate(clips) }
     var watching by remember { mutableStateOf<Clip?>(null) }
+    LaunchedEffect(orderedClips) {
+        if (orderedClips.isNotEmpty()) ArtistClips.prefetchShelf(orderedClips)
+    }
     if (orderedClips.isEmpty()) return
 
     Column {
-        ArtistSectionTitle(str("home_clips_title"), onOpen = null)
+        ArtistSectionTitle(str("home_clips_title"), onOpen = onSeeAll)
         com.alananasss.kittytune.ui.common.ScrollableLazyRow(
             contentPadding = PaddingValues(horizontal = 24.dp),
             horizontalArrangement = Arrangement.spacedBy(16.dp),
             fadeColor = MaterialTheme.colorScheme.background,
         ) {
-            items(orderedClips, key = { it.url }) { clip -> ClipCard(clip) { watching = clip } }
+            items(orderedClips, key = { it.url }) { clip ->
+                ClipCard(clip = clip, previewEnabled = watching == null) { watching = clip }
+            }
+        }
+    }
+    watching?.let { clip -> ClipPlayerDialog(clip, playerViewModel, onDismiss = { watching = null }) }
+}
+
+/**
+ * Full grid of clips (opened by clicking the "Clips" heading on an artist's page or the home feed),
+ * with sort chips to order by newest, popularity, oldest, or title.
+ */
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+internal fun AllClipsScreen(
+    title: String,
+    clips: List<Clip>,
+    playerViewModel: PlayerViewModel,
+    onBack: () -> Unit,
+    isLoading: Boolean = false,
+    initialSort: ArtistOrder.ClipSort = ArtistOrder.ClipSort.NEWEST,
+) {
+    var sort by remember { mutableStateOf(initialSort) }
+    val ordered = remember(clips, sort) { ArtistOrder.sortClips(sort, clips) }
+    var watching by remember { mutableStateOf<Clip?>(null) }
+    LaunchedEffect(ordered) {
+        if (ordered.isNotEmpty()) ArtistClips.prefetchShelf(ordered)
+    }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(title, fontWeight = FontWeight.Bold) },
+                navigationIcon = {
+                    if (!com.alananasss.kittytune.ui.common.LocalMainNavigationVisible.current) {
+                        IconButton(onClick = onBack, shapes = IconButtonDefaults.shapes()) {
+                            Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = str("btn_back"))
+                        }
+                    }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
+            )
+        },
+        containerColor = MaterialTheme.colorScheme.background,
+    ) { innerPadding ->
+        if (isLoading && ordered.isEmpty()) {
+            Box(Modifier.padding(innerPadding).fillMaxSize(), contentAlignment = Alignment.Center) {
+                ContainedLoadingIndicator(Modifier.size(48.dp))
+            }
+        } else {
+            LazyVerticalGrid(
+                columns = GridCells.Adaptive(minSize = 260.dp),
+                contentPadding = PaddingValues(start = 24.dp, end = 24.dp, bottom = 32.dp, top = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                verticalArrangement = Arrangement.spacedBy(20.dp),
+                modifier = Modifier.padding(innerPadding).fillMaxSize(),
+            ) {
+                item(span = { GridItemSpan(maxLineSpan) }, key = "sort") {
+                    SortChips(
+                        options = ArtistOrder.ClipSort.entries,
+                        selected = sort,
+                        labelOf = { str(it.labelKey) },
+                        onSelect = { sort = it },
+                        sidePadding = 0.dp,
+                    )
+                }
+                items(ordered, key = { it.url }) { clip ->
+                    ClipCard(
+                        clip = clip,
+                        modifier = Modifier.fillMaxWidth(),
+                        previewEnabled = watching == null,
+                        onClick = { watching = clip },
+                    )
+                }
+                if (isLoading) {
+                    item(span = { GridItemSpan(maxLineSpan) }, key = "loading_more") {
+                        Box(Modifier.fillMaxWidth().padding(vertical = 12.dp), contentAlignment = Alignment.Center) {
+                            ContainedLoadingIndicator(Modifier.size(36.dp))
+                        }
+                    }
+                }
+            }
         }
     }
     watching?.let { clip -> ClipPlayerDialog(clip, playerViewModel, onDismiss = { watching = null }) }

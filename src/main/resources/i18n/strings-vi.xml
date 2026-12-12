@@ -4040,6 +4040,12 @@
     <string name="mini_player_blank_when_idle_desc">Ẩn tiêu đề và nghệ sĩ trên trình phát thu gọn khi tạm dừng hoặc chưa tìm thấy lời</string>
     <string name="mini_player_over_full_screen">Hiện trên chế độ toàn màn hình</string>
     <string name="mini_player_over_full_screen_desc">Giữ trình phát mini hiển thị trên cùng khi trình phát hoặc clip ở chế độ toàn màn hình</string>
+    <string name="mini_player_text_align">Căn lề văn bản</string>
+    <string name="mini_player_text_align_desc">Căn lời bài hát và tên bài sang trái, giữa hoặc phải cùng với các nút điều khiển</string>
+    <string name="mini_player_controls_side">Vị trí nút điều khiển</string>
+    <string name="mini_player_controls_side_desc">Chọn đặt các nút phát nhạc ở bên trái hay bên phải khi văn bản được căn giữa</string>
+    <string name="mini_player_lyrics_fill">Hiệu ứng tô đầy lời bài hát</string>
+    <string name="mini_player_lyrics_fill_desc">Tô đầy lời bài hát mượt mà theo thời gian thực khi đang hát</string>
     <string name="detail_sort_recent">Gần đây</string>
     <string name="detail_sort_popular">Phổ biến</string>
     <string name="detail_sort_followers">Nhiều người theo dõi</string>

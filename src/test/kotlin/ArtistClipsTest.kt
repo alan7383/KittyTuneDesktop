@@ -1,5 +1,6 @@
 import com.alananasss.kittytune.data.artist.ArtistClips
 import com.alananasss.kittytune.data.artist.Clip
+import com.alananasss.kittytune.ui.profile.ArtistOrder
 import org.junit.Test
 import kotlin.test.assertEquals
 
@@ -11,12 +12,13 @@ class ArtistClipsTest {
 
     @Test
     fun `paired rendition falls back within the chosen resolution cap`() {
-        val fourK = ArtistClips.ClipStream("4k", 2160, "separate-audio")
-        val hd = ArtistClips.ClipStream("hd", 720, "separate-audio")
-        val muxed = ArtistClips.ClipStream("muxed", 360)
-        val streams = listOf(muxed, fourK, hd, hd)
-        assertEquals(listOf(fourK, hd, muxed), ArtistClips.playbackOrder(streams, 2160))
-        assertEquals(listOf(hd, muxed), ArtistClips.playbackOrder(streams, 720))
+        val fourK = ArtistClips.ClipStream("4k", 2160, "separate-audio", mimeType = "video/mp4; codecs=\"avc1.640028\"")
+        val hdAv1 = ArtistClips.ClipStream("hd-av1", 720, "separate-audio", mimeType = "video/mp4; codecs=\"av01.0.05M.08\"")
+        val hdH264 = ArtistClips.ClipStream("hd-h264", 720, "separate-audio", mimeType = "video/mp4; codecs=\"avc1.64001f\"")
+        val muxed = ArtistClips.ClipStream("muxed", 360, mimeType = "video/mp4; codecs=\"avc1.42001E\"")
+        val streams = listOf(muxed, fourK, hdAv1, hdH264, hdH264)
+        assertEquals(listOf(fourK, hdH264, hdAv1, muxed), ArtistClips.playbackOrder(streams, 2160))
+        assertEquals(listOf(hdH264, hdAv1, muxed), ArtistClips.playbackOrder(streams, 720))
     }
 
     @Test
@@ -112,6 +114,44 @@ class ArtistClipsTest {
         val iso = ArtistClips.parseTextualUploadDateMs("2025-11-15", now)!!
         assert(recent > older)
         assert(iso > 0L)
+    }
+
+    @Test
+    fun `previewOrder prefers H264 video-only compact streams before heavier or slower codecs`() {
+        val av1 = ArtistClips.ClipStream("av1-240", 240, "audio", mimeType = "video/mp4; codecs=\"av01.0.00M.08\"", bitrate = 120_000)
+        val vp9 = ArtistClips.ClipStream("vp9-240", 240, "audio", mimeType = "video/webm; codecs=\"vp9\"", bitrate = 180_000)
+        val p2160 = ArtistClips.ClipStream("2160", 2160, "audio", mimeType = "video/mp4; codecs=\"avc1.640028\"", bitrate = 8_000_000)
+        val p1080 = ArtistClips.ClipStream("1080", 1080, "audio", mimeType = "video/mp4; codecs=\"avc1.640028\"", bitrate = 3_000_000)
+        val p480 = ArtistClips.ClipStream("480", 480, "audio", mimeType = "video/mp4; codecs=\"avc1.4d401e\"", bitrate = 600_000)
+        val p360Muxed = ArtistClips.ClipStream("360-muxed", 360, null, mimeType = "video/mp4; codecs=\"avc1.42001E\"", bitrate = 500_000)
+        val p360Dash = ArtistClips.ClipStream("360-dash", 360, "audio", mimeType = "video/mp4; codecs=\"avc1.4d401e\"", bitrate = 350_000)
+        val p240Dash = ArtistClips.ClipStream("240-dash", 240, "audio", mimeType = "video/mp4; codecs=\"avc1.4d4015\"", bitrate = 200_000)
+        val p144Dash = ArtistClips.ClipStream("144-dash", 144, "audio", mimeType = "video/mp4; codecs=\"avc1.4d400c\"", bitrate = 100_000)
+        val ordered = ArtistClips.previewOrder(listOf(av1, vp9, p2160, p1080, p480, p144Dash, p360Muxed, p360Dash, p240Dash))
+        assertEquals(listOf(p240Dash, p360Dash, p144Dash, p480, p1080, p2160, p360Muxed, vp9, av1), ordered)
+    }
+
+    @Test
+    fun `pickClips honors an expanded limit for the all clips screen`() {
+        val found = (1..20).map { i ->
+            clip("Rihanna - Song $i (Official Video)", "Rihanna")
+        }
+        assertEquals(10, ArtistClips.pickClips(listOf("Rihanna"), found).size)
+        assertEquals(20, ArtistClips.pickClips(listOf("Rihanna"), found, limit = 60).size)
+    }
+
+    @Test
+    fun `clip sorting orders by newest, popular, oldest, and title`() {
+        val oldest = Clip("u1", "Zebra (Official Video)", "Artist", null, 200L, viewCount = 5_000L, publishedAtMs = 1_000L)
+        val newest = Clip("u2", "Alpha (Official Video)", "Artist", null, 200L, viewCount = 1_000L, publishedAtMs = 9_000L)
+        val popular = Clip("u3", "Middle (Official Video)", "Artist", null, 200L, viewCount = 99_000L, publishedAtMs = 5_000L)
+        val undated = Clip("u4", "Beta (Official Video)", "Artist", null, 200L, viewCount = 2_000L, publishedAtMs = 0L)
+        val clips = listOf(oldest, undated, newest, popular)
+
+        assertEquals(listOf(newest, popular, oldest, undated), ArtistOrder.sortClips(ArtistOrder.ClipSort.NEWEST, clips))
+        assertEquals(listOf(popular, oldest, undated, newest), ArtistOrder.sortClips(ArtistOrder.ClipSort.POPULAR, clips))
+        assertEquals(listOf(oldest, popular, newest, undated), ArtistOrder.sortClips(ArtistOrder.ClipSort.OLDEST, clips))
+        assertEquals(listOf(newest, undated, popular, oldest), ArtistOrder.sortClips(ArtistOrder.ClipSort.TITLE, clips))
     }
 }
 

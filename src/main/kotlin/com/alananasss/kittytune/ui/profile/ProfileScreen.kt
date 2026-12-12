@@ -577,7 +577,12 @@ fun ProfileScreen(
 
                 if (isArtistPage) {
                     item(key = "artist_clips") {
-                        ArtistClipsSection(user.username.orEmpty(), playerViewModel)
+                        val artistName = user.username.orEmpty()
+                        ArtistClipsSection(
+                            artistName = artistName,
+                            playerViewModel = playerViewModel,
+                            onSeeAll = { onNavigate("artist_clips:$artistName") },
+                        )
                     }
                 }
 
@@ -2198,6 +2203,29 @@ fun ProfileCollectionScreen(
                     onOpen = openRelease,
                     hasMore = profileViewModel.isSpotifyProfile && section != "playlists" && profileViewModel.hasMoreDiscography(),
                     onLoadMore = { profileViewModel.loadMoreDiscography() },
+                )
+            }
+            section == "clips" -> {
+                val artistName = user?.username.orEmpty()
+                var clips by remember(artistName) { mutableStateOf(com.alananasss.kittytune.data.artist.ArtistClips.cachedClipsFor(artistName)) }
+                var loadingClips by remember(artistName) {
+                    mutableStateOf(artistName.isNotBlank() && !com.alananasss.kittytune.data.artist.ArtistClips.hasAllClipsCached(artistName))
+                }
+                LaunchedEffect(artistName) {
+                    if (artistName.isBlank()) {
+                        loadingClips = false
+                        return@LaunchedEffect
+                    }
+                    loadingClips = !com.alananasss.kittytune.data.artist.ArtistClips.hasAllClipsCached(artistName)
+                    com.alananasss.kittytune.data.artist.ArtistClips.allClipsFlow(artistName).collect { clips = it }
+                    loadingClips = false
+                }
+                AllClipsScreen(
+                    title = str("artist_clips_title"),
+                    clips = clips,
+                    playerViewModel = playerViewModel,
+                    onBack = onBackClick,
+                    isLoading = loadingClips,
                 )
             }
             section == "comments" -> FullCommentListScreen(

@@ -30,6 +30,12 @@ enum class MiniPlayerStyle { STANDARD, ELONGATED }
 
 /** What the mini player shows in its text area. */
 enum class MiniPlayerContentMode { AUTO, TITLE_AND_ARTIST, LYRICS, BOTH }
+
+/** Horizontal alignment of the mini player's text (and which side its controls take). */
+enum class MiniPlayerTextAlign { START, CENTER, END }
+
+/** Which side the mini player's controls sit on when its text is centred. */
+enum class MiniPlayerControlsSide { START, END }
 enum class LyricsScreenContext { MAIN, FULLSCREEN, SIDEBAR }
 
 /**
@@ -354,6 +360,11 @@ class PlayerPreferences {
         private const val KEY_MINI_PLAYER_OVER_FULL_SCREEN = "mini_player_over_full_screen"
         private const val KEY_MINI_PLAYER_CONTENT_MODE = "mini_player_content_mode"
         const val DEFAULT_MINI_PLAYER_CONTENT_MODE = "AUTO"
+        private const val KEY_MINI_PLAYER_TEXT_ALIGN = "mini_player_text_align"
+        const val DEFAULT_MINI_PLAYER_TEXT_ALIGN = "START"
+        private const val KEY_MINI_PLAYER_CONTROLS_SIDE = "mini_player_controls_side"
+        const val DEFAULT_MINI_PLAYER_CONTROLS_SIDE = "END"
+        private const val KEY_MINI_PLAYER_LYRICS_FILL = "mini_player_lyrics_fill"
         private const val KEY_MINI_PLAYER_STYLE = "mini_player_style"
         const val DEFAULT_MINI_PLAYER_STYLE = "STANDARD"
         private const val KEY_MINI_PLAYER_TRANSPARENT_BG = "mini_player_transparent_bg"
@@ -1456,6 +1467,23 @@ class PlayerPreferences {
     }
     fun setMiniPlayerContentMode(mode: MiniPlayerContentMode) = Prefs.putString(KEY_MINI_PLAYER_CONTENT_MODE, mode.name)
     fun miniPlayerContentModeFlow(): Flow<MiniPlayerContentMode> = Prefs.flow.map { getMiniPlayerContentMode() }
+
+    fun getMiniPlayerTextAlign(): MiniPlayerTextAlign =
+        MiniPlayerTextAlign.entries.firstOrNull { it.name == Prefs.getString(KEY_MINI_PLAYER_TEXT_ALIGN, null) }
+            ?: MiniPlayerTextAlign.START
+    fun setMiniPlayerTextAlign(align: MiniPlayerTextAlign) = Prefs.putString(KEY_MINI_PLAYER_TEXT_ALIGN, align.name)
+    fun miniPlayerTextAlignFlow(): Flow<MiniPlayerTextAlign> = Prefs.flow.map { getMiniPlayerTextAlign() }
+
+    fun getMiniPlayerControlsSide(): MiniPlayerControlsSide =
+        MiniPlayerControlsSide.entries.firstOrNull { it.name == Prefs.getString(KEY_MINI_PLAYER_CONTROLS_SIDE, null) }
+            ?: MiniPlayerControlsSide.END
+    fun setMiniPlayerControlsSide(side: MiniPlayerControlsSide) = Prefs.putString(KEY_MINI_PLAYER_CONTROLS_SIDE, side.name)
+    fun miniPlayerControlsSideFlow(): Flow<MiniPlayerControlsSide> = Prefs.flow.map { getMiniPlayerControlsSide() }
+
+    /** Smooth karaoke fill animation on the mini player's lyrics, matching the other lyrics views. */
+    fun getMiniPlayerLyricsFill(): Boolean = Prefs.getBoolean(KEY_MINI_PLAYER_LYRICS_FILL, true)
+    fun setMiniPlayerLyricsFill(enabled: Boolean) = Prefs.putBoolean(KEY_MINI_PLAYER_LYRICS_FILL, enabled)
+    fun miniPlayerLyricsFillFlow() = Prefs.booleanFlow(KEY_MINI_PLAYER_LYRICS_FILL, true)
 
     fun getMiniPlayerStyle(): MiniPlayerStyle {
         val name = Prefs.getString(KEY_MINI_PLAYER_STYLE, MiniPlayerStyle.STANDARD.name)

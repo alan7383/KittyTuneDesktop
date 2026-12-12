@@ -22,6 +22,7 @@ import androidx.compose.material.icons.rounded.Devices
 import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import com.alananasss.kittytune.core.str
@@ -43,7 +44,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.material3.toPath
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -108,14 +108,9 @@ private const val SHEET_SWAP_MS = 260
 /** How long the side being left takes to fade: a shorter beat than the arrival, so the two do not overlap. */
 private const val SHEET_EXIT_MS = 120
 
-/**
- * How long the full player takes to arrive and to leave.
- *
- * Slower in than out, which is the usual asymmetry and the right one here: arriving is the thing worth
- * watching, and leaving is something you asked for and want over with.
- */
-private const val FULLSCREEN_ENTER_MS = 520
-private const val FULLSCREEN_EXIT_MS = 340
+/** How long the full player takes to arrive and to leave: see [FullPlayerShapeTransition]. */
+private const val FULLSCREEN_ENTER_MS = FullPlayerShapeTransition.ENTER_MS
+private const val FULLSCREEN_EXIT_MS = FullPlayerShapeTransition.EXIT_MS
 
 @Composable
 fun MainScreen(
@@ -591,6 +586,10 @@ private fun MainAccountScreen(playerViewModel: PlayerViewModel) {
     // needs. They are told they are unseen once the full player has finished coming in, and seen again the moment it
     // starts going, so its fade in and out still shows them moving (issue #33).
     val windowSeen = com.alananasss.kittytune.core.LocalWindowSeen.current
+    // The full player's shape transition. Declared up here because the app itself takes part in it: it is what
+    // shows through the shape, and it settles from 1.0 to 0.94 inside it as the shape closes.
+    val fullPlayerTransition = remember { FullPlayerShapeTransition() }
+    val reveal = fullPlayerTransition.progress
     var coveredByFullPlayer by remember { mutableStateOf(false) }
     LaunchedEffect(playerViewModel.isLyricsFullScreen) {
         if (!playerViewModel.isLyricsFullScreen) {
@@ -607,6 +606,11 @@ private fun MainAccountScreen(playerViewModel: PlayerViewModel) {
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .graphicsLayer {
+                val s = fullPlayerTransition.contentScale(reveal.value)
+                scaleX = s
+                scaleY = s
+            }
             .notePointerPresses()
             .mouseHistoryButtons(historyNavigator)
             .clearFocusOnEmptyClick(focusManager) {
@@ -974,6 +978,7 @@ private fun MainAccountScreen(playerViewModel: PlayerViewModel) {
                                             id.startsWith("spotify_artist:") -> navController.navigate("profile/${id.removePrefix("spotify_artist:")}")
                                             id.startsWith("followers:") -> navController.navigate("followers/${id.removePrefix("followers:")}")
                                             id.startsWith("followings:") -> navController.navigate("followings/${id.removePrefix("followings:")}")
+                                            id.startsWith("artist_clips:") -> navController.navigate("artist_clips/${java.net.URLEncoder.encode(id.removePrefix("artist_clips:"), "UTF-8")}")
                                             id.startsWith("profile_collection:") -> navController.navigate("profile_collection/${id.removePrefix("profile_collection:").replace(':', '/')}")
                                             else -> navController.navigate("playlist_detail/${java.net.URLEncoder.encode(id, "UTF-8")}")
                                         }
@@ -1220,6 +1225,7 @@ private fun MainAccountScreen(playerViewModel: PlayerViewModel) {
                                         id.startsWith("spotify_artist:") -> navController.navigate("profile/${id.removePrefix("spotify_artist:")}")
                                         id.startsWith("followers:") -> navController.navigate("followers/${id.removePrefix("followers:")}")
                                         id.startsWith("followings:") -> navController.navigate("followings/${id.removePrefix("followings:")}")
+                                        id.startsWith("artist_clips:") -> navController.navigate("artist_clips/${java.net.URLEncoder.encode(id.removePrefix("artist_clips:"), "UTF-8")}")
                                         id.startsWith("profile_collection:") -> navController.navigate("profile_collection/${id.removePrefix("profile_collection:").replace(':', '/')}")
                                         else -> navController.navigate("playlist_detail/${java.net.URLEncoder.encode(id, "UTF-8")}")
                                     }
@@ -1331,6 +1337,53 @@ private fun MainAccountScreen(playerViewModel: PlayerViewModel) {
                                     navController.navigate("playlist_detail/$playlistId")
                                 },
                                 playerViewModel = playerViewModel
+                            )
+                        }
+                        composable("artist_clips/{artistName}") { backStackEntry ->
+                            val rawName = backStackEntry.arguments?.let { args ->
+                                runCatching { args.read { getString("artistName") } }.getOrNull()
+                            } ?: ""
+                            val artistName = runCatching { java.net.URLDecoder.decode(rawName, "UTF-8") }.getOrDefault(rawName)
+                            var clips by remember(artistName) { mutableStateOf(com.alananasss.kittytune.data.artist.ArtistClips.cachedClipsFor(artistName)) }
+                            var loading by remember(artistName) {
+                                mutableStateOf(artistName.isNotBlank() && !com.alananasss.kittytune.data.artist.ArtistClips.hasAllClipsCached(artistName))
+                            }
+                            LaunchedEffect(artistName) {
+                                if (artistName.isBlank()) {
+                                    loading = false
+                                    return@LaunchedEffect
+                                }
+                                loading = !com.alananasss.kittytune.data.artist.ArtistClips.hasAllClipsCached(artistName)
+                                com.alananasss.kittytune.data.artist.ArtistClips.allClipsFlow(artistName).collect { clips = it }
+                                loading = false
+                            }
+                            com.alananasss.kittytune.ui.profile.AllClipsScreen(
+                                title = str("artist_clips_title"),
+                                clips = clips,
+                                playerViewModel = playerViewModel,
+                                onBack = { navController.popBackStack() },
+                                isLoading = loading,
+                            )
+                        }
+                        composable("home_clips") {
+                            val likes by com.alananasss.kittytune.data.LikeRepository.likedTracks.collectAsState()
+                            val shelfClips by com.alananasss.kittytune.data.artist.ArtistClips.homeClips.collectAsState()
+                            val expandedClips by com.alananasss.kittytune.data.artist.ArtistClips.allHomeClips.collectAsState()
+                            var loading by remember { mutableStateOf(expandedClips.isEmpty()) }
+                            LaunchedEffect(likes) {
+                                loading = true
+                                com.alananasss.kittytune.data.artist.ArtistClips.loadAllHomeClips(likes)
+                                loading = false
+                            }
+                            val displayed = remember(expandedClips, shelfClips) {
+                                (expandedClips + shelfClips).distinctBy { it.url }
+                            }
+                            com.alananasss.kittytune.ui.profile.AllClipsScreen(
+                                title = str("home_clips_title"),
+                                clips = displayed,
+                                playerViewModel = playerViewModel,
+                                onBack = { navController.popBackStack() },
+                                isLoading = loading,
                             )
                         }
                         composable("artist_releases") {
@@ -1638,7 +1691,18 @@ private fun MainAccountScreen(playerViewModel: PlayerViewModel) {
 
     if (isBarFloating) {
         val floatLook = rememberFloatingBarLook()
-        Box(Modifier.fillMaxSize().padding(horizontal = PANEL_GUTTER.dp).padding(bottom = floatLook.marginDp.dp), contentAlignment = Alignment.BottomCenter) {
+        Box(
+            Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    val s = fullPlayerTransition.contentScale(reveal.value)
+                    scaleX = s
+                    scaleY = s
+                }
+                .padding(horizontal = PANEL_GUTTER.dp)
+                .padding(bottom = floatLook.marginDp.dp),
+            contentAlignment = Alignment.BottomCenter,
+        ) {
             playerBar(Modifier.fillMaxWidth())
         }
     }
@@ -1715,27 +1779,39 @@ private fun MainAccountScreen(playerViewModel: PlayerViewModel) {
     // overlays it covers the window, and the lyrics screen goes back to being what it was — with a button
     // that brings this up.
     //
-    // It opens as a Material 3 shape growing from the middle of the screen and closes the same way back (the
-    // circular reveal of the request, in the cookie shape Material's expressive set uses). It used to fade and
-    // grow by 2% while the window turned full screen under it, so the whole player was laid out again at the new
-    // size half-way through: the opening "jerked". The window now changes size while the shape is still nothing,
-    // and the shape is a clip on one layer, so growing it moves no layout.
-    val reveal = remember { androidx.compose.animation.core.Animatable(0f) }
+    // The transition is illogical-impulse's "material shape" overview carried through to the end (see
+    // [FullPlayerShapeTransition]): on the way in the app is cut down to a random Material 3 shape that shrinks from
+    // past the corners to nothing, turning back to 0° while the app settles to 0.94 inside it, over the user's
+    // Material You colour, which the full player then fades in over; on the way out the app grows back as the shape from the middle. The window changes size
+    // while the app still shows everywhere, and the shape is a hole punched in one offscreen layer, so it moves no
+    // layout.
     var fullPlayerShown by remember { mutableStateOf(false) }
     LaunchedEffect(playerViewModel.isLyricsFullScreen) {
         if (playerViewModel.isLyricsFullScreen) {
             fullPlayerShown = true
-            // Two frames with nothing showing: the window goes full screen on the first, and is laid out at its
-            // new size by the second.
+            // Two frames before it starts: the window goes full screen on the first, and is laid out at its new
+            // size by the second.
             repeat(2) { androidx.compose.runtime.withFrameNanos { } }
-            reveal.animateTo(1f, androidx.compose.animation.core.tween(FULLSCREEN_ENTER_MS, easing = REVEAL_ENTER_EASING))
+            reveal.animateTo(
+                1f,
+                androidx.compose.animation.core.tween(FULLSCREEN_ENTER_MS, easing = FullPlayerShapeTransition.EnterEasing),
+            )
         } else if (fullPlayerShown) {
-            reveal.animateTo(0f, androidx.compose.animation.core.tween(FULLSCREEN_EXIT_MS, easing = REVEAL_EXIT_EASING))
+            // The same curve as the way in, run backwards: the app grows back from the middle over the theme's
+            // colour, and the shape is past every corner exactly as the animation ends.
+            reveal.animateTo(
+                0f,
+                androidx.compose.animation.core.tween(FULLSCREEN_EXIT_MS, easing = FullPlayerShapeTransition.ExitEasing),
+            )
             fullPlayerShown = false
+            // A fresh shape and angle for next time, only now that this one is over.
+            fullPlayerTransition.pickRandomShape()
         }
     }
     if (fullPlayerShown) {
-        val revealShapes = rememberRevealShapes()
+        val cutout = remember { androidx.compose.ui.graphics.Path() }
+        // The overview's solid backdrop (colPrimaryContainer there): the user's Material You colour around the shape.
+        val backdropColor = MaterialTheme.colorScheme.primaryContainer
         // Out here it is not under the root that notes where the pointer pressed, so the track menu opened at the
         // last press made somewhere else: to the left of its three dots, as if the player were not full screen.
         Box(
@@ -1743,16 +1819,30 @@ private fun MainAccountScreen(playerViewModel: PlayerViewModel) {
                 .fillMaxSize()
                 .graphicsLayer {
                     val progress = reveal.value
-                    // A clip only while it is growing or shrinking: a clipped layer costs a little on every frame.
-                    if (progress < 1f) {
-                        shape = revealShapes.at(progress)
-                        clip = true
+                    // Offscreen only while there is a hole to punch: it costs a little on every frame.
+                    compositingStrategy = if (fullPlayerTransition.hasCutout(progress)) {
+                        androidx.compose.ui.graphics.CompositingStrategy.Offscreen
                     } else {
-                        clip = false
+                        androidx.compose.ui.graphics.CompositingStrategy.Auto
+                    }
+                }
+                .drawWithContent {
+                    drawContent()
+                    val progress = reveal.value
+                    if (fullPlayerTransition.hasCutout(progress)) {
+                        fullPlayerTransition.cutout(size, progress, cutout)
+                        drawPath(
+                            cutout,
+                            androidx.compose.ui.graphics.Color.Black,
+                            blendMode = androidx.compose.ui.graphics.BlendMode.DstOut,
+                        )
                     }
                 }
                 .notePointerPresses()
+                .background(backdropColor)
         ) {
+        // The player itself fades in over the colour once the shape has mostly closed, and out first on the way back.
+        Box(Modifier.fillMaxSize().graphicsLayer { alpha = fullPlayerTransition.playerAlpha(reveal.value) }) {
         com.alananasss.kittytune.ui.player.FullPlayerScreen(
             viewModel = playerViewModel,
             onExitFullScreen = {
@@ -1765,6 +1855,7 @@ private fun MainAccountScreen(playerViewModel: PlayerViewModel) {
                 com.alananasss.kittytune.core.AppWindowState.fullScreen = false
             },
         )
+        }
         }
     }
 
@@ -1950,51 +2041,4 @@ private fun wrappedPlaylistDetailRoute(rawId: String): String {
     return "playlist_detail/${java.net.URLEncoder.encode(normalized, "UTF-8")}"
 }
 
-@OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-internal fun rememberRevealShapes(): RevealShapes {
-    val unit = androidx.compose.material3.MaterialShapes.Cookie12Sided.toPath()
-    return remember(unit) { RevealShapes(unit) }
-}
 
-/** Material's emphasized decelerate: the shape bursts out and spends most of its time settling. */
-private val REVEAL_ENTER_EASING = androidx.compose.animation.core.CubicBezierEasing(0.05f, 0.7f, 0.1f, 1f)
-
-/** Material's emphasized accelerate, for the way back. */
-private val REVEAL_EXIT_EASING = androidx.compose.animation.core.CubicBezierEasing(0.3f, 0f, 0.8f, 0.15f)
-
-/**
- * The full player's reveal: [unit], a Material shape, centred on the window, scaled from nothing at 0 to large enough
- * at 1 that its innermost dips are past every corner, and turning a little as it grows.
- */
-internal class RevealShapes(private val unit: androidx.compose.ui.graphics.Path) {
-    private val bounds = unit.getBounds()
-    private val matrix = androidx.compose.ui.graphics.Matrix()
-
-    fun at(progress: Float): androidx.compose.ui.graphics.Shape = object : androidx.compose.ui.graphics.Shape {
-        override fun createOutline(
-            size: androidx.compose.ui.geometry.Size,
-            layoutDirection: androidx.compose.ui.unit.LayoutDirection,
-            density: androidx.compose.ui.unit.Density,
-        ): androidx.compose.ui.graphics.Outline {
-            val halfDiagonal = kotlin.math.hypot(size.width / 2f, size.height / 2f)
-            val radius = halfDiagonal / COOKIE_INNER_RATIO * progress.coerceIn(0f, 1f)
-            matrix.reset()
-            matrix.translate(size.width / 2f, size.height / 2f)
-            matrix.rotateZ(REVEAL_TURN_DEGREES * (1f - progress))
-            matrix.scale(2f * radius / bounds.width.coerceAtLeast(1e-3f), 2f * radius / bounds.height.coerceAtLeast(1e-3f))
-            matrix.translate(-bounds.center.x, -bounds.center.y)
-            val path = androidx.compose.ui.graphics.Path().apply {
-                addPath(unit)
-                transform(matrix)
-            }
-            return androidx.compose.ui.graphics.Outline.Generic(path)
-        }
-    }
-}
-
-/** How far in a cookie's dips reach, as a share of its outer radius, with margin. */
-private const val COOKIE_INNER_RATIO = 0.72f
-
-/** How far the shape has still to turn when it starts growing. */
-private const val REVEAL_TURN_DEGREES = -40f

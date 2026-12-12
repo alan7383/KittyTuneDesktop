@@ -3960,6 +3960,12 @@
     <string name="mini_player_blank_when_idle_desc">Duraklatıldığında veya söz bulunamadığında mini oynatıcıda başlık ve sanatçıyı gizle</string>
     <string name="mini_player_over_full_screen">Tam ekranın üzerinde göster</string>
     <string name="mini_player_over_full_screen_desc">Oynatıcı veya bir klip tam ekrandayken mini oynatıcı en üstte görünür kalır</string>
+    <string name="mini_player_text_align">Metin hizalama</string>
+    <string name="mini_player_text_align_desc">Şarkı sözlerini ve parça bilgilerini denetim düğmeleriyle birlikte sola, ortaya veya sağa hizala</string>
+    <string name="mini_player_controls_side">Denetim düğmeleri konumu</string>
+    <string name="mini_player_controls_side_desc">Metin ortalandığında oynatma düğmelerinin solda mı yoksa sağda mı duracağını seç</string>
+    <string name="mini_player_lyrics_fill">Söz dolgu animasyonu</string>
+    <string name="mini_player_lyrics_fill_desc">Şarkı söylenirken sözleri gerçek zamanlı olarak akıcı biçimde doldur</string>
     <string name="detail_sort_recent">En yeni</string>
     <string name="detail_sort_popular">Popüler</string>
     <string name="detail_sort_followers">En çok takipçi</string>

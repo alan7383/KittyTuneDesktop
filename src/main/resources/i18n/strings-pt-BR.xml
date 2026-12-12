@@ -3968,6 +3968,12 @@
     <string name="mini_player_blank_when_idle_desc">Ocultar título e artista no miniplayer quando pausado ou antes da letra ser encontrada</string>
     <string name="mini_player_over_full_screen">Mostrar sobre a tela cheia</string>
     <string name="mini_player_over_full_screen_desc">Mantém o mini player visível, por cima, quando o player ou um clipe está em tela cheia</string>
+    <string name="mini_player_text_align">Alinhamento do texto</string>
+    <string name="mini_player_text_align_desc">Alinhar letras e informações da faixa à esquerda, ao centro ou à direita, ajustando os botões</string>
+    <string name="mini_player_controls_side">Posição dos controles</string>
+    <string name="mini_player_controls_side_desc">Escolher se os botões de reprodução ficam à esquerda ou à direita com o texto centralizado</string>
+    <string name="mini_player_lyrics_fill">Animação de preenchimento da letra</string>
+    <string name="mini_player_lyrics_fill_desc">Preencher a letra suavemente em tempo real conforme é cantada</string>
     <string name="detail_sort_recent">Recentes</string>
     <string name="detail_sort_popular">Populares</string>
     <string name="detail_sort_followers">Mais seguidores</string>

@@ -3969,6 +3969,12 @@
     <string name="mini_player_blank_when_idle_desc">Masquer le titre et l'artiste dans le mini-lecteur en pause ou avant que les paroles soient trouvées</string>
     <string name="mini_player_over_full_screen">Afficher par-dessus le plein écran</string>
     <string name="mini_player_over_full_screen_desc">Garde le mini-lecteur visible, au premier plan, quand le lecteur ou un clip est en plein écran</string>
+    <string name="mini_player_text_align">Alignement du texte</string>
+    <string name="mini_player_text_align_desc">Aligner les paroles et les infos du titre à gauche, au centre ou à droite en adaptant les boutons</string>
+    <string name="mini_player_controls_side">Position des boutons</string>
+    <string name="mini_player_controls_side_desc">Choisir si les boutons de lecture sont placés à gauche ou à droite quand le texte est centré</string>
+    <string name="mini_player_lyrics_fill">Animation de remplissage des paroles</string>
+    <string name="mini_player_lyrics_fill_desc">Remplir les paroles de façon fluide en temps réel au fil du chant</string>
     <string name="detail_sort_recent">Récent</string>
     <string name="detail_sort_popular">Populaire</string>
     <string name="detail_sort_followers">Plus d’abonnés</string>

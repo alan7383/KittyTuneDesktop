@@ -1,5 +1,6 @@
 package com.alananasss.kittytune.ui.profile
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
@@ -7,6 +8,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.FormatAlignLeft
+import androidx.compose.material.icons.automirrored.rounded.FormatAlignRight
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
@@ -25,9 +28,12 @@ import com.alananasss.kittytune.core.str
 import com.alananasss.kittytune.data.local.InfoPanelHalf
 import com.alananasss.kittytune.data.local.LibraryTileIcons
 import com.alananasss.kittytune.data.local.MiniPlayerContentMode
+import com.alananasss.kittytune.data.local.MiniPlayerControlsSide
 import com.alananasss.kittytune.data.local.MiniPlayerStyle
+import com.alananasss.kittytune.data.local.MiniPlayerTextAlign
 import com.alananasss.kittytune.data.local.PlayerPreferences
 import com.alananasss.kittytune.data.local.SidebarNavEntry
+import com.alananasss.kittytune.ui.common.ExpressiveConnectedButtonGroup
 import com.alananasss.kittytune.ui.common.SettingsGroup
 import com.alananasss.kittytune.ui.common.SettingsGroupTitle
 import com.alananasss.kittytune.ui.common.SettingsItem
@@ -398,6 +404,23 @@ private fun miniPlayerContentModeOptions(): List<Pair<MiniPlayerContentMode, Str
 private fun miniPlayerContentModeLabel(mode: MiniPlayerContentMode): String =
     miniPlayerContentModeOptions().first { it.first == mode }.second
 
+private fun miniPlayerTextAlignLabel(align: MiniPlayerTextAlign): String = when (align) {
+    MiniPlayerTextAlign.START -> str("full_player_align_left")
+    MiniPlayerTextAlign.CENTER -> str("full_player_align_centre")
+    MiniPlayerTextAlign.END -> str("full_player_align_right")
+}
+
+private fun miniPlayerTextAlignIcon(align: MiniPlayerTextAlign): ImageVector = when (align) {
+    MiniPlayerTextAlign.START -> Icons.AutoMirrored.Rounded.FormatAlignLeft
+    MiniPlayerTextAlign.CENTER -> Icons.Rounded.FormatAlignCenter
+    MiniPlayerTextAlign.END -> Icons.AutoMirrored.Rounded.FormatAlignRight
+}
+
+private fun miniPlayerControlsSideLabel(side: MiniPlayerControlsSide): String = when (side) {
+    MiniPlayerControlsSide.START -> str("full_player_align_left")
+    MiniPlayerControlsSide.END -> str("full_player_align_right")
+}
+
 /** Interface → Mini player: the same grouped cards as every other settings page. */
 @Composable
 fun MiniPlayerSettingsPage() {
@@ -428,15 +451,44 @@ fun MiniPlayerSettingsPage() {
     }
 
     val style = remember(snapshot) { prefs.getMiniPlayerStyle() }
+    val textAlign = remember(snapshot) { prefs.getMiniPlayerTextAlign() }
+    val controlsSide = remember(snapshot) { prefs.getMiniPlayerControlsSide() }
     SettingsGroup(
         title = str("mini_player_section_look"),
-        items = listOf(
-            toggle("mini_player_style_elongated", style == MiniPlayerStyle.ELONGATED) {
+        items = buildList {
+            add(toggle("mini_player_style_elongated", style == MiniPlayerStyle.ELONGATED) {
                 prefs.setMiniPlayerStyle(if (it) MiniPlayerStyle.ELONGATED else MiniPlayerStyle.STANDARD)
-            },
-            toggle("mini_player_transparent_bg", remember(snapshot) { prefs.getMiniPlayerTransparentBg() }) { prefs.setMiniPlayerTransparentBg(it) },
-            toggle("mini_player_hover_illumination", remember(snapshot) { prefs.getMiniPlayerHoverIllumination() }) { prefs.setMiniPlayerHoverIllumination(it) },
-        ),
+            })
+            add(toggle("mini_player_transparent_bg", remember(snapshot) { prefs.getMiniPlayerTransparentBg() }) { prefs.setMiniPlayerTransparentBg(it) })
+            add(toggle("mini_player_hover_illumination", remember(snapshot) { prefs.getMiniPlayerHoverIllumination() }) { prefs.setMiniPlayerHoverIllumination(it) })
+            add { shape ->
+                MiniPlayerSegmentedSettingsCard(
+                    shape = shape,
+                    title = str("mini_player_text_align"),
+                    subtitle = str("mini_player_text_align_desc"),
+                    highlightKey = "mini_player_text_align",
+                    options = MiniPlayerTextAlign.entries,
+                    selected = textAlign,
+                    onSelect = { prefs.setMiniPlayerTextAlign(it) },
+                    labelProvider = ::miniPlayerTextAlignLabel,
+                    iconProvider = ::miniPlayerTextAlignIcon,
+                )
+            }
+            if (textAlign == MiniPlayerTextAlign.CENTER) {
+                add { shape ->
+                    MiniPlayerSegmentedSettingsCard(
+                        shape = shape,
+                        title = str("mini_player_controls_side"),
+                        subtitle = str("mini_player_controls_side_desc"),
+                        highlightKey = "mini_player_controls_side",
+                        options = MiniPlayerControlsSide.entries,
+                        selected = controlsSide,
+                        onSelect = { prefs.setMiniPlayerControlsSide(it) },
+                        labelProvider = ::miniPlayerControlsSideLabel,
+                    )
+                }
+            }
+        },
     )
     SettingsGroup(
         title = str("mini_player_section_content"),
@@ -450,6 +502,7 @@ fun MiniPlayerSettingsPage() {
                     onClick = { showContentModeDialog = true },
                 )
             },
+            toggle("mini_player_lyrics_fill", remember(snapshot) { prefs.getMiniPlayerLyricsFill() }) { prefs.setMiniPlayerLyricsFill(it) },
             toggle("mini_player_show_cover", remember(snapshot) { prefs.getMiniPlayerShowCover() }) { prefs.setMiniPlayerShowCover(it) },
             toggle("mini_player_cover_as_background", remember(snapshot) { prefs.getMiniPlayerCoverAsBackground() }) { prefs.setMiniPlayerCoverAsBackground(it) },
             toggle("mini_player_progress_fill", remember(snapshot) { prefs.getMiniPlayerProgressFill() }) { prefs.setMiniPlayerProgressFill(it) },
@@ -500,6 +553,9 @@ private fun MiniPlayerSettingsItems(prefs: PlayerPreferences) {
     val showProgress = remember(prefsSnapshot) { prefs.getMiniPlayerShowProgress() }
     val blankWhenIdle = remember(prefsSnapshot) { prefs.getMiniPlayerBlankWhenIdle() }
     val contentMode = remember(prefsSnapshot) { prefs.getMiniPlayerContentMode() }
+    val textAlign = remember(prefsSnapshot) { prefs.getMiniPlayerTextAlign() }
+    val controlsSide = remember(prefsSnapshot) { prefs.getMiniPlayerControlsSide() }
+    val lyricsFill = remember(prefsSnapshot) { prefs.getMiniPlayerLyricsFill() }
     var showContentModeDialog by remember { mutableStateOf(false) }
 
     if (showContentModeDialog) {
@@ -527,6 +583,25 @@ private fun MiniPlayerSettingsItems(prefs: PlayerPreferences) {
         SwitchRow(str("mini_player_hover_illumination"), hoverIllumination, str("mini_player_hover_illumination_desc")) {
             prefs.setMiniPlayerHoverIllumination(!hoverIllumination)
         }
+        MiniPlayerSegmentedRow(
+            title = str("mini_player_text_align"),
+            subtitle = str("mini_player_text_align_desc"),
+            options = MiniPlayerTextAlign.entries,
+            selected = textAlign,
+            onSelect = { prefs.setMiniPlayerTextAlign(it) },
+            labelProvider = ::miniPlayerTextAlignLabel,
+            iconProvider = ::miniPlayerTextAlignIcon,
+        )
+        AnimatedVisibility(visible = textAlign == MiniPlayerTextAlign.CENTER) {
+            MiniPlayerSegmentedRow(
+                title = str("mini_player_controls_side"),
+                subtitle = str("mini_player_controls_side_desc"),
+                options = MiniPlayerControlsSide.entries,
+                selected = controlsSide,
+                onSelect = { prefs.setMiniPlayerControlsSide(it) },
+                labelProvider = ::miniPlayerControlsSideLabel,
+            )
+        }
 
         MiniPlayerSectionTitle(str("mini_player_section_content"))
         ChoiceRow(
@@ -534,6 +609,9 @@ private fun MiniPlayerSettingsItems(prefs: PlayerPreferences) {
             subtitle = miniPlayerContentModeLabel(contentMode),
             onClick = { showContentModeDialog = true },
         )
+        SwitchRow(str("mini_player_lyrics_fill"), lyricsFill, str("mini_player_lyrics_fill_desc")) {
+            prefs.setMiniPlayerLyricsFill(!lyricsFill)
+        }
         SwitchRow(str("mini_player_show_cover"), showCover, str("mini_player_show_cover_desc")) {
             prefs.setMiniPlayerShowCover(!showCover)
         }
@@ -598,6 +676,96 @@ private fun MiniPlayerSectionTitle(text: String) {
         color = MaterialTheme.colorScheme.primary,
         modifier = Modifier.padding(start = 12.dp, top = 12.dp, bottom = 4.dp),
     )
+}
+
+@Composable
+private fun <T> MiniPlayerSegmentedSettingsCard(
+    shape: androidx.compose.ui.graphics.Shape,
+    title: String,
+    subtitle: String,
+    highlightKey: String,
+    options: List<T>,
+    selected: T,
+    onSelect: (T) -> Unit,
+    labelProvider: (T) -> String,
+    iconProvider: ((T) -> ImageVector)? = null,
+) {
+    Surface(
+        shape = shape,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        modifier = Modifier.fillMaxWidth().settingHighlight(highlightKey, shape),
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(title, style = MaterialTheme.typography.titleMedium)
+                Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            ExpressiveConnectedButtonGroup(
+                options = options,
+                selectedOption = selected,
+                onOptionSelected = onSelect,
+                fillMaxWidth = true,
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+                labelProvider = { option ->
+                    Text(
+                        labelProvider(option),
+                        style = MaterialTheme.typography.labelLarge,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                },
+                iconProvider = iconProvider?.let { getIcon ->
+                    { option -> Icon(getIcon(option), contentDescription = null, modifier = Modifier.size(16.dp)) }
+                },
+            )
+        }
+    }
+}
+
+@Composable
+private fun <T> MiniPlayerSegmentedRow(
+    title: String,
+    subtitle: String,
+    options: List<T>,
+    selected: T,
+    onSelect: (T) -> Unit,
+    labelProvider: (T) -> String,
+    iconProvider: ((T) -> ImageVector)? = null,
+) {
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+            Text(
+                subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        ExpressiveConnectedButtonGroup(
+            options = options,
+            selectedOption = selected,
+            onOptionSelected = onSelect,
+            fillMaxWidth = true,
+            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+            labelProvider = { option ->
+                Text(
+                    labelProvider(option),
+                    style = MaterialTheme.typography.labelMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            },
+            iconProvider = iconProvider?.let { getIcon ->
+                { option -> Icon(getIcon(option), contentDescription = null, modifier = Modifier.size(15.dp)) }
+            },
+        )
+    }
 }
 
 /** A row that opens a single-choice dialog, styled like the switch rows around it. */

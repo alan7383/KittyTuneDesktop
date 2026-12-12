@@ -35,6 +35,7 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -181,6 +182,8 @@ internal fun LyricLineText(
     fillWidth: Boolean = true,
     /** The line-by-line sweep, for the current line; ignored when the line has word timings. */
     sweep: LyricSweepSpec? = null,
+    maxLines: Int = Int.MAX_VALUE,
+    overflow: TextOverflow = TextOverflow.Clip,
 ) {
     val words = if (wordSync && isActive) line.words else emptyList()
     val fullWidth = if (fillWidth) Modifier.fillMaxWidth() else Modifier
@@ -218,6 +221,8 @@ internal fun LyricLineText(
                 ),
                 color = if (sweepDone) sweep.brightColor else Color.White, // ignored while a brush is set
                 textAlign = textAlign,
+                maxLines = maxLines,
+                overflow = overflow,
                 modifier = modifier.then(fullWidth).then(textModifier),
                 onTextLayout = {
                     textHeightPx = it.size.height.toFloat().coerceAtLeast(1f)
@@ -231,6 +236,8 @@ internal fun LyricLineText(
             style = if (isActive) activeStyle else inactiveStyle,
             color = litColor,
             textAlign = textAlign,
+            maxLines = maxLines,
+            overflow = overflow,
             modifier = modifier.then(fullWidth).then(textModifier),
             onTextLayout = onTextLayout,
         )
@@ -261,6 +268,8 @@ internal fun LyricLineText(
             text = coloured,
             style = activeStyle,
             textAlign = textAlign,
+            maxLines = maxLines,
+            overflow = overflow,
             modifier = modifier.then(fullWidth).then(textModifier),
             onTextLayout = onTextLayout,
         )
@@ -302,6 +311,8 @@ internal fun LyricLineText(
             style = activeStyle,
             color = waitingColor,
             textAlign = textAlign,
+            maxLines = maxLines,
+            overflow = overflow,
             modifier = fullWidth.then(textModifier),
             onTextLayout = {
                 layout = it
@@ -313,6 +324,8 @@ internal fun LyricLineText(
             style = activeStyle,
             color = activeColor,
             textAlign = textAlign,
+            maxLines = maxLines,
+            overflow = overflow,
             modifier = fullWidth.drawWithContent {
                 val result = layout ?: return@drawWithContent
                 // Read here, in the draw phase: the frame-clock state write invalidates the draw

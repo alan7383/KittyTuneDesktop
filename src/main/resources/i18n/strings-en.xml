@@ -3968,6 +3968,12 @@
     <string name="mini_player_blank_when_idle_desc">Hide title and artist on the mini player while paused or before lyrics are found</string>
     <string name="mini_player_over_full_screen">Show over full screen</string>
     <string name="mini_player_over_full_screen_desc">Keep the mini player visible, on top, while the player or a clip is full screen</string>
+    <string name="mini_player_text_align">Text alignment</string>
+    <string name="mini_player_text_align_desc">Align lyrics and track info to the left, center, or right, adjusting control buttons accordingly</string>
+    <string name="mini_player_controls_side">Controls position</string>
+    <string name="mini_player_controls_side_desc">Choose whether playback buttons sit on the left or right when text is centered</string>
+    <string name="mini_player_lyrics_fill">Lyrics fill animation</string>
+    <string name="mini_player_lyrics_fill_desc">Smoothly fill lyrics in real time as they are sung</string>
     <string name="detail_sort_recent">Recent</string>
     <string name="detail_sort_popular">Popular</string>
     <string name="detail_sort_followers">Most followers</string>

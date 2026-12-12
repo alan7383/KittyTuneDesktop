@@ -10,6 +10,7 @@ import com.alananasss.kittytune.audio.providers.AudioProviderOrderItem
 import com.alananasss.kittytune.audio.ai.AiDetectionManager
 import com.alananasss.kittytune.audio.ai.karaoke.KaraokeManager
 import com.alananasss.kittytune.data.TokenManager
+import com.alananasss.kittytune.data.local.MiniPlayerTextAlign
 import com.alananasss.kittytune.data.local.PlayerBarStyle
 import com.alananasss.kittytune.data.local.PlayerPreferences
 import com.alananasss.kittytune.data.sync.SyncPeers
@@ -341,6 +342,26 @@ internal fun buildSettingsSearchCatalog(os: String): List<SettingsSearchEntry> =
         control("mini_player_style_elongated", "mini_player_style_elongated_desc")
         control("mini_player_transparent_bg", "mini_player_transparent_bg_desc")
         control("mini_player_hover_illumination", "mini_player_hover_illumination_desc")
+        control(
+            "mini_player_text_align",
+            "mini_player_text_align_desc",
+            icon = Icons.Rounded.FormatAlignCenter,
+            aliasKeys = listOf("full_player_align_left", "full_player_align_centre", "full_player_align_right"),
+            aliases = listOf("align", "center", "centre", "left", "right", "alignement", "centrer", "выравнивание", "по центру", "слева", "справа"),
+        )
+        control(
+            "mini_player_controls_side",
+            "mini_player_controls_side_desc",
+            icon = Icons.Rounded.SwapHoriz,
+            aliasKeys = listOf("full_player_align_left", "full_player_align_right"),
+            aliases = listOf("controls", "buttons", "side", "boutons", "кнопки управления", "слева", "справа"),
+        )
+        control(
+            "mini_player_lyrics_fill",
+            "mini_player_lyrics_fill_desc",
+            icon = Icons.Rounded.Animation,
+            aliases = listOf("fill", "karaoke", "animation", "remplissage", "анимация заполнения", "заполнение"),
+        )
         control("mini_player_show_cover", "mini_player_show_cover_desc")
         control("mini_player_cover_as_background", "mini_player_cover_as_background_desc")
         control("mini_player_progress_fill", "mini_player_progress_fill_desc")
@@ -820,6 +841,8 @@ internal fun SettingsSearchEntry.targetKey(prefs: PlayerPreferences, player: Pla
     "pref_instant_skip_silence" -> if (prefs.getSkipSilence()) highlightKey else "pref_skip_silence"
     "floating_bar_corner", "floating_bar_width", "floating_bar_margin", "floating_bar_translucent", "floating_bar_reset" ->
         if (prefs.getPlayerBarStyle() == PlayerBarStyle.FLOATING) highlightKey else "player_shape_floating"
+    "mini_player_controls_side" ->
+        if (prefs.getMiniPlayerTextAlign() == MiniPlayerTextAlign.CENTER) highlightKey else "mini_player_text_align"
     "screensaver_timeout_title" -> if (player.fullPlayerScreensaverEnabled) highlightKey else "pref_screensaver"
     "full_player_cover_feather_amount" -> if (player.fullPlayerCoverFeather) highlightKey else "full_player_cover_feather"
     "pref_lyrics_autoscroll_speed" ->

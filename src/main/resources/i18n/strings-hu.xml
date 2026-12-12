@@ -3958,6 +3958,12 @@
     <string name="mini_player_blank_when_idle_desc">Cím és előadó elrejtése a minilejátszóban szüneteltetéskor vagy amíg nincs dalszöveg</string>
     <string name="mini_player_over_full_screen">Megjelenítés a teljes képernyő felett</string>
     <string name="mini_player_over_full_screen_desc">A mini lejátszó felül, látható marad, amikor a lejátszó vagy egy klip teljes képernyős</string>
+    <string name="mini_player_text_align">Szöveg igazítása</string>
+    <string name="mini_player_text_align_desc">A dalszöveg és a szám adatainak igazítása balra, középre vagy jobbra a vezérlőgombokkal együtt</string>
+    <string name="mini_player_controls_side">Vezérlőgombok oldala</string>
+    <string name="mini_player_controls_side_desc">Válaszd ki, hogy középre igazított szövegnél bal vagy jobb oldalon legyenek a gombok</string>
+    <string name="mini_player_lyrics_fill">Dalszöveg kitöltési animáció</string>
+    <string name="mini_player_lyrics_fill_desc">A dalszöveg folyamatos kitöltése valós időben, éneklés közben</string>
     <string name="detail_sort_recent">Legutóbbi</string>
     <string name="detail_sort_popular">Népszerű</string>
     <string name="detail_sort_followers">Legtöbb követő</string>

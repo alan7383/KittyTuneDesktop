@@ -95,25 +95,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.input.pointer.PointerButton
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.onPointerEvent
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.TextLayoutResult
-import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.DpSize
@@ -125,11 +117,15 @@ import androidx.compose.ui.window.rememberWindowState
 import coil3.compose.AsyncImage
 import com.alananasss.kittytune.core.str
 import com.alananasss.kittytune.data.local.MiniPlayerContentMode
+import com.alananasss.kittytune.data.local.MiniPlayerControlsSide
 import com.alananasss.kittytune.data.local.MiniPlayerStyle
+import com.alananasss.kittytune.data.local.MiniPlayerTextAlign
 import com.alananasss.kittytune.data.local.PlayerPreferences
 import com.alananasss.kittytune.ui.common.Tip
 import com.alananasss.kittytune.ui.player.PlayerViewModel
 import com.alananasss.kittytune.ui.player.lyrics.LyricLine
+import com.alananasss.kittytune.ui.player.lyrics.LyricLineText
+import com.alananasss.kittytune.ui.player.lyrics.LyricSweepSpec
 import com.alananasss.kittytune.ui.player.lyrics.LyricWord
 import com.alananasss.kittytune.ui.player.lyrics.LyricsUtils
 import com.alananasss.kittytune.core.LinuxWindowHelper
@@ -445,6 +441,9 @@ fun MiniLyricsPlayerWindow(
                 val showProgress = remember(prefsSnapshot) { prefs.getMiniPlayerShowProgress() }
                 val coverAsBackground = remember(prefsSnapshot) { prefs.getMiniPlayerCoverAsBackground() }
                 val progressFill = remember(prefsSnapshot) { prefs.getMiniPlayerProgressFill() }
+                val textAlign = remember(prefsSnapshot) { prefs.getMiniPlayerTextAlign() }
+                val controlsSide = remember(prefsSnapshot) { prefs.getMiniPlayerControlsSide() }
+                val lyricsFill = remember(prefsSnapshot) { prefs.getMiniPlayerLyricsFill() }
 
                 val windowInteractionSource = remember { MutableInteractionSource() }
                 val isWindowHovered by windowInteractionSource.collectIsHoveredAsState()
@@ -517,7 +516,7 @@ fun MiniLyricsPlayerWindow(
                             val smoothPosition = com.alananasss.kittytune.ui.player.lyrics.rememberSmoothPosition(
                                 positionMs = { viewModel.uiCurrentPosition },
                                 isPlaying = viewModel.uiIsPlaying,
-                                speed = 1.0f,
+                                speed = viewModel.effectsState.speed,
                             )
                             MiniPlayerAppearance(
                                 artwork = viewModel.uiCurrentTrack?.fullResArtwork,
@@ -539,6 +538,9 @@ fun MiniLyricsPlayerWindow(
                                         transparentBg = transparentBg,
                                         isDragging = isDragging,
                                         blankWhenIdle = blankWhenIdle,
+                                        textAlign = textAlign,
+                                        controlsSide = controlsSide,
+                                        lyricsFill = lyricsFill,
                                     )
                                 } else {
                                     MiniLyricsContent(
@@ -554,6 +556,9 @@ fun MiniLyricsPlayerWindow(
                                         transparentBg = transparentBg,
                                         isDragging = isDragging,
                                         blankWhenIdle = blankWhenIdle,
+                                        textAlign = textAlign,
+                                        controlsSide = controlsSide,
+                                        lyricsFill = lyricsFill,
                                     )
                                 }
                             }
@@ -689,6 +694,9 @@ private fun MiniLyricsContent(
     transparentBg: Boolean = false,
     isDragging: Boolean = false,
     blankWhenIdle: Boolean = false,
+    textAlign: MiniPlayerTextAlign = MiniPlayerTextAlign.START,
+    controlsSide: MiniPlayerControlsSide = MiniPlayerControlsSide.END,
+    lyricsFill: Boolean = true,
 ) {
     val track = viewModel.uiCurrentTrack
     val isPlaying = viewModel.uiIsPlaying
@@ -704,6 +712,7 @@ private fun MiniLyricsContent(
         }
     }
     val activeLine = lyrics.getOrNull(activeIndex)
+    val nextLineStartTime = lyrics.getOrNull(activeIndex + 1)?.startTime
     val lyricLine = activeLine?.takeIf { it.text.isNotBlank() }
     val hasTrackLyrics = lyrics.isNotEmpty() || !viewModel.rawPlainLyrics.isNullOrBlank()
     val textPlan = remember(contentMode, lyricLine != null, isPlaying, blankWhenIdle, hasTrackLyrics) {
@@ -714,6 +723,9 @@ private fun MiniLyricsContent(
             blankWhenIdle = blankWhenIdle,
             hasTrackLyrics = hasTrackLyrics,
         )
+    }
+    val layoutPlan = remember(textAlign, controlsSide) {
+        resolveMiniPlayerLayoutPlan(textAlign, controlsSide)
     }
     val trackInfo = track?.let {
         val artist = it.displayArtist.ifBlank { it.user?.username.orEmpty() }
@@ -739,198 +751,136 @@ private fun MiniLyricsContent(
         } else null
     }
 
+    val coverSlot: @Composable () -> Unit = {
+        if (showCover) {
+            MiniPlayerCover(
+                artwork = track?.fullResArtwork,
+                size = artSize,
+                cornerRadius = 12.dp,
+                iconSize = 24.dp,
+                backgroundAlpha = 1f,
+            )
+        }
+    }
+    val controlsSlot: @Composable () -> Unit = {
+        if (showAdditional || showPlayback) {
+            AnimatedVisibility(
+                visible = controlsVisible,
+                enter = fadeIn(tween(150)),
+                exit = fadeOut(tween(150))
+            ) {
+                MiniPlayerControlButtons(
+                    viewModel = viewModel,
+                    hasTrack = track != null,
+                    isPlaying = isPlaying,
+                    showPlayback = showPlayback,
+                    showAdditional = showAdditional,
+                    likeAtEnd = layoutPlan.controlsAtStart,
+                    compact = false,
+                )
+            }
+        }
+    }
+
     Box(
         modifier = Modifier
             .fillMaxSize()
             .hoverable(interactionSource)
     ) {
-        Row(
+        MiniPlayerBarLayout(
+            textAlign = textAlign,
+            spacing = 12.dp,
             modifier = Modifier
                 .fillMaxSize()
                 .padding(horizontal = 14.dp, vertical = vPadding),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            // Thumbnail Album Cover or Logo
-            if (showCover) {
-                Box(
-                    modifier = Modifier
-                        .size(artSize)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(MaterialTheme.colorScheme.surfaceVariant),
-                    contentAlignment = Alignment.Center
-                ) {
-                    if (track?.fullResArtwork != null && track.fullResArtwork.isNotBlank()) {
-                        AsyncImage(
-                            model = track.fullResArtwork,
-                            contentDescription = null,
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.fillMaxSize()
-                        )
-                    } else {
-                        Icon(
-                            imageVector = Icons.Rounded.MusicNote,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(24.dp)
-                        )
-                    }
-                }
+            startSlot = if (layoutPlan.controlsAtStart) controlsSlot else coverSlot,
+            endSlot = if (layoutPlan.controlsAtStart) coverSlot else controlsSlot,
+        ) { availableWidth ->
+            val maxChars = remember(availableWidth) {
+                (availableWidth.value / 9.2f).toInt().coerceIn(18, 90)
             }
-
-            // Center Area: The Active Single Lyric Line (with smart chunking for long lines)
-            BoxWithConstraints(
-                modifier = Modifier.weight(1f),
-                contentAlignment = Alignment.CenterStart
-            ) {
-                val maxChars = remember(maxWidth) {
-                    (maxWidth.value / 9.2f).toInt().coerceIn(18, 90)
+            when {
+                track == null -> {
+                    Column(
+                        verticalArrangement = Arrangement.Center,
+                        horizontalAlignment = layoutPlan.horizontalAlignment,
+                    ) {
+                        Text(
+                            text = "KittyTune",
+                            style = MaterialTheme.typography.titleMedium.copy(shadow = textShadow),
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary,
+                            textAlign = layoutPlan.textAlign,
+                        )
+                        Text(
+                            text = str("mini_player_no_track"),
+                            style = MaterialTheme.typography.bodySmall.copy(shadow = textShadow),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = layoutPlan.textAlign,
+                        )
+                    }
                 }
-                when {
-                    track == null -> {
-                        Column(verticalArrangement = Arrangement.Center) {
-                            Text(
-                                text = "KittyTune",
-                                style = MaterialTheme.typography.titleMedium.copy(shadow = textShadow),
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                            Text(
-                                text = str("mini_player_no_track"),
-                                style = MaterialTheme.typography.bodySmall.copy(shadow = textShadow),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-                    lyricLine != null && textPlan.showLyrics && textPlan.showTrackInfo -> {
-                        Column(verticalArrangement = Arrangement.Center) {
-                            MiniLyricDisplay(
-                                line = lyricLine,
-                                positionMs = { smoothPosition.value + viewModel.lyricsOffset },
-                                wordSync = viewModel.isWordSyncEnabled,
-                                fillEffect = viewModel.isAppleMusicEffectEnabled,
-                                maxChunkChars = maxChars,
-                                textShadow = textShadow,
-                            )
-                            Text(
-                                text = trackInfo,
-                                style = MaterialTheme.typography.bodySmall.copy(shadow = textShadow),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
-                    lyricLine != null && textPlan.showLyrics -> {
+                lyricLine != null && textPlan.showLyrics && textPlan.showTrackInfo -> {
+                    Column(
+                        verticalArrangement = Arrangement.Center,
+                        horizontalAlignment = layoutPlan.horizontalAlignment,
+                    ) {
                         MiniLyricDisplay(
                             line = lyricLine,
                             positionMs = { smoothPosition.value + viewModel.lyricsOffset },
-                            wordSync = viewModel.isWordSyncEnabled,
-                            fillEffect = viewModel.isAppleMusicEffectEnabled,
+                            fillAnimation = lyricsFill,
+                            sweepEnabled = viewModel.lyricsSweepEnabled,
+                            nextLineStartTime = nextLineStartTime,
                             maxChunkChars = maxChars,
                             textShadow = textShadow,
+                            textAlign = layoutPlan.textAlign,
+                            contentAlignment = layoutPlan.contentAlignment,
+                        )
+                        Text(
+                            text = trackInfo,
+                            style = MaterialTheme.typography.bodySmall.copy(shadow = textShadow),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = layoutPlan.textAlign,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
-                    textPlan.showTrackInfo -> {
-                        Column(verticalArrangement = Arrangement.Center) {
-                            Text(
-                                text = track.title.orEmpty(),
-                                style = MaterialTheme.typography.titleMedium.copy(shadow = textShadow),
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Text(
-                                text = track.displayArtist.ifBlank { track.user?.username.orEmpty() }.ifBlank { str("mini_player_instrumental") },
-                                style = MaterialTheme.typography.bodySmall.copy(shadow = textShadow),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
-                    else -> Spacer(Modifier.fillMaxWidth())
                 }
-            }
-
-            // Action Controls
-            if (showAdditional || showPlayback) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(2.dp)
-                ) {
-                    AnimatedVisibility(
-                        visible = controlsVisible,
-                        enter = fadeIn(tween(150)),
-                        exit = fadeOut(tween(150))
+                lyricLine != null && textPlan.showLyrics -> {
+                    MiniLyricDisplay(
+                        line = lyricLine,
+                        positionMs = { smoothPosition.value + viewModel.lyricsOffset },
+                        fillAnimation = lyricsFill,
+                        sweepEnabled = viewModel.lyricsSweepEnabled,
+                        nextLineStartTime = nextLineStartTime,
+                        maxChunkChars = maxChars,
+                        textShadow = textShadow,
+                        textAlign = layoutPlan.textAlign,
+                        contentAlignment = layoutPlan.contentAlignment,
+                    )
+                }
+                textPlan.showTrackInfo -> {
+                    Column(
+                        verticalArrangement = Arrangement.Center,
+                        horizontalAlignment = layoutPlan.horizontalAlignment,
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            if (showAdditional && track != null) {
-                                IconButton(
-                                    onClick = { viewModel.toggleLike() },
-                                    modifier = Modifier.size(32.dp).pointerHoverIcon(androidx.compose.ui.input.pointer.PointerIcon.Hand),
-                                    shapes = IconButtonDefaults.shapes()
-                                ) {
-                                    Icon(
-                                        imageVector = if (viewModel.uiIsLiked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-                                        contentDescription = "Like",
-                                        tint = if (viewModel.uiIsLiked) MaterialTheme.colorScheme.primary
-                                               else MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                }
-                            }
-
-                            if (showPlayback) {
-                                IconButton(
-                                    onClick = { viewModel.smartPrevious() },
-                                    modifier = Modifier.size(32.dp).pointerHoverIcon(androidx.compose.ui.input.pointer.PointerIcon.Hand),
-                                    shapes = IconButtonDefaults.shapes()
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.SkipPrevious,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                }
-
-                                IconButton(
-                                    onClick = { viewModel.togglePlayPause() },
-                                    modifier = Modifier.size(36.dp).pointerHoverIcon(androidx.compose.ui.input.pointer.PointerIcon.Hand),
-                                    shapes = IconButtonDefaults.shapes()
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(30.dp)
-                                            .clip(CircleShape)
-                                            .background(MaterialTheme.colorScheme.primary),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Icon(
-                                            imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                                            contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.onPrimary,
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                    }
-                                }
-
-                                IconButton(
-                                    onClick = { viewModel.playNext() },
-                                    modifier = Modifier.size(32.dp).pointerHoverIcon(androidx.compose.ui.input.pointer.PointerIcon.Hand),
-                                    shapes = IconButtonDefaults.shapes()
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.SkipNext,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                }
-                            }
-                        }
+                        Text(
+                            text = track.title.orEmpty(),
+                            style = MaterialTheme.typography.titleMedium.copy(shadow = textShadow),
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            textAlign = layoutPlan.textAlign,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = track.displayArtist.ifBlank { track.user?.username.orEmpty() }.ifBlank { str("mini_player_instrumental") },
+                            style = MaterialTheme.typography.bodySmall.copy(shadow = textShadow),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = layoutPlan.textAlign,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
                 }
             }
@@ -978,6 +928,9 @@ private fun MiniLyricsElongatedContent(
     transparentBg: Boolean = false,
     isDragging: Boolean = false,
     blankWhenIdle: Boolean = false,
+    textAlign: MiniPlayerTextAlign = MiniPlayerTextAlign.START,
+    controlsSide: MiniPlayerControlsSide = MiniPlayerControlsSide.END,
+    lyricsFill: Boolean = true,
 ) {
     val track = viewModel.uiCurrentTrack
     val isPlaying = viewModel.uiIsPlaying
@@ -993,6 +946,7 @@ private fun MiniLyricsElongatedContent(
         }
     }
     val activeLine = lyrics.getOrNull(activeIndex)
+    val nextLineStartTime = lyrics.getOrNull(activeIndex + 1)?.startTime
     val lyricLine = activeLine?.takeIf { it.text.isNotBlank() }
     val hasTrackLyrics = lyrics.isNotEmpty() || !viewModel.rawPlainLyrics.isNullOrBlank()
     val textPlan = remember(contentMode, lyricLine != null, isPlaying, blankWhenIdle, hasTrackLyrics) {
@@ -1003,6 +957,9 @@ private fun MiniLyricsElongatedContent(
             blankWhenIdle = blankWhenIdle,
             hasTrackLyrics = hasTrackLyrics,
         )
+    }
+    val layoutPlan = remember(textAlign, controlsSide) {
+        resolveMiniPlayerLayoutPlan(textAlign, controlsSide)
     }
     val trackInfo = remember(track?.title, track?.displayArtist, track?.user?.username) {
         val current = track
@@ -1028,201 +985,134 @@ private fun MiniLyricsElongatedContent(
         } else null
     }
 
+    val coverSlot: @Composable () -> Unit = {
+        if (showCover) {
+            val coverSize = (windowHeight.value - 12f).coerceIn(18f, 28f).dp
+            MiniPlayerCover(
+                artwork = track?.fullResArtwork,
+                size = coverSize,
+                cornerRadius = 6.dp,
+                iconSize = (coverSize.value * 0.7f).dp,
+                backgroundAlpha = if (transparentBg) 0.6f else 1f,
+            )
+        }
+    }
+    val controlsSlot: @Composable () -> Unit = {
+        if (showAdditional || showPlayback) {
+            AnimatedVisibility(
+                visible = controlsVisible,
+                enter = fadeIn(tween(150)),
+                exit = fadeOut(tween(150))
+            ) {
+                MiniPlayerControlButtons(
+                    viewModel = viewModel,
+                    hasTrack = track != null,
+                    isPlaying = isPlaying,
+                    showPlayback = showPlayback,
+                    showAdditional = showAdditional,
+                    likeAtEnd = layoutPlan.controlsAtStart,
+                    compact = true,
+                )
+            }
+        }
+    }
+
     Box(
         modifier = Modifier
             .fillMaxSize()
             .hoverable(interactionSource)
     ) {
-        Row(
+        MiniPlayerBarLayout(
+            textAlign = textAlign,
+            spacing = 8.dp,
             modifier = Modifier
                 .fillMaxSize()
                 .padding(horizontal = 10.dp, vertical = 2.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            // Optional miniature album cover or music note icon
-            if (showCover) {
-                val coverSize = (windowHeight.value - 12f).coerceIn(18f, 28f).dp
-                Box(
-                    modifier = Modifier
-                        .size(coverSize)
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (transparentBg) 0.6f else 1f)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    if (track?.fullResArtwork != null && track.fullResArtwork.isNotBlank()) {
-                        AsyncImage(
-                            model = track.fullResArtwork,
-                            contentDescription = null,
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.fillMaxSize()
-                        )
-                    } else {
-                        Icon(
-                            imageVector = Icons.Rounded.MusicNote,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size((coverSize.value * 0.7f).dp)
-                        )
-                    }
-                }
+            startSlot = if (layoutPlan.controlsAtStart) controlsSlot else coverSlot,
+            endSlot = if (layoutPlan.controlsAtStart) coverSlot else controlsSlot,
+        ) { availableWidth ->
+            val maxChars = remember(availableWidth) {
+                (availableWidth.value / 8.5f).toInt().coerceIn(20, 140)
             }
 
-            // Center: Single line text (Lyrics or Title • Artist or KittyTune)
-            BoxWithConstraints(
-                modifier = Modifier.weight(1f),
-                contentAlignment = Alignment.CenterStart
-            ) {
-                val availableWidth = maxWidth
-                val maxChars = remember(availableWidth) {
-                    (availableWidth.value / 8.5f).toInt().coerceIn(20, 140)
+            when {
+                track == null -> {
+                    Text(
+                        text = "KittyTune",
+                        style = MaterialTheme.typography.bodyMedium.copy(
+                            fontWeight = FontWeight.Bold,
+                            shadow = textShadow,
+                        ),
+                        color = MaterialTheme.colorScheme.primary,
+                        textAlign = layoutPlan.textAlign,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
-
-                when {
-                    track == null -> {
-                        Text(
-                            text = "KittyTune",
-                            style = MaterialTheme.typography.bodyMedium.copy(
-                                fontWeight = FontWeight.Bold,
-                                shadow = textShadow,
-                            ),
-                            color = MaterialTheme.colorScheme.primary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                    lyricLine != null && textPlan.showLyrics && textPlan.showTrackInfo -> {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                text = trackInfo,
-                                style = MaterialTheme.typography.bodySmall.copy(shadow = textShadow),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.widthIn(max = availableWidth * 0.42f)
-                            )
-                            Text(
-                                text = "  ·  ",
-                                style = MaterialTheme.typography.bodySmall.copy(shadow = textShadow),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-                                maxLines = 1
-                            )
-                            Box(modifier = Modifier.weight(1f)) {
-                                MiniLyricDisplay(
-                                    line = lyricLine,
-                                    positionMs = { smoothPosition.value + viewModel.lyricsOffset },
-                                    wordSync = viewModel.isWordSyncEnabled,
-                                    fillEffect = viewModel.isAppleMusicEffectEnabled,
-                                    maxChunkChars = maxChars,
-                                    textShadow = textShadow,
-                                    compact = true,
-                                )
-                            }
-                        }
-                    }
-                    lyricLine != null && textPlan.showLyrics -> {
-                        MiniLyricDisplay(
-                            line = lyricLine,
-                            positionMs = { smoothPosition.value + viewModel.lyricsOffset },
-                            wordSync = viewModel.isWordSyncEnabled,
-                            fillEffect = viewModel.isAppleMusicEffectEnabled,
-                            maxChunkChars = maxChars,
-                            textShadow = textShadow,
-                            compact = true,
-                        )
-                    }
-                    textPlan.showTrackInfo -> {
+                lyricLine != null && textPlan.showLyrics && textPlan.showTrackInfo -> {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
                             text = trackInfo,
-                            style = MaterialTheme.typography.bodyMedium.copy(
-                                fontWeight = FontWeight.SemiBold,
-                                shadow = textShadow,
-                            ),
-                            color = MaterialTheme.colorScheme.onSurface,
+                            style = MaterialTheme.typography.bodySmall.copy(shadow = textShadow),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.widthIn(max = availableWidth * 0.42f)
                         )
+                        Text(
+                            text = "  ·  ",
+                            style = MaterialTheme.typography.bodySmall.copy(shadow = textShadow),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                            maxLines = 1
+                        )
+                        BoxWithConstraints(
+                            modifier = Modifier.weight(1f, fill = false),
+                            contentAlignment = layoutPlan.contentAlignment,
+                        ) {
+                            val lyricChars = remember(maxWidth) {
+                                (maxWidth.value / 8.5f).toInt().coerceIn(14, 140)
+                            }
+                            MiniLyricDisplay(
+                                line = lyricLine,
+                                positionMs = { smoothPosition.value + viewModel.lyricsOffset },
+                                fillAnimation = lyricsFill,
+                                sweepEnabled = viewModel.lyricsSweepEnabled,
+                                nextLineStartTime = nextLineStartTime,
+                                maxChunkChars = lyricChars,
+                                textShadow = textShadow,
+                                compact = true,
+                                textAlign = layoutPlan.textAlign,
+                                contentAlignment = layoutPlan.contentAlignment,
+                            )
+                        }
                     }
-                    else -> Spacer(Modifier.fillMaxWidth())
                 }
-            }
-
-            // Compact Action Controls
-            if (showAdditional || showPlayback) {
-                AnimatedVisibility(
-                    visible = controlsVisible,
-                    enter = fadeIn(tween(150)),
-                    exit = fadeOut(tween(150))
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(1.dp)
-                    ) {
-                        if (showAdditional && track != null) {
-                            IconButton(
-                                onClick = { viewModel.toggleLike() },
-                                modifier = Modifier.size(26.dp).pointerHoverIcon(androidx.compose.ui.input.pointer.PointerIcon.Hand),
-                                shapes = IconButtonDefaults.shapes()
-                            ) {
-                                Icon(
-                                    imageVector = if (viewModel.uiIsLiked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-                                    contentDescription = "Like",
-                                    tint = if (viewModel.uiIsLiked) MaterialTheme.colorScheme.primary
-                                           else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(15.dp)
-                                )
-                            }
-                        }
-
-                        if (showPlayback) {
-                            IconButton(
-                                onClick = { viewModel.smartPrevious() },
-                                modifier = Modifier.size(26.dp).pointerHoverIcon(androidx.compose.ui.input.pointer.PointerIcon.Hand),
-                                shapes = IconButtonDefaults.shapes()
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.SkipPrevious,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(15.dp)
-                                )
-                            }
-
-                            IconButton(
-                                onClick = { viewModel.togglePlayPause() },
-                                modifier = Modifier.size(28.dp).pointerHoverIcon(androidx.compose.ui.input.pointer.PointerIcon.Hand),
-                                shapes = IconButtonDefaults.shapes()
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(24.dp)
-                                        .clip(CircleShape)
-                                        .background(MaterialTheme.colorScheme.primary),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.onPrimary,
-                                        modifier = Modifier.size(15.dp)
-                                    )
-                                }
-                            }
-
-                            IconButton(
-                                onClick = { viewModel.playNext() },
-                                modifier = Modifier.size(26.dp).pointerHoverIcon(androidx.compose.ui.input.pointer.PointerIcon.Hand),
-                                shapes = IconButtonDefaults.shapes()
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.SkipNext,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(15.dp)
-                                )
-                            }
-                        }
-                    }
+                lyricLine != null && textPlan.showLyrics -> {
+                    MiniLyricDisplay(
+                        line = lyricLine,
+                        positionMs = { smoothPosition.value + viewModel.lyricsOffset },
+                        fillAnimation = lyricsFill,
+                        sweepEnabled = viewModel.lyricsSweepEnabled,
+                        nextLineStartTime = nextLineStartTime,
+                        maxChunkChars = maxChars,
+                        textShadow = textShadow,
+                        compact = true,
+                        textAlign = layoutPlan.textAlign,
+                        contentAlignment = layoutPlan.contentAlignment,
+                    )
+                }
+                textPlan.showTrackInfo -> {
+                    Text(
+                        text = trackInfo,
+                        style = MaterialTheme.typography.bodyMedium.copy(
+                            fontWeight = FontWeight.SemiBold,
+                            shadow = textShadow,
+                        ),
+                        color = MaterialTheme.colorScheme.onSurface,
+                        textAlign = layoutPlan.textAlign,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
             }
         }
@@ -1252,22 +1142,278 @@ private fun MiniLyricsElongatedContent(
     }
 }
 
+@Composable
+private fun MiniPlayerCover(
+    artwork: String?,
+    size: Dp,
+    cornerRadius: Dp,
+    iconSize: Dp,
+    backgroundAlpha: Float,
+) {
+    Box(
+        modifier = Modifier
+            .size(size)
+            .clip(RoundedCornerShape(cornerRadius))
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = backgroundAlpha)),
+        contentAlignment = Alignment.Center
+    ) {
+        if (!artwork.isNullOrBlank()) {
+            AsyncImage(
+                model = artwork,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
+            )
+        } else {
+            Icon(
+                imageVector = Icons.Rounded.MusicNote,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(iconSize)
+            )
+        }
+    }
+}
+
+@Composable
+private fun MiniPlayerControlButtons(
+    viewModel: PlayerViewModel,
+    hasTrack: Boolean,
+    isPlaying: Boolean,
+    showPlayback: Boolean,
+    showAdditional: Boolean,
+    likeAtEnd: Boolean,
+    compact: Boolean,
+) {
+    val sideButtonSize = if (compact) 26.dp else 32.dp
+    val playButtonSize = if (compact) 28.dp else 36.dp
+    val playCircleSize = if (compact) 24.dp else 30.dp
+    val iconSize = if (compact) 15.dp else 18.dp
+    val spacing = if (compact) 1.dp else 0.dp
+
+    val likeButton: @Composable () -> Unit = {
+        if (showAdditional && hasTrack) {
+            IconButton(
+                onClick = { viewModel.toggleLike() },
+                modifier = Modifier.size(sideButtonSize).pointerHoverIcon(PointerIcon.Hand),
+                shapes = IconButtonDefaults.shapes()
+            ) {
+                Icon(
+                    imageVector = if (viewModel.uiIsLiked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                    contentDescription = "Like",
+                    tint = if (viewModel.uiIsLiked) MaterialTheme.colorScheme.primary
+                    else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(iconSize)
+                )
+            }
+        }
+    }
+
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(spacing)
+    ) {
+        if (!likeAtEnd) likeButton()
+        if (showPlayback) {
+            IconButton(
+                onClick = { viewModel.smartPrevious() },
+                modifier = Modifier.size(sideButtonSize).pointerHoverIcon(PointerIcon.Hand),
+                shapes = IconButtonDefaults.shapes()
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.SkipPrevious,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(iconSize)
+                )
+            }
+
+            IconButton(
+                onClick = { viewModel.togglePlayPause() },
+                modifier = Modifier.size(playButtonSize).pointerHoverIcon(PointerIcon.Hand),
+                shapes = IconButtonDefaults.shapes()
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(playCircleSize)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.primary),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onPrimary,
+                        modifier = Modifier.size(iconSize)
+                    )
+                }
+            }
+
+            IconButton(
+                onClick = { viewModel.playNext() },
+                modifier = Modifier.size(sideButtonSize).pointerHoverIcon(PointerIcon.Hand),
+                shapes = IconButtonDefaults.shapes()
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.SkipNext,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(iconSize)
+                )
+            }
+        }
+        if (likeAtEnd) likeButton()
+    }
+}
+
 /**
- * Displays a single lyric line with smooth karaoke fill.
+ * Places the mini player's start accessory (cover or controls), text, and end accessory across the bar.
+ *
+ * When [textAlign] is [MiniPlayerTextAlign.CENTER], the text sits at the bar's own horizontal centre whenever it
+ * fits between the two sides, and slides only as far as needed to stay clear of them — so hovering to reveal
+ * controls never jerks a short line sideways, and narrow windows still give the text every pixel between the sides.
+ */
+@Composable
+internal fun MiniPlayerBarLayout(
+    textAlign: MiniPlayerTextAlign,
+    spacing: Dp,
+    modifier: Modifier = Modifier,
+    startSlot: @Composable () -> Unit,
+    endSlot: @Composable () -> Unit,
+    textSlot: @Composable (availableWidth: Dp) -> Unit,
+) {
+    SubcomposeLayout(modifier) { constraints ->
+        val totalWidth = constraints.maxWidth
+        val totalHeight = constraints.maxHeight
+        val gapPx = spacing.roundToPx()
+        val loose = constraints.copy(minWidth = 0, minHeight = 0)
+
+        val startPlaceables = subcompose("start", startSlot).map { it.measure(loose) }
+        val endPlaceables = subcompose("end", endSlot).map { it.measure(loose) }
+
+        val startWidth = startPlaceables.maxOfOrNull { it.width } ?: 0
+        val endWidth = endPlaceables.maxOfOrNull { it.width } ?: 0
+
+        val leftEdge = if (startWidth > 0) startWidth + gapPx else 0
+        val rightEdge = if (endWidth > 0) endWidth + gapPx else 0
+        val availableWidthPx = (totalWidth - leftEdge - rightEdge).coerceAtLeast(0)
+        val availableWidthDp = availableWidthPx.toDp()
+
+        val textConstraints = constraints.copy(
+            minWidth = 0,
+            maxWidth = availableWidthPx,
+            minHeight = 0,
+        )
+        val textPlaceables = subcompose("text") { textSlot(availableWidthDp) }.map { it.measure(textConstraints) }
+        val textWidth = textPlaceables.maxOfOrNull { it.width } ?: 0
+
+        val textX = computeMiniPlayerTextX(
+            totalWidth = totalWidth,
+            leftEdge = leftEdge,
+            rightEdge = rightEdge,
+            textWidth = textWidth,
+            textAlign = textAlign,
+        )
+
+        layout(totalWidth, totalHeight) {
+            startPlaceables.forEach { p ->
+                p.placeRelative(0, (totalHeight - p.height) / 2)
+            }
+            endPlaceables.forEach { p ->
+                p.placeRelative(totalWidth - p.width, (totalHeight - p.height) / 2)
+            }
+            textPlaceables.forEach { p ->
+                p.placeRelative(textX, (totalHeight - p.height) / 2)
+            }
+        }
+    }
+}
+
+/** Resolved horizontal placement of the mini player's cover, text, and controls. */
+internal data class MiniPlayerLayoutPlan(
+    val textAlign: TextAlign,
+    val horizontalAlignment: Alignment.Horizontal,
+    val contentAlignment: Alignment,
+    val controlsAtStart: Boolean,
+    val coverAtStart: Boolean,
+)
+
+internal fun resolveMiniPlayerLayoutPlan(
+    textAlign: MiniPlayerTextAlign,
+    controlsSide: MiniPlayerControlsSide,
+): MiniPlayerLayoutPlan {
+    val controlsAtStart = when (textAlign) {
+        MiniPlayerTextAlign.START -> false
+        MiniPlayerTextAlign.END -> true
+        MiniPlayerTextAlign.CENTER -> controlsSide == MiniPlayerControlsSide.START
+    }
+    return MiniPlayerLayoutPlan(
+        textAlign = when (textAlign) {
+            MiniPlayerTextAlign.START -> TextAlign.Start
+            MiniPlayerTextAlign.CENTER -> TextAlign.Center
+            MiniPlayerTextAlign.END -> TextAlign.End
+        },
+        horizontalAlignment = when (textAlign) {
+            MiniPlayerTextAlign.START -> Alignment.Start
+            MiniPlayerTextAlign.CENTER -> Alignment.CenterHorizontally
+            MiniPlayerTextAlign.END -> Alignment.End
+        },
+        contentAlignment = when (textAlign) {
+            MiniPlayerTextAlign.START -> Alignment.CenterStart
+            MiniPlayerTextAlign.CENTER -> Alignment.Center
+            MiniPlayerTextAlign.END -> Alignment.CenterEnd
+        },
+        controlsAtStart = controlsAtStart,
+        coverAtStart = !controlsAtStart,
+    )
+}
+
+internal fun computeMiniPlayerTextX(
+    totalWidth: Int,
+    leftEdge: Int,
+    rightEdge: Int,
+    textWidth: Int,
+    textAlign: MiniPlayerTextAlign,
+): Int {
+    val maxStart = (totalWidth - rightEdge - textWidth).coerceAtLeast(leftEdge)
+    return when (textAlign) {
+        MiniPlayerTextAlign.START -> leftEdge
+        MiniPlayerTextAlign.END -> maxStart
+        MiniPlayerTextAlign.CENTER -> ((totalWidth - textWidth) / 2).coerceIn(leftEdge, maxStart)
+    }
+}
+
+/**
+ * Displays a single lyric line using the same shared fill renderer as every other lyrics view.
  * If the line exceeds visible length, it partitions the line into natural readable chunks
  * and seamlessly transitions to the next part of the line when the voice progresses through it.
  */
 @Composable
-private fun MiniLyricDisplay(
+internal fun MiniLyricDisplay(
     line: LyricLine,
     positionMs: () -> Float,
-    wordSync: Boolean,
-    fillEffect: Boolean,
+    fillAnimation: Boolean = true,
+    sweepEnabled: Boolean = false,
+    nextLineStartTime: Long? = null,
     maxChunkChars: Int = 36,
     textShadow: androidx.compose.ui.graphics.Shadow? = null,
     compact: Boolean = false,
+    textAlign: TextAlign = TextAlign.Start,
+    contentAlignment: Alignment = Alignment.CenterStart,
 ) {
-    val chunks = remember(line, wordSync, maxChunkChars) { miniLyricChunks(line, wordSync, maxChunkChars) }
+    val isLineTimed = line.words.isEmpty()
+    val useSweep = fillAnimation && isLineTimed && sweepEnabled
+    val useWordFill = fillAnimation && !useSweep
+    // Keep chunk partitioning independent of fill/sweep toggles so flipping the setting updates in place
+    // instead of sliding the same line out and back in.
+    val chunks = remember(line, maxChunkChars, nextLineStartTime) {
+        miniLyricChunks(
+            line = line,
+            wordSync = true,
+            maxChunkChars = maxChunkChars,
+            fallbackEndMs = nextLineStartTime,
+        )
+    }
 
     // Determine which chunk is active based on current playback progress. Derived, so the chunk
     // switch is what recomposes this display, not the per-frame position underneath it.
@@ -1277,134 +1423,98 @@ private fun MiniLyricDisplay(
     val currentChunk = chunks.getOrElse(activeChunkIndex) { chunks.first() }
 
     AnimatedContent(
-        targetState = currentChunk,
+        targetState = line.startTime to currentChunk,
         transitionSpec = {
             (slideInVertically { height -> height / 2 } + fadeIn(tween(200)))
                 .togetherWith(slideOutVertically { height -> -height / 2 } + fadeOut(tween(200)))
         },
+        contentAlignment = contentAlignment,
         label = "miniLyricChunkAnimation"
-    ) { chunk ->
-        val chunkWords = chunk.words
-        val chunkText = chunk.text
+    ) { (_, chunk) ->
+        val displayChunk = remember(chunk) { trimChunkEdges(chunk) }
+        val effectiveLineEnd = line.endTime.takeIf { it > line.startTime }
+            ?: nextLineStartTime?.takeIf { it > line.startTime }
+            ?: (line.startTime + 4_000L)
+        val chunkStart = if (displayChunk.endTime > displayChunk.startTime) displayChunk.startTime else line.startTime
+        val chunkEnd = if (displayChunk.endTime > displayChunk.startTime) displayChunk.endTime else effectiveLineEnd
+        val chunkLine = remember(displayChunk, chunkStart, chunkEnd) {
+            LyricLine(
+                text = displayChunk.text,
+                startTime = chunkStart,
+                endTime = chunkEnd,
+                words = displayChunk.words,
+            )
+        }
 
         val baseStyle = if (compact) {
             MaterialTheme.typography.bodyMedium.copy(shadow = textShadow)
         } else {
             MaterialTheme.typography.titleMedium.copy(shadow = textShadow)
         }
-
-        val sweepPrefs = remember { com.alananasss.kittytune.data.local.PlayerPreferences() }
-        val sweepEnabled by remember { sweepPrefs.lyricsSweepEnabledFlow() }
-            .collectAsState(initial = sweepPrefs.getLyricsSweepEnabled())
-        if ((chunkWords.isEmpty() || !wordSync) && sweepEnabled && line.endTime > line.startTime) {
-            // The Sweep line animation (Android PR #83): the line fills top to bottom as it is sung. Read in the
-            // draw phase, so the per-frame position redraws the line without recomposing it.
+        val hasFillWords = useWordFill && chunkLine.words.isNotEmpty()
+        val style = baseStyle.copy(
+            fontWeight = when {
+                hasFillWords && compact -> FontWeight.Bold
+                hasFillWords -> FontWeight.ExtraBold
+                compact -> FontWeight.SemiBold
+                else -> FontWeight.Bold
+            }
+        )
+        val activeColor = if (hasFillWords) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+        val unsungColor = if (textShadow != null) {
+            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f)
+        } else {
+            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
+        }
+        val sweepSpec = if (useSweep && chunkEnd > chunkStart) {
             val bright = MaterialTheme.colorScheme.onSurface
-            val dim = bright.copy(alpha = 0.45f)
-            Text(
-                text = chunkText,
-                style = baseStyle.copy(fontWeight = if (compact) FontWeight.SemiBold else FontWeight.Bold),
-                color = bright,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.drawWithContent {
-                    val progress = ((positionMs() - line.startTime) / (line.endTime - line.startTime).toFloat()).coerceIn(0f, 1f)
-                    drawContent()
-                    if (progress < 1f) {
-                        val band = progress * size.height
-                        // Dim what the band has not reached yet; above it the line keeps its full colour.
-                        drawRect(
-                            brush = androidx.compose.ui.graphics.Brush.verticalGradient(
-                                colors = listOf(androidx.compose.ui.graphics.Color.Transparent, androidx.compose.ui.graphics.Color.Black.copy(alpha = 1f - dim.alpha)),
-                                startY = band - 6f,
-                                endY = band + 6f,
-                            ),
-                            blendMode = androidx.compose.ui.graphics.BlendMode.DstOut,
-                        )
-                    }
-                }.graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen },
-            )
-        } else if (chunkWords.isEmpty() || !wordSync) {
-            Text(
-                text = chunkText,
-                style = baseStyle.copy(fontWeight = if (compact) FontWeight.SemiBold else FontWeight.Bold),
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+            LyricSweepSpec(
+                brightColor = bright,
+                dimColor = bright.copy(alpha = 0.45f),
+                progress = {
+                    ((positionMs() - chunkStart) / (chunkEnd - chunkStart).toFloat()).coerceIn(0f, 1f)
+                },
             )
         } else {
-            val ranges = remember(chunkWords) {
-                var start = 0
-                chunkWords.map { word ->
-                    val range = start to start + word.text.length
-                    start += word.text.length
-                    range
-                }
-            }
-
-            val activeColor = MaterialTheme.colorScheme.primary
-            val unsungColor = if (textShadow != null) {
-                MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f)
-            } else {
-                MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
-            }
-            val style = baseStyle.copy(fontWeight = if (compact) FontWeight.Bold else FontWeight.ExtraBold)
-
-            if (!fillEffect) {
-                // Derived: the string only changes when a word flips from unsung to sung, not per frame.
-                val coloured by remember(chunkWords, activeColor, unsungColor, positionMs) {
-                    derivedStateOf {
-                        buildAnnotatedString {
-                            for (word in chunkWords) {
-                                val reached = positionMs() >= word.startTime
-                                withStyle(SpanStyle(color = if (reached) activeColor else unsungColor)) {
-                                    append(word.text)
-                                }
-                            }
-                        }
-                    }
-                }
-                Text(
-                    text = coloured,
-                    style = style,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            } else {
-                var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
-
-                Box {
-                    Text(
-                        text = chunkText,
-                        style = style,
-                        color = unsungColor,
-                        maxLines = 1,
-                        onTextLayout = { layout = it }
-                    )
-                    Text(
-                        text = chunkText,
-                        style = style,
-                        color = activeColor,
-                        maxLines = 1,
-                        modifier = Modifier.drawWithContent {
-                            val res = layout ?: return@drawWithContent
-                            // Read in the draw phase: the per-frame position invalidates the draw
-                            // only, clamped to the line's end so the fill completes, never overruns.
-                            val rawPosition = positionMs()
-                            val position = if (line.endTime > line.startTime) {
-                                rawPosition.coerceAtMost(line.endTime.toFloat())
-                            } else {
-                                rawPosition
-                            }
-                            clipPath(sungPath(res, chunkWords, ranges, chunkText.length, position)) {
-                                this@drawWithContent.drawContent()
-                            }
-                        }
-                    )
-                }
-            }
+            null
         }
+
+        LyricLineText(
+            line = chunkLine,
+            isActive = true,
+            positionMs = positionMs,
+            wordSync = hasFillWords,
+            fillEffect = hasFillWords,
+            activeStyle = style,
+            inactiveStyle = style,
+            activeColor = activeColor,
+            inactiveColor = unsungColor,
+            unsungColor = unsungColor,
+            textAlign = textAlign,
+            fillWidth = false,
+            sweep = sweepSpec,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
+}
+
+private fun trimChunkEdges(chunk: LyricChunk): LyricChunk {
+    if (chunk.words.isEmpty()) return chunk.copy(text = chunk.text.trim())
+    val nonBlank = chunk.words
+        .dropWhile { it.text.isBlank() }
+        .dropLastWhile { it.text.isBlank() }
+    if (nonBlank.isEmpty()) return chunk.copy(text = chunk.text.trim(), words = emptyList())
+    val trimmedWords = nonBlank.mapIndexed { i, word ->
+        var t = word.text
+        if (i == 0) t = t.trimStart()
+        if (i == nonBlank.lastIndex) t = t.trimEnd()
+        if (t == word.text) word else word.copy(text = t)
+    }
+    return chunk.copy(
+        text = trimmedWords.joinToString("") { it.text },
+        words = trimmedWords,
+    )
 }
 
 /** Which pieces of text the mini player shows for the chosen [MiniPlayerContentMode]. */
@@ -1456,16 +1566,22 @@ internal data class LyricChunk(
     val endTime: Long,
 )
 
-internal fun miniLyricChunks(line: LyricLine, wordSync: Boolean, maxChunkChars: Int): List<LyricChunk> {
-    // The words time the chunks. A line with no timing of its own words, or shown without word highlighting, used
-    // to stay one chunk however long it was, and lost its end behind an ellipsis; its words are spread over the
-    // line's time instead (as in the floating card), so it moves on to its next part like any other line.
+internal fun miniLyricChunks(
+    line: LyricLine,
+    wordSync: Boolean,
+    maxChunkChars: Int,
+    fallbackEndMs: Long? = null,
+): List<LyricChunk> {
+    // Words time both the chunks and the smooth fill. A line timed only as a whole gets its words
+    // spread evenly across its duration whenever the fill is enabled or the line has to be split
+    // into multiple parts, matching the floating card and cover-and-line views.
+    val decodedLine = if (line.words.isEmpty()) line.copy(text = LyricsUtils.decodeHtmlEntities(line.text)) else line
     val timed = when {
-        line.words.isNotEmpty() -> line.words
-        line.text.length > maxChunkChars -> line.withEvenWords(null).words
+        line.words.isNotEmpty() -> line.words.map { word -> word.copy(text = LyricsUtils.decodeHtmlEntities(word.text)) }
+        wordSync || decodedLine.text.length > maxChunkChars -> decodedLine.withEvenWords(fallbackEndMs).words
         else -> emptyList()
-    }.map { word -> word.copy(text = LyricsUtils.decodeHtmlEntities(word.text)) }
-    val text = if (timed.isNotEmpty()) timed.joinToString("") { it.text } else LyricsUtils.decodeHtmlEntities(line.text)
+    }
+    val text = if (timed.isNotEmpty()) timed.joinToString("") { it.text } else decodedLine.text
     val chunks = splitIntoChunks(text, timed, maxChunkChars)
     // Without word highlighting the chunks only take their timing from the words, and draw as plain text.
     return if (wordSync) chunks else chunks.map { it.copy(words = emptyList()) }
@@ -1526,43 +1642,6 @@ internal fun resolveActiveChunk(chunks: List<LyricChunk>, positionMs: Float): In
         }
     }
     return 0
-}
-
-private fun sungPath(
-    layout: TextLayoutResult,
-    words: List<LyricWord>,
-    ranges: List<Pair<Int, Int>>,
-    textLength: Int,
-    positionMs: Float,
-): Path {
-    val path = Path()
-    val lastIndex = (textLength - 1).coerceAtLeast(0)
-
-    for (i in words.indices) {
-        val word = words[i]
-        val (from, to) = ranges[i]
-        if (from >= to) continue
-
-        if (positionMs >= word.endTime) {
-            for (c in from until to) path.addRect(layout.getBoundingBox(c.coerceIn(0, lastIndex)))
-            continue
-        }
-        if (positionMs < word.startTime) continue
-
-        val span = (word.endTime - word.startTime).coerceAtLeast(1L)
-        val progress = ((positionMs - word.startTime) / span).coerceIn(0f, 1f)
-        val exact = progress * (to - from)
-        val whole = exact.toInt()
-        for (c in from until from + whole) path.addRect(layout.getBoundingBox(c.coerceIn(0, lastIndex)))
-
-        val partial = from + whole
-        if (partial < to) {
-            val box = layout.getBoundingBox(partial.coerceIn(0, lastIndex))
-            val edge = box.left + (box.right - box.left) * (exact - whole)
-            path.addRect(Rect(box.left, box.top, edge, box.bottom))
-        }
-    }
-    return path
 }
 
 /**

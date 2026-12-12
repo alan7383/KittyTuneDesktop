@@ -213,6 +213,7 @@ private fun settingsSearchSwitches(prefs: PlayerPreferences, player: PlayerViewM
     toggle("mix_title", prefs.getShowHomeYourMix(), prefs::setShowHomeYourMix)
     toggle("pref_sidebar_hover_expand", prefs.isSidebarHoverExpandEnabled(), prefs::setSidebarHoverExpandEnabled)
     toggle("pref_vertical_volume_slider", prefs.getVerticalVolumeSlider(), prefs::setVerticalVolumeSlider)
+    toggle("mini_player_lyrics_fill", prefs.getMiniPlayerLyricsFill(), prefs::setMiniPlayerLyricsFill)
     toggle("mini_player_blank_when_idle", prefs.getMiniPlayerBlankWhenIdle(), prefs::setMiniPlayerBlankWhenIdle)
     toggle("mini_player_over_full_screen", prefs.getMiniPlayerOverFullScreen(), prefs::setMiniPlayerOverFullScreen)
     toggle("pref_show_remaining_time", prefs.getShowRemainingTime(), prefs::setShowRemainingTime)

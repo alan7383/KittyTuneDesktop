@@ -154,7 +154,13 @@ internal fun HomeFeed(
 
         // New videos of the artists being listened to, on the home page as on an artist's own (round 3, 24), under the chart.
         if (homeClips.isNotEmpty()) {
-            item(key = "clips") { com.alananasss.kittytune.ui.profile.HomeClipsShelf(playerViewModel, homeClips) }
+            item(key = "clips") {
+                com.alananasss.kittytune.ui.profile.HomeClipsShelf(
+                    playerViewModel = playerViewModel,
+                    clips = homeClips,
+                    onSeeAll = { navController.navigate("home_clips") },
+                )
+            }
         }
 
         if (vm.artistReleases.isNotEmpty()) {

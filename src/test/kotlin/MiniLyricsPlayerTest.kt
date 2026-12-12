@@ -1,10 +1,17 @@
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.text.style.TextAlign
+import com.alananasss.kittytune.core.Prefs
 import com.alananasss.kittytune.data.local.MiniPlayerContentMode
+import com.alananasss.kittytune.data.local.MiniPlayerControlsSide
 import com.alananasss.kittytune.data.local.MiniPlayerStyle
+import com.alananasss.kittytune.data.local.MiniPlayerTextAlign
 import com.alananasss.kittytune.data.local.PlayerPreferences
 import com.alananasss.kittytune.ui.player.lyrics.LyricLine
 import com.alananasss.kittytune.ui.player.lyrics.LyricWord
+import com.alananasss.kittytune.ui.player.mini.computeMiniPlayerTextX
 import com.alananasss.kittytune.ui.player.mini.miniLyricChunks
 import com.alananasss.kittytune.ui.player.mini.resolveActiveChunk
+import com.alananasss.kittytune.ui.player.mini.resolveMiniPlayerLayoutPlan
 import com.alananasss.kittytune.ui.player.mini.resolveMiniPlayerTextPlan
 import com.alananasss.kittytune.ui.player.mini.splitIntoChunks
 import org.junit.Test
@@ -394,6 +401,98 @@ class MiniLyricsPlayerTest {
             assertEquals(0, resolveActiveChunk(chunks, 10_500f))
             assertEquals(chunks.lastIndex, resolveActiveChunk(chunks, 17_900f))
             if (!wordSync) assertTrue(chunks.all { it.words.isEmpty() }, "without word highlighting the parts draw as plain text")
+        }
+    }
+
+    @Test
+    fun short_line_timed_only_as_a_whole_spreads_words_for_fill_and_respects_fallback_end() {
+        val line = LyricLine("I&#x27;m singing &amp; dancing", startTime = 10_000L, endTime = 0L)
+
+        val filledChunks = miniLyricChunks(line, wordSync = true, maxChunkChars = 40, fallbackEndMs = 15_000L)
+        assertEquals(1, filledChunks.size)
+        val chunk = filledChunks.single()
+        assertEquals("I'm singing & dancing", chunk.text)
+        assertTrue(chunk.words.size >= 4, "Line-timed lyric should spread words evenly when fill is on")
+        assertEquals(10_000L, chunk.words.first().startTime)
+        assertEquals(15_000L, chunk.words.last().endTime)
+
+        val staticChunks = miniLyricChunks(line, wordSync = false, maxChunkChars = 40, fallbackEndMs = 15_000L)
+        assertEquals(1, staticChunks.size)
+        assertEquals("I'm singing & dancing", staticChunks.single().text)
+        assertTrue(staticChunks.single().words.isEmpty(), "Static rendering keeps no word timings")
+    }
+
+    @Test
+    fun layout_plan_places_controls_and_cover_for_every_alignment() {
+        for (side in MiniPlayerControlsSide.entries) {
+            val leftPlan = resolveMiniPlayerLayoutPlan(MiniPlayerTextAlign.START, side)
+            assertEquals(TextAlign.Start, leftPlan.textAlign)
+            assertEquals(Alignment.Start, leftPlan.horizontalAlignment)
+            assertEquals(Alignment.CenterStart, leftPlan.contentAlignment)
+            assertFalse(leftPlan.controlsAtStart)
+            assertTrue(leftPlan.coverAtStart)
+
+            val rightPlan = resolveMiniPlayerLayoutPlan(MiniPlayerTextAlign.END, side)
+            assertEquals(TextAlign.End, rightPlan.textAlign)
+            assertEquals(Alignment.End, rightPlan.horizontalAlignment)
+            assertEquals(Alignment.CenterEnd, rightPlan.contentAlignment)
+            assertTrue(rightPlan.controlsAtStart)
+            assertFalse(rightPlan.coverAtStart)
+        }
+
+        val centerRightControls = resolveMiniPlayerLayoutPlan(MiniPlayerTextAlign.CENTER, MiniPlayerControlsSide.END)
+        assertEquals(TextAlign.Center, centerRightControls.textAlign)
+        assertEquals(Alignment.CenterHorizontally, centerRightControls.horizontalAlignment)
+        assertEquals(Alignment.Center, centerRightControls.contentAlignment)
+        assertFalse(centerRightControls.controlsAtStart)
+        assertTrue(centerRightControls.coverAtStart)
+
+        val centerLeftControls = resolveMiniPlayerLayoutPlan(MiniPlayerTextAlign.CENTER, MiniPlayerControlsSide.START)
+        assertEquals(TextAlign.Center, centerLeftControls.textAlign)
+        assertEquals(Alignment.CenterHorizontally, centerLeftControls.horizontalAlignment)
+        assertEquals(Alignment.Center, centerLeftControls.contentAlignment)
+        assertTrue(centerLeftControls.controlsAtStart)
+        assertFalse(centerLeftControls.coverAtStart)
+    }
+
+    @Test
+    fun text_x_centers_in_bar_and_clamps_clear_of_sides() {
+        // Short line fits at the bar's true horizontal center (532 - 100) / 2 = 216 even with asymmetric sides.
+        assertEquals(216, computeMiniPlayerTextX(532, leftEdge = 56, rightEdge = 144, textWidth = 100, textAlign = MiniPlayerTextAlign.CENTER))
+        // Without controls visible (hover off), short line stays at exact same center x = 216 (no jump on hover).
+        assertEquals(216, computeMiniPlayerTextX(532, leftEdge = 56, rightEdge = 0, textWidth = 100, textAlign = MiniPlayerTextAlign.CENTER))
+        // Medium line that would collide with right controls shifts just enough to stay clear: 532 - 144 - 260 = 128.
+        assertEquals(128, computeMiniPlayerTextX(532, leftEdge = 56, rightEdge = 144, textWidth = 260, textAlign = MiniPlayerTextAlign.CENTER))
+        // Full available width clamps cleanly to leftEdge without overlapping either side.
+        assertEquals(56, computeMiniPlayerTextX(532, leftEdge = 56, rightEdge = 144, textWidth = 332, textAlign = MiniPlayerTextAlign.CENTER))
+        // Start aligns flush to leftEdge; End aligns flush to right boundary.
+        assertEquals(56, computeMiniPlayerTextX(532, leftEdge = 56, rightEdge = 144, textWidth = 100, textAlign = MiniPlayerTextAlign.START))
+        assertEquals(288, computeMiniPlayerTextX(532, leftEdge = 56, rightEdge = 144, textWidth = 100, textAlign = MiniPlayerTextAlign.END))
+    }
+
+    @Test
+    fun mini_player_alignment_controls_side_and_lyrics_fill_persistence() {
+        val saved = Prefs.flow.value
+        try {
+            val prefs = PlayerPreferences()
+            assertEquals(MiniPlayerTextAlign.START, MiniPlayerTextAlign.valueOf(PlayerPreferences.DEFAULT_MINI_PLAYER_TEXT_ALIGN))
+            assertEquals(MiniPlayerControlsSide.END, MiniPlayerControlsSide.valueOf(PlayerPreferences.DEFAULT_MINI_PLAYER_CONTROLS_SIDE))
+
+            for (align in MiniPlayerTextAlign.entries) {
+                prefs.setMiniPlayerTextAlign(align)
+                assertEquals(align, prefs.getMiniPlayerTextAlign())
+            }
+            for (side in MiniPlayerControlsSide.entries) {
+                prefs.setMiniPlayerControlsSide(side)
+                assertEquals(side, prefs.getMiniPlayerControlsSide())
+            }
+
+            prefs.setMiniPlayerLyricsFill(false)
+            assertFalse(prefs.getMiniPlayerLyricsFill())
+            prefs.setMiniPlayerLyricsFill(true)
+            assertTrue(prefs.getMiniPlayerLyricsFill())
+        } finally {
+            Prefs.restore(saved)
         }
     }
 }

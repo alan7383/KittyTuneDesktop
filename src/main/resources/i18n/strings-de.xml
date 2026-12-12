@@ -4190,6 +4190,12 @@
     <string name="mini_player_blank_when_idle_desc">Titel und Künstler im Mini-Player ausblenden, wenn pausiert oder kein Text gefunden</string>
     <string name="mini_player_over_full_screen">Über dem Vollbild anzeigen</string>
     <string name="mini_player_over_full_screen_desc">Mini-Player im Vordergrund sichtbar lassen, wenn der Player oder ein Clip im Vollbild ist</string>
+    <string name="mini_player_text_align">Textausrichtung</string>
+    <string name="mini_player_text_align_desc">Songtext und Titelinfo links, zentriert oder rechts ausrichten und die Steuerelemente anpassen</string>
+    <string name="mini_player_controls_side">Position der Steuerelemente</string>
+    <string name="mini_player_controls_side_desc">Wählen, ob die Wiedergabetasten bei zentriertem Text links oder rechts sitzen</string>
+    <string name="mini_player_lyrics_fill">Füllanimation für Songtexte</string>
+    <string name="mini_player_lyrics_fill_desc">Songtext beim Singen fließend in Echtzeit auffüllen</string>
     <string name="detail_sort_recent">Neueste</string>
     <string name="detail_sort_popular">Beliebt</string>
     <string name="detail_sort_followers">Meiste Follower</string>

@@ -3992,6 +3992,12 @@
     <string name="mini_player_blank_when_idle_desc">Оставлять мини-плеер пустым на паузе или пока не найден текст песни</string>
     <string name="mini_player_over_full_screen">Показывать поверх полноэкранного режима</string>
     <string name="mini_player_over_full_screen_desc">Мини-плеер остаётся видимым поверх полноэкранного плеера или клипа</string>
+    <string name="mini_player_text_align">Выравнивание текста</string>
+    <string name="mini_player_text_align_desc">Выравнивать текст и название слева, по центру или справа с учётом кнопок управления</string>
+    <string name="mini_player_controls_side">Расположение кнопок управления</string>
+    <string name="mini_player_controls_side_desc">Выберите, с какой стороны будут кнопки при выравнивании текста по центру</string>
+    <string name="mini_player_lyrics_fill">Анимация заполнения текста</string>
+    <string name="mini_player_lyrics_fill_desc">Плавно заполнять слова текста в реальном времени по мере пения</string>
     <string name="detail_sort_recent">Недавние</string>
     <string name="detail_sort_popular">Популярные</string>
     <string name="detail_sort_followers">Больше подписчиков</string>
