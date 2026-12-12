@@ -694,6 +694,10 @@ fun PlayerBar(
                         }
                     }
                 }
+                // Automix: lit while on; opens its window above the bar (tester's list, 75).
+                AnimatedVisibility(visible = !isCompact, enter = barButtonEnter, exit = barButtonExit) {
+                    com.alananasss.kittytune.ui.player.automix.AutomixBarButton(vm, iconShapes)
+                }
                 AnimatedVisibility(
                     visible = !isCompact && PlayerPreferences.PLAYER_BAR_BUTTON_DEVICES in visibleButtons,
                     enter = barButtonEnter,
