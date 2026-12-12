@@ -1,5 +1,6 @@
 package com.alananasss.kittytune.ui.library
 
+import com.alananasss.kittytune.core.trackTextInput
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -109,7 +110,8 @@ internal fun HiddenItemsDialog(onDismiss: () -> Unit) {
                         leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
                         placeholder = { Text(str("lib_hidden_search")) },
                         shape = CircleShape,
-                        modifier = Modifier.fillMaxWidth(),
+                        // Text input, or the one-key shortcuts (L likes, R reposts…) would fire while typing.
+                        modifier = Modifier.fillMaxWidth().trackTextInput(),
                     )
                 }
                 Spacer(Modifier.height(12.dp))
