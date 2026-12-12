@@ -1558,6 +1558,19 @@ fun PlaylistDetailScreen(
             initialReleaseDate = playlistReleaseDate,
             initialPermalink = playlistPermalink,
             playlistUser = playlistUser,
+            cover = playlistCover,
+            onChangeCover = { onPicked ->
+                com.alananasss.kittytune.core.NativeFileDialog.launch {
+                    val file = openFile(
+                        str("storage_change_btn"),
+                        com.alananasss.kittytune.core.NativeFileDialog.FileType("Images", listOf("png", "jpg", "jpeg", "webp")),
+                    )
+                    if (file != null && currentIdLong != 0L) {
+                        DownloadManager.updatePlaylistCover(currentIdLong, file, title = playlistTitle, artist = playlistUser?.username)
+                        onPicked(file)
+                    }
+                }
+            },
             onDismissRequest = { showEditDialog = false },
             onSave = { title, description, sharing, tagList, genre, setType, releaseDate, permalink ->
                 showEditDialog = false
@@ -1866,6 +1879,20 @@ fun PlaylistDetailScreen(
                             val canDelete = !isYoutubeRadio && stableId != 0L &&
                                 playlistId != "likes" && playlistId != "downloads" && playlistId != "local_files"
 
+                            // Your own playlists and albums: editing is a button of its own, not a line in the menu
+                            // (tester's list, 69).
+                            if (canEdit) {
+                                FilledTonalButton(
+                                    shapes = ButtonDefaults.shapes(),
+                                    onClick = { if (isUserCreated) showEditDialog = true else showRenameDialog = true },
+                                    modifier = Modifier.height(44.dp),
+                                ) {
+                                    Icon(Icons.Outlined.Edit, null)
+                                    Spacer(Modifier.width(8.dp))
+                                    Text(str("profile_edit"), fontWeight = FontWeight.Bold, maxLines = 1)
+                                }
+                                Spacer(Modifier.width(8.dp))
+                            }
                             if (playlistId != "downloads" && playlistId != "likes" && playlistId != "local_files" && !isUserCreated) {
                                 val isPlaylistLiked = likedPlaylistsRepo.contains(stableId) ||
                                     (legacyStableId != stableId && likedPlaylistsRepo.contains(legacyStableId))

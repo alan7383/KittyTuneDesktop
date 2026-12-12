@@ -1,5 +1,22 @@
 package com.alananasss.kittytune.ui.library
 
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.Public
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Image
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.IconButtonDefaults
 
 import androidx.compose.material3.ButtonDefaults
@@ -41,6 +58,9 @@ fun EditPlaylistScreen(
     initialReleaseDate: String?,
     initialPermalink: String?,
     playlistUser: User?,
+    /** The sleeve shown on the left, and what picks a new one; null when this playlist's sleeve cannot change. */
+    cover: String? = null,
+    onChangeCover: (((java.io.File) -> Unit) -> Unit)? = null,
     onDismissRequest: () -> Unit,
     onSave: (title: String,description: String?,sharing: String,tagList: String?,genre: String?,setType: String?,releaseDate: String?,permalink: String?) -> Unit
 ) {
@@ -100,8 +120,8 @@ fun EditPlaylistScreen(
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
         Card(
-            modifier = Modifier.width(600.dp).fillMaxHeight(0.9f),
-            shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
+            modifier = Modifier.width(880.dp).fillMaxHeight(0.9f),
+            shape = androidx.compose.foundation.shape.RoundedCornerShape(28.dp),
             elevation = androidx.compose.material3.CardDefaults.cardElevation(24.dp)
         ) {
             Scaffold(
@@ -136,10 +156,19 @@ fun EditPlaylistScreen(
         ) { paddingValues ->
             // The inset belongs to the content, so the scrollbar runs along the dialog's edge instead of
             // across the right-hand border of every field (issue #66).
+            // The sleeve and who can see it on the left, the words on the right (tester's list, 69): the form was one
+            // long column of fields with no picture of what was being edited.
+            Row(Modifier.fillMaxSize().padding(paddingValues)) {
+            EditPlaylistSidePane(
+                cover = cover,
+                onChangeCover = onChangeCover,
+                sharing = sharing,
+                onSharing = { sharing = it },
+            )
             LazyColumn(
                 modifier = Modifier
-                    .fillMaxSize()
-                    .padding(paddingValues),
+                    .weight(1f)
+                    .fillMaxHeight(),
                 contentPadding = PaddingValues(start = 20.dp, end = 24.dp, bottom = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
@@ -183,22 +212,6 @@ fun EditPlaylistScreen(
                         modifier = Modifier.fillMaxWidth().height(120.dp).trackTextInput(),
                         maxLines = 5
                     )
-                }
-
-                item {
-                    Text(str("edit_playlist_privacy"),style = MaterialTheme.typography.titleMedium)
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        RadioButton(selected = sharing == "public",
-                            onClick = { sharing = "public" }
-                        )
-                        Text(str("lib_playlist_public"),modifier = Modifier.clickable { sharing = "public" })
-                    }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        RadioButton(selected = sharing == "private",
-                            onClick = { sharing = "private" }
-                        )
-                        Text(str("edit_playlist_private"),modifier = Modifier.clickable { sharing = "private" })
-                    }
                 }
 
                 item {
@@ -398,6 +411,7 @@ fun EditPlaylistScreen(
 
                 item { Spacer(modifier = Modifier.height(32.dp)) }
             }
+            }
         }
         } // end Card
     } // end Dialog
@@ -462,4 +476,69 @@ internal fun permalinkFrom(title: String): String {
     val latin = buildString { for (char in title.lowercase()) append(PERMALINK_TRANSLITERATION[char] ?: char.toString()) }
     val normalized = java.text.Normalizer.normalize(latin, java.text.Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "")
     return normalized.replace(Regex("[^a-z0-9]+"), "-").trim('-').take(80).ifEmpty { "playlist" }
+}
+
+/** The left of the editor: the sleeve, large, changed with a click, and who can see the playlist. */
+@Composable
+private fun EditPlaylistSidePane(
+    cover: String?,
+    onChangeCover: (((java.io.File) -> Unit) -> Unit)?,
+    sharing: String,
+    onSharing: (String) -> Unit,
+) {
+    var picked by remember { mutableStateOf<java.io.File?>(null) }
+    val scheme = MaterialTheme.colorScheme
+    Column(Modifier.width(300.dp).fillMaxHeight().padding(start = 24.dp, end = 8.dp, top = 8.dp)) {
+        val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+        val hovered by interaction.collectIsHoveredAsState()
+        Box(
+            Modifier
+                .size(260.dp)
+                .clip(androidx.compose.foundation.shape.RoundedCornerShape(24.dp))
+                .background(scheme.surfaceContainerHighest)
+                .then(
+                    if (onChangeCover != null) Modifier
+                        .hoverable(interaction)
+                        .clickable { onChangeCover { file -> picked = file } }
+                    else Modifier
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            val model: Any? = picked ?: cover
+            if (model != null) {
+                coil3.compose.AsyncImage(
+                    model = model,
+                    contentDescription = null,
+                    contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            } else {
+                Icon(Icons.Rounded.Image, contentDescription = null, tint = scheme.onSurfaceVariant, modifier = Modifier.size(56.dp))
+            }
+            if (onChangeCover != null) {
+                val scrim by androidx.compose.animation.core.animateFloatAsState(if (hovered || model == null) 1f else 0f, label = "coverScrim")
+                Box(
+                    Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.45f * scrim)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.graphicsLayer { alpha = scrim }) {
+                        Icon(Icons.Rounded.Edit, contentDescription = null, tint = androidx.compose.ui.graphics.Color.White)
+                        Spacer(Modifier.height(6.dp))
+                        Text(str("playlist_menu_change_cover"), color = androidx.compose.ui.graphics.Color.White, style = MaterialTheme.typography.labelLarge)
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(24.dp))
+        Text(str("edit_playlist_privacy"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+        Spacer(Modifier.height(8.dp))
+        com.alananasss.kittytune.ui.common.ExpressiveConnectedButtonGroup(
+            options = listOf("public", "private"),
+            selectedOption = sharing,
+            onOptionSelected = onSharing,
+            fillMaxWidth = true,
+            labelProvider = { Text(str(if (it == "public") "lib_playlist_public" else "edit_playlist_private")) },
+            iconProvider = { Icon(if (it == "public") Icons.Rounded.Public else Icons.Rounded.Lock, contentDescription = null, modifier = Modifier.size(18.dp)) },
+        )
+    }
 }
