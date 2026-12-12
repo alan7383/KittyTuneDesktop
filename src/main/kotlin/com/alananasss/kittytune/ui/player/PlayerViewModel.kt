@@ -6786,7 +6786,39 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
     }
     fun setVocalRemoverLevel(v: Float) { effectsState = effectsState.copy(vocalRemoverLevel = v.coerceIn(0f, 1f)); applyEffectsAndSave() }
 
+    /**
+     * The stem mixer (tester's list, 95): separates [track] into its four parts when the mixer is on, from where the
+     * listener is, so the mixer has something to play within seconds. Same sources as the karaoke separation.
+     */
+    fun ensureStemsFor(track: Track? = currentTrack) {
+        val t = track ?: return
+        if (!com.alananasss.kittytune.audio.ai.stems.StemMixer.enabled) return
+        if (!com.alananasss.kittytune.audio.ai.stems.StemSeparator.isModelReady()) return
+        val isCurrent = t.id == currentTrack?.id
+        val startMs = if (isCurrent) currentPosition else 0L
+        // Once the playing song is separated, the next one of the queue follows, so it plays mixed from its start.
+        com.alananasss.kittytune.audio.ai.stems.StemSeparator.onReady = { doneId ->
+            if (doneId == currentTrack?.id) {
+                _queue.getOrNull(currentQueueIndex + 1)?.takeIf { it.id != doneId }?.let { next ->
+                    viewModelScope.launch(Dispatchers.Main) { ensureStemsFor(next) }
+                }
+            }
+        }
+        viewModelScope.launch(Dispatchers.IO) {
+            // The player's own source only stands for the song it is playing.
+            val url = com.alananasss.kittytune.data.cache.AudioCache.lookup(t)?.absolutePath
+                ?: com.alananasss.kittytune.data.DownloadManager.getLocalTrack(t.id)?.takeIf { it.matchesPlayback(t) }?.localAudioPath?.takeIf { java.io.File(it).exists() }
+                ?: MusicManager.player.currentMediaItem?.uri?.takeIf { isCurrent && (it.startsWith("http") || it.startsWith("file:") || java.io.File(it).exists()) }
+                ?: MusicManager.player.activeEngine.currentUrl?.takeIf { isCurrent && (it.startsWith("http") || it.startsWith("file:") || java.io.File(it).exists()) }
+                ?: com.alananasss.kittytune.data.StreamResolver.cachedStreamUrl(t)
+                ?: com.alananasss.kittytune.data.StreamResolver.resolveStream(t)
+            if (url.isNullOrEmpty()) return@launch
+            com.alananasss.kittytune.audio.ai.stems.StemSeparator.ensure(t, url, MusicManager.player.buildHeaders(t), startMs)
+        }
+    }
+
     fun checkAndTriggerKaraokeSeparation(track: Track, force: Boolean = false, requireVocalStem: Boolean = false) {
+        ensureStemsFor(track)
         val prefs = PlayerPreferences()
         val isModelReady = com.alananasss.kittytune.audio.ai.karaoke.KaraokeManager.isModelReady()
         val isVocalEffectActive = effectsState.isVocalRemoverEnabled || effectsState.isVocalBoostEnabled
@@ -6963,7 +6995,17 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
     fun setNightDriveCabin(v: Float) { effectsState = effectsState.copy(nightDriveCabin = v.coerceIn(0f, 1f)); applyEffectsAndSave() }
     fun setNightDriveRoad(v: Float) { effectsState = effectsState.copy(nightDriveRoad = v.coerceIn(0f, 1f)); applyEffectsAndSave() }
 
-    var pinnedAudioFx by mutableStateOf(playerPrefs.getPinnedAudioFx())
+    var pinnedAudioFx by mutableStateOf(
+        // The stem mixer (tester's list, 95) is put in the grid once, first, so it can be found; moved or removed
+        // after that, it stays where the listener put it.
+        playerPrefs.getPinnedAudioFx().let { pinned ->
+            if (com.alananasss.kittytune.core.Prefs.getBoolean("stem_mixer_pinned_once", false) || "stem_mixer" in pinned) pinned
+            else (listOf("stem_mixer") + pinned).also {
+                com.alananasss.kittytune.core.Prefs.putBoolean("stem_mixer_pinned_once", true)
+                playerPrefs.setPinnedAudioFx(it)
+            }
+        }
+    )
         private set
 
     /** Why a name cannot be used for a preset, or null when it can. [except] is the preset being renamed. */

@@ -103,6 +103,8 @@ class AudioEngine(private val isolated: Boolean = false) {
         val mono = MonoAudioProcessor()
         val vintageMp3 = VintageMp3AudioProcessor()
         val vocalRemover = VocalRemoverAudioProcessor()
+        // The song rebuilt from its separated parts at the listener's levels (tester's list, 95).
+        val stemMixer = com.alananasss.kittytune.audio.ai.stems.StemMixerAudioProcessor()
         val vocalBoost = VocalBoostAudioProcessor()
         val flanger = FlangerAudioProcessor()
         val partyNextDoor = PartyNextDoorAudioProcessor()
@@ -138,6 +140,8 @@ class AudioEngine(private val isolated: Boolean = false) {
         EffectNodes().apply {
             vocalRemover.setTrack(vocalTrackId)
             vocalBoost.setTrack(vocalTrackId)
+            stemMixer.setTrack(vocalTrackId)
+            stemMixer.seekToPositionMs(vocalPositionMs)
             vocalRemover.seekToPositionMs(vocalPositionMs)
             vocalBoost.seekToPositionMs(vocalPositionMs)
             trackLoudness?.let { (lufs, peak) -> normalization.setTrackLoudness(lufs, peak) }
@@ -149,6 +153,7 @@ class AudioEngine(private val isolated: Boolean = false) {
         if (effectNodes.isInitialized()) {
             vocalRemover.seekToPositionMs(positionMs)
             vocalBoost.seekToPositionMs(positionMs)
+            stemMixer.seekToPositionMs(positionMs)
         }
     }
     private val fx get() = effectNodes.value.fx
@@ -160,6 +165,7 @@ class AudioEngine(private val isolated: Boolean = false) {
     private val mono get() = effectNodes.value.mono
     private val vintageMp3 get() = effectNodes.value.vintageMp3
     private val vocalRemover get() = effectNodes.value.vocalRemover
+    private val stemMixer get() = effectNodes.value.stemMixer
     private val vocalBoost get() = effectNodes.value.vocalBoost
     private val flanger get() = effectNodes.value.flanger
     private val partyNextDoor get() = effectNodes.value.partyNextDoor
@@ -227,7 +233,7 @@ class AudioEngine(private val isolated: Boolean = false) {
             mixSweep,
             transitionSweep,
             transitionEffects,
-            fx, equalizer, reverb, eightD, earrape, normalization, mono,
+            stemMixer, fx, equalizer, reverb, eightD, earrape, normalization, mono,
             vintageMp3, vocalRemover, vocalBoost, flanger, partyNextDoor,
             superWide, vinylLoFi, phaser, megaphone, robotVocoder, chorus,
             underwater, tranceGate, pingPongDelay, chiptune, shimmerReverb,
@@ -356,6 +362,7 @@ class AudioEngine(private val isolated: Boolean = false) {
             vocalTrackId = trackId
             if (effectNodes.isInitialized()) {
                 vocalRemover.setTrack(trackId)
+                stemMixer.setTrack(trackId)
                 vocalBoost.setTrack(trackId)
             }
             seekVocalProcessors(startPositionMs.coerceAtLeast(0L))
@@ -692,6 +699,7 @@ class AudioEngine(private val isolated: Boolean = false) {
             vocalTrackId = trackId
             if (effectNodes.isInitialized()) {
                 vocalRemover.setTrack(trackId)
+                stemMixer.setTrack(trackId)
                 vocalBoost.setTrack(trackId)
                 val prefs = com.alananasss.kittytune.data.local.PlayerPreferences()
                 val isAiMode = prefs.karaokeEngineMode == com.alananasss.kittytune.data.local.KaraokeEngineMode.MEL_BAND_ROFORMER
@@ -1575,6 +1583,7 @@ class AudioEngine(private val isolated: Boolean = false) {
             vocalTrackId = trackId
             if (effectNodes.isInitialized()) {
                 vocalRemover.setTrack(trackId)
+                stemMixer.setTrack(trackId)
                 vocalBoost.setTrack(trackId)
             }
             seekVocalProcessors(0L)

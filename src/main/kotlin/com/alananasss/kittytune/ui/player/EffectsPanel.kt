@@ -25,6 +25,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.*
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -110,6 +111,7 @@ fun EffectsPanel(viewModel: PlayerViewModel, modifier: Modifier = Modifier) {
     var showNormalizationDialog by remember { mutableStateOf(false) }
     var showVintageMp3Dialog by remember { mutableStateOf(false) }
     var showVocalRemoverDialog by remember { mutableStateOf(false) }
+    var showStemMixer by remember { mutableStateOf(false) }
     var showVocalBoostDialog by remember { mutableStateOf(false) }
     var showFlangerDialog by remember { mutableStateOf(false) }
     var showPartyNextDoorDialog by remember { mutableStateOf(false) }
@@ -187,6 +189,22 @@ fun EffectsPanel(viewModel: PlayerViewModel, modifier: Modifier = Modifier) {
                 onToggle = { vm, _ -> vm.toggleVocalRemover() },
                 onOpenDialog = { showVocalRemoverDialog = true },
                 onSecondaryClick = { showVocalRemoverDialog = true },
+            ),
+            // The song split into vocals, drums, bass and the rest, each at its own level (tester's list, 95).
+            AudioFxDefinition(
+                id = "stem_mixer",
+                titleKey = "stems_tile",
+                icon = Icons.Rounded.Tune,
+                categoryKey = "category_power_eq",
+                isActive = { com.alananasss.kittytune.audio.ai.stems.StemMixer.enabled },
+                onToggle = { vm, _ ->
+                    if (com.alananasss.kittytune.audio.ai.stems.StemMixer.enabled) {
+                        com.alananasss.kittytune.audio.ai.stems.StemMixer.enabled = false
+                        com.alananasss.kittytune.audio.ai.stems.StemSeparator.cancel()
+                    } else showStemMixer = true
+                },
+                onOpenDialog = { showStemMixer = true },
+                onSecondaryClick = { showStemMixer = true },
             ),
             AudioFxDefinition(
                 id = "normalization",
@@ -684,6 +702,9 @@ fun EffectsPanel(viewModel: PlayerViewModel, modifier: Modifier = Modifier) {
         VintageMp3Dialog(viewModel = viewModel, onDismiss = { showVintageMp3Dialog = false })
     }
 
+    if (showStemMixer) {
+        StemMixerDialog(viewModel = viewModel, onDismiss = { showStemMixer = false })
+    }
     if (showVocalRemoverDialog) {
         VocalRemoverDialog(viewModel = viewModel, onDismiss = { showVocalRemoverDialog = false })
     }
