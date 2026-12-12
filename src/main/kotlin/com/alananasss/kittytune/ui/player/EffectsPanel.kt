@@ -190,22 +190,6 @@ fun EffectsPanel(viewModel: PlayerViewModel, modifier: Modifier = Modifier) {
                 onOpenDialog = { showVocalRemoverDialog = true },
                 onSecondaryClick = { showVocalRemoverDialog = true },
             ),
-            // The song split into vocals, drums, bass and the rest, each at its own level (tester's list, 95).
-            AudioFxDefinition(
-                id = "stem_mixer",
-                titleKey = "stems_tile",
-                icon = Icons.Rounded.Tune,
-                categoryKey = "category_power_eq",
-                isActive = { com.alananasss.kittytune.audio.ai.stems.StemMixer.enabled },
-                onToggle = { vm, _ ->
-                    if (com.alananasss.kittytune.audio.ai.stems.StemMixer.enabled) {
-                        com.alananasss.kittytune.audio.ai.stems.StemMixer.enabled = false
-                        com.alananasss.kittytune.audio.ai.stems.StemSeparator.cancel()
-                    } else showStemMixer = true
-                },
-                onOpenDialog = { showStemMixer = true },
-                onSecondaryClick = { showStemMixer = true },
-            ),
             AudioFxDefinition(
                 id = "normalization",
                 titleKey = "pref_norm_title",
@@ -472,6 +456,22 @@ fun EffectsPanel(viewModel: PlayerViewModel, modifier: Modifier = Modifier) {
                 isActive = { it.isTranceGateEnabled },
                 onToggle = { vm, _ -> vm.toggleTranceGate() },
                 onOpenDialog = { showTranceGateDialog = true },
+            ),
+            // The song split into vocals, drums, bass and the rest, each at its own level (tester's list, 95).
+            AudioFxDefinition(
+                id = "stem_mixer",
+                titleKey = "stems_tile",
+                icon = Icons.Rounded.Tune,
+                categoryKey = "category_power_eq",
+                isActive = { com.alananasss.kittytune.audio.ai.stems.StemMixer.enabled },
+                onToggle = { vm, _ ->
+                    if (com.alananasss.kittytune.audio.ai.stems.StemMixer.enabled) {
+                        com.alananasss.kittytune.audio.ai.stems.StemMixer.enabled = false
+                        com.alananasss.kittytune.audio.ai.stems.StemSeparator.cancel()
+                    } else showStemMixer = true
+                },
+                onOpenDialog = { showStemMixer = true },
+                onSecondaryClick = { showStemMixer = true },
             )
         )
     }

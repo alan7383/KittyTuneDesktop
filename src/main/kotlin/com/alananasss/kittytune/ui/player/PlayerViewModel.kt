@@ -6998,11 +6998,11 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
     fun setNightDriveRoad(v: Float) { effectsState = effectsState.copy(nightDriveRoad = v.coerceIn(0f, 1f)); applyEffectsAndSave() }
 
     var pinnedAudioFx by mutableStateOf(
-        // The stem mixer (tester's list, 95) is put in the grid once, first, so it can be found; moved or removed
+        // The stem mixer (tester's list, 95) is put in the grid once, last, so it can be found; moved or removed
         // after that, it stays where the listener put it.
         playerPrefs.getPinnedAudioFx().let { pinned ->
             if (com.alananasss.kittytune.core.Prefs.getBoolean("stem_mixer_pinned_once", false) || "stem_mixer" in pinned) pinned
-            else (listOf("stem_mixer") + pinned).also {
+            else (pinned + "stem_mixer").also {
                 com.alananasss.kittytune.core.Prefs.putBoolean("stem_mixer_pinned_once", true)
                 playerPrefs.setPinnedAudioFx(it)
             }
