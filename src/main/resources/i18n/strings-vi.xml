@@ -4134,4 +4134,6 @@
     <string name="stems_download_model">Tải mô hình (166 MB)</string>
     <string name="stems_cache">Bài đã tách: %1$s MB</string>
     <string name="stems_clear_cache">Xóa</string>
+    <string name="automix_stem_transitions">Chuyển bài bằng các bè đã tách</string>
+    <string name="automix_stem_transitions_desc">Đổi giọng hát, trống và bass giữa hai bài như DJ. Mỗi bài được tách trước (mô hình tách bè, 166 MB)</string>
 </resources>

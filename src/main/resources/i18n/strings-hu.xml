@@ -4052,4 +4052,6 @@
     <string name="stems_download_model">Modell letöltése (166 MB)</string>
     <string name="stems_cache">Bontott számok: %1$s MB</string>
     <string name="stems_clear_cache">Törlés</string>
+    <string name="automix_stem_transitions">Átmenetek bontott sávokkal</string>
+    <string name="automix_stem_transitions_desc">DJ módjára cseréli az éneket, a dobot és a basszust a két szám között. Minden számot előre szétbont (sávmodell, 166 MB)</string>
 </resources>

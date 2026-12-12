@@ -202,22 +202,23 @@ object StemSeparator {
         fun close() = files.forEach { runCatching { it.close() } }
     }
 
-    @Volatile private var open: OpenSet? = null
+    /** The tracks open for reading: two decks read two songs at once during an automix transition. */
+    private val openSets = LinkedHashMap<Long, OpenSet>()
     private val readLock = Any()
     private var scratch = ByteArray(16 * 1024)
 
     private fun unitCount(totalFrames: Long): Int = ((totalFrames + UNIT - 1) / UNIT).toInt()
 
     private fun openSet(trackId: Long): OpenSet? {
-        open?.takeIf { it.trackId == trackId }?.let { return it }
+        openSets.remove(trackId)?.let { openSets[trackId] = it; return it }
         val files = Stem.entries.map { stemFile(trackId, it) }
         if (!files.all { it.isFile }) return null
         val total = files[0].length() / BYTES_PER_FRAME
         val ready = BitSet()
         if (isComplete(trackId)) ready.set(0, unitCount(total))
         val set = OpenSet(trackId, total, files.map { RandomAccessFile(it, "r") }, ready)
-        open?.close()
-        open = set
+        openSets[trackId] = set
+        while (openSets.size > 3) openSets.remove(openSets.keys.first())?.close()
         return set
     }
 
@@ -236,7 +237,7 @@ object StemSeparator {
      */
     fun mix(trackId: Long, frame: Long, count: Int, gains: FloatArray, outLeft: FloatArray, outRight: FloatArray): Boolean = synchronized(readLock) {
         if (!isReady(trackId, frame, count)) return false
-        val set = open ?: return false
+        val set = openSets[trackId] ?: return false
         val bytes = count * BYTES_PER_FRAME
         if (scratch.size < bytes) scratch = ByteArray(bytes)
         java.util.Arrays.fill(outLeft, 0, count, 0f)
@@ -264,7 +265,7 @@ object StemSeparator {
     }
 
     private fun closeIfOpen(trackId: Long) = synchronized(readLock) {
-        open?.takeIf { it.trackId == trackId }?.let { it.close(); open = null }
+        openSets.remove(trackId)?.close()
     }
 
     // ─── Separating ────────────────────────────────────────────────────────────────────────────────────────
@@ -425,7 +426,7 @@ object StemSeparator {
 
     fun clearCache() {
         cancel()
-        synchronized(readLock) { open?.close(); open = null }
+        synchronized(readLock) { openSets.values.forEach { it.close() }; openSets.clear() }
         File(AppDirs.dataDir, "stems4").deleteRecursively()
         _state.value = State.Idle
     }

@@ -4062,4 +4062,6 @@
     <string name="stems_download_model">Download the model (166 MB)</string>
     <string name="stems_cache">Separated songs: %1$s MB</string>
     <string name="stems_clear_cache">Clear</string>
+    <string name="automix_stem_transitions">Transitions with separated parts</string>
+    <string name="automix_stem_transitions_desc">Swaps vocals, drums and bass between the two songs like a DJ. Each song is separated ahead (stems model, 166 MB)</string>
 </resources>

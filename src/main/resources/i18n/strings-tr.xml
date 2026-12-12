@@ -4054,4 +4054,6 @@
     <string name="stems_download_model">Modeli indir (166 MB)</string>
     <string name="stems_cache">Ayrılmış şarkılar: %1$s MB</string>
     <string name="stems_clear_cache">Temizle</string>
+    <string name="automix_stem_transitions">Ayrılmış kanallarla geçişler</string>
+    <string name="automix_stem_transitions_desc">Vokal, davul ve bası iki şarkı arasında bir DJ gibi değiştirir. Her şarkı önceden ayrılır (kanal modeli, 166 MB)</string>
 </resources>

@@ -4284,4 +4284,6 @@
     <string name="stems_download_model">Modell herunterladen (166 MB)</string>
     <string name="stems_cache">Getrennte Titel: %1$s MB</string>
     <string name="stems_clear_cache">Leeren</string>
+    <string name="automix_stem_transitions">Übergänge mit getrennten Spuren</string>
+    <string name="automix_stem_transitions_desc">Tauscht Gesang, Schlagzeug und Bass zwischen den Titeln wie ein DJ. Jeder Titel wird vorab getrennt (Spurenmodell, 166 MB)</string>
 </resources>

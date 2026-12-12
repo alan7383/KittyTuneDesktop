@@ -57,4 +57,21 @@ class StemMixerTest {
             StemMixer.setAll(StemMixer.Preset.ALL.values)
         }
     }
+
+    @Test
+    fun `a stem transition hands every part over, one bass at a time, vocals never together`() {
+        assertEquals(listOf(1f, 1f, 1f, 1f), StemTransition.outgoing(0f).toList())
+        assertEquals(listOf(0f, 0f, 0f, 0f), StemTransition.incoming(0f).toList())
+        StemTransition.outgoing(1f).forEach { kotlin.test.assertTrue(it < 1e-3f) }
+        StemTransition.incoming(1f).forEach { kotlin.test.assertTrue(it > 0.999f) }
+        val bass = Stem.BASS.ordinal
+        val vocals = Stem.VOCALS.ordinal
+        for (step in 0..200) {
+            val p = step / 200f
+            val out = StemTransition.outgoing(p)
+            val inc = StemTransition.incoming(p)
+            kotlin.test.assertTrue(out[bass] < 1e-3f || inc[bass] < 1e-3f, "two basses at $p")
+            kotlin.test.assertTrue(out[vocals] < 1e-3f || inc[vocals] < 1e-3f, "two voices at $p")
+        }
+    }
 }

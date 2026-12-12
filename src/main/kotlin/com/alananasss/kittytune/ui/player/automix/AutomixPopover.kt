@@ -378,6 +378,32 @@ private fun AutomixWindow(viewModel: PlayerViewModel, onClose: () -> Unit) {
                 Spacer(Modifier.width(12.dp))
                 com.alananasss.kittytune.ui.common.SettingsSwitch(checked = mixMode, onCheckedChange = { MixModePref.set(it) })
             }
+            Spacer(Modifier.height(8.dp))
+            // Transitions made with the separated parts (tester's list, 76).
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(24.dp))
+                    .background(scheme.surfaceContainerHigh)
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(str("automix_stem_transitions"), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
+                    Text(str("automix_stem_transitions_desc"), style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+                }
+                Spacer(Modifier.width(12.dp))
+                com.alananasss.kittytune.ui.common.SettingsSwitch(
+                    checked = com.alananasss.kittytune.audio.ai.stems.StemMixer.transitionsEnabled,
+                    onCheckedChange = {
+                        com.alananasss.kittytune.audio.ai.stems.StemMixer.setTransitions(it)
+                        if (it) {
+                            if (!com.alananasss.kittytune.audio.ai.stems.StemSeparator.isModelReady()) com.alananasss.kittytune.audio.ai.stems.StemSeparator.downloadModel()
+                            viewModel.ensureStemsFor()
+                        }
+                    },
+                )
+            }
         }
     }
 }

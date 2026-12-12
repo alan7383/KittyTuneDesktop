@@ -734,6 +734,12 @@ class Player {
                     }
 
                     val bassDuckingEnabled = PlayerPreferences().getAutomixBassDuckingEnabled()
+                    // Both songs separated: the transition swaps their parts instead of fading whole songs
+                    // (tester's list, 76). Without that, an ordinary transition.
+                    val stemSwap = effectivePlan != null && com.alananasss.kittytune.audio.ai.stems.StemMixer.transitionsEnabled &&
+                        listOf(oldEngine.stemTrackId(), newEngine.stemTrackId()).all { id ->
+                            id != null && com.alananasss.kittytune.audio.ai.stems.StemSeparator.isComplete(id)
+                        }
 
                     if (actualCrossfadeMs > 0L) {
                         val steps = (actualCrossfadeMs / 15L).toInt().coerceIn(50, 800)
@@ -769,11 +775,21 @@ class Player {
                             synchronized(this@Player) {
                                 if (!isActive || !isCurrentTransition(transitionId)) return@launch
                                 val targetVolume = volumeAmplitude
-                                newEngine.setVolume(targetVolume * fadeIn)
-                                oldEngine.setVolume(targetVolume * fadeOut)
                                 _crossfadePlayback.value = _crossfadePlayback.value?.copy(progress = progress)
+                                if (stemSwap) {
+                                    // The parts carry the blend: both decks at full volume, each part on its curve.
+                                    newEngine.setVolume(targetVolume)
+                                    oldEngine.setVolume(targetVolume)
+                                    oldEngine.setStemTransition(com.alananasss.kittytune.audio.ai.stems.StemTransition.outgoing(progress))
+                                    newEngine.setStemTransition(com.alananasss.kittytune.audio.ai.stems.StemTransition.incoming(progress))
+                                } else {
+                                    newEngine.setVolume(targetVolume * fadeIn)
+                                    oldEngine.setVolume(targetVolume * fadeOut)
+                                }
 
-                                if (controls != null) {
+                                if (stemSwap) {
+                                    // No duck or sweep: the bass swap and the parts already do that work.
+                                } else if (controls != null) {
                                     oldEngine.setDuckMix(controls.duckOut)
                                     newEngine.setDuckMix(controls.duckIn)
                                     oldEngine.setMixSweep(controls.sweepModeOut, controls.sweepHzOut, controls.sweepQ)
@@ -800,6 +816,8 @@ class Player {
                         } else {
                             newEngine.setVolume(volumeAmplitude)
                             oldEngine.setVolume(0f)
+                            newEngine.setStemTransition(null)
+                            oldEngine.setStemTransition(null)
                             newEngine.resetDuckMix()
                             newEngine.resetMixSweep()
                             fadingEngine = null

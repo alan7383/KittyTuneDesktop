@@ -4086,4 +4086,6 @@
     <string name="stems_download_model">Скачать модель (166 МБ)</string>
     <string name="stems_cache">Разделённые треки: %1$s МБ</string>
     <string name="stems_clear_cache">Очистить</string>
+    <string name="automix_stem_transitions">Переходы по дорожкам</string>
+    <string name="automix_stem_transitions_desc">Меняет вокал, ударные и бас между двумя треками, как диджей. Каждый трек разделяется заранее (модель дорожек, 166 МБ)</string>
 </resources>

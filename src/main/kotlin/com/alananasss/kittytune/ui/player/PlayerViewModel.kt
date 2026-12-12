@@ -6792,7 +6792,9 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
      */
     fun ensureStemsFor(track: Track? = currentTrack) {
         val t = track ?: return
-        if (!com.alananasss.kittytune.audio.ai.stems.StemMixer.enabled) return
+        // The mixer needs the parts, and so do automix transitions made with them (tester's list, 76).
+        val stems = com.alananasss.kittytune.audio.ai.stems.StemMixer
+        if (!stems.enabled && !(stems.transitionsEnabled && playerPrefs.getAutomixEnabled())) return
         if (!com.alananasss.kittytune.audio.ai.stems.StemSeparator.isModelReady()) return
         val isCurrent = t.id == currentTrack?.id
         val startMs = if (isCurrent) currentPosition else 0L

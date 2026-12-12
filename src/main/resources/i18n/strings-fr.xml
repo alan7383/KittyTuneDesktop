@@ -4063,4 +4063,6 @@
     <string name="stems_download_model">Télécharger le modèle (166 Mo)</string>
     <string name="stems_cache">Morceaux séparés : %1$s Mo</string>
     <string name="stems_clear_cache">Vider</string>
+    <string name="automix_stem_transitions">Transitions par pistes séparées</string>
+    <string name="automix_stem_transitions_desc">Échange voix, batterie et basse entre les deux morceaux, comme un DJ. Chaque morceau est séparé à l\'avance (modèle des pistes, 166 Mo)</string>
 </resources>

@@ -18,6 +18,20 @@ object StemMixer {
 
     var enabled by mutableStateOf(false)
 
+    private const val KEY_TRANSITIONS = "automix_stem_transitions"
+
+    /**
+     * Automix transitions made with the separated parts (tester's list, 76): both songs are separated ahead, and the
+     * transition swaps parts instead of fading whole songs ([StemTransition]).
+     */
+    var transitionsEnabled by mutableStateOf(Prefs.getBoolean(KEY_TRANSITIONS, false))
+        private set
+
+    fun setTransitions(on: Boolean) {
+        transitionsEnabled = on
+        Prefs.putBoolean(KEY_TRANSITIONS, on)
+    }
+
     /** One level per [Stem], in Stem order. */
     var gains by mutableStateOf(load())
         private set
@@ -58,6 +72,39 @@ object StemMixer {
 }
 
 /**
+ * An automix transition made with the separated parts (tester's list, 76), the way a DJ swaps parts rather than
+ * fading two whole records: the outgoing song's vocals leave first, its bass is swapped for the incoming one's at
+ * the middle, its drums leave after; the incoming song comes in drums first, then its bass at the swap, then the
+ * rest, its vocals last. Levels in [Stem] order (drums, bass, other, vocals), for [progress] 0 to 1.
+ */
+object StemTransition {
+
+    private fun ramp(p: Float, from: Float, to: Float): Float = ((p - from) / (to - from)).coerceIn(0f, 1f)
+
+    /** Equal-power, so a part handed over keeps the loudness up through the middle. */
+    private fun up(p: Float, from: Float, to: Float): Float = kotlin.math.sin(ramp(p, from, to) * (Math.PI.toFloat() / 2f))
+    private fun down(p: Float, from: Float, to: Float): Float = kotlin.math.cos(ramp(p, from, to) * (Math.PI.toFloat() / 2f))
+
+    /** The bass swap: a short exchange at the middle, never both basses at once. */
+    private const val SWAP = 0.5f
+    private const val SWAP_WIDTH = 0.04f
+
+    fun outgoing(progress: Float): FloatArray = floatArrayOf(
+        down(progress, 0.45f, 0.8f),               // drums
+        down(progress, SWAP - SWAP_WIDTH, SWAP),   // bass
+        down(progress, 0.3f, 1f),                  // other
+        down(progress, 0f, 0.45f),                 // vocals
+    )
+
+    fun incoming(progress: Float): FloatArray = floatArrayOf(
+        up(progress, 0f, 0.45f),                   // drums
+        up(progress, SWAP, SWAP + SWAP_WIDTH),     // bass
+        up(progress, 0.2f, 0.75f),                 // other
+        up(progress, 0.55f, 1f),                   // vocals
+    )
+}
+
+/**
  * Plays the song as the sum of its four separated parts, each at the level [StemMixer] holds, wherever that stretch
  * has been separated; elsewhere, and while the mixer changes nothing, the song passes through untouched. Levels
  * glide between blocks so a slider never clicks.
@@ -65,6 +112,9 @@ object StemMixer {
 class StemMixerAudioProcessor : BaseAudioProcessor() {
 
     @Volatile private var trackId: Long? = null
+
+    /** Levels an automix transition sets for this deck, on top of the listener's own ([StemTransition]). */
+    @Volatile var transitionGains: FloatArray? = null
     @Volatile private var position = 0L
     private val current = FloatArray(4) { 1f }
     private var bufL = FloatArray(4096)
@@ -86,17 +136,19 @@ class StemMixerAudioProcessor : BaseAudioProcessor() {
         if (remaining == 0) return
         val frames = remaining / 4
         val id = trackId
-        val target = StemMixer.gainsSnapshot
-        val shaping = StemMixer.enabled && target.any { it != 1f } || current.any { it != 1f }
-        if (id == null || inputAudioFormat.channelCount != 2 || !shaping || !StemMixer.enabled && current.all { it == 1f }) {
+        val user = StemMixer.gainsSnapshot
+        val transition = transitionGains
+        // The listener's levels (when the mixer is on) times the transition's (while one runs).
+        val goals = FloatArray(4) { i -> (if (StemMixer.enabled) user[i] else 1f) * (transition?.get(i) ?: 1f) }
+        if (id == null || inputAudioFormat.channelCount != 2 || (goals.all { it == 1f } && current.all { it == 1f })) {
             passThrough(inputBuffer, remaining, frames)
             return
         }
-        // Glide towards the levels asked for (or back to 100 % when the mixer is switched off).
+        // Glide towards the levels asked for; a transition sets its own pace, so it is followed closely.
+        val pace = if (transition != null) 0.8f else 0.35f
         for (i in 0 until 4) {
-            val goal = if (StemMixer.enabled) target[i] else 1f
-            val d = goal - current[i]
-            current[i] = if (kotlin.math.abs(d) < 0.01f) goal else current[i] + d * 0.35f
+            val d = goals[i] - current[i]
+            current[i] = if (kotlin.math.abs(d) < 0.01f) goals[i] else current[i] + d * pace
         }
         if (bufL.size < frames) {
             bufL = FloatArray(frames)

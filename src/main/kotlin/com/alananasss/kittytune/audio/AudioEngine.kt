@@ -882,6 +882,14 @@ class AudioEngine(private val isolated: Boolean = false) {
         )
     }
 
+    /** The track the stem mixer of this deck plays, for an automix transition to check it is separated. */
+    fun stemTrackId(): Long? = synchronized(effectStateLock) { vocalTrackId }
+
+    /** Levels of the separated parts for a transition on this deck (tester's list, 76); null hands back. */
+    fun setStemTransition(gains: FloatArray?) {
+        stemMixer.transitionGains = gains
+    }
+
     fun setDuckMix(fraction: Float) {
         automixDuck.setMix(fraction)
     }
