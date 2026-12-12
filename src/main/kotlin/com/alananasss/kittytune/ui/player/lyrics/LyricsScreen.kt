@@ -918,7 +918,7 @@ fun UploadYamlDialog(
                 Spacer(Modifier.height(16.dp))
                 
                 Text(
-                    text = str("dialog_upload_yaml_desc"),
+                    text = str("lyrics_import_formats"),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -941,7 +941,7 @@ fun UploadYamlDialog(
                     onClick = { com.alananasss.kittytune.core.NativeFileDialog.launch {
                         val file = openFile(
                             str("btn_upload_yaml"),
-                            com.alananasss.kittytune.core.NativeFileDialog.FileType("Lyrics", listOf(com.alananasss.kittytune.core.NativeFileDialog.ANY_FILE)),
+                            com.alananasss.kittytune.core.NativeFileDialog.FileType("Lyrics", listOf("lrc", "elrc", "ttml", "xml", "yaml", "yml", "srt", "qrc", "txt")),
                         )
                         if (file != null && file.exists()) {
                             viewModel.loadCustomLyrics(file.readText())

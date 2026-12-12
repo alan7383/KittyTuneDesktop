@@ -1695,6 +1695,9 @@ private fun MainAccountScreen(playerViewModel: PlayerViewModel) {
     }
     com.alananasss.kittytune.utils.StartupTimeline.markOnce("main screen: overlays composed")
 
+    // The lyrics editor, over everything while it is open (tester's list, 28, 29 and 87).
+    com.alananasss.kittytune.ui.player.lyrics.editor.LyricsEditorHost(playerViewModel)
+
     if (playerViewModel.isSearchingLyrics && !playerViewModel.isLyricsFullScreen) {
         com.alananasss.kittytune.ui.player.lyrics.SearchLyricsDialog(
             viewModel = playerViewModel,

@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -268,7 +269,7 @@ private fun SearchResults(viewModel: PlayerViewModel, onUpload: () -> Unit) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(Modifier.height(16.dp))
-            UploadOwnLyricsButton(onUpload)
+            UploadOwnLyricsButton(onUpload, onCreate = { viewModel.openLyricsEditor() })
         }
         return
     }
@@ -295,7 +296,7 @@ private fun SearchResults(viewModel: PlayerViewModel, onUpload: () -> Unit) {
             // Last in the list, so a reader who has been through every result finds it at the bottom.
             item(key = "upload-own") {
                 Spacer(Modifier.height(8.dp))
-                UploadOwnLyricsButton(onUpload)
+                UploadOwnLyricsButton(onUpload, onCreate = { viewModel.openLyricsEditor() })
             }
         }
         VerticalScrollbar(
@@ -305,16 +306,35 @@ private fun SearchResults(viewModel: PlayerViewModel, onUpload: () -> Unit) {
     }
 }
 
+/**
+ * Your own lyrics, two connected buttons (tester's list, 28): make synced lyrics in the editor on the left, import a
+ * file on the right.
+ */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun UploadOwnLyricsButton(onClick: () -> Unit) {
-    FilledTonalButton(
-        onClick = onClick,
-        shapes = ButtonDefaults.shapes(),
-        modifier = Modifier.fillMaxWidth().height(44.dp),
+private fun UploadOwnLyricsButton(onClick: () -> Unit, onCreate: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(androidx.compose.material3.ButtonGroupDefaults.ConnectedSpaceBetween),
     ) {
-        Icon(Icons.Rounded.UploadFile, null, modifier = Modifier.size(18.dp))
-        Spacer(Modifier.width(8.dp))
-        Text(str("dialog_upload_yaml_title"), fontWeight = FontWeight.SemiBold)
+        androidx.compose.material3.Button(
+            onClick = onCreate,
+            shape = RoundedCornerShape(topStart = 24.dp, bottomStart = 24.dp, topEnd = 8.dp, bottomEnd = 8.dp),
+            modifier = Modifier.weight(1f).height(48.dp),
+        ) {
+            Icon(Icons.Rounded.Edit, null, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(str("lyrics_editor_create"), fontWeight = FontWeight.SemiBold, maxLines = 1)
+        }
+        FilledTonalButton(
+            onClick = onClick,
+            shape = RoundedCornerShape(topStart = 8.dp, bottomStart = 8.dp, topEnd = 24.dp, bottomEnd = 24.dp),
+            modifier = Modifier.weight(1f).height(48.dp),
+        ) {
+            Icon(Icons.Rounded.UploadFile, null, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(str("lyrics_editor_import"), fontWeight = FontWeight.SemiBold, maxLines = 1)
+        }
     }
 }
 

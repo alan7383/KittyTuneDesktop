@@ -590,7 +590,16 @@ object LyricsUtils {
                     "both", "3", "v3", "group" -> LyricSinger.BOTH
                     else -> LyricSinger.DEFAULT
                 }
-                parsedLines.add(LyricLine(text, startMs, endMs, words, singer = singer))
+                // A backing vocal: written as a line of its own by the lyrics editor.
+                val background = lineMap["background"] == true
+                parsedLines.add(
+                    LyricLine(
+                        text, startMs, endMs,
+                        if (background) words.map { it.copy(isBackground = true) } else words,
+                        singer = singer,
+                        isBackground = background,
+                    )
+                )
             }
         } catch (e: Exception) {
             e.printStackTrace()
