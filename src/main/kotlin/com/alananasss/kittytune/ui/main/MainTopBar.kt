@@ -1,5 +1,11 @@
 package com.alananasss.kittytune.ui.main
 
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.key.key
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.hoverable
 import com.alananasss.kittytune.ui.common.escapeDismisses
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.material3.ButtonDefaults
@@ -181,24 +187,7 @@ fun MainTopBar(
 
                 if (showGraphicEq) {
                     Spacer(Modifier.width(8.dp))
-                    FilledTonalIconButton(
-                        shapes = IconButtonDefaults.shapes(),
-                        // In the accent for as long as what it opens is open, and plain again once it is left.
-                        colors = cornerButtonColors(isActive = currentRoute == "recognition"),
-                        onClick = {
-                            // A second press of the lit button leaves again.
-                            if (currentRoute != "recognition") {
-                                navController.navigate("recognition")
-                            } else {
-                                navController.popBackStack()
-                            }
-                        }
-                    ) {
-                        Icon(
-                            androidx.compose.material.icons.Icons.Rounded.GraphicEq,
-                            contentDescription = str("pref_bottom_menu_fab_recognition")
-                        )
-                    }
+                    RecognitionButton(navController, playerViewModel, isPageOpen = currentRoute == "recognition")
                 }
             }
 
@@ -304,5 +293,92 @@ fun RightPanelToggleIcon(
                 join = androidx.compose.ui.graphics.StrokeJoin.Round
             )
         )
+    }
+}
+
+/**
+ * The recognition button and what it opens (tester's list, 57): a window that grows out from under the button instead
+ * of a page taking the whole centre, and shrinks back into it. A second press of the button, a click anywhere else or
+ * Escape closes it. A result, the history or anything else that leads somewhere closes it on the way. The full page
+ * is still there from the side menu.
+ */
+@Composable
+private fun RecognitionButton(navController: NavController, playerViewModel: PlayerViewModel, isPageOpen: Boolean) {
+    val shown = remember { androidx.compose.animation.core.MutableTransitionState(false) }
+    val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val overButton by interaction.collectIsHoveredAsState()
+    val close = { shown.targetState = false }
+    Box {
+        FilledTonalIconButton(
+            shapes = IconButtonDefaults.shapes(),
+            // In the accent for as long as what it opens is open.
+            colors = cornerButtonColors(isActive = shown.targetState || isPageOpen),
+            interactionSource = interaction,
+            onClick = {
+                when {
+                    isPageOpen -> navController.popBackStack()
+                    else -> shown.targetState = !shown.targetState
+                }
+            },
+            modifier = Modifier.hoverable(interaction),
+        ) {
+            Icon(
+                androidx.compose.material.icons.Icons.Rounded.GraphicEq,
+                contentDescription = str("pref_bottom_menu_fab_recognition")
+            )
+        }
+        if (shown.currentState || shown.targetState) {
+            val gap = with(androidx.compose.ui.platform.LocalDensity.current) { 8.dp.roundToPx() }
+            androidx.compose.ui.window.Popup(
+                popupPositionProvider = remember(gap) { BelowAnchor(gap) },
+                // A press on the button itself is the button's to answer, or it would close and open again at once.
+                onDismissRequest = { if (!overButton) close() },
+                properties = androidx.compose.ui.window.PopupProperties(focusable = true),
+                onKeyEvent = { event ->
+                    if (event.type == androidx.compose.ui.input.key.KeyEventType.KeyDown && event.key == androidx.compose.ui.input.key.Key.Escape) { close(); true } else false
+                },
+            ) {
+                val origin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 0f)
+                androidx.compose.animation.AnimatedVisibility(
+                    visibleState = shown,
+                    enter = androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(160)) +
+                        androidx.compose.animation.scaleIn(
+                            androidx.compose.animation.core.spring(dampingRatio = 0.78f, stiffness = 420f),
+                            initialScale = 0.6f,
+                            transformOrigin = origin,
+                        ),
+                    exit = androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(150)) +
+                        androidx.compose.animation.scaleOut(androidx.compose.animation.core.tween(180), targetScale = 0.6f, transformOrigin = origin),
+                ) {
+                    androidx.compose.material3.Surface(
+                        shape = RoundedCornerShape(32.dp),
+                        shadowElevation = 16.dp,
+                        modifier = Modifier.size(width = 400.dp, height = 560.dp),
+                    ) {
+                        com.alananasss.kittytune.ui.recognition.RecognitionScreen(
+                            onBackClick = close,
+                            playerViewModel = playerViewModel,
+                            onNavigate = { dest ->
+                                close()
+                                navController.navigate(dest)
+                            },
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Places a popup centred under its anchor, [gap] pixels below it, kept inside the window. */
+private class BelowAnchor(private val gap: Int) : androidx.compose.ui.window.PopupPositionProvider {
+    override fun calculatePosition(
+        anchorBounds: androidx.compose.ui.unit.IntRect,
+        windowSize: androidx.compose.ui.unit.IntSize,
+        layoutDirection: androidx.compose.ui.unit.LayoutDirection,
+        popupContentSize: androidx.compose.ui.unit.IntSize,
+    ): androidx.compose.ui.unit.IntOffset {
+        val x = (anchorBounds.center.x - popupContentSize.width / 2).coerceIn(0, (windowSize.width - popupContentSize.width).coerceAtLeast(0))
+        return androidx.compose.ui.unit.IntOffset(x, anchorBounds.bottom + gap)
     }
 }
