@@ -1479,6 +1479,15 @@
     <string name="welcome_title">Bienvenue sur\nKittyTune</string>
     <string name="error_not_enough_space">Espace de stockage insuffisant</string>
     <string name="lib_your_uploads">Vos uploads</string>
+    <string name="lib_hide">Masquer de la bibliothèque</string>
+    <string name="lib_hidden_row">Éléments masqués (%1$d)</string>
+    <string name="lib_hidden_title">Éléments masqués</string>
+    <string name="lib_hidden_desc">Ce que tu as masqué de ta bibliothèque. Tout reste liké, dans ses dossiers et téléchargé ; tu peux tout réafficher d\'ici.</string>
+    <string name="lib_hidden_search">Rechercher dans les éléments masqués</string>
+    <string name="lib_hidden_empty">Rien n\'est masqué</string>
+    <string name="lib_hidden_show">Afficher</string>
+    <string name="lib_hidden_show_all">Tout afficher</string>
+    <string name="lib_hidden_toast">Masqué de ta bibliothèque</string>
     <string name="empty_uploads_title">Aucun upload pour le moment</string>
     <string name="empty_uploads_subtitle">Uploadez vos morceaux sur SoundCloud pour les voir apparaître ici.</string>
     <string name="empty_uploads_kaomoji">( ˶• ᴗ •˶ )</string>

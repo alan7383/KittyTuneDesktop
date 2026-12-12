@@ -1484,6 +1484,15 @@
     <string name="welcome_title">Добро пожаловать в\nKittyTune</string>
     <string name="error_not_enough_space">Недостаточно места на диске</string>
     <string name="lib_your_uploads">Ваши загрузки</string>
+    <string name="lib_hide">Скрыть из библиотеки</string>
+    <string name="lib_hidden_row">Скрытые элементы (%1$d)</string>
+    <string name="lib_hidden_title">Скрытые элементы</string>
+    <string name="lib_hidden_desc">То, что вы скрыли из библиотеки. Всё остаётся в лайках, в папках и в загрузках; верните что угодно отсюда.</string>
+    <string name="lib_hidden_search">Поиск по скрытым</string>
+    <string name="lib_hidden_empty">Ничего не скрыто</string>
+    <string name="lib_hidden_show">Показать</string>
+    <string name="lib_hidden_show_all">Показать всё</string>
+    <string name="lib_hidden_toast">Скрыто из библиотеки</string>
     <string name="empty_uploads_title">Пока нет загрузок</string>
     <string name="empty_uploads_subtitle">Загрузите свои треки на SoundCloud, чтобы увидеть их здесь.</string>
     <string name="empty_uploads_kaomoji">( ˶• ᴗ •˶ )</string>

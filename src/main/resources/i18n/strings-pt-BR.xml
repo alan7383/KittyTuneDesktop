@@ -1479,6 +1479,15 @@
     <string name="welcome_title">Boas-vindas ao\nKittyTune</string>
     <string name="error_not_enough_space">Espaço insuficiente</string>
     <string name="lib_your_uploads">Seus envios</string>
+    <string name="lib_hide">Ocultar da biblioteca</string>
+    <string name="lib_hidden_row">Itens ocultos (%1$d)</string>
+    <string name="lib_hidden_title">Itens ocultos</string>
+    <string name="lib_hidden_desc">O que você ocultou da sua biblioteca. Tudo continua curtido, nas pastas e baixado; traga de volta por aqui.</string>
+    <string name="lib_hidden_search">Buscar nos itens ocultos</string>
+    <string name="lib_hidden_empty">Nada está oculto</string>
+    <string name="lib_hidden_show">Mostrar</string>
+    <string name="lib_hidden_show_all">Mostrar tudo</string>
+    <string name="lib_hidden_toast">Ocultado da sua biblioteca</string>
     <string name="empty_uploads_title">Nenhum envio ainda</string>
     <string name="empty_uploads_subtitle">Envie suas faixas para o SoundCloud para vê-las aqui.</string>
     <string name="empty_uploads_kaomoji">( ˶• ᴗ •˶ )</string>

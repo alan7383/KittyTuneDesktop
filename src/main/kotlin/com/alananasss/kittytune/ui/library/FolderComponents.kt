@@ -299,6 +299,8 @@ fun FolderOptionsMenu(
     onTogglePin: () -> Unit,
     onRename: () -> Unit,
     onDelete: () -> Unit,
+    /** Out of the library panel without deleting it (tester's list, 68). */
+    onHide: (() -> Unit)? = null,
 ) {
     // At the pointer, like every other right-click menu: it was a dialog in the middle of the window. A click outside
     // or Escape closes it, which is what its Cancel button did.
@@ -340,6 +342,13 @@ fun FolderOptionsMenu(
                     label = str("menu_rename_folder"),
                     onClick = { onDismiss(); onRename() }
                 )
+                onHide?.let { hide ->
+                    FolderOptionItem(
+                        icon = Icons.Rounded.VisibilityOff,
+                        label = str("lib_hide"),
+                        onClick = { onDismiss(); hide() }
+                    )
+                }
                 FolderOptionItem(
                     icon = Icons.Rounded.DeleteOutline,
                     label = str("menu_delete_folder"),
@@ -735,6 +744,19 @@ fun LibraryPlaylistOptionsDialog(
                     onShowDetails(playlist)
                 })
             }
+            // Out of the panel without deleting or unliking it; HiddenItemsDialog brings it back (tester's list, 68).
+            add(LibraryPlaylistActionItem(Icons.Rounded.VisibilityOff, str("lib_hide")) {
+                onDismiss()
+                hideFromLibrary(
+                    com.alananasss.kittytune.data.LibraryHidden.Entry(
+                        key = canonicalKey,
+                        title = playlist.title ?: str("generic_title"),
+                        subtitle = playlist.user?.username,
+                        artworkUrl = playlist.fullResArtwork,
+                        kind = if (playlist.isRealAlbum) com.alananasss.kittytune.data.LibraryHidden.Kind.ALBUM else com.alananasss.kittytune.data.LibraryHidden.Kind.PLAYLIST,
+                    )
+                )
+            })
             if (offerTrackActions) {
                 add(LibraryPlaylistActionItem(Icons.Rounded.SportsEsports, str("game_eat_playlist")) {
                     withTracks { list ->

@@ -1457,6 +1457,15 @@
     <string name="welcome_title">KittyTune\'a\nHoş Geldiniz</string>
     <string name="error_not_enough_space">Yetersiz depolama alanı</string>
     <string name="lib_your_uploads">Yüklemelerin</string>
+    <string name="lib_hide">Kitaplıktan gizle</string>
+    <string name="lib_hidden_row">Gizli öğeler (%1$d)</string>
+    <string name="lib_hidden_title">Gizli öğeler</string>
+    <string name="lib_hidden_desc">Kitaplığından gizlediklerin. Hepsi beğenilmiş, klasörlerinde ve indirilmiş olarak kalır; buradan geri getirebilirsin.</string>
+    <string name="lib_hidden_search">Gizli öğelerde ara</string>
+    <string name="lib_hidden_empty">Gizli bir şey yok</string>
+    <string name="lib_hidden_show">Göster</string>
+    <string name="lib_hidden_show_all">Tümünü göster</string>
+    <string name="lib_hidden_toast">Kitaplığından gizlendi</string>
     <string name="empty_uploads_title">Henüz yükleme yok</string>
     <string name="empty_uploads_subtitle">Burada görmek için parçalarını SoundCloud\'a yükle.</string>
     <string name="empty_uploads_kaomoji">( ˶• ᴗ •˶ )</string>

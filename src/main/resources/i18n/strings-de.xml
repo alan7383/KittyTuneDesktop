@@ -1573,6 +1573,15 @@
 
     <!-- Library Uploads Category -->
     <string name="lib_your_uploads">Deine Uploads</string>
+    <string name="lib_hide">Aus der Bibliothek ausblenden</string>
+    <string name="lib_hidden_row">Ausgeblendete Elemente (%1$d)</string>
+    <string name="lib_hidden_title">Ausgeblendete Elemente</string>
+    <string name="lib_hidden_desc">Was du aus deiner Bibliothek ausgeblendet hast. Alles bleibt geliked, in seinen Ordnern und heruntergeladen; hol es hier zurück.</string>
+    <string name="lib_hidden_search">Ausgeblendete durchsuchen</string>
+    <string name="lib_hidden_empty">Nichts ist ausgeblendet</string>
+    <string name="lib_hidden_show">Anzeigen</string>
+    <string name="lib_hidden_show_all">Alle anzeigen</string>
+    <string name="lib_hidden_toast">Aus deiner Bibliothek ausgeblendet</string>
     <string name="empty_uploads_title">Noch keine Uploads</string>
     <string name="empty_uploads_subtitle">Lade deine Titel zu SoundCloud hoch, um sie hier zu sehen.</string>
     <string name="empty_uploads_kaomoji">( ˶• ᴗ •˶ )</string>

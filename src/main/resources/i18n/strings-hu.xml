@@ -1444,6 +1444,15 @@
     <string name="welcome_title">Üdvözöl a\nKittyTune</string>
     <string name="error_not_enough_space">Nincs elég tárhely</string>
     <string name="lib_your_uploads">Feltöltéseid</string>
+    <string name="lib_hide">Elrejtés a könyvtárból</string>
+    <string name="lib_hidden_row">Elrejtett elemek (%1$d)</string>
+    <string name="lib_hidden_title">Elrejtett elemek</string>
+    <string name="lib_hidden_desc">Amit elrejtettél a könyvtáradból. Minden kedvelt, a mappájában és letöltve marad; innen bármit visszahozhatsz.</string>
+    <string name="lib_hidden_search">Keresés az elrejtettek között</string>
+    <string name="lib_hidden_empty">Nincs semmi elrejtve</string>
+    <string name="lib_hidden_show">Megjelenítés</string>
+    <string name="lib_hidden_show_all">Összes megjelenítése</string>
+    <string name="lib_hidden_toast">Elrejtve a könyvtáradból</string>
     <string name="empty_uploads_title">Még nincsenek feltöltéseid</string>
     <string name="empty_uploads_subtitle">Töltsd fel a számaidat a SoundCloudra, hogy itt lásd őket.</string>
     <string name="empty_uploads_kaomoji">( ˶• ᴗ •˶ )</string>

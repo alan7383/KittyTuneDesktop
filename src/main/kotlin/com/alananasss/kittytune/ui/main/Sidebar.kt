@@ -510,6 +510,10 @@ fun LibraryPanel(
     var folderToRename by remember { mutableStateOf<com.alananasss.kittytune.data.local.LibraryFolder?>(null) }
     var folderToDelete by remember { mutableStateOf<com.alananasss.kittytune.data.local.LibraryFolder?>(null) }
     var playlistForMenu by remember { mutableStateOf<com.alananasss.kittytune.domain.Playlist?>(null) }
+    // Hidden from the library (tester's list, 68): an upload's own menu and the folder entry the folder menu hides.
+    var uploadForMenu by remember { mutableStateOf<LibEntry?>(null) }
+    var folderEntryForMenu by remember { mutableStateOf<LibEntry?>(null) }
+
     var movingItemKey by remember { mutableStateOf<String?>(null) }
     var playlistForDetails by remember { mutableStateOf<com.alananasss.kittytune.domain.Playlist?>(null) }
 
@@ -541,7 +545,10 @@ fun LibraryPanel(
     val rightClickEntry: (LibEntry) -> (() -> Unit)? = { entry ->
         when {
             entry.folder != null -> {
-                { folderForMenu = entry.folder }
+                { folderForMenu = entry.folder; folderEntryForMenu = entry }
+            }
+            entry.track != null -> {
+                { uploadForMenu = entry }
             }
             entry.playlist != null -> {
                 { playlistForMenu = entry.playlist }
@@ -683,10 +690,33 @@ fun LibraryPanel(
         )
     }
 
+    uploadForMenu?.let { entry ->
+        UploadMenu(
+            entry = entry,
+            onDismiss = { uploadForMenu = null },
+            onPlay = {
+                val tracks = libraryViewModel.uploadedTracks.toList()
+                playerViewModel.playPlaylist(tracks, tracks.indexOfFirst { it.id == entry.track?.id }.coerceAtLeast(0))
+            },
+            onPlayNext = { entry.track?.let { playerViewModel.insertNext(listOf(it)) } },
+            onAddToQueue = { entry.track?.let { playerViewModel.addToQueue(listOf(it)) } },
+            onHide = {
+                com.alananasss.kittytune.ui.library.hideFromLibrary(
+                    com.alananasss.kittytune.data.LibraryHidden.Entry(entry.key, entry.title, entry.subtitle, entry.artworkUrl, com.alananasss.kittytune.data.LibraryHidden.Kind.UPLOAD)
+                )
+            },
+        )
+    }
     folderForMenu?.let { folder ->
         FolderOptionsMenu(
             folder = folder,
-            onDismiss = { folderForMenu = null },
+            onDismiss = { folderForMenu = null; folderEntryForMenu = null },
+            onHide = {
+                val entry = folderEntryForMenu
+                com.alananasss.kittytune.ui.library.hideFromLibrary(
+                    com.alananasss.kittytune.data.LibraryHidden.Entry(entry?.key ?: "folder_${folder.id}", folder.name, entry?.subtitle, null, com.alananasss.kittytune.data.LibraryHidden.Kind.FOLDER)
+                )
+            },
             onPlayOrdered = {
                 libraryViewModel.playFolder(folder.id, playerViewModel, shuffle = false)
             },
@@ -873,8 +903,9 @@ private fun buildLibraryEntries(libraryViewModel: LibraryViewModel): List<LibEnt
     val query = libraryViewModel.searchQuery
     val isInsideFolder = libraryViewModel.currentFolderId != null
 
+    val hiddenKeys = com.alananasss.kittytune.data.LibraryHidden.entries.collectAsState().value.mapTo(HashSet()) { it.key }
     if (libraryViewModel.selectedFilter == str("lib_your_uploads")) {
-        return libraryViewModel.displayedUploads.map { track ->
+        return libraryViewModel.displayedUploads.filter { "upload_track_${it.id}" !in hiddenKeys }.map { track ->
             LibEntry(
                 key = "upload_track_${track.id}",
                 title = track.title ?: str("untitled_track"),
@@ -891,7 +922,8 @@ private fun buildLibraryEntries(libraryViewModel: LibraryViewModel): List<LibEnt
             .filter { query.isBlank() || it.title.contains(query, ignoreCase = true) }
     } else emptyList()
 
-    val items = libraryViewModel.displayedItems.map { item ->
+    // What the listener hid stays out of the panel; HiddenItemsDialog brings it back.
+    val items = libraryViewModel.displayedItems.filter { it.key !in hiddenKeys }.map { item ->
         val showPin = item.isPinned && !isInsideFolder
         when (item) {
             is LibraryItem.FolderItem -> {
@@ -1326,6 +1358,8 @@ private fun LibrarySearchRow(libraryViewModel: LibraryViewModel) {
         }
 
         Spacer(Modifier.width(6.dp))
+        // Beside the library's own tools rather than at the end of a long list: only there when something is hidden.
+        com.alananasss.kittytune.ui.library.HiddenItemsButton(Modifier.padding(end = 2.dp))
         if (!libraryViewModel.isGuestUser) {
             LibraryRefreshButton(libraryViewModel.isLoading) { libraryViewModel.loadData(forceRefresh = true) }
             Spacer(Modifier.width(2.dp))
@@ -2044,3 +2078,43 @@ internal fun SidebarNavItem(
     }
 }
 
+/** An upload's menu in the library: play it, queue it, or hide it from the panel. */
+@Composable
+private fun UploadMenu(
+    entry: LibEntry,
+    onDismiss: () -> Unit,
+    onPlay: () -> Unit,
+    onPlayNext: () -> Unit,
+    onAddToQueue: () -> Unit,
+    onHide: () -> Unit,
+) {
+    com.alananasss.kittytune.ui.common.MenuAtPointer(onDismiss = onDismiss, width = 300.dp) { _ ->
+        Column(Modifier.padding(vertical = 10.dp)) {
+            Text(
+                entry.title,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp),
+            )
+            listOf(
+                str("btn_play") to onPlay,
+                str("menu_play_next") to onPlayNext,
+                str("menu_add_queue") to onAddToQueue,
+                str("lib_hide") to onHide,
+            ).forEach { (label, action) ->
+                Text(
+                    label,
+                    style = MaterialTheme.typography.bodyLarge,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 8.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable { action(); onDismiss() }
+                        .padding(horizontal = 12.dp, vertical = 12.dp),
+                )
+            }
+        }
+    }
+}
