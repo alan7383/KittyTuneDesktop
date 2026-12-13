@@ -112,6 +112,38 @@ private const val SHEET_EXIT_MS = 120
 private const val FULLSCREEN_ENTER_MS = FullPlayerShapeTransition.ENTER_MS
 private const val FULLSCREEN_EXIT_MS = FullPlayerShapeTransition.EXIT_MS
 
+/** The longest the full player is given to get ready before its transition starts regardless. */
+private const val FULLSCREEN_WARMUP_CAP_NS = 400_000_000L
+
+/** The full player's alpha before it fades in: drawn, so that its pictures reach the GPU, but not seen. */
+private const val PLAYER_HIDDEN_ALPHA = 1f / 255f
+
+/** Points of the transition whose shapes are drawn, hidden, while the full player gets ready. */
+private val FULLSCREEN_WARM_PROGRESS = floatArrayOf(0.25f, 0.5f, 0.7f, 0.85f, 0.95f)
+
+/**
+ * Waits until three frames in a row have come at the screen's own pace, or until [FULLSCREEN_WARMUP_CAP_NS] has
+ * gone by.
+ *
+ * The pace is the shortest frame seen so far (a frame under 2.5 ms is two presents in a row, not a frame), and a
+ * frame is at that pace when it is under 1.6 times as long: 6.7 ms at 240 Hz, 27 ms at 60 Hz. A fixed 25 ms let the
+ * first way in start on frames of 22 ms, at 240 Hz, with a 37 ms one right behind.
+ */
+private suspend fun awaitSettledFrames() {
+    val start = androidx.compose.runtime.withFrameNanos { it }
+    var last = start
+    var shortest = Long.MAX_VALUE
+    var calm = 0
+    while (true) {
+        val now = androidx.compose.runtime.withFrameNanos { it }
+        val frame = now - last
+        last = now
+        if (frame >= 2_500_000L && frame < shortest) shortest = frame
+        calm = if (shortest != Long.MAX_VALUE && frame * 10 < shortest * 16) calm + 1 else 0
+        if (calm >= 3 || now - start >= FULLSCREEN_WARMUP_CAP_NS) return
+    }
+}
+
 @Composable
 fun MainScreen(
     playerViewModel: PlayerViewModel = viewModel { PlayerViewModel(AppInstance.application) },
@@ -590,15 +622,16 @@ private fun MainAccountScreen(playerViewModel: PlayerViewModel) {
     // shows through the shape, and it settles from 1.0 to 0.94 inside it as the shape closes.
     val fullPlayerTransition = remember { FullPlayerShapeTransition() }
     val reveal = fullPlayerTransition.progress
-    var coveredByFullPlayer by remember { mutableStateOf(false) }
-    LaunchedEffect(playerViewModel.isLyricsFullScreen) {
-        if (!playerViewModel.isLyricsFullScreen) {
-            coveredByFullPlayer = false
-            return@LaunchedEffect
+    // The shapes are built and the drawing code run once off the UI thread now, not on the first way in.
+    LaunchedEffect(Unit) {
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            runCatching { FullPlayerShapeTransition.prewarm() }
         }
-        kotlinx.coroutines.delay(FULLSCREEN_ENTER_MS.toLong() + 100L)
-        coveredByFullPlayer = true
     }
+    // Set by the full player's own transition below, once it has finished coming in: a fixed delay from the click
+    // could run out while the first way in was still waiting for the player to be ready, and pause the app showing
+    // through the shape.
+    var coveredByFullPlayer by remember { mutableStateOf(false) }
     androidx.compose.runtime.CompositionLocalProvider(
         com.alananasss.kittytune.ui.common.LocalPlayerBarOverlay provides barOverlay.takeIf { isBarFloating },
         com.alananasss.kittytune.core.LocalWindowSeen provides (windowSeen && !coveredByFullPlayer),
@@ -607,9 +640,7 @@ private fun MainAccountScreen(playerViewModel: PlayerViewModel) {
         modifier = Modifier
             .fillMaxSize()
             .graphicsLayer {
-                val s = fullPlayerTransition.contentScale(reveal.value)
-                scaleX = s
-                scaleY = s
+                fullPlayerTransition.applyContentScale(this, reveal.value)
             }
             .notePointerPresses()
             .mouseHistoryButtons(historyNavigator)
@@ -1695,9 +1726,7 @@ private fun MainAccountScreen(playerViewModel: PlayerViewModel) {
             Modifier
                 .fillMaxSize()
                 .graphicsLayer {
-                    val s = fullPlayerTransition.contentScale(reveal.value)
-                    scaleX = s
-                    scaleY = s
+                    fullPlayerTransition.applyContentScale(this, reveal.value)
                 }
                 .padding(horizontal = PANEL_GUTTER.dp)
                 .padding(bottom = floatLook.marginDp.dp),
@@ -1786,29 +1815,57 @@ private fun MainAccountScreen(playerViewModel: PlayerViewModel) {
     // while the app still shows everywhere, and the shape is a hole punched in one offscreen layer, so it moves no
     // layout.
     var fullPlayerShown by remember { mutableStateOf(false) }
+    // From the first frame of each way in to its last, and the same for each way out: see
+    // [RaiseGpuCacheForTransition].
+    var fullPlayerMoving by remember { mutableStateOf(false) }
     LaunchedEffect(playerViewModel.isLyricsFullScreen) {
         if (playerViewModel.isLyricsFullScreen) {
             fullPlayerShown = true
-            // Two frames before it starts: the window goes full screen on the first, and is laid out at its new
-            // size by the second.
-            repeat(2) { androidx.compose.runtime.withFrameNanos { } }
-            reveal.animateTo(
-                1f,
-                androidx.compose.animation.core.tween(FULLSCREEN_ENTER_MS, easing = FullPlayerShapeTransition.EnterEasing),
-            )
+            fullPlayerMoving = true
+            // Before the clock starts, the player is composed, laid out at the window's full-screen size and drawn
+            // once for real, hidden by the shape, which at 0 is past every corner. Its first frames are the costly
+            // ones (the window resizing, the player's first composition, its pictures and shaders reaching the GPU,
+            // and on a JVM fresh from start-up, code still interpreted): started straight away, the animation ran
+            // into them and skipped ahead each time, which is what made the first way in stutter and only the
+            // first. So it waits for the frames to come at an even pace again, as long as that takes up to a cap:
+            // a few frames when everything is warm, a short pause before a smooth start when it is not.
+            if (reveal.value == 0f) {
+                fullPlayerTransition.warming = true
+                try {
+                    awaitSettledFrames()
+                } finally {
+                    fullPlayerTransition.warming = false
+                }
+            }
+            try {
+                reveal.animateTo(
+                    1f,
+                    androidx.compose.animation.core.tween(FULLSCREEN_ENTER_MS, easing = FullPlayerShapeTransition.EnterEasing),
+                )
+            } finally {
+                fullPlayerMoving = false
+            }
+            coveredByFullPlayer = true
         } else if (fullPlayerShown) {
+            coveredByFullPlayer = false
             // The same curve as the way in, run backwards: the app grows back from the middle over the theme's
             // colour, and the shape is past every corner exactly as the animation ends.
-            reveal.animateTo(
-                0f,
-                androidx.compose.animation.core.tween(FULLSCREEN_EXIT_MS, easing = FullPlayerShapeTransition.ExitEasing),
-            )
+            fullPlayerMoving = true
+            try {
+                reveal.animateTo(
+                    0f,
+                    androidx.compose.animation.core.tween(FULLSCREEN_EXIT_MS, easing = FullPlayerShapeTransition.ExitEasing),
+                )
+            } finally {
+                fullPlayerMoving = false
+            }
             fullPlayerShown = false
             // A fresh shape and angle for next time, only now that this one is over.
             fullPlayerTransition.pickRandomShape()
         }
     }
     if (fullPlayerShown) {
+        if (fullPlayerMoving) RaiseGpuCacheForTransition()
         val cutout = remember { androidx.compose.ui.graphics.Path() }
         // The overview's solid backdrop (colPrimaryContainer there): the user's Material You colour around the shape.
         val backdropColor = MaterialTheme.colorScheme.primaryContainer
@@ -1836,13 +1893,36 @@ private fun MainAccountScreen(playerViewModel: PlayerViewModel) {
                             androidx.compose.ui.graphics.Color.Black,
                             blendMode = androidx.compose.ui.graphics.BlendMode.DstOut,
                         )
+                        // While warming, the shape at 0 has already punched out the whole layer, so the smaller
+                        // shapes the transition will pass through can be drawn too without showing. Skia draws a
+                        // shape that fits on screen differently from one past the corners, and the GPU programs for
+                        // that were made on the transition's first run, half-way in: a 160-180 ms frame there, in
+                        // the native build (ANGLE compiles each new one). Drawn here, they are made beforehand.
+                        if (fullPlayerTransition.warming) {
+                            for (warm in FULLSCREEN_WARM_PROGRESS) {
+                                fullPlayerTransition.cutout(size, warm, cutout)
+                                drawPath(
+                                    cutout,
+                                    androidx.compose.ui.graphics.Color.Black,
+                                    blendMode = androidx.compose.ui.graphics.BlendMode.DstOut,
+                                )
+                            }
+                        }
                     }
                 }
                 .notePointerPresses()
                 .background(backdropColor)
         ) {
         // The player itself fades in over the colour once the shape has mostly closed, and out first on the way back.
-        Box(Modifier.fillMaxSize().graphicsLayer { alpha = fullPlayerTransition.playerAlpha(reveal.value) }) {
+        // While warming it is drawn half-opaque rather than not at all, so that every picture, shader and layer is
+        // made, through the same layered path as the fade; the shape still hides all of it.
+        Box(Modifier.fillMaxSize().graphicsLayer {
+            // Never quite 0 before the fade: at an alpha of 0 Skia skips the player, and its pictures, loading in
+            // the background meanwhile, all went to the GPU on the fade's first frame, the first time: 37 ms there.
+            // At 1/255 the player shows nothing (less than one step of colour) but each picture goes up as it comes.
+            alpha = if (fullPlayerTransition.warming) 0.5f else
+                maxOf(fullPlayerTransition.playerAlpha(reveal.value), PLAYER_HIDDEN_ALPHA)
+        }) {
         com.alananasss.kittytune.ui.player.FullPlayerScreen(
             viewModel = playerViewModel,
             onExitFullScreen = {
