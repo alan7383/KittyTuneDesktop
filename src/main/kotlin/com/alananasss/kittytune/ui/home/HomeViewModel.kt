@@ -65,25 +65,76 @@ import com.alananasss.kittytune.utils.Logger
         val title: String,
         val subtitle: String? = null,
         val content: List<Any>,
-        val type: SectionType
-    )
-    
+        val type: SectionType,
+        /** SoundCloud's id for the section, when it is one of theirs; also what a genre chip replaces. */
+        val urn: String? = null,
+        /** How SoundCloud draws it. Null for the sections this app builds itself, drawn by [type]. */
+        val layout: HomeLayout? = null,
+        /** One per item of [content], in the same order: "Based on …", who reposted it, why it is picked. */
+        val notes: List<HomeItemNote?>? = null,
+        /** The genre chips over a content wall. */
+        val filters: List<HomeFilter>? = null,
+        val promo: HomePromo? = null,
+        /** Rows per column of a content wall, rows of a shortcut grid. */
+        val rows: Int? = null,
+        val columns: Int? = null,
+        /** The extra tile of the shortcut grid ("Your likes"). */
+        val action: HomeLink? = null,
+    ) {
+        /** Unique on one page, unlike the title: two shelves can share a name. */
+        val key: String get() = urn ?: "own:$title"
+    }
+
     enum class SectionType {
         TRACKS_ROW, ARTISTS_ROW, STATIONS_ROW, DISCOVERY_ROW, HIGHLIGHT_ROW
     }
-    
+
+    /** The section kinds of SoundCloud's GraphQL home ([com.alananasss.kittytune.data.sections.HomeSdui]). */
+    enum class HomeLayout { CAROUSEL, CONTENT_WALL, PAIR, SPOTLIGHT, REPOSTS, UPDATES, PROMO, SHORTCUTS }
+
+    data class HomeItemNote(
+        val text: String? = null,
+        val actor: User? = null,
+        val image: String? = null,
+        val date: String? = null,
+    )
+
+    data class HomeFilter(val caption: String, val selected: Boolean, val params: String, val color: String?)
+
+    data class HomePromo(
+        val headerImage: String?,
+        val headerText: String?,
+        val description: String?,
+        val mainImage: String?,
+        val background: String?,
+        val hasMain: Boolean,
+    )
+
+    data class HomeLink(val caption: String?, val url: String?, val icon: String?)
+
     data class HomeCacheData(
         val user: User?,
         val sections: List<HomeSectionCache>
     )
-    
+
+    /** Every field past [users] is nullable: Gson leaves what an older cache lacks as null, whatever Kotlin says. */
     data class HomeSectionCache(
         val title: String,
         val subtitle: String?,
         val type: SectionType,
         val tracks: List<Track> = emptyList(),
         val playlists: List<Playlist> = emptyList(),
-        val users: List<User> = emptyList()
+        val users: List<User> = emptyList(),
+        val urn: String? = null,
+        val layout: HomeLayout? = null,
+        val notes: List<HomeItemNote?>? = null,
+        val filters: List<HomeFilter>? = null,
+        val promo: HomePromo? = null,
+        val rows: Int? = null,
+        val columns: Int? = null,
+        val action: HomeLink? = null,
+        /** The content's kinds in order ("TPU…"), so a mixed shelf comes back in its own order. */
+        val order: String? = null,
     )
     
     enum class SearchFilter {
@@ -1544,14 +1595,34 @@ import com.alananasss.kittytune.utils.Logger
                             if (section.type == SectionType.TRACKS_ROW && section.subtitle == str("home_from_your_artists_sub")) {
                                 return@forEach
                             }
-                            val content: List<Any> = when (section.type) {
+                            val order = section.order
+                            val content: List<Any> = if (order != null) {
+                                val t = (section.tracks ?: emptyList()).iterator()
+                                val p = (section.playlists ?: emptyList()).iterator()
+                                val u = (section.users ?: emptyList()).iterator()
+                                order.mapNotNull { c ->
+                                    when (c) {
+                                        'T' -> if (t.hasNext()) t.next() else null
+                                        'P' -> if (p.hasNext()) p.next() else null
+                                        'U' -> if (u.hasNext()) u.next() else null
+                                        else -> null
+                                    }
+                                }
+                            } else when (section.type) {
                                 SectionType.TRACKS_ROW -> section.tracks
                                 SectionType.STATIONS_ROW -> section.playlists
                                 SectionType.ARTISTS_ROW -> section.users
                                 SectionType.DISCOVERY_ROW -> section.tracks
                                 SectionType.HIGHLIGHT_ROW -> section.tracks
                             }
-                            if (content.isNotEmpty()) homeSections.add(HomeSection(section.title, section.subtitle, content, section.type))
+                            val notes = section.notes?.takeIf { it.size == content.size }
+                            if (content.isNotEmpty()) homeSections.add(
+                                HomeSection(
+                                    section.title, section.subtitle, content, section.type,
+                                    urn = section.urn, layout = section.layout, notes = notes, filters = section.filters,
+                                    promo = section.promo, rows = section.rows, columns = section.columns, action = section.action,
+                                )
+                            )
                         }
                     }
                 }
@@ -1561,7 +1632,19 @@ import com.alananasss.kittytune.utils.Logger
         private fun saveToCache() {
             viewModelScope.launch {
                 try {
-                    val sectionsCache = homeSections.map { section -> HomeSectionCache(section.title, section.subtitle, section.type, section.content.filterIsInstance<Track>(), section.content.filterIsInstance<Playlist>(), section.content.filterIsInstance<User>()) }
+                    val sectionsCache = homeSections.map { section ->
+                        HomeSectionCache(
+                            section.title, section.subtitle, section.type,
+                            section.content.filterIsInstance<Track>(),
+                            section.content.filterIsInstance<Playlist>(),
+                            section.content.filterIsInstance<User>(),
+                            urn = section.urn, layout = section.layout, notes = section.notes, filters = section.filters,
+                            promo = section.promo, rows = section.rows, columns = section.columns, action = section.action,
+                            order = section.content.joinToString("") { item ->
+                                when (item) { is Track -> "T"; is Playlist -> "P"; is User -> "U"; else -> "?" }
+                            },
+                        )
+                    }
                     val data = HomeCacheData(userProfile, sectionsCache)
                     HomeCacheFiles.write(homeCacheLanguage(), gson.toJson(data))
                 } catch (e: Exception) { e.printStackTrace() }
@@ -1964,7 +2047,7 @@ import com.alananasss.kittytune.utils.Logger
                 }
     
                 if (allSections.isNotEmpty()) {
-                    homeSections.clear(); homeSections.addAll(allSections); saveToCache()
+                    homeSections.clear(); homeSections.addAll(allSections.distinctBy { it.key }); saveToCache()
                 } else {
                     delay(2000)
                     if (homeSections.isEmpty()) loadGuestData()
@@ -2052,17 +2135,26 @@ import com.alananasss.kittytune.utils.Logger
                         allSections.addAll(personalSections)
                     }
 
-                    // Fetch mixed selections (Trending by genre, Latest from artists you follow, etc)
-                    val mixedSelections = fetchMixedSelections()
-                    if (mixedSelections.isNotEmpty()) {
-                        // Add mixed selections to the top or after discovery
-                        allSections.addAll(1, mixedSelections)
+                    // SoundCloud's own home, as their Android app asks for it (GraphQL); the older
+                    // mixed-selections when that fails. Either way it goes after the discovery shelf.
+                    val soundCloudSections = com.alananasss.kittytune.data.sections.HomeSdui.fetch()
+                        ?: fetchMixedSelections()
+                    if (soundCloudSections.isNotEmpty()) {
+                        allSections.addAll(allSections.size.coerceAtMost(1), soundCloudSections)
                     }
                 }
-    
-                if (allSections.isNotEmpty()) {
+
+                // One shelf per name: where SoundCloud has a shelf this app also builds itself ("Albums for you",
+                // "New crew", the latest from followed artists…), theirs is the real one and comes first.
+                val seenTitles = HashSet<String>()
+                val seenKeys = HashSet<String>()
+                val distinct = allSections.filter { section ->
+                    seenKeys.add(section.key) && (section.title.isBlank() || seenTitles.add(section.title.lowercase()))
+                }
+
+                if (distinct.isNotEmpty()) {
                     homeSections.clear()
-                    homeSections.addAll(allSections)
+                    homeSections.addAll(distinct)
                     saveToCache()
                 }
 
@@ -2186,6 +2278,32 @@ import com.alananasss.kittytune.utils.Logger
             }
         }
     
+        /** The section whose genre chip is being applied, so its chips can show it is loading. */
+        var replacingSectionKey by mutableStateOf<String?>(null)
+            private set
+
+        /**
+         * A genre chip of SoundCloud's "Trending by genre": the same section, asked again with the chip's params,
+         * replaces the one on the page. Nothing changes if the answer does not come.
+         */
+        fun applyHomeFilter(section: HomeSection, filter: HomeFilter) {
+            if (filter.selected || replacingSectionKey != null) return
+            replacingSectionKey = section.key
+            viewModelScope.launch {
+                try {
+                    val fresh = com.alananasss.kittytune.data.sections.HomeSdui.replace(filter.params) ?: return@launch
+                    val index = homeSections.indexOfFirst { it.key == section.key }
+                    if (index >= 0) {
+                        // The answer carries the section's own title; keep the one already shown.
+                        homeSections[index] = fresh.copy(title = section.title, subtitle = section.subtitle)
+                        saveToCache()
+                    }
+                } finally {
+                    replacingSectionKey = null
+                }
+            }
+        }
+
         private suspend fun fetchMixedSelections(): List<HomeSection> {
             val sections = mutableListOf<HomeSection>()
             try {
@@ -2231,16 +2349,16 @@ import com.alananasss.kittytune.utils.Logger
                                        selection.urn?.contains("follow", ignoreCase = true) == true
 
                         if (tracks.isNotEmpty() && playlists.isEmpty() && users.isEmpty()) {
-                            sections.add(HomeSection(label, labelSub, tracks, if (isLatest) SectionType.HIGHLIGHT_ROW else SectionType.TRACKS_ROW))
+                            sections.add(HomeSection(label, labelSub, tracks, if (isLatest) SectionType.HIGHLIGHT_ROW else SectionType.TRACKS_ROW, urn = selectionUrn))
                         } else if (playlists.isNotEmpty() && tracks.isEmpty() && users.isEmpty()) {
-                            sections.add(HomeSection(label, labelSub, playlists, SectionType.STATIONS_ROW))
+                            sections.add(HomeSection(label, labelSub, playlists, SectionType.STATIONS_ROW, urn = selectionUrn))
                         } else if (users.isNotEmpty() && tracks.isEmpty() && playlists.isEmpty()) {
-                            sections.add(HomeSection(label, labelSub, users, SectionType.ARTISTS_ROW))
+                            sections.add(HomeSection(label, labelSub, users, SectionType.ARTISTS_ROW, urn = selectionUrn))
                         } else {
                             if (tracks.isNotEmpty()) {
-                                sections.add(HomeSection(label, labelSub, tracks, if (isLatest) SectionType.HIGHLIGHT_ROW else SectionType.TRACKS_ROW))
+                                sections.add(HomeSection(label, labelSub, tracks, if (isLatest) SectionType.HIGHLIGHT_ROW else SectionType.TRACKS_ROW, urn = selectionUrn))
                             } else if (playlists.isNotEmpty()) {
-                                sections.add(HomeSection(label, labelSub, playlists, SectionType.STATIONS_ROW))
+                                sections.add(HomeSection(label, labelSub, playlists, SectionType.STATIONS_ROW, urn = selectionUrn))
                             }
                         }
                     }

@@ -113,7 +113,6 @@
         <item quantity="other">%1$d bài hát trong bộ nhớ đệm · %2$s MB</item>
     </plurals>
     <string name="karaoke_cache_clear_btn">Xóa bộ nhớ đệm stem</string>
-    <string name="karaoke_auto_separate_label">Tự động tách khi phát</string>
     <string name="karaoke_delete_model_title">Xóa mô hình RoFormer?</string>
     <string name="karaoke_delete_model_body">Tệp mô hình sẽ bị xóa khỏi đĩa. Chế độ karaoke sẽ chuyển về bộ lọc DSP nhanh.</string>
     <string name="karaoke_clear_cache_title">Xóa bộ nhớ đệm nhạc cụ?</string>
@@ -2592,10 +2591,9 @@
 
 <!-- Additional / newly localized UI strings -->
     <string name="player_dismissed_message">Đã ẩn bài hát</string>
-    <string name="karaoke_auto_separate_sub">Tự động tách âm thanh trong nền ngay khi bắt đầu hoặc khởi động lại phát nhạc mà không cần thao tác thủ công.</string>
     <string name="karaoke_audio_track_id">Bản nhạc âm thanh #%1$s</string>
     <string name="karaoke_acapella_ready">Acapella đã sẵn sàng</string>
-    <string name="karaoke_auto_separate_playback_notice">Quá trình tách âm sẽ tự động bắt đầu khi phát nhạc</string>
+    <string name="karaoke_auto_separate_playback_notice">Tách giọng bắt đầu khi bật xóa giọng hoặc tăng giọng</string>
     <string name="karaoke_isolate_now">Tách âm ngay</string>
     <string name="karaoke_no_track_playing_notice">Hiện không có bài hát nào đang phát · Hãy phát một bản nhạc để thử nghiệm acapella trực tiếp</string>
     <string name="karaoke_enable_vocal_boost_title">Bật tăng cường giọng hát / Phòng thu Acapella</string>
@@ -4142,4 +4140,24 @@
     <string name="stems_clear_cache">Xóa</string>
     <string name="automix_stem_transitions">Chuyển bài bằng các bè đã tách</string>
     <string name="automix_stem_transitions_desc">Đổi giọng hát, trống và bass giữa hai bài như DJ. Mỗi bài được tách trước (mô hình tách bè, 166 MB)</string>
+    <string name="sc_selection_reposts">Đăng lại từ người bạn theo dõi</string>
+    <string name="sc_selection_discoveries">Khám phá của bạn</string>
+    <string name="sc_selection_liked_by_crew">Được người bạn theo dõi thích</string>
+    <string name="sc_selection_favorites">Yêu thích của bạn</string>
+    <string name="sc_selection_hot_for_you">Đang hot cho bạn</string>
+    <string name="sc_selection_todays_pick">Lựa chọn hôm nay</string>
+    <string name="sc_update_new_track">Bài mới</string>
+    <string name="sc_update_new_playlist">Danh sách phát mới</string>
+    <string name="sc_update_new_album">Album mới</string>
+    <string name="sc_reposted">đã đăng lại</string>
+    <string name="sc_based_on">Dựa trên %1$s</string>
+    <string name="sc_desc_deep_cuts">Viên ngọc ẩn từ kho lưu trữ</string>
+    <string name="sc_desc_forgotten_faves">Những bài bạn quên rằng mình yêu thích</string>
+    <string name="sc_desc_heavy_rotation">Những bài bạn đang mê</string>
+    <string name="sc_desc_always_on">Những bài kinh điển bạn không bao giờ bỏ qua</string>
+    <string name="sc_desc_daily_drops">Bản phát hành mới theo gu của bạn. Cập nhật mỗi ngày</string>
+    <string name="sc_desc_weekly_wave">Những gì hay nhất trên SoundCloud dành cho bạn. Cập nhật mỗi thứ Hai</string>
+    <plurals name="home_followers_count">
+        <item quantity="other">%1$s người theo dõi</item>
+    </plurals>
 </resources>

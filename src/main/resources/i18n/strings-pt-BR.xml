@@ -185,7 +185,6 @@
         <item quantity="other">%1$d faixas em cache · %2$s MB</item>
     </plurals>
     <string name="karaoke_cache_clear_btn">Limpar cache de pistas</string>
-    <string name="karaoke_auto_separate_label">Separar automaticamente durante a reprodução</string>
     <string name="karaoke_delete_model_title">Excluir modelo de IA?</string>
     <string name="karaoke_delete_model_body">O arquivo do modelo será removido do disco. O modo karaokê passará a usar o filtro DSP rápido.</string>
     <string name="karaoke_clear_cache_title">Limpar cache de instrumentais?</string>
@@ -2557,10 +2556,9 @@
 
 <!-- Additional / newly localized UI strings -->
     <string name="player_dismissed_message">Faixa dispensada</string>
-    <string name="karaoke_auto_separate_sub">Separa o áudio em segundo plano assim que a reprodução começa ou reinicia, sem precisar de intervenção.</string>
     <string name="karaoke_audio_track_id">Faixa de áudio nº %1$s</string>
     <string name="karaoke_acapella_ready">Versão a cappella pronta</string>
-    <string name="karaoke_auto_separate_playback_notice">O isolamento começa automaticamente durante a reprodução</string>
+    <string name="karaoke_auto_separate_playback_notice">A separação começa quando a remoção ou o reforço de voz está ativado</string>
     <string name="karaoke_isolate_now">Isolar agora</string>
     <string name="karaoke_no_track_playing_notice">Nenhuma faixa em reprodução · Comece a tocar para testar o modo a cappella ao vivo</string>
     <string name="karaoke_enable_vocal_boost_title">Ativar realce de vocais / A cappella de estúdio</string>
@@ -4070,4 +4068,25 @@
     <string name="stems_clear_cache">Limpar</string>
     <string name="automix_stem_transitions">Transições com faixas separadas</string>
     <string name="automix_stem_transitions_desc">Troca voz, bateria e baixo entre as duas músicas, como um DJ. Cada música é separada antes (modelo de faixas, 166 MB)</string>
+    <string name="sc_selection_reposts">Reposts de quem você segue</string>
+    <string name="sc_selection_discoveries">Suas descobertas</string>
+    <string name="sc_selection_liked_by_crew">Curtido por quem você segue</string>
+    <string name="sc_selection_favorites">Seus favoritos</string>
+    <string name="sc_selection_hot_for_you">Em alta pra você</string>
+    <string name="sc_selection_todays_pick">Escolha do dia</string>
+    <string name="sc_update_new_track">Nova faixa</string>
+    <string name="sc_update_new_playlist">Nova playlist</string>
+    <string name="sc_update_new_album">Novo álbum</string>
+    <string name="sc_reposted">repostou</string>
+    <string name="sc_based_on">Baseado em %1$s</string>
+    <string name="sc_desc_deep_cuts">Joias escondidas do arquivo</string>
+    <string name="sc_desc_forgotten_faves">As faixas que você esqueceu que ama</string>
+    <string name="sc_desc_heavy_rotation">Suas obsessões do momento</string>
+    <string name="sc_desc_always_on">Faixas atemporais que você nunca pula</string>
+    <string name="sc_desc_daily_drops">Lançamentos com base no seu gosto. Atualizado todo dia</string>
+    <string name="sc_desc_weekly_wave">O melhor do SoundCloud só pra você. Atualizado toda segunda</string>
+    <plurals name="home_followers_count">
+        <item quantity="one">%1$s seguidor</item>
+        <item quantity="other">%1$s seguidores</item>
+    </plurals>
 </resources>

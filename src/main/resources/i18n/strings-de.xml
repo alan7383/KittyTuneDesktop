@@ -116,7 +116,6 @@
         <item quantity="other">%1$d zwischengespeicherte Titel · %2$s MB</item>
     </plurals>
     <string name="karaoke_cache_clear_btn">Stems-Cache leeren</string>
-    <string name="karaoke_auto_separate_label">Bei Wiedergabe automatisch trennen</string>
     <string name="karaoke_delete_model_title">RoFormer-Modell löschen?</string>
     <string name="karaoke_delete_model_body">Die Modelldatei wird von der Festplatte gelöscht. Der Karaoke-Modus wechselt zum schnellen DSP-Filter.</string>
     <string name="karaoke_clear_cache_title">Instrumental-Cache leeren?</string>
@@ -2754,10 +2753,9 @@
 
 <!-- Additional / newly localized UI strings -->
     <string name="player_dismissed_message">Titel ausgeblendet</string>
-    <string name="karaoke_auto_separate_sub">Trennt Audio automatisch im Hintergrund, sobald die Wiedergabe startet oder neu startet, ohne manuellen Eingriff.</string>
     <string name="karaoke_audio_track_id">Audiospur #%1$s</string>
     <string name="karaoke_acapella_ready">Acapella bereit</string>
-    <string name="karaoke_auto_separate_playback_notice">Die Isolierung startet automatisch während der Wiedergabe</string>
+    <string name="karaoke_auto_separate_playback_notice">Die Trennung startet, sobald Stimmentfernung oder Stimmverstärkung aktiv ist</string>
     <string name="karaoke_isolate_now">Jetzt isolieren</string>
     <string name="karaoke_no_track_playing_notice">Kein Titel wird abgespielt · Starte die Wiedergabe, um Live-Acapella zu testen</string>
     <string name="karaoke_enable_vocal_boost_title">Vocal Boost / Studio-Acapella aktivieren</string>
@@ -4292,4 +4290,25 @@
     <string name="stems_clear_cache">Leeren</string>
     <string name="automix_stem_transitions">Übergänge mit getrennten Spuren</string>
     <string name="automix_stem_transitions_desc">Tauscht Gesang, Schlagzeug und Bass zwischen den Titeln wie ein DJ. Jeder Titel wird vorab getrennt (Spurenmodell, 166 MB)</string>
+    <string name="sc_selection_reposts">Reposts von Leuten, denen du folgst</string>
+    <string name="sc_selection_discoveries">Deine Entdeckungen</string>
+    <string name="sc_selection_liked_by_crew">Gefällt Leuten, denen du folgst</string>
+    <string name="sc_selection_favorites">Deine Favoriten</string>
+    <string name="sc_selection_hot_for_you">Heiß für dich</string>
+    <string name="sc_selection_todays_pick">Tipp des Tages</string>
+    <string name="sc_update_new_track">Neuer Track</string>
+    <string name="sc_update_new_playlist">Neue Playlist</string>
+    <string name="sc_update_new_album">Neues Album</string>
+    <string name="sc_reposted">hat repostet</string>
+    <string name="sc_based_on">Basierend auf %1$s</string>
+    <string name="sc_desc_deep_cuts">Versteckte Perlen aus dem Archiv</string>
+    <string name="sc_desc_forgotten_faves">Tracks, die du vergessen hast zu lieben</string>
+    <string name="sc_desc_heavy_rotation">Deine aktuellen Obsessionen</string>
+    <string name="sc_desc_always_on">Zeitlose Tracks, die du nie überspringst</string>
+    <string name="sc_desc_daily_drops">Neuerscheinungen nach deinem Geschmack. Täglich aktualisiert</string>
+    <string name="sc_desc_weekly_wave">Das Beste von SoundCloud nur für dich. Jeden Montag aktualisiert</string>
+    <plurals name="home_followers_count">
+        <item quantity="one">%1$s Follower</item>
+        <item quantity="other">%1$s Follower</item>
+    </plurals>
 </resources>

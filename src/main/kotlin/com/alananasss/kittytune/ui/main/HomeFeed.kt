@@ -4,6 +4,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.FolderOpen
+import androidx.compose.material.icons.rounded.History
 
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -31,6 +32,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import com.alananasss.kittytune.ui.common.ScrollableLazyColumn as LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import com.alananasss.kittytune.domain.isDefaultAvatar
+import com.alananasss.kittytune.domain.getHighResAvatarUrl
+import androidx.compose.material3.toShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -68,6 +73,7 @@ import java.util.Calendar
  * already liked; and SoundCloud's shelves last. The mix card is off unless it is switched on: My Wave does that
  * job, and a second card for it at the foot of the page only repeated it (round 2, item 10.1).
  */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun HomeFeed(
     vm: HomeViewModel,
@@ -99,19 +105,35 @@ internal fun HomeFeed(
         history.filter { it.id != "playlist:0" && !it.title.equals("history", ignoreCase = true) }
             .distinctBy { it.id }
     }
+    // SoundCloud's "get back in" grid goes up beside the greeting, as on their app; everything else is a shelf.
+    val shortcuts = vm.homeSections.firstOrNull { it.layout == com.alananasss.kittytune.ui.home.HomeLayout.SHORTCUTS }
+    val shelves = remember(vm.homeSections.toList()) {
+        vm.homeSections.filter { it.layout != com.alananasss.kittytune.ui.home.HomeLayout.SHORTCUTS }
+    }
+    // This app's own song shelves alternate between a row of covers and a wall of rows (see HomeShelf).
+    // The same for its station shelves, counted apart.
+    val variants = remember(shelves) {
+        val counters = HashMap<com.alananasss.kittytune.ui.home.SectionType, Int>()
+        shelves.associate { s ->
+            s.key to if (s.layout == null) {
+                val n = counters[s.type] ?: 0
+                counters[s.type] = n + 1
+                n
+            } else 0
+        }
+    }
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = androidx.compose.foundation.layout.PaddingValues(top = 8.dp, bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(24.dp),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(top = 0.dp, bottom = 32.dp),
+        verticalArrangement = Arrangement.spacedBy(30.dp),
     ) {
         item(key = "greeting") {
-            Text(
-                text = homeGreeting(),
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(horizontal = HOME_PADDING),
+            HomeHeroBanner(
+                user = vm.userProfile,
+                shortcuts = shortcuts,
+                playerViewModel = playerViewModel,
             )
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(20.dp))
             androidx.compose.runtime.key(
                 if (com.alananasss.kittytune.ProtectedTracksDemo.enabled) com.alananasss.kittytune.ProtectedTracksDemo.cardRevision else 0
             ) {
@@ -133,7 +155,7 @@ internal fun HomeFeed(
 
         if (contextHistory.isNotEmpty()) {
             item(key = "continue") {
-                HomeShelfTitle(str("home_continue"))
+                ShelfHeader(str("home_continue"), null, Icons.Rounded.History, shelfAccent(2))
                 ContinueGrid(contextHistory.take(CONTINUE_COUNT), playerViewModel)
             }
         }
@@ -177,58 +199,30 @@ internal fun HomeFeed(
             item(key = "mix") { Box(Modifier.padding(horizontal = HOME_PADDING)) { StartMixingCard(playerViewModel) } }
         }
 
-        items(vm.homeSections, key = { it.title }) { section ->
-            val visibleContent = remember(section.content, blockedTrackIds, blockedArtistIds) {
-                section.content.filter { item ->
+        itemsIndexed(shelves, key = { _, section -> section.key }) { index, section ->
+            // Content filtering (issue #41) drops blocked songs and artists, and their notes with them.
+            val visible = remember(section, blockedTrackIds, blockedArtistIds) {
+                val keep = section.content.map { item ->
                     when (item) {
                         is Track -> !BlockManager.isBlocked(item)
                         is User -> !BlockManager.isArtistBlocked(item.id)
                         else -> true
                     }
                 }
+                if (keep.all { it }) section else section.copy(
+                    content = section.content.filterIndexed { i, _ -> keep[i] },
+                    notes = section.notes?.filterIndexed { i, _ -> keep.getOrElse(i) { true } },
+                )
             }
-            if (visibleContent.isNotEmpty()) {
-                Column {
-                    HomeShelfTitle(
-                        SoundCloudLocalizationUtils.localizeSectionTitle(section.title),
-                        SoundCloudLocalizationUtils.localizeSectionSubtitle(section.subtitle),
+            if (visible.content.isNotEmpty()) {
+                Box(Modifier.shelfEntrance(section.key, index)) {
+                    HomeShelf(
+                        section = visible,
+                        index = index,
+                        variant = variants[section.key] ?: 0,
+                        vm = vm,
+                        playerViewModel = playerViewModel,
                     )
-                    com.alananasss.kittytune.ui.common.ScrollableLazyRow(
-                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = HOME_PADDING),
-                        horizontalArrangement = Arrangement.spacedBy(14.dp),
-                        fadeColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                    ) {
-                        items(visibleContent) { item ->
-                            when (item) {
-                                is Track -> MediaCard(
-                                    title = item.title ?: "",
-                                    subtitle = item.displayArtist.ifBlank { item.user?.username.orEmpty() },
-                                    artworkUrl = item.fullResArtwork,
-                                    round = false,
-                                    onRightClick = { playerViewModel.showTrackOptions(item) }
-                                ) {
-                                    playerViewModel.playPlaylist(listOf(item), 0)
-                                }
-                                is Playlist -> MediaCard(
-                                    title = item.title ?: "",
-                                    subtitle = item.user?.username ?: "",
-                                    artworkUrl = item.fullResArtwork,
-                                    round = false,
-                                    onRightClick = { playerViewModel.showPlaylistOptions(item) }
-                                ) {
-                                    playerViewModel.navigateToPlaylistId = getStationNavId(item)
-                                }
-                                is User -> MediaCard(
-                                    title = item.username ?: "",
-                                    subtitle = str("lib_artists"),
-                                    artworkUrl = item.avatarUrl,
-                                    round = true,
-                                ) {
-                                    playerViewModel.navigateToPlaylistId = item.profileNavId
-                                }
-                            }
-                        }
-                    }
                 }
             }
         }
@@ -406,10 +400,10 @@ private fun ContinueRow(
     }
     val interaction = remember { MutableInteractionSource() }
     Surface(
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(20.dp),
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
         modifier = modifier
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(20.dp))
             .clickable(interactionSource = interaction, indication = androidx.compose.material3.ripple()) { openHistoryEntry(entry, playerViewModel) },
     ) {
         Row(Modifier.fillMaxWidth().height(64.dp), verticalAlignment = Alignment.CenterVertically) {

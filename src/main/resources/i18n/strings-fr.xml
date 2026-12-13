@@ -185,7 +185,6 @@
         <item quantity="other">%1$d morceaux en cache · %2$s Mo</item>
     </plurals>
     <string name="karaoke_cache_clear_btn">Vider le cache des stems</string>
-    <string name="karaoke_auto_separate_label">Séparer automatiquement lors de l\'écoute</string>
     <string name="karaoke_delete_model_title">Supprimer le modèle RoFormer ?</string>
     <string name="karaoke_delete_model_body">Le fichier du modèle sera supprimé de votre disque. Le mode karaoké basculera sur le filtre DSP rapide.</string>
     <string name="karaoke_clear_cache_title">Vider le cache instrumental ?</string>
@@ -2556,10 +2555,9 @@
 
 <!-- Additional / newly localized UI strings -->
     <string name="player_dismissed_message">Piste masquée</string>
-    <string name="karaoke_auto_separate_sub">Isole automatiquement en arrière-plan dès le lancement ou redémarrage de la lecture sans intervention manuelle.</string>
     <string name="karaoke_audio_track_id">Piste audio #%1$s</string>
     <string name="karaoke_acapella_ready">Acapella prêt</string>
-    <string name="karaoke_auto_separate_playback_notice">L'isolation se lance automatiquement lors de la lecture</string>
+    <string name="karaoke_auto_separate_playback_notice">L\'isolation se lance quand la suppression ou le boost de voix est activé</string>
     <string name="karaoke_isolate_now">Isoler maintenant</string>
     <string name="karaoke_no_track_playing_notice">Aucun morceau en cours de lecture · Lancez une piste pour tester l'acapella en direct</string>
     <string name="karaoke_enable_vocal_boost_title">Activer le Boost Vocal / Studio Acapella</string>
@@ -4071,4 +4069,25 @@
     <string name="stems_clear_cache">Vider</string>
     <string name="automix_stem_transitions">Transitions par pistes séparées</string>
     <string name="automix_stem_transitions_desc">Échange voix, batterie et basse entre les deux morceaux, comme un DJ. Chaque morceau est séparé à l\'avance (modèle des pistes, 166 Mo)</string>
+    <string name="sc_selection_reposts">Repostés par vos abonnements</string>
+    <string name="sc_selection_discoveries">Vos découvertes</string>
+    <string name="sc_selection_liked_by_crew">Aimé par vos abonnements</string>
+    <string name="sc_selection_favorites">Vos favoris</string>
+    <string name="sc_selection_hot_for_you">Chaud pour vous</string>
+    <string name="sc_selection_todays_pick">Le choix du jour</string>
+    <string name="sc_update_new_track">Nouveau titre</string>
+    <string name="sc_update_new_playlist">Nouvelle playlist</string>
+    <string name="sc_update_new_album">Nouvel album</string>
+    <string name="sc_reposted">a reposté</string>
+    <string name="sc_based_on">Inspiré de %1$s</string>
+    <string name="sc_desc_deep_cuts">Des pépites cachées de vos archives</string>
+    <string name="sc_desc_forgotten_faves">Les titres que vous aviez oublié aimer</string>
+    <string name="sc_desc_heavy_rotation">Vos obsessions du moment</string>
+    <string name="sc_desc_always_on">Des titres intemporels que vous ne passez jamais</string>
+    <string name="sc_desc_daily_drops">Des nouveautés selon vos goûts. Mis à jour chaque jour</string>
+    <string name="sc_desc_weekly_wave">Le meilleur de SoundCloud rien que pour vous. Mis à jour chaque lundi</string>
+    <plurals name="home_followers_count">
+        <item quantity="one">%1$s abonné</item>
+        <item quantity="other">%1$s abonnés</item>
+    </plurals>
 </resources>

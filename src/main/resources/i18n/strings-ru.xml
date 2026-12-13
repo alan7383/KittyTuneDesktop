@@ -189,7 +189,6 @@
         <item quantity="other">%1$d треков в кэше · %2$s МБ</item>
     </plurals>
     <string name="karaoke_cache_clear_btn">Очистить кэш стэмов</string>
-    <string name="karaoke_auto_separate_label">Автоматически разделять при воспроизведении</string>
     <string name="karaoke_delete_model_title">Удалить модель RoFormer?</string>
     <string name="karaoke_delete_model_body">Файл модели будет удален с диска. Режим караоке вернется к быстрому DSP-фильтру.</string>
     <string name="karaoke_clear_cache_title">Очистить кэш инструменталов?</string>
@@ -2556,10 +2555,9 @@
 
 <!-- Additional / newly localized UI strings -->
     <string name="player_dismissed_message">Трек скрыт</string>
-    <string name="karaoke_auto_separate_sub">Автоматически разделяет аудио в фоне сразу после запуска или перезапуска воспроизведения без ручных действий.</string>
     <string name="karaoke_audio_track_id">Аудиодорожка #%1$s</string>
     <string name="karaoke_acapella_ready">Акапелла готова</string>
-    <string name="karaoke_auto_separate_playback_notice">Изоляция запускается автоматически во время воспроизведения</string>
+    <string name="karaoke_auto_separate_playback_notice">Разделение запускается, когда включено удаление или усиление голоса</string>
     <string name="karaoke_isolate_now">Изолировать сейчас</string>
     <string name="karaoke_no_track_playing_notice">Сейчас ничего не играет · Включите трек для проверки акапеллы в реальном времени</string>
     <string name="karaoke_enable_vocal_boost_title">Включить усиление вокала / Студийную акапеллу</string>
@@ -4094,4 +4092,27 @@
     <string name="stems_clear_cache">Очистить</string>
     <string name="automix_stem_transitions">Переходы по дорожкам</string>
     <string name="automix_stem_transitions_desc">Меняет вокал, ударные и бас между двумя треками, как диджей. Каждый трек разделяется заранее (модель дорожек, 166 МБ)</string>
+    <string name="sc_selection_reposts">Репосты от ваших подписок</string>
+    <string name="sc_selection_discoveries">Ваши открытия</string>
+    <string name="sc_selection_liked_by_crew">Нравится вашим подпискам</string>
+    <string name="sc_selection_favorites">Ваше любимое</string>
+    <string name="sc_selection_hot_for_you">Горячее для вас</string>
+    <string name="sc_selection_todays_pick">Выбор дня</string>
+    <string name="sc_update_new_track">Новый трек</string>
+    <string name="sc_update_new_playlist">Новый плейлист</string>
+    <string name="sc_update_new_album">Новый альбом</string>
+    <string name="sc_reposted">сделал(а) репост</string>
+    <string name="sc_based_on">На основе %1$s</string>
+    <string name="sc_desc_deep_cuts">Скрытые жемчужины из архива</string>
+    <string name="sc_desc_forgotten_faves">Треки, которые вы забыли, что любите</string>
+    <string name="sc_desc_heavy_rotation">Ваши текущие увлечения</string>
+    <string name="sc_desc_always_on">Вечные треки, которые вы не пропускаете</string>
+    <string name="sc_desc_daily_drops">Новинки по вашему вкусу. Обновляется каждый день</string>
+    <string name="sc_desc_weekly_wave">Лучшее из SoundCloud для вас. Обновляется по понедельникам</string>
+    <plurals name="home_followers_count">
+        <item quantity="one">%1$s подписчик</item>
+        <item quantity="few">%1$s подписчика</item>
+        <item quantity="many">%1$s подписчиков</item>
+        <item quantity="other">%1$s подписчика</item>
+    </plurals>
 </resources>

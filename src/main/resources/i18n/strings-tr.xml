@@ -183,7 +183,6 @@
         <item quantity="other">%1$d önbelleğe alınan parça · %2$s MB</item>
     </plurals>
     <string name="karaoke_cache_clear_btn">Stem Önbelleğini Temizle</string>
-    <string name="karaoke_auto_separate_label">Çalma sırasında otomatik ayrıştır</string>
     <string name="karaoke_delete_model_title">Yapay Zekâ Modeli Silinsin mi?</string>
     <string name="karaoke_delete_model_body">Model dosyası diskinden kaldırılacak. Karaoke modu hızlı DSP filtresine geri dönecek.</string>
     <string name="karaoke_clear_cache_title">Enstrümantal Önbelleği Temizlensin mi?</string>
@@ -2534,10 +2533,9 @@
 
 <!-- Additional / newly localized UI strings -->
     <string name="player_dismissed_message">Oynatıcı kapatıldı</string>
-    <string name="karaoke_auto_separate_sub">Oynatma başladığında veya yeniden başladığında herhangi bir işlem gerektirmeden sesi arka planda otomatik olarak ayrıştırır.</string>
     <string name="karaoke_audio_track_id">Ses parçası #%1$s</string>
     <string name="karaoke_acapella_ready">Akapella Hazır</string>
-    <string name="karaoke_auto_separate_playback_notice">Ayrıştırma oynatma sırasında otomatik olarak başlar</string>
+    <string name="karaoke_auto_separate_playback_notice">Ayrıştırma, vokal kaldırma veya vokal güçlendirme açıkken başlar</string>
     <string name="karaoke_isolate_now">Şimdi ayrıştır</string>
     <string name="karaoke_no_track_playing_notice">Şu anda çalan parça yok · Canlı akapellayı test etmek için oynatmayı başlat</string>
     <string name="karaoke_enable_vocal_boost_title">Vokal Güçlendirmeyi / Stüdyo Akapellayı Etkinleştir</string>
@@ -4062,4 +4060,25 @@
     <string name="stems_clear_cache">Temizle</string>
     <string name="automix_stem_transitions">Ayrılmış kanallarla geçişler</string>
     <string name="automix_stem_transitions_desc">Vokal, davul ve bası iki şarkı arasında bir DJ gibi değiştirir. Her şarkı önceden ayrılır (kanal modeli, 166 MB)</string>
+    <string name="sc_selection_reposts">Takip ettiklerinin yeniden paylaşımları</string>
+    <string name="sc_selection_discoveries">Keşiflerin</string>
+    <string name="sc_selection_liked_by_crew">Takip ettiklerin beğendi</string>
+    <string name="sc_selection_favorites">Favorilerin</string>
+    <string name="sc_selection_hot_for_you">Senin için popüler</string>
+    <string name="sc_selection_todays_pick">Günün seçimi</string>
+    <string name="sc_update_new_track">Yeni parça</string>
+    <string name="sc_update_new_playlist">Yeni çalma listesi</string>
+    <string name="sc_update_new_album">Yeni albüm</string>
+    <string name="sc_reposted">yeniden paylaştı</string>
+    <string name="sc_based_on">%1$s temelli</string>
+    <string name="sc_desc_deep_cuts">Arşivden gizli cevherler</string>
+    <string name="sc_desc_forgotten_faves">Sevdiğini unuttuğun parçalar</string>
+    <string name="sc_desc_heavy_rotation">Şu anki takıntıların</string>
+    <string name="sc_desc_always_on">Asla geçmediğin zamansız parçalar</string>
+    <string name="sc_desc_daily_drops">Zevkine göre yeni çıkanlar. Her gün güncellenir</string>
+    <string name="sc_desc_weekly_wave">SoundCloud\'un en iyileri sadece senin için. Her pazartesi güncellenir</string>
+    <plurals name="home_followers_count">
+        <item quantity="one">%1$s takipçi</item>
+        <item quantity="other">%1$s takipçi</item>
+    </plurals>
 </resources>

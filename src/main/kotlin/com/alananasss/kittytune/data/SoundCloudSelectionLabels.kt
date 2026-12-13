@@ -17,6 +17,13 @@ object SoundCloudSelectionLabels {
 
     /** Matched on a fragment of the urn, because several of them end in the listener's own id. */
     private val TITLES: List<Pair<String, String>> = listOf(
+        // The GraphQL home's own sections (HomeSdui). First, because "liked-by-your-crew" also contains "liked-by".
+        "liked-by-your-crew" to "sc_selection_liked_by_crew",
+        "home-reposts" to "sc_selection_reposts",
+        "your-discoveries" to "sc_selection_discoveries",
+        "your-favorites" to "sc_selection_favorites",
+        "hot-for-you" to "sc_selection_hot_for_you",
+        "artists-shortcuts" to "home_stream",
         "personalized-tracks" to "sc_selection_personalized_tracks",
         "your-moods" to "sc_selection_your_moods",
         "artist-stations" to "home_discover_stations",
@@ -50,6 +57,8 @@ object SoundCloudSelectionLabels {
      */
     fun subtitle(urn: String?, fallback: String?): String? {
         val id = urn ?: return fallback
+        // "liked-by-your-crew" contains "liked-by", whose subtitle is about something else.
+        if (id.contains("liked-by-your-crew", ignoreCase = true)) return null
         SUBTITLES.entries.firstOrNull { id.contains(it.key, ignoreCase = true) }?.let { return str(it.value) }
         return if (keyFor(id, TITLES) != null) null else fallback
     }
