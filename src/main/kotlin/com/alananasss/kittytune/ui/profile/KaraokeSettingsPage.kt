@@ -134,7 +134,6 @@ fun KaraokeSettingsPage(
 
     var engineMode by remember { mutableStateOf(prefs.karaokeEngineMode) }
     var gpuEnabled by remember { mutableStateOf(prefs.karaokeGpuAccelerationEnabled) }
-    var autoSeparate by remember { mutableStateOf(prefs.karaokeAutoSeparateOnPlay) }
     var showGpuSelectionDialog by remember { mutableStateOf(false) }
     var selectedGpuId by remember { mutableStateOf(prefs.karaokeSelectedGpuId) }
     val detectedGpus = remember { GpuDetector.getDetectedGpus() }
@@ -334,23 +333,6 @@ fun KaraokeSettingsPage(
                                     }
                                 }
                             }
-
-                            // 3. Playback Auto-Separation Section
-                            SettingsGroupTitle(str("settings_cat_playback"))
-
-                            SettingsItem(
-                                shape = RoundedCornerShape(24.dp),
-                                title = str("karaoke_auto_separate_label"),
-                                subtitle = str("karaoke_auto_separate_sub"),
-                                icon = Icons.Rounded.AutoAwesome,
-                                hasSwitch = true,
-                                switchState = autoSeparate,
-                                onSwitchChange = {
-                                    autoSeparate = it
-                                    prefs.karaokeAutoSeparateOnPlay = it
-                                },
-                                highlightKey = "karaoke_auto_separate",
-                            )
 
                             Spacer(Modifier.height(32.dp))
                         }

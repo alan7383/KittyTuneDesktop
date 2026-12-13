@@ -312,7 +312,6 @@ class PlayerPreferences {
         const val KEY_KARAOKE_ENGINE_MODE = "karaoke_engine_mode"
         const val KEY_KARAOKE_GPU_ACCELERATION = "karaoke_gpu_acceleration_enabled"
         const val KEY_KARAOKE_SELECTED_GPU = "karaoke_selected_gpu_id"
-        const val KEY_KARAOKE_AUTO_SEPARATE = "karaoke_auto_separate_enabled"
         val likedSpotifyArtistsVersion = kotlinx.coroutines.flow.MutableStateFlow(0)
         private const val KEY_LEGACY_PINNED_AUDIO_FX = "pinned_audio_fx_list_v1"
         private const val KEY_PINNED_AUDIO_FX = "pinned_audio_fx_list_v2"
@@ -817,9 +816,6 @@ class PlayerPreferences {
         set(value) = Prefs.putString(KEY_KARAOKE_SELECTED_GPU, value)
 
     /** Auto-separate playing tracks in background when Karaoke is toggled on. Default: false. */
-    var karaokeAutoSeparateOnPlay: Boolean
-        get() = Prefs.getBoolean(KEY_KARAOKE_AUTO_SEPARATE, false)
-        set(value) = Prefs.putBoolean(KEY_KARAOKE_AUTO_SEPARATE, value)
 
     fun setSyncLikesEnabled(enabled: Boolean) = Prefs.putBoolean(KEY_SYNC_LIKES, enabled)
 

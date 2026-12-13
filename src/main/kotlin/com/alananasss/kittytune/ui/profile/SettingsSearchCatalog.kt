@@ -516,7 +516,6 @@ internal fun buildSettingsSearchCatalog(os: String): List<SettingsSearchEntry> =
     controls(AUDIO_KARAOKE.place) {
         control("block_gpu_accel_title", "karaoke_gpu_desc", highlightKey = "karaoke_gpu_acceleration")
         control("block_gpu_device_title", highlightKey = "karaoke_gpu_device")
-        control("karaoke_auto_separate_label", "karaoke_auto_separate_sub", highlightKey = "karaoke_auto_separate")
         control("karaoke_tab_model")
         control("karaoke_tab_stems")
         control("karaoke_tab_voice_boost")

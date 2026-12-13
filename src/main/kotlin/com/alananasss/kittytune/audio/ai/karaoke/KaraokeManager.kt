@@ -112,6 +112,26 @@ object KaraokeManager {
     private var currentProcessingTrackId: Long? = null
     @Volatile
     private var activeProcess: Process? = null
+
+    /** The song being separated right now, if any. */
+    val processingTrackId: Long? get() = currentProcessingTrackId
+
+    /**
+     * Stops the running demucs process, if there is one.
+     *
+     * Cancelling the separation's coroutine is not enough: the job sits in a blocking read of demucs' output, so
+     * it only notices the cancel at demucs' next line, and meanwhile the process keeps the GPU at 100 %. Every
+     * song skipped left one behind, two or three running at once (2026-12-12).
+     */
+    private fun killActiveProcess() {
+        val proc = activeProcess ?: return
+        activeProcess = null
+        runCatching {
+            resumeSubprocess(proc)
+            proc.descendants().forEach { it.destroyForcibly() }
+            proc.destroyForcibly()
+        }
+    }
     private val completionListeners = java.util.concurrent.ConcurrentHashMap<Long, java.util.concurrent.CopyOnWriteArrayList<(Long) -> Unit>>()
 
     // Stem playback synchronization. Stems are file-backed readers swapped per track:
@@ -784,13 +804,7 @@ object KaraokeManager {
         separationJob = null
         job?.cancel()
 
-        activeProcess?.let { proc ->
-            runCatching {
-                resumeSubprocess(proc)
-                proc.destroyForcibly()
-            }
-            activeProcess = null
-        }
+        killActiveProcess()
 
         if (trackId != null) {
             val stemTmp = File(getStemsDir(), "inst_${trackId}.wav.tmp")
@@ -1146,6 +1160,8 @@ object KaraokeManager {
         val prevJob = separationJob
         separationJob = null
         prevJob?.cancel()
+        // The previous song's demucs would otherwise keep running beside this one's.
+        killActiveProcess()
 
         separationJob = scope.launch(Dispatchers.IO) {
             var lastProgress = 0f
@@ -1469,10 +1485,12 @@ object KaraokeManager {
             }
             Logger.i(TAG, "Demucs separation completed successfully for track $trackId")
         } finally {
-            activeProcess = null
+            // Only forget the process if it is still ours: a newer separation may already have its own here.
+            if (activeProcess === process) activeProcess = null
             process?.let {
                 if (it.isAlive) {
                     resumeSubprocess(it)
+                    runCatching { it.descendants().forEach { d -> d.destroyForcibly() } }
                     runCatching { it.destroyForcibly() }
                 }
             }

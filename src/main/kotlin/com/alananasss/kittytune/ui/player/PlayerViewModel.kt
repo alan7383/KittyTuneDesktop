@@ -6824,9 +6824,16 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         val prefs = PlayerPreferences()
         val isModelReady = com.alananasss.kittytune.audio.ai.karaoke.KaraokeManager.isModelReady()
         val isVocalEffectActive = effectsState.isVocalRemoverEnabled || effectsState.isVocalBoostEnabled
-        val shouldTrigger = isModelReady &&
-            (force || isVocalEffectActive || prefs.karaokeAutoSeparateOnPlay)
+        // Only when something uses the parts: the separation keeps the GPU busy for the whole song, and doing it
+        // for every song played "just in case" made the whole computer crawl.
+        val shouldTrigger = isModelReady && (force || isVocalEffectActive)
         val needVocals = requireVocalStem || effectsState.isVocalBoostEnabled
+        if (!shouldTrigger) {
+            // Nothing uses the parts any more (the song changed, or the vocal effect was turned off): a separation
+            // still running for another song would only keep the GPU busy for nothing.
+            val km = com.alananasss.kittytune.audio.ai.karaoke.KaraokeManager
+            if (km.processingTrackId != null && km.processingTrackId != track.id) km.cancelSeparation()
+        }
         if (shouldTrigger) {
             if (prefs.karaokeEngineMode != com.alananasss.kittytune.data.local.KaraokeEngineMode.MEL_BAND_ROFORMER) {
                 prefs.karaokeEngineMode = com.alananasss.kittytune.data.local.KaraokeEngineMode.MEL_BAND_ROFORMER

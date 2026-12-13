@@ -51,12 +51,6 @@ class KaraokeManagerTest {
         assertTrue(prefs.karaokeGpuAccelerationEnabled)
         prefs.karaokeGpuAccelerationEnabled = false
         assertFalse(prefs.karaokeGpuAccelerationEnabled)
-
-        // Auto separate toggle
-        prefs.karaokeAutoSeparateOnPlay = true
-        assertTrue(prefs.karaokeAutoSeparateOnPlay)
-        prefs.karaokeAutoSeparateOnPlay = false
-        assertFalse(prefs.karaokeAutoSeparateOnPlay)
     }
 
     @Test
@@ -166,7 +160,6 @@ class KaraokeManagerTest {
     @Test
     fun testAutoSeparationPreconditionsAndStemReadyCallback() {
         prefs.karaokeEngineMode = KaraokeEngineMode.MEL_BAND_ROFORMER
-        prefs.karaokeAutoSeparateOnPlay = true
 
         val trackId = 888L
         val mockTrack = com.alananasss.kittytune.domain.Track(
@@ -418,7 +411,6 @@ class KaraokeManagerTest {
             "karaoke_cache_desc",
             "karaoke_cache_stats",
             "karaoke_cache_clear_btn",
-            "karaoke_auto_separate_label",
             "karaoke_delete_model_title",
             "karaoke_delete_model_body",
             "karaoke_clear_cache_title",
