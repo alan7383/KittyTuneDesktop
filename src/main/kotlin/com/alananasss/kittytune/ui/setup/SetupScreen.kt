@@ -135,6 +135,9 @@ fun SetupScreen(onSetupComplete: () -> Unit, onCancel: (() -> Unit)? = null, ini
         if (!TokenManager.hasAccessToken() && !TokenManager.isGuestMode()) {
             go(SetupStep.ACCOUNT.ordinal)
         } else {
+            if (!prefs.getHasCompletedSetup() && !prefs.hasStoredPlayerBarButtons()) {
+                prefs.setPlayerBarButtons(PlayerPreferences.PLAYER_BAR_BUTTONS_DEFAULT)
+            }
             prefs.setHasCompletedSetup(true)
             Prefs.flush()
             onSetupComplete()

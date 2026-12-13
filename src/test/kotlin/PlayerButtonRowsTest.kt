@@ -149,10 +149,12 @@ class PlayerButtonRowsTest {
         for (icon in listOf(
             "Icons.Rounded.Favorite", "Icons.Rounded.ViewSidebar", "Icons.AutoMirrored.Rounded.QueueMusic",
             "Icons.Rounded.Shuffle", "Icons.Rounded.Repeat", "Icons.Rounded.PictureInPictureAlt",
+            "Icons.Rounded.Discord",
         )) {
             assertTrue(design.contains("rememberVectorPainter($icon)"), "The list shows $icon")
             assertTrue(bar.contains(icon), "…and the bar is what draws $icon")
         }
+        assertTrue(design.contains("rememberVectorPainter(AutomixIcon)"), "The list shows AutomixIcon")
     }
 
     @Test

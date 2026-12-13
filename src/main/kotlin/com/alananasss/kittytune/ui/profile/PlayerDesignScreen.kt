@@ -43,7 +43,9 @@ import com.alananasss.kittytune.data.local.PlayerBarStyle
 import com.alananasss.kittytune.ui.common.settingHighlight
 import com.alananasss.kittytune.data.local.PlayerPreferences
 import com.alananasss.kittytune.data.local.PlayerSliderStyle
+import com.alananasss.kittytune.ui.common.Discord
 import com.alananasss.kittytune.ui.common.ExpressiveConnectedButtonGroup
+import com.alananasss.kittytune.ui.player.automix.AutomixIcon
 import com.alananasss.kittytune.ui.common.ScrollableColumn
 import com.alananasss.kittytune.ui.common.SettingsGroupTitle
 import com.alananasss.kittytune.ui.common.SettingsItem
@@ -707,6 +709,20 @@ private fun PlayerButtonsSection(
             desc = str("player_button_private_session_desc"),
             mark = rememberVectorPainter(Icons.Rounded.VisibilityOff),
             enabled = PlayerPreferences.PLAYER_BAR_BUTTON_PRIVATE_SESSION in visibleButtons
+        ),
+        ButtonConfigItem(
+            key = PlayerPreferences.PLAYER_BAR_BUTTON_DISCORD,
+            label = str("player_button_discord"),
+            desc = str("player_button_discord_desc"),
+            mark = rememberVectorPainter(Icons.Rounded.Discord),
+            enabled = PlayerPreferences.PLAYER_BAR_BUTTON_DISCORD in visibleButtons
+        ),
+        ButtonConfigItem(
+            key = PlayerPreferences.PLAYER_BAR_BUTTON_AUTOMIX,
+            label = str("automix"),
+            desc = str("player_button_automix_desc"),
+            mark = rememberVectorPainter(AutomixIcon),
+            enabled = PlayerPreferences.PLAYER_BAR_BUTTON_AUTOMIX in visibleButtons
         ),
         ButtonConfigItem(
             key = PlayerPreferences.PLAYER_BAR_BUTTON_SHUFFLE,

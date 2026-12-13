@@ -4081,4 +4081,9 @@
         <item quantity="one">%1$s takipçi</item>
         <item quantity="other">%1$s takipçi</item>
     </plurals>
+    <string name="player_button_discord">Discord durumu</string>
+    <string name="player_button_discord_desc">Discord Rich Presence\'ı tek tıkla açıp kapatın</string>
+    <string name="player_button_discord_enable">Discord durumunu etkinleştir</string>
+    <string name="player_button_discord_disable">Discord durumunu devre dışı bırak</string>
+    <string name="player_button_automix_desc">Automix kontrollerine ve DJ geçişlerine hızlı erişim</string>
 </resources>

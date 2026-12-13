@@ -359,4 +359,27 @@ class SettingsSearchTest {
             "clearFocusOnEmptyClick should not delay clearing focus until Release"
         )
     }
+
+    @Test
+    fun testDiscordPlayerBarButtonIsIndexedInPlayerDesignSearch() {
+        withLanguage("fr") {
+            val index = buildSettingsSearchIndex("Windows", emptyList())
+            val matches = searchSettings(index, "presence discord")
+            assertTrue(
+                matches.any {
+                    it.entry.highlightKey == "player_button_discord" &&
+                        it.entry.place == SettingsSubPage.PLAYER.place
+                },
+                "Discord player bar button toggle should be searchable under Player Design"
+            )
+            val automixMatches = searchSettings(index, "automix")
+            assertTrue(
+                automixMatches.any {
+                    it.entry.highlightKey == "player_button_automix" &&
+                        it.entry.place == SettingsSubPage.PLAYER.place
+                },
+                "Automix player bar button toggle should be searchable under Player Design"
+            )
+        }
+    }
 }

@@ -4311,4 +4311,9 @@
         <item quantity="one">%1$s Follower</item>
         <item quantity="other">%1$s Follower</item>
     </plurals>
+    <string name="player_button_discord">Discord-Präsenz</string>
+    <string name="player_button_discord_desc">Discord Rich Presence mit einem Klick ein- oder ausschalten</string>
+    <string name="player_button_discord_enable">Discord-Präsenz aktivieren</string>
+    <string name="player_button_discord_disable">Discord-Präsenz deaktivieren</string>
+    <string name="player_button_automix_desc">Schnellzugriff auf Automix-Steuerung und DJ-Übergänge</string>
 </resources>

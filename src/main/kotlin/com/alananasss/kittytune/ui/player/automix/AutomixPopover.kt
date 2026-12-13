@@ -56,8 +56,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathFillType
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.PathBuilder
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -87,6 +91,44 @@ import kotlinx.coroutines.delay
 
 /** What Automix is doing, read from the manager; shared by the bar button and the window it opens. */
 private enum class AutomixPhase { OFF, WAITING, ANALYSING, READY, MIXING }
+
+/** Six-sided cookie with center cutout, matching the glyph drawn by [AutomixBarButton]. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+internal val AutomixIcon: ImageVector by lazy {
+    val cookieNodes = PathBuilder().apply {
+        val cubics = MaterialShapes.Cookie6Sided.cubics
+        if (cubics.isNotEmpty()) {
+            moveTo(cubics[0].anchor0X * 24f, cubics[0].anchor0Y * 24f)
+            for (c in cubics) {
+                curveTo(
+                    c.control0X * 24f, c.control0Y * 24f,
+                    c.control1X * 24f, c.control1Y * 24f,
+                    c.anchor1X * 24f, c.anchor1Y * 24f,
+                )
+            }
+            close()
+        }
+        val r = 4.2f
+        val k = r * 0.5522848f
+        moveTo(12f + r, 12f)
+        curveTo(12f + r, 12f + k, 12f + k, 12f + r, 12f, 12f + r)
+        curveTo(12f - k, 12f + r, 12f - r, 12f + k, 12f - r, 12f)
+        curveTo(12f - r, 12f - k, 12f - k, 12f - r, 12f, 12f - r)
+        curveTo(12f + k, 12f - r, 12f + r, 12f - k, 12f + r, 12f)
+        close()
+    }.nodes
+    ImageVector.Builder(
+        name = "Automix",
+        defaultWidth = 24.dp,
+        defaultHeight = 24.dp,
+        viewportWidth = 24f,
+        viewportHeight = 24f,
+    ).addPath(
+        pathData = cookieNodes,
+        pathFillType = PathFillType.EvenOdd,
+        fill = SolidColor(Color.Black),
+    ).build()
+}
 
 /**
  * Automix's button in the player bar (tester's list, 75). It replaces the debug HUD that floated over the page and

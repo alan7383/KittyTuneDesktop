@@ -425,6 +425,11 @@ class PlayerPreferences {
         const val PLAYER_BAR_BUTTON_TOGETHER_REACTIONS = "together_reactions"
         /** Turns the SoundCloud telemetry private session on and off. Opt-in: not in the defaults. */
         const val PLAYER_BAR_BUTTON_PRIVATE_SESSION = "private_session"
+        /** Turns Discord Rich Presence on and off in one click. */
+        const val PLAYER_BAR_BUTTON_DISCORD = "discord"
+        /** Opens the Automix popover in the player bar. */
+        const val PLAYER_BAR_BUTTON_AUTOMIX = "automix"
+        private const val KEY_PLAYER_BAR_AUTOMIX_MIGRATED = "player_bar_automix_migrated"
         private const val KEY_PLAYER_BAR_TOGETHER_REACTIONS_MIGRATED = "player_bar_together_reactions_migrated"
         private const val KEY_DISCORD_LISTEN_ALONG = "discord_listen_along_enabled"
         private const val KEY_DISCORD_AUTO_LIVE = "discord_auto_live_enabled"
@@ -438,7 +443,21 @@ class PlayerPreferences {
         private const val KEY_DISCORD_SHOW_SEARCH_QUERY = "discord_show_search_query"
         private const val KEY_DISCORD_ANONYMOUS = "discord_anonymous_mode"
 
+        /** Default player bar buttons for new installs: like, transport toggles, lyrics, panel, together (+ reactions), discord. */
         val PLAYER_BAR_BUTTONS_DEFAULT =
+            setOf(
+                PLAYER_BAR_BUTTON_LIKE,
+                PLAYER_BAR_BUTTON_SHUFFLE,
+                PLAYER_BAR_BUTTON_REPEAT,
+                PLAYER_BAR_BUTTON_LYRICS,
+                PLAYER_BAR_BUTTON_PANEL,
+                PLAYER_BAR_BUTTON_TOGETHER,
+                PLAYER_BAR_BUTTON_TOGETHER_REACTIONS,
+                PLAYER_BAR_BUTTON_DISCORD,
+            )
+
+        /** Legacy default set preserved for existing users who already had the app and never customized their bar. */
+        internal val LEGACY_PLAYER_BAR_BUTTONS_DEFAULT =
             setOf(
                 PLAYER_BAR_BUTTON_LIKE,
                 PLAYER_BAR_BUTTON_PANEL,
@@ -451,6 +470,7 @@ class PlayerPreferences {
                 PLAYER_BAR_BUTTON_SHUFFLE,
                 PLAYER_BAR_BUTTON_REPEAT,
                 PLAYER_BAR_BUTTON_PET,
+                PLAYER_BAR_BUTTON_AUTOMIX,
             )
 
         const val SEEK_WHEEL_SECONDS_MIN = 1f
@@ -1877,14 +1897,26 @@ class PlayerPreferences {
     }
     fun setLyricsTranslationLang(lang: String) = Prefs.putString(KEY_LYRICS_TRANSLATION_LANG, lang)
 
+    internal fun hasStoredPlayerBarButtons(): Boolean =
+        Prefs.getString(KEY_PLAYER_BAR_BUTTONS, null) != null
+
     /** Reads the visible optional buttons and applies pending player bar migrations. */
     fun getPlayerBarButtons(): Set<String> {
-        val raw = Prefs.getString(KEY_PLAYER_BAR_BUTTONS, null) ?: return PLAYER_BAR_BUTTONS_DEFAULT
+        val raw = Prefs.getString(KEY_PLAYER_BAR_BUTTONS, null)
+        if (raw == null) {
+            if (getHasCompletedSetup()) {
+                // Existing install that never customized its buttons: preserve everything it already had.
+                setPlayerBarButtons(LEGACY_PLAYER_BAR_BUTTONS_DEFAULT)
+                return LEGACY_PLAYER_BAR_BUTTONS_DEFAULT
+            }
+            return PLAYER_BAR_BUTTONS_DEFAULT
+        }
         var saved = raw.split(',').map { it.trim() }.filter { it.isNotEmpty() }.toSet()
         val migrateDevices = !Prefs.getBoolean(KEY_PLAYER_BAR_DEVICES_MIGRATED, false)
         val migratePet = !Prefs.getBoolean(KEY_PLAYER_BAR_PET_MIGRATED, false)
         val migrateTogether = !Prefs.getBoolean(KEY_PLAYER_BAR_TOGETHER_MIGRATED, false)
         val migrateTogetherReactions = !Prefs.getBoolean(KEY_PLAYER_BAR_TOGETHER_REACTIONS_MIGRATED, false)
+        val migrateAutomix = !Prefs.getBoolean(KEY_PLAYER_BAR_AUTOMIX_MIGRATED, false)
 
         if (migrateDevices) {
             // The Devices migration also saves the Player Design defaults for older profiles.
@@ -1908,7 +1940,10 @@ class PlayerPreferences {
         if (migrateTogetherReactions) {
             saved = saved + PLAYER_BAR_BUTTON_TOGETHER_REACTIONS
         }
-        if (migrateDevices || migratePet || migrateTogether || migrateTogetherReactions) {
+        if (migrateAutomix) {
+            saved = saved + PLAYER_BAR_BUTTON_AUTOMIX
+        }
+        if (migrateDevices || migratePet || migrateTogether || migrateTogetherReactions || migrateAutomix) {
             setPlayerBarButtons(saved)
         }
         return saved
@@ -1919,6 +1954,7 @@ class PlayerPreferences {
         Prefs.putBoolean(KEY_PLAYER_BAR_PET_MIGRATED, true)
         Prefs.putBoolean(KEY_PLAYER_BAR_TOGETHER_MIGRATED, true)
         Prefs.putBoolean(KEY_PLAYER_BAR_TOGETHER_REACTIONS_MIGRATED, true)
+        Prefs.putBoolean(KEY_PLAYER_BAR_AUTOMIX_MIGRATED, true)
         Prefs.putString(KEY_PLAYER_BAR_BUTTONS, buttons.joinToString(","))
     }
 

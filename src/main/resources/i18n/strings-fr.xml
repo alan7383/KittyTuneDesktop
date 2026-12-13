@@ -4090,4 +4090,9 @@
         <item quantity="one">%1$s abonné</item>
         <item quantity="other">%1$s abonnés</item>
     </plurals>
+    <string name="player_button_discord">Présence Discord</string>
+    <string name="player_button_discord_desc">Activer ou désactiver la présence Discord en un clic</string>
+    <string name="player_button_discord_enable">Activer la présence Discord</string>
+    <string name="player_button_discord_disable">Désactiver la présence Discord</string>
+    <string name="player_button_automix_desc">Accès rapide aux réglages Automix et aux transitions DJ</string>
 </resources>

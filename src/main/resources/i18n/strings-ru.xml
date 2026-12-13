@@ -4115,4 +4115,9 @@
         <item quantity="many">%1$s подписчиков</item>
         <item quantity="other">%1$s подписчика</item>
     </plurals>
+    <string name="player_button_discord">Статус в Discord</string>
+    <string name="player_button_discord_desc">Включение и отключение Discord Rich Presence в один клик</string>
+    <string name="player_button_discord_enable">Включить статус в Discord</string>
+    <string name="player_button_discord_disable">Отключить статус в Discord</string>
+    <string name="player_button_automix_desc">Быстрый доступ к настройкам Automix и DJ-переходам</string>
 </resources>

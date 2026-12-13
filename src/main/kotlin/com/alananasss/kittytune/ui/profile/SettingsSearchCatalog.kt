@@ -214,11 +214,19 @@ internal fun buildSettingsSearchCatalog(os: String): List<SettingsSearchEntry> =
             Triple("devices", "player_button_devices", "player_button_devices_desc"),
             Triple("together", "together_live_title", "together_live_subtitle"),
             Triple("together_reactions", "together_reactions", "player_button_together_reactions_desc"),
+            Triple("discord", "player_button_discord", "player_button_discord_desc"),
+            Triple("automix", "automix", "player_button_automix_desc"),
             Triple("shuffle", "player_button_shuffle", "player_button_shuffle_desc"),
             Triple("repeat", "player_button_repeat", "player_button_repeat_desc"),
         )
         buttons.forEach { (id, title, description) ->
-            control(title, description, highlightKey = "player_button_$id", groupKey = "player_buttons_title")
+            control(
+                title,
+                description,
+                highlightKey = "player_button_$id",
+                groupKey = "player_buttons_title",
+                aliases = if (id == "discord") listOf("discord", "rich presence", "rpc", "presence") else emptyList(),
+            )
         }
         for ((group, tiles) in listOf("menu_tiles_track" to MenuTiles.TRACK, "menu_tiles_playlist" to MenuTiles.PLAYLIST)) {
             control(group, "menu_tiles_desc")

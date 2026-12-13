@@ -64,6 +64,8 @@ import androidx.compose.material3.ripple
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import com.alananasss.kittytune.ui.common.ArtistLinkText
+import com.alananasss.kittytune.ui.common.Discord
+import com.alananasss.kittytune.ui.common.DiscordOff
 import com.alananasss.kittytune.ui.common.Tip
 import com.alananasss.kittytune.ui.pet.PetPlacement
 import com.alananasss.kittytune.ui.pet.PetWindowState
@@ -694,8 +696,19 @@ fun PlayerBar(
                         }
                     }
                 }
+                AnimatedVisibility(
+                    visible = !isCompact && PlayerPreferences.PLAYER_BAR_BUTTON_DISCORD in visibleButtons,
+                    enter = barButtonEnter,
+                    exit = barButtonExit,
+                ) {
+                    DiscordBarButton(shapes = iconShapes)
+                }
                 // Automix: lit while on; opens its window above the bar (tester's list, 75).
-                AnimatedVisibility(visible = !isCompact, enter = barButtonEnter, exit = barButtonExit) {
+                AnimatedVisibility(
+                    visible = !isCompact && PlayerPreferences.PLAYER_BAR_BUTTON_AUTOMIX in visibleButtons,
+                    enter = barButtonEnter,
+                    exit = barButtonExit,
+                ) {
                     com.alananasss.kittytune.ui.player.automix.AutomixBarButton(vm, iconShapes)
                 }
                 AnimatedVisibility(
@@ -749,6 +762,32 @@ fun PlayerBar(
         )
     }
 }
+}
+
+@Composable
+internal fun DiscordBarButton(shapes: IconButtonShapes = IconButtonDefaults.shapes()) {
+    val prefs = remember { PlayerPreferences() }
+    val discordEnabled by remember(prefs) { prefs.discordRpcEnabledFlow() }
+        .collectAsState(initial = prefs.getDiscordRpcEnabled())
+    val label = str(
+        if (discordEnabled) "player_button_discord_disable"
+        else "player_button_discord_enable"
+    )
+    Tip(label) {
+        IconButton(
+            shapes = shapes,
+            modifier = Modifier.semantics { selected = discordEnabled },
+            onClick = { prefs.setDiscordRpcEnabled(!discordEnabled) },
+        ) {
+            Icon(
+                imageVector = if (discordEnabled) Icons.Rounded.Discord else Icons.Rounded.DiscordOff,
+                contentDescription = label,
+                tint = if (discordEnabled) MaterialTheme.colorScheme.primary
+                else MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(20.dp),
+            )
+        }
+    }
 }
 
 @OptIn(ExperimentalFoundationApi::class)

@@ -4079,4 +4079,9 @@
         <item quantity="one">%1$s követő</item>
         <item quantity="other">%1$s követő</item>
     </plurals>
+    <string name="player_button_discord">Discord-jelenlét</string>
+    <string name="player_button_discord_desc">A Discord Rich Presence be- vagy kikapcsolása egy kattintással</string>
+    <string name="player_button_discord_enable">Discord-jelenlét engedélyezése</string>
+    <string name="player_button_discord_disable">Discord-jelenlét letiltása</string>
+    <string name="player_button_automix_desc">Gyors elérés az Automix vezérlőkhöz és a DJ-átmenetekhez</string>
 </resources>

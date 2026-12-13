@@ -4089,4 +4089,9 @@
         <item quantity="one">%1$s follower</item>
         <item quantity="other">%1$s followers</item>
     </plurals>
+    <string name="player_button_discord">Discord presence</string>
+    <string name="player_button_discord_desc">Turn Discord Rich Presence on or off in one click</string>
+    <string name="player_button_discord_enable">Enable Discord presence</string>
+    <string name="player_button_discord_disable">Disable Discord presence</string>
+    <string name="player_button_automix_desc">Quick access to Automix controls and DJ transitions</string>
 </resources>

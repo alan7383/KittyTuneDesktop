@@ -160,7 +160,10 @@ object AppBootstrap {
         // "they are here" card is for people updating from a version without them. Decided before the setup
         // screens run, since finishing them is what marks the install as no longer new.
         PlayerPreferences().let { prefs ->
-            if (!prefs.getHasCompletedSetup() && !prefs.getProtectedTracksAnnounced()) prefs.setProtectedTracksAnnounced(true)
+            if (!prefs.getHasCompletedSetup()) {
+                if (!prefs.getProtectedTracksAnnounced()) prefs.setProtectedTracksAnnounced(true)
+                if (!prefs.hasStoredPlayerBarButtons()) prefs.setPlayerBarButtons(PlayerPreferences.PLAYER_BAR_BUTTONS_DEFAULT)
+            }
         }
 
         // 3. Repositories (all global singletons, like the Android objects).
