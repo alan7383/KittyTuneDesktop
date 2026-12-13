@@ -1,0 +1,102 @@
+name: WinGet manifest lifecycle
+on:
+  push:
+    branches: [packaging/winget]
+    paths:
+      - packaging/winget/**
+      - .github/workflows/winget-package-check.yml
+  pull_request:
+    paths:
+      - packaging/winget/**
+      - .github/workflows/winget-package-check.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  winget:
+    runs-on: windows-2025
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+      - name: Bootstrap the stable WinGet client
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if (!(Get-Command winget -ErrorAction SilentlyContinue)) {
+            Install-Module -Name Microsoft.WinGet.Client -Force -Repository PSGallery -Scope CurrentUser
+            Repair-WinGetPackageManager -Latest -Force
+          }
+          $client = Get-Command winget -ErrorAction SilentlyContinue
+          if (!$client) {
+            $clientPath = Get-ChildItem 'C:\Program Files\WindowsApps\Microsoft.DesktopAppInstaller_*_x64__8wekyb3d8bbwe\winget.exe' | Sort-Object FullName -Descending | Select-Object -First 1 -ExpandProperty FullName
+            if (!$clientPath) { throw 'Stable WinGet client was not installed' }
+            Split-Path $clientPath | Out-File $env:GITHUB_PATH -Append -Encoding utf8
+          }
+      - name: Validate the complete manifest set
+        run: |
+          winget --version
+          if ($LASTEXITCODE -ne 0) { throw 'WinGet client is unavailable' }
+          winget validate --manifest packaging/winget/manifests/k/KittyTune/KittyTune/2.0.0
+          if ($LASTEXITCODE -ne 0) { throw 'WinGet manifest validation failed' }
+      - name: Install using the local WinGet manifest
+        run: |
+          $ErrorActionPreference = 'Stop'
+          winget settings --enable LocalManifestFiles
+          if ($LASTEXITCODE -ne 0) { throw 'Could not enable local manifests' }
+          winget install --manifest packaging/winget/manifests/k/KittyTune/KittyTune/2.0.0 --scope user --silent --accept-source-agreements --accept-package-agreements --disable-interactivity
+          if ($LASTEXITCODE -ne 0) { throw 'WinGet local manifest installation failed' }
+          $product = '{1E608713-045B-49B9-A187-C1290093DE03}'
+          $keys = @(
+            "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\$product",
+            "HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\$product"
+          )
+          $entries = @($keys | Where-Object { Test-Path $_ } | ForEach-Object { Get-ItemProperty $_ })
+          if ($entries.Count -ne 1 -or $entries[0].DisplayName -ne 'KittyTune' -or $entries[0].DisplayVersion -ne '2.0.0.0') {
+            throw 'The expected KittyTune MSI registration was not found'
+          }
+          Add-Type @'
+          using System;
+          using System.Runtime.InteropServices;
+          using System.Text;
+          public static class KittyTuneMsiScope {
+            [DllImport("msi.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
+            private static extern uint MsiEnumProductsExW(string product, string sid,
+              uint context, uint index, StringBuilder installedProduct,
+              out uint installedContext, StringBuilder installedSid, ref uint sidLength);
+            public static uint GetContext(string product) {
+              var registeredProduct = new StringBuilder(39);
+              var registeredSid = new StringBuilder(256);
+              uint sidLength = 256;
+              uint context;
+              uint status = MsiEnumProductsExW(product, null, 7, 0,
+                registeredProduct, out context, registeredSid, ref sidLength);
+              if (status != 0) throw new InvalidOperationException("MSI enumeration failed: " + status);
+              return context;
+            }
+          }
+          '@
+          $installedContext = [KittyTuneMsiScope]::GetContext($product)
+          if ($installedContext -notin @(1, 2)) {
+            throw "Expected per-user MSI registration; context=$installedContext"
+          }
+          Write-Host "Verified MSI installation context: $installedContext (1=managed user, 2=unmanaged user)"
+          $entries | Select-Object DisplayName, DisplayVersion, Publisher | Format-List
+      - name: Uninstall through WinGet and verify registration removal
+        run: |
+          $ErrorActionPreference = 'Stop'
+          winget uninstall --product-code '{1E608713-045B-49B9-A187-C1290093DE03}' --silent --disable-interactivity --accept-source-agreements
+          if ($LASTEXITCODE -ne 0) { throw 'WinGet uninstall failed' }
+          $remaining = @(
+            'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{1E608713-045B-49B9-A187-C1290093DE03}',
+            'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{1E608713-045B-49B9-A187-C1290093DE03}'
+          ) | Where-Object { Test-Path $_ }
+          if ($remaining) { throw 'KittyTune registration remains after uninstall' }
+      - name: Preserve WinGet diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: winget-diagnostics
+          path: ~/AppData/Local/Packages/Microsoft.DesktopAppInstaller_8wekyb3d8bbwe/LocalState/DiagOutputDir/
+          if-no-files-found: ignore
