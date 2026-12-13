@@ -1,0 +1,42 @@
+name: Prepare Chocolatey submission
+on:
+  push:
+    branches: [packaging/chocolatey]
+    paths: ['.github/workflows/package-chocolatey-submission.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: windows-2022
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - name: Pack submission using Chocolatey
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          New-Item -ItemType Directory -Force submission | Out-Null
+          choco pack packaging/chocolatey/kittytune.nuspec --outputdirectory=submission
+          if ($LASTEXITCODE) { throw 'Chocolatey packing failed' }
+          $package = Get-Item submission/kittytune.2.0.0.nupkg
+          $digest = (Get-FileHash $package.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$digest  $($package.Name)" | Set-Content submission/SHA256SUMS -Encoding ascii
+          "Packaged KittyTune 2.0.0 from commit $env:GITHUB_SHA" | Set-Content submission/BUILD.txt
+          "The nupkg contains installation recipes only. The installer downloads from alan7383/KittyTuneDesktop." | Add-Content submission/BUILD.txt
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $zip = [IO.Compression.ZipFile]::OpenRead($package.FullName)
+          try {
+            $entries = @($zip.Entries | ForEach-Object { $_.FullName })
+            foreach ($required in @('kittytune.nuspec', 'tools/chocolateyinstall.ps1', 'tools/chocolateyuninstall.ps1')) {
+              if ($entries -notcontains $required) { throw "Missing $required" }
+            }
+            if ($entries | Where-Object { $_ -match '\.(exe|msi|dll)$' }) { throw 'Unexpected application binary in package' }
+          } finally { $zip.Dispose() }
+          Get-Content submission/SHA256SUMS
+      - uses: actions/upload-artifact@v7
+        with:
+          name: kittytune-chocolatey-2.0.0
+          path: submission/
+          if-no-files-found: error
+          retention-days: 30
