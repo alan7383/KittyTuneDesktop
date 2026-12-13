@@ -35,4 +35,29 @@ class LibraryCollectionsTest {
         assertEquals(0,target.writes); assertSame(first,target[0]); assertSame(second,target[1])
         reconcileLibraryList(target,listOf("a","c"));assertEquals(1,target.writes)
     }
+    @Test fun sameInstancesAreNeverComparedFieldByField() {
+        class CountingEquals(val id: Int) {
+            override fun equals(other: Any?): Boolean { comparisons++; return other is CountingEquals && other.id == id }
+            override fun hashCode(): Int = id
+        }
+        val items = List(5000) { CountingEquals(it) }
+        comparisons = 0
+        val next = items.toMutableList().apply { removeAt(2500) }
+        val changes = libraryListChanges(items, next)
+        assertEquals(2499, changes.size)
+        assertTrue("compared $comparisons times", comparisons <= 2499)
+        comparisons = 0
+        assertEquals(0, libraryListChanges(items, items.toList()).size)
+        assertEquals(0, comparisons)
+    }
+    @Test fun splitReconciliationMatchesTheWholeOne() {
+        val random = Random(7)
+        val target = mutableListOf<Int>()
+        repeat(300) {
+            val next = List(random.nextInt(100)) { random.nextInt(8) }
+            applyLibraryListChanges(target, next, libraryListChanges(target.toList(), next))
+            assertEquals(next, target)
+        }
+    }
+    private companion object { var comparisons = 0 }
 }

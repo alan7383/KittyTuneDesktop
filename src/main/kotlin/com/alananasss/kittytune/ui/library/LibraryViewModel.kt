@@ -578,8 +578,15 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
 
         viewModelScope.launch {
             LikeRepository.likedTracks.collect { tracksFromRepo ->
+                // Compared off the UI thread, written on it: see [libraryListChanges]. This collector is the only
+                // writer of likedTracks, and it takes one list at a time, so the copy is still current when the
+                // changes come back.
+                val current = likedTracks.toList()
+                val changes = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                    libraryListChanges(current, tracksFromRepo)
+                }
                 androidx.compose.runtime.snapshots.Snapshot.withMutableSnapshot {
-                    reconcileLibraryList(likedTracks, tracksFromRepo)
+                    applyLibraryListChanges(likedTracks, tracksFromRepo, changes)
                 }
             }
         }
