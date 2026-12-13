@@ -4,6 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.ImageComposeScene
 import com.alananasss.kittytune.core.LocalWindowSeen
 import com.alananasss.kittytune.data.PlaybackTrackKey
@@ -139,15 +140,22 @@ class PlayheadClockTest {
             scene.render(0L).close()
             assertEquals(10_000L, displayed)
 
-            reported = 80_000L
-            revision++
+            Snapshot.withMutableSnapshot {
+                reported = 80_000L
+                revision++
+            }
+            // Deliver invalidations before rendering; do not race the global snapshot observer.
+            Snapshot.sendApplyNotifications()
             scene.render(frameNanos).close()
             assertEquals(80_000L, displayed)
 
-            reported = 50_000L
-            revision++
-            reported = 25_000L
-            revision++
+            Snapshot.withMutableSnapshot {
+                reported = 50_000L
+                revision++
+                reported = 25_000L
+                revision++
+            }
+            Snapshot.sendApplyNotifications()
             scene.render(2 * frameNanos).close()
             assertEquals(25_000L, displayed)
             scene.render(3 * frameNanos).close()
