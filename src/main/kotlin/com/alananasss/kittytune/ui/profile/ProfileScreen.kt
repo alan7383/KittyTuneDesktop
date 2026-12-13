@@ -1081,7 +1081,7 @@ fun ModernProfileHeader(
                 // What the listener has, as numbers to open: it was a page of buttons with nothing about the person.
                 OwnProfileStats(
                     tracks = user.trackCount,
-                    likes = if (user.likesCount > 0) user.likesCount else profileViewModel.likedTracks.size,
+                    likes = rememberOwnLikesCount(apiCount = if (user.likesCount > 0) user.likesCount else profileViewModel.likedTracks.size),
                     playlists = if (user.playlistCount > 0) user.playlistCount else profileViewModel.playlists.size,
                     reposts = profileViewModel.repostedTracks.size,
                     onOpen = { section -> onNavigate("profile_collection:${user.id}:$section") },
