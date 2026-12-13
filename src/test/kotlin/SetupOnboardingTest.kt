@@ -374,6 +374,12 @@ class SetupOnboardingTest {
             prefs.setHasCompletedSetup(false)
             var completed = 0
             val before = Prefs.flow.value
+            // Finishing a fresh setup intentionally persists the default player-bar layout.
+            // Build the exact expected serialized preferences, then restore the input fixture.
+            val expected = if (prefs.hasStoredPlayerBarButtons()) before else {
+                prefs.setPlayerBarButtons(PlayerPreferences.PLAYER_BAR_BUTTONS_DEFAULT)
+                Prefs.flow.value.also { Prefs.restore(before) }
+            }
             val scene = ImageComposeScene(width = 1280, height = 900, coroutineContext = Dispatchers.Main.immediate) {
                 KittyTuneTheme { SetupScreen(onSetupComplete = { completed++ }) }
             }
@@ -390,7 +396,7 @@ class SetupOnboardingTest {
                 }
                 assertEquals(1, completed)
                 assertTrue(prefs.getHasCompletedSetup())
-                assertEquals(before - "has_completed_setup", Prefs.flow.value - "has_completed_setup")
+                assertEquals(expected - "has_completed_setup", Prefs.flow.value - "has_completed_setup")
             } finally { scene.close() }
         } finally {
             Prefs.restore(saved)
