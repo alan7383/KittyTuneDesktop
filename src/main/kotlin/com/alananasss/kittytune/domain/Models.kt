@@ -581,8 +581,11 @@
     data class UserPlaylistsResponse(val collection: List<Playlist>, val next_href: String?)
     data class UserCollection(val collection: List<User>, val next_href: String?)
     data class BasicTrackCollection(val collection: List<Track>, val next_href: String?)
+    /** SoundCloud's app's list of a user's reposts, read only for the words they wrote with each (see getUserRepostCaptions). */
+    data class MobileRepostCollection(val collection: List<MobileRepostItem> = emptyList())
+    data class MobileRepostItem(@SerializedName("target_urn") val targetUrn: String? = null, val caption: String? = null)
     data class RepostCollection(val collection: List<RepostItem>, val next_href: String?)
-    data class RepostItem(val type: String, @SerializedName("created_at") val createdAt: String?, val track: Track?, val playlist: Playlist?)
+    data class RepostItem(val type: String, @SerializedName("created_at") val createdAt: String?, val track: Track?, val playlist: Playlist?, val caption: String? = null)
     data class StationLibraryResponse(val collection: List<StationLibraryItem>, val next_href: String?)
     data class StationLibraryItem(
         @SerializedName("created_at") val createdAt: String?,
@@ -717,7 +720,8 @@
         @SerializedName("playlist_type") val playlistType: String? = null,
         @SerializedName("release_date") val releaseDate: String? = null,
         @SerializedName("likes_count") val likesCount: Int? = 0,
-        @SerializedName("kind") val kind: String? = null
+        @SerializedName("kind") val kind: String? = null,
+        @SerializedName("reposts_count") val repostsCount: Int? = null,
     ) {
         val isRealAlbum: Boolean
             get() = isAlbum ||
@@ -785,6 +789,13 @@
     
     // user
     @Immutable
+    data class ProfileSocialLink(
+        val title: String? = null,
+        val network: String = "other",
+        val url: String,
+    )
+
+    @Immutable
     data class User(
         val id: Long,
         val username: String?,
@@ -796,8 +807,8 @@
         @SerializedName("last_name", alternate = ["lastName"]) val lastName: String? = null,
         @SerializedName("followers_count", alternate = ["followersCount"]) val followersCount: Int = 0,
         @SerializedName("followings_count", alternate = ["followingsCount"]) val followingsCount: Int = 0,
-        @SerializedName("track_count", alternate = ["tracksCount", "trackCount"]) val trackCount: Int = 0,
-        @SerializedName("playlist_count", alternate = ["playlistCount", "public_playlists_count", "publicPlaylistsCount"]) val playlistCount: Int = 0,
+        @SerializedName("track_count", alternate = ["tracksCount", "trackCount", "tracks_count"]) val trackCount: Int = 0,
+        @SerializedName("playlist_count", alternate = ["playlistCount", "public_playlists_count", "publicPlaylistsCount", "playlists_count"]) val playlistCount: Int = 0,
         @SerializedName("description") val description: String? = null,
         @SerializedName("permalink_url", alternate = ["permalinkUrl"]) val permalinkUrl: String? = null,
         @SerializedName("permalink") val permalink: String? = null,
@@ -808,6 +819,8 @@
         @SerializedName("public_favorites_count") private val _publicFavoritesCount: Int? = 0,
         @SerializedName("likes_count") private val _likesCount: Int? = 0,
         @SerializedName("favorites_count") private val _favoritesCount: Int? = 0,
+        @SerializedName("user_avatar_url_template", alternate = ["userAvatarUrlTemplate", "avatar_url_template"]) val userAvatarUrlTemplate: String? = null,
+        @SerializedName("visual_url_template", alternate = ["visualUrlTemplate"]) val visualUrlTemplate: String? = null,
         @SerializedName("urn") val urn: String? = null
     ) {
         val isArtist: Boolean
@@ -820,7 +833,9 @@
                 (_favoritesCount ?: 0) > 0 -> _favoritesCount!!
                 else -> 0
             }
-        val bannerUrl: String? get() = visuals?.visuals?.firstOrNull()?.visualUrl
+        val bannerUrl: String?
+            get() = visuals?.visuals?.firstOrNull()?.visualUrl?.takeIf { it.isNotBlank() }
+                ?: visualUrlTemplate?.takeIf { it.isNotBlank() }?.replace("{size}", "t2480x520")
         
         // Helper to get ID from URN if ID is 0
         val numericId: Long

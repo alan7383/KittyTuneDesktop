@@ -15,23 +15,107 @@
     
     interface SoundCloudApi {
     
-        // --- User Profile ---
+        // --- User Profile (Official SoundCloud Mobile API) ---
+        @PUT("me")
+        suspend fun updateMe(@Body body: UpdateProfileRequest): User
+
     
         @GET("me")
         suspend fun getMe(): User
         
         @GET("https://api-mobile.soundcloud.com/me")
         suspend fun getMeMobile(): MeResponse
+
+        @GET("https://api-mobile.soundcloud.com/me")
+        suspend fun getMeMobileV2(): MobileApiMeResponse
     
-        @PUT("me")
-        suspend fun updateMe(@Body body: UpdateProfileRequest): User
+        @PUT("https://api-mobile.soundcloud.com/you/profile")
+        suspend fun updateProfileMobile(@Body body: MobileUpdateProfileRequest): MobileApiUser
     
         @POST("https://api-mobile.soundcloud.com/you/profile/avatar")
         suspend fun updateAvatar(@Body body: AvatarUpdateRequest): retrofit2.Response<Unit>
     
         @DELETE("https://api-mobile.soundcloud.com/you/profile/avatar")
         suspend fun deleteAvatar(): retrofit2.Response<Unit>
-    
+
+        @GET("https://api-mobile.soundcloud.com/users/soundcloud:users:{userId}/profile/v2")
+        suspend fun getUserProfileMobile(
+            @Path("userId") userId: Long,
+            @Query("playlistsFirstPageLimit") playlistsFirstPageLimit: Int = 10
+        ): MobileApiUserProfile
+
+        @GET("https://api-mobile.soundcloud.com/users/soundcloud:users:{userId}/profile/info")
+        suspend fun getUserProfileInfoMobile(
+            @Path("userId") userId: Long
+        ): MobileApiUserProfileInfo
+
+        @GET("https://api-mobile.soundcloud.com/users/soundcloud:users:{userId}/tracks/posted")
+        suspend fun getUserTracksMobile(
+            @Path("userId") userId: Long,
+            @Query("limit") limit: Int = 30
+        ): ApiCollection<MobileApiPlayableSource>
+
+        @GET
+        suspend fun getUserTracksMobileNextPage(@Url url: String): ApiCollection<MobileApiPlayableSource>
+
+        @GET("https://api-mobile.soundcloud.com/users/soundcloud:users:{userId}/top-tracks")
+        suspend fun getUserTopTracksMobile(
+            @Path("userId") userId: Long
+        ): ApiCollection<MobileApiPlayableSource>
+
+        @GET("https://api-mobile.soundcloud.com/users/soundcloud:users:{userId}/albums/posted")
+        suspend fun getUserAlbumsMobile(
+            @Path("userId") userId: Long,
+            @Query("limit") limit: Int = 30
+        ): ApiCollection<MobileApiPlaylistPost>
+
+        @GET("https://api-mobile.soundcloud.com/users/soundcloud:users:{userId}/playlists/posted")
+        suspend fun getUserPlaylistsMobile(
+            @Path("userId") userId: Long,
+            @Query("limit") limit: Int = 30
+        ): ApiCollection<MobileApiPlaylistPost>
+
+        @GET("https://api-mobile.soundcloud.com/users/soundcloud:users:{userId}/likes")
+        suspend fun getUserLikesMobile(
+            @Path("userId") userId: Long,
+            @Query("limit") limit: Int = 30
+        ): ApiCollection<MobileApiPlayableSource>
+
+        @GET
+        suspend fun getUserLikesMobileNextPage(@Url url: String): ApiCollection<MobileApiPlayableSource>
+
+        @GET("https://api-mobile.soundcloud.com/users/soundcloud:users:{userId}/reposts")
+        suspend fun getUserRepostsMobile(
+            @Path("userId") userId: Long,
+            @Query("limit") limit: Int = 30
+        ): ApiCollection<MobileApiPlayableSource>
+
+        @GET
+        suspend fun getUserRepostsMobileNextPage(@Url url: String): ApiCollection<MobileApiPlayableSource>
+
+        @GET("https://api-mobile.soundcloud.com/related-artists/soundcloud:users:{userId}")
+        suspend fun getRelatedArtistsMobile(
+            @Path("userId") userId: Long,
+            @Query("limit") limit: Int = 30
+        ): ApiCollection<MobileApiUser>
+
+        @GET("https://api-mobile.soundcloud.com/followers/soundcloud:users:{userId}/users")
+        suspend fun getFollowersMobile(
+            @Path("userId") userId: Long,
+            @Query("linked_partitioning") linkedPartitioning: Int = 1,
+            @Query("limit") limit: Int = 30
+        ): ApiCollection<MobileApiUser>
+
+        @GET("https://api-mobile.soundcloud.com/followings/soundcloud:users:{userId}/users")
+        suspend fun getFollowingsMobile(
+            @Path("userId") userId: Long,
+            @Query("linked_partitioning") linkedPartitioning: Int = 1,
+            @Query("limit") limit: Int = 30
+        ): ApiCollection<MobileApiUser>
+
+        @GET
+        suspend fun getMobileUsersNextPage(@Url url: String): ApiCollection<MobileApiUser>
+
         // --- Discovery & Home ---
     
         @GET("charts")
@@ -63,11 +147,17 @@
             @Query("linked_partitioning") linkedPartitioning: Int = 1
         ): MixedSelectionsResponse
     
-        @GET("activities")
-        suspend fun getActivities(
-            @Query("limit") limit: Int = 20,
-            @Query("linked_partitioning") linkedPartitioning: Int = 1
-        ): ActivitiesResponse
+        // --- Notifications (SoundCloud's app: GraphQL myActivities / activitiesCount; see data/notifications) ---
+
+        @POST("https://graph.soundcloud.com/graphql")
+        suspend fun notificationsGraphQl(@Body body: com.google.gson.JsonObject): com.google.gson.JsonObject
+
+        /** Which notifications SoundCloud sends by e-mail and to the phone: {"likes": {"mail": true, "mobile": true}, …}. */
+        @GET("https://api-mobile.soundcloud.com/notification_preferences")
+        suspend fun getNotificationPreferences(): com.google.gson.JsonObject
+
+        @PUT("https://api-mobile.soundcloud.com/notification_preferences")
+        suspend fun updateNotificationPreferences(@Body body: com.google.gson.JsonObject): retrofit2.Response<Unit>
     
         // --- Track Details & Metadata ---
     
@@ -124,6 +214,16 @@
         suspend fun deleteBanner(): retrofit2.Response<Unit>
     
         // --- Reposts ---
+
+        /**
+         * A user's reposts as SoundCloud's own app reads them: the only place that gives what they wrote with each
+         * one. api-v2 has a "caption" field on the same items but always leaves it empty. Needs the user's session.
+         */
+        @GET("https://api-mobile.soundcloud.com/users/soundcloud:users:{userId}/reposts")
+        suspend fun getUserRepostCaptions(
+            @Path("userId") userId: Long,
+            @Query("limit") limit: Int = 100,
+        ): MobileRepostCollection
     
         @GET("stream/users/{userId}")
         suspend fun getUserReposts(
@@ -132,8 +232,11 @@
             @Query("linked_partitioning") linkedPartitioning: Int = 1
         ): RepostCollection
     
-        @PUT("me/track_reposts/{trackId}")
-        suspend fun repostTrack(@Path("trackId") trackId: Long): retrofit2.Response<Unit>
+        @POST("https://api-mobile.soundcloud.com/reposts/tracks/soundcloud:tracks:{trackId}")
+        suspend fun repostTrack(
+            @Path("trackId") trackId: Long,
+            @Body body: Map<String, String> = emptyMap()
+        ): retrofit2.Response<Unit>
     
         @PUT("me/track_reposts/{trackId}/caption")
         suspend fun addRepostCaption(
@@ -141,7 +244,7 @@
             @Body body: RepostCaptionRequest
         ): retrofit2.Response<Unit>
     
-        @DELETE("me/track_reposts/{trackId}")
+        @DELETE("https://api-mobile.soundcloud.com/reposts/tracks/soundcloud:tracks:{trackId}")
         suspend fun deleteRepost(@Path("trackId") trackId: Long): retrofit2.Response<Unit>
     
         // --- Likes ---
@@ -382,7 +485,7 @@
             @Query("limit") limit: Int = 10
         ): TagSuggestionResponse
 
-        @DELETE("https://api-v2.soundcloud.com/playlists/{id}")
+        @DELETE("https://api-mobile.soundcloud.com/playlists/soundcloud:playlists:{id}")
         suspend fun deletePlaylist(@Path("id") id: Long): retrofit2.Response<Unit>
     
         // --- Users ---
@@ -481,7 +584,7 @@
             @Field("parent_id") parentId: Long? = null
         ): Comment
     
-        @DELETE("comments/{commentId}")
+        @DELETE("https://api-mobile.soundcloud.com/comments/soundcloud:comments:{commentId}")
         suspend fun deleteComment(@Path("commentId") commentId: Long): retrofit2.Response<Unit>
     
         @POST("comments/{commentId}/likes")
@@ -598,11 +701,25 @@
             @Body request: com.alananasss.kittytune.data.upload.DeleteBuyModuleGraphQlRequest
         ): com.alananasss.kittytune.data.upload.DeleteBuyModuleGraphQlResponse
 
-        @DELETE("https://api-v2.soundcloud.com/tracks/{trackId}")
+        @DELETE("https://api-mobile.soundcloud.com/tracks/soundcloud:tracks:{trackId}")
         suspend fun deleteTrackRest(
             @Path("trackId") trackId: Long
         ): retrofit2.Response<Unit>
     }
+
+suspend fun SoundCloudApi.getMePreferMobile(
+    fallback: User? = null,
+    preserveEditableFieldsFromFallback: Boolean = false,
+): User {
+    val mobileUser = runCatching { getMeMobileV2().user }
+        .getOrNull()
+        ?.toDomainUser(
+            fallback = fallback,
+            preserveEditableFieldsFromFallback = preserveEditableFieldsFromFallback,
+        )
+    if (mobileUser != null && mobileUser.id > 0L) return mobileUser
+    return getMe()
+}
 
 data class ApiRecentlyPlayed(
     @com.google.gson.annotations.SerializedName("played_at") val playedAt: Long,

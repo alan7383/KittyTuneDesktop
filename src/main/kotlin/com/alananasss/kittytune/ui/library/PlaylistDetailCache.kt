@@ -31,6 +31,9 @@ internal object PlaylistDetailCache {
         val playlistUrn: String?,
         val tracks: List<Track>,
         val fetchedAtMs: Long = System.currentTimeMillis(),
+        val playlistLikes: Int? = null,
+        val playlistReposts: Int? = null,
+        val playlistUpdated: String? = null,
     )
 
     private const val FRESH_MS = 5 * 60_000L

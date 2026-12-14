@@ -1,0 +1,355 @@
+package com.alananasss.kittytune.data.network
+
+import com.alananasss.kittytune.domain.Playlist
+import com.alananasss.kittytune.domain.ProfileSocialLink
+import com.alananasss.kittytune.domain.Track
+import com.alananasss.kittytune.domain.TrackPublisherMetadata
+import com.alananasss.kittytune.domain.User
+import com.alananasss.kittytune.domain.VisualItem
+import com.alananasss.kittytune.domain.Visuals
+import com.google.gson.annotations.SerializedName
+
+/**
+ * SoundCloud official mobile API (`https://api-mobile.soundcloud.com`) DTOs and domain mappers,
+ * verified directly against SoundCloud Android `2026.12.04-beta (384071)`.
+ */
+
+object EditProfileLimits {
+    const val USERNAME_MAX_LENGTH = 50
+    const val CITY_MAX_LENGTH = 35
+    const val BIO_MAX_LENGTH = 4000
+}
+
+fun resolveSoundCloudImageTemplate(template: String?, sizeToken: String): String? {
+    val raw = template?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+    return raw.replace("{size}", sizeToken)
+}
+
+fun parseSoundCloudUrnId(urn: String?): Long =
+    urn?.substringAfterLast(':')?.toLongOrNull() ?: 0L
+
+/**
+ * Exact body sent by `UserInfoUpdater.e()` to `PUT https://api-mobile.soundcloud.com/you/profile`.
+ * Gson omits `null` fields, so `countryCode = null` is omitted while empty `city`/`description`
+ * strings are serialized as `""` to clear those fields on SoundCloud (`overwrite = true`).
+ */
+data class MobileUpdateProfileRequest(
+    @SerializedName("username") val username: String,
+    @SerializedName("city") val city: String,
+    @SerializedName("description") val description: String,
+    @SerializedName("country_code") val countryCode: String? = null,
+)
+
+data class MobileApiMeResponse(
+    @SerializedName("user") val user: MobileApiUser? = null,
+)
+
+data class MobileApiUser(
+    @SerializedName("urn") val urn: String? = null,
+    @SerializedName("id") val id: Long? = null,
+    @SerializedName("permalink") val permalink: String? = null,
+    @SerializedName("permalink_url") val permalinkUrl: String? = null,
+    @SerializedName("username") val username: String? = null,
+    @SerializedName("avatar_url") val avatarUrl: String? = null,
+    @SerializedName("avatar_url_template") val avatarUrlTemplate: String? = null,
+    @SerializedName("visual_url_template") val visualUrlTemplate: String? = null,
+    @SerializedName("first_name") val firstName: String? = null,
+    @SerializedName("last_name") val lastName: String? = null,
+    @SerializedName("city") val city: String? = null,
+    @SerializedName("country") val country: String? = null,
+    @SerializedName("country_code") val countryCode: String? = null,
+    @SerializedName("tracks_count", alternate = ["track_count"]) val tracksCount: Int = 0,
+    @SerializedName("playlists_count", alternate = ["playlist_count"]) val playlistsCount: Int = 0,
+    @SerializedName("followers_count") val followersCount: Long = 0L,
+    @SerializedName("followings_count") val followingsCount: Long = 0L,
+    @SerializedName("verified") val verified: Boolean = false,
+    @SerializedName("is_pro") val isPro: Boolean = false,
+    @SerializedName("description") val description: String? = null,
+    @SerializedName("created_at") val createdAt: String? = null,
+    @SerializedName("station_urns") val stationUrns: List<String>? = null,
+    @SerializedName("badges") val badges: List<String>? = null,
+    @SerializedName("visuals") val visuals: Visuals? = null,
+) {
+    fun toDomainUser(fallback: User? = null, preserveEditableFieldsFromFallback: Boolean = false): User {
+        val resolvedId = (id?.takeIf { it > 0L } ?: parseSoundCloudUrnId(urn)).takeIf { it > 0L }
+            ?: fallback?.id
+            ?: 0L
+        val resolvedUrn = urn?.takeIf { it.isNotBlank() }
+            ?: fallback?.urn
+            ?: if (resolvedId > 0L) "soundcloud:users:$resolvedId" else null
+        val resolvedAvatar = avatarUrl?.takeIf { it.isNotBlank() }
+            ?: resolveSoundCloudImageTemplate(avatarUrlTemplate, "t500x500")
+            ?: fallback?.avatarUrl
+        val resolvedBanner = resolveSoundCloudImageTemplate(visualUrlTemplate, "t2480x520")
+            ?: visuals?.visuals?.firstOrNull()?.visualUrl
+            ?: if (preserveEditableFieldsFromFallback) fallback?.bannerUrl else null
+        val resolvedVisuals = visuals
+            ?: resolvedBanner?.let { Visuals(listOf(VisualItem(it))) }
+            ?: if (preserveEditableFieldsFromFallback) fallback?.visuals else null
+        val resolvedPermalink = permalink?.takeIf { it.isNotBlank() } ?: fallback?.permalink
+        val resolvedPermalinkUrl = permalinkUrl?.takeIf { it.isNotBlank() }
+            ?: resolvedPermalink?.let { if (it.startsWith("http")) it else "https://soundcloud.com/$it" }
+            ?: fallback?.permalinkUrl
+
+        val resolvedDescription = if (preserveEditableFieldsFromFallback) {
+            description ?: fallback?.description
+        } else {
+            description
+        }
+        val resolvedCity = if (preserveEditableFieldsFromFallback) {
+            city ?: fallback?.city
+        } else {
+            city
+        }
+        val resolvedCountry = if (preserveEditableFieldsFromFallback) {
+            country ?: fallback?.country
+        } else {
+            country
+        }
+        val resolvedCountryCode = if (preserveEditableFieldsFromFallback) {
+            countryCode ?: fallback?.countryCode
+        } else {
+            countryCode
+        }
+
+        val base = fallback ?: User(
+            id = resolvedId,
+            username = username,
+            avatarUrl = resolvedAvatar,
+        )
+        return base.copy(
+            id = resolvedId,
+            username = username ?: base.username,
+            avatarUrl = resolvedAvatar,
+            city = resolvedCity,
+            country = resolvedCountry,
+            countryCode = resolvedCountryCode,
+            firstName = firstName ?: base.firstName,
+            lastName = lastName ?: base.lastName,
+            followersCount = followersCount.toInt(),
+            followingsCount = followingsCount.toInt(),
+            trackCount = tracksCount,
+            playlistCount = playlistsCount,
+            description = resolvedDescription,
+            permalinkUrl = resolvedPermalinkUrl,
+            permalink = resolvedPermalink,
+            visuals = resolvedVisuals,
+            verified = verified,
+            isPro = isPro,
+            createdAt = createdAt ?: base.createdAt,
+            userAvatarUrlTemplate = avatarUrlTemplate ?: base.userAvatarUrlTemplate,
+            visualUrlTemplate = visualUrlTemplate ?: if (preserveEditableFieldsFromFallback) base.visualUrlTemplate else null,
+            urn = resolvedUrn,
+        )
+    }
+}
+
+data class MobileApiTrackStats(
+    @SerializedName("playback_count") val playbackCount: Int = 0,
+    @SerializedName("comments_count") val commentsCount: Int = 0,
+    @SerializedName("reposts_count") val repostsCount: Int = 0,
+    @SerializedName("likes_count") val likesCount: Int = 0,
+)
+
+data class MobileApiTrackRelatedResources(
+    @SerializedName("user") val user: MobileApiUser? = null,
+    @SerializedName("stats") val stats: MobileApiTrackStats? = null,
+)
+
+data class MobileApiTrackPublisherMetadata(
+    @SerializedName("artist") val artist: String? = null,
+    @SerializedName("isrc") val isrc: String? = null,
+)
+
+data class MobileApiTrack(
+    @SerializedName("urn") val urn: String? = null,
+    @SerializedName("id") val id: Long? = null,
+    @SerializedName("title") val title: String? = null,
+    @SerializedName("genre") val genre: String? = null,
+    @SerializedName("_embedded") val embedded: MobileApiTrackRelatedResources? = null,
+    @SerializedName("publisher_metadata") val publisherMetadata: MobileApiTrackPublisherMetadata? = null,
+    @SerializedName("commentable") val commentable: Boolean? = null,
+    @SerializedName("reveal_comments") val revealComments: Boolean? = null,
+    @SerializedName("snip_duration") val snipDuration: Long = 0L,
+    @SerializedName("full_duration") val fullDuration: Long = 0L,
+    @SerializedName("waveform_url") val waveformUrl: String? = null,
+    @SerializedName("artwork_url_template") val artworkUrlTemplate: String? = null,
+    @SerializedName("artwork_url") val artworkUrl: String? = null,
+    @SerializedName("permalink_url") val permalinkUrl: String? = null,
+    @SerializedName("user_tags") val userTags: List<String>? = null,
+    @SerializedName("created_at") val createdAt: String? = null,
+    @SerializedName("published_at") val publishedAt: String? = null,
+    @SerializedName("sharing") val sharing: String? = null,
+    @SerializedName("policy") val policy: String? = null,
+    @SerializedName("monetization_model") val monetizationModel: String? = null,
+    @SerializedName("description") val description: String? = null,
+    @SerializedName("display_stats") val displayStats: Boolean? = null,
+    @SerializedName("secret_token") val secretToken: String? = null,
+) {
+    fun toDomainTrack(likedAtMillis: Long? = null, fallbackCreatedAt: String? = null, caption: String? = null): Track? {
+        val resolvedId = (id?.takeIf { it > 0L } ?: parseSoundCloudUrnId(urn))
+        if (resolvedId <= 0L) return null
+        val resolvedArtwork = artworkUrl?.takeIf { it.isNotBlank() }
+            ?: resolveSoundCloudImageTemplate(artworkUrlTemplate, "t500x500")
+        val resolvedDuration = when {
+            fullDuration > 0L -> fullDuration
+            snipDuration > 0L -> snipDuration
+            else -> 0L
+        }
+        return Track(
+            id = resolvedId,
+            title = title,
+            artworkUrl = resolvedArtwork,
+            durationMs = resolvedDuration,
+            user = embedded?.user?.toDomainUser(),
+            media = null,
+            genre = genre,
+            permalinkUrl = permalinkUrl,
+            description = description,
+            tagList = userTags?.joinToString(" "),
+            createdAt = fallbackCreatedAt ?: createdAt,
+            releaseDate = publishedAt,
+            playbackCount = embedded?.stats?.playbackCount ?: 0,
+            likesCount = embedded?.stats?.likesCount ?: 0,
+            repostsCount = embedded?.stats?.repostsCount ?: 0,
+            commentCount = embedded?.stats?.commentsCount ?: 0,
+            policy = policy,
+            monetizationModel = monetizationModel,
+            sharing = sharing,
+            fullDurationMs = fullDuration.takeIf { it > 0L },
+            source = "soundcloud",
+            likedAt = likedAtMillis,
+            publisherMetadata = publisherMetadata?.let {
+                TrackPublisherMetadata(artist = it.artist, isrc = it.isrc)
+            },
+            caption = caption,
+            waveformUrl = waveformUrl,
+            secretToken = secretToken,
+            commentable = commentable,
+            revealComments = revealComments,
+            displayStats = displayStats,
+        )
+    }
+}
+
+data class MobileApiPlaylistStats(
+    @SerializedName("reposts_count") val repostsCount: Int = 0,
+    @SerializedName("likes_count") val likesCount: Int = 0,
+)
+
+data class MobileApiPlaylistRelatedResources(
+    @SerializedName("user") val user: MobileApiUser? = null,
+    @SerializedName("stats") val stats: MobileApiPlaylistStats? = null,
+)
+
+data class MobileApiPlaylist(
+    @SerializedName("urn") val urn: String? = null,
+    @SerializedName("id") val id: Long? = null,
+    @SerializedName("artwork_url_template") val artworkUrlTemplate: String? = null,
+    @SerializedName("artwork_url") val artworkUrl: String? = null,
+    @SerializedName("title") val title: String? = null,
+    @SerializedName("genre") val genre: String? = null,
+    @SerializedName("user_tags") val userTags: List<String>? = null,
+    @SerializedName("track_count") val trackCount: Int = 0,
+    @SerializedName("_embedded") val embedded: MobileApiPlaylistRelatedResources? = null,
+    @SerializedName("duration") val duration: Long = 0L,
+    @SerializedName("sharing") val sharing: String? = null,
+    @SerializedName("permalink_url") val permalinkUrl: String? = null,
+    @SerializedName("created_at") val createdAt: String? = null,
+    @SerializedName("is_album") val isAlbum: Boolean = false,
+    @SerializedName("set_type") val setType: String? = null,
+    @SerializedName("playlist_type") val playlistType: String? = null,
+    @SerializedName("release_date") val releaseDate: String? = null,
+    @SerializedName("secret_token") val secretToken: String? = null,
+    @SerializedName("updated_at") val updatedAt: String? = null,
+    @SerializedName("description") val description: String? = null,
+) {
+    fun toDomainPlaylist(): Playlist? {
+        val resolvedId = (id?.takeIf { it > 0L } ?: parseSoundCloudUrnId(urn))
+        if (resolvedId <= 0L) return null
+        val resolvedArtwork = artworkUrl?.takeIf { it.isNotBlank() }
+            ?: resolveSoundCloudImageTemplate(artworkUrlTemplate, "t500x500")
+        return Playlist(
+            id = resolvedId,
+            title = title,
+            artworkUrl = resolvedArtwork,
+            calculatedArtworkUrl = null,
+            trackCount = trackCount,
+            user = embedded?.user?.toDomainUser(),
+            tracks = null,
+            isAlbum = isAlbum,
+            permalinkUrl = permalinkUrl,
+            permalink = permalinkUrl?.substringAfterLast('/'),
+            createdAt = createdAt,
+            urn = urn ?: "soundcloud:playlists:$resolvedId",
+            lastModified = updatedAt,
+            tagList = userTags?.joinToString(" "),
+            genre = genre,
+            description = description,
+            sharing = sharing,
+            secretToken = secretToken,
+            setType = setType,
+            playlistType = playlistType,
+            releaseDate = releaseDate,
+            likesCount = embedded?.stats?.likesCount ?: 0,
+            repostsCount = embedded?.stats?.repostsCount,
+        )
+    }
+}
+
+data class MobileApiTrackPost(
+    @SerializedName("track") val track: MobileApiTrack? = null,
+)
+
+data class MobileApiPlaylistPost(
+    @SerializedName("playlist") val playlist: MobileApiPlaylist? = null,
+)
+
+data class MobileApiPlayableSource(
+    @SerializedName("track") val track: MobileApiTrack? = null,
+    @SerializedName("playlist") val playlist: MobileApiPlaylist? = null,
+    @SerializedName("caption") val caption: String? = null,
+    @SerializedName("reposter") val reposter: MobileApiUser? = null,
+    @SerializedName("created_at") val createdAt: String? = null,
+    @SerializedName("target_urn") val targetUrn: String? = null,
+)
+
+data class MobileApiSocialMediaLink(
+    @SerializedName("title") val title: String? = null,
+    @SerializedName("network") val network: String? = null,
+    @SerializedName("url") val url: String? = null,
+) {
+    fun toDomain(): ProfileSocialLink? {
+        val cleanUrl = url?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        val cleanNetwork = network?.trim()?.takeIf { it.isNotEmpty() } ?: "other"
+        return ProfileSocialLink(
+            title = title?.trim()?.takeIf { it.isNotEmpty() },
+            network = cleanNetwork,
+            url = cleanUrl,
+        )
+    }
+}
+
+data class MobileApiUserProfile(
+    @SerializedName("user") val user: MobileApiUser? = null,
+    @SerializedName("spotlight") val spotlight: ApiCollection<MobileApiPlayableSource>? = null,
+    @SerializedName("tracks") val tracks: ApiCollection<MobileApiTrackPost>? = null,
+    @SerializedName("top_tracks") val topTracks: ApiCollection<MobileApiTrackPost>? = null,
+    @SerializedName("albums") val albums: ApiCollection<MobileApiPlaylistPost>? = null,
+    @SerializedName("playlists") val playlists: ApiCollection<MobileApiPlaylistPost>? = null,
+    @SerializedName("reposts") val reposts: ApiCollection<MobileApiPlayableSource>? = null,
+    @SerializedName("likes") val likes: ApiCollection<MobileApiPlayableSource>? = null,
+    @SerializedName("support_link") val supportLink: MobileApiSocialMediaLink? = null,
+)
+
+data class MobileApiUserProfileInfo(
+    @SerializedName("social_media_links") val socialMediaLinks: ApiCollection<MobileApiSocialMediaLink>? = null,
+    @SerializedName("description") val description: String? = null,
+    @SerializedName("user") val user: MobileApiUser? = null,
+)
+
+
+data class MobileApiCommentRequest(
+    @SerializedName("body") val body: String,
+    @SerializedName("track_time") val trackTime: Long,
+)
