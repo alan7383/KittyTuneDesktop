@@ -472,6 +472,14 @@ fun main(args: Array<String>) {
         val windowsTitleBarStyle by prefsForTray.windowsTitleBarStyleFlow()
             .collectAsState(initial = prefsForTray.getWindowsTitleBarStyle())
 
+        // Below this the three-panel layout breaks down and the app can crash (issue #27). Given to the window itself:
+        // set afterwards with setMinimumSize, it was wiped by the window's own minimumSize (none) on its next pass,
+        // so the window could be dragged down to almost nothing (tester round, item 12).
+        val mainMinimumSize = remember {
+            val usable = com.alananasss.kittytune.core.ScreenGeometry.usableAt()
+            DpSize(minOf(960, usable.width).dp, minOf(600, usable.height).dp)
+        }
+
         if (isWindowComposed) {
             // On Windows, always host the app in a single DecoratedWindow so switching between all
             // 4 title bar styles (Windows Themed, Windows System, KittyTune Material 3, Colored dots)
@@ -483,6 +491,7 @@ fun main(args: Array<String>) {
                     title = "KittyTune",
                     icon = appIcon,
                     state = windowState,
+                    minimumSize = mainMinimumSize,
                     onPreviewKeyEvent = mainPreviewKey,
                     onKeyEvent = mainKeyEvent,
                 ) {
@@ -620,10 +629,13 @@ private fun MainWindowBody(
         }
     }
 
-    // Below this the three-panel layout breaks down and the app can crash (issue #27).
-    LaunchedEffect(window) {
-        val usable = com.alananasss.kittytune.core.ScreenGeometry.usableAt(window = window.tao)
-        window.setMinimumSize(DpSize(minOf(960, usable.width).dp, minOf(600, usable.height).dp))
+    // The plain Window (macOS, Linux) takes no minimum size of its own and keeps this one; the Windows
+    // DecoratedWindow is given it directly, see mainMinimumSize.
+    if (decoratedScope == null) {
+        LaunchedEffect(window) {
+            val usable = com.alananasss.kittytune.core.ScreenGeometry.usableAt(window = window.tao)
+            window.setMinimumSize(DpSize(minOf(960, usable.width).dp, minOf(600, usable.height).dp))
+        }
     }
 
     // Full screen, asked by the full player or the lyrics.
