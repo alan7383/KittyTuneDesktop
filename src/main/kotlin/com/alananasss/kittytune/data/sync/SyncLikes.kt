@@ -174,13 +174,14 @@ object SyncLikes {
         var changed = 0
         val present = runCatching { LikeRepository.likedTrackIds() }.getOrDefault(emptySet())
 
+        val localTimes = LikeRepository.likedTracks.value.associate { it.id to it.likedAt }
         val toAdd = ArrayList<Pair<Track, Long>>()
         val toRemove = HashSet<Long>()
 
         for ((trackId, resolved) in resolveTracks(present)) {
             val isPresent = trackId in present
             when {
-                resolved.liked && !isPresent -> {
+                resolved.liked && syncLikeNeedsRefresh(isPresent, localTimes[trackId], resolved.atMs) -> {
                     val track = resolved.track ?: continue
                     toAdd.add(track to resolved.atMs)
                 }
@@ -242,7 +243,8 @@ object SyncLikes {
         }
         // Tracks are only needed for the likes to add, and are only decoded for those: the log repeats the whole
         // library, and reading all of it back at every start cost over 100 MB of short-lived memory.
-        val toAdd = winners.filterTo(HashMap()) { (trackId, won) -> won.second.liked && trackId !in present }.keys
+        val localTimes = LikeRepository.likedTracks.value.associate { it.id to it.likedAt }
+        val toAdd = winners.filterTo(HashMap()) { (trackId, won) -> won.second.liked && syncLikeNeedsRefresh(trackId in present, localTimes[trackId], won.second.atMs) }.keys
         val winning = HashMap<Long, Track>()
         // The best description of the track we have seen anywhere, not only on the winning event.
         val bestKnownTrack = HashMap<Long, Track>()
