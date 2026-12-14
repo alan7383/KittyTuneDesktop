@@ -2573,6 +2573,8 @@
     <string name="connect_play_independently">Bağımsız çal</string>
     <string name="connect_play_independently_desc">Kendi parçan ve sıran. Uzaktan kontroller kapalı.</string>
     <string name="connect_offline">Çevrimdışı</string>
+    <string name="connect_tap_to_reconnect">Çevrimdışı · Yeniden bağlanmak için tıklayın</string>
+    <string name="connect_reconnecting">Yeniden bağlanıyor…</string>
     <string name="connect_lan">Yerel ağ</string>
     <string name="connect_internet">İnternet</string>
     <string name="connect_disable_independent_hint">Geçiş yapmak için bağımsız oynatmayı kapatın</string>

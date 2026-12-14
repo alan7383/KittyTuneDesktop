@@ -2566,6 +2566,8 @@
     <string name="connect_no_devices">Nincs párosított eszköz</string>
     <string name="connect_no_devices_desc">Párosítsa telefonját vagy egy másik számítógépet a zene átadásához.</string>
     <string name="connect_offline">Offline</string>
+    <string name="connect_tap_to_reconnect">Offline · Kattints az újracsatlakozáshoz</string>
+    <string name="connect_reconnecting">Újracsatlakozás…</string>
     <string name="connect_pair_device">Eszköz párosítása</string>
     <string name="connect_play_independently">Független lejátszás</string>
     <string name="connect_play_independently_desc">Saját szám és sor. A távvezérlés ki van kapcsolva.</string>

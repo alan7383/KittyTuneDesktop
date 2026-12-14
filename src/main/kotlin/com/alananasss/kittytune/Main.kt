@@ -225,6 +225,8 @@ fun main(args: Array<String>) {
                         PlaybackShortcut.PLAY_PAUSE -> playerViewModel.togglePlayPause()
                         PlaybackShortcut.PREVIOUS -> playerViewModel.smartPrevious()
                         PlaybackShortcut.NEXT -> playerViewModel.playNext()
+                        PlaybackShortcut.VOLUME_UP -> playerViewModel.volumeUp(0.05f)
+                        PlaybackShortcut.VOLUME_DOWN -> playerViewModel.volumeDown(0.05f)
                     }
                 }
             }

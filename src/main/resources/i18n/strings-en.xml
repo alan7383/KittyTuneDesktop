@@ -2596,6 +2596,8 @@
     <string name="connect_play_independently">Play independently</string>
     <string name="connect_play_independently_desc">Your own track and queue. Remote controls are off.</string>
     <string name="connect_offline">Offline</string>
+    <string name="connect_tap_to_reconnect">Offline · Click to reconnect</string>
+    <string name="connect_reconnecting">Reconnecting…</string>
     <string name="connect_lan">Local network</string>
     <string name="connect_internet">Internet</string>
     <string name="connect_disable_independent_hint">Disable independent playback to switch</string>

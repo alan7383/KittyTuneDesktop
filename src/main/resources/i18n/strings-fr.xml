@@ -2597,6 +2597,8 @@
     <string name="connect_play_independently">Jouer séparément</string>
     <string name="connect_play_independently_desc">File d&apos;attente propre. Contrôle à distance désactivé.</string>
     <string name="connect_offline">Hors ligne</string>
+    <string name="connect_tap_to_reconnect">Hors ligne · Cliquer pour reconnecter</string>
+    <string name="connect_reconnecting">Reconnexion…</string>
     <string name="connect_lan">Réseau local</string>
     <string name="connect_internet">Internet</string>
     <string name="connect_disable_independent_hint">Désactivez « Jouer séparément » pour transférer</string>

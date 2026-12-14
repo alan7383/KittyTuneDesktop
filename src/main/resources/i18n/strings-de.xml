@@ -2810,6 +2810,8 @@
     <string name="connect_no_devices">Keine gekoppelten Geräte</string>
     <string name="connect_no_devices_desc">Koppeln Sie Ihr Telefon oder einen anderen Computer, um Musik zu übergeben.</string>
     <string name="connect_offline">Offline</string>
+    <string name="connect_tap_to_reconnect">Offline · Zum Neuverbinden klicken</string>
+    <string name="connect_reconnecting">Verbindung wird wiederhergestellt…</string>
     <string name="connect_pair_device">Gerät koppeln</string>
     <string name="connect_play_independently">Unabhängig abspielen</string>
     <string name="connect_play_independently_desc">Eigener Titel und eigene Warteschlange. Fernsteuerung ist aus.</string>

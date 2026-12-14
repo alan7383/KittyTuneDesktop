@@ -2595,6 +2595,8 @@
     <string name="connect_play_independently">Играть отдельно</string>
     <string name="connect_play_independently_desc">Свои трек и очередь. Управление с других устройств выключено.</string>
     <string name="connect_offline">Не в сети</string>
+    <string name="connect_tap_to_reconnect">Не в сети · Нажмите, чтобы переподключить</string>
+    <string name="connect_reconnecting">Переподключение…</string>
     <string name="connect_lan">Локальная сеть</string>
     <string name="connect_internet">Интернет</string>
     <string name="connect_disable_independent_hint">Выключите «Играть отдельно» для переключения</string>

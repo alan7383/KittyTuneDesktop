@@ -2648,6 +2648,8 @@
     <string name="connect_no_devices">Chưa ghép nối thiết bị</string>
     <string name="connect_no_devices_desc">Ghép nối điện thoại hoặc máy tính khác để chuyển tiếp nhạc.</string>
     <string name="connect_offline">Ngoại tuyến</string>
+    <string name="connect_tap_to_reconnect">Ngoại tuyến · Nhấp để kết nối lại</string>
+    <string name="connect_reconnecting">Đang kết nối lại…</string>
     <string name="connect_pair_device">Ghép nối thiết bị</string>
     <string name="connect_play_independently">Phát độc lập</string>
     <string name="connect_play_independently_desc">Bài hát và hàng đợi riêng. Điều khiển từ xa đang tắt.</string>

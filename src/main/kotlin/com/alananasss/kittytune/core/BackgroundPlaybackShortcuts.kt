@@ -16,6 +16,9 @@ internal enum class PlaybackShortcut(val virtualKey: Int, val keyLabel: String, 
     PLAY_PAUSE(0x20, "shortcut_key_space", "shortcut_play_pause"),
     PREVIOUS(0x25, "←", "shortcut_prev_track"),
     NEXT(0x27, "→", "shortcut_next_track"),
+    // Asked for on Discord (12/11/26): the volume without bringing the window forward.
+    VOLUME_UP(0x26, "↑", "shortcut_vol_up"),
+    VOLUME_DOWN(0x28, "↓", "shortcut_vol_down"),
 }
 
 internal object BackgroundPlaybackShortcuts {
