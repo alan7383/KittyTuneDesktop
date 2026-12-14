@@ -224,6 +224,7 @@ object SyncService {
         ConnectManager.importRelayUrl(request.relayUrl)
         ConnectManager.importInternetControl(request.internetControl)
         SyncLog.setPeerMarks(request.deviceId, request.marks)
+        SyncLog.setPeerRanges(request.deviceId, request.ranges)
 
         // The caller hands over how to call it back, which is what makes the pairing mutual: after one
         // exchange in either direction, both devices can start the next one (issue #33).
@@ -244,7 +245,8 @@ object SyncService {
             deviceId = SyncLog.deviceId,
             deviceName = SyncLog.deviceName,
             marks = SyncLog.marks(),
-            events = SyncLog.eventsToSend(request.marks, request.deviceId),
+            events = SyncLog.eventsToSend(request.marks, request.deviceId, request.ranges.orEmpty()),
+            ranges = SyncLog.ranges(),
             callback = selfPairing().takeIf { isRunning },
             playback = SyncPlayback.current(),
             relayUrl = ConnectManager.relayUrl.ifBlank { null },
@@ -363,6 +365,7 @@ data class SyncExchange(
     val deviceName: String,
     val marks: Map<String, Long>,
     val events: List<SyncEvent>,
+    val ranges: Map<String, List<SyncSeqRange>>? = null,
     /**
      * How to call the sender back, when it can be called.
      *

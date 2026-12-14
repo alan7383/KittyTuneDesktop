@@ -98,9 +98,9 @@ object SyncLog {
     }
 
     @Synchronized
-    fun eventsToSend(marks: Map<String, Long>, peerDeviceId: String): List<SyncEvent> {
+    fun eventsToSend(marks: Map<String, Long>, peerDeviceId: String, ranges: Map<String, List<SyncSeqRange>> = emptyMap()): List<SyncEvent> {
         ensureLoaded()
-        return journal.eventsToSend(marks, peerDeviceId)
+        return journal.eventsToSend(marks, peerDeviceId, peerRanges = ranges)
     }
 
     /**
@@ -208,6 +208,17 @@ object SyncLog {
     fun setPeerMarks(peerDeviceId: String, marks: Map<String, Long>) {
         if (peerDeviceId.isBlank()) return
         prefs.putString(keyPeerMarks(peerDeviceId), gson.toJson(marks))
+    }
+
+    @Synchronized fun ranges(): Map<String, List<SyncSeqRange>> { ensureLoaded(); return journal.ranges() }
+
+    fun peerRanges(id: String): Map<String, List<SyncSeqRange>> {
+        val raw=prefs.getString("peer_ranges_$id", null) ?: return emptyMap()
+        val type=object : com.google.gson.reflect.TypeToken<Map<String, List<SyncSeqRange>>>() {}.type
+        return runCatching { gson.fromJson<Map<String,List<SyncSeqRange>>>(raw,type) }.getOrNull().orEmpty()
+    }
+    fun setPeerRanges(id: String, ranges: Map<String, List<SyncSeqRange>>?) {
+        prefs.putString("peer_ranges_$id", gson.toJson(ranges.orEmpty()))
     }
 
     private fun keyPeerMarks(peerDeviceId: String) = "$PEER_MARKS_PREFIX$peerDeviceId"
