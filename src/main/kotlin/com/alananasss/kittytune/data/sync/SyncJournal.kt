@@ -77,7 +77,7 @@ internal class SyncJournal(private val file: File, private val gson: Gson = Gson
     private fun likeHeader(event: SyncEvent): LikeHeader? =
         if (event.kind != SyncKinds.LIKE) null
         else runCatching { gson.fromJson(event.payload, LikePayload::class.java) }.getOrNull()
-            ?.let { LikeHeader(it.trackId, it.liked, it.atMs, it.track != null) }
+            ?.let { LikeHeader(it.trackId, it.liked, it.atMs, it.track != null, source = it.source ?: it.track?.source) }
 
     private fun index(event: SyncEvent, offset: Long, length: Int) =
         index(event.deviceId, event.seq, event.kind, offset, length, event.isWellFormed, likeHeader(event))

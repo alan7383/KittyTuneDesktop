@@ -295,6 +295,7 @@ object LikeRepository {
     }
 
     fun removeLike(trackId: Long) {
+        val syncTrack = _likedTracks.value.firstOrNull { it.id == trackId }
         val targetTrack = _likedTracks.value.find { it.id == trackId }
         val isSpotify = targetTrack?.source == "spotify" || targetTrack?.user?.urn?.startsWith("spotify") == true
                 || (targetTrack?.permalinkUrl != null && targetTrack.permalinkUrl!!.contains("spotify")) || trackId > 1000000000000000L
@@ -306,7 +307,7 @@ object LikeRepository {
         // Was a synchronous whole-library serialisation on whichever thread unliked — the UI one,
         // when it came from a row in a list.
         scheduleSave()
-        com.alananasss.kittytune.data.sync.SyncLikes.record(trackId, liked = false, track = null)
+        com.alananasss.kittytune.data.sync.SyncLikes.record(trackId, liked = false, track = syncTrack)
 
         if (isSpotify) return
 

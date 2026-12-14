@@ -47,7 +47,7 @@ object SyncLikes {
     private val prefs by lazy { NamedPrefs("sync_state") }
 
     /** What the log says about one track, once every event about it has been taken into account. */
-    private data class Resolved(val liked: Boolean, val atMs: Long, val track: Track?)
+    private data class Resolved(val liked: Boolean, val atMs: Long, val track: Track?, val source: String?)
 
     /**
      * Records that the user liked or unliked [trackId] here, now.
@@ -68,6 +68,7 @@ object SyncLikes {
                     // Carried on a like so the other device can add it outright, and dropped on an unlike,
                     // which needs nothing but the id.
                     track = track?.takeIf { liked },
+                    source = track?.source,
                 ),
             )
         }.onFailure { Logger.e("SyncLikes", "could not record like for $trackId: ${it.message}") }
@@ -130,6 +131,7 @@ object SyncLikes {
                     liked = true,
                     atMs = atMs,
                     track = track,
+                    source = track.source,
                 ),
                 timestampMs = atMs,
             )
@@ -174,11 +176,13 @@ object SyncLikes {
         var changed = 0
         val present = runCatching { LikeRepository.likedTrackIds() }.getOrDefault(emptySet())
 
+        val localProviders = LikeRepository.likedTracks.value.associate { it.id to it.source }
         val toAdd = ArrayList<Pair<Track, Long>>()
         val toRemove = HashSet<Long>()
 
         for ((trackId, resolved) in resolveTracks(present)) {
             val isPresent = trackId in present
+            if (isPresent && !syncProviderMatches(localProviders[trackId] ?: "soundcloud", resolved.source ?: if (canonicalSyncProvider(localProviders[trackId] ?: "soundcloud") == "soundcloud") "soundcloud" else null)) continue
             when {
                 resolved.liked && !isPresent -> {
                     val track = resolved.track ?: continue
@@ -262,6 +266,7 @@ object SyncLikes {
                 liked = won.second.liked,
                 atMs = won.second.atMs,
                 track = winning[trackId] ?: bestKnownTrack[trackId],
+                source = won.second.source ?: winning[trackId]?.source ?: bestKnownTrack[trackId]?.source,
             )
         }
     }
