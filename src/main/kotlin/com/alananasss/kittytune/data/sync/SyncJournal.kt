@@ -112,7 +112,7 @@ internal class SyncJournal(private val file: File, private val gson: Gson = Gson
     /** Every like and unlike with its device, from the index alone. */
     @Synchronized fun likes(): List<Pair<String, LikeHeader>> {
         load()
-        return records.values.mapNotNull { record -> record.like?.let { record.deviceId to it } }
+        return records.values.mapNotNull { record -> record.like?.let { record.deviceId to it.copy(seq = record.seq) } }
     }
 
     /** The like events that carry a track, for [trackIds] only. */

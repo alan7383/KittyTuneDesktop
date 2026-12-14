@@ -236,7 +236,7 @@ object SyncLikes {
             val (deviceId, like) = event
             if (like.trackId == 0L) continue
             val current = winners[like.trackId]
-            if (current == null || beats(like.atMs, deviceId, current.second.atMs, current.first)) {
+            if (current == null || syncEditBeats(like.atMs, deviceId, like.seq, current.second.atMs, current.first, current.second.seq)) {
                 winners[like.trackId] = event
             }
         }
@@ -252,7 +252,7 @@ object SyncLikes {
                 val track = payload.track ?: continue
                 bestKnownTrack.putIfAbsent(payload.trackId, track)
                 val won = winners[payload.trackId] ?: continue
-                if (won.first == event.deviceId && won.second.atMs == payload.atMs && payload.liked) {
+                if (won.first == event.deviceId && won.second.atMs == payload.atMs && won.second.seq == event.seq && payload.liked) {
                     winning.putIfAbsent(payload.trackId, track)
                 }
             }
@@ -277,7 +277,7 @@ object SyncLikes {
         val winners = HashMap<Long, Pair<SyncEvent, PlaylistLikePayload>>()
         for ((event, payload) in playlistEvents()) {
             val current = winners[payload.playlistId]
-            if (current == null || beats(payload.atMs, event.deviceId, current.second.atMs, current.first.deviceId)) {
+            if (current == null || syncEditBeats(payload.atMs, event.deviceId, event.seq, current.second.atMs, current.first.deviceId, current.first.seq)) {
                 winners[payload.playlistId] = event to payload
             }
         }
