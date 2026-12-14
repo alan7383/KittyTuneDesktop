@@ -131,4 +131,5 @@ data class PlaylistLikePayload(
     val atMs: Long,
     val permalinkUrl: String? = null,
     val urn: String? = null,
+    val info: SyncPlaylistInfo? = null,
 )
