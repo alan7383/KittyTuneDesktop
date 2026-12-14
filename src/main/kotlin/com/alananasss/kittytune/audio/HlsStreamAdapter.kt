@@ -225,6 +225,12 @@ class HlsStreamAdapter(
         drmCleanupScope.launch { releaseDrm() }
     }
 
+    /** Permanently retires this adapter and synchronously releases any held DRM session. */
+    fun releaseAndRetire() {
+        retired.set(true)
+        releaseDrm()
+    }
+
     private fun loadPlaylist(url: String): Playlist {
         val requestBuilder = Request.Builder().url(url)
         headers.forEach { (k, v) -> requestBuilder.header(k, v) }
@@ -528,6 +534,7 @@ class HlsStreamAdapter(
             if (isCancelled() || retired.get()) throw java.io.InterruptedIOException("Fragment $index fetch cancelled")
             try {
                 val raw = attempt()
+                if (isCancelled() || retired.get()) throw java.io.InterruptedIOException("Fragment $index fetch cancelled")
                 val bytes = decryptSegment(raw)
                 recordFragmentSize(index, bytes.size.toLong())
                 rememberClear(index, bytes)
@@ -564,6 +571,7 @@ class HlsStreamAdapter(
         }
         if (!refreshed && !isCancelled() && !retired.get() && refreshSegments()) {
             val raw = attempt()
+            if (isCancelled() || retired.get()) throw java.io.InterruptedIOException("Fragment $index fetch cancelled")
             val bytes = decryptSegment(raw)
             recordFragmentSize(index, bytes.size.toLong())
             rememberClear(index, bytes)
@@ -614,8 +622,9 @@ class HlsStreamAdapter(
 
     inner class HlsInputStream(startPositionMs: Long) : InputStream() {
         private var currentSegmentIndex = startIndexFor(startPositionMs)
-        private var currentStream: InputStream? = null
-        private var isClosed = false
+        @Volatile private var currentStream: InputStream? = null
+        @Volatile private var isClosed = false
+        private val streamStateLock = Any()
         private var emittedInit = false
         private var measuringFragment = false
         private var fragmentBytesRead = 0L
@@ -674,27 +683,45 @@ class HlsStreamAdapter(
             }
         }
 
+        private fun adoptStream(stream: InputStream): Boolean = synchronized(streamStateLock) {
+            if (isClosed) {
+                false
+            } else {
+                currentStream = stream
+                true
+            }
+        }
+
         private fun readInternal(b: ByteArray, off: Int, len: Int): Int {
 
             while (true) {
                 if (currentStream == null) {
+                    if (isClosed) return -1
                     if (!emittedInit && initUrl() != null) {
                         val cached = initSegmentData
-                        currentStream = if (cached != null) {
+                        val opened = if (cached != null) {
                             java.io.ByteArrayInputStream(cached)
                         } else {
                             openSigned(null) { initUrl() }
+                        }
+                        if (!adoptStream(opened)) {
+                            runCatching { opened.close() }
+                            return -1
                         }
                         emittedInit = true
                     } else if (currentSegmentIndex < segmentCount()) {
                         val index = currentSegmentIndex
                         val prefetched = openingSegmentData.takeIf { index == 0 }
                         val cached = clearFragments[index] ?: prefetched ?: takePrefetched(index)
-                        currentStream = if (cached != null) {
+                        val opened = if (cached != null) {
                             recordFragmentSize(index, cached.size.toLong())
                             ByteArrayInputStream(cached)
                         } else {
                             openSigned(index) { segmentUrlAt(index) }
+                        }
+                        if (!adoptStream(opened)) {
+                            runCatching { opened.close() }
+                            return -1
                         }
                         currentSegmentIndex++
                         schedulePrefetch(currentSegmentIndex)
@@ -704,11 +731,14 @@ class HlsStreamAdapter(
                     }
                 }
 
-                if (currentStream != null) {
-                    val read = currentStream!!.read(b, off, len)
+                val activeStream = currentStream
+                if (activeStream != null) {
+                    val read = activeStream.read(b, off, len)
                     if (read == -1) {
-                        currentStream?.close()
-                        currentStream = null
+                        val toClose = synchronized(streamStateLock) {
+                            currentStream.also { currentStream = null }
+                        }
+                        toClose?.close()
                         if (measuringFragment) {
                             recordFragmentSize(currentSegmentIndex - 1, fragmentBytesRead)
                             measuringFragment = false
@@ -788,32 +818,32 @@ class HlsStreamAdapter(
             val t0 = System.currentTimeMillis()
             Logger.e("HlsStreamAdapter", "Fetching segment: $url")
             val response = client.newCall(req).execute()
-            Logger.e("HlsStreamAdapter", "Response received in ${System.currentTimeMillis() - t0}ms")
-            if (!response.isSuccessful) {
-                val code = response.code
-                response.close()
-                throw HttpStatusException(code, "HTTP $code for segment")
-            }
-            if (!isEncrypted) {
-                val body = response.body ?: run {
-                    response.close()
-                    throw IOException("Empty segment body")
+            try {
+                Logger.e("HlsStreamAdapter", "Response received in ${System.currentTimeMillis() - t0}ms")
+                if (!response.isSuccessful) {
+                    throw HttpStatusException(response.code, "HTTP ${response.code} for segment")
                 }
-                if (index != null && fragmentBitrateBps == 0L && hasInitSegment) {
-                    val size = body.contentLength()
-                    if (size > 0L) recordFragmentSize(index, size) else measuringFragment = true
+                if (!isEncrypted) {
+                    val body = response.body ?: throw IOException("Empty segment body")
+                    if (index != null && fragmentBitrateBps == 0L && hasInitSegment) {
+                        val size = body.contentLength()
+                        if (size > 0L) recordFragmentSize(index, size) else measuringFragment = true
+                    }
+                    return ClosingStream(body.byteStream(), response)
                 }
-                return ClosingStream(body.byteStream(), response)
+                // A protected fragment has to be held whole: its samples are decrypted per `senc` entry
+                // and the encryption boxes are stripped, so the demuxer never sees the original bytes.
+                val decrypted = response.use { it.body?.bytes()?.let { bytes -> decryptSegment(bytes) } }
+                    ?: throw IOException("Empty segment body")
+                if (index != null) {
+                    recordFragmentSize(index, decrypted.size.toLong())
+                    rememberClear(index, decrypted)
+                }
+                return ByteArrayInputStream(decrypted)
+            } catch (t: Throwable) {
+                runCatching { response.close() }
+                throw t
             }
-            // A protected fragment has to be held whole: its samples are decrypted per `senc` entry
-            // and the encryption boxes are stripped, so the demuxer never sees the original bytes.
-            val decrypted = response.use { it.body?.bytes()?.let { bytes -> decryptSegment(bytes) } }
-                ?: throw IOException("Empty segment body")
-            if (index != null) {
-                recordFragmentSize(index, decrypted.size.toLong())
-                rememberClear(index, decrypted)
-            }
-            return ByteArrayInputStream(decrypted)
         }
 
         override fun close() {
@@ -822,8 +852,10 @@ class HlsStreamAdapter(
                 prefetches.values.forEach { it.cancel() }
                 prefetches.clear()
             }
-            runCatching { currentStream?.close() }
-            currentStream = null
+            val active = synchronized(streamStateLock) {
+                currentStream.also { currentStream = null }
+            }
+            runCatching { active?.close() }
         }
     }
 }

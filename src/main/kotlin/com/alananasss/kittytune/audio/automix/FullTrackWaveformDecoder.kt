@@ -86,7 +86,7 @@ object FullTrackWaveformDecoder {
             clear != null -> FFmpegFrameGrabber(clear.absolutePath)
             source.contains(".m3u8") -> {
                 hls = com.alananasss.kittytune.audio.HlsStreamAdapter(source, headers)
-                FFmpegFrameGrabber(hls.getInputStream(0L)).apply { format = "mp4" }
+                com.alananasss.kittytune.audio.grabberFromStream(hls.getInputStream(0L), 0).apply { format = "mp4" }
             }
             else -> FFmpegFrameGrabber(source).apply {
                 if (headers.isNotEmpty()) {
@@ -147,6 +147,7 @@ object FullTrackWaveformDecoder {
         } finally {
             runCatching { grabber.stop() }
             runCatching { grabber.release() }
+            hls?.retire()
         }
     }
 
