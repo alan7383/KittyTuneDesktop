@@ -110,6 +110,11 @@ object SyncLikes {
      *
      * @return how many events it added.
      */
+    suspend fun seedAllMissing() {
+        drainSyncSeedBatches { seedMissing() }
+        drainSyncSeedBatches { seedMissingPlaylists() }
+    }
+
     fun seedMissing(): Int {
         val known = SyncLog.likes().mapTo(HashSet()) { it.second.trackId }
         val library = runCatching { LikeRepository.likedTracks.value }.getOrDefault(emptyList())
