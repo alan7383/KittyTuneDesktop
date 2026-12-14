@@ -17,7 +17,7 @@ internal object PetSprites {
     class Sprite(val width: Int, val height: Int, val pixels: IntArray)
 
     private val bytes: ByteBuffer by lazy {
-        val raw = PetSprites::class.java.getResourceAsStream("/pet/pet_sprites.bin")!!.use { it.readBytes() }
+        val raw = com.alananasss.kittytune.core.BundledResources.readBytes("pet/pet_sprites.bin")!!
         ByteBuffer.wrap(raw).order(ByteOrder.LITTLE_ENDIAN)
     }
 

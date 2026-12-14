@@ -452,6 +452,7 @@ nucleus {
             }
             if (desktopIsLinux || desktopIsMac || desktopIsWindows) {
                 buildArgs.addAll(sqliteNativeImageBuildArgs(layout.buildDirectory.dir("native/sqlite-export").get().asFile))
+                buildArgs.addAll(externalProjectResourceNativeImageBuildArgs())
             }
             if (desktopIsWindows) {
                 buildArgs.addAll(windowsExternalNativeImageBuildArgs())
@@ -693,13 +694,18 @@ val prepareWindowsExternalNatives = tasks.register<ExtractExternalNativesTask>("
     outputDir.set(layout.buildDirectory.dir("generated/app-resources/windows"))
 }
 
-val prepareBundledAppResources = tasks.register<Copy>("prepareBundledAppResources") {
+val prepareBundledAppResources = tasks.register<Sync>("prepareBundledAppResources") {
     group = "distribution"
-    description = "Stages external font files into appResourcesRootDir without duplicating them in source control."
-    from(layout.projectDirectory.dir("src/main/resources/fonts")) {
-        include("kittytune_flex.ttf", "OFL-KittyTuneFlex.txt")
+    description = "Stages external project resources into appResourcesRootDir without duplicating them in source control."
+    val excludeMacIcon = !desktopIsMac
+    val excludeWinIcon = desktopIsMac
+    from(layout.projectDirectory.dir("src/main/resources")) {
+        include("fonts/**", "raw/**", "i18n/**", "icons/**", "pet/**", "flags/**")
+        exclude("raw/waveform_animation.json")
+        if (excludeMacIcon) exclude("icons/kittytune.icns")
+        if (excludeWinIcon) exclude("icons/kittytune.ico")
     }
-    into(layout.buildDirectory.dir("generated/app-resources/common/fonts"))
+    into(layout.buildDirectory.dir("generated/app-resources/common"))
 }
 
 tasks.matching {
@@ -716,8 +722,7 @@ tasks.matching {
 }
 
 tasks.matching { it.name == "runGraalvmNative" }.configureEach {
-    val fontsSrc = layout.projectDirectory.dir("src/main/resources/fonts").asFile
-    val fontsDst = layout.buildDirectory.dir("compose/tmp/main/graalvm/nativeCompile/fonts").get().asFile
+    val commonResSrc = layout.buildDirectory.dir("generated/app-resources/common").get().asFile
     val libsDirName = when {
         desktopIsMac -> "macos"
         desktopIsWindows -> "windows"
@@ -725,16 +730,16 @@ tasks.matching { it.name == "runGraalvmNative" }.configureEach {
     }
     val externalLibsSrc = layout.buildDirectory.dir("generated/app-resources/$libsDirName").get().asFile
     val externalLibsDst = layout.buildDirectory.dir("compose/tmp/main/graalvm/nativeCompile").get().asFile
+    dependsOn(prepareBundledAppResources)
     if (desktopIsLinux) dependsOn(prepareLinuxExternalNatives)
     if (desktopIsMac) dependsOn(prepareMacExternalNatives)
     if (desktopIsWindows) dependsOn(prepareWindowsExternalNatives)
     doFirst {
-        fontsDst.mkdirs()
-        listOf("kittytune_flex.ttf", "OFL-KittyTuneFlex.txt").forEach { name ->
-            fontsSrc.resolve(name).copyTo(fontsDst.resolve(name), overwrite = true)
+        externalLibsDst.mkdirs()
+        if (commonResSrc.isDirectory) {
+            commonResSrc.copyRecursively(externalLibsDst, overwrite = true)
         }
         if ((desktopIsLinux || desktopIsMac || desktopIsWindows) && externalLibsSrc.isDirectory) {
-            externalLibsDst.mkdirs()
             externalLibsSrc.listFiles()?.filter { it.isFile }?.forEach { lib ->
                 lib.copyTo(externalLibsDst.resolve(lib.name), overwrite = true)
             }
@@ -836,13 +841,9 @@ tasks.matching { it.name == "nativeImageCompile" }.configureEach {
     val isLinux = desktopIsLinux
     val isMac = desktopIsMac
     val isWindows = desktopIsWindows
-    val nonFlexFontGlobs = (layout.projectDirectory.dir("src/main/resources/fonts").asFile.listFiles() ?: emptyArray())
-        .filter { it.isFile && it.name != "kittytune_flex.ttf" }
-        .map { "\"glob\": \"fonts/${it.name}\"" }
-        .sorted()
     doFirst {
-        // Shipped beside the executable (BundledFontFile and externalized native libs); prevent
-        // auto-included/static globs and app.jar from pulling them into the native-image heap.
+        // Shipped beside the executable (BundledResources, BundledFontFile, and externalized native libs);
+        // prevent auto-included/static globs and app.jar from pulling them into the native-image heap.
         val nucleusAppJar = graalTmp.resolve("nucleus-natives/app.jar")
         if (nucleusAppJar.isFile) {
             val needsStrip = ZipFile(nucleusAppJar).use { zip ->
@@ -862,32 +863,22 @@ tasks.matching { it.name == "nativeImageCompile" }.configureEach {
                 }
             }
         }
-        val projMeta = graalTmp.resolve("projectResources/reachability-metadata.json")
-        if (projMeta.isFile) {
-            val replacement = if (nonFlexFontGlobs.isEmpty()) "" else nonFlexFontGlobs.joinToString(",\n        ") { "{\n            $it\n        }" }
-            val original = projMeta.readText()
-            val updated = original.replace(
-                Regex("""\{\s*"glob":\s*"fonts/\*\*"\s*\}"""),
-                replacement
-            )
-            if (updated != original) projMeta.writeText(updated)
-        }
-        val staticMeta = graalTmp.resolve("staticAnalysis/reachability-metadata.json")
-        if (staticMeta.isFile) {
+        fun filterMetadataResources(metaFile: File) {
+            if (!metaFile.isFile) return
             @Suppress("UNCHECKED_CAST")
-            val parsed = JsonSlurper().parse(staticMeta) as MutableMap<String, Any?>
-            val resources = (parsed["resources"] as? List<*>)
-            if (resources != null) {
-                val filtered = resources.filter { entry ->
-                    val glob = (entry as? Map<*, *>)?.get("glob") as? String
-                    glob == null || StripForeignNativesTask.shouldKeepGraalvmResource(glob, isLinux, isMac, isWindows)
-                }
-                if (filtered.size != resources.size) {
-                    parsed["resources"] = filtered
-                    staticMeta.writeText(JsonOutput.prettyPrint(JsonOutput.toJson(parsed)) + "\n")
-                }
+            val parsed = JsonSlurper().parse(metaFile) as MutableMap<String, Any?>
+            val resources = (parsed["resources"] as? List<*>) ?: return
+            val filtered = resources.filter { entry ->
+                val glob = (entry as? Map<*, *>)?.get("glob") as? String
+                glob == null || StripForeignNativesTask.shouldKeepGraalvmResource(glob, isLinux, isMac, isWindows)
+            }
+            if (filtered.size != resources.size) {
+                parsed["resources"] = filtered
+                metaFile.writeText(JsonOutput.prettyPrint(JsonOutput.toJson(parsed)) + "\n")
             }
         }
+        filterMetadataResources(graalTmp.resolve("projectResources/reachability-metadata.json"))
+        filterMetadataResources(graalTmp.resolve("staticAnalysis/reachability-metadata.json"))
     }
 }
 
@@ -1181,6 +1172,15 @@ fun sqliteNativeImageBuildArgs(exportDirectory: File): List<String> = listOf(
     "-H:ExcludeResources=org/sqlite/native/.*",
 )
 
+fun externalProjectResourceNativeImageBuildArgs(): List<String> = listOf(
+    "-H:ExcludeResources=fonts/.*",
+    "-H:ExcludeResources=raw/.*",
+    "-H:ExcludeResources=i18n/.*",
+    "-H:ExcludeResources=icons/.*",
+    "-H:ExcludeResources=pet/.*",
+    "-H:ExcludeResources=flags/.*",
+)
+
 fun windowsExternalNativeImageBuildArgs(): List<String> = listOf(
     "-H:ExcludeResources=org/bytedeco/ffmpeg/windows-.*",
     "-H:ExcludeResources=org/bytedeco/javacpp/windows-.*",
@@ -1194,13 +1194,27 @@ fun windowsExternalNativeImageBuildArgs(): List<String> = listOf(
 
 abstract class StripForeignNativesTask : DefaultTask() {
     companion object {
+        private val EXTERNALIZED_PROJECT_PREFIXES = listOf(
+            "flags/",
+            "fonts/",
+            "i18n/",
+            "icons/",
+            "pet/",
+            "raw/",
+        )
+
+        fun isExternalizedProjectResource(name: String): Boolean {
+            val clean = name.removePrefix("/")
+            return EXTERNALIZED_PROJECT_PREFIXES.any { clean.startsWith(it) }
+        }
+
         fun shouldKeepGraalvmResource(
             name: String,
             isLinux: Boolean,
             isMac: Boolean = false,
             isWindows: Boolean = false,
         ): Boolean {
-            if (name == "fonts/kittytune_flex.ttf") return false
+            if (isExternalizedProjectResource(name)) return false
             if (name.contains(".dSYM/")) return false
             if (isLinux) {
                 if (name.startsWith("META-INF/native-image/linux-") && name.endsWith("/resource-config.json")) return false

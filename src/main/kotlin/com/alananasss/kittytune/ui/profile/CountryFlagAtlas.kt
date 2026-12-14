@@ -46,10 +46,7 @@ object CountryFlagAtlas {
     val bitmap: ImageBitmap? by lazy { loadAtlas() }
 
     private fun loadAtlas(): ImageBitmap? = runCatching {
-        val loader = CountryFlagAtlas::class.java.classLoader
-            ?: Thread.currentThread().contextClassLoader
-            ?: ClassLoader.getSystemClassLoader()
-        val bytes = loader?.getResourceAsStream(RESOURCE_PATH)?.use { it.readBytes() } ?: return null
+        val bytes = com.alananasss.kittytune.core.BundledResources.readBytes(RESOURCE_PATH) ?: return null
         SkiaImage.makeFromEncoded(bytes).toComposeImageBitmap()
     }.getOrNull()
 
