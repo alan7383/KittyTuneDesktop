@@ -339,6 +339,8 @@ object TokenManager {
 
     /** Drops everything cached about whoever was signed in: likes, reposts, cookies, home feed, online playlists. */
     private fun clearAccountData() {
+        runCatching { com.alananasss.kittytune.data.sync.SyncLog.endAccountSession() }
+            .onFailure { com.alananasss.kittytune.utils.Logger.e("SyncSession", "Sync session remains suspended: ${it.message}") }
         // Stop the session keep-alive loop: it would otherwise keep hitting the token endpoint
         // every 20 minutes after logout, for a token that no longer exists (audit Phase 4).
         SessionManager.stop()

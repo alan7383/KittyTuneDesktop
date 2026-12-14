@@ -701,7 +701,7 @@ internal fun PairDeviceDialog(
                             }
                             busy = true
                             scope.launch {
-                                val result = SyncClient.exchange(peer)
+                                val result = SyncClient.pair(peer)
                                 busy = false
                                 when (result) {
                                     is SyncClient.Result.Success -> {

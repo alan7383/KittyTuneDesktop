@@ -62,7 +62,13 @@ object SyncClient {
      * @return what happened, never a thrown exception: this runs from a button and every failure
      *   here is a normal outcome of two devices being on different networks.
      */
+    suspend fun pair(peer: PairingPayload): Result {
+        try { SyncLog.beginPairedSession() } catch (e: Exception) { return Result.Failed("Cannot resume sync: ${e.message}") }
+        return exchange(peer)
+    }
+
     suspend fun exchange(rawPeer: PairingPayload): Result = withContext(Dispatchers.IO) {
+        if (SyncLog.sessionPaused) return@withContext Result.Failed("Pair this account again to resume synchronization")
         val peer = rawPeer.normalized()
         val (marks, events) = try {
             SyncLog.marks() to SyncLog.eventsToSend(SyncLog.peerMarks(peer.deviceId), peer.deviceId)
