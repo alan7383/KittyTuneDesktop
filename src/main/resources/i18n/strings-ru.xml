@@ -884,6 +884,10 @@
     <string name="menu_remove_local_body">Этот файл будет скрыт из приложения, но не удалён с вашего устройства</string>
     <string name="menu_remove_local_q">Скрыть файл?</string>
     <string name="menu_rename_folder">Переименовать папку</string>
+    <string name="menu_folder_change_cover">Изменить обложку</string>
+    <string name="menu_folder_remove_cover">Убрать обложку</string>
+    <string name="folder_cover_invalid">Не удалось использовать это изображение (неподдерживаемый формат или слишком большой файл).</string>
+    <string name="folder_crop_artwork_desc">Настройте и обрежьте изображение для папки</string>
     <string name="menu_repeat">Повторить</string>
     <string name="menu_repeat_all">Повтор (все)</string>
     <string name="menu_repeat_one">Повтор (1)</string>

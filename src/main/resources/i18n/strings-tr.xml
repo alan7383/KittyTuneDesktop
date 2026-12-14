@@ -869,6 +869,10 @@
     <string name="menu_remove_local_body">Bu dosya uygulamada gizlenecek ancak cihazınızdan silinmeyecektir</string>
     <string name="menu_remove_local_q">Dosya gizlensin mi?</string>
     <string name="menu_rename_folder">Klasörü yeniden adlandır</string>
+    <string name="menu_folder_change_cover">Kapağı değiştir</string>
+    <string name="menu_folder_remove_cover">Kapağı kaldır</string>
+    <string name="folder_cover_invalid">Bu görsel kullanılamıyor (desteklenmeyen biçim veya çok büyük dosya).</string>
+    <string name="folder_crop_artwork_desc">Klasörünüz için görseli ayarlayın ve kırpın</string>
     <string name="menu_repeat">Tekrarla</string>
     <string name="menu_repeat_all">Tekrarla (Tümü)</string>
     <string name="menu_repeat_one">Tekrarla (1)</string>

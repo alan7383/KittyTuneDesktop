@@ -874,6 +874,10 @@
     <string name="menu_remove_local_body">This file will be hidden from the app but not deleted from your device</string>
     <string name="menu_remove_local_q">Hide file?</string>
     <string name="menu_rename_folder">Rename folder</string>
+    <string name="menu_folder_change_cover">Change cover</string>
+    <string name="menu_folder_remove_cover">Remove cover</string>
+    <string name="folder_cover_invalid">Could not use that image (unsupported or too large).</string>
+    <string name="folder_crop_artwork_desc">Adjust and crop the image for your folder</string>
     <string name="menu_repeat">Repeat</string>
     <string name="menu_repeat_all">Repeat (All)</string>
     <string name="menu_repeat_one">Repeat (1)</string>

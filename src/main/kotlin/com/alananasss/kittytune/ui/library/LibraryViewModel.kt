@@ -367,8 +367,44 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    fun setFolderCover(folderId: Long, sourceFile: java.io.File, onResult: (Boolean) -> Unit = {}) =
+        persistFolderCover(folderId, onResult) {
+            com.alananasss.kittytune.data.local.FolderCovers.import(folderId, sourceFile)
+        }
+
+    fun setFolderCover(folderId: Long, image: org.jetbrains.skia.Image, onResult: (Boolean) -> Unit = {}) =
+        persistFolderCover(folderId, onResult) {
+            com.alananasss.kittytune.data.local.FolderCovers.saveImage(folderId, image)
+        }
+
+    private fun persistFolderCover(
+        folderId: Long,
+        onResult: (Boolean) -> Unit,
+        writeCover: () -> String?,
+    ) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val savedPath = writeCover()
+            if (savedPath != null) {
+                folderDao.updateFolderCover(folderId, savedPath)
+            }
+            kotlinx.coroutines.withContext(Dispatchers.Main) {
+                onResult(savedPath != null)
+            }
+        }
+    }
+
+    fun removeFolderCover(folderId: Long) {
+        viewModelScope.launch(Dispatchers.IO) {
+            com.alananasss.kittytune.data.local.FolderCovers.clear(folderId)
+            folderDao.updateFolderCover(folderId, null)
+        }
+    }
+
     fun deleteFolder(folder: LibraryFolder) {
         viewModelScope.launch {
+            kotlinx.coroutines.withContext(Dispatchers.IO) {
+                com.alananasss.kittytune.data.local.FolderCovers.clear(folder.id)
+            }
             folderDao.deleteFolderSafely(folder.id)
             if (currentFolderId == folder.id) {
                 navigateUp()

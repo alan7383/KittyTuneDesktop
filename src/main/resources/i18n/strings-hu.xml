@@ -869,6 +869,10 @@
     <string name="menu_remove_local_body">Nem jelenik meg többet az appban, de nem törlődik a telefonról</string>
     <string name="menu_remove_local_q">Fájl elrejtése?</string>
     <string name="menu_rename_folder">Mappa átnevezése</string>
+    <string name="menu_folder_change_cover">Borító módosítása</string>
+    <string name="menu_folder_remove_cover">Borító eltávolítása</string>
+    <string name="folder_cover_invalid">A kép nem használható (nem támogatott formátum vagy túl nagy fájl).</string>
+    <string name="folder_crop_artwork_desc">Állítsd be és vágd körbe a mappa borítóképét</string>
     <string name="menu_repeat">Ismétlés</string>
     <string name="menu_repeat_all">Ismétlés (Mind)</string>
     <string name="menu_repeat_one">Ismétlés (1)</string>

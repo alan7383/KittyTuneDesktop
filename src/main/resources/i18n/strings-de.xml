@@ -423,6 +423,10 @@
     <string name="toast_like_all_done">%1$d Songs gelikt</string>
     <string name="toast_like_all_nothing">Keine neuen Songs zum Liken</string>
     <string name="menu_rename_folder">Ordner umbenennen</string>
+    <string name="menu_folder_change_cover">Cover ändern</string>
+    <string name="menu_folder_remove_cover">Cover entfernen</string>
+    <string name="folder_cover_invalid">Dieses Bild kann nicht verwendet werden (Format nicht unterstützt oder zu groß).</string>
+    <string name="folder_crop_artwork_desc">Passe das Bild für deinen Ordner an und schneide es zu</string>
     <string name="menu_delete_folder">Ordner löschen</string>
     <string name="dialog_delete_folder_title">Ordner löschen?</string>
     <string name="dialog_delete_folder_msg">Alle enthaltenen Playlists und Ordner werden in deine Bibliothek verschoben.</string>

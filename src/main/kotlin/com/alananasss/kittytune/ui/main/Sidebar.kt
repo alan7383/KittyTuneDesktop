@@ -707,6 +707,8 @@ fun LibraryPanel(
             },
         )
     }
+    val pickFolderCover = com.alananasss.kittytune.ui.library.rememberFolderCoverPicker(libraryViewModel)
+
     folderForMenu?.let { folder ->
         FolderOptionsMenu(
             folder = folder,
@@ -714,7 +716,13 @@ fun LibraryPanel(
             onHide = {
                 val entry = folderEntryForMenu
                 com.alananasss.kittytune.ui.library.hideFromLibrary(
-                    com.alananasss.kittytune.data.LibraryHidden.Entry(entry?.key ?: "folder_${folder.id}", folder.name, entry?.subtitle, null, com.alananasss.kittytune.data.LibraryHidden.Kind.FOLDER)
+                    com.alananasss.kittytune.data.LibraryHidden.Entry(
+                        entry?.key ?: "folder_${folder.id}",
+                        folder.name,
+                        entry?.subtitle,
+                        com.alananasss.kittytune.data.local.FolderCovers.existingFile(folder.localCoverPath)?.absolutePath,
+                        com.alananasss.kittytune.data.LibraryHidden.Kind.FOLDER
+                    )
                 )
             },
             onPlayOrdered = {
@@ -734,6 +742,12 @@ fun LibraryPanel(
             },
             onRename = {
                 folderToRename = folder
+            },
+            onChangeCover = {
+                pickFolderCover(folder)
+            },
+            onRemoveCover = {
+                libraryViewModel.removeFolderCover(folder.id)
             },
             onDelete = {
                 folderToDelete = folder
@@ -936,6 +950,7 @@ private fun buildLibraryEntries(libraryViewModel: LibraryViewModel): List<LibEnt
                     title = folder.name,
                     subtitle = subtitleText,
                     icon = Icons.Rounded.Folder,
+                    iconPath = com.alananasss.kittytune.data.local.FolderCovers.existingFile(folder.localCoverPath)?.absolutePath,
                     gradient = listOf(Color(0xFF5C6BC0), Color(0xFF9FA8DA)),
                     destination = "folder_${folder.id}",
                     folder = folder,

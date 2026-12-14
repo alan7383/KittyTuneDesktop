@@ -160,6 +160,8 @@ fun LibraryScreen(
         )
     }
 
+    val pickFolderCover = rememberFolderCoverPicker(libraryViewModel)
+
     folderForMenu?.let { folder ->
         FolderOptionsMenu(
             folder = folder,
@@ -181,6 +183,12 @@ fun LibraryScreen(
                 },
                 onRename = {
                     folderToRename = folder
+                },
+                onChangeCover = {
+                    pickFolderCover(folder)
+                },
+                onRemoveCover = {
+                    libraryViewModel.removeFolderCover(folder.id)
                 },
                 onDelete = {
                     folderToDelete = folder
@@ -615,6 +623,7 @@ fun LibraryScreen(
                                 icon = Icons.Rounded.Folder,
                                 isGrid = viewModel.isGridLayout,
                                 isPinned = showPin,
+                                coverPath = item.folder.localCoverPath,
                                 onClick = { viewModel.navigateToFolder(item.folder) },
                                 onRightClick = { onFolderRightClick(item.folder) },
                                 isLoading = false
@@ -845,12 +854,16 @@ fun LibraryScreen(
         isGrid: Boolean,
         isLoading: Boolean,
         isPinned: Boolean = false,
+        coverPath: String? = null,
         onClick: () -> Unit,
         onRightClick: (() -> Unit)? = null
     ) {
         val height = if (isGrid) 160.dp else 80.dp
         val interaction = remember { MutableInteractionSource() }
         val hovered by interaction.collectIsHoveredAsState()
+        val coverFile = remember(coverPath) {
+            com.alananasss.kittytune.data.local.FolderCovers.existingFile(coverPath)
+        }
         Card(
             onClick = onClick,
             shape = RoundedCornerShape(12.dp),
@@ -871,28 +884,77 @@ fun LibraryScreen(
         ) {
             Box(modifier = Modifier.fillMaxSize()) {
                 if (isGrid) {
-                    Column(modifier = Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-                        Icon(imageVector = icon, contentDescription = null, modifier = Modifier.size(48.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Spacer(modifier = Modifier.height(16.dp))
-                        Text(text = title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Spacer(modifier = Modifier.height(2.dp))
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            if (isPinned) {
-                                Icon(
-                                    imageVector = Icons.Rounded.PushPin,
-                                    contentDescription = "Pinned",
-                                    modifier = Modifier.size(12.dp),
-                                    tint = MaterialTheme.colorScheme.primary
+                    if (coverFile != null) {
+                        AsyncImage(
+                            model = coverFile,
+                            contentDescription = title,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(
+                                    androidx.compose.ui.graphics.Brush.verticalGradient(
+                                        colors = listOf(Color.Transparent, Color.Black.copy(alpha = 0.72f)),
+                                        startY = 80f,
+                                    )
                                 )
-                                Spacer(modifier = Modifier.width(3.dp))
+                        )
+                        Column(
+                            modifier = Modifier
+                                .align(Alignment.BottomStart)
+                                .fillMaxWidth()
+                                .padding(14.dp),
+                        ) {
+                            Text(text = title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                if (isPinned) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.PushPin,
+                                        contentDescription = "Pinned",
+                                        modifier = Modifier.size(12.dp),
+                                        tint = Color.White,
+                                    )
+                                    Spacer(modifier = Modifier.width(3.dp))
+                                }
+                                Text(text = subtitle, style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.85f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
-                            Text(text = subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    } else {
+                        Column(modifier = Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+                            Icon(imageVector = icon, contentDescription = null, modifier = Modifier.size(48.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Spacer(modifier = Modifier.height(16.dp))
+                            Text(text = title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                if (isPinned) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.PushPin,
+                                        contentDescription = "Pinned",
+                                        modifier = Modifier.size(12.dp),
+                                        tint = MaterialTheme.colorScheme.primary
+                                    )
+                                    Spacer(modifier = Modifier.width(3.dp))
+                                }
+                                Text(text = subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
                         }
                     }
                 } else {
                     Row(modifier = Modifier.fillMaxSize().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                         Box(modifier = Modifier.size(48.dp).clip(RoundedCornerShape(8.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh), contentAlignment = Alignment.Center) {
-                            Icon(imageVector = icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                            if (coverFile != null) {
+                                AsyncImage(
+                                    model = coverFile,
+                                    contentDescription = title,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.fillMaxSize(),
+                                )
+                            } else {
+                                Icon(imageVector = icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
                         }
                         Spacer(modifier = Modifier.width(16.dp))
                         Column {

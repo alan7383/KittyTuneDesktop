@@ -874,6 +874,10 @@
     <string name="menu_remove_local_body">Ce fichier ne sera plus affiché dans l\'app, mais ne sera pas supprimé du téléphone</string>
     <string name="menu_remove_local_q">Masquer le fichier ?</string>
     <string name="menu_rename_folder">Renommer le dossier</string>
+    <string name="menu_folder_change_cover">Changer la cover</string>
+    <string name="menu_folder_remove_cover">Retirer la cover</string>
+    <string name="folder_cover_invalid">Impossible d'utiliser cette image (format non pris en charge ou fichier trop lourd).</string>
+    <string name="folder_crop_artwork_desc">Ajustez et recadrez l\'image pour votre dossier</string>
     <string name="menu_repeat">Répéter</string>
     <string name="menu_repeat_all">Répéter (Tout)</string>
     <string name="menu_repeat_one">Répéter (1)</string>

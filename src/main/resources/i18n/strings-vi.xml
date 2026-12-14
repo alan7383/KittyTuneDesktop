@@ -394,6 +394,10 @@
     <string name="toast_like_all_done">Đã thích %1$d bài hát</string>
     <string name="toast_like_all_nothing">Không có bài hát mới để thích</string>
     <string name="menu_rename_folder">Đổi tên thư mục</string>
+    <string name="menu_folder_change_cover">Đổi ảnh bìa</string>
+    <string name="menu_folder_remove_cover">Xóa ảnh bìa</string>
+    <string name="folder_cover_invalid">Không thể dùng ảnh này (định dạng không hỗ trợ hoặc tệp quá lớn).</string>
+    <string name="folder_crop_artwork_desc">Điều chỉnh và cắt ảnh cho thư mục của bạn</string>
     <string name="menu_delete_folder">Xóa thư mục</string>
     <string name="dialog_delete_folder_title">Xóa thư mục?</string>
     <string name="dialog_delete_folder_msg">Mọi danh sách phát và thư mục con bên trong sẽ được chuyển ra thư viện chính.</string>
