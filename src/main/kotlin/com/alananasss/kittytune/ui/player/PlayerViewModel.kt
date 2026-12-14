@@ -5976,9 +5976,10 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
     fun clearUpcoming() {
         if (currentQueueIndex !in _queue.indices || currentQueueIndex == _queue.lastIndex) return
         val upcoming = _queue.subList(currentQueueIndex + 1, _queue.size)
-        val dropped = upcoming.toList()
+        val droppedByIdentity = java.util.Collections.newSetFromMap(java.util.IdentityHashMap<Track, Boolean>())
+        droppedByIdentity.addAll(upcoming)
         upcoming.clear()
-        _originalQueue.removeAll { original -> dropped.any { it === original } }
+        _originalQueue.removeAll { it in droppedByIdentity }
         updateQueueState()
         refreshPreloadedNext()
         saveStateAsync(saveQueue = true)
