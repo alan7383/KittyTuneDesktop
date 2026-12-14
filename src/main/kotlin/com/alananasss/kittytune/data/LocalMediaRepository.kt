@@ -84,6 +84,7 @@ object LocalMediaRepository {
                 _scanProgress.value = str("pref_local_scan_status_found", foundFiles.size)
 
                 val tracksToInsert = mutableListOf<LocalTrack>()
+                val tracksToRefresh = mutableListOf<LocalTrack>()
                 val stored = dao.getAllStoredTracksList()
                 val existingTracks = stored.associateBy { it.id }
                 val downloads = stored.filterNot { it.isUserLocalMedia }.mapNotNullTo(hashSetOf()) {
@@ -114,7 +115,9 @@ object LocalMediaRepository {
                                 while (!usedIds.add(id)) id--
                                 track.copy(id = id)
                             }
-                        }?.let { tracksToInsert.add(it) }
+                        }?.let { scanned ->
+                            if (existing != null) tracksToRefresh.add(scanned) else tracksToInsert.add(scanned)
+                        }
                     } catch (e: Exception) {
                         e.printStackTrace()
                     }
@@ -125,6 +128,11 @@ object LocalMediaRepository {
                 // 500 files previously issued 500 separate INSERTs — 500 transactions, 500
                 // fsyncs, 500 invalidations waking every observer of the tracks table (issue #5-DB).
                 dao.insertTracks(tracksToInsert)
+                dao.refreshImportedMetadata(tracksToRefresh)
+                tracksToRefresh.forEach { TrackLoudnessRepository.invalidate(it.id) }
+                if (tracksToInsert.isNotEmpty() || tracksToRefresh.isNotEmpty()) {
+                    DownloadManager.notifyLibraryUpdated()
+                }
                 try { index.save() } catch (_: Exception) { /* A missing index just makes the next scan read tags again. */ }
 
                 _scanProgress.value = str("pref_local_scan_status_done")

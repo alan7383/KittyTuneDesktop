@@ -345,6 +345,12 @@ object AppDatabase {
         }
     }
 
+    internal suspend fun <T> execTransactionInvalidating(block: () -> T): T {
+        val result = execTransaction(block)
+        invalidate()
+        return result
+    }
+
     /**
      * Several statements, one transaction, one invalidation.
      *
@@ -411,7 +417,7 @@ object AppDatabase {
     private const val QUIET_MS = 250L
     private const val MAX_WAIT_MS = 1_000L
 
-    private fun bind(ps: java.sql.PreparedStatement, args: Array<out Any?>) {
+    internal fun bind(ps: java.sql.PreparedStatement, args: Array<out Any?>) {
         args.forEachIndexed { i, a ->
             when (a) {
                 null -> ps.setObject(i + 1, null)

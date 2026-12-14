@@ -621,7 +621,17 @@ class UploadViewModel {
                     withContext(Dispatchers.Main) {
                         _uploadState.value = UploadState.Uploading(UploadStep.UPLOADING_ARTWORK, 0.9f)
                     }
-                    repo.uploadArtwork(trackUrn, artwork)
+                    repo.uploadArtwork(trackUrn, artwork).getOrElse { e ->
+                        ProfileViewModel.triggerRefresh()
+                        withContext(Dispatchers.Main) {
+                            // The track exists: switch to editing it so retry cannot upload a duplicate.
+                            editingTrackUrn = trackUrn
+                            editingTrackId = trackUrn.substringAfterLast(":").toLongOrNull()
+                            selectedFile = null
+                            _uploadState.value = UploadState.Error("upload_error_unknown", e.message)
+                        }
+                        return@launch
+                    }
                 }
 
                 // 7. Storefront if selected
@@ -635,6 +645,8 @@ class UploadViewModel {
                     _uploadState.value = UploadState.Success(trackUrn, trackTitle)
                 }
 
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 withContext(Dispatchers.Main) {
                     _uploadState.value = UploadState.Error("upload_error_unknown", e.message)
@@ -731,6 +743,11 @@ class UploadViewModel {
                     Toaster.show(str("edit_track_saved_success"))
                     onSuccess()
                 }
+            } catch (e: CancellationException) {
+                withContext(Dispatchers.Main) {
+                    isSavingEdit = false
+                }
+                throw e
             } catch (e: Exception) {
                 withContext(Dispatchers.Main) {
                     isSavingEdit = false

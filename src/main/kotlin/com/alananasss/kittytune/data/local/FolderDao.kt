@@ -113,4 +113,10 @@ class FolderDao(private val db: AppDatabase) {
 
     suspend fun deleteItemMeta(itemKey: String) =
         db.exec("DELETE FROM library_item_meta WHERE itemKey = ?", itemKey)
+
+    suspend fun getAllFoldersSync(): List<LibraryFolder> =
+        db.query("SELECT * FROM library_folders ORDER BY createdAt DESC", mapper = ::folder)
+
+    suspend fun getAllItemMetasSync(): List<LibraryItemMeta> =
+        db.query("SELECT * FROM library_item_meta", mapper = ::itemMeta)
 }

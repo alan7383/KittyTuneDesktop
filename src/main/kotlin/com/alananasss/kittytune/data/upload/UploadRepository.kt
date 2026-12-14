@@ -3,11 +3,14 @@ package com.alananasss.kittytune.data.upload
 import com.alananasss.kittytune.data.network.RetrofitClient
 import com.alananasss.kittytune.domain.ArtworkUploadRequest
 import com.alananasss.kittytune.domain.Track
+import kotlin.coroutines.resumeWithException
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
@@ -55,7 +58,7 @@ class UploadRepository {
         policy: UploadPolicyResponse,
         onProgress: (Float) -> Unit
     ): Result<String> = withContext(Dispatchers.IO) {
-        runCatching {
+        try {
             val contentType = policy.headers["Content-Type"]
                 ?: policy.headers.entries.firstOrNull { it.key.equals("Content-Type", ignoreCase = true) }?.value
                 ?: "audio/mpeg"
@@ -77,14 +80,30 @@ class UploadRepository {
             }
             val request = requestBuilder.method(method, progressBody).build()
 
-            val response = s3HttpClient.newCall(request).execute()
+            val response = suspendCancellableCoroutine<okhttp3.Response> { continuation ->
+                val call = s3HttpClient.newCall(request)
+                continuation.invokeOnCancellation { call.cancel() }
+                call.enqueue(object : okhttp3.Callback {
+                    override fun onFailure(call: okhttp3.Call, e: java.io.IOException) {
+                        if (continuation.isActive) continuation.resumeWithException(e)
+                    }
+
+                    override fun onResponse(call: okhttp3.Call, response: okhttp3.Response) {
+                        continuation.resume(response) { _, value, _ -> value.close() }
+                    }
+                })
+            }
             if (!response.isSuccessful) {
                 val body = response.body.string()
                 response.close()
                 throw Exception("HTTP ${response.code}: $body")
             }
             response.close()
-            policy.uid
+            Result.success(policy.uid)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Result.failure(e)
         }
     }
 

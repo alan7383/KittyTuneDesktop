@@ -31,10 +31,13 @@ import com.alananasss.kittytune.utils.Logger
     import kotlinx.coroutines.Dispatchers
     import kotlinx.coroutines.flow.MutableSharedFlow
     import kotlinx.coroutines.flow.asSharedFlow
+    import kotlinx.coroutines.CancellationException
     import kotlinx.coroutines.Job
     import kotlinx.coroutines.async
     import kotlinx.coroutines.coroutineScope
+    import kotlinx.coroutines.currentCoroutineContext
     import kotlinx.coroutines.delay
+    import kotlinx.coroutines.ensureActive
     import com.alananasss.kittytune.data.DownloadManager
     import com.alananasss.kittytune.data.spotify.SpotifyRepository
     import com.alananasss.kittytune.ui.profile.ArtistRelease
@@ -224,6 +227,7 @@ import com.alananasss.kittytune.utils.Logger
             if (searchAllPlatforms) return
             searchAllPlatforms = true
             if (searchQuery.isNotBlank()) {
+                searchPageJob?.cancel()
                 searchJob?.cancel()
                 searchJob = viewModelScope.launch { performSearch(searchQuery) }
             }
@@ -291,6 +295,8 @@ import com.alananasss.kittytune.utils.Logger
         var isSearchLoadingMore by mutableStateOf(false)
     
         private var searchJob: Job? = null
+        private var searchPageJob: Job? = null
+        private var searchGeneration = 0L
         val personalizedCategories = mutableStateListOf<SearchCategory>()
     
         // ── Search landing (issue #56) ──
@@ -425,6 +431,7 @@ import com.alananasss.kittytune.utils.Logger
          */
         fun runRecentSearch(query: String) {
             searchQuery = query
+            searchPageJob?.cancel()
             searchJob?.cancel()
             searchJob = viewModelScope.launch { performSearch(query) }
         }
@@ -592,6 +599,7 @@ import com.alananasss.kittytune.utils.Logger
                         verifiedOnly = true
                     }
                     if (changed && searchQuery.isNotBlank()) {
+                        searchPageJob?.cancel()
                         searchJob?.cancel()
                         searchJob = viewModelScope.launch { performSearch(searchQuery) }
                     }
@@ -620,6 +628,7 @@ import com.alananasss.kittytune.utils.Logger
 
         fun onSearchQueryChanged(query: String) {
             searchQuery = query
+            searchPageJob?.cancel()
             searchJob?.cancel()
 
             val trimmed = query.trim()
@@ -907,7 +916,7 @@ import com.alananasss.kittytune.utils.Logger
 
         fun returnToSearchOverview() = onFilterChanged(SearchFilter.ALL)
 
-        fun onFilterChanged(filter: SearchFilter) { activeFilter = filter; if (searchQuery.isNotBlank()) { searchJob?.cancel(); searchJob = viewModelScope.launch { performSearch(searchQuery) } } }
+        fun onFilterChanged(filter: SearchFilter) { activeFilter = filter; if (searchQuery.isNotBlank()) { searchPageJob?.cancel(); searchJob?.cancel(); searchJob = viewModelScope.launch { performSearch(searchQuery) } } }
 
         /** Whether [track] may show the verified badge in the current result list. */
         fun isVerifiedMatch(track: Track): Boolean =
@@ -922,6 +931,7 @@ import com.alananasss.kittytune.utils.Logger
                 trackVerificationStatus = TrackVerification.Status.IDLE
             }
             if (searchQuery.isNotBlank()) {
+                searchPageJob?.cancel()
                 searchJob?.cancel()
                 searchJob = viewModelScope.launch { performSearch(searchQuery) }
             }
@@ -932,12 +942,17 @@ import com.alananasss.kittytune.utils.Logger
             activeSearchSource = source
             searchAllPlatforms = false
             if (searchQuery.isNotBlank()) {
+                searchPageJob?.cancel()
                 searchJob?.cancel()
                 searchJob = viewModelScope.launch { performSearch(searchQuery) }
             }
         }
     
         private fun clearSearchResults() {
+            searchGeneration++
+            searchPageJob?.cancel()
+            searchPageJob = null
+            isSearchLoadingMore = false
             isSearchLoading = false
             searchResultsTracks.clear(); searchResultsArtists.clear(); searchResultsAlbums.clear(); searchResultsPlaylists.clear(); searchResultsYoutube.clear(); searchResultsYoutubeMusic.clear()
             youtubeMusicContinuation = null
@@ -1525,57 +1540,88 @@ import com.alananasss.kittytune.utils.Logger
     
         fun loadMoreSearchResults() {
             if (isSearchLoadingMore) return
-            viewModelScope.launch {
-                isSearchLoadingMore = true
+            val generation = searchGeneration
+            val query = searchQuery
+            val source = activeSearchSource
+            val filter = activeFilter
+            val allPlatforms = searchAllPlatforms
+            isSearchLoadingMore = true
+            searchPageJob = viewModelScope.launch {
+                suspend fun checkRequest() {
+                    currentCoroutineContext().ensureActive()
+                    check(
+                        generation == searchGeneration &&
+                            searchQuery == query &&
+                            activeSearchSource == source &&
+                            activeFilter == filter &&
+                            searchAllPlatforms == allPlatforms,
+                    ) { "Search changed" }
+                }
                 try {
                     when (activeFilter) {
                         SearchFilter.TRACKS -> {
                             if (tracksNextUrl != null) {
-                                val response = api.getSearchTracksNextPage(tracksNextUrl!!); searchResultsTracks.addAll(response.collection); tracksNextUrl = response.next_href
+                                val response = api.getSearchTracksNextPage(tracksNextUrl!!)
+                                checkRequest()
+                                searchResultsTracks.addAll(response.collection)
+                                tracksNextUrl = response.next_href
                             }
                         }
                         SearchFilter.ARTISTS -> {
                             if (artistsNextUrl != null) {
-                                val response = api.getSearchUsersNextPage(artistsNextUrl!!); searchResultsArtists.addAll(response.collection); artistsNextUrl = response.next_href
+                                val response = api.getSearchUsersNextPage(artistsNextUrl!!)
+                                checkRequest()
+                                searchResultsArtists.addAll(response.collection)
+                                artistsNextUrl = response.next_href
                             }
                         }
                         SearchFilter.PLAYLISTS -> {
                             if (albumsNextUrl != null) {
                                 val response = api.getSearchPlaylistsNextPage(albumsNextUrl!!)
+                                checkRequest()
                                 searchResultsAlbums.addAll(response.collection.map { if (it.isRealAlbum) it else it.copy(isAlbum = true) })
                                 albumsNextUrl = response.next_href
                             }
                             if (playlistsNextUrl != null) {
-                                val response = api.getSearchPlaylistsNextPage(playlistsNextUrl!!); searchResultsPlaylists.addAll(response.collection); playlistsNextUrl = response.next_href
+                                val response = api.getSearchPlaylistsNextPage(playlistsNextUrl!!)
+                                checkRequest()
+                                searchResultsPlaylists.addAll(response.collection)
+                                playlistsNextUrl = response.next_href
                             }
                         }
                         else -> {}
                     }
                     if (activeSearchSource == SearchSource.YOUTUBE_MUSIC && youtubeMusicContinuation != null) {
                         val cont = youtubeMusicContinuation ?: return@launch
-                        withContext(Dispatchers.IO) {
-                            val res = com.zionhuang.innertube.YouTube.searchContinuation(cont).getOrNull()
-                            youtubeMusicContinuation = res?.continuation
-                            val moreSongs = res?.items?.filterIsInstance<com.zionhuang.innertube.models.SongItem>().orEmpty()
-                            val moreMapped = moreSongs.map { song ->
-                                val videoUrl = "https://www.youtube.com/watch?v=${song.id}"
-                                Track(
-                                    id = kotlin.math.abs(videoUrl.hashCode().toLong()).coerceAtLeast(1L),
-                                    title = song.title,
-                                    user = User(0L, song.artists.joinToString(", ") { it.name }, null),
-                                    artworkUrl = song.thumbnail,
-                                    durationMs = (song.duration ?: 0) * 1000L,
-                                    permalinkUrl = videoUrl,
-                                    source = "youtube_music"
-                                )
-                            }
-                            withContext(Dispatchers.Main) {
-                                searchResultsYoutubeMusic.addAll(moreMapped)
-                            }
+                        val res = withContext(Dispatchers.IO) {
+                            com.zionhuang.innertube.YouTube.searchContinuation(cont).getOrNull()
                         }
+                        checkRequest()
+                        youtubeMusicContinuation = res?.continuation
+                        val moreSongs = res?.items?.filterIsInstance<com.zionhuang.innertube.models.SongItem>().orEmpty()
+                        val moreMapped = moreSongs.map { song ->
+                            val videoUrl = "https://www.youtube.com/watch?v=${song.id}"
+                            Track(
+                                id = kotlin.math.abs(videoUrl.hashCode().toLong()).coerceAtLeast(1L),
+                                title = song.title,
+                                user = User(0L, song.artists.joinToString(", ") { it.name }, null),
+                                artworkUrl = song.thumbnail,
+                                durationMs = (song.duration ?: 0) * 1000L,
+                                permalinkUrl = videoUrl,
+                                source = "youtube_music"
+                            )
+                        }
+                        searchResultsYoutubeMusic.addAll(moreMapped)
                     }
+                    checkRequest()
                     if (verifiedFilterEnabled && verifiedOnly) applyTrackVerification(searchQuery)
-                } catch (e: Exception) { e.printStackTrace() } finally { isSearchLoadingMore = false }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    e.printStackTrace()
+                } finally {
+                    if (generation == searchGeneration) isSearchLoadingMore = false
+                }
             }
         }
     

@@ -30,17 +30,26 @@ class YoutubeRadioViewModel(application: Application) : AndroidViewModel(applica
             isLoading = true
             withContext(Dispatchers.IO) {
                 try {
-                    val cleanId = youtubeUrl.substringAfter("v=").substringBefore("&")
+                    val link = com.alananasss.kittytune.data.YouTubeLink.parse(youtubeUrl)
+                        ?: error("Invalid YouTube link")
+                    val cleanId = link.videoId
                     videoId = cleanId
 
                     com.alananasss.kittytune.data.StreamResolver.init()
                     val youtubeService = org.schabi.newpipe.extractor.ServiceList.YouTube
-                    val streamInfo = org.schabi.newpipe.extractor.stream.StreamInfo.getInfo(
-                        youtubeService,
-                        "https://youtube.com/watch?v=$cleanId"
-                    )
-
-                    val items = streamInfo.relatedItems.filterIsInstance<org.schabi.newpipe.extractor.stream.StreamInfoItem>()
+                    val items: List<org.schabi.newpipe.extractor.stream.StreamInfoItem> = if (cleanId != null) {
+                        val streamInfo = org.schabi.newpipe.extractor.stream.StreamInfo.getInfo(
+                            youtubeService,
+                            "https://youtube.com/watch?v=$cleanId"
+                        )
+                        streamInfo.relatedItems.filterIsInstance<org.schabi.newpipe.extractor.stream.StreamInfoItem>()
+                    } else {
+                        val playlistInfo = org.schabi.newpipe.extractor.playlist.PlaylistInfo.getInfo(
+                            youtubeService,
+                            "https://youtube.com/playlist?list=${requireNotNull(link.playlistId)}"
+                        )
+                        playlistInfo.relatedItems
+                    }
 
                     val newTracks = items.map { item ->
                         Track(

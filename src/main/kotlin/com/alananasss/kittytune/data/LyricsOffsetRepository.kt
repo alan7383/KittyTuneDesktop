@@ -21,6 +21,10 @@ object LyricsOffsetRepository {
      */
     private val cache = BoundedCache<Long, LyricsSync>(256)
 
+    internal fun invalidate() {
+        cache.clear()
+    }
+
     /** @return the track's saved sync, or [LyricsSync.NONE] when none is set. */
     suspend fun get(trackId: Long): LyricsSync {
         cache[trackId]?.let { return it }

@@ -173,6 +173,29 @@ class DownloadDao(private val db: AppDatabase) {
         t.title, t.artist, t.artworkUrl, t.duration, t.localAudioPath, t.localArtworkPath, t.downloadedAt, t.source, t.permalinkUrl, t.id,
     )
 
+    suspend fun refreshImportedMetadata(tracks: List<LocalTrack>) {
+        if (tracks.isEmpty()) return
+        db.execTransactionInvalidating {
+            val conn = db.raw()
+            conn.prepareStatement(
+                "UPDATE downloaded_tracks SET title=?,artist=?,duration=?,artworkUrl=?,localArtworkPath=? WHERE id=? AND localAudioPath=?",
+            ).use { ps ->
+                for (t in tracks) {
+                    db.bind(ps, arrayOf<Any?>(t.title, t.artist, t.duration, t.artworkUrl, t.localArtworkPath, t.id, t.localAudioPath))
+                    ps.addBatch()
+                }
+                ps.executeBatch()
+            }
+            conn.prepareStatement("DELETE FROM track_loudness WHERE trackId=?").use { ps ->
+                for (t in tracks) {
+                    db.bind(ps, arrayOf<Any?>(t.id))
+                    ps.addBatch()
+                }
+                ps.executeBatch()
+            }
+        }
+    }
+
     suspend fun getTrack(trackId: Long): LocalTrack? =
         db.queryOne("SELECT * FROM downloaded_tracks WHERE id = ?", trackId, mapper = ::track)
 
@@ -698,6 +721,114 @@ class DownloadDao(private val db: AppDatabase) {
 
     suspend fun deleteLyricsOffset(trackId: Long) =
         db.exec("DELETE FROM lyrics_offset WHERE trackId = ?", trackId)
+
+    suspend fun getAllTrackTrims(): List<TrackTrimRow> =
+        db.query("SELECT * FROM track_trim", mapper = ::trackTrim)
+
+    suspend fun getAllLyricsOffsets(): List<LyricsOffsetRow> =
+        db.query("SELECT * FROM lyrics_offset", mapper = ::lyricsOffset)
+
+    suspend fun restoreBackup(
+        tracks: List<LocalTrack>,
+        playlists: List<LocalPlaylist>,
+        refs: List<PlaylistTrackCrossRef>,
+        artists: List<LocalArtist>,
+        history: List<HistoryItem>,
+        stats: List<ListeningStatsEvent>,
+        folders: List<LibraryFolder>,
+        itemMetas: List<LibraryItemMeta>,
+        trims: List<TrackTrimRow>,
+        lyricsOffsets: List<LyricsOffsetRow>,
+    ): Boolean = db.execTransactionInvalidating {
+        val conn = db.raw()
+        fun batch(sql: String, rows: List<Array<out Any?>>) {
+            if (rows.isEmpty()) return
+            conn.prepareStatement(sql).use { ps ->
+                for (row in rows) {
+                    db.bind(ps, row)
+                    ps.addBatch()
+                }
+                ps.executeBatch()
+            }
+        }
+        batch(
+            "INSERT OR IGNORE INTO downloaded_tracks(id,title,artist,artworkUrl,duration,localAudioPath,localArtworkPath,downloadedAt,source,permalinkUrl) VALUES(?,?,?,?,?,?,?,?,?,?)",
+            tracks.map { arrayOf<Any?>(it.id, it.title, it.artist, it.artworkUrl, it.duration, it.localAudioPath, it.localArtworkPath, it.downloadedAt, it.source, it.permalinkUrl) },
+        )
+        batch(
+            "INSERT OR REPLACE INTO downloaded_playlists(id,title,artist,artworkUrl,trackCount,isUserCreated,localCoverPath,permalinkUrl,isAlbum,addedAt,isDownloaded) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+            playlists.map { arrayOf<Any?>(it.id, it.title, it.artist, it.artworkUrl, it.trackCount, it.isUserCreated, it.localCoverPath, it.permalinkUrl, it.isAlbum, it.addedAt, if (it.isDownloaded) 1 else 0) },
+        )
+        batch(
+            "INSERT OR IGNORE INTO playlist_track_cross_ref(playlistId,trackId,addedAt) VALUES(?,?,?)",
+            refs.map { arrayOf<Any?>(it.playlistId, it.trackId, it.addedAt) },
+        )
+        batch(
+            "INSERT OR REPLACE INTO saved_artists(id,username,avatarUrl,trackCount,savedAt) VALUES(?,?,?,?,?)",
+            artists.map { arrayOf<Any?>(it.id, it.username, it.avatarUrl, it.trackCount, it.savedAt) },
+        )
+        if (history.isNotEmpty()) {
+            batch(
+                "INSERT OR REPLACE INTO play_history(id,numericId,title,subtitle,imageUrl,type,timestamp,isVerified,source,originalUrl) VALUES(?,?,?,?,?,?,?,?,?,?)",
+                history.map { arrayOf<Any?>(it.id, it.numericId, it.title, it.subtitle, it.imageUrl, it.type, it.timestamp, it.isVerified, it.source, it.originalUrl) },
+            )
+            conn.prepareStatement("DELETE FROM play_history WHERE id NOT IN (SELECT id FROM play_history ORDER BY timestamp DESC LIMIT 500)").use { it.executeUpdate() }
+        }
+        val statsInserted = if (stats.isEmpty()) 0 else {
+            conn.prepareStatement(
+                "INSERT OR IGNORE INTO listening_stats(trackId,trackTitle,artistName,artistId," +
+                    "artistPermalink,artistAvatarUrl,artworkUrl,source,eventType,listenDurationMs," +
+                    "trackDurationMs,timestamp,furthestPositionMs,syncEventId,genre) " +
+                    "SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,?,? " +
+                    "WHERE ? IS NULL OR NOT EXISTS (SELECT 1 FROM listening_stats WHERE syncEventId = ?)",
+            ).use { ps ->
+                for (e in stats) {
+                    val clean = e.copy(id = 0)
+                    db.bind(
+                        ps,
+                        arrayOf<Any?>(
+                            clean.trackId, clean.trackTitle, clean.artistName, clean.artistId, clean.artistPermalink,
+                            clean.artistAvatarUrl, clean.artworkUrl, clean.source, clean.eventType, clean.listenDurationMs,
+                            clean.trackDurationMs, clean.timestamp, clean.furthestPositionMs, clean.syncEventId, clean.genre,
+                            clean.syncEventId, clean.syncEventId,
+                        ),
+                    )
+                    ps.addBatch()
+                }
+                ps.executeBatch().sumOf { if (it < 0) if (it == java.sql.Statement.SUCCESS_NO_INFO) 1 else 0 else it }
+            }
+        }
+        val remapped = mutableMapOf<Long, Long>()
+        val remaining = folders.toMutableList()
+        conn.prepareStatement("INSERT INTO library_folders(name, parentFolderId, isPinned, createdAt) VALUES(?, ?, ?, ?)").use { insertFolderPs ->
+            while (remaining.isNotEmpty()) {
+                val ready = remaining.filter { it.parentFolderId == null || remapped.containsKey(it.parentFolderId) }
+                require(ready.isNotEmpty()) { "Invalid backup folder hierarchy" }
+                for (folder in ready) {
+                    db.bind(insertFolderPs, arrayOf<Any?>(folder.name, folder.parentFolderId?.let { remapped.getValue(it) }, folder.isPinned, folder.createdAt))
+                    insertFolderPs.executeUpdate()
+                    val newId = conn.prepareStatement("SELECT last_insert_rowid()").use { idPs ->
+                        idPs.executeQuery().use { rs -> if (rs.next()) rs.getLong(1) else 0L }
+                    }
+                    remapped[folder.id] = newId
+                    remaining.remove(folder)
+                }
+            }
+        }
+        batch(
+            "INSERT OR REPLACE INTO library_item_meta(itemKey, folderId, isPinned, addedAt) VALUES(?, ?, ?, ?)",
+            itemMetas.map { meta -> arrayOf<Any?>(meta.itemKey, meta.folderId?.let { remapped[it] }, meta.isPinned, meta.addedAt) },
+        )
+        batch(
+            "INSERT OR REPLACE INTO track_trim(trackId,mode,segments,updatedAt) VALUES(?,?,?,?)",
+            trims.map { arrayOf<Any?>(it.trackId, it.mode, it.segments, it.updatedAt) },
+        )
+        batch(
+            "INSERT OR REPLACE INTO lyrics_offset(trackId,offsetMs,updatedAt,anchorMs,endAtMs,endOffsetMs) VALUES(?,?,?,?,?,?)",
+            lyricsOffsets.map { arrayOf<Any?>(it.trackId, it.offsetMs, it.updatedAt, it.anchorMs, it.endAtMs, it.endOffsetMs) },
+        )
+        statsInserted > 0
+    }
 
     companion object {
         private val PRESERVED_ARTISTS_WITH_COMMA = listOf(

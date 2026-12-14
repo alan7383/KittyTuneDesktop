@@ -644,6 +644,11 @@ object LikeRepository {
         scheduleSave()
     }
 
+    internal fun restorePlaylistLikes(ids: Set<Long>) {
+        _likedPlaylists.value = _likedPlaylists.value + ids
+        putStringSet(KEY_LIKED_PLAYLISTS, _likedPlaylists.value.map { it.toString() }.toSet())
+    }
+
     fun clear() {
         cachedUserId = null
         _recentPlaylistLikes.value = emptyList()

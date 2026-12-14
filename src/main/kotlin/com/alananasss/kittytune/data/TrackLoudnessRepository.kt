@@ -34,6 +34,11 @@ object TrackLoudnessRepository {
         return null
     }
 
+    internal fun invalidate(trackId: Long) {
+        cache.remove(trackId)
+        activeScans.remove(trackId)?.cancel()
+    }
+
     fun saveLoudness(trackId: Long, lufs: Float, truePeakDb: Float) {
         if (lufs <= -60f || lufs >= 0f) return
         val info = TrackLoudnessInfo(lufs, truePeakDb)

@@ -1310,12 +1310,9 @@ object DownloadManager {
     fun cancelDownload(trackId: Long) {
         activeJobs.cancel(trackId)
         _downloadProgress.update { it - trackId }
-        // Both extensions: YouTube/HLS tracks download as temp_<id>.m4a, everything else as .mp3 —
-        // the hardcoded .mp3 below is why cancelled m4a downloads left their temp file behind.
         try {
-            File(AppDirs.audioCacheDir, "temp_$trackId.mp3").delete()
-            File(AppDirs.audioCacheDir, "temp_$trackId.m4a").delete()
-            File(AppDirs.audioCacheDir, "temp_art_$trackId.jpg").delete()
+            AppDirs.audioCacheDir.listFiles { file -> DownloadTemporaryFiles.belongsTo(file.name, trackId) }
+                ?.forEach { it.delete() }
         } catch (e: Exception) {}
         _storageTrigger.update { it + 1 }
         _libraryUpdated.tryEmit(Unit)
