@@ -1234,10 +1234,43 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                     },
                 ) {
                     try {
+                        LikeRepository.awaitReady()
+                        val slimmer = com.alananasss.kittytune.data.LibraryTrackSlimmer()
+                        val deltaOutcome = try {
+                            com.alananasss.kittytune.data.LikesDeltaSync.sync(
+                                api = api,
+                                localTracks = LikeRepository.likedTracks.value,
+                                blacklist = LikeRepository.snapshotBlacklist(),
+                                previousSyncedUserId = LikeRepository.lastSyncedUserId(),
+                                currentUserId = user.id,
+                                onSlimTrack = slimmer::slim,
+                            )
+                        } catch (e: kotlinx.coroutines.CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            Logger.w("LibraryViewModel", "Mobile delta likes sync failed, falling back to api-v2", e)
+                            null
+                        }
+
+                        if (deltaOutcome != null) {
+                            Logger.i(
+                                "LibraryViewModel",
+                                "Mobile delta likes sync (${if (deltaOutcome.usedPaginated) "v3" else "v2"}): " +
+                                    "+${deltaOutcome.addedTracks.size} added, " +
+                                    "~${deltaOutcome.updatedTimestamps.size} updated, " +
+                                    "-${deltaOutcome.removedIds.size} removed, " +
+                                    "${deltaOutcome.missingCount} unavailable in " +
+                                    "${deltaOutcome.deltaCalls} delta + ${deltaOutcome.fetchCalls} fetch call(s) " +
+                                    "(${deltaOutcome.elapsedMs}ms)",
+                            )
+                            LikeRepository.applyDeltaLikes(deltaOutcome, currentUserId = user.id)
+                            return@runLibraryHydration
+                        }
+
+                        // Fallback to legacy api-v2 full pagination only if mobile delta sync fails.
                         // Every page of a whole library ends up in one list that is then
                         // held for the session, so each track is shrunk as it arrives rather
                         // than after: the peak matters as much as what is kept (issue #33).
-                        val slimmer = com.alananasss.kittytune.data.LibraryTrackSlimmer()
                         val allCollectedLikes = mutableListOf<Track>()
                         var nextUrl: String? = null
                         var pages = 0

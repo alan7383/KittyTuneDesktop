@@ -348,8 +348,88 @@ data class MobileApiUserProfileInfo(
     @SerializedName("user") val user: MobileApiUser? = null,
 )
 
+data class MobileApiFollowingItem(
+    @SerializedName("target_urn") val targetUrn: String? = null,
+)
 
 data class MobileApiCommentRequest(
     @SerializedName("body") val body: String,
     @SerializedName("track_time") val trackTime: Long,
+)
+
+data class MobileUrnsFetchRequest(
+    @SerializedName("urns") val urns: List<String>,
+)
+
+data class MobileDeltaSyncEntity(
+    @SerializedName("target_urn") val targetUrn: String,
+    @SerializedName("timestamp") val timestamp: String,
+)
+
+data class MobileDeltaSyncEntities(
+    @SerializedName("tracks") val tracks: List<MobileDeltaSyncEntity>? = null,
+    @SerializedName("playlists") val playlists: List<MobileDeltaSyncEntity>? = null,
+    @SerializedName("users") val users: List<MobileDeltaSyncEntity>? = null,
+)
+
+data class MobileDeltaSyncSnapshot(
+    @SerializedName("likes") val likes: MobileDeltaSyncEntities? = null,
+)
+
+data class MobileDeltaSyncCursor(
+    @SerializedName("timestamp") val timestamp: String,
+    @SerializedName("urn") val urn: String? = null,
+)
+
+data class MobileDeltaSyncCursors(
+    @SerializedName("tracks") val tracks: MobileDeltaSyncCursor? = null,
+    @SerializedName("playlists") val playlists: MobileDeltaSyncCursor? = null,
+)
+
+data class MobileDeltaSyncRequest(
+    @SerializedName("snapshot") val snapshot: MobileDeltaSyncSnapshot,
+    @SerializedName("cursor") val cursor: MobileDeltaSyncCursors? = null,
+)
+
+data class MobileDeltaUpdate(
+    @SerializedName("action") val action: String,
+    @SerializedName("target_urn") val targetUrn: String,
+    @SerializedName("updated_at") val updatedAt: String? = null,
+)
+
+data class MobileDeltaUpdatedEntities(
+    @SerializedName("tracks") val tracks: List<MobileDeltaUpdate>? = null,
+    @SerializedName("playlists") val playlists: List<MobileDeltaUpdate>? = null,
+    @SerializedName("users") val users: List<MobileDeltaUpdate>? = null,
+)
+
+data class MobileDeltaUpdatedCollections(
+    @SerializedName("likes") val likes: MobileDeltaUpdatedEntities? = null,
+)
+
+data class MobileDeltaError(
+    @SerializedName("code") val code: Long = 0L,
+    @SerializedName("description") val description: String? = null,
+)
+
+data class MobileDeltaEntityErrors(
+    @SerializedName("tracks") val tracks: MobileDeltaError? = null,
+    @SerializedName("playlists") val playlists: MobileDeltaError? = null,
+    @SerializedName("users") val users: MobileDeltaError? = null,
+)
+
+data class MobileDeltaCollectionErrors(
+    @SerializedName("likes") val likes: MobileDeltaEntityErrors? = null,
+)
+
+data class MobileDeltaMeta(
+    @SerializedName("user_urn") val userUrn: String? = null,
+    @SerializedName("errors") val errors: MobileDeltaCollectionErrors? = null,
+    @SerializedName("sent_at") val sentAt: String? = null,
+)
+
+data class MobileDeltaSyncResponse(
+    @SerializedName("collections_updates") val updates: MobileDeltaUpdatedCollections? = null,
+    @SerializedName("meta") val meta: MobileDeltaMeta? = null,
+    @SerializedName("cursor") val cursor: MobileDeltaSyncCursors? = null,
 )

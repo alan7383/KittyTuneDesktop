@@ -113,6 +113,32 @@
         @GET
         suspend fun getMobileUsersNextPage(@Url url: String): ApiCollection<MobileApiUser>
 
+        @GET("https://api-mobile.soundcloud.com/you/followings")
+        suspend fun getMyFollowingUrnsMobile(): ApiCollection<MobileApiFollowingItem>
+
+        @GET
+        suspend fun getMobileFollowingsNextPage(@Url url: String): ApiCollection<MobileApiFollowingItem>
+
+        @POST("https://api-mobile.soundcloud.com/you/update_collections/v2")
+        suspend fun deltaSyncCollectionsV2(
+            @Body body: MobileDeltaSyncRequest,
+        ): MobileDeltaSyncResponse
+
+        @POST("https://api-mobile.soundcloud.com/you/update_collections/v3")
+        suspend fun deltaSyncCollectionsV3(
+            @Body body: MobileDeltaSyncRequest,
+        ): MobileDeltaSyncResponse
+
+        @POST("https://api-mobile.soundcloud.com/tracks/fetch")
+        suspend fun fetchTracksMobile(
+            @Body body: MobileUrnsFetchRequest,
+        ): ApiCollection<MobileApiTrack>
+
+        @POST("https://api-mobile.soundcloud.com/users/fetch")
+        suspend fun fetchUsersMobile(
+            @Body body: MobileUrnsFetchRequest,
+        ): ApiCollection<MobileApiUser>
+    
         // --- Discovery & Home ---
     
         @GET("charts")
