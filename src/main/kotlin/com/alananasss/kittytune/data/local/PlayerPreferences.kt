@@ -553,9 +553,15 @@ class PlayerPreferences {
         /** The Kitty pet's settings page. Shown by default, like sync: it needs to be found once. */
         const val SIDEBAR_NAV_PET = "pet"
 
+        /** SoundCloud's direct messages. Shown by default: a new key is absent from a stored layout, so it turns up. */
+        const val SIDEBAR_NAV_MESSAGES = "messages"
+
+        /** SoundCloud's notifications (likes, reposts, follows, comments, reactions). Shown by default, like Messages. */
+        const val SIDEBAR_NAV_NOTIFICATIONS = "notifications"
+
         /** The rows shown by default. Home can be switched off too, as long as one row stays on. */
         val SIDEBAR_NAV_ITEMS = listOf(
-            SIDEBAR_NAV_HOME, SIDEBAR_NAV_FEED, SIDEBAR_NAV_EXPLORE, SIDEBAR_NAV_RECOGNITION, SIDEBAR_NAV_SYNC, SIDEBAR_NAV_PET,
+            SIDEBAR_NAV_HOME, SIDEBAR_NAV_FEED, SIDEBAR_NAV_EXPLORE, SIDEBAR_NAV_MESSAGES, SIDEBAR_NAV_NOTIFICATIONS, SIDEBAR_NAV_RECOGNITION, SIDEBAR_NAV_SYNC, SIDEBAR_NAV_PET,
         )
 
         // Optional destinations the sidebar can carry; off until someone switches them on.

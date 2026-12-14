@@ -44,6 +44,7 @@ import com.alananasss.kittytune.data.network.LrcLibClient
 import com.alananasss.kittytune.data.ListeningStatsRepository
 import com.alananasss.kittytune.data.network.LrcLibResponse
 import com.alananasss.kittytune.data.network.RetrofitClient
+import com.alananasss.kittytune.data.network.getMePreferMobile
 import com.alananasss.kittytune.data.PlaybackTrackKey
 import com.alananasss.kittytune.data.matchesPlayback
 import com.alananasss.kittytune.data.playbackKey
@@ -868,7 +869,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         viewModelScope.launch {
             try {
                 val api = RetrofitClient.create()
-                val me = api.getMe()
+                val me = api.getMePreferMobile()
                 val online = api.getUserCreatedPlaylists(me.id).collection
                 val currentLocalIds = userPlaylists.map { it.id }.toSet()
                 val newPlaylists = online.filter { !currentLocalIds.contains(it.id) }.map {
@@ -3009,10 +3010,11 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
 
         viewModelScope.launch(Dispatchers.IO) {
             try {
-                val response = api.repostTrack(track.id)
-                if (response.isSuccessful && !caption.isNullOrBlank()) {
-                    delay(100.milliseconds)
-                    api.addRepostCaption(track.id, RepostCaptionRequest(caption))
+                val trimmedCaption = caption?.trim()?.takeIf { it.isNotEmpty() }
+                val body = if (trimmedCaption != null) mapOf("caption" to trimmedCaption) else emptyMap()
+                val response = api.repostTrack(track.id, body)
+                if (!response.isSuccessful) {
+                    RepostRepository.syncLocalState(track.id, false)
                 }
             } catch (e: Exception) {
                 e.printStackTrace()
@@ -4936,7 +4938,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         profileJob?.cancel()
         profileJob = viewModelScope.launch {
             try {
-                val me = api.getMe()
+                val me = api.getMePreferMobile()
                 if (tokenManager.isGuestMode() || tokenManager.getAccessToken() != sessionToken) return@launch
                 currentUserId = me.id
                 currentUser = me

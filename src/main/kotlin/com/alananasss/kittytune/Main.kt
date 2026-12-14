@@ -264,6 +264,11 @@ fun main(args: Array<String>) {
         val isWindowsHost = remember { osName.contains("win") }
         val isMacHost = remember { osName.contains("mac") }
 
+        // New direct messages as system notifications, for as long as the app runs (window shown or in the tray).
+        LaunchedEffect(Unit) { com.alananasss.kittytune.data.messages.MessagesNotifier.run() }
+        // And new likes, reposts, follows, comments and reactions, the same way.
+        LaunchedEffect(Unit) { com.alananasss.kittytune.data.notifications.ActivityNotifier.run() }
+
         LaunchedEffect(Unit) {
             Together.listenerJoined.collect { name ->
                 TogetherJoinNotification.show(osName, str("together_listener_joined", name))

@@ -10,7 +10,11 @@
     import androidx.compose.runtime.setValue
     import com.alananasss.kittytune.core.AndroidViewModel
     import androidx.lifecycle.viewModelScope
-        import com.alananasss.kittytune.data.network.RetrofitClient
+    import com.alananasss.kittytune.data.network.EditProfileLimits
+    import com.alananasss.kittytune.data.network.MobileApiPlayableSource
+    import com.alananasss.kittytune.data.network.MobileUpdateProfileRequest
+    import com.alananasss.kittytune.data.network.RetrofitClient
+    import com.alananasss.kittytune.data.network.getMePreferMobile
     import com.alananasss.kittytune.domain.*
     import kotlinx.coroutines.Dispatchers
     import kotlinx.coroutines.async
@@ -64,6 +68,8 @@
         val popularTracks = mutableStateListOf<Track>()
         val allTracks = mutableStateListOf<Track>()
         val repostedTracks = mutableStateListOf<Track>()
+        /** What the artist wrote when reposting a song, by the song's id: SoundCloud's repost caption. */
+        val repostCaptions = androidx.compose.runtime.mutableStateMapOf<Long, String>()
         val popularReleases = mutableStateListOf<Playlist>()
         val albums = mutableStateListOf<Playlist>()
         val singles = mutableStateListOf<Playlist>()
@@ -73,6 +79,9 @@
         val playlists = mutableStateListOf<Playlist>()
         val likedTracks = mutableStateListOf<Track>()
         val similarArtists = mutableStateListOf<User>()
+        val socialMediaLinks = mutableStateListOf<ProfileSocialLink>()
+        var supportLink by mutableStateOf<ProfileSocialLink?>(null)
+        var isSavingProfile by mutableStateOf(false)
         val userComments = mutableStateListOf<Comment>()
         private var commentsNextUrl: String? = null
         var isCommentsLoadingMore by mutableStateOf(false)
@@ -89,11 +98,20 @@
             viewModelScope.launch {
                 isLikesLoadingMore = true
                 try {
-                    val urlToFetch = next.replace("limit=50", "limit=200")
-                    val page = api.getTrackLikesNextPage(urlToFetch)
-                    val newTracks = page.collection.mapNotNull(::likedTrackOf)
-                    likedTracks.addAll(newTracks)
-                    likesNextUrl = page.next_href?.replace("limit=50", "limit=200")
+                    if (next.contains("api-mobile.soundcloud.com")) {
+                        val page = api.getUserLikesMobileNextPage(next)
+                        val newTracks = page.collection.mapNotNull(::mobilePlayableTrackOf)
+                        val known = likedTracks.mapTo(HashSet()) { it.id }
+                        likedTracks.addAll(newTracks.filter { it.id !in known })
+                        likesNextUrl = page.nextUrl
+                    } else {
+                        val urlToFetch = next.replace("limit=50", "limit=200")
+                        val page = api.getTrackLikesNextPage(urlToFetch)
+                        val newTracks = page.collection.mapNotNull(::likedTrackOf)
+                        val known = likedTracks.mapTo(HashSet()) { it.id }
+                        likedTracks.addAll(newTracks.filter { it.id !in known })
+                        likesNextUrl = page.next_href?.replace("limit=50", "limit=200")
+                    }
                 } catch (e: Exception) {
                     e.printStackTrace()
                 } finally {
@@ -108,21 +126,58 @@
 
         fun hasMoreTracks(): Boolean = tracksNextUrl != null
 
+        /**
+         * Every one of the artist's songs, all pages of them, for shuffling the whole of their work rather than the
+         * first pages. The pages already loaded are kept; only the rest is asked for.
+         */
+        suspend fun loadAllTracks(): List<Track> {
+            var guard = 0
+            while (tracksNextUrl != null && guard < 40) {
+                val next = tracksNextUrl ?: break
+                val (newTracks, nextHref) = fetchTracksNextPage(next) ?: break
+                val known = allTracks.mapTo(HashSet()) { it.id }
+                allTracks.addAll(newTracks.filter { it.id !in known })
+                tracksNextUrl = nextHref
+                guard++
+            }
+            return allTracks.toList()
+        }
+
         fun loadMoreTracks() {
             val next = tracksNextUrl ?: return
             if (isTracksLoadingMore) return
             viewModelScope.launch {
                 isTracksLoadingMore = true
                 try {
-                    val page = api.getUserTracksNextPage(next)
-                    allTracks.addAll(page.collection.filterNotNull())
-                    tracksNextUrl = page.next_href
+                    val (newTracks, nextHref) = fetchTracksNextPage(next) ?: return@launch
+                    val known = allTracks.mapTo(HashSet()) { it.id }
+                    allTracks.addAll(newTracks.filter { it.id !in known })
+                    tracksNextUrl = nextHref
                 } catch (e: Exception) {
                     e.printStackTrace()
                 } finally {
                     isTracksLoadingMore = false
                 }
             }
+        }
+
+        private suspend fun fetchTracksNextPage(nextUrl: String): Pair<List<Track>, String?>? = runCatching {
+            if (nextUrl.contains("api-mobile.soundcloud.com")) {
+                val page = api.getUserTracksMobileNextPage(nextUrl)
+                page.collection.mapNotNull(::mobilePlayableTrackOf) to page.nextUrl
+            } else {
+                val page = api.getUserTracksNextPage(nextUrl)
+                page.collection.filterNotNull() to page.next_href
+            }
+        }.getOrNull()
+
+        private fun mobilePlayableTrackOf(item: MobileApiPlayableSource): Track? {
+            val millis = item.createdAt?.let(::parseSoundCloudTime)
+            return item.track?.toDomainTrack(
+                likedAtMillis = millis,
+                fallbackCreatedAt = item.createdAt,
+                caption = item.caption?.trim()?.takeIf(String::isNotEmpty),
+            )
         }
     
         var artistStationId: Long? = null
@@ -244,8 +299,14 @@
         // Limit to 5 pages (1000 tracks) for fast initial load; users can scroll-to-load more later.
         /** The first page of a user's tracks, and where the next one is. */
         private suspend fun fetchUserTracksFirstPage(userId: Long): Pair<List<Track>, String?> = try {
-            val page = api.getUserTracks(userId, limit = 200)
-            page.collection.filterNotNull() to page.next_href
+            val mobilePage = runCatching { api.getUserTracksMobile(userId, limit = 100) }.getOrNull()
+            val mobileTracks = mobilePage?.collection?.mapNotNull(::mobilePlayableTrackOf).orEmpty()
+            if (mobilePage != null && mobileTracks.isNotEmpty()) {
+                mobileTracks to mobilePage.nextUrl
+            } else {
+                val page = api.getUserTracks(userId, limit = 200)
+                page.collection.filterNotNull() to page.next_href
+            }
         } catch (e: Exception) {
             e.printStackTrace()
             emptyList<Track>() to null
@@ -257,9 +318,10 @@
             var pageCount = 0
             try {
                 while (nextUrl != null && pageCount < maxPages) {
-                    val page = api.getUserTracksNextPage(nextUrl)
-                    allTracks.addAll(page.collection.filterNotNull())
-                    nextUrl = page.next_href
+                    val (newTracks, nextHref) = fetchTracksNextPage(nextUrl) ?: break
+                    val known = allTracks.mapTo(HashSet()) { it.id }
+                    allTracks.addAll(newTracks.filter { it.id !in known })
+                    nextUrl = nextHref
                     pageCount++
                 }
             } catch (e: Exception) {
@@ -271,8 +333,14 @@
 
         /** The first page of a user's likes, and where the next one is. */
         private suspend fun fetchUserLikesFirstPage(userId: Long): Pair<List<Track>, String?> = try {
-            val page = api.getUserTrackLikes(userId, limit = 50)
-            page.collection.mapNotNull(::likedTrackOf) to page.next_href
+            val mobilePage = runCatching { api.getUserLikesMobile(userId, limit = 50) }.getOrNull()
+            val mobileLikes = mobilePage?.collection?.mapNotNull(::mobilePlayableTrackOf).orEmpty()
+            if (mobilePage != null && mobileLikes.isNotEmpty()) {
+                mobileLikes to mobilePage.nextUrl
+            } else {
+                val page = api.getUserTrackLikes(userId, limit = 50)
+                page.collection.mapNotNull(::likedTrackOf) to page.next_href
+            }
         } catch (_: Exception) {
             emptyList<Track>() to null
         }
@@ -283,10 +351,18 @@
             var pageCount = 0
             try {
                 while (nextUrl != null && pageCount < maxPages) {
-                    val urlToFetch = nextUrl.replace("limit=50", "limit=200")
-                    val page = api.getTrackLikesNextPage(urlToFetch)
-                    likedTracks.addAll(page.collection.mapNotNull(::likedTrackOf))
-                    nextUrl = page.next_href?.replace("limit=50", "limit=200")
+                    if (nextUrl.contains("api-mobile.soundcloud.com")) {
+                        val page = api.getUserLikesMobileNextPage(nextUrl)
+                        val known = likedTracks.mapTo(HashSet()) { it.id }
+                        likedTracks.addAll(page.collection.mapNotNull(::mobilePlayableTrackOf).filter { it.id !in known })
+                        nextUrl = page.nextUrl
+                    } else {
+                        val urlToFetch = nextUrl.replace("limit=50", "limit=200")
+                        val page = api.getTrackLikesNextPage(urlToFetch)
+                        val known = likedTracks.mapTo(HashSet()) { it.id }
+                        likedTracks.addAll(page.collection.mapNotNull(::likedTrackOf).filter { it.id !in known })
+                        nextUrl = page.next_href?.replace("limit=50", "limit=200")
+                    }
                     pageCount++
                 }
             } catch (_: Exception) {
@@ -307,10 +383,21 @@
             runCatching { java.time.Instant.parse(raw).toEpochMilli() }.getOrNull()
                 ?: runCatching { java.text.SimpleDateFormat("yyyy/MM/dd HH:mm:ss Z", java.util.Locale.US).parse(raw)?.time }.getOrNull()
 
-        /** Artists like this one, found through the tracks related to its station. */
+        /** Artists like this one: prefer SoundCloud's mobile `/related-artists/{urn}`, fall back to station tracks. */
         private suspend fun fetchSimilarArtists(userId: Long, station: com.alananasss.kittytune.domain.Playlist?): List<User> = try {
-            val related = api.getRelatedTracks(station?.tracks?.firstOrNull()?.id ?: 0, limit = 20)
-            related.collection.mapNotNull { it.user }.filter { it.id != userId }.distinctBy { it.id }.shuffled().take(10)
+            val mobileRelated = runCatching {
+                api.getRelatedArtistsMobile(userId, limit = 30).collection
+                    .map { it.toDomainUser() }
+                    .filter { it.id > 0L && it.id != userId }
+                    .distinctBy { it.id }
+                    .take(10)
+            }.getOrDefault(emptyList())
+            if (mobileRelated.isNotEmpty()) {
+                mobileRelated
+            } else {
+                val related = api.getRelatedTracks(station?.tracks?.firstOrNull()?.id ?: 0, limit = 20)
+                related.collection.mapNotNull { it.user }.filter { it.id != userId }.distinctBy { it.id }.shuffled().take(10)
+            }
         } catch (_: Exception) {
             emptyList()
         }
@@ -434,6 +521,7 @@
                 popularTracks.clear()
                 allTracks.clear()
                 repostedTracks.clear()
+                repostCaptions.clear()
                 popularReleases.clear()
                 albums.clear()
                 singles.clear()
@@ -443,6 +531,8 @@
                 playlists.clear()
                 likedTracks.clear()
                 similarArtists.clear()
+                socialMediaLinks.clear()
+                supportLink = null
                 userComments.clear()
                 commentsNextUrl = null
 
@@ -517,10 +607,13 @@
             val popular: List<Track>,
             val tracks: List<Track>,
             val reposts: List<Track>,
+            val repostCaptions: Map<Long, String>,
             val albums: List<Playlist>,
             val playlists: List<Playlist>,
             val liked: List<Track>,
             val similar: List<User>,
+            val socialLinks: List<ProfileSocialLink>,
+            val supportLink: ProfileSocialLink?,
             val comments: List<Comment>,
             val commentsNext: String?,
             val stationId: Long?,
@@ -532,8 +625,9 @@
             val u = user ?: return
             if (u.id != userId || isSpotifyProfile) return
             snapshots[userId] = ProfileSnapshot(
-                System.currentTimeMillis(), u, isCurrentUser, popularTracks.toList(), allTracks.toList(), repostedTracks.toList(),
-                albums.toList(), playlists.toList(), likedTracks.toList(), similarArtists.toList(), userComments.toList(),
+                System.currentTimeMillis(), u, isCurrentUser, popularTracks.toList(), allTracks.toList(), repostedTracks.toList(), repostCaptions.toMap(),
+                albums.toList(), playlists.toList(), likedTracks.toList(), similarArtists.toList(),
+                socialMediaLinks.toList(), supportLink, userComments.toList(),
                 commentsNextUrl, artistStationId, likesNextUrl, tracksNextUrl,
             )
         }
@@ -546,10 +640,13 @@
             popularTracks.clear(); popularTracks.addAll(k.popular)
             allTracks.clear(); allTracks.addAll(k.tracks)
             repostedTracks.clear(); repostedTracks.addAll(k.reposts)
+            repostCaptions.clear(); repostCaptions.putAll(k.repostCaptions)
             albums.clear(); albums.addAll(k.albums)
             playlists.clear(); playlists.addAll(k.playlists)
             likedTracks.clear(); likedTracks.addAll(k.liked)
             similarArtists.clear(); similarArtists.addAll(k.similar)
+            socialMediaLinks.clear(); socialMediaLinks.addAll(k.socialLinks)
+            supportLink = k.supportLink
             userComments.clear(); userComments.addAll(k.comments)
             popularReleases.clear(); singles.clear(); compilations.clear(); appearsOn.clear(); discoveredOn.clear()
             commentsNextUrl = k.commentsNext
@@ -588,34 +685,39 @@
                     // in front of the reader: details, then the mixes, then popular, and the latest tracks and
                     // albums seconds later, behind six pages of the track list.
                     coroutineScope {
-                        val meDef = async { runCatching { api.getMe() }.getOrNull() }
+                        val meDef = async { runCatching { api.getMePreferMobile() }.getOrNull() }
+                        val mobileProfileDef = async { runCatching { api.getUserProfileMobile(userId) }.getOrNull() }
+                        val mobileProfileInfoDef = async { runCatching { api.getUserProfileInfoMobile(userId) }.getOrNull() }
                         val userDef = async { fetchUser(userId) }
-                        val popDef = async { try { api.getUserTopTracks(userId).collection.filterNotNull() } catch (_: Exception) { emptyList() } }
-                        val tracksDef = async { fetchUserTracksFirstPage(userId) }
-                        val repostsDef = async {
-                            try {
-                                api.getUserReposts(userId, limit = 50).collection
-                                    .filter { it.type == "track-repost" && it.track != null }
-                                    .mapNotNull { item ->
-                                        val millis = item.createdAt?.let(::parseSoundCloudTime)
-                                        item.track?.copy(likedAt = millis ?: item.track.likedAt, createdAt = item.createdAt ?: item.track.createdAt)
-                                    }
-                            } catch (_: Exception) { emptyList() }
-                        }
                         val commentsResponseDef = async { runCatching { api.getUserComments(userId, limit = 20) }.getOrNull() }
                         val albumsDef = async { api.loadReleaseAlbums(userId).orEmpty() }
-                        val playDef = async { try { api.getUserCreatedPlaylists(userId).collection.filterNotNull() } catch (_: Exception) { emptyList() } }
-                        val likesDef = async { fetchUserLikesFirstPage(userId) }
                         val stationDef = async { runCatching { api.getArtistStation(userId) }.getOrNull() }
 
                         val me = meDef.await()
                         if (me?.id == userId) isCurrentUser = true
 
+                        val mobileProfile = mobileProfileDef.await()
+                        val mobileProfileInfo = mobileProfileInfoDef.await()
                         val userFetched = userDef.await()
-                        val freshUser = if (isCurrentUser && me != null) {
-                            if (userFetched != null && me.likesCount == 0 && userFetched.likesCount > 0) userFetched else me
-                        } else {
-                            userFetched
+
+                        val mobileUser = (mobileProfile?.user ?: mobileProfileInfo?.user)?.toDomainUser(
+                            fallback = userFetched ?: if (isCurrentUser) me else null,
+                            preserveEditableFieldsFromFallback = false,
+                        )?.let { mapped ->
+                            val fullDescription = mobileProfileInfo?.description
+                            if (mapped.description.isNullOrBlank() && !fullDescription.isNullOrBlank()) {
+                                mapped.copy(description = fullDescription)
+                            } else {
+                                mapped
+                            }
+                        }
+
+                        val freshUser = when {
+                            mobileUser != null -> mobileUser
+                            isCurrentUser && me != null -> {
+                                if (userFetched != null && me.likesCount == 0 && userFetched.likesCount > 0) userFetched else me
+                            }
+                            else -> userFetched
                         }
                         if (freshUser == null) {
                             coroutineContext[kotlinx.coroutines.Job]?.let { job -> job.children.forEach { it.cancel() } }
@@ -623,16 +725,82 @@
                             return@coroutineScope
                         }
 
+                        val mobilePopular = mobileProfile?.topTracks?.collection.orEmpty().mapNotNull { it.track?.toDomainTrack() }
+                        val mobileTracks = mobileProfile?.tracks?.collection.orEmpty().mapNotNull { it.track?.toDomainTrack() }
+                        val mobileTracksNext = mobileProfile?.tracks?.nextUrl
+                        val mobileRepostsPairs = mobileProfile?.reposts?.collection.orEmpty().mapNotNull { item ->
+                            val track = mobilePlayableTrackOf(item) ?: return@mapNotNull null
+                            track to item.caption?.trim()?.takeIf(String::isNotEmpty)
+                        }
+                        val mobilePlaylists = mobileProfile?.playlists?.collection.orEmpty().mapNotNull { it.playlist?.toDomainPlaylist() }
+                        val mobileLikes = mobileProfile?.likes?.collection.orEmpty().mapNotNull(::mobilePlayableTrackOf)
+                        val mobileLikesNext = mobileProfile?.likes?.nextUrl
+
+                        val popDef = async {
+                            if (mobilePopular.isNotEmpty()) mobilePopular
+                            else runCatching {
+                                api.getUserTopTracksMobile(userId).collection.mapNotNull(::mobilePlayableTrackOf)
+                            }.getOrDefault(emptyList()).ifEmpty {
+                                runCatching { api.getUserTopTracks(userId).collection.filterNotNull() }.getOrDefault(emptyList())
+                            }
+                        }
+                        val tracksDef = async {
+                            if (mobileTracks.isNotEmpty()) mobileTracks to mobileTracksNext
+                            else fetchUserTracksFirstPage(userId)
+                        }
+                        val repostsDef = async {
+                            if (mobileRepostsPairs.isNotEmpty()) {
+                                mobileRepostsPairs
+                            } else {
+                                val directMobile = runCatching {
+                                    api.getUserRepostsMobile(userId, limit = 50).collection.mapNotNull { item ->
+                                        val track = mobilePlayableTrackOf(item) ?: return@mapNotNull null
+                                        track to item.caption?.trim()?.takeIf(String::isNotEmpty)
+                                    }
+                                }.getOrDefault(emptyList())
+                                if (directMobile.isNotEmpty()) {
+                                    directMobile
+                                } else {
+                                    runCatching {
+                                        api.getUserReposts(userId, limit = 50).collection
+                                            .filter { it.type == "track-repost" && it.track != null }
+                                            .mapNotNull { item ->
+                                                val millis = item.createdAt?.let(::parseSoundCloudTime)
+                                                item.track?.copy(likedAt = millis ?: item.track.likedAt, createdAt = item.createdAt ?: item.track.createdAt)
+                                                    ?.let { it to item.caption?.trim()?.takeIf(String::isNotEmpty) }
+                                            }
+                                    }.getOrDefault(emptyList())
+                                }
+                            }
+                        }
+                        val playDef = async {
+                            if (mobilePlaylists.isNotEmpty()) mobilePlaylists
+                            else runCatching {
+                                api.getUserPlaylistsMobile(userId, limit = 50).collection.mapNotNull { it.playlist?.toDomainPlaylist() }
+                            }.getOrDefault(emptyList()).ifEmpty {
+                                runCatching { api.getUserCreatedPlaylists(userId).collection.filterNotNull() }.getOrDefault(emptyList())
+                            }
+                        }
+                        val likesDef = async {
+                            if (mobileLikes.isNotEmpty()) mobileLikes to mobileLikesNext
+                            else fetchUserLikesFirstPage(userId)
+                        }
+
                         val station = stationDef.await()
                         val popular = popDef.await()
                         val (firstTracks, moreTracksUrl) = tracksDef.await()
                         tracksNextUrl = moreTracksUrl
-                        val reposts = repostsDef.await()
-                        val fetchedAlbums = albumsDef.await()
+                        val repostsWithCaptions = repostsDef.await()
+                        val reposts = repostsWithCaptions.map { it.first }
+                        val mobileAlbumsFallback = mobileProfile?.albums?.collection.orEmpty().mapNotNull { it.playlist?.toDomainPlaylist() }
+                        val fetchedAlbums = albumsDef.await().ifEmpty { mobileAlbumsFallback }
                         val fetchedPlaylists = playDef.await()
                         val (firstLikes, moreLikesUrl) = likesDef.await()
                         likesNextUrl = moreLikesUrl
                         val commentsRes = commentsResponseDef.await()
+                        val fetchedSocialLinks = mobileProfileInfo?.socialMediaLinks?.collection.orEmpty()
+                            .mapNotNull { it.toDomain() }
+                        val fetchedSupportLink = mobileProfile?.supportLink?.toDomain()
 
                         // One frame: no suspension between these, so the page appears whole.
                         if (station != null) artistStationId = station.id
@@ -640,6 +808,8 @@
                         popularTracks.clear(); popularTracks.addAll(popular)
                         allTracks.clear(); allTracks.addAll(firstTracks)
                         repostedTracks.clear(); repostedTracks.addAll(reposts)
+                        repostCaptions.clear()
+                        repostsWithCaptions.forEach { (track, caption) -> if (caption != null) repostCaptions[track.id] = caption }
                         // STRICT SEPARATION LOGIC: albums only where isAlbum is true, playlists everything else.
                         albums.clear(); albums.addAll(fetchedAlbums.filter { it.isRealAlbum })
                         playlists.clear(); playlists.addAll(fetchedPlaylists.filter { !it.isRealAlbum })
@@ -651,6 +821,8 @@
                         discoveredOn.clear()
                         likedTracks.clear(); likedTracks.addAll(firstLikes)
                         similarArtists.clear()
+                        socialMediaLinks.clear(); socialMediaLinks.addAll(fetchedSocialLinks)
+                        supportLink = fetchedSupportLink
                         userComments.clear()
                         if (commentsRes != null) {
                             userComments.addAll(commentsRes.collection.filter { it.track != null })
@@ -700,35 +872,114 @@
             username: String,
             bio: String,
             city: String,
-            country: String
+            countryCode: String?
+        ) {
+            saveProfileChanges(
+                username = username,
+                bio = bio,
+                city = city,
+                countryCode = countryCode,
+            )
+        }
+
+        /**
+         * Official SoundCloud mobile profile save flow (`UserInfoUpdater` in the Android APK):
+         * 1. Upload or delete avatar (`POST`/`DELETE https://api-mobile.soundcloud.com/you/profile/avatar`)
+         * 2. Upload or delete header (`POST`/`DELETE https://api-mobile.soundcloud.com/you/profile/header_image`)
+         * 3. Update text metadata (`PUT https://api-mobile.soundcloud.com/you/profile`)
+         * 4. Refresh current user (`GET https://api-mobile.soundcloud.com/me`)
+         */
+        fun saveProfileChanges(
+            username: String,
+            bio: String,
+            city: String,
+            countryCode: String?,
+            newAvatarBitmap: org.jetbrains.skia.Image? = null,
+            deleteAvatar: Boolean = false,
+            newBannerBitmap: org.jetbrains.skia.Image? = null,
+            deleteBanner: Boolean = false,
+            onSuccess: () -> Unit = {},
+            onError: (String) -> Unit = {},
         ) {
             val oldUser = user ?: return
-    
+            val cleanUsername = username.trim().take(EditProfileLimits.USERNAME_MAX_LENGTH)
+            if (cleanUsername.isEmpty()) {
+                val msg = str("profile_error_empty_name")
+                Toaster.show(msg)
+                onError(msg)
+                return
+            }
+            val cleanCity = city.trim().take(EditProfileLimits.CITY_MAX_LENGTH)
+            val cleanBio = bio.take(EditProfileLimits.BIO_MAX_LENGTH)
+            val cleanCountryCode = countryCode?.trim()?.uppercase(java.util.Locale.US)?.takeIf { it.length == 2 }
+
             viewModelScope.launch {
-                // Optimistic update
-                user = oldUser.copy(username = username, description = bio, city = city)
-    
+                isSavingProfile = true
                 try {
-                    val request = UpdateProfileRequest(
-                        username = username,
-                        description = bio,
-                        city = city,
-                        countryCode = null
-                    )
-                    val updatedUser = api.updateMe(request)
-    
-                    if (!updatedUser.username.isNullOrBlank()) {
-                        user = updatedUser
-                        onUserUpdated?.invoke(updatedUser)
+                    withContext(Dispatchers.IO) {
+                        when {
+                            deleteAvatar -> {
+                                val res = api.deleteAvatar()
+                                if (!res.isSuccessful) throw Exception("Avatar delete failed: ${res.code()}")
+                            }
+                            newAvatarBitmap != null -> {
+                                val base64String = base64(jpegBytes(newAvatarBitmap, 0.80f))
+                                val res = api.updateAvatar(AvatarUpdateRequest(imageData = base64String))
+                                if (!res.isSuccessful) throw Exception("Avatar upload failed: ${res.code()}")
+                            }
+                        }
+
+                        when {
+                            deleteBanner -> {
+                                val res = api.deleteBanner()
+                                if (!res.isSuccessful) throw Exception("Banner delete failed: ${res.code()}")
+                            }
+                            newBannerBitmap != null -> {
+                                val base64String = base64(jpegBytes(newBannerBitmap, 0.80f))
+                                val res = api.updateBanner(BannerUploadRequest(imageData = base64String))
+                                if (!res.isSuccessful) throw Exception("Banner upload failed: ${res.code()}")
+                            }
+                        }
+
+                        val request = MobileUpdateProfileRequest(
+                            username = cleanUsername,
+                            city = cleanCity,
+                            description = cleanBio,
+                            countryCode = cleanCountryCode,
+                        )
+                        val updatedMobile = api.updateProfileMobile(request)
+                        val updatedDomain = updatedMobile.toDomainUser(
+                            fallback = oldUser,
+                            preserveEditableFieldsFromFallback = false,
+                        )
+                        val refreshedMe = if (newAvatarBitmap != null || deleteAvatar || newBannerBitmap != null || deleteBanner) {
+                            runCatching {
+                                api.getMePreferMobile(
+                                    fallback = updatedDomain,
+                                    preserveEditableFieldsFromFallback = false,
+                                )
+                            }.getOrDefault(updatedDomain)
+                        } else {
+                            updatedDomain
+                        }
+
+                        withContext(Dispatchers.Main) {
+                            user = refreshedMe
+                            saveSnapshot(refreshedMe.id)
+                            onUserUpdated?.invoke(refreshedMe)
+                        }
                     }
-    
+
                     Toaster.show(str("profile_update_success"))
-    
+                    onSuccess()
                 } catch (e: Exception) {
                     e.printStackTrace()
-                    // Rollback on error
                     user = oldUser
-                    Toaster.show(str("profile_update_error", e.message ?: ""))
+                    val err = str("profile_update_error", e.message ?: "")
+                    Toaster.show(err)
+                    onError(err)
+                } finally {
+                    isSavingProfile = false
                 }
             }
         }
@@ -751,8 +1002,9 @@
                     if (!response.isSuccessful) {
                         throw Exception("Upload failed: ${response.code()}")
                     }
-                    val freshMe = api.getMe()
+                    val freshMe = api.getMePreferMobile(fallback = user)
                     user = freshMe
+                    saveSnapshot(freshMe.id)
                     onUserUpdated?.invoke(freshMe)
                     Toaster.show(str("profile_update_success"))
                 } catch (e: Exception) {
@@ -774,8 +1026,9 @@
                     if (!response.isSuccessful) {
                         throw Exception("Upload failed: ${response.code()}")
                     }
-                    val freshMe = api.getMe()
+                    val freshMe = api.getMePreferMobile(fallback = user)
                     user = freshMe
+                    saveSnapshot(freshMe.id)
                     onUserUpdated?.invoke(freshMe)
                     Toaster.show(str("profile_update_success"))
                 } catch (e: Exception) {
@@ -792,7 +1045,7 @@
          * opens a native file chooser (Swing, off the compose thread), loads the
          * image and feeds it into the existing upload path.
          */
-        private fun pickImage(onPicked: (org.jetbrains.skia.Image) -> Unit) {
+        fun pickLocalImage(onPicked: (org.jetbrains.skia.Image) -> Unit) {
             viewModelScope.launch(Dispatchers.IO) {
                 try {
                     // The system's own dialog (Windows 11 style on Windows), not the Swing one with the Java icon.
@@ -814,9 +1067,9 @@
         var avatarToCrop by mutableStateOf<org.jetbrains.skia.Image?>(null)
         var bannerToCrop by mutableStateOf<org.jetbrains.skia.Image?>(null)
 
-        fun pickAndUploadAvatar() = pickImage { avatarToCrop = it }
+        fun pickAndUploadAvatar() = pickLocalImage { avatarToCrop = it }
 
-        fun pickAndUploadBanner() = pickImage { bannerToCrop = it }
+        fun pickAndUploadBanner() = pickLocalImage { bannerToCrop = it }
 
         fun deleteAvatar() {
             viewModelScope.launch {
@@ -824,8 +1077,9 @@
                 try {
                     val response = api.deleteAvatar()
                     if (response.isSuccessful) {
-                        val freshMe = api.getMe()
+                        val freshMe = api.getMePreferMobile(fallback = user)
                         user = freshMe
+                        saveSnapshot(freshMe.id)
                         onUserUpdated?.invoke(freshMe)
                         Toaster.show(str("profile_avatar_deleted"))
                     } else {
@@ -846,8 +1100,9 @@
                 try {
                     val response = api.deleteBanner()
                     if (response.isSuccessful) {
-                        val freshMe = api.getMe()
+                        val freshMe = api.getMePreferMobile(fallback = user)
                         user = freshMe
+                        saveSnapshot(freshMe.id)
                         onUserUpdated?.invoke(freshMe)
                         Toaster.show(str("profile_banner_deleted"))
                     } else {

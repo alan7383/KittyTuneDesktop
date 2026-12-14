@@ -24,6 +24,7 @@ import com.alananasss.kittytune.data.local.LocalArtist
 import com.alananasss.kittytune.data.local.LocalPlaylist
 import com.alananasss.kittytune.data.local.PlayerPreferences
 import com.alananasss.kittytune.data.network.RetrofitClient
+import com.alananasss.kittytune.data.network.getMePreferMobile
 import com.alananasss.kittytune.domain.Playlist
 import com.alananasss.kittytune.domain.StationLibraryItem
 import com.alananasss.kittytune.domain.Track
@@ -872,7 +873,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                 // empty until the app was restarted. Try again a few times; the network watcher covers the rest.
                 for ((attempt, wait) in LOAD_RETRY_DELAYS_MS.withIndex()) {
                     try {
-                        val user = userProfile ?: api.getMe()
+                        val user = userProfile ?: api.getMePreferMobile()
                         userProfile = user
                         playerPrefs.setCachedUserId(user.id)
                         playerPrefs.setCachedUsername(user.username)
