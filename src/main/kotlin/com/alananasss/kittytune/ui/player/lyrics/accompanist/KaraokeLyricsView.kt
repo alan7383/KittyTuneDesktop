@@ -318,9 +318,14 @@ fun KaraokeLyricsView(
             val activeInterludeIndex = lyrics.lines.indices.find { index ->
                 val line = lyrics.lines[index]
                 val previousLine = lyrics.lines.getOrNull(index - 1)
-                previousLine != null && (line.start - previousLine.end > 5000) && time in previousLine.end..line.start
+                // Closed once the indicator is gone, a second before the vocal, so the row folds away in the quiet
+                // instead of under the line that is starting (tester round, item 4).
+                previousLine != null && (line.start - previousLine.end > 5000) &&
+                    time >= previousLine.end &&
+                    time < com.alananasss.kittytune.ui.player.lyrics.GapEnvelope(previousLine.end.toLong(), line.start.toLong()).goneAtMs
             }
-            val activeIntro = haveDotsIntro && time in 0 until (firstLine?.start ?: 0)
+            val activeIntro = haveDotsIntro && firstLine != null &&
+                time < com.alananasss.kittytune.ui.player.lyrics.GapEnvelope(0L, firstLine.start.toLong()).goneAtMs
 
             FocusState(first, result.toList().sorted(), activeInterludeIndex, activeIntro)
         }

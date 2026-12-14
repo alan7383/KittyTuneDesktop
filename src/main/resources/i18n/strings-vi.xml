@@ -2406,7 +2406,6 @@
     <string name="home_from_your_artists">Phát hành mới</string>
     <string name="home_releases_recent">Gần đây</string>
     <string name="home_from_your_artists_sub">Những gì nghệ sĩ bạn thích đã phát hành</string>
-    <string name="home_releases_order">Mới nhất bên trái → cũ nhất bên phải</string>
     <string name="all_releases_scroll_hint">Cuộn xuống để xem các bản phát hành cũ nhất</string>
     <string name="explore">Khám phá</string>
     <string name="chart_section_title">Bảng xếp hạng</string>
@@ -4165,4 +4164,6 @@
     <string name="player_button_discord_enable">Bật trạng thái Discord</string>
     <string name="player_button_discord_disable">Tắt trạng thái Discord</string>
     <string name="player_button_automix_desc">Truy cập nhanh các điều khiển Automix và chuyển tiếp DJ</string>
+    <string name="recognition_found">Đã tìm thấy</string>
+    <string name="recognition_last_found">Tìm thấy gần nhất</string>
 </resources>

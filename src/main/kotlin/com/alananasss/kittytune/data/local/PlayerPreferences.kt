@@ -15,6 +15,7 @@ import com.google.gson.reflect.TypeToken
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.serialization.json.JsonPrimitive
 import java.io.File
 import java.io.FileReader
 import com.alananasss.kittytune.data.lyrics.providers.PreferredLyricsProvider
@@ -517,6 +518,7 @@ class PlayerPreferences {
         const val KEY_SHOW_HOME_LISTENING_STATS = "show_home_listening_stats"
         const val KEY_SHOW_HOME_YOUR_MIX = "show_home_your_mix"
         const val KEY_SHOW_HOME_MY_WAVE = "show_home_my_wave"
+        private const val KEY_HOME_MY_WAVE_FORCE_DISABLED = "home_my_wave_force_disabled"
         const val KEY_SHOW_HOME_CHARTS = "show_home_charts"
 
         private const val KEY_LIBRARY_TILES_HIDDEN = "library_tiles_hidden"
@@ -1367,10 +1369,41 @@ class PlayerPreferences {
     fun showHomeYourMixFlow(): Flow<Boolean> = Prefs.booleanFlow(KEY_SHOW_HOME_YOUR_MIX, false)
     fun getShowHomeYourMixFlow(): Flow<Boolean> = showHomeYourMixFlow()
 
-    // On by default: both lead the home page and were always there before they could be switched off.
-    fun getShowHomeMyWave(): Boolean = Prefs.getBoolean(KEY_SHOW_HOME_MY_WAVE, true)
-    fun setShowHomeMyWave(enabled: Boolean) = Prefs.putBoolean(KEY_SHOW_HOME_MY_WAVE, enabled)
-    fun showHomeMyWaveFlow(): Flow<Boolean> = Prefs.booleanFlow(KEY_SHOW_HOME_MY_WAVE, true)
+    private val myWaveMigrationLock = Any()
+
+    private fun migrateMyWaveDefaultOff() = synchronized(myWaveMigrationLock) {
+        if (Prefs.getBoolean(KEY_HOME_MY_WAVE_FORCE_DISABLED, false)) return@synchronized
+        Prefs.replaceEntries(
+            emptyList(),
+            mapOf(
+                KEY_SHOW_HOME_MY_WAVE to JsonPrimitive(false),
+                KEY_HOME_MY_WAVE_FORCE_DISABLED to JsonPrimitive(true),
+            ),
+        )
+    }
+
+    // Off by default; resets legacy enabled values once on upgrade while leaving the toggle usable in Settings.
+    fun getShowHomeMyWave(): Boolean {
+        migrateMyWaveDefaultOff()
+        return Prefs.getBoolean(KEY_SHOW_HOME_MY_WAVE, false)
+    }
+
+    fun setShowHomeMyWave(enabled: Boolean) {
+        synchronized(myWaveMigrationLock) {
+            Prefs.replaceEntries(
+                emptyList(),
+                mapOf(
+                    KEY_HOME_MY_WAVE_FORCE_DISABLED to JsonPrimitive(true),
+                    KEY_SHOW_HOME_MY_WAVE to JsonPrimitive(enabled),
+                ),
+            )
+        }
+    }
+
+    fun showHomeMyWaveFlow(): Flow<Boolean> {
+        migrateMyWaveDefaultOff()
+        return Prefs.flow.map { getShowHomeMyWave() }.distinctUntilChanged()
+    }
     fun getShowHomeMyWaveFlow(): Flow<Boolean> = showHomeMyWaveFlow()
 
     fun getShowHomeCharts(): Boolean = Prefs.getBoolean(KEY_SHOW_HOME_CHARTS, true)

@@ -277,7 +277,6 @@ private fun WideTwoColumnStatsCard(
         TopArtistsPanel(
             artists = topArtists,
             onArtistClick = onArtistClick,
-            showPeriodHint = false,
             modifier = Modifier.weight(1f).fillMaxHeight(),
         )
     }
@@ -332,7 +331,6 @@ private fun WideThreeZoneStatsCard(
         TopArtistsPanel(
             artists = topArtists,
             onArtistClick = onArtistClick,
-            showPeriodHint = true,
             modifier = Modifier.weight(1.24f).fillMaxHeight(),
         )
     }
@@ -395,35 +393,19 @@ private fun StatsCardTitleRow() {
 private fun TopArtistsPanel(
     artists: List<TopArtistResult>,
     onArtistClick: ((TopArtistResult) -> Unit)?,
-    showPeriodHint: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val scheme = MaterialTheme.colorScheme
     Column(modifier = modifier) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Text(
-                text = str("listening_stats_top_artists"),
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.Bold,
-                color = scheme.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f, fill = false),
-            )
-            if (showPeriodHint) {
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    text = str("listening_stats_period_week_current"),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = scheme.onSurfaceVariant,
-                    maxLines = 1,
-                )
-            }
-        }
+        // The period is said once, under the big figure: repeating it over the artists read as a stutter.
+        Text(
+            text = str("listening_stats_top_artists"),
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.Bold,
+            color = scheme.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
         Spacer(Modifier.height(10.dp))
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             artists.forEachIndexed { index, artist ->

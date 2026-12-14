@@ -2367,7 +2367,6 @@
     <string name="home_from_your_artists">Новые релизы</string>
     <string name="home_releases_recent">Недавно</string>
     <string name="home_from_your_artists_sub">Что выпустили исполнители, которых вы любите</string>
-    <string name="home_releases_order">Новые слева → старые справа</string>
     <string name="all_releases_scroll_hint">Прокрутите вниз до самых старых релизов</string>
     <string name="explore">Обзор</string>
     <string name="chart_section_title">Чарт</string>
@@ -4120,4 +4119,6 @@
     <string name="player_button_discord_enable">Включить статус в Discord</string>
     <string name="player_button_discord_disable">Отключить статус в Discord</string>
     <string name="player_button_automix_desc">Быстрый доступ к настройкам Automix и DJ-переходам</string>
+    <string name="recognition_found">Найдено</string>
+    <string name="recognition_last_found">Последнее найденное</string>
 </resources>

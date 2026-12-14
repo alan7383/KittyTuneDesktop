@@ -2348,7 +2348,6 @@
     <string name="home_from_your_artists">Yeni çıkanlar</string>
     <string name="home_releases_recent">Yakın zamanda</string>
     <string name="home_from_your_artists_sub">Beğendiğin sanatçıların yayımladığı en yeni parçalar</string>
-    <string name="home_releases_order">En yeniler solda → en eskiler sağda</string>
     <string name="all_releases_scroll_hint">En eski sürümler için aşağı kaydırın</string>
     <string name="explore">Keşfet</string>
     <string name="chart_section_title">Listeler</string>
@@ -4086,4 +4085,6 @@
     <string name="player_button_discord_enable">Discord durumunu etkinleştir</string>
     <string name="player_button_discord_disable">Discord durumunu devre dışı bırak</string>
     <string name="player_button_automix_desc">Automix kontrollerine ve DJ geçişlerine hızlı erişim</string>
+    <string name="recognition_found">Bulundu</string>
+    <string name="recognition_last_found">Son bulunan</string>
 </resources>

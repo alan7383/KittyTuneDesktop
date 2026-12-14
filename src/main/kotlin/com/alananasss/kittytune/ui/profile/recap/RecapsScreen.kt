@@ -182,7 +182,9 @@ private fun CompactRecapRow(
             summaries.isEmpty() && isLoading -> Box(Modifier.fillMaxWidth().height(64.dp), contentAlignment = Alignment.Center) {
                 ContainedLoadingIndicator()
             }
-            summaries.isEmpty() -> next?.let { UpcomingCard(it, Modifier.widthIn(max = 420.dp).fillMaxWidth()) }
+            // A chip the height of the recap chips, not the full card: the Compact style stays compact here too
+            // (tester round, item 1).
+            summaries.isEmpty() -> next?.let { CompactUpcomingChip(it) }
             else -> {
                 val rowState = rememberLazyListState()
                 ScrollableLazyRow(
@@ -231,6 +233,54 @@ private fun CompactRecapRow(
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+/** A recap still on its way, for the Compact style: its shape, its name and a thin bar of how far along it is. */
+@Composable
+private fun CompactUpcomingChip(period: RecapPeriod) {
+    val now = System.currentTimeMillis()
+    val progress = ((now - period.window.startMs).toFloat() / (period.window.endMs - period.window.startMs)).coerceIn(0f, 1f)
+    val zone = ZoneId.systemDefault()
+    val days = ChronoUnit.DAYS.between(
+        Instant.ofEpochMilli(now).atZone(zone).toLocalDate(),
+        Instant.ofEpochMilli(period.window.endMs).atZone(zone).toLocalDate(),
+    ).coerceAtLeast(0)
+    Surface(
+        shape = RoundedCornerShape(18.dp),
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        modifier = Modifier.widthIn(min = 210.dp, max = 320.dp).height(64.dp),
+    ) {
+        Row(Modifier.padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                Modifier.size(40.dp).clip(period.polygon().toShape()).background(MaterialTheme.colorScheme.secondaryContainer),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(period.icon(), contentDescription = null, tint = MaterialTheme.colorScheme.onSecondaryContainer, modifier = Modifier.size(20.dp))
+            }
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        period.title(),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        if (days <= 1) str("recaps_ready_tomorrow") else str("recaps_ready_in_days", days.toInt()),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                    )
+                }
+                Spacer(Modifier.height(6.dp))
+                LinearWavyProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
             }
         }
     }

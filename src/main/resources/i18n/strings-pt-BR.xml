@@ -2370,7 +2370,6 @@
     <string name="home_from_your_artists">Novos lançamentos</string>
     <string name="home_releases_recent">Recente</string>
     <string name="home_from_your_artists_sub">Lançamentos dos artistas de que você gosta</string>
-    <string name="home_releases_order">Mais recentes à esquerda → mais antigos à direita</string>
     <string name="all_releases_scroll_hint">Role para baixo até os lançamentos mais antigos</string>
     <string name="explore">Explorar</string>
     <string name="chart_section_title">Parada</string>
@@ -4094,4 +4093,6 @@
     <string name="player_button_discord_enable">Ativar presença no Discord</string>
     <string name="player_button_discord_disable">Desativar presença no Discord</string>
     <string name="player_button_automix_desc">Acesso rápido aos controles do Automix e transições de DJ</string>
+    <string name="recognition_found">Encontrada</string>
+    <string name="recognition_last_found">Última encontrada</string>
 </resources>
