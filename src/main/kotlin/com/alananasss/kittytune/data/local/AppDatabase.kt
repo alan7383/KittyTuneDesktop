@@ -116,7 +116,7 @@ object AppDatabase {
                 mixOutPointMs INTEGER, keyPitchClass INTEGER, keyIsMinor INTEGER)""",
             """CREATE TABLE IF NOT EXISTS library_folders (
                 id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, name TEXT NOT NULL, parentFolderId INTEGER,
-                isPinned INTEGER NOT NULL DEFAULT 0, createdAt INTEGER NOT NULL)""",
+                isPinned INTEGER NOT NULL DEFAULT 0, createdAt INTEGER NOT NULL, localCoverPath TEXT)""",
             """CREATE TABLE IF NOT EXISTS track_trim (
                 trackId INTEGER PRIMARY KEY NOT NULL, mode TEXT NOT NULL, segments TEXT NOT NULL,
                 updatedAt INTEGER NOT NULL)""",
@@ -187,6 +187,9 @@ object AppDatabase {
             // Which analyzer wrote a row; rows from an older one are analysed again (see BeatInfoEntity).
             try {
                 st.execute("ALTER TABLE beat_info ADD COLUMN analysisVersion INTEGER NOT NULL DEFAULT 1")
+            } catch (_: Exception) {}
+            try {
+                st.execute("ALTER TABLE library_folders ADD COLUMN localCoverPath TEXT")
             } catch (_: Exception) {}
             st.execute("UPDATE library_folders SET parentFolderId = NULL WHERE parentFolderId = 0")
             st.execute("UPDATE library_item_meta SET folderId = NULL WHERE folderId = 0")

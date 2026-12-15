@@ -37,7 +37,7 @@ object HlsHeadCache {
                 warming.remove(playlistUrl)
                 if (adapter == null) return@launch
                 ready[playlistUrl] = adapter
-                while (ready.size > MAX_STREAMS) ready.remove(ready.keys.first())
+                while (ready.size > MAX_STREAMS) ready.remove(ready.keys.first())?.retire()
             }
         }
     }
@@ -46,7 +46,10 @@ object HlsHeadCache {
     @Synchronized
     fun take(playlistUrl: String, refresher: (failedUrl: String) -> String?): HlsStreamAdapter? {
         val adapter = ready.remove(playlistUrl) ?: return null
-        if (SignedUrl.isExpired(playlistUrl)) return null
+        if (SignedUrl.isExpired(playlistUrl)) {
+            adapter.retire()
+            return null
+        }
         adapter.refreshPlaylistUrl = refresher
         return adapter
     }

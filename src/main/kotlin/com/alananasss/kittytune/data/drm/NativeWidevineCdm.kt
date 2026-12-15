@@ -239,15 +239,25 @@ class NativeWidevineCdm private constructor(
             loaded?.let { return it }
             val fileName = bridgeFileName()
 
-            val stream = NativeWidevineCdm::class.java.getResourceAsStream("/native/$fileName")
-                ?: return null
-            val dir = File(System.getProperty("java.io.tmpdir"), "kittytune_native")
-            dir.mkdirs()
-            val file = File(dir, fileName)
-            try {
-                stream.use { input -> file.outputStream().use { out -> input.copyTo(out) } }
-            } catch (_: Throwable) {
-                // Already extracted by a previous run and possibly in use: fall through and load it.
+            val externalFile = com.alananasss.kittytune.core.NativeRuntime.appDir?.let { appDir ->
+                listOf(File(appDir, "bin"), File(appDir, "lib"), appDir)
+                    .map { File(it, fileName) }
+                    .firstOrNull { it.isFile }
+            }
+            val file = if (externalFile != null) {
+                externalFile
+            } else {
+                val stream = NativeWidevineCdm::class.java.getResourceAsStream("/native/$fileName")
+                    ?: return null
+                val dir = File(System.getProperty("java.io.tmpdir"), "kittytune_native")
+                dir.mkdirs()
+                File(dir, fileName).also { extracted ->
+                    try {
+                        stream.use { input -> extracted.outputStream().use { out -> input.copyTo(out) } }
+                    } catch (_: Throwable) {
+                        // Already extracted by a previous run and possibly in use: fall through and load it.
+                    }
+                }
             }
             bridgePath = file.absolutePath
             return try {

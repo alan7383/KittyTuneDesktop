@@ -276,11 +276,17 @@ internal object NativeCdmSetup {
      */
     private fun extractDaemon(): File? = runCatching {
         val bytes = javaClass.getResourceAsStream("/native/widevinelinux/$HOST_NAME")?.use { it.readBytes() }
-            ?: listOf(
-                File("build/generated/native-resources/native/widevinelinux/$HOST_NAME"),
-                File("build/generated/native-resources/native/$HOST_NAME"),
-                File("build/widevinelinux/$HOST_NAME"),
-            ).firstOrNull { it.isFile }?.readBytes()
+            ?: buildList {
+                com.alananasss.kittytune.core.NativeRuntime.appDir?.let { appDir ->
+                    add(File(appDir, HOST_NAME))
+                    add(File(appDir, "native/widevinelinux/$HOST_NAME"))
+                    add(File(File(appDir, "bin"), HOST_NAME))
+                    add(File(File(appDir, "lib"), HOST_NAME))
+                }
+                add(File("build/generated/native-resources/native/widevinelinux/$HOST_NAME"))
+                add(File("build/generated/native-resources/native/$HOST_NAME"))
+                add(File("build/widevinelinux/$HOST_NAME"))
+            }.firstOrNull { it.isFile }?.readBytes()
             ?: return@runCatching null
         val hash = MessageDigest.getInstance("SHA-256").digest(bytes)
             .joinToString("") { "%02x".format(it) }.take(16)

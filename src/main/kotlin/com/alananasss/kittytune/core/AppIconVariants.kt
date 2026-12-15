@@ -123,10 +123,7 @@ object AppIconVariants {
     val AVAILABLE_COMMUNITY: List<Variant> by lazy { COMMUNITY.filter { hasResource(it.key) } }
 
     fun hasResource(key: String): Boolean =
-        loader()?.getResource(resourcePath(key)) != null
-
-    private fun loader(): ClassLoader? =
-        Thread.currentThread().contextClassLoader ?: AppIconVariants::class.java.classLoader
+        BundledResources.exists(resourcePath(key))
 
     /** ISO 3166 codes for the flag variants, so their names come from the JDK in whatever language is active. */
     private val COUNTRY_CODES = mapOf(

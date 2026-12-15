@@ -51,6 +51,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Delete
@@ -597,6 +598,18 @@ private fun MenuSheetContent(viewModel: PlayerViewModel, onRequestClose: () -> U
                         })
                     }
                     add(MenuOptionItem("share", Icons.Outlined.Link, str("cover_copy_link")) { viewModel.shareTrack(track) })
+                    // In a direct message, to someone one talks to or anyone found with @ (not in guest mode).
+                    val trackLink = track.permalinkUrl?.takeIf { it.contains("soundcloud.com") }
+                    if (trackLink != null && com.alananasss.kittytune.data.messages.messagingAvailable(viewModel.currentUserId)) {
+                        add(MenuOptionItem("send_message", Icons.AutoMirrored.Rounded.Send, str("messages_send_in_message")) {
+                            viewModel.showMenuSheet = false
+                            com.alananasss.kittytune.ui.messages.MessageShare.open(
+                                com.alananasss.kittytune.ui.messages.ShareInMessage(
+                                    track.title.orEmpty(), track.user?.username, track.fullResArtwork, trackLink,
+                                )
+                            )
+                        })
+                    }
                     add(MenuOptionItem("share_card", Icons.Outlined.PhotoLibrary, str("share_card_title")) { viewModel.openShareCard(track) })
                 }
                 // Content filtering (issue #41): hide track / hide artist.
@@ -1181,6 +1194,18 @@ private fun PlaylistMenuSheetContent(viewModel: PlayerViewModel) {
             }
             if (shareUrl.isNotEmpty()) {
                 add(MenuOptionItem("share", Icons.Outlined.Link, str("cover_copy_link")) { viewModel.sharePlaylist(playlist) })
+                val playlistLink = playlist.permalinkUrl?.takeIf { it.contains("soundcloud.com") }
+                if (playlistLink != null && com.alananasss.kittytune.data.messages.messagingAvailable(viewModel.currentUserId)) {
+                    add(MenuOptionItem("send_message", Icons.AutoMirrored.Rounded.Send, str("messages_send_in_message")) {
+                        viewModel.showPlaylistMenuSheet = false
+                        com.alananasss.kittytune.ui.messages.MessageShare.open(
+                            com.alananasss.kittytune.ui.messages.ShareInMessage(
+                                playlist.title.orEmpty(), playlist.user?.username,
+                                playlist.usableArtwork ?: playlist.artworkUrl?.replace("large", "t500x500"), playlistLink,
+                            )
+                        )
+                    })
+                }
             }
             if (!isLocal && offerTrackActions && !isStation) {
                 add(

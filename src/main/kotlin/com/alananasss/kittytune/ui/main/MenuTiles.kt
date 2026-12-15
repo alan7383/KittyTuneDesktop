@@ -35,6 +35,7 @@ internal object MenuTiles {
         Tile("edit_track", "menu_edit_track"),
         Tile("track_radio", "menu_track_radio"),
         Tile("share", "cover_copy_link"),
+        Tile("send_message", "messages_send_in_message"),
         Tile("share_card", "share_card_title"),
         Tile("block_track", "menu_block_track"),
         Tile("block_artist", "menu_block_artist"),
@@ -54,6 +55,7 @@ internal object MenuTiles {
         Tile("details", "menu_playlist_details"),
         Tile("go_artist", "menu_go_artist"),
         Tile("share", "cover_copy_link"),
+        Tile("send_message", "messages_send_in_message"),
         Tile("download", "btn_download"),
     )
 

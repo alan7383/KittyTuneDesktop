@@ -46,14 +46,8 @@ object AppIconInstaller {
         }
     }
 
-    private fun variantPng(variantKey: String): ByteArray? {
-        val res = AppIconVariants.resourcePath(variantKey)
-        return (Thread.currentThread().contextClassLoader ?: AppIconInstaller::class.java.classLoader)
-            ?.getResourceAsStream(res)
-            ?.use { it.readBytes() }
-            ?: AppIconInstaller::class.java.getResourceAsStream("/" + res.removePrefix("/"))
-                ?.use { it.readBytes() }
-    }
+    private fun variantPng(variantKey: String): ByteArray? =
+        BundledResources.readBytes(AppIconVariants.resourcePath(variantKey))
 
     // ------------------------------------------------------------------ linux
 

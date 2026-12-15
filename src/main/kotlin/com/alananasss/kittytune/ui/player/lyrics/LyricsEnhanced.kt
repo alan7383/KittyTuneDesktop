@@ -239,6 +239,9 @@ fun LyricsEnhanced(
     val accompanimentTextStyle = MaterialTheme.typography.titleLarge.copy(
         fontSize = (lyricsTextSize * 0.82f).sp,
         lineHeight = (lyricsTextSize * 0.82f * 1.30f).sp,
+        // Same weight as the line it answers: a thinner backing read as a different font (tester round, item 5).
+        // Only the size steps down.
+        fontWeight = FontWeight.Bold,
         fontFamily = lyricsFontFamily
     )
     val phoneticTextStyle = MaterialTheme.typography.bodyMedium.copy(

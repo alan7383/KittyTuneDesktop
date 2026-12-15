@@ -9,6 +9,7 @@ import com.alananasss.kittytune.core.str
 import com.alananasss.kittytune.data.MusicManager
 import com.alananasss.kittytune.data.TokenManager
 import com.alananasss.kittytune.data.network.RetrofitClient
+import com.alananasss.kittytune.data.network.getMePreferMobile
 import com.alananasss.kittytune.data.upload.*
 import com.alananasss.kittytune.domain.Track
 import com.alananasss.kittytune.ui.profile.ProfileViewModel
@@ -194,7 +195,7 @@ class UploadViewModel {
         scope.launch(Dispatchers.IO) {
             try {
                 val api = RetrofitClient.create()
-                val me = api.getMe()
+                val me = api.getMePreferMobile()
                 withContext(Dispatchers.Main) {
                     if (artist.isBlank()) {
                         artist = me.username ?: ""

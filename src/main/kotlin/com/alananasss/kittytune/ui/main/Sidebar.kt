@@ -170,19 +170,27 @@ fun Sidebar(
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 // The rest, in the order and with the rows the settings page arranged.
-                navLayout.filter { it.isVisible }.forEach { entry ->
+                // No inbox without an account: Messages is left out in guest mode, whatever the layout says.
+                val canMessage = com.alananasss.kittytune.data.messages.messagingAvailable(playerViewModel.currentUserId)
+                navLayout.filter {
+                    it.isVisible && (canMessage || (it.key != PlayerPreferences.SIDEBAR_NAV_MESSAGES && it.key != PlayerPreferences.SIDEBAR_NAV_NOTIFICATIONS))
+                }.forEach { entry ->
                     val destination = SidebarDestinations.ALL[entry.key] ?: return@forEach
                     key(destination.key) {
                         val isSearchRow = destination.key == PlayerPreferences.SIDEBAR_NAV_SEARCH
                         val isHomeRow = destination.key == PlayerPreferences.SIDEBAR_NAV_HOME
                         val isPetRow = destination.key == PlayerPreferences.SIDEBAR_NAV_PET
                         val isSettingsRow = destination.key == PlayerPreferences.SIDEBAR_NAV_SETTINGS
+                        val isMessagesRow = destination.key == PlayerPreferences.SIDEBAR_NAV_MESSAGES
+                        val isNotificationsRow = destination.key == PlayerPreferences.SIDEBAR_NAV_NOTIFICATIONS
+                        val unreadMessages by com.alananasss.kittytune.data.messages.MessagesRepository.unreadCount.collectAsState()
+                        val newActivities by com.alananasss.kittytune.data.notifications.NotificationsRepository.unreadCount.collectAsState()
                         val onPetPage = com.alananasss.kittytune.ui.profile.SettingsNavigation.current.pages.firstOrNull() ==
                             com.alananasss.kittytune.ui.profile.SettingsSubPage.PET
                         val searching = homeViewModel?.isSearching == true
                         SidebarNavItem(
                             label = str(destination.labelKey),
-                            selected = currentRoute == destination.route && when {
+                            selected = (currentRoute == destination.route || (isMessagesRow && currentRoute?.startsWith("chat/") == true)) && when {
                                 isSearchRow -> searching
                                 isHomeRow -> !searching
                                 // both live on the settings route: the pet row owns its page
@@ -194,6 +202,11 @@ fun Sidebar(
                             iconUnselected = destination.iconUnselected,
                             collapse = collapse,
                             expandedWidth = expandedWidth,
+                            badge = when {
+                                isMessagesRow -> unreadMessages
+                                isNotificationsRow -> newActivities
+                                else -> 0
+                            },
                         ) {
                             playerViewModel.showLyricsSheet = false
                             when {
@@ -707,6 +720,8 @@ fun LibraryPanel(
             },
         )
     }
+    val pickFolderCover = com.alananasss.kittytune.ui.library.rememberFolderCoverPicker(libraryViewModel)
+
     folderForMenu?.let { folder ->
         FolderOptionsMenu(
             folder = folder,
@@ -714,7 +729,13 @@ fun LibraryPanel(
             onHide = {
                 val entry = folderEntryForMenu
                 com.alananasss.kittytune.ui.library.hideFromLibrary(
-                    com.alananasss.kittytune.data.LibraryHidden.Entry(entry?.key ?: "folder_${folder.id}", folder.name, entry?.subtitle, null, com.alananasss.kittytune.data.LibraryHidden.Kind.FOLDER)
+                    com.alananasss.kittytune.data.LibraryHidden.Entry(
+                        entry?.key ?: "folder_${folder.id}",
+                        folder.name,
+                        entry?.subtitle,
+                        com.alananasss.kittytune.data.local.FolderCovers.existingFile(folder.localCoverPath)?.absolutePath,
+                        com.alananasss.kittytune.data.LibraryHidden.Kind.FOLDER
+                    )
                 )
             },
             onPlayOrdered = {
@@ -734,6 +755,12 @@ fun LibraryPanel(
             },
             onRename = {
                 folderToRename = folder
+            },
+            onChangeCover = {
+                pickFolderCover(folder)
+            },
+            onRemoveCover = {
+                libraryViewModel.removeFolderCover(folder.id)
             },
             onDelete = {
                 folderToDelete = folder
@@ -936,6 +963,7 @@ private fun buildLibraryEntries(libraryViewModel: LibraryViewModel): List<LibEnt
                     title = folder.name,
                     subtitle = subtitleText,
                     icon = Icons.Rounded.Folder,
+                    iconPath = com.alananasss.kittytune.data.local.FolderCovers.existingFile(folder.localCoverPath)?.absolutePath,
                     gradient = listOf(Color(0xFF5C6BC0), Color(0xFF9FA8DA)),
                     destination = "folder_${folder.id}",
                     folder = folder,
@@ -2010,6 +2038,8 @@ internal fun SidebarNavItem(
     iconUnselected: ImageVector,
     collapse: Float = 0f,
     expandedWidth: Dp = 300.dp,
+    /** A count to show on the row (unread messages); 0 shows nothing. */
+    badge: Int = 0,
     onClick: () -> Unit,
 ) {
     // Material's navigation indicator: the current destination sits on a secondary-container pill,
@@ -2054,12 +2084,19 @@ internal fun SidebarNavItem(
                 .padding(vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(
-                if (selected) iconSelected else iconUnselected,
-                contentDescription = label,
-                tint = color,
-                modifier = Modifier.size(SidebarMorph.ICON_SIZE),
-            )
+            androidx.compose.material3.BadgedBox(
+                badge = {
+                    // On the icon, so a collapsed sidebar still shows that something is waiting.
+                    if (badge > 0) androidx.compose.material3.Badge { Text(if (badge > 99) "99+" else badge.toString()) }
+                },
+            ) {
+                Icon(
+                    if (selected) iconSelected else iconUnselected,
+                    contentDescription = label,
+                    tint = color,
+                    modifier = Modifier.size(SidebarMorph.ICON_SIZE),
+                )
+            }
             // The gap goes inside the part that is leaving, so the row closes up completely rather
             // than keeping 14 dp of nothing beside the icon.
             val maxLabelWidth = (expandedWidth - NAV_ITEM_INSET - SidebarMorph.ICON_INSET - SidebarMorph.ICON_SIZE - 8.dp).coerceAtLeast(0.dp)

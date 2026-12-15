@@ -3,6 +3,26 @@ package com.alananasss.kittytune.audio
 import org.bytedeco.javacv.FFmpegFrameGrabber
 
 /**
+ * Opens [input] in an [FFmpegFrameGrabber] that always closes [input] on [releaseUnsafe].
+ *
+ * JavaCV's `FFmpegFrameGrabber.releaseUnsafe()` skips `inputStream.close()` whenever `oc != null`
+ * (every grabber whose `start()` succeeded), leaving live HTTP-backed streams such as
+ * [HlsStreamAdapter.HlsInputStream] open until GC and causing OkHttp connection-leak warnings.
+ */
+internal fun grabberFromStream(
+    input: java.io.InputStream,
+    maximumSize: Int = 0,
+): FFmpegFrameGrabber = object : FFmpegFrameGrabber(input, maximumSize) {
+    override fun releaseUnsafe() {
+        try {
+            super.releaseUnsafe()
+        } finally {
+            runCatching { input.close() }
+        }
+    }
+}
+
+/**
  * Frees the grabber's demuxer and codec contexts.
  *
  * Those live in native memory that no garbage collection will ever reclaim, so every grabber has to
