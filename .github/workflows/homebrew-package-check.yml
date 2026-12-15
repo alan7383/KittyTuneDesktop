@@ -1,0 +1,31 @@
+name: Homebrew cask lifecycle
+on:
+  push:
+    branches: [packaging/homebrew]
+    paths: ['packaging/homebrew/**', '.github/workflows/homebrew-package-check.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  homebrew:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: xcode-27
+            arch: arm64
+          - os: macos-15-intel
+            arch: x86_64
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - name: Verify native runner architecture
+        run: |
+          test "$(uname -m)" = "${{ matrix.arch }}"
+          brew --version
+      - name: Validate and install in a local tap
+        env:
+          HOMEBREW_GITHUB_API_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          HOMEBREW_NO_AUTO_UPDATE: '1'
+        run: bash packaging/homebrew/ci/test-homebrew.sh

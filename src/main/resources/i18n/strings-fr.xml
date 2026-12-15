@@ -1966,6 +1966,13 @@
     <string name="mix_resume">Reprendre le mix</string>
     <string name="mix_dislike">Je n\'aime pas</string>
     <string name="full_player_bg_style">Style de fond</string>
+    <string name="full_player_transition_enabled">Animation du plein écran</string>
+    <string name="full_player_transition_enabled_desc">Anime l’entrée et la sortie du lecteur plein écran.</string>
+    <string name="full_player_transition_adaptive">Couleur adaptative</string>
+    <string name="full_player_transition_adaptive_desc">La transition suit la couleur choisie. Désactive cette option pour revenir au thème.</string>
+    <string name="full_player_transition_source">Source de la couleur</string>
+    <string name="full_player_transition_background">Fond du lecteur</string>
+    <string name="full_player_transition_cover">Pochette</string>
     <string name="full_player_bg_apple_music">Apple Music</string>
     <string name="full_player_theme">Style du plein écran</string>
     <string name="full_player_theme_apple_music">Apple Music</string>
