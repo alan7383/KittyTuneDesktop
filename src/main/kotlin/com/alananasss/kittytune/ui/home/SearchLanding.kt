@@ -228,7 +228,6 @@ internal fun FromYourArtistsSection(
     Column {
         InlineSectionHeader(
             title = title,
-            subtitle = str("home_releases_order"),
             titleStyle = MaterialTheme.typography.headlineSmall,
             actionTooltip = str("btn_see_all"),
             arrowSize = 26.dp,

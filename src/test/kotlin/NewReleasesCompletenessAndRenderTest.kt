@@ -126,7 +126,6 @@ class NewReleasesCompletenessAndRenderTest {
                             Column {
                                 InlineSectionHeader(
                                     title = str("home_from_your_artists"),
-                                    subtitle = str("home_releases_order"),
                                     titleStyle = MaterialTheme.typography.headlineSmall,
                                     actionTooltip = str("btn_see_all"),
                                     arrowSize = 26.dp,

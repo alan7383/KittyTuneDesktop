@@ -299,17 +299,31 @@ fun FolderOptionsMenu(
     onTogglePin: () -> Unit,
     onRename: () -> Unit,
     onDelete: () -> Unit,
+    onChangeCover: (() -> Unit)? = null,
+    onRemoveCover: (() -> Unit)? = null,
     /** Out of the library panel without deleting it (tester's list, 68). */
     onHide: (() -> Unit)? = null,
 ) {
+    val coverFile = remember(folder.localCoverPath) {
+        com.alananasss.kittytune.data.local.FolderCovers.existingFile(folder.localCoverPath)
+    }
     // At the pointer, like every other right-click menu: it was a dialog in the middle of the window. A click outside
     // or Escape closes it, which is what its Cancel button did.
     com.alananasss.kittytune.ui.common.MenuAtPointer(onDismiss = onDismiss, width = 320.dp) { _ ->
             Column(Modifier.fillMaxWidth().padding(16.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 8.dp, bottom = 8.dp)) {
-                    Icon(Icons.Rounded.Folder, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                    if (coverFile != null) {
+                        AsyncImage(
+                            model = coverFile,
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.size(32.dp).clip(RoundedCornerShape(8.dp)),
+                        )
+                    } else {
+                        Icon(Icons.Rounded.Folder, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                    }
                     Spacer(Modifier.width(12.dp))
-                    Text(folder.name, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                    Text(folder.name, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 FolderOptionItem(
                     icon = Icons.Rounded.PlayArrow,
@@ -342,6 +356,20 @@ fun FolderOptionsMenu(
                     label = str("menu_rename_folder"),
                     onClick = { onDismiss(); onRename() }
                 )
+                onChangeCover?.let { change ->
+                    FolderOptionItem(
+                        icon = Icons.Rounded.Image,
+                        label = str("menu_folder_change_cover"),
+                        onClick = { onDismiss(); change() }
+                    )
+                }
+                if (coverFile != null && onRemoveCover != null) {
+                    FolderOptionItem(
+                        icon = Icons.Rounded.HideImage,
+                        label = str("menu_folder_remove_cover"),
+                        onClick = { onDismiss(); onRemoveCover() }
+                    )
+                }
                 onHide?.let { hide ->
                     FolderOptionItem(
                         icon = Icons.Rounded.VisibilityOff,
@@ -395,11 +423,30 @@ fun MoveToFolderDialog(
                 if (availableFolders.isNotEmpty()) {
                     HorizontalDivider(Modifier.padding(vertical = 4.dp))
                     availableFolders.forEach { targetFolder ->
-                        FolderOptionItem(
-                            icon = Icons.Rounded.Folder,
-                            label = targetFolder.name,
-                            onClick = { onDismiss(); onMoveToFolder(targetFolder.id) }
-                        )
+                        val targetCover = remember(targetFolder.localCoverPath) {
+                            com.alananasss.kittytune.data.local.FolderCovers.existingFile(targetFolder.localCoverPath)
+                        }
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable { onDismiss(); onMoveToFolder(targetFolder.id) }
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            if (targetCover != null) {
+                                AsyncImage(
+                                    model = targetCover,
+                                    contentDescription = null,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.size(22.dp).clip(RoundedCornerShape(6.dp)),
+                                )
+                            } else {
+                                Icon(Icons.Rounded.Folder, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(20.dp))
+                            }
+                            Text(targetFolder.name, color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
                     }
                 }
             }
@@ -434,6 +481,51 @@ private fun FolderOptionItem(
     ) {
         Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
         Text(label, color = tint, style = MaterialTheme.typography.bodyMedium)
+    }
+}
+
+/** Shared desktop image picker + profile-style crop dialog for a library folder's custom cover. */
+@Composable
+internal fun rememberFolderCoverPicker(libraryViewModel: LibraryViewModel): (LibraryFolder) -> Unit {
+    var folderToCrop by remember { mutableStateOf<Pair<LibraryFolder, org.jetbrains.skia.Image>?>(null) }
+
+    folderToCrop?.let { (folder, image) ->
+        com.alananasss.kittytune.ui.profile.AvatarCropDialog(
+            bitmap = image,
+            username = folder.name,
+            description = str("folder_crop_artwork_desc"),
+            onDismiss = { folderToCrop = null },
+            onSave = { cropped ->
+                libraryViewModel.setFolderCover(folder.id, cropped) { saved ->
+                    if (!saved) {
+                        com.alananasss.kittytune.core.Toaster.show(str("folder_cover_invalid"))
+                    }
+                }
+                folderToCrop = null
+            },
+        )
+    }
+
+    return remember(libraryViewModel) {
+        { folder: LibraryFolder ->
+            com.alananasss.kittytune.core.NativeFileDialog.launch {
+                val picked = openFile(
+                    str("menu_folder_change_cover"),
+                    com.alananasss.kittytune.core.NativeFileDialog.FileType(
+                        "Images",
+                        listOf("png", "jpg", "jpeg", "webp", "bmp", "gif"),
+                    ),
+                ) ?: return@launch
+                val decoded = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    com.alananasss.kittytune.data.local.FolderCovers.decodeForCrop(picked)
+                }
+                if (decoded != null) {
+                    folderToCrop = folder to decoded
+                } else {
+                    com.alananasss.kittytune.core.Toaster.show(str("folder_cover_invalid"))
+                }
+            }
+        }
     }
 }
 

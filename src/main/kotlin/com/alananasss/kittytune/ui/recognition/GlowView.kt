@@ -21,8 +21,7 @@ import org.jetbrains.skia.RuntimeShaderBuilder
 
 private val glowEffect: RuntimeEffect? by lazy {
     try {
-        val src = AnimationCache::class.java.getResourceAsStream("/raw/glow.agsl")
-            ?.bufferedReader()?.use { it.readText() }
+        val src = com.alananasss.kittytune.core.BundledResources.readText("raw/glow.agsl")
             ?: return@lazy null
         RuntimeEffect.makeForShader(src)
     } catch (_: Exception) {

@@ -73,15 +73,18 @@ class LyricsSweepRenderTest {
                 }
             }
 
-            val (before, visibleNote) = colorsAt(0L)
+            // The note's life over the gap (see GapEnvelope): nothing before it, an even fill, full just before it
+            // leaves, and gone a second before the vocal (tester round, item 4).
+            val (_, before) = colorsAt(0L)
             val (during, _) = colorsAt(5_500L)
-            val (filled, _) = colorsAt(10_800L)
+            val (filled, visibleNote) = colorsAt(9_400L)
+            val (_, gone) = colorsAt(10_200L)
 
-            assertTrue(visibleNote > 0, "The gray note is visible before the gap")
-            assertEquals(0, before)
+            assertEquals(0, before, "Nothing shows before the gap")
+            assertTrue(visibleNote > 0, "The note is on screen near the end of the gap")
             assertTrue(during in 1 until filled, "The note is partially lit halfway through the gap")
-            assertTrue(filled > visibleNote * 0.8f, "The note fills before vocals resume")
-            assertEquals(0, colorsAt(11_300L).first)
+            assertTrue(filled > visibleNote * 0.8f, "The note is nearly full before it leaves")
+            assertEquals(0, gone, "The note is gone a second before the vocal")
             assertEquals(during, colorsAt(5_500L).first)
         } finally {
             scene.close()

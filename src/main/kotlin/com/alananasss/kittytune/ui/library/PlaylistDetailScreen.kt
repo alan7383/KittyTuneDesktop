@@ -97,6 +97,7 @@ import com.alananasss.kittytune.data.LikeRepository
 import com.alananasss.kittytune.data.local.AppDatabase
 import com.alananasss.kittytune.data.local.ExternalPlaylists
 import com.alananasss.kittytune.data.network.RetrofitClient
+import com.alananasss.kittytune.data.network.getMePreferMobile
 import com.alananasss.kittytune.domain.Playlist
 import com.alananasss.kittytune.domain.Track
 import com.alananasss.kittytune.domain.User
@@ -117,13 +118,14 @@ enum class TrackSortBy {
 
 /** Width of the gap between likes-table columns; the header's drag handles live in it. */
 private val COLUMN_GAP = 16.dp
+private val PLAYS_COLUMN_WIDTH = 96.dp
 
 /** Contextual search hint key for [PlaylistDetailScreen] (#47): Liked Tracks uses its own label. */
 internal fun playlistSearchHintKey(playlistId: String): String =
     if (playlistId == "likes") "search_liked_tracks_hint" else "search_playlist_hint"
 
 /** Formats an API date ("2022-10-04T21:58:09Z" or "2022/10/04 21:58:09 +0000") as "dd MMM yyyy". */
-private fun formatApiDate(raw: String?): String {
+internal fun formatApiDate(raw: String?): String {
     if (raw.isNullOrBlank()) return ""
     // Catalog dates sometimes stop at the year or the month; those match none of the
     // patterns below and used to render as an empty cell.
@@ -368,6 +370,10 @@ fun PlaylistDetailScreen(
     var playlistSharing by remember(playlistId) { mutableStateOf(cachedSnapshot?.playlistSharing) }
     var playlistCover by remember(playlistId) { mutableStateOf(cachedSnapshot?.playlistCover) }
     var playlistDescription by remember(playlistId) { mutableStateOf(cachedSnapshot?.playlistDescription) }
+    // How many like and repost it, and when it last changed (or was made): the header's facts.
+    var playlistLikes by remember(playlistId) { mutableStateOf(cachedSnapshot?.playlistLikes) }
+    var playlistReposts by remember(playlistId) { mutableStateOf(cachedSnapshot?.playlistReposts) }
+    var playlistUpdated by remember(playlistId) { mutableStateOf(cachedSnapshot?.playlistUpdated) }
     var playlistUrn by remember(playlistId) { mutableStateOf(cachedSnapshot?.playlistUrn) }
     var playlistPermalinkUrl by remember(playlistId) { mutableStateOf(cachedSnapshot?.playlistPermalinkUrl) }
 
@@ -1117,7 +1123,7 @@ fun PlaylistDetailScreen(
                     playlistUser = playerViewModel.currentUser ?: if (cachedUsername != null && prefs.getCachedUserId() > 0) {
                         User(prefs.getCachedUserId(), cachedUsername, null)
                     } else try {
-                        api.getMe()
+                        api.getMePreferMobile()
                     } catch (e: Exception) {
                         User(0, str("me_artist"), null)
                     }
@@ -1349,6 +1355,9 @@ fun PlaylistDetailScreen(
                                 }
                                 playlistSharing = playlistObj.sharing
                                 playlistDescription = playlistObj.description
+                                playlistLikes = playlistObj.likesCount
+                                playlistReposts = playlistObj.repostsCount
+                                playlistUpdated = playlistObj.lastModified ?: playlistObj.createdAt
                                 playlistUrn = playlistObj.urn
                                 playlistGenre = playlistObj.genre
                                 playlistTagList = playlistObj.tagList
@@ -1420,6 +1429,9 @@ fun PlaylistDetailScreen(
                             playlistPermalinkUrl = playlistPermalinkUrl,
                             playlistUrn = playlistUrn,
                             tracks = newTracks.toList(),
+                            playlistLikes = playlistLikes,
+                            playlistReposts = playlistReposts,
+                            playlistUpdated = playlistUpdated,
                         )
                     )
                 }
@@ -1784,6 +1796,18 @@ fun PlaylistDetailScreen(
                         }
                         if (trackCountText.isNotEmpty()) {
                             Text(trackCountText, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f), style = MaterialTheme.typography.bodyMedium)
+                        }
+                        if (!isArtistView) {
+                            PlaylistHeaderDetails(
+                                likes = playlistLikes,
+                                reposts = playlistReposts,
+                                updated = playlistUpdated,
+                                releaseDate = playlistReleaseDate.takeIf { isAlbum },
+                                description = playlistDescription,
+                                genre = playlistGenre,
+                                tagList = playlistTagList,
+                                onTag = { tag -> playerViewModel.navigateToPlaylistId = "tag:$tag" },
+                            )
                         }
                         Spacer(Modifier.height(12.dp))
 
@@ -2612,7 +2636,6 @@ fun TrackTableHeaderRow(
                 }
                 if (showDate) {
                     val headerText = when {
-                        showPlays -> str("table_header_plays")
                         releaseDateMode -> str("table_header_release_date")
                         else -> str("table_header_date_added")
                     }
@@ -2624,6 +2647,18 @@ fun TrackTableHeaderRow(
                         maxLines = 1
                     )
                 }
+            }
+            // The plays have a column of their own: they used to take the date's place, so an artist's songs showed
+            // no date at all.
+            if (showPlays) {
+                Text(
+                    text = str("table_header_plays"),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = COLUMN_GAP).width(PLAYS_COLUMN_WIDTH),
+                    textAlign = TextAlign.End,
+                    maxLines = 1
+                )
             }
             Box(modifier = Modifier.width(60.dp), contentAlignment = Alignment.CenterEnd) {
                 Icon(
@@ -2863,48 +2898,49 @@ fun TrackTableItem(
                 }
                 }
             }
-            if (showDate || showPlays) {
+            if (showDate) {
                 Spacer(Modifier.width(COLUMN_GAP))
-                val playsCount = track.playbackCount
-                if (showPlays && playsCount != null && playsCount > 0) {
-                    val formattedPlays = remember(playsCount) {
-                        java.text.NumberFormat.getNumberInstance(java.util.Locale.FRANCE).format(playsCount)
-                    }
-                    val interaction = remember { MutableInteractionSource() }
-                    val hovered by interaction.collectIsHoveredAsState()
-                    Text(
-                        text = formattedPlays,
-                        style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
-                        color = if (hovered) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
-                        textDecoration = if (hovered) TextDecoration.Underline else null,
-                        modifier = Modifier
-                            .weight(TrackTableColumns.date)
-                            .hoverable(interaction)
-                            .pointerHoverIcon(PointerIcon.Hand)
-                            .clickable(interactionSource = interaction, indication = null) {
-                                onPlayCountClick?.invoke()
-                            },
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                } else if (showDate) {
-                    // Resolved per visible row: Spotify omits the date from list payloads.
-                    val releaseDate = rememberReleaseDate(track)
-                    val dateStr = remember(track.likedAt, releaseDate, track.createdAt, useReleaseDate) {
-                        track.likedAt?.let {
-                            java.text.SimpleDateFormat("dd MMM yyyy", com.alananasss.kittytune.core.Strings.locale()).format(java.util.Date(it))
-                        } ?: formatApiDate(if (useReleaseDate) (releaseDate ?: track.createdAt) else (track.createdAt ?: releaseDate))
-                    }
-                    Text(
-                        text = dateStr,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.weight(TrackTableColumns.date),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                // Resolved per visible row: Spotify omits the date from list payloads.
+                val releaseDate = rememberReleaseDate(track)
+                val dateStr = remember(track.likedAt, releaseDate, track.createdAt, useReleaseDate) {
+                    track.likedAt?.let {
+                        java.text.SimpleDateFormat("dd MMM yyyy", com.alananasss.kittytune.core.Strings.locale()).format(java.util.Date(it))
+                    } ?: formatApiDate(if (useReleaseDate) (releaseDate ?: track.createdAt) else (track.createdAt ?: releaseDate))
                 }
+                Text(
+                    text = dateStr,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(TrackTableColumns.date),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
+            }
+            if (showPlays) {
+                val playsCount = track.playbackCount
+                val interaction = remember { MutableInteractionSource() }
+                val hovered by interaction.collectIsHoveredAsState()
+                val formattedPlays = remember(playsCount) {
+                    playsCount?.takeIf { it > 0 }?.let { java.text.NumberFormat.getNumberInstance(com.alananasss.kittytune.core.Strings.locale()).format(it) }.orEmpty()
+                }
+                Text(
+                    text = formattedPlays,
+                    style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
+                    color = if (hovered) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                    textDecoration = if (hovered) TextDecoration.Underline else null,
+                    textAlign = TextAlign.End,
+                    modifier = Modifier
+                        .padding(start = COLUMN_GAP)
+                        .width(PLAYS_COLUMN_WIDTH)
+                        .hoverable(interaction)
+                        .pointerHoverIcon(PointerIcon.Hand)
+                        .clickable(interactionSource = interaction, indication = null) {
+                            onPlayCountClick?.invoke()
+                        },
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
             val displayDurationMs = track.effectiveFullDurationMs ?: track.durationMs
             val durationStr = remember(displayDurationMs) {

@@ -57,7 +57,7 @@ internal object PetCoatRenderer {
 
     /** Visible coat pixels of a frame: x, y, part, r, c packed 5 bytes per pixel. */
     val partmap: Map<String, ByteArray> by lazy {
-        val bytes = PetCoatRenderer::class.java.getResourceAsStream("/pet/pet_partmap.bin")!!.use { it.readBytes() }
+        val bytes = com.alananasss.kittytune.core.BundledResources.readBytes("pet/pet_partmap.bin")!!
         val buf = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
         val out = HashMap<String, ByteArray>()
         val frames = buf.short.toInt() and 0xFFFF

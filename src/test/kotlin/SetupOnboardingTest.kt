@@ -370,8 +370,17 @@ class SetupOnboardingTest {
         val saved = Prefs.flow.value
         val wasGuest = com.alananasss.kittytune.data.TokenManager.isGuestMode()
         try {
+            val playerBarSeedKeys = setOf(
+                "player_bar_buttons",
+                "player_bar_devices_migrated",
+                "player_bar_pet_migrated",
+                "player_bar_together_migrated",
+                "player_bar_together_reactions_migrated",
+                "player_bar_automix_migrated",
+            )
             val prefs = PlayerPreferences()
             prefs.setHasCompletedSetup(false)
+            playerBarSeedKeys.forEach(Prefs::remove)
             var completed = 0
             val before = Prefs.flow.value
             val scene = ImageComposeScene(width = 1280, height = 900, coroutineContext = Dispatchers.Main.immediate) {
@@ -390,7 +399,9 @@ class SetupOnboardingTest {
                 }
                 assertEquals(1, completed)
                 assertTrue(prefs.getHasCompletedSetup())
-                assertEquals(before - "has_completed_setup", Prefs.flow.value - "has_completed_setup")
+                assertEquals(PlayerPreferences.PLAYER_BAR_BUTTONS_DEFAULT, prefs.getPlayerBarButtons())
+                val allowedKeys = playerBarSeedKeys + "has_completed_setup"
+                assertEquals(before - allowedKeys, Prefs.flow.value - allowedKeys)
             } finally { scene.close() }
         } finally {
             Prefs.restore(saved)

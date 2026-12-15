@@ -2,6 +2,8 @@ package com.alananasss.kittytune.data
 
 import com.alananasss.kittytune.data.network.RetrofitClient
 import com.alananasss.kittytune.data.network.SoundCloudApi
+import com.alananasss.kittytune.data.network.getMePreferMobile
+import com.alananasss.kittytune.data.network.parseSoundCloudUrnId
 import com.alananasss.kittytune.domain.User
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
@@ -40,27 +42,51 @@ object RepostRepository {
                 }
 
                 if (currentUserId == 0L) {
-                    val me: User = api.getMe()
+                    val me: User = api.getMePreferMobile()
                     currentUserId = me.id
                 }
                 if (currentUserId == 0L) return@launch
 
                 val allRepostTrackIds = mutableSetOf<Long>()
-                var nextUrl: String? = null
-                var initialCall = true
-
-                while (initialCall || nextUrl != null) {
-                    val response = if (initialCall) {
-                        initialCall = false
-                        api.getUserReposts(userId = currentUserId, limit = 200)
-                    } else {
-                        api.getRepostsNextPage(nextUrl!!)
+                val loadedFromMobile = runCatching {
+                    var nextUrl: String? = null
+                    var initialCall = true
+                    var guard = 0
+                    while ((initialCall || nextUrl != null) && guard < 25) {
+                        val response = if (initialCall) {
+                            initialCall = false
+                            api.getUserRepostsMobile(userId = currentUserId, limit = 100)
+                        } else {
+                            api.getUserRepostsMobileNextPage(nextUrl!!)
+                        }
+                        response.collection.forEach { item ->
+                            val trackId = item.track?.id?.takeIf { it > 0L }
+                                ?: parseSoundCloudUrnId(item.track?.urn ?: item.targetUrn)
+                            if (trackId > 0L) allRepostTrackIds.add(trackId)
+                        }
+                        nextUrl = response.nextUrl
+                        guard++
                     }
+                    true
+                }.getOrDefault(false)
 
-                    val idsFromPage = response.collection.mapNotNull { it.track?.id }
-                    allRepostTrackIds.addAll(idsFromPage)
+                if (!loadedFromMobile) {
+                    var nextUrl: String? = null
+                    var initialCall = true
 
-                    nextUrl = response.next_href
+                    while (initialCall || nextUrl != null) {
+                        val response = if (initialCall) {
+                            initialCall = false
+                            api.getUserReposts(userId = currentUserId, limit = 200)
+                        } else {
+                            api.getRepostsNextPage(nextUrl!!)
+                        }
+
+                        val idsFromPage = response.collection.mapNotNull { it.track?.id }
+                        allRepostTrackIds.addAll(idsFromPage)
+
+                        nextUrl = response.next_href
+                    }
                 }
 
                 _repostedTrackIds.value = allRepostTrackIds
