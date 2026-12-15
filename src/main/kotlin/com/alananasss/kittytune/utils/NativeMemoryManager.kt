@@ -22,9 +22,19 @@ object NativeMemoryManager {
         fun malloc_zone_pressure_relief(zone: Pointer?, goal: NativeLong): NativeLong
     }
 
+    private interface WinUcrt : Library {
+        fun _heapmin(): Int
+    }
+
     private val libc: LibC? = runCatching {
         if (Platform.isLinux() || Platform.isMac()) {
             Native.load("c", LibC::class.java)
+        } else null
+    }.getOrNull()
+
+    private val winUcrt: WinUcrt? = runCatching {
+        if (Platform.isWindows()) {
+            Native.load("ucrtbase", WinUcrt::class.java)
         } else null
     }.getOrNull()
 
@@ -67,6 +77,10 @@ object NativeMemoryManager {
         } else if (Platform.isMac()) {
             runCatching {
                 libc?.malloc_zone_pressure_relief(null, NativeLong(0L))
+            }
+        } else if (Platform.isWindows()) {
+            runCatching {
+                winUcrt?._heapmin()
             }
         }
     }
