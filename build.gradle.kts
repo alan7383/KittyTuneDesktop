@@ -48,7 +48,6 @@ dependencies {
     implementation("org.apache.commons:commons-compress:1.28.0")
     implementation("org.tukaani:xz:1.12")
     implementation("com.github.z-huang.InnerTune:lrclib:0.5.10")
-    implementation("com.github.houbb:opencc4j:1.14.0")
     implementation(compose.desktop.currentOs)
     // Nucleus: native windows through Tao (no AWT window, native Wayland), tray without AWT.
     // 3.0 line: the AWT backend is gone, and it is the one built against Compose 1.13 (Nucleus reaches into
@@ -1182,6 +1181,7 @@ fun externalProjectResourceNativeImageBuildArgs(): List<String> = listOf(
 )
 
 fun windowsExternalNativeImageBuildArgs(): List<String> = listOf(
+    "-H:ExcludeResources=icudtl\\.dat",
     "-H:ExcludeResources=org/bytedeco/ffmpeg/windows-.*",
     "-H:ExcludeResources=org/bytedeco/javacpp/windows-.*",
     "-H:ExcludeResources=org/bytedeco/tensorflowlite/windows-.*",
@@ -1190,6 +1190,7 @@ fun windowsExternalNativeImageBuildArgs(): List<String> = listOf(
     "-H:ExcludeResources=native/.*\\.(dll|so|dylib|exe)",
     "-H:ExcludeResources=skiko-windows-.*\\.dll",
     "-H:ExcludeResources=nucleus/native/.*",
+    "-H:NativeLinkerOption=/SECTION:.svm_hea,!W",
 )
 
 abstract class StripForeignNativesTask : DefaultTask() {
@@ -1243,7 +1244,8 @@ abstract class StripForeignNativesTask : DefaultTask() {
             if (isWindows) {
                 if (name.startsWith("META-INF/native-image/windows-") && name.endsWith("/resource-config.json")) return false
                 val isExternalWindowsNative =
-                    (name.startsWith("org/bytedeco/ffmpeg/windows-") && (name.endsWith(".dll") || name.endsWith("/ffmpeg.exe") || name.endsWith("/ffprobe.exe"))) ||
+                    name == "icudtl.dat" ||
+                        (name.startsWith("org/bytedeco/ffmpeg/windows-") && (name.endsWith(".dll") || name.endsWith("/ffmpeg.exe") || name.endsWith("/ffprobe.exe"))) ||
                         (name.startsWith("org/bytedeco/javacpp/windows-") && name.endsWith(".dll")) ||
                         (name.startsWith("org/bytedeco/tensorflowlite/windows-") && name.endsWith(".dll")) ||
                         (name.startsWith("ai/onnxruntime/native/win-") && name.endsWith(".dll")) ||

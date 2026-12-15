@@ -303,10 +303,14 @@ internal fun RaiseGpuCacheForTransition() {
     DisposableEffect(renderContext, layers) {
         val skia = renderContext.skiaContext
         val previous = runCatching { renderContext.runOnGpuThread { skia.resourceCacheLimit } }.getOrNull()
+        val floor = 64L * 1024 * 1024
         val raised = previous != null && layers > 0L
-        if (raised) runCatching { renderContext.runOnGpuThread { skia.resourceCacheLimit = previous!! + layers } }
+        if (raised) {
+            val target = maxOf(previous, floor) + layers
+            runCatching { renderContext.runOnGpuThread { skia.resourceCacheLimit = target } }
+        }
         onDispose {
-            if (raised) runCatching { renderContext.runOnGpuThread { skia.resourceCacheLimit = previous!! } }
+            if (raised) runCatching { renderContext.runOnGpuThread { skia.resourceCacheLimit = previous } }
         }
     }
 }

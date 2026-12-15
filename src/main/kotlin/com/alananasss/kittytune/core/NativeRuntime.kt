@@ -72,8 +72,8 @@ object NativeRuntime {
         default("jna.nosys", "true")
         // The JVM build passes these as launcher options (build.gradle.kts, compose.desktop jvmArgs). An
         // option given to native-image only applies while the image is built, so they are set here.
-        // Without the limit Skia's GPU cache keeps ~90 MB more of Direct3D memory while playing.
-        default("skiko.gpu.resourceCacheLimit", (64L * 1024 * 1024).toString())
+        // Without the limit Skia's GPU cache holds onto large Direct3D/ANGLE backing pools while playing.
+        default("skiko.gpu.resourceCacheLimit", (16L * 1024 * 1024).toString())
         default("compose.application.configure.swing.globals", "true")
         default("ORT_DISABLE_TELEMETRY", "1")
         // The resources directory of the packaged build, so BundledFontFile finds shipped files beside the

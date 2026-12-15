@@ -2400,42 +2400,6 @@
       ]
     },
     {
-      "type": "com.github.houbb.opencc4j.support.data.impl.TSCharData",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "type": "com.github.houbb.opencc4j.support.data.impl.TSPhraseData",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "type": "com.github.houbb.opencc4j.support.datamap.impl.DataMapDefault",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "type": "com.github.houbb.opencc4j.support.segment.impl.FastForwardSegment",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
       "type": "com.sun.crypto.provider.HKDFKeyDerivation$HKDFSHA384",
       "methods": [
         {
@@ -3248,12 +3212,6 @@
     },
     {
       "glob": "META-INF/maven/org.bytedeco/javacpp/pom.properties"
-    },
-    {
-      "glob": "data/dictionary/TSCharacters.txt"
-    },
-    {
-      "glob": "data/dictionary/TSPhrases.txt"
     },
     {
       "glob": "drawable/ic_logo_soundcloud.xml"
