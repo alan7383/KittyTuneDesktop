@@ -1,4 +1,6 @@
+import com.alananasss.kittytune.core.Prefs
 import com.alananasss.kittytune.data.local.PlayerPreferences
+import kotlinx.serialization.json.JsonPrimitive
 import com.alananasss.kittytune.ui.profile.SettingsSubPage
 import com.alananasss.kittytune.ui.profile.buildSettingsSearchCatalog
 import org.junit.Test
@@ -24,6 +26,8 @@ class HomeScreenCardsSettingsTest {
         val prevCharts = prefs.getShowHomeCharts()
 
         try {
+            assertFalse(prefs.getShowHomeMyWave())
+
             prefs.setShowHomeListeningStats(true)
             assertTrue(prefs.getShowHomeListeningStats())
 
@@ -52,6 +56,25 @@ class HomeScreenCardsSettingsTest {
             prefs.setShowHomeYourMix(prevMix)
             prefs.setShowHomeMyWave(prevWave)
             prefs.setShowHomeCharts(prevCharts)
+        }
+    }
+
+    @Test
+    fun `my wave resets legacy enabled state once and allows explicit opt in afterwards`() {
+        val snapshot = Prefs.snapshot()
+        try {
+            val prefs = PlayerPreferences()
+            Prefs.restore(
+                snapshot - "home_my_wave_force_disabled" + (PlayerPreferences.KEY_SHOW_HOME_MY_WAVE to JsonPrimitive(true))
+            )
+
+            assertFalse(prefs.getShowHomeMyWave())
+            assertTrue(Prefs.getBoolean("home_my_wave_force_disabled", false))
+
+            prefs.setShowHomeMyWave(true)
+            assertTrue(prefs.getShowHomeMyWave())
+        } finally {
+            Prefs.restore(snapshot)
         }
     }
 

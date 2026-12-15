@@ -451,7 +451,7 @@ class ClipPreviewPlayback(
                 )
                 var grabber: FFmpegFrameGrabber? = null
                 try {
-                    grabber = FFmpegFrameGrabber(chained, 0).apply {
+                    grabber = com.alananasss.kittytune.audio.grabberFromStream(chained, 0).apply {
                         format = "mp4"
                         configureFastPreviewOptions(this)
                     }
@@ -459,9 +459,9 @@ class ClipPreviewPlayback(
                     val reachedEnd = presentFrames(grabber, myRun)
                     if (!reachedEnd) return
                 } finally {
-                    runCatching { chained.close() }
                     runCatching { grabber?.stop() }
                     runCatching { grabber?.release() }
+                    runCatching { chained.close() }
                 }
                 continue
             }
@@ -477,7 +477,7 @@ class ClipPreviewPlayback(
                 check(response.isSuccessful) { "HTTP ${response.code}" }
                 val body = response.body
                 val input = java.io.BufferedInputStream(body.byteStream(), 16 * 1024)
-                grabber = FFmpegFrameGrabber(input, 0).apply {
+                grabber = com.alananasss.kittytune.audio.grabberFromStream(input, 0).apply {
                     format = "mp4"
                     configureFastPreviewOptions(this)
                 }

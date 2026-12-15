@@ -976,7 +976,7 @@ class AudioEngine(private val isolated: Boolean = false) {
             // seekable: it keeps every byte read in memory, and FFmpeg asking for the stream's size made it read to
             // the end first, so a track only started once all of it had been downloaded, the longer the slower
             // (issue #66).
-            return FFmpegFrameGrabber(adapter.getInputStream(startPositionMs), 0).apply {
+            return grabberFromStream(adapter.getInputStream(startPositionMs), 0).apply {
                 if (adapter.hasInitSegment) {
                     format = "mp4" // Fragments with #EXT-X-MAP are ISOBMFF (fMP4)
                 }

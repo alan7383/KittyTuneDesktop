@@ -1209,7 +1209,7 @@ object KaraokeManager {
                     val adapter = HlsStreamAdapter(audioSourceUrl, headers)
                     hlsAdapter = adapter
                     val inStream = adapter.getInputStream(0L)
-                    grabber = FFmpegFrameGrabber(inStream, 0).apply {
+                    grabber = com.alananasss.kittytune.audio.grabberFromStream(inStream, 0).apply {
                         format = "mp4"
                         setOption("probesize", "32768")
                         setOption("analyzeduration", "0")

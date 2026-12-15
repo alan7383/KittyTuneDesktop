@@ -1,5 +1,6 @@
 package com.alananasss.kittytune.ui.profile
 
+import androidx.compose.material.icons.rounded.SlowMotionVideo
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -126,7 +127,7 @@ internal fun ArtistClipsSection(
     if (clips.isEmpty()) return
 
     Column {
-        ArtistSectionTitle(str("artist_clips_title"), onOpen = onSeeAll)
+        ArtistSectionTitle(str("artist_clips_title"), onOpen = onSeeAll, icon = androidx.compose.material.icons.Icons.Rounded.SlowMotionVideo, accentIndex = 9)
         // Arrows at the ends, and a held left button drags it: the row is longer than the page.
         com.alananasss.kittytune.ui.common.ScrollableLazyRow(
             contentPadding = PaddingValues(horizontal = 16.dp),

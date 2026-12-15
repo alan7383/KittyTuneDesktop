@@ -5,6 +5,8 @@ import androidx.compose.material.icons.filled.Devices
 import androidx.compose.material.icons.filled.DynamicFeed
 import androidx.compose.material.icons.filled.Equalizer
 import androidx.compose.material.icons.filled.Explore
+import androidx.compose.material.icons.filled.Forum
+import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Leaderboard
@@ -17,6 +19,8 @@ import androidx.compose.material.icons.outlined.Devices
 import androidx.compose.material.icons.outlined.DynamicFeed
 import androidx.compose.material.icons.outlined.Equalizer
 import androidx.compose.material.icons.outlined.Explore
+import androidx.compose.material.icons.outlined.Forum
+import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Groups
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Leaderboard
@@ -47,6 +51,8 @@ internal object SidebarDestinations {
         Destination(PlayerPreferences.SIDEBAR_NAV_SEARCH, "home", "nav_search", Icons.Filled.Search, Icons.Outlined.Search),
         Destination(PlayerPreferences.SIDEBAR_NAV_FEED, "feed", "nav_feed", Icons.Filled.DynamicFeed, Icons.Outlined.DynamicFeed),
         Destination(PlayerPreferences.SIDEBAR_NAV_EXPLORE, "genres", "explorer_title", Icons.Filled.Explore, Icons.Outlined.Explore),
+        Destination(PlayerPreferences.SIDEBAR_NAV_MESSAGES, "messages", "messages_title", Icons.Filled.Forum, Icons.Outlined.Forum),
+        Destination(PlayerPreferences.SIDEBAR_NAV_NOTIFICATIONS, "notifications", "notifications_title", Icons.Filled.Notifications, Icons.Outlined.Notifications),
         Destination(PlayerPreferences.SIDEBAR_NAV_RECOGNITION, "recognition", "pref_bottom_menu_fab_recognition", Icons.Filled.Mic, Icons.Outlined.Mic),
         Destination(PlayerPreferences.SIDEBAR_NAV_SYNC, "sync_settings", "sync_title", Icons.Filled.Devices, Icons.Outlined.Devices),
         // opens the settings on the pet's own page (see Sidebar)

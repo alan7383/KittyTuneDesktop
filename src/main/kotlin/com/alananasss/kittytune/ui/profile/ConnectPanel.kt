@@ -102,6 +102,7 @@ fun ConnectPanel(
     val feedback by ConnectManager.feedback.collectAsState()
     val selectedRemote by ConnectManager.selectedDevice.collectAsState()
     val busy by ConnectManager.transferring.collectAsState()
+    val reconnecting by ConnectManager.reconnecting.collectAsState()
     val independent by ConnectManager.independent.collectAsState()
     val currentAudioDevice by prefs.audioDeviceFlow().collectAsState(initial = prefs.getAudioDevice())
 
@@ -476,9 +477,11 @@ fun ConnectPanel(
                 sortedPeers.forEachIndexed { idx, peer ->
                     val live = peers[peer.deviceId]
                     val isOnline = live?.connected == true
+                    val isReconnecting = peer.deviceId in reconnecting
                     val status = when {
                         independent -> str("connect_disable_independent_hint")
-                        !isOnline -> str("connect_offline")
+                        isReconnecting -> str("connect_reconnecting")
+                        !isOnline -> str("connect_tap_to_reconnect")
                         live.transport == "LAN" -> str("connect_lan")
                         else -> str("connect_internet")
                     }
@@ -488,10 +491,13 @@ fun ConnectPanel(
                         icon = if (peer.platform == "android") Icons.Rounded.PhoneAndroid else Icons.Rounded.Computer,
                         shape = panelGroupShape(connectCount, idx + 1),
                         isSelected = selectedRemote == peer.deviceId,
-                        isEnabled = !busy && !independent && isOnline,
+                        isEnabled = !busy && !independent && !isReconnecting,
                         isOnline = isOnline,
                         showStatusDot = true,
-                        onClick = { ConnectManager.switchOutput(peer.deviceId) },
+                        onClick = {
+                            if (isOnline) ConnectManager.switchOutput(peer.deviceId)
+                            else ConnectManager.connectOffline(peer.deviceId)
+                        },
                     )
                 }
             }
