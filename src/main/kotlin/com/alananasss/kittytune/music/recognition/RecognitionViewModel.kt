@@ -197,5 +197,22 @@ class RecognitionViewModel : ViewModel() {
     fun reset() {
         cancelRecognition()
     }
+
+    private val _lastSuccess = MutableStateFlow<RecognitionState.Success?>(null)
+    /** The last song found, kept when the popup is closed and the scanner reset: it can be brought back. */
+    val lastSuccess: StateFlow<RecognitionState.Success?> = _lastSuccess.asStateFlow()
+
+    /** The popup was closed: a finished result is put aside so the next opening is ready to listen again. */
+    fun putAsideResult() {
+        val s = _state.value
+        if (s is RecognitionState.Success) _lastSuccess.value = s
+        if (s is RecognitionState.Success || s is RecognitionState.Error) _state.value = RecognitionState.Idle
+    }
+
+    /** Shows the song put aside again. */
+    fun showLast() {
+        val last = _lastSuccess.value ?: return
+        if (_state.value is RecognitionState.Idle) _state.value = last
+    }
 }
 

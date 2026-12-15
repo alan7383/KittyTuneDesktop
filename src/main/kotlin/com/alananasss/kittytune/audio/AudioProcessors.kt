@@ -478,6 +478,20 @@ class NormalizationAudioProcessor : BaseAudioProcessor() {
                     else -> listOf("libkittytune_audio_dsp.so", "kittytune_audio_dsp.so")
                 }
 
+                // Prefer the packaged binary beside the executable in native-image builds so we don't unpack to temp.
+                com.alananasss.kittytune.core.NativeRuntime.appDir?.let { appDir ->
+                    val dirs = listOf(java.io.File(appDir, "bin"), java.io.File(appDir, "lib"), appDir)
+                    for (dir in dirs) {
+                        for (candidate in candidateNames) {
+                            val bundledFile = java.io.File(dir, candidate)
+                            if (bundledFile.isFile && runCatching { System.load(bundledFile.absolutePath) }.isSuccess) {
+                                isLibraryLoaded = true
+                                return
+                            }
+                        }
+                    }
+                }
+
                 var inputStream: java.io.InputStream? = null
                 var loadedLibName: String? = null
 

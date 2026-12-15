@@ -352,6 +352,8 @@ object TokenManager {
         prefs.setCachedUsername(null)
         com.alananasss.kittytune.ui.library.LibraryUploadsCache.clear()
         com.alananasss.kittytune.ui.home.HomeCacheFiles.clear()
+        com.alananasss.kittytune.ui.home.ArtistReleasesCache.clear()
+        DownloadManager.resetFollowingsSyncCache()
 
         scope.launch {
             try {

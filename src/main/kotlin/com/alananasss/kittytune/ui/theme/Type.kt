@@ -121,33 +121,36 @@ fun getDynamicTypography(
     )
 }
 
-val LyricsFontFamily: FontFamily by lazy {
+@OptIn(ExperimentalTextApi::class)
+private fun loadLyricsFontFamily(): FontFamily =
     try {
-        val stream = object {}.javaClass.getResourceAsStream("/fonts/sfprodisplaybold.ttf")
-        if (stream != null) {
-            val bytes = stream.readBytes()
-            FontFamily(
-                listOf(
-                    androidx.compose.ui.text.font.FontWeight.W100,
-                    androidx.compose.ui.text.font.FontWeight.W200,
-                    androidx.compose.ui.text.font.FontWeight.W300,
-                    androidx.compose.ui.text.font.FontWeight.W400,
-                    androidx.compose.ui.text.font.FontWeight.W500,
-                    androidx.compose.ui.text.font.FontWeight.W600,
-                    androidx.compose.ui.text.font.FontWeight.W700,
-                    androidx.compose.ui.text.font.FontWeight.W800,
-                    androidx.compose.ui.text.font.FontWeight.W900
-                ).map { fw ->
-                    Font(identity = "sfprodisplaybold-$fw", data = bytes, weight = fw)
-                }
-            )
+        val weights = listOf(
+            androidx.compose.ui.text.font.FontWeight.W100,
+            androidx.compose.ui.text.font.FontWeight.W200,
+            androidx.compose.ui.text.font.FontWeight.W300,
+            androidx.compose.ui.text.font.FontWeight.W400,
+            androidx.compose.ui.text.font.FontWeight.W500,
+            androidx.compose.ui.text.font.FontWeight.W600,
+            androidx.compose.ui.text.font.FontWeight.W700,
+            androidx.compose.ui.text.font.FontWeight.W800,
+            androidx.compose.ui.text.font.FontWeight.W900
+        )
+        val file = com.alananasss.kittytune.core.BundledResources.resolveFile("fonts/sfprodisplaybold.ttf")
+        if (file != null) {
+            FontFamily(weights.map { fw -> Font(file = file, weight = fw) })
         } else {
-            FontFamily.Default
+            val bytes = com.alananasss.kittytune.core.BundledResources.readBytes("fonts/sfprodisplaybold.ttf")
+            if (bytes != null) {
+                FontFamily(weights.map { fw -> Font(identity = "sfprodisplaybold-$fw", data = bytes, weight = fw) })
+            } else {
+                FontFamily.Default
+            }
         }
     } catch (_: Exception) {
         FontFamily.Default
     }
-}
+
+val LyricsFontFamily: FontFamily by lazy(::loadLyricsFontFamily)
 
 val LocalLyricsFontFamily = compositionLocalOf { LyricsFontFamily }
 

@@ -15,6 +15,7 @@ import com.google.gson.reflect.TypeToken
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.serialization.json.JsonPrimitive
 import java.io.File
 import java.io.FileReader
 import com.alananasss.kittytune.data.lyrics.providers.PreferredLyricsProvider
@@ -517,6 +518,7 @@ class PlayerPreferences {
         const val KEY_SHOW_HOME_LISTENING_STATS = "show_home_listening_stats"
         const val KEY_SHOW_HOME_YOUR_MIX = "show_home_your_mix"
         const val KEY_SHOW_HOME_MY_WAVE = "show_home_my_wave"
+        private const val KEY_HOME_MY_WAVE_FORCE_DISABLED = "home_my_wave_force_disabled"
         const val KEY_SHOW_HOME_CHARTS = "show_home_charts"
 
         private const val KEY_LIBRARY_TILES_HIDDEN = "library_tiles_hidden"
@@ -551,9 +553,15 @@ class PlayerPreferences {
         /** The Kitty pet's settings page. Shown by default, like sync: it needs to be found once. */
         const val SIDEBAR_NAV_PET = "pet"
 
+        /** SoundCloud's direct messages. Shown by default: a new key is absent from a stored layout, so it turns up. */
+        const val SIDEBAR_NAV_MESSAGES = "messages"
+
+        /** SoundCloud's notifications (likes, reposts, follows, comments, reactions). Shown by default, like Messages. */
+        const val SIDEBAR_NAV_NOTIFICATIONS = "notifications"
+
         /** The rows shown by default. Home can be switched off too, as long as one row stays on. */
         val SIDEBAR_NAV_ITEMS = listOf(
-            SIDEBAR_NAV_HOME, SIDEBAR_NAV_FEED, SIDEBAR_NAV_EXPLORE, SIDEBAR_NAV_RECOGNITION, SIDEBAR_NAV_SYNC, SIDEBAR_NAV_PET,
+            SIDEBAR_NAV_HOME, SIDEBAR_NAV_FEED, SIDEBAR_NAV_EXPLORE, SIDEBAR_NAV_MESSAGES, SIDEBAR_NAV_NOTIFICATIONS, SIDEBAR_NAV_RECOGNITION, SIDEBAR_NAV_SYNC, SIDEBAR_NAV_PET,
         )
 
         // Optional destinations the sidebar can carry; off until someone switches them on.
@@ -565,6 +573,12 @@ class PlayerPreferences {
         val SIDEBAR_NAV_EXTRAS = listOf(SIDEBAR_NAV_SEARCH, SIDEBAR_NAV_STATS, SIDEBAR_NAV_HISTORY, SIDEBAR_NAV_SETTINGS, SIDEBAR_NAV_EQUALIZER)
 
         private const val KEY_SIDEBAR_NAV_LAYOUT = "sidebar_nav_layout"
+        private const val KEY_MESSAGE_NOTIFICATIONS = "message_notifications"
+        private const val KEY_ACTIVITIES_SEEN_CURSOR = "activities_seen_cursor"
+        private const val KEY_ACTIVITIES_SEEN_AT = "activities_seen_at"
+        private const val KEY_ACTIVITY_NOTIFICATIONS = "activity_notifications"
+        private const val KEY_ACTIVITY_NOTIFICATION_KINDS = "activity_notification_kinds"
+        private const val KEY_MESSAGE_NOTIFICATION_PREVIEW = "message_notification_preview"
 
         private const val KEY_LIBRARY_BUTTONS_HIDDEN = "library_buttons_hidden"
 
@@ -1265,6 +1279,35 @@ class PlayerPreferences {
     fun getAnimatedCoversFadeUiEnabled(): Boolean = Prefs.getBoolean(KEY_ANIMATED_COVERS_FADE_UI, false)
     fun setAnimatedCoversFadeUiEnabled(enabled: Boolean) = Prefs.putBoolean(KEY_ANIMATED_COVERS_FADE_UI, enabled)
 
+    /** Where the notifications feed was when last looked at (its startCursor), for SoundCloud's own new-count. */
+    fun getActivitiesSeenCursor(): String? = Prefs.getString(KEY_ACTIVITIES_SEEN_CURSOR, null)
+    fun setActivitiesSeenCursor(cursor: String) = Prefs.putString(KEY_ACTIVITIES_SEEN_CURSOR, cursor)
+    /** The newest activity seen, so the feed can mark what came after it and system notifications skip the rest. */
+    fun getActivitiesSeenAt(): Long = Prefs.getLong(KEY_ACTIVITIES_SEEN_AT, 0L)
+    fun setActivitiesSeenAt(ms: Long) = Prefs.putLong(KEY_ACTIVITIES_SEEN_AT, ms)
+
+    /** A system notification for each new like, repost, follow, comment or reaction. */
+    fun getActivityNotificationsEnabled(): Boolean = Prefs.getBoolean(KEY_ACTIVITY_NOTIFICATIONS, true)
+    fun setActivityNotificationsEnabled(enabled: Boolean) = Prefs.putBoolean(KEY_ACTIVITY_NOTIFICATIONS, enabled)
+    fun activityNotificationsFlow(): Flow<Boolean> = Prefs.booleanFlow(KEY_ACTIVITY_NOTIFICATIONS, true)
+
+    /** The kinds of activity that come up as system notifications (ActivityFilter names); all of them by default. */
+    fun getActivityNotificationKinds(): Set<String> =
+        Prefs.getString(KEY_ACTIVITY_NOTIFICATION_KINDS, null)?.split(',')?.filter { it.isNotBlank() }?.toSet()
+            ?: setOf("LIKE", "REPOST", "FOLLOW", "COMMENT", "REACTION")
+    fun setActivityNotificationKinds(kinds: Set<String>) = Prefs.putString(KEY_ACTIVITY_NOTIFICATION_KINDS, kinds.joinToString(","))
+    fun activityNotificationKindsFlow(): Flow<Set<String>> = Prefs.stringFlow(KEY_ACTIVITY_NOTIFICATION_KINDS, null).map { getActivityNotificationKinds() }
+
+    /** A system notification for each new direct message (Windows toast, macOS notification centre, freedesktop). */
+    fun getMessageNotificationsEnabled(): Boolean = Prefs.getBoolean(KEY_MESSAGE_NOTIFICATIONS, true)
+    fun setMessageNotificationsEnabled(enabled: Boolean) = Prefs.putBoolean(KEY_MESSAGE_NOTIFICATIONS, enabled)
+    fun messageNotificationsFlow(): Flow<Boolean> = Prefs.booleanFlow(KEY_MESSAGE_NOTIFICATIONS, true)
+
+    /** Whether a message notification shows what was written, or only who wrote. */
+    fun getMessageNotificationPreview(): Boolean = Prefs.getBoolean(KEY_MESSAGE_NOTIFICATION_PREVIEW, true)
+    fun setMessageNotificationPreview(enabled: Boolean) = Prefs.putBoolean(KEY_MESSAGE_NOTIFICATION_PREVIEW, enabled)
+    fun messageNotificationPreviewFlow(): Flow<Boolean> = Prefs.booleanFlow(KEY_MESSAGE_NOTIFICATION_PREVIEW, true)
+
     fun getAnimatedArtistProfilesEnabled(): Boolean = Prefs.getBoolean(KEY_ANIMATED_ARTIST_PROFILES, true)
     fun setAnimatedArtistProfilesEnabled(enabled: Boolean) = Prefs.putBoolean(KEY_ANIMATED_ARTIST_PROFILES, enabled)
     fun animatedArtistProfilesFlow(): Flow<Boolean> = Prefs.booleanFlow(KEY_ANIMATED_ARTIST_PROFILES, true)
@@ -1367,10 +1410,41 @@ class PlayerPreferences {
     fun showHomeYourMixFlow(): Flow<Boolean> = Prefs.booleanFlow(KEY_SHOW_HOME_YOUR_MIX, false)
     fun getShowHomeYourMixFlow(): Flow<Boolean> = showHomeYourMixFlow()
 
-    // On by default: both lead the home page and were always there before they could be switched off.
-    fun getShowHomeMyWave(): Boolean = Prefs.getBoolean(KEY_SHOW_HOME_MY_WAVE, true)
-    fun setShowHomeMyWave(enabled: Boolean) = Prefs.putBoolean(KEY_SHOW_HOME_MY_WAVE, enabled)
-    fun showHomeMyWaveFlow(): Flow<Boolean> = Prefs.booleanFlow(KEY_SHOW_HOME_MY_WAVE, true)
+    private val myWaveMigrationLock = Any()
+
+    private fun migrateMyWaveDefaultOff() = synchronized(myWaveMigrationLock) {
+        if (Prefs.getBoolean(KEY_HOME_MY_WAVE_FORCE_DISABLED, false)) return@synchronized
+        Prefs.replaceEntries(
+            emptyList(),
+            mapOf(
+                KEY_SHOW_HOME_MY_WAVE to JsonPrimitive(false),
+                KEY_HOME_MY_WAVE_FORCE_DISABLED to JsonPrimitive(true),
+            ),
+        )
+    }
+
+    // Off by default; resets legacy enabled values once on upgrade while leaving the toggle usable in Settings.
+    fun getShowHomeMyWave(): Boolean {
+        migrateMyWaveDefaultOff()
+        return Prefs.getBoolean(KEY_SHOW_HOME_MY_WAVE, false)
+    }
+
+    fun setShowHomeMyWave(enabled: Boolean) {
+        synchronized(myWaveMigrationLock) {
+            Prefs.replaceEntries(
+                emptyList(),
+                mapOf(
+                    KEY_HOME_MY_WAVE_FORCE_DISABLED to JsonPrimitive(true),
+                    KEY_SHOW_HOME_MY_WAVE to JsonPrimitive(enabled),
+                ),
+            )
+        }
+    }
+
+    fun showHomeMyWaveFlow(): Flow<Boolean> {
+        migrateMyWaveDefaultOff()
+        return Prefs.flow.map { getShowHomeMyWave() }.distinctUntilChanged()
+    }
     fun getShowHomeMyWaveFlow(): Flow<Boolean> = showHomeMyWaveFlow()
 
     fun getShowHomeCharts(): Boolean = Prefs.getBoolean(KEY_SHOW_HOME_CHARTS, true)

@@ -132,6 +132,7 @@ internal fun OutputDeviceMenu(
     val peers by ConnectManager.peers.collectAsState()
     val selectedRemote by ConnectManager.selectedDevice.collectAsState()
     val transferring by ConnectManager.transferring.collectAsState()
+    val reconnecting by ConnectManager.reconnecting.collectAsState()
     val independent by ConnectManager.independent.collectAsState()
     val knownPeers = remember(peers, expanded) { SyncPeers.all() }
 
@@ -208,9 +209,11 @@ internal fun OutputDeviceMenu(
         knownPeers.sortedByDescending { peers[it.deviceId]?.connected == true }.forEach { peer ->
             val live = peers[peer.deviceId]
             val isOnline = live?.connected == true
+            val isReconnecting = peer.deviceId in reconnecting
             val status = when {
                 independent -> str("connect_disable_independent_hint")
-                !isOnline -> str("connect_offline")
+                isReconnecting -> str("connect_reconnecting")
+                !isOnline -> str("connect_tap_to_reconnect")
                 live.transport == "LAN" -> str("connect_lan")
                 else -> str("connect_internet")
             }
@@ -220,10 +223,15 @@ internal fun OutputDeviceMenu(
                 icon = if (peer.platform == "android") Icons.Rounded.PhoneAndroid else Icons.Rounded.Computer,
                 isCurrent = selectedRemote == peer.deviceId,
                 isOnline = isOnline,
-                enabled = !transferring && !independent && isOnline,
+                enabled = !transferring && !independent && !isReconnecting,
                 onClick = {
-                    ConnectManager.switchOutput(peer.deviceId)
-                    onDismiss()
+                    if (isOnline) {
+                        ConnectManager.switchOutput(peer.deviceId)
+                        onDismiss()
+                    } else {
+                        // Stays open: the row shows the attempt, and playback moves there once it answers.
+                        ConnectManager.connectOffline(peer.deviceId)
+                    }
                 },
             )
         }

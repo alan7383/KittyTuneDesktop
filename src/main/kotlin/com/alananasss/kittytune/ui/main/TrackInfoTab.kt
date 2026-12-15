@@ -208,8 +208,9 @@ fun TrackInfoTab(vm: PlayerViewModel) {
         val panelHeight = maxHeight
         // The header's size follows the panel's height alone. Tied to the lyrics half as well, it went small
         // on Lyrics and back to full size on Comments, and everything under it jumped at each switch (issue #66).
-        val isCompact = panelHeight < 780.dp
-        val isUltraCompact = panelHeight < 580.dp
+        // Kept slightly below 1080p maximised's ~780 dp panel height so minor OS/chrome differences never flip the cover to thumbnail.
+        val isCompact = panelHeight < TRACK_INFO_COMPACT_HEIGHT
+        val isUltraCompact = panelHeight < TRACK_INFO_ULTRA_COMPACT_HEIGHT
 
         val density = androidx.compose.ui.platform.LocalDensity.current
         val dynamicLyricsHeight = if (lyricsTopPx > 0) {
@@ -608,6 +609,8 @@ private fun LazyListScope.trackLyricsHalf(
 }
 
 private const val LYRICS_HALF_KEY = "info_lyrics_half"
+internal val TRACK_INFO_COMPACT_HEIGHT = 760.dp
+internal val TRACK_INFO_ULTRA_COMPACT_HEIGHT = 580.dp
 private val LIST_TOP_PADDING = 16.dp
 private val LYRICS_BOTTOM_GAP = 16.dp
 private val LYRICS_MIN_HEIGHT = 240.dp

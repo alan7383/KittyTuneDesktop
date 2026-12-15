@@ -57,7 +57,7 @@ object RetrofitClient {
             }
 
             val deviceId = Config.getOrCreateSoundCloudDeviceId()
-            val buildVersion = "2026.11.02-release"
+            val buildVersion = "2026.12.04-beta"
             // Android Build.VERSION.RELEASE / MODEL are unavailable on desktop —
             // use stable values matching a generic device (the API only reads the UA loosely).
             val customUserAgent = "SoundCloud/$buildVersion (Android 14; Pixel 8)"
@@ -67,7 +67,7 @@ object RetrofitClient {
                 .header("User-Agent", customUserAgent)
                 .header("Accept", "application/json")
                 .header("Accept-Language", com.alananasss.kittytune.core.Strings.getAcceptLanguage())
-                .header("App-Version", "379060")
+                .header("App-Version", "384071")
                 .header("UDID", deviceId)
 
             if (!token.isNullOrEmpty()) {
@@ -94,29 +94,34 @@ object RetrofitClient {
                 if (sentToken.isNullOrEmpty() && currentToken.isNullOrEmpty()) {
                     response
                 } else {
-                    val refreshedToken = SessionManager.refreshSessionBlocking(
-                        staleToken = sentToken ?: currentToken,
-                        timeoutMs = 12_000L
-                    )
+                    try {
+                        val refreshedToken = SessionManager.refreshSessionBlocking(
+                            staleToken = sentToken ?: currentToken,
+                            timeoutMs = 12_000L
+                        )
 
-                    if (refreshedToken.isNullOrEmpty() || refreshedToken == sentToken) {
-                        if (!sentToken.isNullOrEmpty() && canRetryWithoutAuth(request)) {
-                            response.close()
-                            val guestUrl = request.url.newBuilder().setQueryParameter("client_id", Config.CLIENT_ID).build()
-                            val retryAsGuest = request.newBuilder()
-                                .url(guestUrl)
-                                .removeHeader("Authorization")
-                                .build()
-                            chain.proceed(retryAsGuest)
+                        if (refreshedToken.isNullOrEmpty() || refreshedToken == sentToken) {
+                            if (!sentToken.isNullOrEmpty() && canRetryWithoutAuth(request)) {
+                                response.close()
+                                val guestUrl = request.url.newBuilder().setQueryParameter("client_id", Config.CLIENT_ID).build()
+                                val retryAsGuest = request.newBuilder()
+                                    .url(guestUrl)
+                                    .removeHeader("Authorization")
+                                    .build()
+                                chain.proceed(retryAsGuest)
+                            } else {
+                                response
+                            }
                         } else {
-                            response
+                            response.close()
+                            val retryRequest = request.newBuilder()
+                                .header("Authorization", "OAuth $refreshedToken")
+                                .build()
+                            chain.proceed(retryRequest)
                         }
-                    } else {
+                    } catch (t: Throwable) {
                         response.close()
-                        val retryRequest = request.newBuilder()
-                            .header("Authorization", "OAuth $refreshedToken")
-                            .build()
-                        chain.proceed(retryRequest)
+                        throw t
                     }
                 }
             }
@@ -129,7 +134,13 @@ object RetrofitClient {
             .cookieJar(CookieStore)
             .addInterceptor(authInterceptor)
             .addInterceptor(sessionRecoveryInterceptor)
-            .addInterceptor(HttpLoggingInterceptor().apply { level = HttpLoggingInterceptor.Level.BASIC })
+            .addInterceptor(
+                HttpLoggingInterceptor().apply {
+                    val verboseHttp = System.getProperty("kittytune.httpLog") == "true" ||
+                        System.getenv("KITTYTUNE_HTTP_LOG") == "1"
+                    level = if (verboseHttp) HttpLoggingInterceptor.Level.BASIC else HttpLoggingInterceptor.Level.NONE
+                }
+            )
             .connectTimeout(15, TimeUnit.SECONDS)
             .readTimeout(15, TimeUnit.SECONDS)
             .writeTimeout(15, TimeUnit.SECONDS)
@@ -147,10 +158,12 @@ object RetrofitClient {
 
     private fun canRetryWithoutAuth(request: Request): Boolean {
         if (request.method != "GET") return false
+        if (request.url.host == "api-mobile.soundcloud.com") return false
 
         val path = request.url.encodedPath
         return path != "/me" &&
             !path.startsWith("/me/") &&
+            !path.startsWith("/you/") &&
             !path.contains("/track_likes") &&
             !path.contains("/playlist_likes") &&
             !path.contains("/track_reposts") &&
