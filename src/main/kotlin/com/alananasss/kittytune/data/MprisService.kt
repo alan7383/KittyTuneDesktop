@@ -567,8 +567,9 @@ class MprisService(
         // previous URL when artUrl disappears. No network or desktop configuration needed.
         private val fallbackArtworkUri: String? by lazy {
             if (!isLinux()) null else runCatching {
-                val bytes = MprisService::class.java.getResourceAsStream("/" + AppIconVariants.resourcePath(AppIconVariants.DEFAULT_KEY))
-                    ?.use { it.readBytes() } ?: return@runCatching null
+                val bytes = com.alananasss.kittytune.core.BundledResources.readBytes(
+                    AppIconVariants.resourcePath(AppIconVariants.DEFAULT_KEY)
+                ) ?: return@runCatching null
                 val directory = File(AppDirs.cacheDir, "mpris").apply { mkdirs() }
                 val target = File(directory, "kittytune.png")
                 if (!target.isFile || !target.readBytes().contentEquals(bytes)) {

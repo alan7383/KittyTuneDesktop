@@ -805,12 +805,12 @@ class DownloadDao(private val db: AppDatabase) {
         }
         val remapped = mutableMapOf<Long, Long>()
         val remaining = folders.toMutableList()
-        conn.prepareStatement("INSERT INTO library_folders(name, parentFolderId, isPinned, createdAt) VALUES(?, ?, ?, ?)").use { insertFolderPs ->
+        conn.prepareStatement("INSERT INTO library_folders(name, parentFolderId, isPinned, createdAt, localCoverPath) VALUES(?, ?, ?, ?, ?)").use { insertFolderPs ->
             while (remaining.isNotEmpty()) {
                 val ready = remaining.filter { it.parentFolderId == null || remapped.containsKey(it.parentFolderId) }
                 require(ready.isNotEmpty()) { "Invalid backup folder hierarchy" }
                 for (folder in ready) {
-                    db.bind(insertFolderPs, arrayOf<Any?>(folder.name, folder.parentFolderId?.let { remapped.getValue(it) }, folder.isPinned, folder.createdAt))
+                    db.bind(insertFolderPs, arrayOf<Any?>(folder.name, folder.parentFolderId?.let { remapped.getValue(it) }, folder.isPinned, folder.createdAt, folder.localCoverPath))
                     insertFolderPs.executeUpdate()
                     val newId = conn.prepareStatement("SELECT last_insert_rowid()").use { idPs ->
                         idPs.executeQuery().use { rs -> if (rs.next()) rs.getLong(1) else 0L }

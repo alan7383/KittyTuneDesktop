@@ -39,6 +39,6 @@ fun appPainterResource(resourcePath: String): Painter =
     }
 
 private fun openAppResource(resourcePath: String): InputStream =
-    requireNotNull(AppClassLoader.loader.getResourceAsStream(resourcePath.removePrefix("/"))) {
+    requireNotNull(com.alananasss.kittytune.core.BundledResources.openStream(resourcePath)) {
         "Resource $resourcePath not found"
     }

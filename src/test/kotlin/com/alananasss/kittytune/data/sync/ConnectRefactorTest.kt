@@ -2,6 +2,7 @@ package com.alananasss.kittytune.data.sync
 
 import com.alananasss.kittytune.domain.Track
 import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlin.test.*
 
 class ConnectRefactorTest {
@@ -155,5 +156,20 @@ class ConnectRefactorTest {
             assertTrue(sender.enqueue(command("1"), false))
             withTimeout(1000) { failed.await() }
         } finally { sender.close(); session.cancel() }
+    }
+
+    @Test fun awaitCommandHandlerWakesRendererAndWaitsUntilReady() = runBlocking {
+        val syncReady = MutableStateFlow(false)
+        assertTrue(awaitCommandHandler(syncReady, timeoutMs = 200L) { syncReady.value = true })
+
+        val asyncReady = MutableStateFlow(false)
+        assertTrue(
+            awaitCommandHandler(asyncReady, timeoutMs = 1_000L) {
+                launch { delay(20); asyncReady.value = true }
+            }
+        )
+
+        val neverReady = MutableStateFlow(false)
+        assertFalse(awaitCommandHandler(neverReady, timeoutMs = 40L) {})
     }
 }

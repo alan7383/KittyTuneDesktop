@@ -1,30 +1,59 @@
 package com.alananasss.kittytune.ui.profile
 
+import androidx.compose.material3.Typography
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.ui.graphics.toComposeImageBitmap
 import com.alananasss.kittytune.core.image.SkiaImages
+import com.google.zxing.BinaryBitmap
+import com.google.zxing.DecodeHintType
+import com.google.zxing.RGBLuminanceSource
+import com.google.zxing.common.HybridBinarizer
+import com.google.zxing.qrcode.QRCodeReader
 import java.io.File
 import org.junit.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertTrue
 
-/** The artist card, painted with Skia (it was Java2D): writes build/previews/artist-card.png to look at. */
+/** The artist card, laid out by Compose offscreen: writes build/previews/artist-card-*.png to look at. */
 class ArtistShareRenderTest {
-    @Test fun `renders the card with rounded corners and an opaque body`() {
-        val card = ArtistShareCard(
-            name = "Habits Stay High Super Long Artist Name That Overflows",
-            followers = "1,2 M d'abonnés",
-            avatarUrl = null,
-            topTracks = listOf("Habits (Stay High)", "Talking Body", "Cool Girl — Extended Mix With A Very Long Title"),
-            accentArgb = 0xFFE0457B.toInt(),
-            link = "https://soundcloud.com/tove-lo",
-        )
-        val img = renderArtistCard(card)
-        assertEquals(900, img.width)
-        assertEquals(560, img.height)
-        val px = SkiaImages.toArgb(img)
-        assertEquals(0, px.getRGB(0, 0) ushr 24, "rounded corner is transparent")
-        assertEquals(0xFF, px.getRGB(450, 280) ushr 24, "card body is opaque")
-        assertTrue(px.pixels.count { (it and 0xFFFFFF) == 0xFFFFFF } > 2_000, "white text is drawn")
-        File("build/previews").mkdirs()
-        File("build/previews/artist-card.png").writeBytes(SkiaImages.encode(img, SkiaImages.Format.PNG))
+    private val link = "https://soundcloud.com/the_s3ns3"
+    private val card = ArtistShareCard(
+        name = "Habits Stay High Super Long Artist Name That Overflows",
+        verified = true,
+        facts = listOf("1,2 M auditeurs mensuels", "834 012 abonnés", "126 titres"),
+        avatarUrl = null,
+        link = link,
+    )
+
+    /** A pale portrait, the case that made the old textured code unreadable. */
+    private fun palePortrait() = org.jetbrains.skia.Surface.makeRasterN32Premul(200, 200).use { s ->
+        s.canvas.clear(0xFFF4F0F6.toInt())
+        org.jetbrains.skia.Paint().use { p -> p.color = 0xFFE8B4C8.toInt(); s.canvas.drawCircle(100f, 90f, 50f, p) }
+        s.makeImageSnapshot()
+    }
+
+    private fun decode(png: ByteArray): String {
+        val px = SkiaImages.toArgb(SkiaImages.decode(png)!!)
+        val source = RGBLuminanceSource(px.width, px.height, px.pixels)
+        return QRCodeReader().decode(BinaryBitmap(HybridBinarizer(source)), mapOf(DecodeHintType.TRY_HARDER to true)).text
+    }
+
+    @Test fun `renders the card at export size, opaque, in each look, with a code that scans`() {
+        val qr = artistQr(link)
+        val avatar = palePortrait().toComposeImageBitmap()
+        listOf(
+            Triple("tonal", lightColorScheme(), false),
+            Triple("dark", darkColorScheme(), false),
+            Triple("vivid", darkColorScheme(), true),
+        ).forEach { (name, scheme, vivid) ->
+            val png = renderArtistCard(card, avatar, qr, scheme, vivid, Typography())
+            val img = SkiaImages.decode(png)!!
+            assertEquals(1080, img.width)
+            assertEquals(1440, img.height)
+            assertEquals(0xFF, SkiaImages.toArgb(img).getRGB(540, 720) ushr 24, "card body is opaque")
+            assertEquals(link, decode(png), "the QR code on the $name card scans to the artist's page")
+            File("build/previews").mkdirs()
+            File("build/previews/artist-card-$name.png").writeBytes(png)
+        }
     }
 }
