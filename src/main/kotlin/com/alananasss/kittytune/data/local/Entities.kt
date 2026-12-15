@@ -226,7 +226,8 @@ data class LibraryFolder(
     val name: String,
     val parentFolderId: Long? = null,
     val isPinned: Boolean = false,
-    val createdAt: Long = System.currentTimeMillis()
+    val createdAt: Long = System.currentTimeMillis(),
+    val localCoverPath: String? = null
 )
 
 // table: library_item_meta

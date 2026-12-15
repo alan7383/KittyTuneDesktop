@@ -147,7 +147,11 @@ private fun String?.releaseTitleKey(): String? =
     this?.trim()?.takeIf { it.isNotEmpty() }?.lowercase()?.replace(RELEASE_TITLE_SPACES, " ")
 
 /** Fetch details only when the album listing did not include all of its track IDs. */
-internal suspend fun SoundCloudApi.loadReleaseAlbums(artistId: Long, limit: Int = 50): List<Playlist>? {
+internal suspend fun SoundCloudApi.loadReleaseAlbums(
+    artistId: Long,
+    limit: Int = 50,
+    recentCutoff: LocalDate? = null,
+): List<Playlist>? {
     val listing = fetchReleaseData { getUserAlbums(artistId, limit = limit).collection.filterNotNull() } ?: return null
     val records = listing.filter { it.id > 0L && it.isRealAlbum && (it.user == null || it.user.id == artistId) }
         .distinctBy { it.id }
@@ -157,6 +161,10 @@ internal suspend fun SoundCloudApi.loadReleaseAlbums(artistId: Long, limit: Int 
                 async {
                     val knownIds = record.tracks.orEmpty().filterNotNull().map { it.id }.filter { it > 0 }.toSet()
                     if ((record.trackCount ?: 1) <= knownIds.size) return@async record
+                    if (recentCutoff != null) {
+                        val day = ReleaseDate.parse(record.releaseDate) ?: ReleaseDate.parse(record.createdAt)
+                        if (day == null || day.isBefore(recentCutoff)) return@async record
+                    }
 
                     val details = fetchReleaseData { getPlaylist(record.id) } ?: return@async record
                     val tracks = (details.tracks.orEmpty().filterNotNull() + record.tracks.orEmpty().filterNotNull())

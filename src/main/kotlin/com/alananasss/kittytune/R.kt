@@ -923,7 +923,6 @@ object R {
     object string_extra {
         const val home_from_your_artists = "home_from_your_artists"
         const val home_from_your_artists_sub = "home_from_your_artists_sub"
-        const val home_releases_order = "home_releases_order"
         const val all_releases_scroll_hint = "all_releases_scroll_hint"
         const val chart_kind_top = "chart_kind_top"
         const val chart_kind_trending = "chart_kind_trending"
