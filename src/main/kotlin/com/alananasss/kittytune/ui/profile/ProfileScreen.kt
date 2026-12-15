@@ -97,7 +97,9 @@ import com.alananasss.kittytune.core.str
 import com.alananasss.kittytune.core.trackTextInput
 import com.alananasss.kittytune.data.DownloadManager
 import com.alananasss.kittytune.domain.Comment
+import com.alananasss.kittytune.domain.CountryCatalog
 import com.alananasss.kittytune.domain.Playlist
+import com.alananasss.kittytune.domain.ProfileSocialLink
 import com.alananasss.kittytune.domain.Track
 import com.alananasss.kittytune.domain.User
 import com.alananasss.kittytune.domain.isDefaultAvatar
@@ -379,6 +381,17 @@ fun ProfileScreen(
                             onNavigate = onNavigate,
                             onAbout = { showAbout = true },
                         )
+                    } else if (profileViewModel.isCurrentUser && !profileViewModel.isSpotifyProfile) {
+                        OwnProfileHero(
+                            user = user,
+                            profileViewModel = profileViewModel,
+                            playerViewModel = playerViewModel,
+                            onEdit = { showEditSheet = true },
+                            onNavigate = onNavigate,
+                            onFollowers = { userListDialogType = "followers" },
+                            onFollowings = { userListDialogType = "followings" },
+                            onAbout = { showAbout = true },
+                        )
                     } else {
                         ModernProfileHeader(
                             user = user,
@@ -396,55 +409,31 @@ fun ProfileScreen(
                     }
                 }
 
-                // On an artist's page the popular songs come first and the newest release beside them; who they
-                // are moved to the header's "about", which a page opened to listen does not need first (issue #66).
                 if (isArtistPage) {
-                    item {
-                        val popular = popularTracks.ifEmpty { allTracks }
-                        // The newest in full and the two before it compact, about as tall together as the five popular songs
-                        // beside them, so neither column leaves a gap under it (tester's list, 42).
-                        val latest = rememberArtistReleases(profileViewModel).take(3)
-                        val artistId = user.urn?.takeIf { it.startsWith("spotify:artist:") }
-                            ?.substringAfterLast(':') ?: user.id.toString()
-                        BoxWithConstraints(Modifier.fillMaxWidth()) {
-                            val popularColumn: @Composable (Modifier) -> Unit = { m ->
-                                if (popular.isNotEmpty()) Column(m) {
-                                    ArtistSectionTitle(str("profile_tab_popular"), onOpen = { onNavigate("profile_collection:${user.id}:popular") })
-                                    popular.take(5).forEachIndexed { index, track ->
-                                        ProfileTrackItem(track, index, playerViewModel, downloadProgress, popular, artistPlaybackContext, showPlays = true, showDate = false)
-                                    }
-                                }
-                            }
-                            val releaseColumn: @Composable (Modifier) -> Unit = { m ->
-                                if (latest.isNotEmpty()) Column(m) {
-                                    ArtistSectionTitle(
-                                        str("artist_new_releases"),
-                                        onOpen = { onNavigate("profile_collection:$artistId:releases_all") },
-                                    )
-                                    latest.forEachIndexed { index, release ->
-                                        NewReleaseCard(
-                                            release, playerViewModel, artistPlaybackContext, onNavigate,
-                                            Modifier.padding(start = 16.dp, end = 16.dp, top = if (index == 0) 0.dp else 12.dp).fillMaxWidth(),
-                                            previous = index > 0,
-                                        )
-                                    }
-                                }
-                            }
-                            if (maxWidth >= 860.dp && latest.isNotEmpty() && popular.isNotEmpty()) {
-                                Row(Modifier.fillMaxWidth()) {
-                                    popularColumn(Modifier.weight(1.5f))
-                                    releaseColumn(Modifier.weight(1f).padding(top = 0.dp))
-                                }
-                            } else {
-                                Column {
-                                    popularColumn(Modifier.fillMaxWidth())
-                                    releaseColumn(Modifier.fillMaxWidth().padding(top = 8.dp))
-                                }
-                            }
-                        }
-                    }
-                }
-
+                    artistPageBody(
+                        user = user,
+                        profileViewModel = profileViewModel,
+                        playerViewModel = playerViewModel,
+                        context = artistPlaybackContext,
+                        popularTracks = popularTracks,
+                        allTracks = allTracks,
+                        repostedTracks = repostedTracks,
+                        similarArtists = similarArtists,
+                        artistMixes = artistMixes,
+                        onNavigate = onNavigate,
+                    )
+                } else if (profileViewModel.isCurrentUser && !profileViewModel.isSpotifyProfile) {
+                    ownProfileBody(
+                        user = user,
+                        profileViewModel = profileViewModel,
+                        playerViewModel = playerViewModel,
+                        context = artistPlaybackContext,
+                        allTracks = allTracks,
+                        likedTracks = likedTracks,
+                        repostedTracks = repostedTracks,
+                        onNavigate = onNavigate,
+                    )
+                } else {
                 // bio section
                 if (!isArtistPage && !user.description.isNullOrBlank()) {
                     item {
@@ -693,6 +682,7 @@ fun ProfileScreen(
                         }
                     }
                 }
+                }
             }
 
             // dynamic app bar
@@ -740,7 +730,7 @@ fun ProfileScreen(
                     }
 
                     var showShare by remember { mutableStateOf(false) }
-                    if (showShare) ArtistShareDialog(rememberArtistShareCard(user, profileViewModel), onDismiss = { showShare = false })
+                    if (showShare) ArtistShareDialog(rememberArtistShareCard(user, profileViewModel), onDismiss = { showShare = false }, canMessage = com.alananasss.kittytune.data.messages.messagingAvailable(playerViewModel.currentUserId))
                     IconButton(shapes = IconButtonDefaults.shapes(), onClick = { showShare = true },
                         colors = IconButtonDefaults.iconButtonColors(containerColor = if (showBarBackground) Color.Transparent else Color.Black.copy(alpha = 0.3f), contentColor = contentColor)
                     ) {
@@ -752,18 +742,20 @@ fun ProfileScreen(
             )
 
             if (showAbout) {
-                ArtistAboutDialog(user = user, onDismiss = { showAbout = false }, playerViewModel = playerViewModel)
+                ArtistAboutDialog(
+                    user = user,
+                    onDismiss = { showAbout = false },
+                    playerViewModel = playerViewModel,
+                    socialLinks = profileViewModel.socialMediaLinks.toList(),
+                    supportLink = profileViewModel.supportLink,
+                )
             }
 
             if (showEditSheet) {
                 EditProfileDialog(
                     user = user,
-                    onDismiss = { showEditSheet = false },
                     profileViewModel = profileViewModel,
-                    onSave = { name, bio, city ->
-                        profileViewModel.updateProfile(name, bio, city, "")
-                        showEditSheet = false
-                    }
+                    onDismiss = { showEditSheet = false },
                 )
             }
 
@@ -937,12 +929,20 @@ fun ModernProfileHeader(
                 }
             }
 
-            if (!user.city.isNullOrBlank() || !user.countryCode.isNullOrBlank()) {
+            val formattedLocation = remember(user.city, user.countryCode, user.country) {
+                CountryCatalog.formatLocation(
+                    city = user.city,
+                    countryCode = user.countryCode,
+                    countryName = user.country,
+                    displayLocale = com.alananasss.kittytune.core.Strings.locale(),
+                )
+            }
+            if (!formattedLocation.isNullOrBlank()) {
                 Spacer(Modifier.height(4.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Outlined.LocationOn, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(14.dp))
                     Spacer(Modifier.width(4.dp))
-                    Text(text = listOfNotNull(user.city, user.countryCode).joinToString(", "), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(text = formattedLocation, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
 
@@ -1070,6 +1070,8 @@ fun ModernProfileHeader(
                     }
                 }
                 Spacer(Modifier.height(10.dp))
+                com.alananasss.kittytune.ui.messages.MessagesButton(onClick = { onNavigate("messages") })
+                Spacer(Modifier.height(10.dp))
                 com.alananasss.kittytune.ui.profile.passport.MusicPassportButton(
                     onClick = { onNavigate("music_passport") },
                 )
@@ -1117,225 +1119,6 @@ fun ModernProfileHeader(
 }
 
 @Composable
-fun EditProfileDialog(
-    user: User,
-    onDismiss: () -> Unit,
-    profileViewModel: ProfileViewModel,
-    onSave: (name: String, bio: String, city: String) -> Unit
-) {
-    var name by remember { mutableStateOf(user.username ?: "") }
-    var bio by remember { mutableStateOf(user.description ?: "") }
-    var city by remember { mutableStateOf(user.city ?: "") }
-    var showDeleteConfirm by remember { mutableStateOf(false) }
-    var showDeleteBannerConfirm by remember { mutableStateOf(false) }
-
-    if (showDeleteConfirm) {
-        EscapableAlertDialog(
-            onDismissRequest = { showDeleteConfirm = false },
-            title = { Text(str("dialog_delete_avatar_title")) },
-            text = { Text(str("dialog_delete_avatar_msg")) },
-            confirmButton = {
-                TextButton(
-                    shapes = ButtonDefaults.shapes(),
-                    onClick = { profileViewModel.deleteAvatar(); showDeleteConfirm = false },
-                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
-                ) { Text(str("btn_delete")) }
-            },
-            dismissButton = {
-                TextButton(
-                    shapes = ButtonDefaults.shapes(),
-                    onClick = { showDeleteConfirm = false }
-                ) { Text(str("btn_cancel")) }
-            }
-        )
-    }
-
-    if (showDeleteBannerConfirm) {
-        EscapableAlertDialog(
-            onDismissRequest = { showDeleteBannerConfirm = false },
-            title = { Text(str("dialog_delete_header_title")) },
-            text = { Text(str("dialog_delete_header_msg")) },
-            confirmButton = {
-                TextButton(
-                    shapes = ButtonDefaults.shapes(),
-                    onClick = { profileViewModel.deleteBanner(); showDeleteBannerConfirm = false },
-                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
-                ) { Text(str("btn_delete")) }
-            },
-            dismissButton = {
-                TextButton(
-                    shapes = ButtonDefaults.shapes(),
-                    onClick = { showDeleteBannerConfirm = false }
-                ) { Text(str("btn_cancel")) }
-            }
-        )
-    }
-
-    profileViewModel.avatarToCrop?.let { bmp ->
-        AvatarCropDialog(
-            bitmap = bmp,
-            username = user.username ?: "",
-            onDismiss = { profileViewModel.avatarToCrop = null },
-            onSave = { cropped ->
-                profileViewModel.avatarToCrop = null
-                profileViewModel.updateAvatarFromBitmap(cropped)
-            }
-        )
-    }
-
-    profileViewModel.bannerToCrop?.let { bmp ->
-        BannerCropDialog(
-            bitmap = bmp,
-            onDismiss = { profileViewModel.bannerToCrop = null },
-            onSave = { cropped ->
-                profileViewModel.bannerToCrop = null
-                profileViewModel.updateBannerFromBitmap(cropped)
-            }
-        )
-    }
-
-    BackHandler(onBack = onDismiss)
-    Dialog(onDismissRequest = onDismiss) {
-        Surface(
-            shape = RoundedCornerShape(28.dp),
-            color = MaterialTheme.colorScheme.surfaceContainer,
-            modifier = Modifier.width(520.dp)
-        ) {
-            Column(modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 16.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(str("profile_edit_title"), style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold))
-                    IconButton(
-                        shapes = IconButtonDefaults.shapes(),
-                        onClick = onDismiss
-                    ) { Icon(Icons.Default.Close, str("btn_close")) }
-                }
-
-                Box(modifier = Modifier.fillMaxWidth().height(220.dp)) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(160.dp)
-                            .background(MaterialTheme.colorScheme.surfaceVariant)
-                            .clickable { profileViewModel.pickAndUploadBanner() }
-                    ) {
-                        val bannerModel = user.bannerUrl
-                        AsyncImage(
-                            model = bannerModel,
-                            contentDescription = str("profile_banner"),
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.fillMaxSize().alpha(0.7f)
-                        )
-                        Box(modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.2f)), contentAlignment = Alignment.Center) {
-                            Icon(Icons.Outlined.Edit, str("profile_edit"), tint = Color.White.copy(alpha = 0.8f), modifier = Modifier.size(32.dp))
-                        }
-                        if (bannerModel != null) {
-                            Surface(
-                                onClick = { showDeleteBannerConfirm = true },
-                                shape = CircleShape,
-                                color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.9f),
-                                border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.5f)),
-                                modifier = Modifier.align(Alignment.TopEnd).padding(8.dp).size(32.dp)
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Icon(
-                                        imageVector = androidx.compose.material.icons.Icons.Outlined.Delete,
-                                        contentDescription = str("btn_delete"),
-                                        tint = MaterialTheme.colorScheme.onErrorContainer,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                }
-                            }
-                        }
-                    }
-
-                    Box(modifier = Modifier.align(Alignment.BottomCenter).size(130.dp)) {
-                        Box(
-                            modifier = Modifier
-                                .size(120.dp)
-                                .align(Alignment.Center)
-                                .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.surface)
-                                .padding(4.dp)
-                                .clip(CircleShape)
-                                .clickable { profileViewModel.pickAndUploadAvatar() }
-                        ) {
-                            ArtistAvatar(avatarUrl = user.avatarUrl, modifier = Modifier.fillMaxSize())
-                            Box(modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.4f)), contentAlignment = Alignment.Center) {
-                                Icon(Icons.Outlined.Edit, str("profile_edit"), tint = Color.White, modifier = Modifier.size(32.dp))
-                            }
-                        }
-
-                        val hasCustomAvatar = !user.avatarUrl.isDefaultAvatar()
-                        if (hasCustomAvatar) {
-                            Surface(
-                                onClick = { showDeleteConfirm = true },
-                                shape = CircleShape,
-                                color = MaterialTheme.colorScheme.errorContainer,
-                                border = androidx.compose.foundation.BorderStroke(2.dp, MaterialTheme.colorScheme.surface),
-                                modifier = Modifier.align(Alignment.TopEnd).padding(top = 4.dp, end = 4.dp).size(32.dp)
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Icon(
-                                        imageVector = androidx.compose.material.icons.Icons.Outlined.Delete,
-                                        contentDescription = str("btn_delete"),
-                                        tint = MaterialTheme.colorScheme.onErrorContainer,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-
-                Spacer(Modifier.height(24.dp))
-
-                Column(modifier = Modifier.padding(horizontal = 24.dp)) {
-                    OutlinedTextField(
-                        value = name,
-                        onValueChange = { name = it },
-                        label = { Text(str("profile_name")) },
-                        modifier = Modifier.fillMaxWidth().trackTextInput(),
-                        singleLine = true,
-                        shape = RoundedCornerShape(12.dp)
-                    )
-                    Spacer(Modifier.height(16.dp))
-                    OutlinedTextField(
-                        value = city,
-                        onValueChange = { city = it },
-                        label = { Text(str("profile_city")) },
-                        modifier = Modifier.fillMaxWidth().trackTextInput(),
-                        singleLine = true,
-                        shape = RoundedCornerShape(12.dp)
-                    )
-                    Spacer(Modifier.height(16.dp))
-                    OutlinedTextField(
-                        value = bio,
-                        onValueChange = { bio = it },
-                        label = { Text(str("profile_bio")) },
-                        modifier = Modifier.fillMaxWidth().height(120.dp).trackTextInput(),
-                        shape = RoundedCornerShape(12.dp)
-                    )
-                    Spacer(Modifier.height(24.dp))
-                    Button(
-                        shapes = ButtonDefaults.shapes(),
-                        onClick = { onSave(name, bio, city) },
-                        modifier = Modifier.fillMaxWidth().height(50.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
-                    ) {
-                        Text(str("btn_save_changes"))
-                    }
-                    Spacer(Modifier.height(24.dp))
-                }
-            }
-        }
-    }
-}
-
-@Composable
 internal fun FullListScreen(
     title: String,
     tracks: List<Track>,
@@ -1345,6 +1128,8 @@ internal fun FullListScreen(
     context: PlaybackContext?,
     isLoading: Boolean = false,
     showPlays: Boolean = true,
+    /** An artist's own songs: the date column says when each came out, not when it was added to a list. */
+    releaseDates: Boolean = false,
     /** Orders the list can be put in; none leaves it as given. [initialSort] is the one it opens in. */
     sorts: List<ArtistOrder.TrackSort> = emptyList(),
     initialSort: ArtistOrder.TrackSort? = null,
@@ -1471,7 +1256,7 @@ internal fun FullListScreen(
                         com.alananasss.kittytune.ui.library.TrackTableHeaderRow(
                             showAlbum = false,
                             showDate = showTrackDates,
-                            releaseDateMode = false,
+                            releaseDateMode = releaseDates,
                             showPlays = showPlays
                         )
                     }
@@ -1500,6 +1285,7 @@ internal fun FullListScreen(
                         showVerifiedBadge = true,
                         showAlbum = false,
                         showDate = showTrackDates,
+                        useReleaseDate = releaseDates,
                         showPlays = showPlays,
                         onPlayCountClick = {
                             playerViewModel.navigateToTrackDetails(track.id)
@@ -1598,6 +1384,9 @@ fun <T> ProfileHorizontalCarouselRow(
     onMoreClick: () -> Unit = {},
     /** An artist's page: the title itself opens the section, with an arrow after the words. */
     onTitleClick: (() -> Unit)? = null,
+    /** On an artist's page, the shelf header's badge: its icon and which accent it wears. */
+    icon: androidx.compose.ui.graphics.vector.ImageVector? = null,
+    accentIndex: Int = 0,
     itemContent: @Composable (T) -> Unit
 ) {
     val listState = rememberLazyListState()
@@ -1619,7 +1408,9 @@ fun <T> ProfileHorizontalCarouselRow(
     }
 
     Column(modifier = Modifier.fillMaxWidth()) {
-        if (onTitleClick != null) {
+        if (icon != null) {
+            ArtistSectionTitle(title, onOpen = onTitleClick ?: onMoreClick.takeIf { showMore }, icon = icon, accentIndex = accentIndex)
+        } else if (onTitleClick != null) {
             ArtistSectionTitle(title, onOpen = onTitleClick)
         } else {
             ProfileSectionTitle(
@@ -1631,7 +1422,7 @@ fun <T> ProfileHorizontalCarouselRow(
         Box(modifier = Modifier.fillMaxWidth()) {
             LazyRow(
                 state = listState,
-                contentPadding = PaddingValues(horizontal = 16.dp),
+                contentPadding = PaddingValues(horizontal = if (icon != null) ARTIST_GUTTER else 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
                 modifier = Modifier
                     .fillMaxWidth()
@@ -2228,11 +2019,19 @@ fun ProfileCollectionScreen(
                     isLoading = loadingClips,
                 )
             }
-            section == "comments" -> FullCommentListScreen(
-                comments = profileViewModel.userComments,
-                onBack = onBackClick,
+            section == "reposts" -> ArtistRepostsScreen(
+                title = str("profile_tab_reposts"),
+                tracks = profileViewModel.repostedTracks.toList(),
+                captions = profileViewModel.repostCaptions,
                 playerViewModel = playerViewModel,
-                profileViewModel = profileViewModel
+                onBack = onBackClick,
+            )
+            section == "comments" -> ArtistCommentsScreen(
+                title = str("profile_tab_comments"),
+                comments = profileViewModel.userComments,
+                profileViewModel = profileViewModel,
+                playerViewModel = playerViewModel,
+                onBack = onBackClick,
             )
             else -> {
                 val (title, list) = when (section) {
@@ -2255,6 +2054,7 @@ fun ProfileCollectionScreen(
                     context = if (section == "likes" || section == "reposts") null else artistPlaybackContext,
                     isLoading = profileViewModel.isLoading,
                     showPlays = section != "likes" && section != "reposts",
+                    releaseDates = section == "popular" || section == "tracks",
                     sorts = when (section) {
                         "popular" -> ArtistOrder.TrackSort.entries
                         "tracks" -> listOf(ArtistOrder.TrackSort.NEWEST, ArtistOrder.TrackSort.OLDEST, ArtistOrder.TrackSort.NOW, ArtistOrder.TrackSort.ALL_TIME)
@@ -2450,29 +2250,94 @@ fun ArtistPresetCard(preset: ArtistPresetItem) {
 
 
 /** Everything about the artist, from their page's menu or the header's "more". */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ArtistAboutDialog(user: User, onDismiss: () -> Unit, playerViewModel: PlayerViewModel) {
+internal fun ArtistAboutDialog(
+    user: User,
+    onDismiss: () -> Unit,
+    playerViewModel: PlayerViewModel,
+    socialLinks: List<ProfileSocialLink> = emptyList(),
+    supportLink: ProfileSocialLink? = null,
+) {
     val profile = com.alananasss.kittytune.ui.common.rememberArtistProfile(user.username)
     val text = user.description?.takeIf { it.isNotBlank() } ?: profile?.biography.orEmpty()
     val uriHandler = LocalUriHandler.current
+    val scheme = MaterialTheme.colorScheme
     com.alananasss.kittytune.core.EscapableAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(user.username ?: str("artist_about"), fontWeight = FontWeight.Bold) },
         text = {
-            Column(Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState())) {
+            Column(Modifier.heightIn(max = 480.dp).verticalScroll(rememberScrollState())) {
                 profile?.monthlyListeners?.let {
                     Text(
                         com.alananasss.kittytune.ui.common.monthlyListenersLabel(it),
                         style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.primary,
+                        color = scheme.primary,
                     )
                     Spacer(Modifier.height(12.dp))
                 }
-                ExpandableDescription(
-                    text = text,
-                    onUrlClick = { url -> uriHandler.openUri(url) },
-                    onMentionClick = { username -> playerViewModel.resolveAndNavigateToArtist(username.removePrefix("@")) },
-                )
+                if (text.isNotBlank()) {
+                    ExpandableDescription(
+                        text = text,
+                        onUrlClick = { url -> uriHandler.openUri(url) },
+                        onMentionClick = { username -> playerViewModel.resolveAndNavigateToArtist(username.removePrefix("@")) },
+                    )
+                }
+                if (supportLink != null) {
+                    Spacer(Modifier.height(16.dp))
+                    Text(
+                        text = str("profile_support_link").uppercase(),
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = scheme.primary,
+                        letterSpacing = 1.2.sp,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    FilledTonalButton(
+                        shapes = ButtonDefaults.shapes(),
+                        onClick = { runCatching { uriHandler.openUri(supportLink.url) } },
+                    ) {
+                        Icon(Icons.Rounded.Favorite, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = supportLink.title?.takeIf { it.isNotBlank() } ?: supportLink.url,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+                if (socialLinks.isNotEmpty()) {
+                    Spacer(Modifier.height(16.dp))
+                    Text(
+                        text = str("profile_social_links").uppercase(),
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = scheme.primary,
+                        letterSpacing = 1.2.sp,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        socialLinks.forEach { link ->
+                            val label = link.title?.takeIf { it.isNotBlank() }
+                                ?: link.network.replaceFirstChar { it.uppercase() }
+                            AssistChip(
+                                onClick = { runCatching { uriHandler.openUri(link.url) } },
+                                label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                                leadingIcon = {
+                                    Icon(
+                                        Icons.Rounded.Link,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                },
+                                shape = CircleShape,
+                            )
+                        }
+                    }
+                }
             }
         },
         confirmButton = { TextButton(shapes = ButtonDefaults.shapes(), onClick = onDismiss) { Text(str("btn_close")) } },

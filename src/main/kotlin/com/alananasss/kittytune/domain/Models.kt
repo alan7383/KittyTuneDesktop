@@ -77,162 +77,12 @@
         val caption: String
     )
     
-    data class ActivitiesResponse(val collection: List<ActivityItem>, val next_href: String?)
+
     
-    data class ActivityItem(
-        val type: String,
-        @SerializedName("created_at") val createdAt: String,
-        val user: User?, // user who performed the action
-        val track: Track?, // if linked to a track
-        val playlist: Playlist?, // if linked to a playlist
-        val comment: Comment? // if mention
-    )
-    
-    // --- Private API Messaging Models ---
-    // Based on SoundCloud official app (api-mobile.soundcloud.com)
-
-    data class InboxCollection(
-        val collection: List<InboxConversation>,
-        @SerializedName("_links") val links: Map<String, Link>? = null
-    )
-
-    data class Link(
-        val href: String?
-    )
-
-    data class InboxConversation(
-        val id: String,
-        @SerializedName("last_message") val lastMessage: InboxMessage,
-        @SerializedName("read") val isRead: Boolean,
-        @SerializedName("between") val betweenUsers: List<ConversationParticipant>
-    ) {
-        fun getOtherParticipant(myUrn: String): ConversationParticipant? {
-            return betweenUsers.find { !it.matches(myUrn) }
-        }
-
-        fun getOtherUserUrn(myUrn: String): String? {
-            return getOtherParticipant(myUrn)?.let { it.urn ?: "soundcloud:users:${it.id}" }
-                ?: run {
-                    val myId = myUrn.removePrefix("soundcloud:users:")
-                    id.split(":").find { it != myId }?.let { "soundcloud:users:$it" }
-                }
-        }
-        fun getOtherUsername(myUrn: String): String? {
-            return getOtherParticipant(myUrn)?.username ?: "SoundCloud User"
-        }
-        fun getOtherAvatar(myUrn: String): String? {
-            return getOtherParticipant(myUrn)?.avatarUrl
-        }
-    }
-
-    data class ConversationParticipant(
-        val id: Long? = null,
-        @SerializedName("urn") val urn: String? = null,
-        val permalink: String?,
-        val username: String?,
-        @SerializedName("avatar_url") val avatarUrl: String? = null,
-        @SerializedName("first_name") val firstName: String? = null,
-        @SerializedName("last_name") val lastName: String? = null,
-        @SerializedName("followers_count") val followersCount: Long = 0,
-        @SerializedName("followings_count") val followingsCount: Long = 0,
-        val verified: Boolean = false,
-        @SerializedName("is_pro") val isPro: Boolean = false,
-        val city: String? = null,
-        val country: String? = null
-    ) {
-        fun matches(myUrn: String): Boolean {
-            val normalizedMyUrn = myUrn.removePrefix("soundcloud:users:")
-            if (id != null && id.toString() == normalizedMyUrn) return true
-            if (urn != null && urn.removePrefix("soundcloud:users:") == normalizedMyUrn) return true
-            return false
-        }
-    }
-
-    data class MessageCollection(
-        val collection: List<InboxMessage>,
-        @SerializedName("_links") val links: Map<String, Link>? = null
-    )
-
-    data class InboxMessage(
-        val urn: String,
-        val content: String,
-        @SerializedName("conversation_id") val conversationId: String,
-        val sender: InboxSender?,
-        @SerializedName("sender_type") val senderType: String? = null,
-        @SerializedName("sent_at") val sentAt: String? = null
-    )
-
-    data class InboxSender(
-        @SerializedName("avatar_url") val avatarUrl: String? = null,
-        val username: String,
-        @SerializedName("urn") val urn: String,
-        @SerializedName("avatar_url_template") val avatarUrlTemplate: String? = null,
-        val badges: List<String>? = null,
-        val city: String? = null,
-        val country: String? = null,
-        @SerializedName("country_code") val countryCode: String? = null,
-        @SerializedName("first_name") val firstName: String? = null,
-        @SerializedName("followers_count") val followersCount: Int = 0,
-        @SerializedName("followings_count") val followingsCount: Int = 0,
-        @SerializedName("is_pro") val isPro: Boolean = false,
-        @SerializedName("last_name") val lastName: String? = null,
-        val permalink: String? = null,
-        @SerializedName("tracks_count") val tracksCount: Int = 0,
-        val verified: Boolean = false
-    )
-
-    data class MessageSentResponse(
-        val urn: String
-    )
-
-    // payloads
-    data class SendMessageRequest(
-        val contents: String
-    )
-
-    data class CreateConversationRequest(
-        val participants: List<String>
-    )
-
-    // unread
-    data class UnreadConversationsResponse(
-        @SerializedName("unread_conversation_count") val unreadCount: Int
-    )
-
-    // can-send / can-create
-    data class CanSendResponse(
-        @SerializedName("can_send") val canSend: Boolean,
-        val reason: String? = null
-    )
-
-    data class CanCreateResponse(
-        @SerializedName("can_create") val canCreate: Boolean,
-        val reason: String? = null
-    )
-
     data class MeResponse(
         val user: User
     )
 
-    // configuration
-    data class ConversationsPreferences(
-        val privacy: PrivacySettings
-    )
-
-    data class PrivacySettings(
-        @SerializedName("allows_messages_from_unfollowed_users")
-        val allowsMessagesFromUnfollowedUsers: Boolean
-    )
-
-    // URN helpers
-    fun parseUserIdFromUrn(urn: String): Long? {
-        val prefix = "soundcloud:users:"
-        return if (urn.startsWith(prefix)) {
-            urn.removePrefix(prefix).toLongOrNull()
-        } else null
-    }
-
-    fun formatUserUrn(userId: Long): String = "soundcloud:users:$userId"
     
     // interactions
     data class GraphQlRequest(
@@ -581,8 +431,11 @@
     data class UserPlaylistsResponse(val collection: List<Playlist>, val next_href: String?)
     data class UserCollection(val collection: List<User>, val next_href: String?)
     data class BasicTrackCollection(val collection: List<Track>, val next_href: String?)
+    /** SoundCloud's app's list of a user's reposts, read only for the words they wrote with each (see getUserRepostCaptions). */
+    data class MobileRepostCollection(val collection: List<MobileRepostItem> = emptyList())
+    data class MobileRepostItem(@SerializedName("target_urn") val targetUrn: String? = null, val caption: String? = null)
     data class RepostCollection(val collection: List<RepostItem>, val next_href: String?)
-    data class RepostItem(val type: String, @SerializedName("created_at") val createdAt: String?, val track: Track?, val playlist: Playlist?)
+    data class RepostItem(val type: String, @SerializedName("created_at") val createdAt: String?, val track: Track?, val playlist: Playlist?, val caption: String? = null)
     data class StationLibraryResponse(val collection: List<StationLibraryItem>, val next_href: String?)
     data class StationLibraryItem(
         @SerializedName("created_at") val createdAt: String?,
@@ -717,7 +570,8 @@
         @SerializedName("playlist_type") val playlistType: String? = null,
         @SerializedName("release_date") val releaseDate: String? = null,
         @SerializedName("likes_count") val likesCount: Int? = 0,
-        @SerializedName("kind") val kind: String? = null
+        @SerializedName("kind") val kind: String? = null,
+        @SerializedName("reposts_count") val repostsCount: Int? = null,
     ) {
         val isRealAlbum: Boolean
             get() = isAlbum ||
@@ -785,6 +639,13 @@
     
     // user
     @Immutable
+    data class ProfileSocialLink(
+        val title: String? = null,
+        val network: String = "other",
+        val url: String,
+    )
+
+    @Immutable
     data class User(
         val id: Long,
         val username: String?,
@@ -796,8 +657,8 @@
         @SerializedName("last_name", alternate = ["lastName"]) val lastName: String? = null,
         @SerializedName("followers_count", alternate = ["followersCount"]) val followersCount: Int = 0,
         @SerializedName("followings_count", alternate = ["followingsCount"]) val followingsCount: Int = 0,
-        @SerializedName("track_count", alternate = ["tracksCount", "trackCount"]) val trackCount: Int = 0,
-        @SerializedName("playlist_count", alternate = ["playlistCount", "public_playlists_count", "publicPlaylistsCount"]) val playlistCount: Int = 0,
+        @SerializedName("track_count", alternate = ["tracksCount", "trackCount", "tracks_count"]) val trackCount: Int = 0,
+        @SerializedName("playlist_count", alternate = ["playlistCount", "public_playlists_count", "publicPlaylistsCount", "playlists_count"]) val playlistCount: Int = 0,
         @SerializedName("description") val description: String? = null,
         @SerializedName("permalink_url", alternate = ["permalinkUrl"]) val permalinkUrl: String? = null,
         @SerializedName("permalink") val permalink: String? = null,
@@ -808,6 +669,8 @@
         @SerializedName("public_favorites_count") private val _publicFavoritesCount: Int? = 0,
         @SerializedName("likes_count") private val _likesCount: Int? = 0,
         @SerializedName("favorites_count") private val _favoritesCount: Int? = 0,
+        @SerializedName("user_avatar_url_template", alternate = ["userAvatarUrlTemplate", "avatar_url_template"]) val userAvatarUrlTemplate: String? = null,
+        @SerializedName("visual_url_template", alternate = ["visualUrlTemplate"]) val visualUrlTemplate: String? = null,
         @SerializedName("urn") val urn: String? = null
     ) {
         val isArtist: Boolean
@@ -820,7 +683,9 @@
                 (_favoritesCount ?: 0) > 0 -> _favoritesCount!!
                 else -> 0
             }
-        val bannerUrl: String? get() = visuals?.visuals?.firstOrNull()?.visualUrl
+        val bannerUrl: String?
+            get() = visuals?.visuals?.firstOrNull()?.visualUrl?.takeIf { it.isNotBlank() }
+                ?: visualUrlTemplate?.takeIf { it.isNotBlank() }?.replace("{size}", "t2480x520")
         
         // Helper to get ID from URN if ID is 0
         val numericId: Long

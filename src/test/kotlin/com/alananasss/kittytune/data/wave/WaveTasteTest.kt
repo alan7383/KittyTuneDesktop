@@ -1,11 +1,36 @@
 package com.alananasss.kittytune.data.wave
 
+import com.alananasss.kittytune.core.Prefs
 import com.alananasss.kittytune.domain.Track
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
+import org.junit.After
+import org.junit.Before
 import org.junit.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class WaveTasteTest {
+
+    private var savedPrefs: Map<String, JsonElement>? = null
+
+    @Before
+    fun isolateWaveTastePrefs() {
+        savedPrefs = Prefs.flow.value
+        Prefs.remove("wave_feature_scores")
+        WaveTaste.resetForTest()
+    }
+
+    @After
+    fun restoreWaveTastePrefs() {
+        WaveTaste.resetForTest()
+        savedPrefs?.let { saved ->
+            val raw = (saved["wave_feature_scores"] as? JsonPrimitive)?.contentOrNull
+            val cleaned = if (raw?.contains("zz-test-") == true) saved - "wave_feature_scores" else saved
+            Prefs.restore(cleaned)
+        }
+    }
 
     private fun track(id: Long, title: String, genre: String? = null) =
         Track(id = id, title = title, artworkUrl = null, durationMs = 180_000L, user = null, genre = genre)

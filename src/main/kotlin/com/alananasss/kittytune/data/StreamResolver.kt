@@ -100,14 +100,15 @@ private object ExtractorDownloader : Downloader() {
             else -> throw IOException("unsupported http method: ${request.httpMethod()}")
         }
 
-        val response = client.newCall(okHttpRequest.build()).execute()
-        return Response(
-            response.code,
-            response.message,
-            response.headers.toMultimap(),
-            response.body?.string(),
-            response.request.url.toString()
-        )
+        return client.newCall(okHttpRequest.build()).execute().use { response ->
+            Response(
+                response.code,
+                response.message,
+                response.headers.toMultimap(),
+                response.body?.string(),
+                response.request.url.toString()
+            )
+        }
     }
 }
 
@@ -766,26 +767,31 @@ object StreamResolver {
                 Config.CLIENT_ID
             }
 
+            var streamInfoResponse: okhttp3.Response? = null
             try {
-                var response = streamClient.newCall(buildStreamInfoRequest(urlWithClientId(primaryClientId), mutableToken)).execute()
+                streamInfoResponse = streamClient.newCall(buildStreamInfoRequest(urlWithClientId(primaryClientId), mutableToken)).execute()
 
-                if (!response.isSuccessful && response.code !in 300..399 && isAuthFailure(response.code)) {
+                if (!streamInfoResponse.isSuccessful && streamInfoResponse.code !in 300..399 && isAuthFailure(streamInfoResponse.code)) {
                     val refreshedToken = SessionManager.awaitFreshAccessToken(staleToken = mutableToken, force = true)
                     if (!refreshedToken.isNullOrEmpty() && refreshedToken != mutableToken) {
-                        response.close()
+                        streamInfoResponse.close()
+                        streamInfoResponse = null
                         mutableToken = refreshedToken
-                        response = streamClient.newCall(buildStreamInfoRequest(urlWithClientId(Config.OFFICIAL_CLIENT_ID), mutableToken)).execute()
+                        streamInfoResponse = streamClient.newCall(buildStreamInfoRequest(urlWithClientId(Config.OFFICIAL_CLIENT_ID), mutableToken)).execute()
                     } else if (!mutableToken.isNullOrEmpty()) {
-                        response.close()
+                        streamInfoResponse.close()
+                        streamInfoResponse = null
                         mutableToken = null
-                        response = streamClient.newCall(buildStreamInfoRequest(urlWithClientId(Config.CLIENT_ID), null)).execute()
+                        streamInfoResponse = streamClient.newCall(buildStreamInfoRequest(urlWithClientId(Config.CLIENT_ID), null)).execute()
                     }
-                    if (!response.isSuccessful && response.code !in 300..399 && isAuthFailure(response.code) && Config.CLIENT_ID != Config.OFFICIAL_CLIENT_ID) {
-                        response.close()
-                        response = streamClient.newCall(buildStreamInfoRequest(urlWithClientId(Config.OFFICIAL_CLIENT_ID), null)).execute()
+                    if (!streamInfoResponse.isSuccessful && streamInfoResponse.code !in 300..399 && isAuthFailure(streamInfoResponse.code) && Config.CLIENT_ID != Config.OFFICIAL_CLIENT_ID) {
+                        streamInfoResponse.close()
+                        streamInfoResponse = null
+                        streamInfoResponse = streamClient.newCall(buildStreamInfoRequest(urlWithClientId(Config.OFFICIAL_CLIENT_ID), null)).execute()
                     }
                 }
 
+                val response = streamInfoResponse
                 var streamInfoUrl: String? = null
                 var licenseAuthToken: String? = null
 
@@ -800,9 +806,11 @@ object StreamResolver {
                     } else null
                     licenseAuthToken = response.header("x-sc-license-auth-token")
                     response.close()
+                    streamInfoResponse = null
                 } else if (response.isSuccessful) {
                     val body = response.body?.string()
                     response.close()
+                    streamInfoResponse = null
                     if (!body.isNullOrEmpty()) {
                         try {
                             val json = JSONObject(body)
@@ -814,6 +822,7 @@ object StreamResolver {
                     }
                 } else {
                     response.close()
+                    streamInfoResponse = null
                     continue
                 }
 
@@ -848,12 +857,9 @@ object StreamResolver {
                 }
 
                 val finalRequest = okhttp3.Request.Builder().url(streamInfoUrl).build()
-                val finalResponse = client.newCall(finalRequest).execute()
-                finalResponse.body?.close()
-
-                if (!finalResponse.isSuccessful) continue
-
-                val finalUrl = finalResponse.request.url.toString()
+                val finalUrl = client.newCall(finalRequest).execute().use { finalResponse ->
+                    if (!finalResponse.isSuccessful) null else finalResponse.request.url.toString()
+                } ?: continue
                 val finalMime = when {
                     finalUrl.contains(".mp3") -> "audio/mpeg"
                     finalUrl.contains(".m4a") || finalUrl.contains(".mp4") -> "audio/mp4"
@@ -865,6 +871,8 @@ object StreamResolver {
             } catch (e: Exception) {
                 e.printStackTrace()
                 continue
+            } finally {
+                runCatching { streamInfoResponse?.close() }
             }
         }
 
