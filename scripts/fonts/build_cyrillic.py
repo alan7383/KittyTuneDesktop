@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: OFL-1.1
 """Build the bundled KittyTune Flex TTF using Python 3.10+, fontTools and NumPy.
 
-Run python scripts/build_cyrillic.py from the checkout. The unmodified
+Run python scripts/fonts/build_cyrillic.py from the checkout. The unmodified
 Google Sans Flex 3.007 is the input to this build.
 """
 
@@ -24,9 +24,9 @@ from cyrillic_spacing import fit_cyrillic_text
 from letter_clearance import build_clearance_kerning
 
 
-ROOT = Path(__file__).resolve().parents[1]
-SOURCE = ROOT / "scripts/google_sans_flex_original.ttf"
-OUTPUT = ROOT / "fonts/KittyTuneFlex.ttf"
+ROOT = Path(__file__).resolve().parents[2]
+SOURCE = ROOT / "scripts/fonts/google_sans_flex_original.ttf"
+OUTPUT = ROOT / "src/main/resources/fonts/kittytune_flex.ttf"
 RUBLE = 0x20BD
 
 
@@ -625,8 +625,8 @@ def _build_cyrillic_kern(font, glyphs, added, designs, locations, varying, text_
         (("LOW_GHE_UP",), ("P_PERIOD",), -150, "overhang"),
         (("LOW_GHE_UP",), ("P_COMMA",), -135, "overhang"),
 
-        (("LOW_TE",), ("LOW_ROUND", "LOW_EO", "LOW_DL"), -28, "text_overhang"),
-        (("LOW_TE",), ("LOW_STEM", "LOW_ACC"), -32, "text_overhang"),
+        (("LOW_TE",), ("LOW_ROUND", "LOW_EO", "LOW_DL"), -50, "text_overhang"),
+        (("LOW_TE",), ("LOW_STEM", "LOW_ACC"), -62, "text_overhang"),
         (("LOW_TE",), ("CAP_T", "CAP_Y_HOMO", "CAP_Y_CYR", "CAP_A", "CAP_DL"), -68, "overhang"),
         (("LOW_TE",), ("P_PERIOD", "P_COMMA"), -50, "overhang"),
 
