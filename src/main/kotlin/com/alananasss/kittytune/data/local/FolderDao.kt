@@ -11,12 +11,14 @@ class FolderDao(private val db: AppDatabase) {
         val parentFolderId = rs.getLong("parentFolderId").let { if (rs.wasNull()) null else it }
         val isPinned = rs.getInt("isPinned") == 1
         val createdAt = rs.getLong("createdAt")
+        val localCoverPath = rs.getString("localCoverPath")
         return LibraryFolder(
             id = id,
             name = name,
             parentFolderId = parentFolderId,
             isPinned = isPinned,
-            createdAt = createdAt
+            createdAt = createdAt,
+            localCoverPath = localCoverPath
         )
     }
 
@@ -35,20 +37,23 @@ class FolderDao(private val db: AppDatabase) {
 
     suspend fun insertFolder(folder: LibraryFolder): Long {
         db.exec(
-            "INSERT INTO library_folders(name, parentFolderId, isPinned, createdAt) VALUES(?, ?, ?, ?)",
-            folder.name, folder.parentFolderId, folder.isPinned, folder.createdAt
+            "INSERT INTO library_folders(name, parentFolderId, isPinned, createdAt, localCoverPath) VALUES(?, ?, ?, ?, ?)",
+            folder.name, folder.parentFolderId, folder.isPinned, folder.createdAt, folder.localCoverPath
         )
         return db.scalarLong("SELECT last_insert_rowid()")
     }
 
     suspend fun updateFolder(folder: LibraryFolder) =
         db.exec(
-            "UPDATE library_folders SET name = ?, parentFolderId = ?, isPinned = ? WHERE id = ?",
-            folder.name, folder.parentFolderId, folder.isPinned, folder.id
+            "UPDATE library_folders SET name = ?, parentFolderId = ?, isPinned = ?, localCoverPath = ? WHERE id = ?",
+            folder.name, folder.parentFolderId, folder.isPinned, folder.localCoverPath, folder.id
         )
 
     suspend fun renameFolder(folderId: Long, newName: String) =
         db.exec("UPDATE library_folders SET name = ? WHERE id = ?", newName, folderId)
+
+    suspend fun updateFolderCover(folderId: Long, localCoverPath: String?) =
+        db.exec("UPDATE library_folders SET localCoverPath = ? WHERE id = ?", localCoverPath, folderId)
 
     suspend fun setFolderPinned(folderId: Long, isPinned: Boolean) =
         db.exec("UPDATE library_folders SET isPinned = ? WHERE id = ?", isPinned, folderId)

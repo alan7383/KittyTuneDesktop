@@ -125,7 +125,6 @@ import kotlin.math.roundToInt
         onClose: () -> Unit
     ) {
         val isSearching = viewModel.isSearchingLyrics
-        val currentTrack = viewModel.uiCurrentTrack
         var showQuickSettingsDialog by remember { mutableStateOf(false) }
         var showUploadYamlDialog by remember { mutableStateOf(false) }
 
@@ -155,62 +154,17 @@ import kotlin.math.roundToInt
             onBack = onClose,
         )
 
-        Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainerLow)) {
+        // On the column's own surface: a tint of its own made the lyrics look like a card laid over the page.
+        Box(modifier = Modifier.fillMaxSize()) {
 
             Scaffold(
                 containerColor = Color.Transparent,
                 topBar = {
+                    // No cover, title or artist here: the player bar right under it already says what is playing,
+                    // and a second copy above the words pulled the eye away from them (tester round, item 6). The
+                    // full screen keeps its own header, where the player bar is hidden.
                     CenterAlignedTopAppBar(
-                        title = {
-                            if (currentTrack != null) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    modifier = Modifier.padding(horizontal = 8.dp)
-                                ) {
-                                    AsyncImage(
-                                        model = currentTrack.fullResArtwork,
-                                        contentDescription = null,
-                                        modifier = Modifier
-                                            .size(36.dp)
-                                            .clip(RoundedCornerShape(8.dp)),
-                                        contentScale = ContentScale.Crop
-                                    )
-                                    Spacer(Modifier.width(10.dp))
-                                    Column(horizontalAlignment = Alignment.Start) {
-                                        Text(
-                                            text = currentTrack.title.orEmpty(),
-                                            style = MaterialTheme.typography.titleMedium,
-                                            fontWeight = FontWeight.Bold,
-                                            color = MaterialTheme.colorScheme.onSurface,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                        Row(verticalAlignment = Alignment.CenterVertically) {
-                                            ArtistLinkText(
-                                                track = currentTrack,
-                                                onArtistClick = viewModel::navigateToTrackArtist,
-                                                text = currentTrack.displayArtist.ifBlank { currentTrack.user?.username.orEmpty() },
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                hoverColor = MaterialTheme.colorScheme.onSurface,
-                                                modifier = Modifier.weight(1f, fill = false)
-                                            )
-                                            if (currentTrack.user?.verified == true) {
-                                                Spacer(Modifier.width(3.dp))
-                                                Icon(Icons.Rounded.Verified, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(12.dp))
-                                            }
-                                        }
-                                    }
-                                }
-                            } else {
-                                Text(
-                                    str("player_lyrics"),
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                            }
-                        },
+                        title = {},
                         actions = {
                             IconButton(shapes = IconButtonDefaults.shapes(), onClick = { showQuickSettingsDialog = true }) {
                                 Icon(Icons.Rounded.Tune, str("pref_lyrics_title"), tint = MaterialTheme.colorScheme.onSurface)
@@ -260,21 +214,33 @@ import kotlin.math.roundToInt
                             } else {
                                 EmptyLyricsState(onManualSearch = { viewModel.isSearchingLyrics = true })
                             }
-                        } else if (snap.lines.isNotEmpty()) {
-                            LyricsEnhanced(
-                                viewModel = viewModel,
-                                textColorOverride = null,
-                                contentPosition = viewModel.lyricsCentralPosition,
-                                linesOverride = snap.lines,
-                                plainTextOverride = snap.plainText,
-                                trackKeyOverride = snap.trackKey,
-                            )
                         } else {
-                            PlainLyricsView(
-                                viewModel,
-                                contentPosition = viewModel.lyricsCentralPosition,
-                                plainTextOverride = snap.plainText,
-                            )
+                            // On a wide window the words used to run edge to edge at the same size, which read as a
+                            // stretched phone layout. They keep a readable measure instead, centred, and grow a
+                            // little with the room they have.
+                            val readableWidth = centralLyricsWidth(this@BoxWithConstraints.maxWidth)
+                            val baseFont = viewModel.fontSizeFor(isFullScreen = false, isSidebar = false)
+                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+                                Box(Modifier.width(readableWidth).fillMaxHeight()) {
+                                    if (snap.lines.isNotEmpty()) {
+                                        LyricsEnhanced(
+                                            viewModel = viewModel,
+                                            textColorOverride = null,
+                                            fontSizeOverride = baseFont * centralLyricsFontGrowth(this@BoxWithConstraints.maxWidth),
+                                            contentPosition = viewModel.lyricsCentralPosition,
+                                            linesOverride = snap.lines,
+                                            plainTextOverride = snap.plainText,
+                                            trackKeyOverride = snap.trackKey,
+                                        )
+                                    } else {
+                                        PlainLyricsView(
+                                            viewModel,
+                                            contentPosition = viewModel.lyricsCentralPosition,
+                                            plainTextOverride = snap.plainText,
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -282,6 +248,18 @@ import kotlin.math.roundToInt
         }
     }
     
+    /** How wide the Central view's words run: all of a narrow column, about two thirds of a wide one. */
+    internal fun centralLyricsWidth(available: androidx.compose.ui.unit.Dp): androidx.compose.ui.unit.Dp =
+        (available * 0.68f).coerceIn(CENTRAL_LYRICS_MIN_WIDTH, CENTRAL_LYRICS_MAX_WIDTH).coerceAtMost(available)
+
+    /** How much bigger than the chosen size the Central view's words get on a wide column: up to a quarter. */
+    internal fun centralLyricsFontGrowth(available: androidx.compose.ui.unit.Dp): Float =
+        1f + ((available.value - CENTRAL_LYRICS_GROW_FROM.value) / 2400f).coerceIn(0f, 0.25f)
+
+    private val CENTRAL_LYRICS_MIN_WIDTH = 640.dp
+    private val CENTRAL_LYRICS_MAX_WIDTH = 1040.dp
+    private val CENTRAL_LYRICS_GROW_FROM = 900.dp
+
     @Composable
     fun SyncedLyricsView(viewModel: PlayerViewModel) {
         val lyrics = viewModel.lyricsLines

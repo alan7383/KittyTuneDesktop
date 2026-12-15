@@ -129,6 +129,14 @@ object WaveTaste {
         sessionBases.clear()
     }
 
+    /** Clears learned scores and session state for isolated unit tests. */
+    @Synchronized
+    internal fun resetForTest() {
+        longTerm.clear()
+        session.clear()
+        sessionBases.clear()
+    }
+
     @Synchronized
     fun score(track: Track, bpm: Int?): Float {
         // No artist name: nothing to learn about the artist, and every such song would share one score.

@@ -46,7 +46,8 @@ fun AvatarCropDialog(
     bitmap: Image?,
     username: String = "",
     onDismiss: () -> Unit,
-    onSave: (Image) -> Unit
+    onSave: (Image) -> Unit,
+    description: String = str("profile_avatar_upload_desc")
 ) {
     if (bitmap == null) {
         onDismiss()
@@ -87,7 +88,7 @@ fun AvatarCropDialog(
                     Spacer(Modifier.height(8.dp))
                 }
                 Text(
-                    text = str("profile_avatar_upload_desc"),
+                    text = description,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

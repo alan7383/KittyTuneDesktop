@@ -356,6 +356,7 @@ private fun RecognitionButton(navController: NavController, playerViewModel: Pla
                         modifier = Modifier.size(width = 400.dp, height = 560.dp),
                     ) {
                         com.alananasss.kittytune.ui.recognition.RecognitionScreen(
+                            popup = true,
                             onBackClick = close,
                             playerViewModel = playerViewModel,
                             onNavigate = { dest ->

@@ -1,223 +1,370 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+
 package com.alananasss.kittytune.ui.profile
 
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Send
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.Link
+import androidx.compose.material.icons.rounded.Verified
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LoadingIndicator
+import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.Typography
+import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
-import com.alananasss.kittytune.core.EscapableAlertDialog
+import androidx.compose.ui.unit.sp
 import com.alananasss.kittytune.core.Toaster
 import com.alananasss.kittytune.core.str
 import com.alananasss.kittytune.domain.getHighResAvatarUrl
 import com.alananasss.kittytune.domain.isDefaultAvatar
+import com.alananasss.kittytune.core.EscapableAlertDialog
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.jetbrains.skia.EncodedImageFormat
 import java.net.URI
 
-/** What the share card shows about an artist. */
+/** What the share card says about an artist. */
 internal class ArtistShareCard(
     val name: String,
-    val followers: String?,
+    val verified: Boolean,
+    /** Listeners, followers, songs, where they are from: one pill each. */
+    val facts: List<String>,
     val avatarUrl: String?,
-    val topTracks: List<String>,
-    val accentArgb: Int,
     val link: String,
 )
 
-private const val CARD_W = 900
-private const val CARD_H = 560
+/** The card's three looks, all from the portrait's colour: its light tonal scheme, its dark one, and full colour. */
+private enum class CardLook(val labelKey: String) { TONAL("artist_share_look_tonal"), DARK("artist_share_look_dark"), VIVID("artist_share_look_vivid") }
+
+private val CARD_WIDTH = 360.dp
+private val CARD_HEIGHT = 480.dp
+private const val EXPORT_DENSITY = 3f
 
 /**
- * The share window of an artist's page: a card with the portrait, the name, the followers and the three most played
- * songs, which can be copied as a picture, and the plain link underneath.
+ * Sharing an artist: a card in the app's Material 3 Expressive language rather than a gradient with a list of
+ * songs. The portrait is cut to a cookie in a ring, two large Material shapes sit behind it in the portrait's own
+ * colours, the name is set large over the artist's facts as pills, and a QR code textured with the portrait leads
+ * to their page. It comes in three looks from the portrait's colour, and can be copied or saved as a picture, or
+ * the link copied. The card is laid out by Compose offscreen, so what is copied is exactly the preview, sharper.
  */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-internal fun ArtistShareDialog(card: ArtistShareCard, onDismiss: () -> Unit) {
-    var image by remember { mutableStateOf<org.jetbrains.skia.Image?>(null) }
-    LaunchedEffect(card) { image = withContext(Dispatchers.IO) { renderArtistCard(card) } }
-    val bitmap = remember(image) { image?.toComposeImageBitmap() }
+internal fun ArtistShareDialog(card: ArtistShareCard, onDismiss: () -> Unit, canMessage: Boolean = false) {
+    var avatar by remember(card) { mutableStateOf<org.jetbrains.skia.Image?>(null) }
+    var qr by remember(card) { mutableStateOf<ImageBitmap?>(null) }
+    var seed by remember(card) { mutableStateOf<Color?>(null) }
+    var look by remember { mutableStateOf(CardLook.TONAL) }
+    val scope = rememberCoroutineScope()
+    LaunchedEffect(card) {
+        withContext(Dispatchers.IO) {
+            val image = card.avatarUrl?.let(::loadImage)
+            avatar = image
+            seed = card.avatarUrl?.let { com.alananasss.kittytune.ui.player.ArtworkPalette.dominantColorCached(it, preferLight = false) }
+            // Plain black modules: textured with the portrait, a pale picture left grey squares on white that no camera
+            // could read. The portrait goes in the middle instead, in the space the code leaves free for it.
+            qr = artistQr(card.link)
+        }
+    }
+    val avatarBitmap = remember(avatar) { avatar?.toComposeImageBitmap() }
+    val app = MaterialTheme.colorScheme
+    val light = cardScheme(seed ?: app.primary, dark = false, vivid = false)
+    val dark = cardScheme(seed ?: app.primary, dark = true, vivid = false)
+    val vivid = cardScheme(seed ?: app.primary, dark = true, vivid = true)
+    val scheme = when (look) { CardLook.TONAL -> light; CardLook.DARK -> dark; CardLook.VIVID -> vivid }
+    val typography = MaterialTheme.typography
+
+    fun png(): ByteArray = renderArtistCard(card, avatarBitmap, qr, scheme, look == CardLook.VIVID, typography)
 
     EscapableAlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(str("artist_share_title"), fontWeight = androidx.compose.ui.text.font.FontWeight.Bold) },
+        title = { Text(str("artist_share_title"), fontWeight = FontWeight.Black) },
         text = {
-            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                val shape = RoundedCornerShape(20.dp)
-                if (bitmap != null) {
-                    Image(
-                        bitmap = bitmap,
-                        contentDescription = null,
-                        contentScale = ContentScale.FillWidth,
-                        modifier = Modifier.fillMaxWidth().clip(shape),
-                    )
-                } else {
-                    Row(Modifier.fillMaxWidth().height(180.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                        CircularProgressIndicator()
+            Row(horizontalArrangement = Arrangement.spacedBy(24.dp), verticalAlignment = Alignment.Top) {
+                Box(Modifier.width(CARD_WIDTH * 0.8f).height(CARD_HEIGHT * 0.8f).clip(RoundedCornerShape(28.dp))) {
+                    // The real card, laid out at its own size and scaled down for the preview.
+                    Box(Modifier.requiredSize(CARD_WIDTH, CARD_HEIGHT).align(Alignment.Center).graphicsLayer { scaleX = 0.8f; scaleY = 0.8f }) {
+                        ArtistCard(card, avatarBitmap, qr, scheme, look == CardLook.VIVID, typography)
+                    }
+                    if (avatar == null && card.avatarUrl != null) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { LoadingIndicator() }
                     }
                 }
-                Button(
-                    onClick = {
-                        image?.let {
-                            com.alananasss.kittytune.core.AppClipboard.setPng(com.alananasss.kittytune.core.image.SkiaImages.encode(it, com.alananasss.kittytune.core.image.SkiaImages.Format.PNG))
-                            Toaster.show(str("artist_share_image_copied"))
+                Column(Modifier.width(250.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(str("artist_share_look"), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = app.onSurfaceVariant)
+                    // Each look as its own swatch, in its own colours: the choice is seen, not read.
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        listOf(CardLook.TONAL to light, CardLook.DARK to dark, CardLook.VIVID to vivid).forEach { (l, s) ->
+                            val selected = look == l
+                            Column(
+                                Modifier.weight(1f).clip(RoundedCornerShape(18.dp))
+                                    .background(if (selected) app.secondaryContainer else Color.Transparent)
+                                    .clickable { look = l }
+                                    .padding(vertical = 8.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                            ) {
+                                Box(
+                                    Modifier.size(44.dp).clip(MaterialShapes.Cookie9Sided.toShape())
+                                        .background(if (l == CardLook.VIVID) s.primaryContainer else s.surfaceContainer),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Box(Modifier.size(18.dp).clip(CircleShape).background(s.primary), contentAlignment = Alignment.Center) {
+                                        if (selected) Icon(Icons.Rounded.Check, null, tint = s.onPrimary, modifier = Modifier.size(13.dp))
+                                    }
+                                }
+                                Spacer(Modifier.height(6.dp))
+                                Text(
+                                    str(l.labelKey),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                    color = if (selected) app.onSecondaryContainer else app.onSurfaceVariant,
+                                    maxLines = 1,
+                                )
+                            }
                         }
-                    },
-                    enabled = image != null,
-                    shapes = ButtonDefaults.shapes(),
-                    modifier = Modifier.fillMaxWidth().height(48.dp),
-                ) { Text(str("artist_share_copy_image")) }
-                FilledTonalButton(
-                    onClick = {
-                        com.alananasss.kittytune.core.AppClipboard.setText(card.link)
-                        Toaster.confirm(str("artist_link_copied"))
-                    },
-                    shapes = ButtonDefaults.shapes(),
-                    modifier = Modifier.fillMaxWidth().height(48.dp),
-                ) {
-                    Text(card.link, maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSecondaryContainer)
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Button(
+                        onClick = {
+                            scope.launch {
+                                val bytes = withContext(Dispatchers.Default) { runCatching { png() }.getOrNull() } ?: return@launch
+                                com.alananasss.kittytune.core.AppClipboard.setPng(bytes)
+                                Toaster.show(str("artist_share_image_copied"))
+                            }
+                        },
+                        shapes = ButtonDefaults.shapes(),
+                        modifier = Modifier.fillMaxWidth().height(48.dp),
+                    ) {
+                        Icon(Icons.Rounded.ContentCopy, null, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(8.dp))
+                        Text(str("artist_share_copy_image"), maxLines = 1)
+                    }
+                    FilledTonalButton(
+                        onClick = {
+                            scope.launch {
+                                val bytes = withContext(Dispatchers.Default) { runCatching { png() }.getOrNull() } ?: return@launch
+                                val safe = card.name.replace(Regex("""[\\/:*?"<>|]"""), "").trim().ifBlank { "KittyTune" }
+                                val chosen = com.alananasss.kittytune.core.NativeFileDialog.saveFile(str("share_card_save_image"), "$safe.png", "png") ?: return@launch
+                                val file = if (chosen.name.endsWith(".png", true)) chosen else java.io.File(chosen.parentFile, "${chosen.name}.png")
+                                withContext(Dispatchers.IO) { file.writeBytes(bytes) }
+                                Toaster.confirm(str("artist_share_saved"))
+                            }
+                        },
+                        shapes = ButtonDefaults.shapes(),
+                        modifier = Modifier.fillMaxWidth().height(48.dp),
+                    ) {
+                        Icon(Icons.Rounded.Download, null, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(8.dp))
+                        Text(str("share_card_save_image"), maxLines = 1)
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            com.alananasss.kittytune.core.AppClipboard.setText(card.link)
+                            Toaster.confirm(str("artist_link_copied"))
+                        },
+                        shapes = ButtonDefaults.shapes(),
+                        modifier = Modifier.fillMaxWidth().height(48.dp),
+                    ) {
+                        Icon(Icons.Rounded.Link, null, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(8.dp))
+                        Text(str("artist_share_copy_link"), maxLines = 1)
+                    }
+                    if (canMessage && card.link.contains("soundcloud.com")) {
+                        OutlinedButton(
+                            onClick = {
+                                onDismiss()
+                                com.alananasss.kittytune.ui.messages.MessageShare.open(
+                                    com.alananasss.kittytune.ui.messages.ShareInMessage(card.name, str("generic_artist"), card.avatarUrl, card.link, roundArtwork = true)
+                                )
+                            },
+                            shapes = ButtonDefaults.shapes(),
+                            modifier = Modifier.fillMaxWidth().height(48.dp),
+                        ) {
+                            Icon(Icons.AutoMirrored.Rounded.Send, null, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(8.dp))
+                            Text(str("messages_send_in_message"), maxLines = 1)
+                        }
+                    }
                 }
-                Spacer(Modifier.width(1.dp))
             }
         },
         confirmButton = { TextButton(shapes = ButtonDefaults.shapes(), onClick = onDismiss) { Text(str("btn_close")) } },
     )
 }
 
-/** Paints the card with Skia: it needs no window, and what is copied is exactly what the dialog shows. */
-internal fun renderArtistCard(card: ArtistShareCard): org.jetbrains.skia.Image {
-    val accent = card.accentArgb or (0xFF shl 24)
-    val dark = rgb(16, 16, 20)
-    val surface = org.jetbrains.skia.Surface.makeRasterN32Premul(CARD_W, CARD_H)
-    surface.use {
-        val canvas = it.canvas
-        canvas.clear(0)
-        canvas.save()
-        canvas.clipRRect(org.jetbrains.skia.RRect.makeXYWH(0f, 0f, CARD_W.toFloat(), CARD_H.toFloat(), 24f), true)
-        org.jetbrains.skia.Paint().use { bg ->
-            bg.shader = com.alananasss.kittytune.core.image.SkiaDraw.linearGradient(
-                0f, 0f, CARD_W.toFloat(), CARD_H.toFloat(), intArrayOf(mix(dark, accent, 0.55f), mix(dark, accent, 0.12f)),
-            )
-            canvas.drawRect(org.jetbrains.skia.Rect.makeWH(CARD_W.toFloat(), CARD_H.toFloat()), bg)
-        }
+@Composable
+private fun cardScheme(seed: Color, dark: Boolean, vivid: Boolean): ColorScheme = com.materialkolor.rememberDynamicColorScheme(
+    seedColor = seed,
+    isDark = dark,
+    isAmoled = false,
+    style = if (vivid) com.materialkolor.PaletteStyle.Vibrant else com.materialkolor.PaletteStyle.TonalSpot,
+    specVersion = com.materialkolor.dynamiccolor.ColorSpec.SpecVersion.SPEC_2025,
+    platform = com.materialkolor.scheme.DynamicScheme.Platform.PHONE,
+)
 
-        val avatar = card.avatarUrl?.let(::loadImage)
-        val size = 220
-        val ax = 56
-        val ay = 56
-        canvas.save()
-        canvas.clipRRect(org.jetbrains.skia.RRect.makeOvalLTRB(ax.toFloat(), ay.toFloat(), (ax + size).toFloat(), (ay + size).toFloat()), true)
-        val avatarBox = org.jetbrains.skia.Rect.makeXYWH(ax.toFloat(), ay.toFloat(), size.toFloat(), size.toFloat())
-        if (avatar != null) {
-            canvas.drawImageRect(
-                avatar, org.jetbrains.skia.Rect.makeWH(avatar.width.toFloat(), avatar.height.toFloat()), avatarBox,
-                org.jetbrains.skia.SamplingMode.CATMULL_ROM, null, true,
-            )
-        } else {
-            org.jetbrains.skia.Paint().use { p -> p.color = mix(dark, accent, 0.5f); canvas.drawRect(avatarBox, p) }
+/** The card itself, at its own size, in its own scheme. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ArtistCard(card: ArtistShareCard, avatar: ImageBitmap?, qr: ImageBitmap?, scheme: ColorScheme, vivid: Boolean, typography: Typography) {
+    MaterialTheme(colorScheme = scheme, typography = typography) {
+        val bg = if (vivid) scheme.primaryContainer else scheme.surfaceContainer
+        val on = if (vivid) scheme.onPrimaryContainer else scheme.onSurface
+        val onVariant = if (vivid) scheme.onPrimaryContainer.copy(alpha = 0.8f) else scheme.onSurfaceVariant
+        val shapeA = if (vivid) scheme.primary.copy(alpha = 0.35f) else scheme.primaryContainer
+        val shapeB = if (vivid) scheme.tertiary.copy(alpha = 0.4f) else scheme.tertiaryContainer
+        Box(Modifier.size(CARD_WIDTH, CARD_HEIGHT).background(bg)) {
+            Box(Modifier.offset(x = 170.dp, y = (-70).dp).size(280.dp).rotate(14f).clip(MaterialShapes.Sunny.toShape()).background(shapeA))
+            Box(Modifier.offset(x = (-90).dp, y = 330.dp).size(200.dp).rotate(-10f).clip(MaterialShapes.Cookie12Sided.toShape()).background(shapeB))
+            Column(Modifier.fillMaxSize().padding(26.dp)) {
+                val cookie = MaterialShapes.Cookie9Sided.toShape()
+                Box(Modifier.size(132.dp).clip(cookie).background(bg), contentAlignment = Alignment.Center) {
+                    if (avatar != null) {
+                        Image(avatar, null, contentScale = ContentScale.Crop, modifier = Modifier.size(118.dp).clip(cookie))
+                    } else {
+                        Box(Modifier.size(118.dp).clip(cookie).background(scheme.secondaryContainer))
+                    }
+                }
+                Spacer(Modifier.height(14.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        str("generic_artist").uppercase(),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 2.sp,
+                        color = if (vivid) on else scheme.primary,
+                    )
+                    if (card.verified) {
+                        Spacer(Modifier.width(6.dp))
+                        Icon(Icons.Rounded.Verified, null, tint = if (vivid) on else scheme.primary, modifier = Modifier.size(16.dp))
+                    }
+                }
+                Text(
+                    card.name,
+                    style = MaterialTheme.typography.headlineLarge.copy(fontWeight = FontWeight.Black, letterSpacing = (-0.5).sp, lineHeight = 34.sp),
+                    color = on,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(Modifier.height(12.dp))
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    card.facts.take(2).forEach { fact ->
+                        Text(
+                            fact,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = on,
+                            maxLines = 1,
+                            modifier = Modifier.clip(CircleShape)
+                                .background(if (vivid) scheme.onPrimaryContainer.copy(alpha = 0.12f) else scheme.surfaceContainerHighest)
+                                .padding(horizontal = 11.dp, vertical = 6.dp),
+                        )
+                    }
+                }
+                Spacer(Modifier.weight(1f))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        Modifier.size(84.dp).clip(RoundedCornerShape(22.dp)).background(Color.White).padding(6.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (qr != null) Image(qr, null, modifier = Modifier.fillMaxSize())
+                        if (qr != null && avatar != null) {
+                            Image(
+                                avatar, null, contentScale = ContentScale.Crop,
+                                modifier = Modifier.size(12.dp).clip(MaterialShapes.Cookie9Sided.toShape()).background(Color.White),
+                            )
+                        }
+                    }
+                    Spacer(Modifier.width(14.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(str("artist_share_listen_on"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Black, color = on)
+                        Text(
+                            card.link.removePrefix("https://").removePrefix("www."),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = onVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        Text("KittyTune", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = onVariant)
+                    }
+                }
+            }
         }
-        canvas.restore()
-
-        val textX = ax + size + 40
-        text(canvas, fit(card.name, CardFonts.bold(54f), CARD_W - textX - 48), textX, ay + 104, CardFonts.bold(54f), WHITE)
-        card.followers?.let { text(canvas, it, textX, ay + 160, CardFonts.plain(28f), argb(190, 255, 255, 255)) }
-
-        var y = 350
-        text(canvas, card.topTracks.takeIf { it.isNotEmpty() }?.let { "TOP" } ?: "", ax, y - 24, CardFonts.bold(22f), brighter(accent))
-        card.topTracks.take(3).forEachIndexed { i, title ->
-            text(canvas, "${i + 1}", ax, y + 28, CardFonts.bold(34f), accent)
-            text(canvas, fit(title, CardFonts.plain(34f), CARD_W - ax - 48 - 56), ax + 56, y + 28, CardFonts.plain(34f), WHITE)
-            y += 60
-        }
-        text(canvas, "KittyTune", CARD_W - 150, CARD_H - 28, CardFonts.bold(20f), argb(120, 255, 255, 255))
-        canvas.restore()
-        return it.makeImageSnapshot()
     }
 }
 
-private const val WHITE = 0xFFFFFFFF.toInt()
+/** The QR code to [link] for the card: solid modules, H-level correction, the centre left clear for the portrait. */
+internal fun artistQr(link: String): ImageBitmap? =
+    com.alananasss.kittytune.ui.share.QrCoverRenderer.render(content = link, cover = null, sizePx = 720)
 
-private fun argb(a: Int, r: Int, g: Int, b: Int) = (a shl 24) or (r shl 16) or (g shl 8) or b
-private fun rgb(r: Int, g: Int, b: Int) = argb(255, r, g, b)
-
-/** Straight interpolation of the channels, as the AWT colours were mixed. */
-private fun mix(a: Int, b: Int, t: Float): Int {
-    fun ch(c: Int, shift: Int) = (c shr shift) and 0xFF
-    fun m(shift: Int) = (ch(a, shift) + (ch(b, shift) - ch(a, shift)) * t).toInt()
-    return rgb(m(16), m(8), m(0))
-}
-
-/** java.awt.Color.brighter(): every channel divided by 0.7, with its floor for near-black channels. */
-private fun brighter(c: Int): Int {
-    var r = (c shr 16) and 0xFF
-    var g = (c shr 8) and 0xFF
-    var b = c and 0xFF
-    val i = (1.0 / (1.0 - 0.7)).toInt()
-    if (r == 0 && g == 0 && b == 0) return rgb(i, i, i)
-    if (r in 1 until i) r = i
-    if (g in 1 until i) g = i
-    if (b in 1 until i) b = i
-    return rgb(minOf((r / 0.7).toInt(), 255), minOf((g / 0.7).toInt(), 255), minOf((b / 0.7).toInt(), 255))
-}
-
-private fun text(canvas: org.jetbrains.skia.Canvas, value: String, x: Int, baseline: Int, font: org.jetbrains.skia.Font, color: Int) {
-    if (value.isEmpty()) return
-    org.jetbrains.skia.Paint().use { p ->
-        p.color = color
-        p.isAntiAlias = true
-        canvas.drawString(value, x.toFloat(), baseline.toFloat(), font, p)
+/** The card laid out offscreen at export density: what the preview shows, at three times the pixels. */
+internal fun renderArtistCard(
+    card: ArtistShareCard,
+    avatar: ImageBitmap?,
+    qr: ImageBitmap?,
+    scheme: ColorScheme,
+    vivid: Boolean,
+    typography: Typography,
+): ByteArray {
+    val w = (CARD_WIDTH.value * EXPORT_DENSITY).toInt()
+    val h = (CARD_HEIGHT.value * EXPORT_DENSITY).toInt()
+    val scene = ImageComposeScene(width = w, height = h, density = Density(EXPORT_DENSITY)) {
+        ArtistCard(card, avatar, qr, scheme, vivid, typography)
     }
-}
-
-/** [text] cut with an ellipsis so it fits in [maxWidth] pixels in [font]. */
-private fun fit(text: String, font: org.jetbrains.skia.Font, maxWidth: Int): String {
-    if (font.measureTextWidth(text) <= maxWidth) return text
-    var end = text.length
-    while (end > 1 && font.measureTextWidth(text.substring(0, end) + "…") > maxWidth) end--
-    return text.substring(0, end).trimEnd() + "…"
-}
-
-/** The system's sans-serif face, as the AWT "SansSerif" logical font resolved to. */
-internal object CardFonts {
-    private val families = arrayOf("sans-serif", "Segoe UI", "Helvetica Neue", "Arial", "DejaVu Sans", "Noto Sans")
-
-    private fun typeface(style: org.jetbrains.skia.FontStyle): org.jetbrains.skia.Typeface? {
-        val mgr = org.jetbrains.skia.FontMgr.default
-        for (family in families) mgr.matchFamilyStyle(family, style)?.let { return it }
-        return mgr.legacyMakeTypeface("", style)
+    try {
+        scene.render(0L).close()
+        return scene.render(1_000_000_000L).use { image ->
+            image.encodeToData(EncodedImageFormat.PNG)!!.use { it.bytes }
+        }
+    } finally {
+        scene.close()
     }
-
-    private val boldFace by lazy { typeface(org.jetbrains.skia.FontStyle.BOLD) }
-    private val plainFace by lazy { typeface(org.jetbrains.skia.FontStyle.NORMAL) }
-
-    fun bold(size: Float) = org.jetbrains.skia.Font(boldFace, size).apply { edging = org.jetbrains.skia.FontEdging.ANTI_ALIAS; isSubpixel = true }
-    fun plain(size: Float) = org.jetbrains.skia.Font(plainFace, size).apply { edging = org.jetbrains.skia.FontEdging.ANTI_ALIAS; isSubpixel = true }
 }
 
 private fun loadImage(url: String): org.jetbrains.skia.Image? = runCatching {
@@ -229,19 +376,30 @@ private fun loadImage(url: String): org.jetbrains.skia.Image? = runCatching {
     com.alananasss.kittytune.core.image.SkiaImages.decode(connection.getInputStream().use { it.readBytes() })
 }.getOrNull()
 
-/** The card for [user], with the songs the page already lists and the link the old share button copied. */
+/** The card for [user]: who they are, without a list of songs, and the link to their page. */
 @Composable
 internal fun rememberArtistShareCard(user: com.alananasss.kittytune.domain.User, profileViewModel: ProfileViewModel): ArtistShareCard {
-    val accent = MaterialTheme.colorScheme.primary.toArgb()
-    val top = profileViewModel.popularTracks.ifEmpty { profileViewModel.allTracks }.mapNotNull { it.title }.take(3)
-    val followers = user.followersCount.takeIf { it > 0 && !profileViewModel.isSpotifyProfile }?.let {
-        "${java.text.NumberFormat.getIntegerInstance(com.alananasss.kittytune.core.Strings.locale()).format(it)} ${str("profile_followers")}"
-    }
-    val portrait = user.avatarUrl?.takeIf { !it.isDefaultAvatar() }?.getHighResAvatarUrl()
+    val profile = com.alananasss.kittytune.ui.common.rememberArtistProfile(user.username)
+    val locale = com.alananasss.kittytune.core.Strings.locale()
+    val facts = listOfNotNull(
+        profile?.monthlyListeners?.let { com.alananasss.kittytune.ui.common.monthlyListenersLabel(it) },
+        user.followersCount.takeIf { it > 0 && !profileViewModel.isSpotifyProfile }?.let {
+            "${java.text.NumberFormat.getIntegerInstance(locale).format(it)} ${str("profile_followers")}"
+        },
+        user.trackCount.takeIf { it > 0 && !profileViewModel.isSpotifyProfile }?.let { com.alananasss.kittytune.core.pluralStr("playlist_num_tracks", it) },
+        listOfNotNull(user.city, user.countryCode).filter { it.isNotBlank() }.joinToString(", ").takeIf { it.isNotBlank() },
+    )
+    val portrait = user.avatarUrl?.takeIf { !it.isDefaultAvatar() }?.getHighResAvatarUrl() ?: profile?.avatarUrl
     val link = user.permalinkUrl ?: if (profileViewModel.isSpotifyProfile) {
         "https://open.spotify.com/artist/${user.permalink}"
     } else {
         "https://soundcloud.com/${user.permalink ?: user.username?.replace(" ", "")?.lowercase() ?: "user"}"
     }
-    return ArtistShareCard(user.username ?: str("unknown_artist"), followers, portrait, top, accent, link)
+    return ArtistShareCard(
+        name = user.username ?: str("unknown_artist"),
+        verified = user.verified || profile?.isVerified == true,
+        facts = facts,
+        avatarUrl = portrait,
+        link = link,
+    )
 }
