@@ -1851,6 +1851,13 @@
     <string name="full_player_bg_gradient">Chuyển sắc (Gradient)</string>
     <string name="full_player_bg_pure_black">Đen thuần</string>
     <string name="full_player_bg_style">Kiểu hình nền</string>
+    <string name="full_player_transition_enabled">Hoạt ảnh toàn màn hình</string>
+    <string name="full_player_transition_enabled_desc">Tạo hiệu ứng khi mở và thoát trình phát toàn màn hình.</string>
+    <string name="full_player_transition_adaptive">Màu chuyển tiếp thích ứng</string>
+    <string name="full_player_transition_adaptive_desc">Chuyển dần sang màu đã chọn. Tắt để dùng chủ đề của ứng dụng.</string>
+    <string name="full_player_transition_source">Nguồn màu</string>
+    <string name="full_player_transition_background">Nền trình phát</string>
+    <string name="full_player_transition_cover">Ảnh bìa</string>
     <string name="full_player_cover_zoom">Kích thước ảnh bìa</string>
     <string name="keyboard_shortcuts_title">Phím tắt bàn phím</string>
     <string name="lang_german">Deutsch</string>
