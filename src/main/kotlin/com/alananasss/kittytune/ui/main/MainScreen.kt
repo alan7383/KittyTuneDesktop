@@ -301,6 +301,16 @@ private fun MainAccountScreen(playerViewModel: PlayerViewModel) {
     // Same navigation protocol as the Android MainScreen: PlayerViewModel exposes
     // destination ids ("likes", "profile:<id>", numeric playlist ids, ...) that we
     // translate into NavHost routes.
+    // Somewhere asked for from outside the window, such as a message notification that was clicked.
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        com.alananasss.kittytune.core.PendingNavigation.target.collect { target ->
+            if (target != null) {
+                playerViewModel.navigateToPlaylistId = target
+                com.alananasss.kittytune.core.PendingNavigation.target.value = null
+            }
+        }
+    }
+
     androidx.compose.runtime.LaunchedEffect(playerViewModel.navigateToPlaylistId) {
         playerViewModel.navigateToPlaylistId?.let { destinationId ->
             // the Kitty pet window's "settings": settings, opened on the pet's page
@@ -333,6 +343,9 @@ private fun MainAccountScreen(playerViewModel: PlayerViewModel) {
                 destinationId == "wrapped_hub" -> "wrapped_hub"
                 destinationId.startsWith("yearly_playback") -> destinationId
                 destinationId == "together" -> "together_home"
+                destinationId == "messages" -> "messages"
+                destinationId == "notifications" -> "notifications"
+                destinationId.startsWith("chat:") -> "chat/${java.net.URLEncoder.encode(destinationId.removePrefix("chat:"), "UTF-8")}"
                 destinationId.startsWith("together:") -> "together/${destinationId.removePrefix("together:")}"
                 destinationId.startsWith("edit_track:") -> "edit_track/${destinationId.removePrefix("edit_track:")}"
                 destinationId.startsWith("profile:") -> "profile/${destinationId.removePrefix("profile:")}"
@@ -1011,6 +1024,9 @@ private fun MainAccountScreen(playerViewModel: PlayerViewModel) {
                                             id.startsWith("followings:") -> navController.navigate("followings/${id.removePrefix("followings:")}")
                                             id.startsWith("artist_clips:") -> navController.navigate("artist_clips/${java.net.URLEncoder.encode(id.removePrefix("artist_clips:"), "UTF-8")}")
                                             id.startsWith("profile_collection:") -> navController.navigate("profile_collection/${id.removePrefix("profile_collection:").replace(':', '/')}")
+                                            id == "messages" -> navController.navigate("messages")
+                                            id == "notifications" -> navController.navigate("notifications")
+                                            id.startsWith("chat:") -> navController.navigate("chat/${java.net.URLEncoder.encode(id.removePrefix("chat:"), "UTF-8")}")
                                             else -> navController.navigate("playlist_detail/${java.net.URLEncoder.encode(id, "UTF-8")}")
                                         }
                                     }
@@ -1018,6 +1034,29 @@ private fun MainAccountScreen(playerViewModel: PlayerViewModel) {
                             } else {
                                 PlaceholderScreen(com.alananasss.kittytune.core.str("nav_login"))
                             }
+                        }
+                        composable("notifications") {
+                            com.alananasss.kittytune.ui.notifications.NotificationsScreen(
+                                playerViewModel = playerViewModel,
+                                onBack = { navController.popBackStack() },
+                            )
+                        }
+                        composable("messages") {
+                            com.alananasss.kittytune.ui.messages.InboxScreen(
+                                playerViewModel = playerViewModel,
+                                onOpen = { target -> navController.navigate("chat/${java.net.URLEncoder.encode(target, "UTF-8")}") },
+                                onBack = { navController.popBackStack() },
+                            )
+                        }
+                        composable("chat/{target}") { backStackEntry ->
+                            val target = backStackEntry.arguments?.let { args ->
+                                runCatching { args.read { getString("target") } }.getOrNull()
+                            }?.let { java.net.URLDecoder.decode(it, "UTF-8") } ?: ""
+                            com.alananasss.kittytune.ui.messages.ConversationScreen(
+                                target = target,
+                                playerViewModel = playerViewModel,
+                                onBack = { navController.popBackStack() },
+                            )
                         }
                         composable("settings") {
                             com.alananasss.kittytune.ui.profile.SettingsScreen(
@@ -1258,6 +1297,9 @@ private fun MainAccountScreen(playerViewModel: PlayerViewModel) {
                                         id.startsWith("followings:") -> navController.navigate("followings/${id.removePrefix("followings:")}")
                                         id.startsWith("artist_clips:") -> navController.navigate("artist_clips/${java.net.URLEncoder.encode(id.removePrefix("artist_clips:"), "UTF-8")}")
                                         id.startsWith("profile_collection:") -> navController.navigate("profile_collection/${id.removePrefix("profile_collection:").replace(':', '/')}")
+                                            id == "messages" -> navController.navigate("messages")
+                                            id == "notifications" -> navController.navigate("notifications")
+                                            id.startsWith("chat:") -> navController.navigate("chat/${java.net.URLEncoder.encode(id.removePrefix("chat:"), "UTF-8")}")
                                         else -> navController.navigate("playlist_detail/${java.net.URLEncoder.encode(id, "UTF-8")}")
                                     }
                                 }
@@ -1771,6 +1813,8 @@ private fun MainAccountScreen(playerViewModel: PlayerViewModel) {
     com.alananasss.kittytune.ui.game.ArcadeHost(playerViewModel)
 
     CoverViewerOverlay()
+    // "Send in a message" from any menu: the conversations to pick from, or someone found with @.
+    com.alananasss.kittytune.ui.messages.SendToOverlay(playerViewModel.currentUserId)
     com.alananasss.kittytune.ui.profile.passport.PassportViewerOverlay()
 
     // Notices about protected tracks, floating above the player bar.

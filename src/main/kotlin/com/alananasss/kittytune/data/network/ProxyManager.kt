@@ -228,9 +228,9 @@ object ProxyManager {
                 .build()
 
             val startTime = System.currentTimeMillis()
-            val response = testClient.newCall(testRequest).execute()
-            val latency = System.currentTimeMillis() - startTime
-            response.close()
+            val latency = testClient.newCall(testRequest).execute().use {
+                System.currentTimeMillis() - startTime
+            }
 
             ProxyTestResult.Success(latency)
         } catch (e: Exception) {

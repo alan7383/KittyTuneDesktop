@@ -21,6 +21,7 @@ import com.alananasss.kittytune.data.search.TrackVerifier
 import com.alananasss.kittytune.data.local.PlayerPreferences
 import com.alananasss.kittytune.data.local.HistoryItem
 import com.alananasss.kittytune.data.network.RetrofitClient
+import com.alananasss.kittytune.data.network.getMePreferMobile
 import com.alananasss.kittytune.domain.Playlist
 import com.alananasss.kittytune.domain.Track
 import com.alananasss.kittytune.domain.User
@@ -53,6 +54,7 @@ import com.alananasss.kittytune.utils.Logger
     import kotlinx.coroutines.flow.update
     import kotlinx.coroutines.flow.first
     import kotlinx.coroutines.launch
+    import kotlinx.coroutines.sync.withLock
     import kotlinx.coroutines.withContext
     import okhttp3.Request
     import java.net.URLDecoder
@@ -437,9 +439,20 @@ import com.alananasss.kittytune.utils.Logger
         }
 
         private sealed interface FavoriteArtistTarget {
-            data class SoundCloud(val artistId: Long) : FavoriteArtistTarget
-            data class Spotify(val spotifyId: String) : FavoriteArtistTarget
+            val cacheKey: String
+            data class SoundCloud(val artistId: Long) : FavoriteArtistTarget {
+                override val cacheKey: String get() = "sc:$artistId"
+            }
+            data class Spotify(val spotifyId: String) : FavoriteArtistTarget {
+                override val cacheKey: String get() = "sp:$spotifyId"
+            }
         }
+
+        private val streamReleasesSignal = MutableSharedFlow<List<com.alananasss.kittytune.domain.StreamItem>>(extraBufferCapacity = 4)
+        private val releasesMutex = kotlinx.coroutines.sync.Mutex()
+        private val releasesByTarget = mutableMapOf<String, ArtistReleasesCache.Entry>()
+        @Volatile
+        private var currentSoundCloudArtistIds: Set<Long> = emptySet()
 
         private fun buildFavoriteArtistTargets(
             savedIds: List<Long>,
@@ -463,12 +476,46 @@ import com.alananasss.kittytune.utils.Logger
         }
 
         private fun observeArtistReleases() {
+            val cacheReady = kotlinx.coroutines.CompletableDeferred<Unit>()
+            viewModelScope.launch {
+                try {
+                    val cachedEntries = withContext(Dispatchers.IO) { ArtistReleasesCache.read() }
+                    if (cachedEntries.isNotEmpty()) {
+                        releasesMutex.withLock {
+                            releasesByTarget.putAll(cachedEntries)
+                        }
+                        publishArtistReleasesLocked()
+                    }
+                } finally {
+                    cacheReady.complete(Unit)
+                }
+            }
+
+            viewModelScope.launch {
+                streamReleasesSignal.collect { rawStream ->
+                    cacheReady.await()
+                    val artistIds = currentSoundCloudArtistIds
+                    if (rawStream.isEmpty() || artistIds.isEmpty()) return@collect
+                    var changed = false
+                    releasesMutex.withLock {
+                        changed = ArtistReleasesCache.mergeStreamItems(
+                            streamItems = rawStream,
+                            knownSoundCloudIds = artistIds,
+                            entries = releasesByTarget,
+                        )
+                    }
+                    if (changed) {
+                        publishArtistReleasesLocked()
+                        persistReleasesCacheLocked()
+                    }
+                }
+            }
+
             viewModelScope.launch {
                 val savedIds = DownloadManager.getSavedArtists()
                     .map { artists -> artists.map { it.id }.filter { it > 0L }.distinct() }
                     .distinctUntilChanged()
-                val releasesByTarget = mutableMapOf<FavoriteArtistTarget, List<ArtistRelease>>()
-                var lastRefresh = -1
+                var lastRefresh = 0
                 combine(
                     savedIds,
                     PlayerPreferences.likedSpotifyArtistsVersion,
@@ -477,29 +524,87 @@ import com.alananasss.kittytune.utils.Logger
                 ) { ids, _, ready, refresh ->
                     Triple(ids, ready, refresh)
                 }.collectLatest { (ids, ready, refresh) ->
+                    cacheReady.await()
                     val targets = buildFavoriteArtistTargets(
                         savedIds = ids,
                         likedSpotifyIds = playerPrefs.getLikedSpotifyArtists(),
                         includeSoundCloud = ready,
                     )
-                    releasesByTarget.keys.retainAll(targets.toSet())
-                    publishArtistReleases(releasesByTarget.values.flatten())
-                    if (targets.isEmpty() || !NetworkUtils.isInternetAvailable()) return@collectLatest
+                    currentSoundCloudArtistIds = targets.filterIsInstance<FavoriteArtistTarget.SoundCloud>()
+                        .mapTo(HashSet()) { it.artistId }
+                    val targetKeys = targets.mapTo(HashSet(targets.size)) { it.cacheKey }
 
-                    val targetsToLoad = if (refresh != lastRefresh) targets else targets.filterNot { it in releasesByTarget }
-                    for (batch in targetsToLoad.chunked(4)) {
-                        val results = coroutineScope {
-                            batch.map { target -> async { target to fetchFavoriteArtistReleases(target) } }
-                                .awaitAll()
+                    val targetsToLoad = releasesMutex.withLock {
+                        if (ready) {
+                            releasesByTarget.keys.retainAll(targetKeys)
+                        } else {
+                            // Keep cached SoundCloud releases while client_id is still initializing.
+                            releasesByTarget.keys.retainAll { key -> key.startsWith("sc:") || key in targetKeys }
                         }
-                        for ((target, releases) in results) {
-                            if (releases != null) releasesByTarget[target] = releases
+                        val now = System.currentTimeMillis()
+                        val forceAll = refresh != lastRefresh
+                        targets.filter { target ->
+                            if (forceAll) {
+                                true
+                            } else {
+                                val cached = releasesByTarget[target.cacheKey]
+                                cached == null || (now - cached.fetchedAtMs) >= ArtistReleasesCache.REFRESH_TTL_MS
+                            }
                         }
-                        publishArtistReleases(releasesByTarget.values.flatten())
                     }
-                    lastRefresh = refresh
+                    publishArtistReleasesLocked()
+                    if (targets.isEmpty() || targetsToLoad.isEmpty() || !NetworkUtils.isInternetAvailable()) {
+                        lastRefresh = refresh
+                        return@collectLatest
+                    }
+
+                    var dirty = false
+                    var batchesDone = 0
+                    try {
+                        for (batch in targetsToLoad.chunked(4)) {
+                            val results = coroutineScope {
+                                batch.map { target -> async { target to fetchFavoriteArtistReleases(target) } }
+                                    .awaitAll()
+                            }
+                            val fetchedAt = System.currentTimeMillis()
+                            releasesMutex.withLock {
+                                for ((target, releases) in results) {
+                                    if (releases != null) {
+                                        releasesByTarget[target.cacheKey] = ArtistReleasesCache.Entry(
+                                            fetchedAtMs = fetchedAt,
+                                            releases = releases,
+                                        )
+                                        dirty = true
+                                    }
+                                }
+                            }
+                            publishArtistReleasesLocked()
+                            batchesDone++
+                            if (dirty && batchesDone % 8 == 0) {
+                                persistReleasesCacheLocked()
+                                dirty = false
+                            }
+                        }
+                        lastRefresh = refresh
+                    } finally {
+                        if (dirty) {
+                            withContext(kotlinx.coroutines.NonCancellable + Dispatchers.IO) {
+                                persistReleasesCacheLocked()
+                            }
+                        }
+                    }
                 }
             }
+        }
+
+        private suspend fun publishArtistReleasesLocked() {
+            val all = releasesMutex.withLock { releasesByTarget.values.flatMap { it.releases } }
+            publishArtistReleases(all)
+        }
+
+        private suspend fun persistReleasesCacheLocked() {
+            val snapshot = releasesMutex.withLock { HashMap(releasesByTarget) }
+            withContext(Dispatchers.IO) { ArtistReleasesCache.write(snapshot) }
         }
 
         private fun publishArtistReleases(releases: List<ArtistRelease>) {
@@ -554,18 +659,19 @@ import com.alananasss.kittytune.utils.Logger
         private suspend fun fetchSoundCloudArtistReleases(artistId: Long, today: LocalDate): List<ArtistRelease>? = coroutineScope {
             val tracksDef = async {
                 fetchReleaseData {
-                    val collected = mutableListOf<Track>()
-                    val firstPage = api.getUserTracks(artistId, limit = 50)
-                    collected.addAll(firstPage.collection.filterNotNull())
-                    val nextHref = firstPage.next_href
-                    if (!nextHref.isNullOrBlank()) {
-                        runCatching { api.getUserTracksNextPage(nextHref).collection.filterNotNull() }
-                            .getOrNull()?.let(collected::addAll)
-                    }
-                    collected.filter { it.user == null || it.user.id == artistId }.distinctBy { it.id }
+                    api.getUserTracks(artistId, limit = 20).collection
+                        .filterNotNull()
+                        .filter { it.user == null || it.user.id == artistId }
+                        .distinctBy { it.id }
                 }
             }
-            val albumsDef = async { api.loadReleaseAlbums(artistId, limit = 50) }
+            val albumsDef = async {
+                api.loadReleaseAlbums(
+                    artistId = artistId,
+                    limit = 15,
+                    recentCutoff = today.minusDays(180),
+                )
+            }
             val loadedTracks = tracksDef.await()
             val loadedRecords = albumsDef.await()
             if (loadedTracks == null && loadedRecords == null) return@coroutineScope null
@@ -664,7 +770,7 @@ import com.alananasss.kittytune.utils.Logger
             }
         }
 
-        fun refreshData() {
+        fun refreshData(forceReleases: Boolean = false) {
             if (isRefreshing) return
             
             // Network check before loading
@@ -676,7 +782,7 @@ import com.alananasss.kittytune.utils.Logger
             
             isOfflineMode = false
             
-            releaseRefresh.update { it + 1 }
+            if (forceReleases) releaseRefresh.update { it + 1 }
             viewModelScope.launch {
                 isRefreshing = true
                 val token = tokenManager.getAccessToken()
@@ -2136,27 +2242,25 @@ import com.alananasss.kittytune.utils.Logger
     
         private suspend fun loadAuthenticatedData() {
             try {
-                val me = api.getMe()
+                val me = api.getMePreferMobile()
                 userProfile = me
                 val allSections = mutableListOf<HomeSection>()
     
                 coroutineScope {
-                    val streamDef = async {
+                    val rawStreamDef = async {
                         try {
-                            api.getMyStream(limit = 20).collection
-                                .filter { it.type == "track" || it.type == "track-repost" }
-                                .mapNotNull { it.track }
-                                .distinctBy { it.id }
+                            api.getMyStream(limit = 30).collection
                         } catch (e: Exception) { emptyList() }
                     }
-    
+
+                    LikeRepository.awaitReady()
                     val localLikes = LikeRepository.likedTracks.value
                     val sourceLikes = if (localLikes.size > 20) localLikes else {
                         try { api.getUserTrackLikes(me.id, limit = 50).collection.mapNotNull { it.track } } catch(e:Exception) { emptyList() }
                     }
-    
+
                     generatePersonalizedCategories()
-    
+
                     val historySectionDef = async { fetchHistoryBasedSection() }
                     val discoverySectionDef = async { fetchDiscoverySection(sourceLikes) }
                     val recommendationsDef = async { fetchTrackRecommendations(localLikes) }
@@ -2164,7 +2268,14 @@ import com.alananasss.kittytune.utils.Logger
                     val discoverySection = discoverySectionDef.await()
                     if (discoverySection != null) allSections.add(discoverySection)
 
-                    val streamTracks = streamDef.await()
+                    val rawStream = rawStreamDef.await()
+                    if (rawStream.isNotEmpty()) {
+                        streamReleasesSignal.tryEmit(rawStream)
+                    }
+                    val streamTracks = rawStream
+                        .filter { it.type == "track" || it.type == "track-repost" }
+                        .mapNotNull { it.track }
+                        .distinctBy { it.id }
                     if (streamTracks.isNotEmpty()) {
                         allSections.add(HomeSection(str("home_stream"), null, streamTracks, SectionType.HIGHLIGHT_ROW))
                     }

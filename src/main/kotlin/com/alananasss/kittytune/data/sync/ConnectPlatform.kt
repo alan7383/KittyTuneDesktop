@@ -46,4 +46,6 @@ internal object ConnectPlatform {
     }
     fun startListener() { if (SyncService.isListenerEnabled && !SyncPeers.isEmpty()) ConnectLanServer.start() }
     fun setActive(value: Boolean) {}
+    /** Desktop creates its player with the application window, so Connect needs no extra wake-up here. */
+    suspend fun ensureRenderer() {}
 }
