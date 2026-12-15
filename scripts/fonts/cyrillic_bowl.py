@@ -453,7 +453,7 @@ def _draw_ef(d, cap):
     counter = max(
         104.0 - 32.0 * display,
         0.26 * (native_width - 2.0 * native_wall),
-        _text_counter_minimum(m, 132.0 if cap else 138.0),
+        _text_counter_minimum(m, 132.0 if cap else 220.0),
     )
     bowl_w = max(natural_width, stem + 2.0 * (side + counter))
     ref = "O" if cap else "o"

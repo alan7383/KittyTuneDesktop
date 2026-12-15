@@ -12,6 +12,7 @@ from fontTools.pens.pointPen import PointToSegmentPen
 _LOWERCASE = "абвгдеёжзийклмнопрстуфхцчшщъыьэюя"
 _FIRST_ROW, _LAST_ROW = -20, 64
 _TEXT_ROWS = slice(1 - _FIRST_ROW, 32 - _FIRST_ROW)
+_LOWERCASE_ROWS = slice(4 - _FIRST_ROW, 29 - _FIRST_ROW)
 _ASC_ROWS = slice(1 - _FIRST_ROW, 46 - _FIRST_ROW)
 _ASCENDING_RIGHT = frozenset("бёйф")
 _CAP_OVERHANGS = frozenset("ГТУРАЛД")
@@ -110,16 +111,25 @@ def fit_cyrillic_text(designs, glyphs, drawn, inherited):
         profiles = {character: _profile(design.final(character), step) for character in characters}
         n = _profile(design.native("n"), step)
         o = _profile(design.native("o"), step)
-        reference = [_measure_gap(left, right)[1] for left, right in ((n, n), (n, o), (o, n), (o, o))]
-        low = min(reference) * 0.99
-        high = max(reference) * 1.16
-        # Keep UI ink clearance comfortably matched to native eo/oe so overhangs never crowd neighbors.
+        native_pairs = ((n, n), (n, o), (o, n), (o, o))
+        reference = [_measure_gap(left, right)[1] for left, right in native_pairs]
+        lowercase_reference = [_measure_gap(left, right, _LOWERCASE_ROWS)[1] for left, right in native_pairs]
         display = max(0.0, (m.opsz - 18.0) / 126.0)
-        clearance = max(112.0, m.n_lsb * (1.28 - 0.16 * display))
-        strength = 0.45 * (1.0 - 0.55 * display)
+        # Lowercase overhangs can close up to the native stem bearing. Capitals need
+        # more room around their flags and ascenders.
+        lowercase_fit = (min(lowercase_reference) * 0.99, max(lowercase_reference) * 1.14,
+                         max(75.0, m.n_lsb * 0.95), 0.72 * (1.0 - 0.52 * display), m.n_adv * 0.115)
+        capital_fit = (min(reference) * 0.99, max(reference) * 1.16,
+                       max(112.0, m.n_lsb * (1.28 - 0.16 * display)),
+                       0.45 * (1.0 - 0.55 * display), m.n_adv * 0.065)
         for (left, right), (_, baseline, values) in pairs.items():
             original = baseline[index]
-            rows = _ASC_ROWS if (left.isupper() and right in _ASCENDING_RIGHT) else _TEXT_ROWS
+            if left.isupper():
+                rows = _ASC_ROWS if right in _ASCENDING_RIGHT else _TEXT_ROWS
+                low, high, clearance, strength, tighten_limit = capital_fit
+            else:
+                rows = _LOWERCASE_ROWS
+                low, high, clearance, strength, tighten_limit = lowercase_fit
             nearest, optical = _measure_gap(profiles[left], profiles[right], rows=rows)
             nearest += original
             optical += original
@@ -131,7 +141,7 @@ def fit_cyrillic_text(designs, glyphs, drawn, inherited):
             if nearest < clearance:
                 adjustment = clearance - nearest
             elif allow_tighten and optical > high and nearest < inf:
-                adjustment = -min((optical - high) * strength, nearest - clearance, m.n_adv * 0.065)
+                adjustment = -min((optical - high) * strength, nearest - clearance, tighten_limit)
             elif optical < low:
                 adjustment = min((low - optical) * strength, m.n_adv * 0.023)
             values.append(otRound(adjustment))
