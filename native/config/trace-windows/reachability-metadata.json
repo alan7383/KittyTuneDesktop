@@ -2400,42 +2400,6 @@
       ]
     },
     {
-      "type": "com.github.houbb.opencc4j.support.data.impl.TSCharData",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "type": "com.github.houbb.opencc4j.support.data.impl.TSPhraseData",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "type": "com.github.houbb.opencc4j.support.datamap.impl.DataMapDefault",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "type": "com.github.houbb.opencc4j.support.segment.impl.FastForwardSegment",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
       "type": "com.sun.crypto.provider.HKDFKeyDerivation$HKDFSHA384",
       "methods": [
         {
@@ -2515,114 +2479,6 @@
         {
           "name": "<init>",
           "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "type": "com.sun.imageio.plugins.jpeg.JPEGImageReader",
-      "jniAccessible": true,
-      "methods": [
-        {
-          "name": "acceptPixels",
-          "parameterTypes": [
-            "int",
-            "boolean"
-          ]
-        },
-        {
-          "name": "passComplete",
-          "parameterTypes": []
-        },
-        {
-          "name": "passStarted",
-          "parameterTypes": [
-            "int"
-          ]
-        },
-        {
-          "name": "pushBack",
-          "parameterTypes": [
-            "int"
-          ]
-        },
-        {
-          "name": "readInputData",
-          "parameterTypes": [
-            "byte[]",
-            "int",
-            "int"
-          ]
-        },
-        {
-          "name": "setImageData",
-          "parameterTypes": [
-            "int",
-            "int",
-            "int",
-            "int",
-            "int",
-            "byte[]"
-          ]
-        },
-        {
-          "name": "skipInputBytes",
-          "parameterTypes": [
-            "long"
-          ]
-        },
-        {
-          "name": "skipPastImage",
-          "parameterTypes": [
-            "int"
-          ]
-        },
-        {
-          "name": "warningOccurred",
-          "parameterTypes": [
-            "int"
-          ]
-        },
-        {
-          "name": "warningWithMessage",
-          "parameterTypes": [
-            "java.lang.String"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "com.sun.imageio.plugins.jpeg.JPEGImageWriter",
-      "jniAccessible": true,
-      "methods": [
-        {
-          "name": "grabPixels",
-          "parameterTypes": [
-            "int"
-          ]
-        },
-        {
-          "name": "warningOccurred",
-          "parameterTypes": [
-            "int"
-          ]
-        },
-        {
-          "name": "warningWithMessage",
-          "parameterTypes": [
-            "java.lang.String"
-          ]
-        },
-        {
-          "name": "writeMetadata",
-          "parameterTypes": []
-        },
-        {
-          "name": "writeOutputData",
-          "parameterTypes": [
-            "byte[]",
-            "int",
-            "int"
-          ]
         }
       ]
     },
@@ -2865,33 +2721,6 @@
       "type": "java.util.LinkedHashMap"
     },
     {
-      "type": "javax.imageio.plugins.jpeg.JPEGHuffmanTable",
-      "jniAccessible": true,
-      "fields": [
-        {
-          "name": "lengths"
-        },
-        {
-          "name": "values"
-        }
-      ]
-    },
-    {
-      "type": "javax.imageio.plugins.jpeg.JPEGQTable",
-      "jniAccessible": true,
-      "fields": [
-        {
-          "name": "qTable"
-        }
-      ]
-    },
-    {
-      "type": "javax.imageio.spi.ImageReaderSpi"
-    },
-    {
-      "type": "javax.imageio.spi.ImageWriterSpi"
-    },
-    {
       "type": "okhttp3.internal.connection.RealCall"
     },
     {
@@ -3010,9 +2839,6 @@
           "parameterTypes": []
         }
       ]
-    },
-    {
-      "type": "org.freedesktop.dbus.interfaces.Properties$PropertiesChanged"
     },
     {
       "type": "org.jetbrains.skiko.renderer.Direct3DRenderer",
@@ -3248,12 +3074,6 @@
     },
     {
       "glob": "META-INF/maven/org.bytedeco/javacpp/pom.properties"
-    },
-    {
-      "glob": "data/dictionary/TSCharacters.txt"
-    },
-    {
-      "glob": "data/dictionary/TSPhrases.txt"
     },
     {
       "glob": "drawable/ic_logo_soundcloud.xml"

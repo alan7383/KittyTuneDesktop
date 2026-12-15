@@ -1998,6 +1998,13 @@
     <string name="full_player_bg_gradient">Farbverlauf</string>
     <string name="full_player_bg_pure_black">Reines Schwarz</string>
     <string name="full_player_bg_style">Hintergrundstil</string>
+    <string name="full_player_transition_enabled">Vollbildanimation</string>
+    <string name="full_player_transition_enabled_desc">Animiert das Öffnen und Schließen des Vollbildplayers.</string>
+    <string name="full_player_transition_adaptive">Adaptive Übergangsfarbe</string>
+    <string name="full_player_transition_adaptive_desc">Blendet zur ausgewählten Farbe über. Deaktiviert gilt das App-Design.</string>
+    <string name="full_player_transition_source">Farbquelle</string>
+    <string name="full_player_transition_background">Player-Hintergrund</string>
+    <string name="full_player_transition_cover">Cover</string>
     <string name="full_player_cover_zoom">Cover-Größe</string>
     <string name="keyboard_shortcuts_title">Tastaturkürzel</string>
     <string name="lib_collapse_tooltip">Bibliothek einklappen</string>

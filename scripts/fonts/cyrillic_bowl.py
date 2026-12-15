@@ -13,6 +13,7 @@ from math import hypot
 
 from fontTools.varLib.models import piecewiseLinearMap
 
+from cyrillic_diag import _diag_cap_pts
 from cyrillic_outlines import ARC_K, Outline, Pen, _pill_cap, shear_slnt
 
 
@@ -72,7 +73,7 @@ def _pill_end_quads(p0, p1, scale):
 
 
 def _draw_be_cap(d):
-    """Draw uppercase Б with a B-style bowl and a straight top arm."""
+    """Draw uppercase Б with a B-style bowl and balanced full-weight top arm."""
     m = d.metrics
     adv = m.B_adv * 1.02
     lsb = m.B_lsb
@@ -85,8 +86,8 @@ def _draw_be_cap(d):
     wall = m.B_rwall_bot
     spine_r = sw * 0.55 * m.roundness
     bar_r = top_h * 0.50 * m.roundness
-    bowl_top = m.cap_h * 0.605
-    arm_r = max(p.left + sw * 1.4, p.left + p.width * 0.84)
+    bowl_top = m.cap_h * 0.615
+    arm_r = max(p.left + sw * 1.5, p.left + p.width * 0.89)
 
     p.stem(
         p.left,
@@ -112,7 +113,7 @@ def _draw_be_cap(d):
         bowl_top,
         stem_w=sw,
         wall=wall,
-        top_bar=top_h,
+        top_bar=m.P_bar,
         bot_bar=bot_h,
         flat_base=True,
         top_ov=0.0,
@@ -123,11 +124,15 @@ def _draw_be_cap(d):
 
 
 def _draw_be_lower(d):
-    """Continue the bowl of б into a single curved shoulder and a gently rising arm."""
+    """Draw lowercase б with an o-matched bowl and constant-contrast sweeping spine/tail (eth/six DNA)."""
     m = d.metrics
     p = _make_letter(d, False, m.o_adv * 0.99, m.o_lsb, m.o_lsb, ref="o")
     left, right, width = p.left, p.right, p.width
-    bowl_top = m.x_h + m.low_ov
+    heavy = max(0.0, (m.wght - 400.0) / 600.0)
+
+    # Like native eth (ð), sit the bowl crest slightly below x_h at heavy weights so the
+    # ascending top arm keeps full o_top stroke weight and generous open headroom.
+    bowl_top = m.x_h * (0.978 - 0.045 * heavy) + m.low_ov
     p.squircle(
         left,
         -m.low_ov,
@@ -139,38 +144,68 @@ def _draw_be_lower(d):
         cap=False,
     )
     exterior = p.outline.contours[0]
-    # Replace the upper-left quarter of the bowl. Both ends of the new sweep
-    # follow the tangents of the oval, leaving its counter as one closed path.
     _, side_y, _ = exterior[4]
-    headroom = max(24.0, m.cap_h - bowl_top)
-    slope = min(0.16, headroom * 0.43 / width)
-    half_arm = min(m.f_bar * 0.90, headroom * 0.66) * 0.5
-    normal_y = 1.0 / hypot(1.0, slope)
-    tip_center_x = right - width * 0.083 - half_arm * normal_y * m.roundness
-    tip_dx = half_arm * normal_y * slope
-    upper_tip = (tip_center_x - tip_dx, m.cap_h)
-    lower_tip = (tip_center_x + tip_dx, m.cap_h - 2.0 * half_arm * normal_y)
+    cx = p.mid
 
-    shoulder_x = left + width * 0.39
-    shoulder_y = upper_tip[1] - slope * (upper_tip[0] - shoulder_x)
-    outer_handle = (shoulder_x - width * 0.19, shoulder_y - slope * width * 0.19)
-    inner_x = p.mid
-    inner_y = lower_tip[1] - slope * (lower_tip[0] - inner_x)
-    neck = min(width * 0.41, m.n_stem * 0.90 + width * 0.06)
-    turn_x = left + neck
-    handle_x = inner_x - (inner_x - turn_x) * 0.71
-    inner_handle = (handle_x, inner_y - slope * (inner_x - handle_x))
+    # Like native six (6) and eth (ð), rise gently above cap_h at bold/black so headroom stays open.
+    tip_top_y = m.cap_h + m.low_ov * 0.65 + 52.0 * heavy
+    raw_arm_h = m.o_top * (0.96 - 0.05 * heavy)
+    rise = min(m.cap_h * 0.056, max(24.0, (tip_top_y - bowl_top) * 0.21))
+    sh_top_y = tip_top_y - rise
+    min_aperture = max(52.0, (tip_top_y - bowl_top) * 0.28)
+    arm_h = min(raw_arm_h, max(12.0, sh_top_y - bowl_top - min_aperture * 0.62))
+    half_arm = arm_h * 0.5
+
+    # Horizontal shoulder and gently rising upper arm.
+    wall_neck = min(m.o_side * 0.96, width * 0.38)
+    sh_x = min(cx, left + max(wall_neck * 1.40, width * 0.44))
+    tip_x_raw = right - width * 0.040
+    slope = (tip_top_y - sh_top_y) / max(24.0, tip_x_raw - sh_x)
+    normal_y = 1.0 / hypot(1.0, slope)
+    tip_center_x = tip_x_raw - half_arm * normal_y * m.roundness
+    tip_dx = half_arm * normal_y * slope
+    upper_tip = (tip_center_x - tip_dx, tip_top_y)
+    lower_tip = (tip_center_x + tip_dx, tip_top_y - arm_h * normal_y)
+
+    # Inner spine joins the bowl's upper-left rim at x = left + wall_neck (constant neck weight, zero crease).
+    join_x = min(cx - 8.0, left + wall_neck)
+    t_join = max(0.05, min(0.95, (join_x - left) / max(1.0, cx - left)))
+    # Height of the bowl's upper-left arch at x = join_x (smoothly rising into exterior[7] = (cx, bowl_top)).
+    bowl_ry = max(8.0, bowl_top - side_y)
+    join_y = side_y + bowl_ry * (1.0 - (1.0 - t_join) ** 1.85)
+    # Place inner top-arm shoulder slightly right of sh_x so the inner bend stays concentric with the outer bend.
+    in_sh_x = max(join_x + 6.0, min(lower_tip[0] - 8.0, sh_x + width * 0.045))
+    in_sh_y = lower_tip[1] - slope * (lower_tip[0] - in_sh_x)
+    in_sh_y = max(join_y + 12.0, in_sh_y)
+
+    # Outer bend: vertical tangent from (left, side_y) curving smoothly into (sh_x, sh_top_y).
+    out_c1 = (left, side_y + (sh_top_y - side_y) * 0.56)
+    out_c2_dx = (sh_x - left) * 0.58
+    out_c2 = (sh_x - out_c2_dx, sh_top_y - slope * out_c2_dx)
+
+    # Inner bend: smooth parallel curve from (in_sh_x, in_sh_y) down-left to (join_x, join_y),
+    # then the bowl rim sweeps cleanly up-right from (join_x, join_y) into (cx, bowl_top).
+    in_c1_dx = (in_sh_x - join_x) * 0.54
+    in_c1 = (in_sh_x - in_c1_dx, in_sh_y - slope * in_c1_dx)
+    in_c2 = (join_x, join_y + (in_sh_y - join_y) * 0.50)
+
+    rim_c1 = (join_x + (cx - join_x) * 0.28, min(bowl_top, join_y + (bowl_top - join_y) * 0.72))
+    rim_c2 = (cx - (cx - join_x) * 0.42, bowl_top)
+
     p.outline.contours[0] = [
         *exterior[:5],
-        (left, side_y + (shoulder_y - side_y) * 0.56, False),
-        (*outer_handle, False),
-        (shoulder_x, shoulder_y, True),
+        (*out_c1, False),
+        (*out_c2, False),
+        (sh_x, sh_top_y, True),
         (*upper_tip, True),
         *_pill_end_quads(upper_tip, lower_tip, m.roundness),
         (*lower_tip, True),
-        (inner_x, inner_y, True),
-        (*inner_handle, False),
-        (turn_x, bowl_top, False),
+        (in_sh_x, in_sh_y, True),
+        (*in_c1, False),
+        (*in_c2, False),
+        (join_x, join_y, True),
+        (*rim_c1, False),
+        (*rim_c2, False),
         *exterior[7:],
     ]
     d.set_anchor_x("б", p.mid)
@@ -178,25 +213,27 @@ def _draw_be_lower(d):
 
 
 def _draw_ve_lower(d):
-    """Draw lowercase в: true x-height miniature of native B."""
+    """Draw lowercase в: true x-height miniature of native B with balanced bar contrast."""
     m = d.metrics
     adv = m.B_adv * 0.90
     lsb = m.n_lsb
     rsb = d.sb(70.0, False)
     p = _make_letter(d, False, adv, lsb, rsb, ref="B")
 
-    sw = m.n_stem * 0.96
+    sw = m.n_stem * 0.97
     o_top_safe = max(m.O_top, 1.0)
     o_side_safe = max(m.O_side, 1.0)
+    b_top_safe = max(m.B_top, 1.0)
 
-    top_bar = m.o_top * (m.B_top / o_top_safe) * 0.92
-    bot_bar = m.o_top * (m.B_bot / o_top_safe) * 0.92
-    mid_bar = min(m.e_bar * 1.15, m.o_top * (m.B_mid / o_top_safe) * 0.94)
-    wall_top = m.o_side * (m.B_rwall_top / o_side_safe) * 0.94
-    wall_bot = m.o_side * (m.B_rwall_bot / o_side_safe) * 0.96
+    # Track native B's exact bar-to-O_top contrast ratios at x-height (never collapse mid_bar to e_bar).
+    top_bar = m.o_top * (m.B_top / o_top_safe) * 0.97
+    bot_bar = m.o_top * (m.B_bot / o_top_safe) * 0.97
+    mid_bar = m.o_top * (m.B_mid / b_top_safe) * 0.94
+    wall_top = m.o_side * (m.B_rwall_top / o_side_safe) * 0.96
+    wall_bot = m.o_side * (m.B_rwall_bot / o_side_safe) * 0.98
 
     right_bot = p.right
-    right_top = p.right - max(10.0, p.width * 0.042)
+    right_top = p.right - max(10.0, p.width * 0.044)
     p.double_bowl(
         p.left,
         0.0,
@@ -218,23 +255,31 @@ def _draw_ve_lower(d):
 
 
 def _draw_ze(p, m, cap, mirror=False):
-    """Build 2-handle Google Sans 3-aligned spline with 23-deg terminal cuts & pill ends."""
+    """Build 2-handle Google Sans 3-aligned spline with native contrast & open left terminals."""
     l, r, h, w = p.left, p.right, p.top, p.width
     ov = m.cap_ov if cap else m.low_ov
     b_out = -ov
     t_out = h + ov
     rnd = m.roundness
+    heavy = max(0.0, (m.wght - 400.0) / 600.0)
 
     mp = m.squircle_params(cap=cap)
     kx, ky = mp["kx"], mp["ky"]
     ikx, iky = mp["ikx"], mp["iky"]
 
-    raw_wall = min(m.O_side * 0.96 if cap else m.o_side * 0.96, w * 0.35)
-    raw_bar = min(m.B_top * 0.98 if cap else m.o_top * 0.96, h * 0.25)
-    raw_mid = min(m.B_mid * 1.02 if cap else m.e_bar * 1.14, raw_bar * 0.92)
+    o_top_safe = max(m.O_top, 1.0)
+    raw_wall_bot = min((m.O_side if cap else m.o_side) * 0.97, w * 0.37)
+    raw_wall_top = raw_wall_bot * 0.95
+    # Match native Google Sans `three` (3): ~0.97*O_top at w400 -> ~0.85*O_top at w900; mid_bar ~0.98*B_mid.
+    if cap:
+        raw_bar = min(m.O_top * (0.97 - 0.12 * heavy), h * 0.255)
+        raw_mid = min(m.B_mid * 0.98, raw_bar * 0.90)
+    else:
+        raw_bar = min(m.o_top * (0.97 - 0.12 * heavy), h * 0.26)
+        raw_mid = min(m.o_top * (m.B_mid / o_top_safe) * 0.98, raw_bar * 0.90)
 
-    mid_y = h * 0.51
-    min_ch = max(12.0, h * 0.11)
+    mid_y = h * 0.515
+    min_ch = max(12.0, h * 0.115)
     avail_u = max(16.0, (t_out - mid_y) - min_ch)
     avail_l = max(16.0, (mid_y - b_out) - min_ch)
     if raw_bar + raw_mid * 0.5 > avail_u or raw_bar + raw_mid * 0.5 > avail_l:
@@ -243,7 +288,7 @@ def _draw_ze(p, m, cap, mirror=False):
         raw_bar *= s
         raw_mid *= s
 
-    top_r = r - max(6.0, w * 0.045)
+    top_r = r - max(6.0, w * 0.048)
     bot_r = r
     in_t = t_out - raw_bar
     in_b = b_out + raw_bar
@@ -251,43 +296,44 @@ def _draw_ze(p, m, cap, mirror=False):
     bar_b = mid_y - raw_mid * 0.5
 
     min_cw = max(16.0, w * 0.14)
-    in_top_r = max(l + w * 0.38 + min_cw * 0.5, top_r - raw_wall)
-    in_bot_r = max(l + w * 0.38 + min_cw * 0.5, bot_r - raw_wall)
-    bar_l = max(l + w * 0.31, min(in_top_r - raw_wall * 0.45, l + w * 0.42))
+    in_top_r = max(l + w * 0.36 + min_cw * 0.5, top_r - raw_wall_top)
+    in_bot_r = max(l + w * 0.36 + min_cw * 0.5, bot_r - raw_wall_bot)
+    bar_l = max(l + w * 0.34, min(in_top_r - raw_wall_top * 0.42, l + w * 0.40))
     bar_l = min(bar_l, in_top_r - min_cw * 0.65, in_bot_r - min_cw * 0.65)
     waist_in_x = min(in_top_r - 4.0, bar_l + (in_top_r - bar_l) * 0.42)
 
-    waist_x = max(bar_l + raw_wall * 0.55, r - min(w * 0.25, max(20.0, w * 0.22)))
+    waist_x = max(bar_l + raw_wall_bot * 0.55, r - min(w * 0.26, max(20.0, w * 0.23)))
     waist_x = min(waist_x, top_r - 8.0)
 
-    top_cx = l + w * 0.50
-    bot_cx = l + w * 0.52
+    top_cx = l + w * 0.49
+    bot_cx = l + w * 0.51
 
-    cut_dx = min(w * 0.17, raw_wall * 0.90)
-    cut_dy = min(raw_bar * 0.34, h * 0.065)
+    # Keep left mouth generously open across wght=400..1000 matching native Google Sans `3`.
+    cut_dx = min(w * 0.19, raw_wall_bot * 0.90)
+    cut_dy = min(raw_bar * 0.24, h * 0.055)
 
-    bo_x = l + w * 0.015
-    bo_y = max(b_out + raw_bar * 0.85, h * 0.225)
+    bo_x = l + w * (0.025 + 0.030 * heavy)
+    bo_y = max(b_out + raw_bar * 0.66, h * (0.212 - 0.022 * heavy))
     bi_x = min(bot_cx - 10.0, bo_x + cut_dx)
-    bi_y = min(in_b + (bar_b - in_b) * 0.40, bo_y + cut_dy)
+    bi_y = min(in_b + (bar_b - in_b) * 0.34, bo_y + cut_dy)
     b_pill_pull = hypot(bi_x - bo_x, bi_y - bo_y) * 0.32 * rnd
     bo_xp = bo_x + b_pill_pull * 0.35
     bo_yp = bo_y - b_pill_pull * 0.10
     bi_xp = bi_x + b_pill_pull * 0.35
     bi_yp = bi_y - b_pill_pull * 0.10
 
-    to_x = l + w * 0.040
-    to_y = min(t_out - raw_bar * 0.85, h * 0.775)
+    to_x = l + w * (0.052 + 0.030 * heavy)
+    to_y = min(t_out - raw_bar * 0.66, h * (0.790 + 0.022 * heavy))
     ti_x = min(top_cx - 10.0, to_x + cut_dx)
-    ti_y = max(in_t - (in_t - bar_t) * 0.40, to_y - cut_dy)
+    ti_y = max(in_t - (in_t - bar_t) * 0.34, to_y - cut_dy)
     t_pill_pull = hypot(ti_x - to_x, ti_y - to_y) * 0.32 * rnd
     to_xp = to_x + t_pill_pull * 0.35
     to_yp = to_y + t_pill_pull * 0.10
     ti_xp = ti_x + t_pill_pull * 0.35
     ti_yp = ti_y + t_pill_pull * 0.10
 
-    y_tr = (mid_y + 4.0 + t_out) * 0.51
-    y_br = (b_out + mid_y - 4.0) * 0.49
+    y_tr = (mid_y + 3.0 + t_out) * 0.51
+    y_br = (b_out + mid_y - 3.0) * 0.49
     y_itr = (bar_t + in_t) * 0.50
     y_ibr = (in_b + bar_b) * 0.50
 
@@ -335,12 +381,12 @@ def _draw_ze(p, m, cap, mirror=False):
         (top_cx + (top_r - top_cx) * kx, t_out, False),
         (top_r, y_tr + (t_out - y_tr) * ky, False),
         (top_r, y_tr, True),
-        (top_r, mid_y + 4.0 + (y_tr - mid_y - 4.0) * ky * 0.85, False),
-        (waist_x + (top_r - waist_x) * 0.38, mid_y + 4.0 + (y_tr - mid_y - 4.0) * 0.20, False),
-        (waist_x, mid_y + 4.0, True),
-        (waist_x, mid_y - 4.0, True),
-        (waist_x + (bot_r - waist_x) * 0.42, mid_y - 4.0 - (mid_y - 4.0 - y_br) * 0.20, False),
-        (bot_r, y_br + (mid_y - 4.0 - y_br) * ky * 0.85, False),
+        (top_r, mid_y + 3.0 + (y_tr - mid_y - 3.0) * ky * 0.78, False),
+        (waist_x + (top_r - waist_x) * 0.44, mid_y + 3.0 + (y_tr - mid_y - 3.0) * 0.22, False),
+        (waist_x, mid_y + 3.0, True),
+        (waist_x, mid_y - 3.0, True),
+        (waist_x + (bot_r - waist_x) * 0.48, mid_y - 3.0 - (mid_y - 3.0 - y_br) * 0.22, False),
+        (bot_r, y_br + (mid_y - 3.0 - y_br) * ky * 0.78, False),
         (bot_r, y_br, True),
         (bot_r, b_out + (y_br - b_out) * ky, False),
         (bot_cx + (bot_r - bot_cx) * kx, b_out, False),
@@ -351,25 +397,22 @@ def _draw_ze(p, m, cap, mirror=False):
 
 
 def _draw_ze_pair(d):
-    """Fit the native figure's smooth bowls to the two Cyrillic letter sizes."""
+    """Draw uppercase З directly from un-stretched native 3 and lowercase з with true x-height contrast."""
     m = d.metrics
+    # Keep native 3 completely un-distorted (sx=1.0, sy=1.0) so contrast matches Google Sans Flex 100%.
     nat3 = d.native("3", upright=True)
-    left, bottom, right, top = nat3.bounds()
-    dl = d.sb(18.0, True)
-    dr = d.sb(15.0, True)
-    z_cap = nat3.transform(sx=1.055, dx=dl - left * 0.025)
-    z_cap.advance += dl + dr
+    dl = d.sb(10.0, True)
+    dr = d.sb(10.0, True)
+    z_cap = nat3.transform(dx=dl)
+    z_cap.advance = nat3.advance + dl + dr
     d.put("З", z_cap)
 
-    adv = m.o_adv * 0.80
-    lsb = d.sb(58.0, False)
-    rsb = d.sb(64.0, False)
+    # Lowercase з drawn natively at x-height (eliminates 0.725 vertical squash contrast collapse!).
+    adv = m.o_adv * 0.82
+    lsb = d.sb(54.0, False)
+    rsb = d.sb(60.0, False)
     p = _make_letter(d, False, adv, lsb, rsb, ref="o")
-    sx = p.width / (right - left)
-    sy = (m.x_h + 2.0 * m.low_ov) / (top - bottom)
-    p.outline.contours = nat3.transform(
-        sx=sx, sy=sy, dx=p.left - left * sx, dy=-m.low_ov - bottom * sy,
-    ).contours
+    _draw_ze(p, m, cap=False, mirror=False)
     d.put("з", p)
 
 
@@ -379,43 +422,44 @@ def _text_counter_minimum(metrics, minimum):
 
 
 def _draw_ef(d, cap):
-    """Draw Ф / ф with genuine Google Sans O/o circularity, lightness, and open counters."""
+    """Draw Ф / ф with true Google Sans O/o contrast, balanced stem extension, and stable optical width."""
     m = d.metrics
     heavy = max(0.0, (m.wght - 400.0) / 600.0)
     condensed = max(0.0, (100.0 - m.wdth) / 75.0)
     display = max(0.0, (m.opsz - 36.0) / 108.0)
-    stem = m.stem(cap) * ((0.93 if cap else 0.90) - 0.07 * heavy)
+
+    # Preserve native O/o vertical-to-horizontal contrast cleanly across all weights (gentle modulation only).
+    stem = m.stem(cap) * ((0.96 if cap else 0.94) - 0.04 * heavy)
     native_wall = m.O_side if cap else m.o_side
-    side = native_wall * ((0.92 if cap else 0.89) - (0.09 + 0.10 * condensed) * heavy)
-    top = (m.O_top if cap else m.o_top) * (0.87 - 0.10 * heavy)
+    side = native_wall * ((0.95 if cap else 0.94) - (0.04 + 0.06 * condensed) * heavy)
+    top = (m.O_top if cap else m.o_top) * (0.94 - 0.05 * heavy)
 
     if cap:
         native_o = d.native("O", upright=True)
         left, bottom, right, upper = native_o.bounds()
         native_width = right - left
-        natural_width = native_width * (1.01 - 0.015 * heavy)
-        bowl_h = (upper - bottom) * 0.835
-        bearing = (native_o.advance - natural_width) * 0.50
-        bearing += display * (22.0 + 14.0 * condensed)
-        top = min(top, bowl_h * 0.32)
+        # Balanced ~1.06x O width and 0.77x bowl height so the stem extends clearly above & below the ring.
+        natural_width = native_width * (1.06 - 0.015 * heavy)
+        bowl_h = (upper - bottom) * 0.77
+        bearing = (native_o.advance - native_width) * 0.48
+        bearing += display * (16.0 + 10.0 * condensed)
+        top = min(top, bowl_h * 0.34)
     else:
         native_width = m.o_adv - 2.0 * m.o_lsb
-        natural_width = native_width * (1.035 - 0.045 * heavy)
-        bearing = m.o_lsb * 1.12
+        natural_width = native_width * (1.14 - 0.02 * heavy)
+        bearing = m.o_lsb * 1.04
 
-    # Leave room for two counters by widening the bowl when needed. Squeezing
-    # the outer walls as the central stem grows reversed their weight progression.
+    # Smooth counter guard without inflating lowercase ф into a wide pancake at opsz=18.
     counter = max(
-        114.0 - 42.0 * display,
-        0.32 * (native_width - 2.0 * native_wall),
-        _text_counter_minimum(m, 164.0 if cap else 220.0),
+        104.0 - 32.0 * display,
+        0.26 * (native_width - 2.0 * native_wall),
+        _text_counter_minimum(m, 132.0 if cap else 138.0),
     )
     bowl_w = max(natural_width, stem + 2.0 * (side + counter))
     ref = "O" if cap else "o"
     p = d.letter(cap, width=bowl_w, left=bearing, right=bearing, ref=ref)
 
     if cap:
-        # Keep O's native curves and give its counter room for the additional stem.
         for contour, width, height in (
             (native_o.contours[0], bowl_w, bowl_h),
             (native_o.contours[1], bowl_w - 2.0 * side, bowl_h - 2.0 * top),
@@ -427,7 +471,7 @@ def _draw_ef(d, cap):
                 sx=sx, sy=sy, dx=p.mid - (l + r) * 0.50 * sx,
                 dy=m.cap_h * 0.50 - (b + t) * 0.50 * sy,
             ))
-        tip_radius = stem * 0.50 * (0.18 + 0.82 * m.roundness)
+        tip_radius = stem * 0.50 * m.roundness
         p.stem(
             p.mid - stem * 0.5,
             bottom=-m.rond_ov_cap,
@@ -466,18 +510,22 @@ def _draw_yer_bowl(
     p, m, stem_x, right, top, *, cap, stem_w=None, draw_spine=False, stroke_scale=1.0,
     min_counter_width=None, min_counter_height=0.0,
 ):
-    """Attach a flat-base B/b-style curved bowl with B_mid heavy-weight modulation."""
+    """Attach a flat-base P/b-matched curved bowl preserving true Google Sans Flex contrast."""
     sw = m.stem(cap) if stem_w is None else stem_w
-    wall = m.B_rwall_bot if cap else m.o_side * 0.94
+    wall = m.B_rwall_bot if cap else m.o_side * 0.96
+    o_top_safe = max(m.O_top, 1.0)
+    # Single-bowl letters (Ь/ь, Ъ/ъ, Ы/ы, Љ/љ, Њ/њ) follow single-bowl P/b contrast, not B_mid!
     if cap:
-        top_bar = min(m.B_top * 0.92, m.B_mid * 1.12)
-        bot_bar = min(m.B_bot * 0.92, m.B_mid * 1.15)
+        top_bar = m.B_top * 0.98
+        bot_bar = m.B_bot * 0.98
     else:
-        mod = m.B_mid / max(m.B_top, 1.0)
-        top_bar = bot_bar = m.o_top * 0.92 * (0.35 + 0.65 * mod)
+        top_bar = m.o_top * (m.B_top / o_top_safe) * 0.98
+        bot_bar = m.o_top * (m.B_bot / o_top_safe) * 0.98
     bar_scale = stroke_scale
     if min_counter_height:
-        bar_scale = min(bar_scale, (top - min_counter_height) / max(1.0, top_bar + bot_bar))
+        # Guard counter height gently without collapsing horizontal bars below 78% of natural weight.
+        guard_scale = (top - min_counter_height) / max(1.0, top_bar + bot_bar)
+        bar_scale = min(bar_scale, max(stroke_scale * 0.78, guard_scale))
     p.curved_bowl(
         stem_x,
         0.0,
@@ -506,20 +554,20 @@ def _reserve_yer_counter(p, stem_x, right, stem, wall, opening):
 
 
 def _draw_yers(d, cap):
-    """Draw Ь/ь, Ъ/ъ, Ы/ы with generous open counter windows and flat baseline bowls."""
+    """Draw Ь/ь, Ъ/ъ, Ы/ы with balanced wall/bar contrast and open counter windows."""
     m = d.metrics
     ch = m.cap_h if cap else m.x_h
     sw = m.stem(cap)
     spine_r = sw * 0.55 * m.roundness
     rond_ov = m.rond_ov(cap)
     rond_r = sw * 0.50 * m.roundness
-    bowl_top = ch * (0.635 if cap else 0.680)
-    opening = _text_counter_minimum(m, 180.0 if cap else 218.0)
-    opening_height = _text_counter_minimum(m, 235.0 if cap else 250.0)
-    wall = (m.B_rwall_bot if cap else m.o_side * 0.94) * 0.88
+    bowl_top = ch * (0.640 if cap else 0.695)
+    opening = _text_counter_minimum(m, 165.0 if cap else 185.0)
+    opening_height = _text_counter_minimum(m, 200.0 if cap else 205.0)
+    wall = m.B_rwall_bot if cap else m.o_side * 0.96
 
     # Ь / ь
-    adv = m.B_adv * 1.00 if cap else m.o_adv * 0.89
+    adv = m.B_adv * 1.00 if cap else m.o_adv * 0.91
     lsb = m.B_lsb if cap else m.n_lsb
     rsb = d.sb(78.0 if cap else 72.0, cap)
     p = _make_letter(d, cap, adv, lsb, rsb, ref="B" if cap else "o")
@@ -531,21 +579,21 @@ def _draw_yers(d, cap):
         corner_radii=(spine_r, rond_r, rond_r, 0.0),
         sharp_corners=(3,),
     )
-    soft_top = bowl_top + ch * 0.024 if cap else bowl_top
+    soft_top = bowl_top + ch * 0.020 if cap else bowl_top
     right = _reserve_yer_counter(p, p.left, p.right, sw, wall, opening)
     _draw_yer_bowl(
         p, m, p.left, right, soft_top, cap=cap, stem_w=sw,
-        stroke_scale=0.94 if cap else 1.0,
+        stroke_scale=0.98 if cap else 1.0,
         min_counter_width=opening, min_counter_height=opening_height,
     )
     d.set_anchor_x("Ь" if cap else "ь", p.left + sw * 1.15)
     d.put("Ь" if cap else "ь", p)
 
     # Ъ / ъ
-    adv_hard = m.B_adv * 1.09 if cap else m.o_adv * 0.97
+    adv_hard = m.B_adv * 1.09 if cap else m.o_adv * 0.99
     lsb_hard = d.sb(46.0 if cap else 42.0, cap)
     p = _make_letter(d, cap, adv_hard, lsb_hard, rsb, ref="B" if cap else "o")
-    top_h = m.B_top if cap else m.f_bar
+    top_h = m.B_top if cap else m.o_top * 0.98
     bar_r = top_h * 0.50 * m.roundness
     flag_w = max(sw * 1.20, p.width * 0.24)
     stem_x = min(p.right - sw * 2.0, p.left + flag_w)
@@ -580,18 +628,18 @@ def _draw_yers(d, cap):
     d.put("Ъ" if cap else "ъ", p)
 
     # Ы / ы
-    adv_y = m.M_adv * 1.00 if cap else m.o_adv * 1.24
+    adv_y = m.M_adv * 1.03 if cap else m.o_adv * 1.28
     lsb_y = m.H_lsb if cap else m.n_lsb
     p = _make_letter(d, cap, adv_y, lsb_y, lsb_y, ref="M" if cap else "o")
     sw_y = min(sw * 0.97, p.width * 0.26)
     rnd_y = sw_y * 0.50 * m.roundness
     sp_y = sw_y * 0.55 * m.roundness
     w_scale = m.wdth_ratios["H" if cap else "n"]
-    reference_gap = max(sw_y * 0.34, min(sw_y * 0.92, sw_y * 0.84 * w_scale))
+    reference_gap = max(sw_y * 0.34, min(sw_y * 0.88, sw_y * 0.78 * w_scale))
     bowl_r = max(p.left + sw_y * 2.2, p.right - sw_y - reference_gap)
     open_gap = p.right - sw_y - bowl_r
-    gap = max(open_gap * 0.58, min(open_gap * 0.84, 44.0))
-    bowl_r = _reserve_yer_counter(p, p.left, bowl_r, sw_y, wall * 0.90, opening)
+    gap = max(open_gap * 0.58, min(open_gap * 0.84, 48.0))
+    bowl_r = _reserve_yer_counter(p, p.left, bowl_r, sw_y, wall * 0.94, opening)
     stem_left = bowl_r + gap
     p.stem(
         p.left,
@@ -601,15 +649,10 @@ def _draw_yers(d, cap):
         corner_radii=(sp_y, rnd_y, rnd_y, 0.0),
         sharp_corners=(3,),
     )
-    # Fit the window to the bowl's available width, including condensed display styles.
-    counter_fraction = piecewiseLinearMap(m.wght, _YERU_COUNTER_FRACTIONS[cap])
-    display = max(0.0, (m.opsz - 36.0) / 108.0)
-    condensed = max(0.0, (100.0 - m.wdth) / 75.0)
-    counter_fraction += (1.0 - counter_fraction) * 0.28 * display * condensed
-    counter_width = max(opening, (bowl_r - p.left - sw_y) * counter_fraction)
+    # Keep bowl right wall strong while protecting open counter on condensed/heavy masters.
     _draw_yer_bowl(
         p, m, p.left, bowl_r, bowl_top, cap=cap, stem_w=sw_y,
-        stroke_scale=0.90, min_counter_width=counter_width,
+        stroke_scale=0.95, min_counter_width=opening,
         min_counter_height=opening_height,
     )
     p.stem(stem_left, bottom=-rond_ov, top=ch + rond_ov, weight=sw_y / p.v)
@@ -618,7 +661,7 @@ def _draw_yers(d, cap):
 
 
 def _draw_open_e(d, cap, upright=True, *, bar_extension=0.0):
-    """Build Є/є (or upright base for Э/э) from native C/c with safe lip clearance."""
+    """Build Є/є (or upright base for Э/э) from native C/c with balanced center bar contrast."""
     m = d.metrics
     ch = m.cap_h if cap else m.x_h
     c_up = d.native("C" if cap else "c", upright=True)
@@ -628,11 +671,13 @@ def _draw_open_e(d, cap, upright=True, *, bar_extension=0.0):
     top_in = c_up.contours[0][20 if cap else 22][0]
     lip_gap_y = c_up.contours[0][14 if cap else 15][1] - c_up.contours[0][33][1]
 
-    raw_bar_h = m.E_mid if cap else m.e_bar
-    bar_h = min(raw_bar_h, max(16.0, lip_gap_y * 0.72))
+    # Centered open bar in є/э has generous top & bottom space (track E_mid/O_top, never closed-eye e_bar!).
+    o_top_safe = max(m.O_top, 1.0)
+    raw_bar_h = m.E_mid if cap else (m.o_top * (m.E_mid / o_top_safe))
+    bar_h = min(raw_bar_h, max(16.0, lip_gap_y * 0.74))
     bar_r = bar_h * 0.50 * m.roundness
     x0 = in_l - m.stem(cap) * 0.38
-    x1 = top_in + (top_in - in_l) * ((0.14 if cap else 0.18) + bar_extension)
+    x1 = top_in + (top_in - in_l) * ((0.14 if cap else 0.16) + bar_extension)
 
     bar_pen = d.letter(cap, 1)
     bar_pen.outline = Outline(c_target.advance)
@@ -655,17 +700,19 @@ def _draw_open_e(d, cap, upright=True, *, bar_extension=0.0):
 
 
 def _draw_round_e_pair(d, cap):
-    """Draw Є/є, Э/э, Ө/ө from native C/c and O/o."""
+    """Draw Є/є, Э/э, Ө/ө from native C/c and O/o with matched center bar contrast."""
     je_out = _draw_open_e(d, cap, upright=True)
     d.put("Є" if cap else "є", je_out)
-    e = _draw_open_e(d, cap, bar_extension=0.10) if cap else je_out
+    e = _draw_open_e(d, cap, bar_extension=0.04) if cap else je_out
     d.put("Э" if cap else "э", _mirror(e))
 
     m = d.metrics
     o_up = d.native("O" if cap else "o", upright=True)
     l_o, _, r_o, _ = o_up.bounds()
     il, low_c, ir, high_c = _oval_counter(o_up)
-    bar_h = min(m.E_mid * 0.94 if cap else m.e_bar, max(14.0, (high_c - low_c) * 0.38))
+    o_top_safe = max(m.O_top, 1.0)
+    raw_bar = (m.E_mid * 0.96) if cap else (m.o_top * (m.E_mid / o_top_safe) * 0.96)
+    bar_h = min(raw_bar, max(14.0, (high_c - low_c) * 0.42))
     p = d.letter(cap, 1)
     p.outline = o_up.copy()
     x0 = max(l_o + 4.0, il - m.stem(cap) * 0.45)
@@ -675,57 +722,68 @@ def _draw_round_e_pair(d, cap):
 
 
 def _draw_yu(d, cap):
-    """Draw Ю / ю: full stem + compact rhythm gap + 0.91*O / 0.90*o circle."""
+    """Draw Ю / ю: full stem + native-contrast bridge + true squircle oval (zero sx distortion!)."""
     m = d.metrics
     ch = m.cap_h if cap else m.x_h
     sw = m.stem(cap)
     lsb = m.ref_lsb(cap)
+    rsb = m.O_lsb if cap else m.o_lsb
+    ov = m.cap_ov if cap else m.low_ov
+    heavy = max(0.0, (m.wght - 400.0) / 600.0)
     w_scale = m.wdth_ratios["O" if cap else "o"]
 
-    # Compact gap staying tight like Ы (~96-112u cap, ~84-96u lower) instead of ballooning with sw.
-    if m.wght <= 400.0:
-        base_gap = 76.0 + 20.0 * max(0.0, m.wght / 400.0)
-    else:
-        wt_up = min(max((m.wght - 400.0) / 500.0, 0.0), 1.2)
-        base_gap = 96.0 + 18.0 * (1.0 - abs(1.5 * min(wt_up, 1.0) - 0.75)) - 6.0 * wt_up
-    gap = max(24.0, base_gap * (1.0 if cap else 0.87) * w_scale)
+    # True un-distorted Google Sans wall thicknesses (matching O/o contrast ratio 1:1).
+    wall_side = (m.O_side if cap else m.o_side) * (0.97 - 0.03 * heavy)
+    wall_top = (m.O_top if cap else m.o_top) * (0.97 - 0.03 * heavy)
 
-    sx = 0.91 if cap else 0.90
-    o_up = d.native("O" if cap else "o", upright=True)
-    o_l, _, _, _ = o_up.bounds()
-    origin_x = lsb + sw + gap - o_l * sx
+    # Compact, balanced oval width (~0.84*O / ~0.85*o) with guaranteed open counter at heavy/condensed.
+    native_o_w = (m.O_adv - 2.0 * m.O_lsb) if cap else (m.o_adv - 2.0 * m.o_lsb)
+    min_counter = max(36.0, native_o_w * 0.16)
+    oval_w = max(native_o_w * (0.84 if cap else 0.85), 2.0 * wall_side + min_counter)
+
+    # Harmonious gap between vertical stem and oval (~0.82*stem at w400, gently compacting at heavy weights).
+    if m.wght <= 400.0:
+        base_gap = 78.0 + 48.0 * max(0.0, m.wght / 400.0)
+    else:
+        base_gap = 126.0 - 22.0 * min(heavy, 1.0)
+    gap = max(28.0, base_gap * (1.0 if cap else 0.84) * w_scale)
+
+    oval_l = lsb + sw + gap
+    oval_r = oval_l + oval_w
 
     p = d.letter(cap, 1)
     p.stem(lsb, bottom=-m.rond_ov(cap), top=ch + m.rond_ov(cap), weight=sw / p.v)
-    _add_shape(p, o_up, x=origin_x, sx=sx)
+    p.squircle(
+        oval_l,
+        -ov,
+        oval_r,
+        ch + ov,
+        wall_side=wall_side,
+        wall_top=wall_top,
+        wall_bot=wall_top,
+        cap=cap,
+    )
 
-    side_wall = m.O_side if cap else m.o_side
-    bridge_r = origin_x + (o_l + side_wall * 0.55) * sx
-    bridge_h = m.E_mid * 0.94 if cap else min(m.e_bar * 1.04, m.o_top * 0.88)
+    # Strong bridge matching H_bar/o_top contrast (never crushed e_bar!).
+    bridge_h = (m.H_bar * 0.94) if cap else (m.o_top * (0.92 - 0.06 * heavy))
+    bridge_r = oval_l + wall_side * 0.58
     p.bar(lsb + sw * 0.48, ch * 0.505, bridge_r, thickness=bridge_h, sharp_corners=(0, 1, 2, 3))
-    p.outline.advance = origin_x + o_up.advance * sx
+    p.outline.advance = oval_r + rsb
     d.put("Ю" if cap else "ю", p)
 
 
 def _draw_ya(d, cap):
-    """Draw Я (mirrored native R with matching leg kickout) & я (x-height R miniature)."""
+    """Draw Я (un-distorted mirrored native R) & я (true R-matched x-height mirror with constant-weight leg)."""
     m = d.metrics
     if cap:
+        # Cleanly mirror native Google Sans Flex R without distorting leg shear or stroke weight.
         r_up = d.native("R", upright=True)
-        leg = Outline(0, [r_up.contours[1]])
-        _, bottom, _, top = leg.bounds()
-        # Extend the foot outwards while leaving the joint at the bowl in place.
-        light_scale = min(1.0, (m.wght - 1.0) / 99.0)
-        reach = min(m.cap_h * 0.044, m.H_stem * 0.38) * light_scale
-        lean = reach / (top - bottom)
-        r_up.contours[1] = leg.transform(shear=-lean, dx=lean * top).contours[0]
         mir = _mirror(r_up)
-        l_m = mir.bounds()[0]
-        target_lsb = max(12.0, d.sb(24.0, True))
-        dl = max(0.0, target_lsb - l_m)
-        dr = -d.sb(8.0, True)
+        l_m, _, r_m, _ = mir.bounds()
+        target_lsb = max(14.0, d.sb(26.0, True))
+        dl = target_lsb - l_m
         out = mir.transform(dx=dl)
-        out.advance = max(out.bounds()[2] + d.sb(96.0, True), mir.advance + dl + dr)
+        out.advance = max(r_m + dl + m.H_lsb, mir.advance + dl)
         d.put("Я", out)
         return
 
@@ -736,15 +794,19 @@ def _draw_ya(d, cap):
 
     l, r, w, xh = p.left, p.right, p.width, m.x_h
     sw = m.n_stem
+    wt = max(0.0, min(1.0, (sw - 170.0) / 260.0))
     rond_ov = m.rond_ov_low
     rond_r = sw * 0.50 * m.roundness
     spine_r = sw * 0.55 * m.roundness
 
-    top_bar = m.o_top * 0.92
-    bot_bar = min(m.e_bar * 1.12, m.o_top * 0.86)
-    wall = m.o_side * 0.92
-    bowl_bot = xh * 0.39
-    bowl_l = l + max(sw * 0.45, w * 0.115)
+    # Track native R's exact bowl proportions and bar contrast ratios (never collapse bot_bar to e_bar!).
+    o_top_safe = max(m.O_top, 1.0)
+    top_bar = m.o_top * (m.B_top / o_top_safe)
+    bot_bar = m.o_top * (m.R_bar / o_top_safe)
+    wall = m.o_side * 0.96
+    bowl_bot = xh * (0.400 - 0.064 * wt)
+    # Match native R's generous bowl width (leg foot kicks out ~6.5% past bowl edge).
+    bowl_l = l + min(w * 0.075, max(sw * 0.14, w * 0.062))
 
     p.stem(
         r - sw,
@@ -755,11 +817,12 @@ def _draw_ya(d, cap):
         sharp_corners=(1,),
     )
 
+    bowl_w = max(sw + 24.0, r - bowl_l)
     bowl_p = d.letter(False, 1)
     bowl_p.curved_bowl(
         0.0,
         bowl_bot,
-        max(sw + 24.0, r - bowl_l),
+        bowl_w,
         xh,
         stem_w=sw,
         wall=wall,
@@ -773,58 +836,42 @@ def _draw_ya(d, cap):
     )
     p.outline.add(bowl_p.outline.transform(sx=-1.0, dx=r))
 
-    # Extended R-matched lower-left leg: clear kickout past bowl_l at BOTH ROND=0 and ROND=100.
-    # Avoid Pen.polygon acute-corner bisector pullback by placing tangent points explicitly.
-    leg_foot = min(sw * 1.06, w * 0.31)
+    # True constant-perpendicular-thickness diagonal leg mirrored from native R geometry + _diag_cap_pts!
     foot_l = l
-    foot_r = foot_l + leg_foot
-    leg_top_l = max(bowl_l + w * 0.18, r - sw - leg_foot * 0.48)
-    leg_top_r = min(r - sw * 0.16, leg_top_l + leg_foot * 0.86)
-    join_y_l = bowl_bot + bot_bar * 0.60
-    join_y_r = bowl_bot + bot_bar * 0.72
-    rnd = m.roundness
+    join_y_l = bowl_bot + bot_bar * 0.45
+    join_y_r = bowl_bot + bot_bar * 0.60
+    # Mirror native R's leg join under the lower-middle of the bowl (~38-44% of bowl width from right stem).
+    leg_top_l = bowl_l + bowl_w * (0.31 + 0.055 * wt)
+    leg_top_l = max(foot_l + 10.0, min(r - sw * 1.15, leg_top_l))
 
-    dlx, dly = leg_top_l - foot_l, join_y_l - (-rond_ov)
-    dl_len = max(1e-6, hypot(dlx, dly))
-    ulx, uly = dlx / dl_len, dly / dl_len
+    dx_l = foot_l - leg_top_l
+    dy_l = -join_y_l
+    sin_theta = abs(dy_l) / max(1e-6, hypot(dx_l, dy_l))
+    diag_w = min(sw * (0.94 - 0.11 * wt), w * 0.34)
+    # Exact horizontal foot span for constant perpendicular stroke thickness across wdth=25..151!
+    max_foot = max(sw * 0.65, (r - sw - foot_l) * 0.72)
+    foot_w = min(diag_w / max(0.42, sin_theta), max_foot)
+    foot_r = foot_l + foot_w
+    # Parallel right edge anchored to foot_r with the same slope (dx_l / dy_l), safely tucked inside right stem.
+    leg_top_r = foot_r + (leg_top_l - foot_l) * (join_y_r / max(1e-6, join_y_l))
+    leg_top_r = max(leg_top_l + 6.0, min(r - sw * 0.22, leg_top_r))
 
-    drx, dry = leg_top_r - foot_r, join_y_r - (-rond_ov)
-    dr_len = max(1e-6, hypot(drx, dry))
-    urx, ury = drx / dr_len, dry / dr_len
-
-    w_perp = leg_foot * ((uly + ury) * 0.5)
-    r_leg = min(w_perp * 0.45, leg_foot * 0.36) * rnd
-    pull_l = min(dl_len * 0.35, r_leg * 0.62)
-    pull_r = min(dr_len * 0.45, r_leg * 1.42)
-
-    pl_x, pl_y = foot_l + ulx * pull_l, -rond_ov + uly * pull_l
-    pr_x, pr_y = foot_r + urx * pull_r, -rond_ov + ury * pull_r
-    bot_x = min(pr_x - 4.0, foot_l + max(r_leg * 1.15, (foot_r - foot_l) * 0.18 * (1.0 - rnd) + r_leg * 1.15))
-    bot_y = -rond_ov
-
-    # Tangent intersection of left edge line with y=bot_y and right edge line with y=bot_y:
-    # place 2-off-curve handles along edge tangents and horizontal baseline!
-    tan_l_dx = max(0.0, (bot_y - pl_y) / (-max(1e-3, uly)) * (-ulx))
-    tan_r_dx = max(0.0, (bot_y - pr_y) / (-max(1e-3, ury)) * urx)
-    v_lx = max(foot_l, pl_x - tan_l_dx)
-    v_rx = min(foot_r, pr_x + tan_r_dx)
-    h_scale = ARC_K
-    _append_cw(p, [
-        (leg_top_l, join_y_l, True),
-        (leg_top_r, join_y_r, True),
-        (pr_x, pr_y, True),
-        (pr_x + (v_rx - pr_x) * h_scale, pr_y + (bot_y - pr_y) * h_scale, False),
-        (bot_x + (v_rx - bot_x) * h_scale, bot_y, False),
-        (bot_x, bot_y, True),
-        (bot_x - (bot_x - v_lx) * h_scale, bot_y, False),
-        (pl_x - (pl_x - v_lx) * h_scale, pl_y - (pl_y - bot_y) * h_scale, False),
-        (pl_x, pl_y, True),
-    ])
+    foot_cap = _diag_cap_pts(
+        (foot_r, 0.0), (leg_top_r, join_y_r),
+        (foot_l, 0.0), (leg_top_l, join_y_l),
+        0.0, m.rond_ov_low_max, m.roundness, -1.0,
+    )
+    _append_cw(p, [(leg_top_l, join_y_l, True), (leg_top_r, join_y_r, True)] + foot_cap)
     d.put("я", p)
 
 
 def _draw_serbian_dje_tshe(d, cap, hook):
-    """Draw Ђ/ђ and Ћ/ћ with safe ascender bar height and h-matched arch / g-hook."""
+    """Draw Ђ/ђ and Ћ/ћ using native hbar for ћ and full-weight hooks across wght=1..1000."""
+    # Native Google Sans Flex hbar is exact lowercase Serbian ћ across all 6 axes!
+    if not cap and not hook:
+        d.put("ћ", d.native("hbar", upright=False), slanted=True)
+        return
+
     m = d.metrics
     ch = m.cap_h
     xh = m.x_h
@@ -868,7 +915,7 @@ def _draw_serbian_dje_tshe(d, cap, hook):
             )
         else:
             right_leg = max(stem_x + sw * 1.6, p.right)
-            leg_w = min(sw * 0.94, (right_leg - (stem_x + sw)) * 0.42)
+            leg_w = min(sw * 0.94, (right_leg - (stem_x + sw)) * 0.44)
             p.curved_arch(
                 stem_x + sw,
                 arch_top * 0.36,
@@ -881,138 +928,116 @@ def _draw_serbian_dje_tshe(d, cap, hook):
                 pill_r=0.0,
                 inktrap=True,
             )
-            hook_end_x = max(stem_x + sw + leg_w * 0.55, p.mid + sw * 0.10)
-            hook_y = -m.cap_ov * 0.35 + m.H_bar * 0.48
+            hook_end_x = max(stem_x + sw + leg_w * 0.45, p.mid + sw * 0.08)
+            hook_bar = min(m.H_bar * 0.94, arch_top * 0.42)
+            hook_y = -m.cap_ov * 0.35 + hook_bar * 0.50
             x_ctr = right_leg - leg_w * 0.5
-            hook_sw = min(leg_w, 290.0)
-            hook_pen = Pen(p.outline, hook_sw, min(m.H_bar * 0.94, 240.0), m.roundness, metrics=m)
+            # Full leg_w and hook_bar (no 290/240 cap!) so Ђ stays solid through wght=700..1000.
+            hook_pen = Pen(p.outline, leg_w, hook_bar, m.roundness, metrics=m)
             hook_pen.stroke(
                 (x_ctr, arch_top * 0.46),
-                ((x_ctr, hook_y + 40.0), (hook_end_x + (x_ctr - hook_end_x) * 0.55, hook_y), (hook_end_x, hook_y)),
+                ((x_ctr, hook_y + 36.0), (hook_end_x + (x_ctr - hook_end_x) * 0.55, hook_y), (hook_end_x, hook_y)),
                 weight=1.0,
                 cap_start=0.0,
                 cap_end=m.roundness,
             )
     else:
-        adv = m.n_adv * 0.96
+        # Lowercase ђ matched to native Google Sans Flex hbar's crossbar & arch proportions.
+        hb = d.native("hbar", upright=True)
+        hb_bar_c = hb.contours[1]
+        hb_bar_b = min(y for _, y, _ in hb_bar_c)
+        hb_bar_t = max(y for _, y, _ in hb_bar_c)
+        hb_bar_h = max(20.0, hb_bar_t - hb_bar_b)
+        hb_bar_cy = (hb_bar_b + hb_bar_t) * 0.5
+
+        adv = hb.advance * 1.02
         lsb = d.sb(54.0, False)
         rsb = m.n_lsb * 0.82
-        if not hook:
-            inset = max((adv - lsb - rsb) * 0.14, sw * 0.55)
-            adv = max(adv, lsb + rsb + inset + 2.0 * sw + max(64.0, sw * 0.30))
         p = _make_letter(d, False, adv, lsb, rsb, ref="n")
         stem_x = p.left + max(p.width * 0.14, sw * 0.55)
         p.stem(stem_x, bottom=-rond_ov, top=ch + m.rond_ov_cap, weight=sw / p.v)
 
-        arch_peak = xh + m.low_ov
-        avail_asc = max(30.0, ch - arch_peak)
-        bar_h = min(m.f_bar * 0.90, avail_asc * 0.56)
-        bar_cy = arch_peak + bar_h * 0.5 + max(18.0, (avail_asc - bar_h) * 0.48)
         bar_end = min(p.right, stem_x + sw + max(p.width * 0.28, sw * 1.15))
         p.bar(
             p.left,
-            bar_cy,
+            hb_bar_cy,
             bar_end,
-            thickness=bar_h,
+            thickness=hb_bar_h,
             overhang_left=True,
             overhang_right=True,
-            radius=bar_h * 0.50 * m.roundness,
+            radius=hb_bar_h * 0.50 * m.roundness,
         )
 
-        if not hook:
-            p.curved_arch(
-                stem_x + sw * 0.94,
-                0.0,
-                p.right,
-                xh,
-                leg_w=sw,
-                top_bar=m.o_top,
-                arch_ov=m.low_ov,
-                bottom_y=-rond_ov,
-                inktrap=True,
-            )
-        else:
-            right_leg = max(stem_x + sw * 1.6, p.right)
-            leg_w = min(sw * 0.96, (right_leg - (stem_x + sw)) * 0.42)
-            p.curved_arch(
-                stem_x + sw,
-                0.0,
-                right_leg,
-                xh,
-                leg_w=leg_w,
-                top_bar=m.o_top,
-                arch_ov=m.low_ov,
-                bottom_y=xh * 0.08,
-                pill_r=0.0,
-                inktrap=True,
-            )
-            x_ctr = right_leg - leg_w * 0.5
-            hook_bot = max(-420.0 + m.o_top * 0.5, m.desc_y * 0.88 + m.o_top * 0.5)
-            hook_end_x = max(stem_x + sw * 0.65, p.mid - sw * 0.05)
-            hook_pen = Pen(p.outline, leg_w, m.o_top * 0.94, m.roundness, metrics=m)
-            hook_pen.stroke(
-                (x_ctr, xh * 0.22),
-                (x_ctr, -xh * 0.06),
-                (
-                    (x_ctr, hook_bot),
-                    (hook_end_x + (x_ctr - hook_end_x) * 0.52, hook_bot - 12.0),
-                    (hook_end_x, hook_bot + xh * 0.08),
-                ),
-                weight=1.0,
-                cap_start=0.0,
-                cap_end=m.roundness,
-            )
+        right_leg = max(stem_x + sw * 1.6, p.right)
+        leg_w = min(sw * 0.96, (right_leg - (stem_x + sw)) * 0.44)
+        p.curved_arch(
+            stem_x + sw,
+            0.0,
+            right_leg,
+            xh,
+            leg_w=leg_w,
+            top_bar=m.o_top,
+            arch_ov=m.low_ov,
+            bottom_y=xh * 0.08,
+            pill_r=0.0,
+            inktrap=True,
+        )
+        x_ctr = right_leg - leg_w * 0.5
+        hook_bot = max(-420.0 + m.o_top * 0.5, m.desc_y * 0.88 + m.o_top * 0.5)
+        hook_end_x = max(stem_x + sw * 0.65, p.mid - sw * 0.05)
+        hook_pen = Pen(p.outline, leg_w, m.o_top * 0.94, m.roundness, metrics=m)
+        hook_pen.stroke(
+            (x_ctr, xh * 0.22),
+            (x_ctr, -xh * 0.06),
+            (
+                (x_ctr, hook_bot),
+                (hook_end_x + (x_ctr - hook_end_x) * 0.52, hook_bot - 12.0),
+                (hook_end_x, hook_bot + xh * 0.08),
+            ),
+            weight=1.0,
+            cap_start=0.0,
+            cap_end=m.roundness,
+        )
 
-    d.set_anchor_x(("Ђ" if hook else "Ћ") if cap else ("ђ" if hook else "ћ"), stem_x + sw * 0.72)
-    d.put(("Ђ" if hook else "Ћ") if cap else ("ђ" if hook else "ћ"), p)
+    d.set_anchor_x(("Ђ" if hook else "Ћ") if cap else "ђ", stem_x + sw * 0.72)
+    d.put(("Ђ" if hook else "Ћ") if cap else "ђ", p)
 
 
 def _draw_lj_nj(d, cap, chars, base_char):
-    """Build Љ/љ and Њ/њ by combining new Л/л/Н/н with enlarged flat-base curved_bowl."""
+    """Build Љ/љ and Њ/њ by combining curved Л/л or Н/н with contrast-true flat-base bowl."""
     m = d.metrics
     ch = m.cap_h if cap else m.x_h
     sw = m.stem(cap)
     base = d.get(base_char).copy()
     _, _, r_base, _ = base.bounds()
-    bowl_top = ch * (0.635 if cap else 0.680)
+    bowl_top = ch * (0.640 if cap else 0.695)
+    opening = _text_counter_minimum(m, 155.0 if cap else 175.0)
+    opening_height = _text_counter_minimum(m, 195.0 if cap else 200.0)
+    wall = m.B_rwall_bot if cap else m.o_side * 0.96
 
-    bowl_w = (m.B_adv - m.B_lsb - d.sb(78.0, True)) * 0.76 if cap else (m.o_adv - m.o_lsb * 2.0) * 0.69
-    bowl_w = max(sw * 2.2, bowl_w)
+    bowl_w = (m.B_adv - m.B_lsb - d.sb(78.0, True)) * 0.80 if cap else (m.o_adv - m.o_lsb * 2.0) * 0.74
+    bowl_w = max(sw * 2.2, bowl_w, sw + wall + opening)
     stem_x = r_base - sw
 
     p = d.letter(cap, 1)
     p.outline = base
-    _draw_yer_bowl(p, m, stem_x, stem_x + bowl_w, bowl_top, cap=cap, stem_w=sw, draw_spine=True)
+    _draw_yer_bowl(
+        p, m, stem_x, stem_x + bowl_w, bowl_top, cap=cap, stem_w=sw, draw_spine=True,
+        min_counter_width=opening, min_counter_height=opening_height,
+    )
     p.outline.advance = stem_x + bowl_w + d.sb(72.0 if cap else 66.0, cap)
     d.put(chars[0 if cap else 1], p)
 
 
 def _draw_schwa(d, cap):
-    """Draw Ә (cap inverted-e) and ә (native inverted lowercase e)."""
-    m = d.metrics
-    e_up = d.native("e", upright=True)
-    _, e_low, _, e_high = e_up.bounds()
-    e_inv = e_up.transform(sx=-1.0, sy=-1.0, dx=e_up.advance, dy=e_high + e_low)
-    if not cap:
-        d.put("ә", e_inv)
-        return
-
-    adv = m.O_adv * 0.85
-    lsb = m.O_lsb
-    rsb = d.sb(84.0, True)
-    p = _make_letter(d, True, adv, lsb, rsb, ref="O")
-    el, _, er, _ = e_inv.bounds()
-    sx = p.width / max(1.0, er - el)
-    sy = m.cap_h / max(1.0, m.x_h)
-    scaled = e_inv.transform(sx=sx, sy=sy, dx=p.left - el * sx)
-    scaled.advance = p.outline.advance
-    d.put("Ә", scaled)
+    """Ә/ә map directly to native Google Sans Flex uni018F/uni0259 via HOMOGLYPHS."""
+    return
 
 
 def _draw_cedilla(d, cap, chars, base_char, is_c=False):
-    """Draw Ҫ/ҫ (from native Ccedilla/ccedilla) and Ҙ/ҙ (with native uni0327)."""
+    """Draw Ҫ/ҫ (native Ccedilla/ccedilla with slant) and Ҙ/ҙ (with native uni0327)."""
     if is_c:
-        d.put(chars[0 if cap else 1], d.native("Ccedilla" if cap else "ccedilla", upright=True))
+        d.put(chars[0 if cap else 1], d.native("Ccedilla" if cap else "ccedilla", upright=False), slanted=True)
         return
 
     base = d.get(base_char).copy()
@@ -1021,7 +1046,7 @@ def _draw_cedilla(d, cap, chars, base_char, is_c=False):
     cx = bl + (br - bl) * 0.50
     p = d.letter(cap, 1)
     p.outline = base
-    _add_shape(p, ced, x=cx - 10.0, y=0.0)
+    _add_shape(p, ced, x=cx - 10.0, y=14.0 if cap else 10.0)
     d.put(chars[0 if cap else 1], p)
 
 
@@ -1054,17 +1079,17 @@ def _draw_descender_peg(p, m, x, cap, depth=290.0, direction=0, width_scale=0.84
 def _draw_curved_tail_hook(p, m, x, b_y, cap, side=1, depth=300.0):
     """Draw a smooth curvature-safe curved hook (for Ԅ/ԅ, etc.) with zero inner kinks."""
     w_scale = max(0.50, m.wdth_ratios["H" if cap else "n"])
-    reach_dx = max(140.0, m.stem(cap) * 1.15) * w_scale
-    sw = min(m.stem(cap) * 0.72, 210.0, reach_dx * 0.72)
-    bar_h = min(m.H_bar if cap else m.o_top, 195.0, reach_dx * 0.72)
+    reach_dx = max(160.0, m.stem(cap) * 1.18) * w_scale
+    sw = min(m.stem(cap) * 0.80, reach_dx * 0.78)
+    bar_h = min((m.H_bar if cap else m.o_top) * 0.88, reach_dx * 0.76)
     half_stroke = bar_h * 0.42
-    max_y_center = -min(depth, 415.0 - half_stroke)
+    max_y_center = -min(depth, 420.0 - half_stroke)
     start_y = b_y + bar_h * 0.35
     drop_y = max(max_y_center + 55.0, min(start_y - 75.0, b_y - (130.0 if cap else 105.0)))
     reach_x = x + side * reach_dx
     ctrl_y = max(max_y_center, drop_y - (95.0 if cap else 75.0))
 
-    pen = Pen(p.outline, sw, bar_h * 0.86, m.roundness, metrics=m)
+    pen = Pen(p.outline, sw, bar_h * 0.88, m.roundness, metrics=m)
     pen.stroke(
         (x, start_y),
         ((x, ctrl_y), (x + side * reach_dx * 0.58, ctrl_y - 14.0), (reach_x, drop_y)),
@@ -1076,13 +1101,13 @@ def _draw_curved_tail_hook(p, m, x, b_y, cap, side=1, depth=300.0):
 
 
 def _draw_terminal_hook(p, m, x, y, width, cap, direction=1):
-    """Curvature-safe terminal hook for Ԃ/ԃ, Ԉ/ԉ, Ԋ/ԋ bounded >= -450."""
+    """Curvature-safe terminal hook for Ԃ/ԃ, Ԉ/ԉ, Ԋ/ԋ bounded >= -465."""
     w_scale = max(0.55, min(1.30, m.wdth_ratios["H" if cap else "n"]))
-    sw = min(m.stem(cap) * 0.80, 260.0)
-    bh = min(m.H_bar if cap else m.o_top, 220.0)
-    w = width * w_scale
+    w = max(width * w_scale, m.stem(cap) * 1.35)
+    sw = min(m.stem(cap) * 0.86, w * 0.46)
+    bh = min((m.H_bar if cap else m.o_top) * 0.90, w * 0.44)
     edge = x + direction * w
-    min_ctrl_y = max(-300.0, y - w * 0.68)
+    min_ctrl_y = max(-310.0, y - w * 0.62)
     end_y = min(y + w * 0.58, (m.cap_h if cap else m.x_h) * 0.58)
     pen = Pen(p.outline, sw, bh, m.roundness, metrics=m)
     pen.stroke(
@@ -1105,7 +1130,7 @@ def _draw_komi_and_yer_ext(d, cap):
     rond_ov = m.rond_ov(cap)
     rond_r = sw * 0.50 * m.roundness
     spine_r = sw * 0.55 * m.roundness
-    bowl_top = ch * (0.635 if cap else 0.680)
+    bowl_top = ch * (0.640 if cap else 0.695)
     i = 0 if cap else 1
 
     if cap:
@@ -1136,7 +1161,7 @@ def _draw_komi_and_yer_ext(d, cap):
 
     adv_tje = (m.B_adv * 1.00 if cap else m.o_adv * 0.89)
     p = _make_letter(d, cap, adv_tje, d.sb(52.0, cap), d.sb(72.0, cap), ref="B" if cap else "o")
-    top_h = m.B_top if cap else m.f_bar
+    top_h = m.B_top if cap else m.o_top * 0.98
     bar_r = top_h * 0.50 * m.roundness
     sw_tje = min(sw, p.width * 0.36)
     rnd_tje = sw_tje * 0.55 * m.roundness
@@ -1168,7 +1193,7 @@ def _draw_komi_and_yer_ext(d, cap):
             sharp_corners=(3,),
         )
         _draw_yer_bowl(p, m, stem_x, p.right, bowl_top, cap=cap, stem_w=sw)
-        bar_h = m.H_bar if cap else m.f_bar
+        bar_h = m.H_bar if cap else m.o_top * 0.96
         if not cap and is_yat:
             bar_y = m.x_h + (stem_top - m.rond_ov_cap - m.x_h) * 0.46
         else:
@@ -1191,8 +1216,8 @@ def _draw_komi_and_yer_ext(d, cap):
     _draw_yer_bowl(p, m, stem_x, p.right, bowl_top, cap=cap, stem_w=sw)
     hx = stem_x + sw * 0.50
     top_h = m.B_top if cap else m.o_top
-    hook_sw = min(sw * 0.80, max(20.0, (hx - p.left) * 0.68))
-    hook_bh = min(top_h * 0.82, 220.0)
+    hook_sw = min(sw * 0.82, max(20.0, (hx - p.left) * 0.70))
+    hook_bh = min(top_h * 0.86, max(20.0, (hx - p.left) * 0.72))
     hpen = Pen(p.outline, hook_sw, hook_bh, m.roundness, metrics=m)
     hook_top = ch + max(150.0, hook_bh * 0.85)
     hpen.stroke(
@@ -1208,7 +1233,7 @@ def _draw_komi_and_yer_ext(d, cap):
     _, _, r_b, _ = base.bounds()
     p = d.letter(cap, 1)
     p.outline = base
-    sw_y = min(sw * 0.97, 440.0)
+    sw_y = min(sw * 0.97, ch * 0.45)
     gap = max(sw_y * 0.34, min(sw_y * 0.92, sw_y * 0.85 * m.wdth_ratios["H" if cap else "n"]))
     sx = r_b + gap
     p.stem(sx, bottom=-rond_ov, top=ch + rond_ov, weight=sw_y / p.v)
@@ -1222,7 +1247,7 @@ def _draw_komi_and_yer_ext(d, cap):
             top_y = m.cap_h * 1.04 if is_yat else m.cap_h
             p.stem(stem_x, bottom=0.0, top=top_y + m.rond_ov_cap, weight=sw / p.v, corner_radii=(spine_r, rond_r, rond_r, 0.0), sharp_corners=(3,))
             _draw_yer_bowl(p, m, stem_x, p.right, ch * 0.70, cap=False, stem_w=sw)
-            bar_h = m.f_bar
+            bar_h = m.o_top * 0.96
             bar_y = (m.cap_h * 0.87) if is_yat else (m.cap_h - bar_h * 0.5)
             p.bar(
                 p.left,
@@ -1324,20 +1349,26 @@ def _draw_extended_curved(d, cap):
     p.outline.advance += sw * 0.12
     d.put("Ԧԧ"[i], p)
 
-    e_up = d.native("e", upright=True)
-    sx_e = (1.30 if cap else 1.00)
-    sy_e = (m.cap_h / max(1.0, m.x_h)) if cap else 1.00
-    e_scaled = e_up.transform(sx=sx_e, sy=sy_e)
+    if cap:
+        # Rotate native cap-height uni018F (Ə) by 180° for a true capital Google Sans Flex e-form.
+        e_raw = d.native("uni018F", upright=True)
+        el0, eb0, er0, et0 = e_raw.bounds()
+        e_scaled = e_raw.transform(sx=-1.0, sy=-1.0, dx=el0 + er0, dy=eb0 + et0)
+        e_scaled.advance = e_raw.advance
+    else:
+        e_scaled = d.native("e", upright=True)
     el, _, er, _ = e_scaled.bounds()
-    w_e = m.wdth_ratios["o" if not cap else "O"]
-    hook_reach = max(sw * 0.85, 195.0 * w_e)
+    w_e = m.wdth_ratios["O" if cap else "o"]
+    hook_reach = max(sw * 0.88, 195.0 * w_e)
     shift_x = max(120.0 * w_e, hook_reach + d.sb(46.0, cap) - el)
     p = d.letter(cap, 1)
     p.outline = e_scaled.transform(dx=shift_x)
     p.outline.advance = e_scaled.advance + shift_x
     l_new = el + shift_x
     y_h = ch * 0.48
-    h_pen = Pen(p.outline, min(sw * 0.72, 260.0), min(m.E_mid if cap else m.e_bar, 200.0), m.roundness, metrics=m)
+    o_top_safe = max(m.O_top, 1.0)
+    hook_bh = m.E_mid if cap else (m.o_top * (m.E_mid / o_top_safe))
+    h_pen = Pen(p.outline, min(sw * 0.80, hook_reach * 0.85), min(hook_bh, ch * 0.21), m.roundness, metrics=m)
     h_pen.stroke(
         (l_new + sw * 0.55, y_h),
         (l_new - 24.0 * w_e, y_h),
@@ -1379,8 +1410,36 @@ def _draw_extended_curved(d, cap):
     d.put("Ԑԑ"[i], p_rev)
 
     if not cap:
-        g_up = d.native("G", upright=True)
-        d.put("ԍ", g_up.transform(sx=0.78, sy=m.x_h / max(1.0, m.cap_h)))
+        # Komi Sje ԍ: derive true x-height G from native uni0259 (zero sy/sx contrast distortion).
+        sch = d.native("uni0259", upright=True)
+        pts = list(sch.contours[0])
+        inner_x = pts[10][0]
+        bar_top_y = pts[7][1]
+        bot_in_y = pts[14][1]
+        pts[8] = (inner_x, pts[8][1], pts[8][2])
+        pts[9] = (inner_x, pts[9][1], pts[9][2])
+        g_out = _mirror(Outline(sch.advance, [pts]))
+        gl, _, gr, _ = g_out.bounds()
+        right_in_x = g_out.advance - inner_x
+        bar_right = max(right_in_x + 4.0, g_out.advance - pts[7][0])
+        mid_x = (gl + gr) * 0.49
+        o_top_safe = max(m.O_top, 1.0)
+        raw_bar = m.o_top * (m.E_mid / o_top_safe)
+        bar_h = min(raw_bar, max(16.0, (bar_top_y - bot_in_y) * 0.64))
+        bar_r = bar_h * 0.50 * m.roundness
+        p_g = d.letter(False, 1)
+        p_g.outline = g_out
+        p_g.bar(
+            mid_x,
+            bar_top_y - bar_h * 0.5,
+            bar_right,
+            thickness=bar_h,
+            overhang_left=False,
+            overhang_right=False,
+            corner_radii=(bar_r, bar_r, 0.0, 0.0),
+            sharp_corners=(2, 3),
+        )
+        d.put("ԍ", p_g)
 
     base_r = d.get("Р" if cap else "р").copy()
     _, _, br_r, _ = base_r.bounds()
@@ -1388,9 +1447,10 @@ def _draw_extended_curved(d, cap):
     kl, _, _, _ = k_base.bounds()
     p_rk = d.letter(cap, 1)
     p_rk.outline = base_r
-    kx_off = br_r - kl * 0.82 - sw * 0.92
-    _add_shape(p_rk, k_base, x=kx_off, sx=0.82)
-    p_rk.outline.advance = kx_off + k_base.advance * 0.82
+    sx_rk = 0.90
+    kx_off = br_r - kl * sx_rk - sw * 0.92
+    _add_shape(p_rk, k_base, x=kx_off, sx=sx_rk)
+    p_rk.outline.advance = kx_off + k_base.advance * sx_rk
     d.put("Ԗԗ"[i], p_rk)
 
     base_ya = d.get("Я" if cap else "я").copy()
@@ -1399,9 +1459,10 @@ def _draw_extended_curved(d, cap):
     ecl, _, _, _ = e_comp.bounds()
     p_yae = d.letter(cap, 1)
     p_yae.outline = base_ya
-    ex_off = yr_r - ecl * 0.76 - sw * 0.42
-    _add_shape(p_yae, e_comp, x=ex_off, sx=0.76)
-    p_yae.outline.advance = ex_off + e_comp.advance * 0.76
+    sx_yae = 0.88
+    ex_off = yr_r - ecl * sx_yae - sw * 0.42
+    _add_shape(p_yae, e_comp, x=ex_off, sx=sx_yae)
+    p_yae.outline.advance = ex_off + e_comp.advance * sx_yae
     d.put("Ԙԙ"[i], p_yae)
 
 
@@ -1416,8 +1477,10 @@ def _draw_o_and_omega_historical(d, cap):
     o_up = d.native("O" if cap else "o", upright=True)
     l_o, _, r_o, _ = o_up.bounds()
     il, low_c, ir, high_c = _oval_counter(o_up)
+    o_top_safe = max(m.O_top, 1.0)
+    low_mid = m.o_top * (m.E_mid / o_top_safe)
 
-    for chars, base_ch, sx in (("Ѥѥ", "Єє", 0.88), ("Ꙗꙗ", "Аа", 0.92), ("Ꙓꙓ", "Ѣѣ", 0.87)):
+    for chars, base_ch, sx in (("Ѥѥ", "Єє", 0.91), ("Ꙗꙗ", "Аа", 0.94), ("Ꙓꙓ", "Ѣѣ", 0.90)):
         p = d.letter(cap, 1)
         lsb = m.ref_lsb(cap)
         p.stem(lsb, bottom=-rond_ov, top=ch + rond_ov, weight=sw / p.v)
@@ -1427,10 +1490,10 @@ def _draw_o_and_omega_historical(d, cap):
         x_pos = lsb + sw + gap - bl * sx
         _add_shape(p, body, x=x_pos, sx=sx)
         if chars == "Ꙓꙓ":
-            top_h = m.H_bar if cap else m.f_bar
+            top_h = m.H_bar if cap else m.o_top * 0.96
             p.bar(lsb + sw * 0.45, ch - top_h * 0.52, x_pos + (bl + sw * 0.65) * sx, thickness=top_h, sharp_corners=(0, 1, 2, 3))
         else:
-            mid_h = m.E_mid if cap else min(m.e_bar * 1.05, m.o_top * 0.88)
+            mid_h = m.E_mid if cap else low_mid
             end_x = x_pos + (bl + (br - bl) * 0.34) * sx if (chars == "Ꙗꙗ" and cap) else x_pos + (bl + sw * 0.55) * sx
             p.bar(lsb + sw * 0.45, ch * 0.51, end_x, thickness=mid_h, sharp_corners=(0, 1, 2, 3))
         p.outline.advance = x_pos + body.advance * sx
@@ -1440,7 +1503,7 @@ def _draw_o_and_omega_historical(d, cap):
     _draw_ze(p, m, cap=cap, mirror=False)
     l, c, r = p.left, p.mid, p.right
     top_rise = min(210.0 if cap else 175.0, ch * 0.16)
-    d_pen = Pen(p.outline, min(sw * 0.65, 220.0), min((m.H_bar if cap else m.o_top) * 0.65, 190.0), m.roundness, metrics=m)
+    d_pen = Pen(p.outline, min(sw * 0.74, p.width * 0.30), min((m.H_bar if cap else m.o_top) * 0.76, ch * 0.19), m.roundness, metrics=m)
     d_pen.stroke((c - p.width * 0.18, ch + top_rise), (c + 30.0 * w_scale, ch - (m.H_bar if cap else m.o_top) * 0.10), weight=1.0)
     d_pen.stroke((c + p.width * 0.15, ch + top_rise), (c - 40.0 * w_scale, ch - (m.H_bar if cap else m.o_top) * 0.14), weight=1.0)
     tail_low = max(-420.0, -340.0 if cap else -290.0)
@@ -1475,14 +1538,15 @@ def _draw_o_and_omega_historical(d, cap):
     )
     d.put("Ѱѱ"[i], p)
 
-    # Ѳ / ѳ (Fita) — gentle wave amplitude avoids w900 curve pinch
+    # Ѳ / ѳ (Fita) — contrast-true gentle wave without arbitrary weight cap
     mid_c = (low_c + high_c) * 0.5
     p = d.letter(cap, 1)
     p.outline = o_up.copy()
     span = r_o - l_o
-    wave_h = min(m.E_mid * 0.86 if cap else m.e_bar, max(14.0, (high_c - low_c) * 0.28), 160.0)
-    wave_amp = min(wave_h * 0.55, (high_c - low_c) * 0.16)
-    wpen = Pen(p.outline, min(sw * 0.72, 220.0), wave_h, m.roundness, metrics=m)
+    base_wave = m.E_mid * 0.88 if cap else (low_mid * 0.92)
+    wave_h = min(base_wave, max(14.0, (high_c - low_c) * 0.34))
+    wave_amp = min(wave_h * 0.50, (high_c - low_c) * 0.15)
+    wpen = Pen(p.outline, min(sw * 0.78, span * 0.28), wave_h, m.roundness, metrics=m)
     wpen.stroke(
         (max(l_o + 6.0, il - sw * 0.35), mid_c - wave_amp * 0.15),
         ((l_o + span * 0.38, mid_c + wave_amp * 0.85), (l_o + span * 0.62, mid_c - wave_amp * 0.85), (min(r_o - 6.0, ir + sw * 0.35), mid_c + wave_amp * 0.15)),
@@ -1539,14 +1603,20 @@ def _draw_o_and_omega_historical(d, cap):
             )
         d.put(target, p)
 
-    # Ѹ / ѹ (Uk digraph) — keep lowercase у at x_h proportion so descender >= -432
+    # Ѹ / ѹ (Uk digraph) — true-contrast squircle O + cap У (or lower у), zero sy distortion
+    ov_uk = m.cap_ov if cap else m.low_ov
+    wall_s_uk = m.O_side if cap else m.o_side
+    wall_t_uk = m.O_top if cap else m.o_top
+    native_ow = r_o - l_o
+    uk_ow = max(native_ow * 0.86, 2.0 * wall_s_uk + max(36.0, native_ow * 0.16))
+    lsb_uk = m.O_lsb if cap else m.o_lsb
     p = d.letter(cap, 1)
-    o_uk = o_up.transform(sx=0.85)
-    u_uk = d.get("у").copy()
-    x_uk = o_uk.advance - (56.0 if cap else 38.0) * w_scale
-    p.outline = o_uk
-    _add_shape(p, u_uk, x=x_uk, y=(144.0 if cap else 84.0), sx=0.91, sy=1.18 if cap else 0.94)
-    p.outline.advance = x_uk + u_uk.advance * 0.91
+    p.squircle(lsb_uk, -ov_uk, lsb_uk + uk_ow, ch + ov_uk, wall_side=wall_s_uk, wall_top=wall_t_uk, wall_bot=wall_t_uk, cap=cap)
+    u_uk = d.get("У" if cap else "у").copy()
+    sx_uk = 0.94
+    x_uk = lsb_uk + uk_ow + (m.O_lsb if cap else m.o_lsb) * 0.35 - (42.0 if cap else 28.0) * w_scale
+    _add_shape(p, u_uk, x=x_uk, y=0.0, sx=sx_uk, sy=1.0)
+    p.outline.advance = x_uk + u_uk.advance * sx_uk
     d.put("Ѹѹ"[i], p)
 
     p = _make_letter(d, cap, (m.O_adv * 0.88 if cap else m.o_adv * 0.92), d.sb(72.0, cap), d.sb(72.0, cap), ref="O" if cap else "o")
@@ -1557,18 +1627,18 @@ def _draw_o_and_omega_historical(d, cap):
     p.dot(p.mid, -8.0, diameter=dot_d)
     d.put("Ѻѻ"[i], p)
 
-    # Ѡ/ѡ, Ꙍ/ꙍ, Ѽ/ѽ, Ѿ/ѿ (Omegas) — clean symmetric halves with wide turn radii across wd25..w1000
+    # Ѡ/ѡ, Ꙍ/ꙍ, Ѽ/ѽ, Ѿ/ѿ (Omegas) — healthy stroke weight across all weights & widths
     for chars, broad in (("Ѡѡ", False), ("Ꙍꙍ", True), ("Ѽѽ", True), ("Ѿѿ", False)):
-        adv_w = (m.M_adv * 1.06 if broad else m.M_adv * 0.94) if cap else (m.m_adv * 0.92 if broad else m.m_adv * 0.82)
+        adv_w = (m.M_adv * 1.12 if broad else m.M_adv * 1.06) if cap else (m.m_adv * 0.98 if broad else m.m_adv * 0.94)
         p = _make_letter(d, cap, adv_w, d.sb(48.0, cap), d.sb(48.0, cap), ref="M" if cap else "m")
         l, c, r, h = p.left, p.mid, p.right, p.top
-        sw_w = min(sw * 0.82, p.width * 0.105)
-        bh_w = min(m.O_top if cap else m.o_top, h * 0.19)
+        sw_w = min(sw * 0.86, p.width * 0.185)
+        bh_w = min((m.O_top if cap else m.o_top) * 0.96, h * 0.21)
         x0 = l + sw_w * 0.5
         bot_y = -m.low_ov * 0.35 + bh_w * 0.52
-        half_pen = Pen(Outline(0), sw_w, bh_w * 0.90, m.roundness, metrics=m)
+        half_pen = Pen(Outline(0), sw_w, bh_w * 0.92, m.roundness, metrics=m)
         if broad:
-            open_l = max(l + sw_w * 1.85, c - p.width * 0.21)
+            open_l = max(l + sw_w * 1.65, c - p.width * 0.22)
             half_pen.stroke(
                 (open_l, h - bh_w * 0.55),
                 ((open_l - (open_l - x0) * 0.48, h + 2.0), (x0, h * 0.72), (x0, h * 0.44)),
@@ -1580,23 +1650,31 @@ def _draw_o_and_omega_historical(d, cap):
         else:
             half_pen.stroke(
                 (x0, h - m.roundness * bh_w * 0.45),
-                ((x0, h * 0.62), (x0, h * 0.24), (l + p.width * 0.28, bot_y)),
-                ((c - p.width * 0.12, h * 0.18), (c, h * 0.44), (c, h * 0.68)),
+                ((x0, h * 0.62), (x0, h * 0.24), (l + p.width * 0.27, bot_y)),
+                ((c - p.width * 0.11, h * 0.18), (c, h * 0.46), (c, h * 0.74)),
                 weight=0.96,
                 cap=m.roundness,
             )
         p.outline.add(half_pen.outline)
         p.outline.add(half_pen.outline.transform(sx=-1.0, dx=2.0 * c))
         if chars == "Ѽѽ":
-            rise = bh_w * 0.30
-            m_pen = Pen(p.outline, sw_w * 0.50, bh_w * 0.48, m.roundness, metrics=m)
-            m_pen.stroke((c - 260.0 * w_scale, h + 150.0 + rise), ((c - 110.0 * w_scale, h + 380.0 + rise), (c + 50.0 * w_scale, h + 145.0 + rise), (c + 270.0 * w_scale, h + 310.0 + rise)), weight=1.0)
-            m_pen.stroke((c + 15.0 * w_scale, h + 235.0 + rise), ((c + 175.0 * w_scale, h + 135.0 + rise), (c + 170.0 * w_scale, h + 60.0 + rise), (c + 25.0 * w_scale, h + 20.0 + rise)), weight=0.84)
+            base_y = h + max(95.0, bh_w * 0.44)
+            m_pen = Pen(p.outline, sw_w * 0.62, bh_w * 0.58, m.roundness, metrics=m)
+            m_pen.stroke(
+                (c - 260.0 * w_scale, base_y + 115.0),
+                ((c - 110.0 * w_scale, base_y + 330.0), (c + 50.0 * w_scale, base_y + 110.0), (c + 270.0 * w_scale, base_y + 275.0)),
+                weight=1.0,
+            )
+            m_pen.stroke(
+                (c + 15.0 * w_scale, base_y + 185.0),
+                ((c + 165.0 * w_scale, base_y + 100.0), (c + 160.0 * w_scale, base_y + 35.0), (c + 25.0 * w_scale, base_y)),
+                weight=0.86,
+            )
         elif chars == "Ѿѿ":
-            hat_h = m.H_bar if cap else m.f_bar
+            hat_h = m.H_bar if cap else m.o_top * 0.94
             hat_y = h + max(116.0, hat_h * 0.50 + 55.0)
             p.bar(c - 380.0 * w_scale, hat_y, c + 380.0 * w_scale, thickness=hat_h, overhang_left=True, overhang_right=True, radius=hat_h * 0.50 * m.roundness)
-            th = min(sw_w, p.width * 0.15)
+            th = min(sw_w * 0.92, p.width * 0.18)
             p.box(c - th * 0.5, h * 0.58, c + th * 0.5, hat_y, sharp_corners=(0, 1, 2, 3))
         d.put(chars[i], p)
 
@@ -1625,7 +1703,7 @@ def _draw_o_and_omega_historical(d, cap):
         p.bar(l + 18.0 * w_scale, h - top_h * 0.5, r, thickness=top_h, overhang_left=True, overhang_right=True, radius=top_h * 0.50 * m.roundness)
         diag_r = sw * 0.30 * m.roundness
         p.polygon([(l, 0.36 * top_h), (l + sw * 1.04, 0.40 * top_h), (r, h - 0.36 * top_h), (r - sw * 1.08, h - 0.40 * top_h)], radius=diag_r)
-        zpen = Pen(p.outline, min(sw * 0.76, 240.0), min(top_h * 0.80, 195.0), m.roundness, metrics=m)
+        zpen = Pen(p.outline, min(sw * 0.82, p.width * 0.34), min(top_h * 0.84, ch * 0.22), m.roundness, metrics=m)
         tail_low = max(-380.0, -350.0 if cap else -290.0)
         zpen.stroke(
             (l + sw * 0.50, top_h * 0.32),
@@ -1637,7 +1715,7 @@ def _draw_o_and_omega_historical(d, cap):
             cap_end=m.roundness,
         )
         if mid_bar:
-            mid_h = m.E_mid if cap else m.e_bar
+            mid_h = m.E_mid if cap else low_mid
             p.bar(p.mid - p.width * 0.34, h * 0.54, p.mid + p.width * 0.34, thickness=mid_h, overhang_left=True, overhang_right=True, radius=mid_h * 0.50 * m.roundness)
         max_x = p.outline.bounds()[2]
         p.outline.advance = max(p.outline.advance, max_x + max(40.0, d.sb(50.0, cap)))
@@ -1666,7 +1744,7 @@ def _draw_o_and_omega_historical(d, cap):
     dpen = Pen(p.outline, min(sw * 0.90, p.width * 0.30), bar_dj * 0.95, m.roundness, metrics=m)
     dpen.stroke((x0, -rond_ov), (x0, ch * 0.25), ((x0, ch * 0.68), (x1, ch * 0.68), (x1, ch * 0.25)), (x1, -rond_ov), weight=1.0, cap=m.roundness)
     p.stem(p.mid - sw * 0.45, bottom=ch * 0.52, top=ch + rond_ov, weight=0.90)
-    top_dj = m.H_bar if cap else m.f_bar
+    top_dj = m.H_bar if cap else m.o_top * 0.96
     bar_cy = min(ch - top_dj * 0.52, ch * 0.785)
     p.bar(p.mid - p.width * 0.34, bar_cy, p.mid + p.width * 0.34, thickness=top_dj, overhang_left=True, overhang_right=True, radius=top_dj * 0.50 * m.roundness)
     d.put("Ꙉꙉ"[i], p)
@@ -1708,23 +1786,30 @@ def _draw_o_and_omega_historical(d, cap):
             for eye in range(eyes):
                 p.dot(cx + (eye - (eyes - 1) * 0.5) * 0.46 * cw, cy, diameter=diam)
         else:
-            cross_w = min(sw * 0.90, cw * 0.32)
-            cross_h = min(m.E_mid if cap else m.e_bar, ch_in * 0.32)
+            cross_w = min(sw * 0.90, cw * 0.34)
+            cross_h = min(m.E_mid if cap else low_mid, ch_in * 0.36)
             p.bar(l_o + sw * 0.46, cy, r_o - sw * 0.46, thickness=cross_h, sharp_corners=(0, 1, 2, 3))
             p.box(cx - cross_w * 0.5, (-m.cap_ov + y0) * 0.5, cx + cross_w * 0.5, (ch + m.cap_ov + y1) * 0.5, sharp_corners=(0, 1, 2, 3))
         d.put(chars[i], p)
 
     for chars, eye in (("Ꙭꙭ", True), ("Ꚙꚙ", False)):
+        # True-contrast squircle twin rings (eliminates sx=0.78 vertical thinning).
+        ov_d = m.cap_ov if cap else m.low_ov
+        lsb_d = m.O_lsb if cap else m.o_lsb
+        ring_w = max((r_o - l_o) * 0.80, (m.O_side if cap else m.o_side) * 2.15 + 32.0)
+        wall_s = min(m.O_side if cap else m.o_side, ring_w * 0.34)
+        wall_t = min(m.O_top if cap else m.o_top, ch * 0.26)
+        dx_join = ring_w - wall_s * 0.72
         p = d.letter(cap, 1)
-        sx = 0.78
-        dx_join = (r_o - l_o) * sx - 0.26 * sw
-        p.outline = o_up.transform(sx=sx)
-        _add_shape(p, o_up, x=dx_join, sx=sx)
+        p.squircle(lsb_d, -ov_d, lsb_d + ring_w, ch + ov_d, wall_side=wall_s, wall_top=wall_t, wall_bot=wall_t, cap=cap)
+        p.squircle(lsb_d + dx_join, -ov_d, lsb_d + dx_join + ring_w, ch + ov_d, wall_side=wall_s, wall_top=wall_t, wall_bot=wall_t, cap=cap)
         if eye:
-            radius = min((m.H_stem if cap else m.n_stem) * 0.85 + 42.0, (ir - il) * sx * 0.44, (high_c - low_c) * 0.43)
-            for cx_eye in ((il + ir) * sx * 0.5, dx_join + (il + ir) * sx * 0.5):
-                p.dot(cx_eye, (low_c + high_c) * 0.5, diameter=radius)
-        p.outline.advance += dx_join
+            inner_w = max(20.0, ring_w - 2.0 * wall_s)
+            inner_h = max(20.0, ch + 2.0 * ov_d - 2.0 * wall_t)
+            dot_d = min((m.H_stem if cap else m.n_stem) * 0.72 + 32.0, inner_w * 0.42, inner_h * 0.38)
+            for cx_eye in (lsb_d + ring_w * 0.5, lsb_d + dx_join + ring_w * 0.5):
+                p.dot(cx_eye, ch * 0.5, diameter=dot_d)
+        p.outline.advance = lsb_d + dx_join + ring_w + lsb_d
         d.put(chars[i], p)
 
     p = _make_letter(d, cap, m.H_adv * 0.90 if cap else m.n_adv * 0.92, d.sb(68.0, cap), d.sb(78.0, cap), ref="H" if cap else "n")
@@ -1746,21 +1831,21 @@ def _draw_o_and_omega_historical(d, cap):
     d.put("Ꚁꚁ"[i], p)
 
     s_up = d.native("S" if cap else "s", upright=True)
-    out_dzwe = s_up.transform(sx=0.82, sy=1.13, dy=-175.0 if cap else -155.0)
+    out_dzwe = s_up.transform(sx=0.92, sy=1.06, dy=-175.0 if cap else -155.0)
     dl_dz = max(0.0, d.sb(42.0, cap) - out_dzwe.bounds()[0])
     out_dzwe = out_dzwe.transform(dx=dl_dz)
     out_dzwe.advance = max(out_dzwe.bounds()[2] + d.sb(42.0, cap), out_dzwe.advance + dl_dz)
     d.put("Ꚃꚃ"[i], out_dzwe)
 
-    z_zh = d.get("З" if cap else "з").transform(sx=0.82)
+    z_zh = d.get("З" if cap else "з").transform(sx=0.90)
     ka_zh = d.get("К" if cap else "к")
     kl, _, _, _ = ka_zh.bounds()
     p = d.letter(cap, 1)
     p.outline = z_zh
-    x_ka = z_zh.bounds()[2] - kl * 0.90 - min(0.67 * sw, 118.0)
-    _add_shape(p, ka_zh, x=x_ka, sx=0.90)
-    p.bar(x_ka - 0.65 * sw, ch * 0.505, x_ka + sw * 1.20, thickness=min(m.E_mid if cap else m.e_bar, ch * 0.17), sharp_corners=(0, 1, 2, 3))
-    p.outline.advance = x_ka + ka_zh.advance * 0.90
+    x_ka = z_zh.bounds()[2] - kl * 0.92 - min(0.67 * sw, 118.0)
+    _add_shape(p, ka_zh, x=x_ka, sx=0.92)
+    p.bar(x_ka - 0.65 * sw, ch * 0.505, x_ka + sw * 1.20, thickness=min(m.E_mid if cap else low_mid, ch * 0.20), sharp_corners=(0, 1, 2, 3))
+    p.outline.advance = x_ka + ka_zh.advance * 0.92
     d.put("Ꚅꚅ"[i], p)
 
     d_base = d.get("Д" if cap else "д").copy()
@@ -1769,18 +1854,18 @@ def _draw_o_and_omega_historical(d, cap):
     p.outline = d_base
     pz = _make_letter(d, cap, 742.0 * w_scale, 32.0 * w_scale, 54.0 * w_scale, ref="3")
     _draw_ze(pz, m, cap=cap, mirror=False)
-    sy_z = 0.44 if cap else 0.42
+    sy_z = 0.46 if cap else 0.44
     dy_z = -410.0 if cap else -340.0
-    _add_shape(p, pz.outline, x=dr_d - min(0.69 * sw, 150.0), y=dy_z, sx=0.47, sy=sy_z)
-    p.outline.advance += pz.outline.advance * 0.35
+    _add_shape(p, pz.outline, x=dr_d - min(0.69 * sw, 150.0), y=dy_z, sx=0.52, sy=sy_z)
+    p.outline.advance += pz.outline.advance * 0.38
     d.put("Ꚉꚉ"[i], p)
 
     p = _make_letter(d, cap, m.T_adv * 0.95 if cap else m.n_adv * 0.92, d.sb(55.0, cap), d.sb(60.0, cap), ref="T")
-    top_h = m.H_bar if cap else m.f_bar
+    top_h = m.H_bar if cap else m.o_top * 0.96
     x_tm = p.left + p.width * 0.35
     p.bar(p.left, ch - top_h * 0.5, p.right - p.width * 0.11, thickness=top_h, overhang_left=True, overhang_right=True, radius=top_h * 0.50 * m.roundness)
     p.stem(x_tm, bottom=ch * 0.16, top=ch - top_h * 0.4, weight=sw / p.v)
-    t_pen = Pen(p.outline, min(sw * 0.82, 260.0), min(top_h * 0.84, 200.0), m.roundness, metrics=m)
+    t_pen = Pen(p.outline, min(sw * 0.86, p.width * 0.34), min(top_h * 0.88, ch * 0.22), m.roundness, metrics=m)
     ctrl_lo = max(-310.0, -top_h * 0.70)
     t_pen.stroke(
         (x_tm + sw * 0.52, ch * 0.61),
@@ -1793,15 +1878,15 @@ def _draw_o_and_omega_historical(d, cap):
     d.put("Ꚋꚋ"[i], p)
 
     for chars, split in (("Ꚍꚍ", False), ("Ꚑꚑ", True)):
-        p = _make_letter(d, cap, m.T_adv * 0.88 if cap else m.n_adv * 0.84, d.sb(50.0, cap), d.sb(44.0, cap), ref="T")
-        top_h = m.H_bar if cap else m.f_bar
+        p = _make_letter(d, cap, m.T_adv * 0.90 if cap else m.n_adv * 0.88, d.sb(50.0, cap), d.sb(44.0, cap), ref="T")
+        top_h = m.H_bar if cap else m.o_top * 0.96
         x_t = p.mid - p.width * 0.10
         p.bar(p.left, ch - top_h * 0.5, p.right, thickness=top_h, overhang_left=True, overhang_right=True, radius=top_h * 0.50 * m.roundness)
-        tw_sw = min(sw * 0.78, 165.0, p.width * 0.20)
-        tw_bh = min(top_h * 0.78, 138.0, tw_sw * 0.92)
-        reach = min(p.right - x_t, max(p.width * 0.46, tw_sw * 2.25))
+        tw_sw = min(sw * 0.86, p.width * 0.30)
+        tw_bh = min(top_h * 0.86, tw_sw * 0.95, ch * 0.24)
+        reach = min(p.right - x_t, max(p.width * 0.46, tw_sw * 1.95))
         y_bot = tw_bh * 0.50
-        y_bend = min(ch * 0.48, max(tw_bh * 1.85, reach * 0.68))
+        y_bend = min(ch * 0.50, max(tw_bh * 1.65, reach * 0.64))
         p.stem(x_t - tw_sw * 0.5, bottom=y_bend - 14.0, top=ch - top_h * 0.45, weight=tw_sw / p.v, bottom_r=0.0, top_r=0.0)
         tw_pen = Pen(p.outline, tw_sw, tw_bh, m.roundness, metrics=m)
         tw_pen.stroke(
@@ -1812,13 +1897,14 @@ def _draw_o_and_omega_historical(d, cap):
             cap_end=m.roundness,
         )
         if split:
-            sp_sw = min(sw * 0.68, 150.0, p.width * 0.18)
-            sp_bh = min(top_h * 0.66, 130.0, sp_sw * 0.90)
+            sp_sw = min(sw * 0.78, p.width * 0.26)
+            sp_bh = min(top_h * 0.78, sp_sw * 0.94, ch * 0.22)
             half_sp = sp_bh * 0.50
             loop_y = max(-430.0 + half_sp, -0.96 * top_h)
-            sp_bend = loop_y + max(sp_bh * 1.65, reach * 0.52)
+            sp_bend = loop_y + max(sp_bh * 1.55, reach * 0.48)
             sp_x = x_t - top_h * 0.08
-            p.stem(sp_x - sp_sw * 0.5, bottom=sp_bend - 14.0, top=max(ch * 0.24, y_bot + tw_bh * 0.45), weight=sp_sw / p.v, bottom_r=0.0, top_r=0.0)
+            sp_top = max(sp_bend + 24.0, ch * 0.26, y_bot + tw_bh * 0.45)
+            p.stem(sp_x - sp_sw * 0.5, bottom=sp_bend - 14.0, top=sp_top, weight=sp_sw / p.v, bottom_r=0.0, top_r=0.0)
             sp_pen = Pen(p.outline, sp_sw, sp_bh, m.roundness, metrics=m)
             sp_pen.stroke(
                 (sp_x, sp_bend),
@@ -1830,7 +1916,7 @@ def _draw_o_and_omega_historical(d, cap):
         d.put(chars[i], p)
 
     for chars, stems in (("Ꚏꚏ", 2), ("Ꚗꚗ", 3)):
-        adv_sh = (m.H_adv * 0.98 if cap else m.n_adv * 0.96) if stems == 2 else (m.M_adv * 1.00 if cap else m.m_adv * 0.88)
+        adv_sh = (m.H_adv * 0.98 if cap else m.n_adv * 0.96) if stems == 2 else (m.M_adv * 1.00 if cap else m.m_adv * 0.92)
         p = _make_letter(d, cap, adv_sh, m.ref_lsb(cap), m.ref_lsb(cap), ref="H" if stems == 2 else "M")
         sw_s = min(sw * (0.97 if stems == 3 else 1.0), p.width / (stems * 1.35))
         bar_s = m.H_bar if cap else m.o_top
@@ -1841,10 +1927,10 @@ def _draw_o_and_omega_historical(d, cap):
         p.bar(p.left + sw_s * 0.45, bar_s * 0.5, p.right - sw_s * 0.45, thickness=bar_s, sharp_corners=(0, 1, 2, 3))
         l, r = p.left, p.right
         x_lp = r - sw_s * 0.47
-        lp_sw = min(sw * 0.58, 210.0)
-        lp_bh = min(bar_s * 0.58, 180.0)
-        bot_lp = max(-440.0 + lp_bh * 0.5, -370.0 if cap else -340.0)
-        mid_lp = max(bot_lp + lp_bh * 1.35, -170.0)
+        lp_sw = min(sw * 0.70, p.width * 0.24)
+        lp_bh = min(bar_s * 0.70, ch * 0.17)
+        bot_lp = max(-450.0 + lp_bh * 0.5, -390.0 if cap else -350.0)
+        mid_lp = max(bot_lp + lp_bh * 1.45, -165.0)
         lp_pen = Pen(p.outline, lp_sw, lp_bh, m.roundness, metrics=m)
         left_x = l + 90.0 * w_scale
         end_x = max(left_x + 40.0, x_lp - 0.22 * (r - l))
@@ -1865,7 +1951,7 @@ def _draw_o_and_omega_historical(d, cap):
     x0 = p.left + sw * 0.5
     high = ch if cap else m.cap_h
     bar_hw = m.H_bar if cap else m.o_top
-    hpen = Pen(p.outline, min(sw * 0.94, p.width * 0.28), min(bar_hw * 0.94, 240.0), m.roundness, metrics=m)
+    hpen = Pen(p.outline, min(sw * 0.94, p.width * 0.28), min(bar_hw * 0.94, ch * 0.25), m.roundness, metrics=m)
     hpen.stroke(
         (x0, -rond_ov),
         (x0, high * 0.68),
@@ -1895,8 +1981,36 @@ def _draw_lowercase_specials(d):
             p.dot(cx, cy, diameter=min(sw * 0.40 + 30.0, cell * 0.28, xh * 0.137))
     d.put("ꙮ", p)
 
-    d.put("ᲂ", d.native("o", upright=True).transform(sx=0.71))
-    d.put("ᲃ", d.native("c", upright=True).transform(sx=1.22))
+    # ᲂ (Narrow O) — true-contrast squircle avoiding sx=0.71 vertical thinning
+    p_no = _make_letter(d, False, m.o_adv * 0.74, m.o_lsb * 0.90, m.o_lsb * 0.90, ref="o")
+    p_no.squircle(
+        p_no.left,
+        -m.low_ov,
+        p_no.right,
+        xh + m.low_ov,
+        wall_side=min(m.o_side, p_no.width * 0.34),
+        wall_top=min(m.o_top, xh * 0.28),
+        wall_bot=min(m.o_top, xh * 0.28),
+        cap=False,
+    )
+    d.put("ᲂ", p_no)
+
+    # ᲃ (Wide Es) — widen native c counter by +22% without fattening vertical strokes
+    c_up = d.native("c", upright=True)
+    cl, _, cr, _ = c_up.bounds()
+    extra_c = (cr - cl) * 0.22
+    c_pts = []
+    for idx, (x, y, on) in enumerate(c_up.contours[0]):
+        if idx in (2, 3, 4, 5, 24, 25, 26, 27):
+            dx = 0.0
+        elif idx in (1, 6, 23, 28):
+            dx = extra_c * 0.35
+        elif idx in (0, 7, 22, 29):
+            dx = extra_c * 0.60
+        else:
+            dx = extra_c
+        c_pts.append((x + dx, y, on))
+    d.put("ᲃ", Outline(c_up.advance + extra_c, [c_pts]))
 
     # ᲀ (Rounded Ve) — built cleanly from double_bowl so curves never self-intersect
     p = _make_letter(d, False, m.o_adv * 0.80, d.sb(68.0, False), d.sb(65.0, False), ref="o")
@@ -1921,10 +2035,11 @@ def _draw_lowercase_specials(d):
 
     p = _make_letter(d, False, m.f_adv * 1.15, d.sb(58.0, False), d.sb(110.0, False), ref="f")
     x_t, h_t = p.right - sw * 0.50, m.cap_h
+    top_t = m.o_top * 0.96
     p.stem(x_t - sw * 0.5, bottom=-m.rond_ov_low, top=h_t + m.rond_ov_cap, weight=sw / p.v)
-    tpen = Pen(p.outline, min(sw * 0.72, p.width * 0.30, 220.0), min(m.f_bar * 0.78, 190.0), m.roundness, metrics=m)
+    tpen = Pen(p.outline, min(sw * 0.80, p.width * 0.32), min(top_t * 0.84, xh * 0.24), m.roundness, metrics=m)
     amp = min(145.0, p.width * 0.34)
-    tpen.stroke((p.left, h_t - m.f_bar * 0.75), ((p.left + 0.36 * p.width, h_t + amp), (x_t - p.width * 0.30, h_t - amp * 1.15), (x_t, h_t - m.f_bar * 0.5)), weight=1.0, cap_start=m.roundness, cap_end=0.0)
+    tpen.stroke((p.left, h_t - top_t * 0.72), ((p.left + 0.36 * p.width, h_t + amp), (x_t - p.width * 0.30, h_t - amp * 1.15), (x_t, h_t - top_t * 0.5)), weight=1.0, cap_start=m.roundness, cap_end=0.0)
     d.put("ᲄ", p)
 
     d_low = d.get("д").copy()

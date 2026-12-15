@@ -40,16 +40,18 @@ def _bar_thickness(m, cap, kind="arch"):
         if kind == "F_mid":
             return m.F_mid
         if kind == "shelf":
-            return m.H_bar * 0.85
+            return m.H_bar * 0.94
         if kind == "u_bar":
             return m.H_bar * 0.94
         return m.H_bar
     if kind == "mid":
-        return 0.38 * m.e_bar + 0.62 * m.o_top
+        # Open two-stem letters (н, ң, ғ, etc.) track H_bar/H_stem, not closed-eye e_bar.
+        heavy = max(0.0, (m.wght - 400.0) / 600.0)
+        return m.o_top * (0.94 - 0.06 * heavy)
     if kind == "t_bar":
-        return m.f_bar
+        return m.o_top * 0.98
     if kind == "shelf":
-        return m.o_top * 0.85
+        return m.o_top * 0.94
     if kind == "u_bar":
         return m.o_top * 0.94
     return m.o_top
@@ -278,20 +280,27 @@ def _draw_el_contour(
     stem_bot=None,
     round_right_bot=True,
 ):
-    """Draw the curved Л body used by the extended Cyrillic letters."""
+    """Draw a constant-contrast curved Cyrillic Л/л body shared across the entire Л-family."""
     top = p.top
-    foot_y = 0.0
+    foot_y = -m.rond_ov(cap) if (stem_bot is None and round_right_bot) else 0.0
     sw = p.v
-    bar_h = _bar_thickness(m, cap, "u_bar") if cap else _bar_thickness(m, cap, "arch")
+    bar_h = min(_bar_thickness(m, cap, "u_bar" if cap else "arch"), top * 0.27)
     rnd = m.roundness
     width = max(sw * 2.2, r_body - l_body)
+    span_h = max(40.0, top - foot_y)
 
     min_cnt = max(36.0, (width - sw) * 0.16)
-    leg_w = min(sw * (0.88 if cap else 0.87), max(16.0, (width - sw - min_cnt) * 0.56))
-    foot_w = leg_w * 1.06
+    leg_w = min(sw * (0.95 if cap else 0.94), max(16.0, (width - sw - min_cnt) * 0.56))
     avail = max(24.0, width - sw - leg_w)
-    target_cnt = min(162.0 if cap else 154.0, avail * 0.48)
-    sweep = min(width * 0.31, max(avail * 0.36, avail - target_cnt))
+    target_cnt = min(170.0 if cap else 156.0, avail * 0.48)
+    # Cap sweep relative to height so expanded wdth=151 stretches the top roof rather than flattening the curve.
+    sweep = min(width * 0.26, span_h * 0.235, max(avail * 0.34, avail - target_cnt))
+    # Compensate horizontal leg thickness along the sloped curve so perpendicular stroke stays uniform.
+    sin_mid = (span_h * 0.68) / sqrt(sweep * sweep + (span_h * 0.68) ** 2)
+    horiz_comp = min(1.18, 1.0 / max(0.76, sin_mid))
+    leg_mid_w = min(leg_w * horiz_comp, max(leg_w, width - sw - min_cnt))
+    foot_w = min(leg_w * 1.08, leg_mid_w * 1.04)
+
     sh_x = l_body + sweep
     sh_in = sh_x + leg_w
 
@@ -301,19 +310,21 @@ def _draw_el_contour(
     y_bot_r = (-m.rond_ov(cap) if stem_bot is None else stem_bot)
     stem_r = (sw * 0.50 * rnd) if round_right_bot else 0.0
 
-    # G1-smooth 2-span quadratic S-inflection: C1 vertical at top shoulder, C2 approaching foot.
-    span_h = max(40.0, top - foot_y)
-    c1_out = (sh_x, min(top - sp_r_left - 18.0, foot_y + span_h * 0.56))
-    c2_out = (l_body + sweep * 0.18, foot_y + span_h * 0.25)
+    # G1-smooth 2-span quadratic S-curve: vertical at upper shoulder, sweeping cleanly to baseline foot.
+    c1_out = (sh_x, min(top - sp_r_left - 18.0, foot_y + span_h * 0.55))
+    c2_out = (l_body + sweep * 0.14, foot_y + span_h * 0.24)
     m_out = ((c1_out[0] + c2_out[0]) * 0.5, (c1_out[1] + c2_out[1]) * 0.5)
 
-    c1_in = (sh_in, min(top - bar_h - 18.0, foot_y + span_h * 0.52 - bar_h * 0.20))
-    c2_in = (l_body + foot_w + sweep * 0.18, max(foot_y + 18.0, foot_y + span_h * 0.23 - leg_w * 0.12))
-    m_in = ((c1_in[0] + c2_in[0]) * 0.5, (c1_in[1] + c2_in[1]) * 0.5)
+    c1_in = (sh_in, min(top - bar_h - 16.0, foot_y + span_h * 0.52 - bar_h * 0.16))
+    c2_in = (l_body + foot_w + sweep * 0.14, max(foot_y + 18.0, foot_y + span_h * 0.22 - leg_w * 0.08))
+    # Shift inner inflection midpoint horizontally if needed so mid-curve thickness stays >= leg_mid_w.
+    m_in_x = max((c1_in[0] + c2_in[0]) * 0.5, m_out[0] + leg_mid_w)
+    m_in_x = min(m_in_x, r_body - sw - min_cnt * 0.5)
+    m_in = (m_in_x, (c1_in[1] + c2_in[1]) * 0.5)
 
-    foot_roundness = 0.16 + 0.84 * rnd if cap else rnd
-    toe_r = min(leg_w * (0.48 if cap else 0.40), span_h * 0.15) * foot_roundness
-    heel_r = min(leg_w * (0.36 if cap else 0.22), span_h * 0.12) * foot_roundness
+    # Crisp corners at ROND=0, smooth Google Sans rounding at ROND=100.
+    toe_r = min(leg_w * 0.44, span_h * 0.14) * rnd
+    heel_r = min(leg_w * 0.34, span_h * 0.12) * rnd
 
     toe_pt = (l_body, foot_y)
     heel_pt = (l_body + foot_w, foot_y)
@@ -337,89 +348,100 @@ def _draw_el_contour(
         + c_heel
     )
     p.outline.contours.append(contour)
+    return (sh_x + r_body) * 0.5
 
 
 def _draw_lintel(p, m):
-    """Draw a straight, gently rounded Л/л with an open counter."""
-    left, right = p.left, p.right
-    stem = min(p.v, p.width * 0.34)
-    left_stem = stem * 0.89
-    sweep = min(p.width * 0.26, p.width * 0.85 - stem - left_stem)
-    bottom = -m.rond_ov(p.cap)
-    bar_h = min(_bar_thickness(m, p.cap, "u_bar" if p.cap else "arch"), p.top * 0.27)
-    inner_top = p.top - bar_h
-    inner_sweep = (inner_top - bottom) / (p.top - bottom)
-    top_left = left + sweep
-    points = [
-        (left, bottom),
-        (top_left, p.top),
-        (right, p.top),
-        (right, bottom),
-        (right - stem, bottom),
-        (right - stem, inner_top),
-        (left + left_stem + sweep * inner_sweep, inner_top),
-        (left + left_stem, bottom),
-    ]
-    shoulder = min(stem * 0.48, bar_h * 0.66) * m.roundness
-    inner = min(stem, bar_h) * 0.12 * m.roundness
-    left_foot = left_stem * 0.43 * m.roundness
-    right_foot = stem * 0.48 * m.roundness
-    p.polygon(points, corner_radii=(
-        left_foot, shoulder, shoulder, right_foot, right_foot, inner, inner, left_foot,
-    ))
-    return (top_left + right) * 0.5
+    """Draw Л/л using the unified constant-contrast curved Cyrillic Л contour."""
+    return _draw_el_contour(p, m, p.cap, l_body=p.left, r_body=p.right)
 
 
 def _draw_de(p, m, *, shelf_h, desc_depth):
-    """Draw a mirrored roof and a wider, rounded base for Д/д."""
+    """Draw authentic Cyrillic Д/д (curved Л-style left leg + vertical right stem + harmonized shelf)."""
     rnd = m.roundness
-    spread = min(p.width * 0.038, p.v * 0.25)
-    left, right = p.left + spread, p.right + spread
-    shelf_left, shelf_right = p.left, p.right + 2.0 * spread
-    inset = min(p.v * 0.52, p.width * 0.098)
-    body_width = p.width - 2.0 * inset
-    stem = min(p.v, body_width * 0.31)
-    sweep = min(body_width * 0.108, body_width * 0.425 - stem)
-    wall_bottom = shelf_h * 0.45
-    side_at_shelf = inset + sweep * (shelf_h - wall_bottom) / (p.top - wall_bottom)
-    bar_h = min(_bar_thickness(m, p.cap, "u_bar" if p.cap else "arch"), p.top * 0.27)
-    inner_top = p.top - bar_h
-    inner_inset = inset + stem + sweep * (inner_top - wall_bottom) / (p.top - wall_bottom)
+    sw = p.v
+    cap = p.cap
+    top = p.top
+    bar_h = min(_bar_thickness(m, cap, "u_bar" if cap else "arch"), top * 0.27)
 
-    soft = 0.12 + 0.88 * rnd
-    desc_w = min(p.v * (0.91 if p.cap else 0.88), (shelf_right - shelf_left) * 0.22)
-    desc_r = desc_w * 0.50 * soft
-    shelf_r = min((side_at_shelf + spread) * 0.58, shelf_h * 0.52) * soft
-    join = min(side_at_shelf + spread, shelf_h) * 0.24 * soft
-    underside = min(shelf_h * 0.28, desc_w * 0.20) * soft
-    shoulder = min(stem * 0.48, bar_h * 0.66) * rnd
-    inner = min(stem, bar_h) * 0.12 * rnd
-    counter_bottom = min(shelf_h * 0.20, stem * 0.15) * soft
-    outline = [
-        (shelf_left, -desc_depth),
-        (shelf_left, shelf_h),
-        (left + side_at_shelf, shelf_h),
-        (left + inset + sweep, p.top),
-        (right - inset - sweep, p.top),
-        (right - side_at_shelf, shelf_h),
-        (shelf_right, shelf_h),
-        (shelf_right, -desc_depth),
-        (shelf_right - desc_w, -desc_depth),
-        (shelf_right - desc_w, 0.0),
-        (shelf_left + desc_w, 0.0),
-        (shelf_left + desc_w, -desc_depth),
+    # Shelf overhangs symmetrically left and right; main body rests cleanly on y = shelf_h.
+    overhang_l = min(sw * 0.52, p.width * 0.095)
+    overhang_r = min(sw * 0.52, p.width * 0.095)
+    shelf_left = p.left
+    shelf_right = p.right
+    body_l = shelf_left + overhang_l
+    body_r = shelf_right - overhang_r
+    body_w = max(sw * 2.2, body_r - body_l)
+
+    stem_r = min(sw, body_w * 0.34)
+    min_cnt = max(32.0, (body_w - stem_r) * 0.16)
+    leg_w = min(sw * (0.94 if cap else 0.92), max(16.0, (body_w - stem_r - min_cnt) * 0.52))
+    avail = max(20.0, body_w - stem_r - leg_w)
+    span_h = max(40.0, top - shelf_h)
+    sweep = min(body_w * 0.23, span_h * 0.22, avail * 0.44)
+
+    sin_mid = (span_h * 0.68) / sqrt(sweep * sweep + (span_h * 0.68) ** 2)
+    leg_mid_w = min(leg_w * min(1.16, 1.0 / max(0.76, sin_mid)), max(leg_w, body_w - stem_r - min_cnt))
+
+    sh_x = body_l + sweep
+    sh_in = sh_x + leg_w
+    inner_top = top - bar_h
+    inner_r = body_r - stem_r
+
+    # Crisp corners at ROND=0, smooth Google Sans rounding at ROND=100.
+    desc_w = min(sw * (0.82 if cap else 0.80), (shelf_right - shelf_left) * 0.22)
+    desc_r = desc_w * 0.50 * rnd
+    shelf_r = min(overhang_l * 0.85, shelf_h * 0.48) * rnd
+    sp_r_l = min(leg_w * 0.55 * rnd, (body_r - sh_x) * 0.42, (top - bar_h) * 0.42)
+    sp_r_r = min(stem_r * 0.55 * rnd, (body_r - sh_x) * 0.42, (top - bar_h) * 0.42)
+
+    # Outer curved left leg from (body_l, shelf_h) up to (sh_x, top).
+    c2_out = (body_l + sweep * 0.14, shelf_h + span_h * 0.26)
+    c1_out = (sh_x, min(top - sp_r_l - 14.0, shelf_h + span_h * 0.58))
+    m_out = ((c1_out[0] + c2_out[0]) * 0.5, (c1_out[1] + c2_out[1]) * 0.5)
+
+    c_bl_d = _corner_arc((shelf_left + desc_w, -desc_depth), shelf_left, -desc_depth, (shelf_left, shelf_h), desc_r)
+    c_sh_l = _corner_arc((shelf_left, -desc_depth), shelf_left, shelf_h, (body_l, shelf_h), shelf_r)
+    c_tl = _corner_arc(c1_out, sh_x, top, (body_r, top), sp_r_l)
+    c_tr = _corner_arc((sh_x, top), body_r, top, (body_r, shelf_h), sp_r_r)
+    c_sh_r = _corner_arc((body_r, shelf_h), shelf_right, shelf_h, (shelf_right, -desc_depth), shelf_r)
+    c_br_d = _corner_arc((shelf_right, shelf_h), shelf_right, -desc_depth, (shelf_right - desc_w, -desc_depth), desc_r)
+    c_br_in = _corner_arc((shelf_right, -desc_depth), shelf_right - desc_w, -desc_depth, (shelf_right - desc_w, 0.0), desc_r)
+    c_bl_in = _corner_arc((shelf_left + desc_w, 0.0), shelf_left + desc_w, -desc_depth, (shelf_left, -desc_depth), desc_r)
+
+    outer = (
+        c_bl_d
+        + c_sh_l
+        + [(body_l, shelf_h, True), (c2_out[0], c2_out[1], False), (m_out[0], m_out[1], True), (c1_out[0], c1_out[1], False)]
+        + c_tl
+        + c_tr
+        + [(body_r, shelf_h, True)]
+        + c_sh_r
+        + c_br_d
+        + c_br_in
+        + [(shelf_right - desc_w, 0.0, True), (shelf_left + desc_w, 0.0, True)]
+        + c_bl_in
+    )
+    p.outline.contours.append(outer)
+
+    # Inner counter (CCW): follows curved left leg inside, top bar, right vertical stem, and flat shelf top.
+    in_bot_l = min(inner_r - 12.0, body_l + leg_w * 1.04)
+    c1_in = (min(inner_r - 10.0, sh_in), min(inner_top - 12.0, shelf_h + span_h * 0.56 - bar_h * 0.16))
+    c2_in = (min(inner_r - 10.0, in_bot_l + sweep * 0.14), max(shelf_h + 12.0, shelf_h + span_h * 0.24))
+    m_in_x = min(inner_r - 10.0, max((c1_in[0] + c2_in[0]) * 0.5, m_out[0] + leg_mid_w))
+    m_in = (m_in_x, (c1_in[1] + c2_in[1]) * 0.5)
+    sh_in_clamped = min(inner_r - 10.0, sh_in)
+
+    inner = [
+        (in_bot_l, shelf_h, True),
+        (inner_r, shelf_h, True),
+        (inner_r, inner_top, True),
+        (sh_in_clamped, inner_top, True),
+        (c1_in[0], c1_in[1], False),
+        (m_in[0], m_in[1], True),
+        (c2_in[0], c2_in[1], False),
     ]
-    p.polygon(outline, corner_radii=(
-        desc_r, shelf_r, join, shoulder, shoulder, join,
-        shelf_r, desc_r, desc_r, underside, underside, desc_r,
-    ))
-    p.polygon([
-        (left + side_at_shelf + stem, shelf_h),
-        (left + inner_inset, inner_top),
-        (right - inner_inset, inner_top),
-        (right - side_at_shelf - stem, shelf_h),
-    ], hole=True, corner_radii=(counter_bottom, inner, inner, counter_bottom))
-    p.outline.advance += 2.0 * spread
+    p.outline.contours.append(inner)
 
 
 def _draw_u_comb(
@@ -483,8 +505,8 @@ def _draw_u_comb(
     radii.extend([stem_r, stem_r])
 
     if right_desc:
-        shelf_h = min(_bar_thickness(m, cap, "shelf"), top * 0.18)
-        desc_w = min(sw * 0.78, body_w * 0.28)
+        shelf_h = min(bar_h, top * 0.25)
+        desc_w = min(sw * 0.80, body_w * 0.28)
         desc_r = desc_w * 0.50 * rnd
         extra_reach = min(sw * desc_reach, (p.outline.advance - r) * 0.48)
         desc_right = r + extra_reach
@@ -906,30 +928,30 @@ def draw_arch_letters(d):
         # --- Д / д ---
         p = d.adv_letter(
             cap,
-            adv_ratio=1.02 if cap else 1.06,
+            adv_ratio=1.06 if cap else 1.10,
             ref="H" if cap else "n",
             left=48 if cap else 44,
             right=48 if cap else 44,
         )
-        shelf_h = min(_bar_thickness(m, cap, "shelf") * 1.06, p.top * 0.197)
+        shelf_h = min(_bar_thickness(m, cap, "u_bar"), p.top * 0.24)
         _draw_de(
             p,
             m,
             shelf_h=shelf_h,
-            desc_depth=355.0 if cap else 259.0,
+            desc_depth=270.0 if cap else 210.0,
         )
         put("Дд", p)
-        d.set_anchor_x("Д" if cap else "д", p.outline.advance * 0.50)
+        d.set_anchor_x("Д" if cap else "д", p.outline.advance * 0.52)
 
         # --- Ш / ш ---
-        p = d.adv_letter(cap, adv_ratio=1.03 if cap else 0.89, ref="M" if cap else "m")
+        p = d.adv_letter(cap, adv_ratio=1.03 if cap else 0.94, ref="M" if cap else "m")
         _draw_u_comb(p, m, cap, stems=3)
         put("Шш", p)
 
         # --- Щ / щ ---
         p = d.adv_letter(
             cap,
-            adv_ratio=1.045 if cap else 0.905,
+            adv_ratio=1.045 if cap else 0.955,
             ref="M" if cap else "m",
             left=160 if cap else 126,
             right=128 if cap else 95,

@@ -824,8 +824,10 @@ def run_pil_backend(font_path: Path, sheets: list[SheetCanvas], verify: bool) ->
             op = parts[0]
             if op == "CANVAS":
                 w, h = int(parts[1]), int(parts[2])
-                bg = argb_to_rgba(int(parts[3], 16))[:3]
-                img = Image.new("RGB", (w, h), bg)
+                bg = argb_to_rgba(int(parts[3], 16))
+                mode = "RGB" if bg[3] == 255 else "RGBA"
+                color = bg[:3] if mode == "RGB" else bg
+                img = Image.new(mode, (w, h), color)
                 draw = ImageDraw.Draw(img)
             elif op == "RECT":
                 x, y, w, h = map(float, parts[1:5])

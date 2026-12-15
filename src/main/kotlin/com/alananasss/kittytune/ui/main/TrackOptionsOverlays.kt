@@ -457,7 +457,6 @@ private fun MenuSheetContent(viewModel: PlayerViewModel, onRequestClose: () -> U
                 onOpenRoom = { code ->
                     viewModel.showMenuSheet = false
                     viewModel.isLyricsFullScreen = false
-                    com.alananasss.kittytune.core.AppWindowState.fullScreen = false
                     viewModel.navigateToPlaylistId = "together:$code"
                 },
                 onDismissRequest = onRequestClose,
