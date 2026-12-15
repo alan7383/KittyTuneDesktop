@@ -177,7 +177,7 @@ object BeatAnalyzer {
 
                 return Result(bpm, firstBeatOffsetMs, confidence, mixInPointMs, mixOutPointMs, key?.first, key?.second, bodyEnergy(midPcm.samples, bpm))
             } finally {
-                adapter.releaseDrm()
+                adapter.releaseAndRetire()
             }
         }
 
@@ -308,7 +308,7 @@ object BeatAnalyzer {
         windowUs: Long,
         shouldCancel: () -> Boolean,
     ): MonoPcm? {
-        val grabber = FFmpegFrameGrabber(adapter.getInputStream(startMs)).apply {
+        val grabber = com.alananasss.kittytune.audio.grabberFromStream(adapter.getInputStream(startMs), 0).apply {
             format = "mp4"
             setOption("probesize", "32768")
             setOption("analyzeduration", "0")

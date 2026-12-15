@@ -120,11 +120,13 @@ fun CoverViewerOverlay() {
                         .fillMaxSize()
                         .padding(vertical = 64.dp, horizontal = 32.dp)
                 ) {
-                    // S'adapte à la hauteur dispo (weight) et calcule la largeur en fonction
+                    // Shaped like the picture itself, once it is known: a cover stays square, a wide banner is shown whole
+                    // instead of cut to a square. It fills the height that is free, or the width for a wide picture.
+                    var ratio by remember(url) { mutableStateOf(1f) }
                     Box(
                         modifier = Modifier
-                            .weight(1f)
-                            .aspectRatio(1f, matchHeightConstraintsFirst = true)
+                            .weight(1f, fill = false)
+                            .aspectRatio(ratio, matchHeightConstraintsFirst = ratio <= 1.4f)
                             .clip(RoundedCornerShape(16.dp))
                             .background(MaterialTheme.colorScheme.surfaceVariant)
                             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = {})
@@ -133,6 +135,10 @@ fun CoverViewerOverlay() {
                             model = url,
                             contentDescription = null,
                             contentScale = ContentScale.Crop,
+                            onSuccess = { state ->
+                                val size = state.painter.intrinsicSize
+                                if (size.width > 0f && size.height > 0f) ratio = (size.width / size.height).coerceIn(0.3f, 6f)
+                            },
                             modifier = Modifier.fillMaxSize()
                         )
                     }

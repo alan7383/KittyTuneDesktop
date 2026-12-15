@@ -80,6 +80,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialShapes
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -185,8 +188,11 @@ private fun bubbleShape(index: Int): Shape = when (index % 6) {
 }
 
 /**
- * A shelf's title: a shaped badge with the shelf's icon, the title, what it is under it, and the way into more
- * as an arrow right after the title rather than at the far edge.
+ * A shelf's title: a shaped badge with the shelf's icon, the title, and what it is under it.
+ *
+ * When the shelf opens onto more, the whole title is the button, the way "From your artists" does it: the badge,
+ * the words and a chevron right after them light up together under the pointer, in a pill of the accent colour.
+ * There used to be a separate round arrow beside the title, a small target off to the side.
  */
 @Composable
 internal fun ShelfHeader(
@@ -198,44 +204,79 @@ internal fun ShelfHeader(
     onSeeAll: (() -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null,
 ) {
+    val interaction = remember { MutableInteractionSource() }
+    val hovered by interaction.collectIsHoveredAsState()
+    val active = hovered && onSeeAll != null
+    val titleColor = com.alananasss.kittytune.ui.theme.animatePaletteColor(
+        selected = active,
+        selectedColor = MaterialTheme.colorScheme.primary,
+        unselectedColor = MaterialTheme.colorScheme.onSurface,
+        animationSpec = tween(120),
+        label = "shelfHeaderTitle",
+    )
+    val pill = com.alananasss.kittytune.ui.theme.animatePaletteColor(
+        selected = active,
+        selectedColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+        unselectedColor = Color.Transparent,
+        animationSpec = tween(120),
+        label = "shelfHeaderPill",
+    )
+    val shift by animateDpAsState(if (active) 4.dp else 0.dp, spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessMedium), label = "shelfHeaderChevron")
     Row(
-        modifier = modifier.fillMaxWidth().padding(horizontal = HOME_GUTTER).padding(bottom = 14.dp),
+        modifier = modifier.fillMaxWidth().padding(horizontal = HOME_GUTTER - 8.dp).padding(bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(
-            Modifier.size(40.dp).clip(accent.shape).background(accent.container),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(icon, contentDescription = null, tint = accent.onContainer, modifier = Modifier.size(20.dp))
-        }
-        Spacer(Modifier.width(14.dp))
-        Column(Modifier.weight(1f, fill = false)) {
-            Text(
-                title,
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.ExtraBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            if (!subtitle.isNullOrBlank()) {
-                Text(
-                    subtitle,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+        Row(
+            Modifier
+                .weight(1f, fill = false)
+                .then(if (onSeeAll != null) Modifier.pressScale(interaction, pressedScale = 0.97f) else Modifier)
+                .clip(RoundedCornerShape(20.dp))
+                .background(pill)
+                .then(
+                    if (onSeeAll != null) Modifier
+                        .hoverable(interaction)
+                        .clickable(interactionSource = interaction, indication = androidx.compose.material3.ripple(), onClick = onSeeAll)
+                        .pointerHoverIcon(PointerIcon.Hand)
+                    else Modifier
                 )
+                .padding(start = 8.dp, end = 10.dp, top = 6.dp, bottom = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                Modifier.size(40.dp).clip(accent.shape).background(accent.container),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(icon, contentDescription = null, tint = accent.onContainer, modifier = Modifier.size(20.dp))
             }
-        }
-        if (onSeeAll != null) {
-            Spacer(Modifier.width(6.dp))
-            com.alananasss.kittytune.ui.common.Tip(str("btn_see_all")) {
-                FilledTonalIconButton(
-                    onClick = onSeeAll,
-                    shapes = IconButtonDefaults.shapes(),
-                    modifier = Modifier.size(36.dp),
-                ) {
-                    Icon(Icons.AutoMirrored.Rounded.ArrowForward, contentDescription = str("btn_see_all"), modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f, fill = false)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        title,
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = titleColor,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    if (onSeeAll != null) {
+                        Icon(
+                            Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                            contentDescription = str("btn_see_all"),
+                            tint = titleColor,
+                            modifier = Modifier.padding(start = 2.dp).offset(x = shift).size(28.dp),
+                        )
+                    }
+                }
+                if (!subtitle.isNullOrBlank()) {
+                    Text(
+                        subtitle,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
             }
         }
@@ -703,7 +744,7 @@ private fun StationCard(item: Any, note: String?, section: HomeSection, playerVi
 
 /** A person: their picture over a Material shape that turns when the pointer is on it. */
 @Composable
-private fun ArtistBubble(user: User, index: Int, label: String? = null, badge: ImageVector? = null, onClick: () -> Unit) {
+internal fun ArtistBubble(user: User, index: Int, label: String? = null, badge: ImageVector? = null, onClick: () -> Unit) {
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
     val rotation by animateFloatAsState(if (hovered) 30f else 0f, spring(dampingRatio = 0.5f, stiffness = Spring.StiffnessLow), label = "bubbleRot")

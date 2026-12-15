@@ -43,9 +43,8 @@ object AppIconRuntime {
         }
 
     private fun loadSkia(variantKey: String): Image? = runCatching {
-        (Thread.currentThread().contextClassLoader ?: AppIconRuntime::class.java.classLoader)
-            ?.getResourceAsStream(AppIconVariants.resourcePath(variantKey))
-            ?.use { IconEncoders.decodeSkia(it.readBytes()) }
+        BundledResources.readBytes(AppIconVariants.resourcePath(variantKey))
+            ?.let(IconEncoders::decodeSkia)
     }.getOrNull()
 
     fun loadPreviewPainter(variantKey: String): androidx.compose.ui.graphics.painter.Painter? =

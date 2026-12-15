@@ -488,22 +488,20 @@ object DeezerAudioProvider {
             .get()
             .header("User-Agent", BROWSER_USER_AGENT)
         val requestClient = clientForProxy(client, proxyUrl)
-        val response = requestClient.newCall(requestBuilder.build()).execute()
-        if (!response.isSuccessful) {
-            response.close()
-            throw IOException("Deezer stream HTTP ${response.code}")
-        }
-        val body = response.body
-        val totalLength = contentLength ?: body.contentLength().takeIf { it > 0L } ?: -1L
-        val decryptingStream = DeezerDecryptingInputStream(
-            encrypted = body.byteStream(),
-            trackId = trackId,
-            blockIndex = 0L,
-            initialDropBytes = 0,
-            requestedLength = totalLength,
-        )
-        decryptingStream.use { input ->
-            response.use {
+        requestClient.newCall(requestBuilder.build()).execute().use { response ->
+            if (!response.isSuccessful) {
+                throw IOException("Deezer stream HTTP ${response.code}")
+            }
+            val body = response.body
+            val totalLength = contentLength ?: body.contentLength().takeIf { it > 0L } ?: -1L
+            val decryptingStream = DeezerDecryptingInputStream(
+                encrypted = body.byteStream(),
+                trackId = trackId,
+                blockIndex = 0L,
+                initialDropBytes = 0,
+                requestedLength = totalLength,
+            )
+            decryptingStream.use { input ->
                 val buffer = ByteArray(64 * 1024)
                 var copied = 0L
                 var read: Int

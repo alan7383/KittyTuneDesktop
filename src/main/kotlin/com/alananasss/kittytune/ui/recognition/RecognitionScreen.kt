@@ -59,10 +59,15 @@ import androidx.compose.material.icons.rounded.History
 fun RecognitionScreen(
     onBackClick: () -> Unit,
     playerViewModel: PlayerViewModel,
-    onNavigate: (String) -> Unit
+    onNavigate: (String) -> Unit,
+    /** The small popup under the top bar: a result is put aside when it closes, and laid out to fit without scrolling. */
+    popup: Boolean = false,
 ) {
     val viewModel: RecognitionViewModel = androidx.lifecycle.viewmodel.compose.viewModel { RecognitionViewModel() }
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val lastSuccess by viewModel.lastSuccess.collectAsStateWithLifecycle()
+    // Closing the popup on a result makes it ready to listen again; the song is kept, one tap away (below).
+    if (popup) androidx.compose.runtime.DisposableEffect(viewModel) { onDispose { viewModel.putAsideResult() } }
 
     // Android parity: Recording + Processing are one "searching" UI state.
     // There is NO separate analyzing screen, matching the official Pixel app.
@@ -136,13 +141,21 @@ fun RecognitionScreen(
         ) { page ->
             Box(modifier = Modifier.fillMaxSize()) {
                 when (page) {
-                    is RecognitionUiPage.Main -> RecognitionHomeView(
-                        isSearching = isSearching,
-                        viewModel = viewModel,
-                        onTap = { viewModel.startRecognition() },
-                        onCancel = { viewModel.cancelRecognition() }
-                    )
+                    is RecognitionUiPage.Main -> {
+                        RecognitionHomeView(
+                            isSearching = isSearching,
+                            viewModel = viewModel,
+                            onTap = { viewModel.startRecognition() },
+                            onCancel = { viewModel.cancelRecognition() }
+                        )
+                        // The last song found, put aside when the popup closed: a pill to bring it back.
+                        val last = lastSuccess
+                        if (popup && !isSearching && last != null) {
+                            LastResultPill(last, onClick = { viewModel.showLast() }, modifier = Modifier.align(Alignment.TopCenter).padding(top = 64.dp))
+                        }
+                    }
                     is RecognitionUiPage.Success -> SuccessView(
+                        compact = popup,
                         state = page.state,
                         onPlayClick = {
                             page.state.soundcloudTrack?.let { track ->
@@ -600,8 +613,13 @@ private fun DeviceDropdownChip(
 private fun SuccessView(
     state: RecognitionState.Success,
     onPlayClick: () -> Unit,
-    onRetry: () -> Unit
+    onRetry: () -> Unit,
+    compact: Boolean = false,
 ) {
+    if (compact) {
+        CompactSuccessView(state, onPlayClick, onRetry)
+        return
+    }
     val shazamResult = state.result
     val soundcloudTrack = state.soundcloudTrack
     val imageUrl = shazamResult.coverArtHqUrl ?: soundcloudTrack?.fullResArtwork ?: shazamResult.coverArtUrl
@@ -762,7 +780,7 @@ private fun SuccessView(
 
 /** The track's plays, likes, reposts and comments on SoundCloud, each a small tile with its icon. */
 @Composable
-private fun TrackStatsRow(track: com.alananasss.kittytune.domain.Track) {
+internal fun TrackStatsRow(track: com.alananasss.kittytune.domain.Track) {
     val format = remember { java.text.NumberFormat.getCompactNumberInstance(com.alananasss.kittytune.core.Strings.locale(), java.text.NumberFormat.Style.SHORT) }
     val stats = listOf(
         Triple(Icons.Rounded.PlayArrow, track.playbackCount, str("stat_plays")),
