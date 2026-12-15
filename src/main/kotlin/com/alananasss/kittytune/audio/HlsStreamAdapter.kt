@@ -214,8 +214,10 @@ class HlsStreamAdapter(
      * fully decrypted, or the engine dropped it. Safe to call more than once; a later read that still
      * needs the CDM simply opens a new session.
      */
+    @Synchronized
     fun releaseDrm() {
-        val session = synchronized(this) { drmSession.also { drmSession = null } } ?: return
+        val session = drmSession ?: return
+        drmSession = null
         runCatching { sessionRelease(session) }
     }
 
