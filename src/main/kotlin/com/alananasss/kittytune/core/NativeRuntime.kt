@@ -195,3 +195,30 @@ object NativeImageFlag {
     @JvmField
     val ACTIVE: Boolean = System.getProperty("org.graalvm.nativeimage.imagecode") != null
 }
+
+/** Replaced in the native image with Platform.includedIn(LINUX) so non-Linux targets fold Linux-only services out. */
+internal fun isLinuxPlatform(): Boolean = System.getProperty("os.name").lowercase().contains("linux")
+
+/**
+ * Creates a bounded daemon thread pool whose idle workers expire after [keepAliveSeconds],
+ * releasing per-thread committed stacks (`~1 MB` each on Windows) when background subsystems go idle.
+ */
+internal fun newBoundedDaemonExecutor(
+    name: String,
+    maxThreads: Int,
+    keepAliveSeconds: Long = 30L,
+): java.util.concurrent.ThreadPoolExecutor {
+    val seq = java.util.concurrent.atomic.AtomicInteger(1)
+    return java.util.concurrent.ThreadPoolExecutor(
+        maxThreads,
+        maxThreads,
+        keepAliveSeconds,
+        java.util.concurrent.TimeUnit.SECONDS,
+        java.util.concurrent.LinkedBlockingQueue(),
+    ) { task ->
+        val threadName = if (maxThreads == 1) name else "$name-${seq.getAndIncrement()}"
+        Thread(task, threadName).apply { isDaemon = true }
+    }.apply {
+        allowCoreThreadTimeOut(true)
+    }
+}

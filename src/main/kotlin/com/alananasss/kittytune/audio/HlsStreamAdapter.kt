@@ -186,9 +186,10 @@ class HlsStreamAdapter(
         private val drmCleanupScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
         /** Downloads fragments ahead of the one being read; see [HlsInputStream.schedulePrefetch]. */
-        private val prefetchExecutor = java.util.concurrent.Executors.newCachedThreadPool { task ->
-            Thread(task, "hls-fragment-prefetch").apply { isDaemon = true }
-        }
+        private val prefetchExecutor = com.alananasss.kittytune.core.newBoundedDaemonExecutor(
+            name = "hls-fragment-prefetch",
+            maxThreads = 3,
+        )
     }
 
     /** Keeps a decrypted fragment; once every fragment is kept, the CDM is no longer needed. */

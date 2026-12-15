@@ -424,7 +424,7 @@ nucleus {
             }
             garbageCollector.set(dev.nucleusframework.desktop.application.dsl.NativeImageGarbageCollector.G1)
             autoIncludeResources.set(true)
-            reflectionForProjectClasses.set(true)
+            reflectionForProjectClasses.set(false)
             toolchain {
                 distribution.set(dev.nucleusframework.desktop.application.dsl.GraalvmDistribution.COMMUNITY)
                 val graalvmHomeProp = providers.gradleProperty("graalvmHome").orNull
@@ -456,6 +456,9 @@ nucleus {
             if (desktopIsWindows) {
                 buildArgs.addAll(windowsExternalNativeImageBuildArgs())
             }
+            if (desktopIsLinux) {
+                buildArgs.add("-H:ConfigurationFileDirectories=${project.file("native/config/static/config-dbus").absolutePath}")
+            }
             val graalGeneratedDir = layout.buildDirectory.dir("graalvm/generated").get().asFile
             buildArgs.addAll(
                 "-H:IncludeLocales=en,fr,de,hu,pt,ru,tr,vi,it,ja,ar,zh,ar-EG",
@@ -464,7 +467,6 @@ nucleus {
                 "-H:ConfigurationFileDirectories=${project.file("native/config/static/config-gson").absolutePath}",
                 "-H:ConfigurationFileDirectories=${project.file("native/config/static/config-net").absolutePath}",
                 "-H:ConfigurationFileDirectories=${project.file("native/config/static/config-nucleus").absolutePath}",
-                "-H:ConfigurationFileDirectories=${project.file("native/config/static/config-dbus").absolutePath}",
                 "-H:ConfigurationFileDirectories=${graalGeneratedDir.resolve("app").absolutePath}",
                 "-H:ConfigurationFileDirectories=${graalGeneratedDir.resolve("jna").absolutePath}",
                 "-H:ConfigurationFileDirectories=${graalGeneratedDir.resolve("lib").absolutePath}",
@@ -753,19 +755,28 @@ val generateGraalvmExtraMetadata = tasks.register("generateGraalvmExtraMetadata"
     val classpathFile = layout.buildDirectory.file("native/classpath.txt")
     val scriptsDir = layout.projectDirectory.dir("native/generators")
     val outDir = layout.buildDirectory.dir("graalvm/generated")
+    val targetOs = when {
+        desktopIsWindows -> "windows"
+        desktopIsMac -> "mac"
+        desktopIsLinux -> "linux"
+        else -> "all"
+    }
     dependsOn("jar", "writeNativeClasspath")
     inputs.file(appJar)
     inputs.file(classpathFile)
     inputs.dir(scriptsDir)
+    inputs.property("targetOs", targetOs)
     outputs.dir(outDir)
     doLast {
         val baseOut = outDir.get().asFile
         val pythonCmd = if (System.getProperty("os.name").lowercase().contains("win")) "python" else "python3"
         val generators = scriptsDir.asFile
-        fun runPy(script: String, arg: String, target: String) {
+        fun runPy(script: String, arg: String, target: String, extraArg: String? = null) {
             val targetDir = baseOut.resolve(target)
             targetDir.mkdirs()
-            val proc = ProcessBuilder(pythonCmd, generators.resolve(script).absolutePath, arg, targetDir.absolutePath)
+            val cmd = mutableListOf(pythonCmd, generators.resolve(script).absolutePath, arg, targetDir.absolutePath)
+            if (extraArg != null) cmd.add(extraArg)
+            val proc = ProcessBuilder(cmd)
                 .redirectErrorStream(true)
                 .start()
             val log = proc.inputStream.bufferedReader().readText()
@@ -773,8 +784,8 @@ val generateGraalvmExtraMetadata = tasks.register("generateGraalvmExtraMetadata"
             if (log.isNotBlank()) logger.lifecycle(log.trimEnd())
             if (exit != 0) error("$script failed with exit code $exit")
         }
-        runPy("gen_app_reflect.py", appJar.get().asFile.absolutePath, "app")
-        runPy("gen_jna.py", classpathFile.get().asFile.absolutePath, "jna")
+        runPy("gen_app_reflect.py", appJar.get().asFile.absolutePath, "app", targetOs)
+        runPy("gen_jna.py", classpathFile.get().asFile.absolutePath, "jna", targetOs)
         runPy("gen_lib_reflect.py", classpathFile.get().asFile.absolutePath, "lib")
     }
 }
@@ -862,22 +873,137 @@ tasks.matching { it.name == "nativeImageCompile" }.configureEach {
                 }
             }
         }
-        fun filterMetadataResources(metaFile: File) {
+        fun isKeepableReachableType(typeName: String): Boolean {
+            if (typeName.startsWith("javax.swing.") ||
+                typeName.startsWith("com.sun.java.swing.") ||
+                typeName.startsWith("com.sun.swing.") ||
+                typeName.startsWith("sun.swing.") ||
+                typeName.startsWith("javax.accessibility.") ||
+                typeName.startsWith("com.sun.java.accessibility.") ||
+                typeName.startsWith("javax.imageio.") ||
+                typeName.startsWith("com.sun.imageio.") ||
+                typeName.startsWith("sun.awt.") ||
+                typeName.startsWith("sun.font.") ||
+                typeName.startsWith("sun.java2d.") ||
+                typeName.startsWith("sun.lwawt.") ||
+                typeName.startsWith("androidx.compose.ui.awt.") ||
+                typeName == "org.jetbrains.skiko.SkiaLayer" ||
+                typeName.startsWith("org.jetbrains.skiko.SkiaLayer$") ||
+                typeName == "org.jetbrains.skiko.HardwareLayer" ||
+                typeName.startsWith("org.jetbrains.skiko.HardwareLayer$") ||
+                typeName == "org.jetbrains.skiko.AWTKt" ||
+                typeName == "org.jetbrains.skiko.AWTLinuxDrawingSurfaceKt" ||
+                typeName == "org.jetbrains.skiko.AccessibilityKt" ||
+                typeName == "org.jetbrains.skiko.PlatformOperationsKt" ||
+                typeName == "org.jetbrains.skiko.DisplayKt" ||
+                typeName.startsWith("org.jetbrains.skiko.swing.") ||
+                typeName.startsWith("org.jetbrains.skiko.renderer.AwtRenderer") ||
+                typeName.startsWith("org.jetbrains.skiko.renderer.Direct3DRenderer") ||
+                typeName.startsWith("org.jetbrains.skiko.renderer.AbstractDirectSoftwareRenderer") ||
+                typeName.startsWith("org.jetbrains.skiko.renderer.LinuxSoftwareRenderer") ||
+                typeName.startsWith("org.jetbrains.skiko.renderer.MetalRenderer") ||
+                typeName.startsWith("org.jetbrains.skiko.renderer.WindowsSoftwareRenderer") ||
+                typeName.startsWith("org.jetbrains.skiko.renderer.WinApiEdtInvoker") ||
+                typeName.startsWith("org.jetbrains.skiko.renderer.LinuxOpenGLRendererKt") ||
+                typeName.startsWith("kotlinx.coroutines.swing.") ||
+                typeName.startsWith("io.ktor.openapi.") ||
+                typeName.startsWith("io.github.vinceglb.filekit.dialogs.platform.awt.") ||
+                typeName.startsWith("io.github.vinceglb.filekit.dialogs.platform.swing.")
+            ) return false
+            if (typeName.startsWith("java.awt.") && !typeName.startsWith("java.awt.datatransfer.")) return false
+            if (!isLinux && (
+                typeName.startsWith("org.freedesktop.dbus.") ||
+                typeName.startsWith("com.sun.jna.platform.linux.") ||
+                typeName.startsWith("io.github.vinceglb.filekit.dialogs.platform.linux.") ||
+                typeName.startsWith("io.github.vinceglb.filekit.dialogs.platform.xdg.")
+            )) return false
+            if (!isLinux && !isMac && typeName.startsWith("com.sun.jna.platform.unix.")) return false
+            if (!isWindows && (
+                typeName.startsWith("com.sun.jna.platform.win32.") ||
+                typeName.startsWith("io.github.vinceglb.filekit.dialogs.platform.windows.")
+            )) return false
+            if (!isMac && (
+                typeName.startsWith("com.sun.jna.platform.mac.") ||
+                typeName.startsWith("io.github.vinceglb.filekit.dialogs.platform.mac.")
+            )) return false
+            return true
+        }
+        fun isKeepableTypeEntry(entry: Any?): Boolean {
+            val map = entry as? Map<*, *> ?: return true
+            val type = map["type"] ?: return true
+            val keepType = when (type) {
+                is String -> isKeepableReachableType(type)
+                is Map<*, *> -> (type["proxy"] as? List<*>)?.all { it !is String || isKeepableReachableType(it) } ?: true
+                else -> true
+            }
+            if (!keepType) return false
+            val methods = map["methods"] as? List<*> ?: return true
+            return methods.all { m ->
+                val params = (m as? Map<*, *>)?.get("parameterTypes") as? List<*> ?: return@all true
+                params.all { p -> p !is String || isKeepableReachableType(p.removeSuffix("[]")) }
+            }
+        }
+        fun isKeepableResourceEntry(entry: Any?): Boolean {
+            val map = entry as? Map<*, *> ?: return true
+            val glob = map["glob"] as? String
+            if (glob != null) {
+                if (!StripForeignNativesTask.shouldKeepGraalvmResource(glob, isLinux, isMac, isWindows)) return false
+                if (glob.startsWith("com/sun/accessibility/") ||
+                    glob.startsWith("com/sun/java/swing/") ||
+                    glob.startsWith("com/sun/swing/") ||
+                    glob.startsWith("sun/awt/") ||
+                    glob.startsWith("META-INF/services/java.awt.im.spi.")
+                ) return false
+                if (!isLinux && glob.startsWith("META-INF/services/org.freedesktop.dbus.")) return false
+            }
+            val bundle = map["bundle"] as? String
+            if (bundle != null && (
+                bundle.startsWith("com.sun.accessibility.") ||
+                bundle.startsWith("com.sun.java.swing.") ||
+                bundle.startsWith("com.sun.swing.") ||
+                bundle.startsWith("sun.awt.resources.")
+            )) return false
+            return true
+        }
+        fun filterMetadataFile(metaFile: File, filterTypes: Boolean) {
             if (!metaFile.isFile) return
             @Suppress("UNCHECKED_CAST")
             val parsed = JsonSlurper().parse(metaFile) as MutableMap<String, Any?>
-            val resources = (parsed["resources"] as? List<*>) ?: return
-            val filtered = resources.filter { entry ->
-                val glob = (entry as? Map<*, *>)?.get("glob") as? String
-                glob == null || StripForeignNativesTask.shouldKeepGraalvmResource(glob, isLinux, isMac, isWindows)
+            var changed = false
+            val resources = parsed["resources"] as? List<*>
+            if (resources != null) {
+                val filteredRes = resources.filter(::isKeepableResourceEntry)
+                if (filteredRes.size != resources.size) {
+                    parsed["resources"] = filteredRes
+                    changed = true
+                }
             }
-            if (filtered.size != resources.size) {
-                parsed["resources"] = filtered
+            if (filterTypes) {
+                for (section in listOf("reflection", "jni")) {
+                    val entries = parsed[section] as? List<*> ?: continue
+                    val filtered = entries.filter(::isKeepableTypeEntry)
+                    if (filtered.size != entries.size) {
+                        parsed[section] = filtered
+                        changed = true
+                    }
+                }
+            }
+            if (changed) {
                 metaFile.writeText(JsonOutput.prettyPrint(JsonOutput.toJson(parsed)) + "\n")
             }
         }
-        filterMetadataResources(graalTmp.resolve("projectResources/reachability-metadata.json"))
-        filterMetadataResources(graalTmp.resolve("staticAnalysis/reachability-metadata.json"))
+        filterMetadataFile(graalTmp.resolve("projectResources/reachability-metadata.json"), filterTypes = false)
+        filterMetadataFile(graalTmp.resolve("staticAnalysis/reachability-metadata.json"), filterTypes = true)
+        filterMetadataFile(graalTmp.resolve("platformMetadata/reachability-metadata.json"), filterTypes = true)
+        filterMetadataFile(graalTmp.resolve("libraryMetadata/reachability-metadata.json"), filterTypes = true)
+        val metadataRepoDirs = graalTmp.resolve("metadataRepoDirs.txt")
+        if (metadataRepoDirs.isFile) {
+            val keptDirs = metadataRepoDirs.readLines().filterNot { line ->
+                val norm = line.replace('\\', '/')
+                norm.contains("/kotlinx-coroutines-swing/")
+            }
+            metadataRepoDirs.writeText(if (keptDirs.isEmpty()) "" else keptDirs.joinToString("\n", postfix = "\n"))
+        }
     }
 }
 

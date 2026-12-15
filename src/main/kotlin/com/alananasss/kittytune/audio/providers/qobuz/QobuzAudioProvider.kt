@@ -86,9 +86,10 @@ object QobuzAudioProvider {
         .readTimeout(25, TimeUnit.SECONDS)
         .build()
 
-    private val raceExecutor = Executors.newFixedThreadPool(4) { runnable ->
-        Thread(runnable, "QobuzAudioRace").apply { isDaemon = true }
-    }
+    private val raceExecutor = com.alananasss.kittytune.core.newBoundedDaemonExecutor(
+        name = "QobuzAudioRace",
+        maxThreads = 4,
+    )
 
     // Bounded LRU caches: the previous unbounded ConcurrentHashMaps grew one entry per distinct
     // (trackId, quality) tuple for the entire session. Bounded at 200 each (audit Phase 2 RAM gain).
