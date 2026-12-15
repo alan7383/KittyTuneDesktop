@@ -137,58 +137,55 @@ object DeezerAudioProxy {
 
             val client = DeezerAudioProvider.clientForProxy(DeezerAudioProvider.defaultClient, proxyUrl)
             try {
-                val response = client.newCall(requestBuilder.build()).execute()
-                if (!response.isSuccessful) {
-                    response.close()
-                    exchange.sendResponseHeaders(response.code, -1)
-                    return
-                }
+                client.newCall(requestBuilder.build()).execute().use { response ->
+                    if (!response.isSuccessful) {
+                        exchange.sendResponseHeaders(response.code, -1)
+                        return
+                    }
 
-                val body = response.body
-                val actualTotalLength = if (totalLength > 0) totalLength else {
-                    response.header("Content-Range")?.substringAfterLast('/')?.toLongOrNull()
-                        ?: body.contentLength().takeIf { it > 0 } ?: -1L
-                }
+                    val body = response.body
+                    val actualTotalLength = if (totalLength > 0) totalLength else {
+                        response.header("Content-Range")?.substringAfterLast('/')?.toLongOrNull()
+                            ?: body.contentLength().takeIf { it > 0 } ?: -1L
+                    }
 
-                val requestedLength = if (endPos >= startPos && startPos >= 0) {
-                    endPos - startPos + 1
-                } else if (actualTotalLength > 0) {
-                    actualTotalLength - startPos
-                } else {
-                    -1L
-                }
+                    val requestedLength = if (endPos >= startPos && startPos >= 0) {
+                        endPos - startPos + 1
+                    } else if (actualTotalLength > 0) {
+                        actualTotalLength - startPos
+                    } else {
+                        -1L
+                    }
 
-                exchange.responseHeaders.set("Content-Type", mimeType)
-                exchange.responseHeaders.set("Accept-Ranges", "bytes")
+                    exchange.responseHeaders.set("Content-Type", mimeType)
+                    exchange.responseHeaders.set("Accept-Ranges", "bytes")
 
-                val isPartial = range != null && actualTotalLength > 0
-                val statusCode = if (isPartial) 206 else 200
+                    val isPartial = range != null && actualTotalLength > 0
+                    val statusCode = if (isPartial) 206 else 200
 
-                if (isPartial) {
-                    val contentEnd = if (endPos > 0) endPos else actualTotalLength - 1
-                    exchange.responseHeaders.set("Content-Range", "bytes $startPos-$contentEnd/$actualTotalLength")
-                }
+                    if (isPartial) {
+                        val contentEnd = if (endPos > 0) endPos else actualTotalLength - 1
+                        exchange.responseHeaders.set("Content-Range", "bytes $startPos-$contentEnd/$actualTotalLength")
+                    }
 
-                if (method.equals("HEAD", ignoreCase = true)) {
+                    if (method.equals("HEAD", ignoreCase = true)) {
+                        val responseLen = if (requestedLength > 0) requestedLength else 0L
+                        exchange.sendResponseHeaders(statusCode, responseLen)
+                        return
+                    }
+
                     val responseLen = if (requestedLength > 0) requestedLength else 0L
                     exchange.sendResponseHeaders(statusCode, responseLen)
-                    response.close()
-                    return
-                }
 
-                val responseLen = if (requestedLength > 0) requestedLength else 0L
-                exchange.sendResponseHeaders(statusCode, responseLen)
+                    val decryptingStream = DeezerDecryptingInputStream(
+                        encrypted = body.byteStream(),
+                        trackId = trackId,
+                        blockIndex = alignedStart / 2048,
+                        initialDropBytes = dropBytes,
+                        requestedLength = requestedLength
+                    )
 
-                val decryptingStream = DeezerDecryptingInputStream(
-                    encrypted = body.byteStream(),
-                    trackId = trackId,
-                    blockIndex = alignedStart / 2048,
-                    initialDropBytes = dropBytes,
-                    requestedLength = requestedLength
-                )
-
-                decryptingStream.use { input ->
-                    response.use {
+                    decryptingStream.use { input ->
                         exchange.responseBody.use { out ->
                             val buffer = ByteArray(16 * 1024)
                             var read: Int

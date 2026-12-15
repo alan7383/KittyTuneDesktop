@@ -76,9 +76,9 @@ object Strings {
     }
 
     private fun catalog(lang: String): Catalog = catalogs.getOrPut(lang) {
-        val stream = Strings::class.java.getResourceAsStream("/i18n/strings-$lang.xml")
+        val stream = BundledResources.openStream("i18n/strings-$lang.xml")
             ?: return@getOrPut Catalog(emptyMap(), emptyMap())
-        val doc = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(stream)
+        val doc = stream.use { DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(it) }
         val stringNodes = doc.getElementsByTagName("string")
         val strings = buildMap {
             for (i in 0 until stringNodes.length) {

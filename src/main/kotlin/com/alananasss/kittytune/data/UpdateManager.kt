@@ -324,79 +324,79 @@ object UpdateManager {
                     requestBuilder.header("Range", "bytes=$existingLength-")
                 }
 
-                val response = downloadClient.newCall(requestBuilder.build()).execute()
-
-                if (!response.isSuccessful && response.code != 206) {
-                    throw Exception("HTTP Error ${response.code}")
-                }
-
-                // A server or proxy that ignores the Range header answers 200 with the FULL body,
-                // not 206 with the tail. Appending that body to the already-downloaded head built
-                // an installer with every byte twice — corrupted, and it installed as such (the
-                // audit's "reprise update HTTP 200 sur Range = installateur corrompu"). A 200 on a
-                // resume means no resume support: drop the partial file and start over.
-                if (existingLength > 0 && response.code != 206) {
-                    existingLength = 0L
-                    runCatching { file.delete() }
-                }
-
-                val body = response.body
-                val contentLength = body.contentLength()
-                val totalSize = if (existingLength > 0) {
-                    existingLength + (if (contentLength > 0) contentLength else 0L)
-                } else {
-                    if (contentLength > 0) contentLength else asset.size
-                }
-
-                _downloadSize.value = totalSize
-
-                try {
-                    body.byteStream().use { input ->
-                        FileOutputStream(file, existingLength > 0).use { output ->
-                            val buffer = ByteArray(8 * 1024)
-                            var bytesCopied = existingLength
-                            var read: Int
-                            while (input.read(buffer).also { read = it } >= 0) {
-                                if (_status.value == UpdateStatus.PAUSED) {
-                                    return@withContext
-                                }
-                                if (_status.value != UpdateStatus.DOWNLOADING) {
-                                    output.close()
-                                    runCatching { file.delete() }
-                                    return@withContext
-                                }
-                                output.write(buffer, 0, read)
-                                bytesCopied += read
-                                if (totalSize > 0) {
-                                    _downloadProgress.value = bytesCopied.toFloat() / totalSize.toFloat()
-                                }
-                            }
-                            output.flush()
-                        }
+                downloadClient.newCall(requestBuilder.build()).execute().use { response ->
+                    if (!response.isSuccessful && response.code != 206) {
+                        throw Exception("HTTP Error ${response.code}")
                     }
-                } catch (e: java.io.FileNotFoundException) {
-                    val fallbackFile = File(File(System.getProperty("java.io.tmpdir"), "KittyTuneUpdates"), "${System.currentTimeMillis()}_${asset.name}")
-                    body.byteStream().use { input ->
-                        FileOutputStream(fallbackFile, false).use { output ->
-                            val buffer = ByteArray(8 * 1024)
-                            var bytesCopied = 0L
-                            var read: Int
-                            while (input.read(buffer).also { read = it } >= 0) {
-                                if (_status.value == UpdateStatus.PAUSED || _status.value != UpdateStatus.DOWNLOADING) {
-                                    output.close()
-                                    runCatching { fallbackFile.delete() }
-                                    return@withContext
-                                }
-                                output.write(buffer, 0, read)
-                                bytesCopied += read
-                                if (totalSize > 0) {
-                                    _downloadProgress.value = bytesCopied.toFloat() / totalSize.toFloat()
-                                }
-                            }
-                            output.flush()
-                        }
+
+                    // A server or proxy that ignores the Range header answers 200 with the FULL body,
+                    // not 206 with the tail. Appending that body to the already-downloaded head built
+                    // an installer with every byte twice — corrupted, and it installed as such (the
+                    // audit's "reprise update HTTP 200 sur Range = installateur corrompu"). A 200 on a
+                    // resume means no resume support: drop the partial file and start over.
+                    if (existingLength > 0 && response.code != 206) {
+                        existingLength = 0L
+                        runCatching { file.delete() }
                     }
-                    file = fallbackFile
+
+                    val body = response.body
+                    val contentLength = body.contentLength()
+                    val totalSize = if (existingLength > 0) {
+                        existingLength + (if (contentLength > 0) contentLength else 0L)
+                    } else {
+                        if (contentLength > 0) contentLength else asset.size
+                    }
+
+                    _downloadSize.value = totalSize
+
+                    try {
+                        body.byteStream().use { input ->
+                            FileOutputStream(file, existingLength > 0).use { output ->
+                                val buffer = ByteArray(8 * 1024)
+                                var bytesCopied = existingLength
+                                var read: Int
+                                while (input.read(buffer).also { read = it } >= 0) {
+                                    if (_status.value == UpdateStatus.PAUSED) {
+                                        return@withContext
+                                    }
+                                    if (_status.value != UpdateStatus.DOWNLOADING) {
+                                        output.close()
+                                        runCatching { file.delete() }
+                                        return@withContext
+                                    }
+                                    output.write(buffer, 0, read)
+                                    bytesCopied += read
+                                    if (totalSize > 0) {
+                                        _downloadProgress.value = bytesCopied.toFloat() / totalSize.toFloat()
+                                    }
+                                }
+                                output.flush()
+                            }
+                        }
+                    } catch (e: java.io.FileNotFoundException) {
+                        val fallbackFile = File(File(System.getProperty("java.io.tmpdir"), "KittyTuneUpdates"), "${System.currentTimeMillis()}_${asset.name}")
+                        body.byteStream().use { input ->
+                            FileOutputStream(fallbackFile, false).use { output ->
+                                val buffer = ByteArray(8 * 1024)
+                                var bytesCopied = 0L
+                                var read: Int
+                                while (input.read(buffer).also { read = it } >= 0) {
+                                    if (_status.value == UpdateStatus.PAUSED || _status.value != UpdateStatus.DOWNLOADING) {
+                                        output.close()
+                                        runCatching { fallbackFile.delete() }
+                                        return@withContext
+                                    }
+                                    output.write(buffer, 0, read)
+                                    bytesCopied += read
+                                    if (totalSize > 0) {
+                                        _downloadProgress.value = bytesCopied.toFloat() / totalSize.toFloat()
+                                    }
+                                }
+                                output.flush()
+                            }
+                        }
+                        file = fallbackFile
+                    }
                 }
 
                 if (_status.value == UpdateStatus.PAUSED) {

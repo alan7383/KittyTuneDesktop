@@ -2,6 +2,7 @@ package com.alananasss.kittytune.data
 
 import com.alananasss.kittytune.data.network.RelatedLikersGraphQl
 import com.alananasss.kittytune.data.network.RetrofitClient
+import com.alananasss.kittytune.data.network.getMePreferMobile
 import com.alananasss.kittytune.data.network.SoundCloudApi
 import com.alananasss.kittytune.domain.User
 import kotlinx.coroutines.CoroutineScope
@@ -122,7 +123,7 @@ object SocialProofRepository {
 
         try {
             if (myUrn == null) {
-                val myId = runCatching { api.getMe().id }.getOrDefault(0L)
+                val myId = runCatching { api.getMePreferMobile().id }.getOrDefault(0L)
                 myUrn = if (myId > 0) "soundcloud:users:$myId" else ""
             }
 
