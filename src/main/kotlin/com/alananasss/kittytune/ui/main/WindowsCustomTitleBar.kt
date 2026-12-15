@@ -56,6 +56,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.alananasss.kittytune.core.LocalWindowFocused
 import com.alananasss.kittytune.core.UiThread
@@ -75,6 +76,13 @@ import dev.nucleusframework.window.tao.TaoWindow
 import kotlin.math.hypot
 
 private const val DRAG_THRESHOLD_PX = 2f
+
+/**
+ * Shared height for all 4 Windows title bar styles. Keeping custom styles (`CUSTOM_MATERIAL`,
+ * `CUSTOM_TRAFFIC_LIGHTS`) at the standard 32 dp native caption height avoids stealing 6 dp from
+ * the docked window content and pushing the right panel below its compact cover breakpoint.
+ */
+internal val WINDOWS_TITLE_BAR_HEIGHT: Dp = 32.dp
 
 private val isWindowsOs: Boolean = System.getProperty("os.name").lowercase().contains("win")
 
@@ -223,17 +231,54 @@ internal fun DecoratedWindowScope.WindowsCustomTitleBar(
     style: WindowsTitleBarStyle,
     modifier: Modifier = Modifier,
 ) {
+    val viewConfig = LocalViewConfiguration.current
+    WindowsTitleBarStrip(
+        title = title,
+        appIcon = appIcon,
+        style = style,
+        dragModifier = Modifier.reliableWindowsTitleBarDrag(
+            window = window,
+            doubleTapTimeoutMs = viewConfig.doubleTapTimeoutMillis,
+        ),
+        modifier = modifier,
+    ) { clusterHovered, labelColor, nativeHoverBg ->
+        val renderer = remember(style) {
+            KittyWindowControlsRenderer(
+                style = style,
+                isClusterHovered = clusterHovered,
+                nativeIconTint = labelColor,
+                nativeHoverBg = nativeHoverBg,
+            )
+        }
+        WindowControls(
+            direction = ControlButtonsDirection.Ltr,
+            renderer = renderer,
+        )
+    }
+}
+
+/**
+ * Title bar chrome layout shared by the live [WindowsCustomTitleBar] and headless layout tests.
+ */
+@Composable
+internal fun WindowsTitleBarStrip(
+    title: String,
+    appIcon: Painter?,
+    style: WindowsTitleBarStyle,
+    dragModifier: Modifier = Modifier,
+    modifier: Modifier = Modifier,
+    controls: @Composable (
+        isClusterHovered: () -> Boolean,
+        nativeIconTint: () -> Color,
+        nativeHoverBg: () -> Color,
+    ) -> Unit,
+) {
     val focused = LocalWindowFocused.current
     val systemDark = isSystemInDarkTheme()
     val scheme = MaterialTheme.colorScheme
-    val viewConfig = LocalViewConfiguration.current
 
     val isNativeLook = !style.usesCustomChrome
-    val barHeight by animateDpAsState(
-        targetValue = if (isNativeLook) 32.dp else 38.dp,
-        animationSpec = tween(160),
-        label = "windowsTitleBarHeight",
-    )
+    val barHeight = WINDOWS_TITLE_BAR_HEIGHT
 
     val targetBg = when (style) {
         WindowsTitleBarStyle.NATIVE_THEMED -> scheme.surfaceContainerLow
@@ -273,15 +318,6 @@ internal fun DecoratedWindowScope.WindowsCustomTitleBar(
     val controlsClusterInteraction = remember { MutableInteractionSource() }
     val clusterHovered by controlsClusterInteraction.collectIsHoveredAsState()
 
-    val renderer = remember(style) {
-        KittyWindowControlsRenderer(
-            style = style,
-            isClusterHovered = { clusterHovered },
-            nativeIconTint = { labelColor },
-            nativeHoverBg = { nativeHoverBg },
-        )
-    }
-
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -294,10 +330,7 @@ internal fun DecoratedWindowScope.WindowsCustomTitleBar(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxHeight()
-                .reliableWindowsTitleBarDrag(
-                    window = window,
-                    doubleTapTimeoutMs = viewConfig.doubleTapTimeoutMillis,
-                )
+                .then(dragModifier)
                 .padding(start = if (isNativeLook) 10.dp else 12.dp, end = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -337,10 +370,7 @@ internal fun DecoratedWindowScope.WindowsCustomTitleBar(
                 ),
             contentAlignment = Alignment.Center,
         ) {
-            WindowControls(
-                direction = ControlButtonsDirection.Ltr,
-                renderer = renderer,
-            )
+            controls({ clusterHovered }, { labelColor }, { nativeHoverBg })
         }
     }
 }
@@ -358,40 +388,60 @@ private class KittyWindowControlsRenderer(
         state: DecoratedWindowState,
         onClick: () -> Unit,
     ) {
-        val focused = LocalWindowFocused.current || state.isActive
-        val description = when (type) {
-            WindowControlType.Minimize -> str("window_minimize")
-            WindowControlType.Maximize -> str("window_maximize")
-            WindowControlType.Restore -> str("window_restore")
-            WindowControlType.ExitFullscreen -> str("btn_exit_fullscreen")
-            WindowControlType.Close -> str("btn_close")
-        }
+        TitleBarControlButton(
+            style = style,
+            type = type,
+            focused = LocalWindowFocused.current || state.isActive,
+            clusterHovered = isClusterHovered(),
+            nativeIconTint = nativeIconTint(),
+            nativeHoverBg = nativeHoverBg(),
+            onClick = onClick,
+        )
+    }
+}
 
-        when (style) {
-            WindowsTitleBarStyle.NATIVE_THEMED,
-            WindowsTitleBarStyle.NATIVE_SYSTEM -> NativeWindowsTitleBarButton(
-                type = type,
-                iconTint = nativeIconTint(),
-                hoverBg = nativeHoverBg(),
-                description = description,
-                onClick = onClick,
-            )
+@Composable
+internal fun TitleBarControlButton(
+    style: WindowsTitleBarStyle,
+    type: WindowControlType,
+    focused: Boolean,
+    clusterHovered: Boolean,
+    nativeIconTint: Color,
+    nativeHoverBg: Color,
+    onClick: () -> Unit,
+) {
+    val description = when (type) {
+        WindowControlType.Minimize -> str("window_minimize")
+        WindowControlType.Maximize -> str("window_maximize")
+        WindowControlType.Restore -> str("window_restore")
+        WindowControlType.ExitFullscreen -> str("btn_exit_fullscreen")
+        WindowControlType.Close -> str("btn_close")
+    }
 
-            WindowsTitleBarStyle.CUSTOM_TRAFFIC_LIGHTS -> TrafficLightWindowButton(
-                type = type,
-                focused = focused,
-                clusterHovered = isClusterHovered(),
-                description = description,
-                onClick = onClick,
-            )
+    when (style) {
+        WindowsTitleBarStyle.NATIVE_THEMED,
+        WindowsTitleBarStyle.NATIVE_SYSTEM -> NativeWindowsTitleBarButton(
+            type = type,
+            iconTint = nativeIconTint,
+            hoverBg = nativeHoverBg,
+            description = description,
+            onClick = onClick,
+        )
 
-            WindowsTitleBarStyle.CUSTOM_MATERIAL -> MaterialPillWindowButton(
-                type = type,
-                focused = focused,
-                description = description,
-                onClick = onClick,
-            )
-        }
+        WindowsTitleBarStyle.CUSTOM_TRAFFIC_LIGHTS -> TrafficLightWindowButton(
+            type = type,
+            focused = focused,
+            clusterHovered = clusterHovered,
+            description = description,
+            onClick = onClick,
+        )
+
+        WindowsTitleBarStyle.CUSTOM_MATERIAL -> MaterialPillWindowButton(
+            type = type,
+            focused = focused,
+            description = description,
+            onClick = onClick,
+        )
     }
 }
 
@@ -435,8 +485,8 @@ internal fun MaterialPillWindowButton(
     )
 
     val btnWidth = if (compact) 22.dp else 34.dp
-    val btnHeight = if (compact) 16.dp else 26.dp
-    val glyphSize = if (compact) 8.dp else 11.5.dp
+    val btnHeight = if (compact) 16.dp else 24.dp
+    val glyphSize = if (compact) 8.dp else 11.dp
 
     Box(
         modifier = Modifier
@@ -459,7 +509,7 @@ internal fun MaterialPillWindowButton(
         WindowControlGlyph(
             type = type,
             tint = iconColor,
-            strokeDp = if (compact) 1.3f else 1.6f,
+            strokeDp = if (compact) 1.3f else 1.55f,
             modifier = Modifier
                 .size(glyphSize)
                 .offset(y = minimizeShift),

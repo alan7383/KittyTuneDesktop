@@ -85,8 +85,8 @@ fun IvyUnlockScreen(settings: PetSettings, onAdopt: () -> Unit, onClose: () -> U
     BackHandler(onBack = onClose)
 
     val photo = remember {
-        PetSprites::class.java.getResourceAsStream("/pet/pet_ivy_photo.jpg")!!.use {
-            com.alananasss.kittytune.core.image.SkiaImages.decodeArgb(it.readBytes(), Int.MAX_VALUE)!!
+        com.alananasss.kittytune.core.BundledResources.readBytes("pet/pet_ivy_photo.jpg")!!.let {
+            com.alananasss.kittytune.core.image.SkiaImages.decodeArgb(it, Int.MAX_VALUE)!!
         }
     }
     // the photo seen through bigger and bigger pixels

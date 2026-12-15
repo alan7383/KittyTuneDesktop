@@ -15,9 +15,14 @@ internal class BundledAmbientPcm(resourceName: String) : AmbientPcm {
     private var closed = false
 
     init {
-        val compressed = BundledAmbientPcm::class.java.getResourceAsStream("/raw/$resourceName")!!.use { it.readBytes() }
-        // Seekable compressed input preserves MP3 encoder-padding removal at the loop boundary.
-        grabber = FFmpegFrameGrabber(ByteArrayInputStream(compressed), compressed.size)
+        val externalFile = com.alananasss.kittytune.core.BundledResources.resolveFile("raw/$resourceName")
+        // Seekable input (shipped file on disk or classpath bytes in dev/test runs) preserves MP3 encoder-padding removal at the loop boundary.
+        grabber = if (externalFile != null) {
+            FFmpegFrameGrabber(externalFile)
+        } else {
+            val compressed = com.alananasss.kittytune.core.BundledResources.readBytes("raw/$resourceName")!!
+            FFmpegFrameGrabber(ByteArrayInputStream(compressed), compressed.size)
+        }
         try {
             grabber.sampleRate = 44100
             grabber.audioChannels = 2

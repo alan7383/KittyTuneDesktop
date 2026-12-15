@@ -13,6 +13,8 @@ import com.alananasss.kittytune.ui.player.slider.rememberMixTransition
 import com.alananasss.kittytune.ui.player.slider.rememberSmoothPlayhead
 import com.alananasss.kittytune.ui.player.slider.rememberSliderWavePhase
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -55,7 +57,7 @@ class PlayheadClockTest {
     }
 
     @Test
-    fun `restoring during a mix skips the old track glide`() {
+    fun `restoring during a mix skips the old track glide`() = runBlocking(Dispatchers.Main) {
         val outgoing = PlaybackTrackKey("local", "outgoing")
         val incoming = PlaybackTrackKey("local", "incoming")
         val fade = MutableStateFlow<CrossfadePlayback?>(null)
@@ -63,7 +65,7 @@ class PlayheadClockTest {
         var track by mutableStateOf(outgoing)
         var reported by mutableStateOf(0.9f)
         var displayed = 0f
-        val scene = ImageComposeScene(width = 1, height = 1) {
+        val scene = ImageComposeScene(width = 1, height = 1, coroutineContext = Dispatchers.Main.immediate) {
             CompositionLocalProvider(LocalWindowSeen provides seen) {
                 val mix = rememberMixTransition(isLocal = true, liveMix = fade)
                 val shown = mix.shownFraction(reported, track)

@@ -92,10 +92,11 @@ object MusicPassportRender {
     private val baseSansFace: Typeface? by lazy {
         runCatching {
             com.alananasss.kittytune.ui.theme.BundledFontFile.kittyTuneFlex?.let { mgr.makeFromFile(it.absolutePath) }
-                ?: MusicPassportRender::class.java.getResourceAsStream(R.font.kittytune_flex)?.use { mgr.makeFromData(Data.makeFromBytes(it.readBytes())) }
+                ?: com.alananasss.kittytune.core.BundledResources.readBytes(R.font.kittytune_flex)?.let { mgr.makeFromData(Data.makeFromBytes(it)) }
         }.getOrNull()
             ?: runCatching {
-                MusicPassportRender::class.java.getResourceAsStream("/fonts/sfprodisplaybold.ttf")?.use { mgr.makeFromData(Data.makeFromBytes(it.readBytes())) }
+                com.alananasss.kittytune.core.BundledResources.resolveFile("fonts/sfprodisplaybold.ttf")?.let { mgr.makeFromFile(it.absolutePath) }
+                    ?: com.alananasss.kittytune.core.BundledResources.readBytes("fonts/sfprodisplaybold.ttf")?.let { mgr.makeFromData(Data.makeFromBytes(it)) }
             }.getOrNull()
             ?: firstFamily(listOf("Segoe UI", "sans-serif", "Helvetica Neue", "Arial"), FontStyle.NORMAL)
     }
