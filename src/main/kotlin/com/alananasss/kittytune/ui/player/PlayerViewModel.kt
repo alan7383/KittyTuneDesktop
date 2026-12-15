@@ -44,6 +44,7 @@ import com.alananasss.kittytune.data.network.LrcLibClient
 import com.alananasss.kittytune.data.ListeningStatsRepository
 import com.alananasss.kittytune.data.network.LrcLibResponse
 import com.alananasss.kittytune.data.network.RetrofitClient
+import com.alananasss.kittytune.data.network.getMePreferMobile
 import com.alananasss.kittytune.data.PlaybackTrackKey
 import com.alananasss.kittytune.data.matchesPlayback
 import com.alananasss.kittytune.data.playbackKey
@@ -202,6 +203,8 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
     private fun routeRemote(action: String, value: Long = 0, value2: Long = 0, state: PlaybackSnapshot? = null): Boolean {
         if (applyingConnectCommand || applyingTogether) return false
         val id = ConnectManager.selectedDevice.value ?: return false
+        // The phone went quiet: dial it again now, so the next press finds it instead of the backoff.
+        if (ConnectManager.peers.value[id]?.connected != true) ConnectManager.reconnectNow(id, probe = false)
         ConnectManager.command(id, action, value, state, value2, remotePeer?.takeIf { it.deviceId == id })
         return true
     }
@@ -411,6 +414,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
     val isAutomixing = com.alananasss.kittytune.audio.automix.AutomixManager.isAutomixing
     val mixBeatsLeft = com.alananasss.kittytune.audio.automix.AutomixManager.mixBeatsLeft
     private var isRestoringSession = true
+    private var sessionSuperseded = false
     private var syncPlaybackReady = false
     private var lastAppliedRemotePlaybackAtMs = 0L
 
@@ -865,7 +869,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         viewModelScope.launch {
             try {
                 val api = RetrofitClient.create()
-                val me = api.getMe()
+                val me = api.getMePreferMobile()
                 val online = api.getUserCreatedPlaylists(me.id).collection
                 val currentLocalIds = userPlaylists.map { it.id }.toSet()
                 val newPlaylists = online.filter { !currentLocalIds.contains(it.id) }.map {
@@ -3006,10 +3010,11 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
 
         viewModelScope.launch(Dispatchers.IO) {
             try {
-                val response = api.repostTrack(track.id)
-                if (response.isSuccessful && !caption.isNullOrBlank()) {
-                    delay(100.milliseconds)
-                    api.addRepostCaption(track.id, RepostCaptionRequest(caption))
+                val trimmedCaption = caption?.trim()?.takeIf { it.isNotEmpty() }
+                val body = if (trimmedCaption != null) mapOf("caption" to trimmedCaption) else emptyMap()
+                val response = api.repostTrack(track.id, body)
+                if (!response.isSuccessful) {
+                    RepostRepository.syncLocalState(track.id, false)
                 }
             } catch (e: Exception) {
                 e.printStackTrace()
@@ -4933,7 +4938,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         profileJob?.cancel()
         profileJob = viewModelScope.launch {
             try {
-                val me = api.getMe()
+                val me = api.getMePreferMobile()
                 if (tokenManager.isGuestMode() || tokenManager.getAccessToken() != sessionToken) return@launch
                 currentUserId = me.id
                 currentUser = me
@@ -5041,6 +5046,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
             com.alananasss.kittytune.data.together.Together.stopListening()
         }
         SyncPlayback.claimLocal()
+        sessionSuperseded = true
         if (!maintainPlayerState) {
             isPlayerExpanded = false
         }
@@ -5214,6 +5220,8 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
 
     fun skipToQueueItem(index: Int) {
         if (routeRemote("queue", index.toLong())) return
+        SyncPlayback.claimLocal()
+        sessionSuperseded = true
         val keepsUpcoming = isQueuePreserveUpcomingEnabled
         if (keepsUpcoming && index > currentQueueIndex && currentQueueIndex >= 0 && index < _queue.size) {
             val targetIndex = currentQueueIndex + 1
@@ -5230,6 +5238,8 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         val key = track.playbackKey()
         val index = _queue.indexOfFirst { it.playbackKey() == key }
         if (index < 0 || com.alananasss.kittytune.data.BlockManager.isBlocked(_queue[index])) return false
+        SyncPlayback.claimLocal()
+        sessionSuperseded = true
         playTrackAtIndex(index, startAtPositionMs = startAtPositionMs)
         return true
     }
@@ -5381,6 +5391,10 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         }
         if (manual && routeRemote("next")) return
         if (isAutoplayRadioLoading) return
+        if (manual) {
+            SyncPlayback.claimLocal()
+            sessionSuperseded = true
+        }
         SoundCloudTelemetryTracker.setNextTrigger(manual)
 
         if (manual && !applyingTogether && com.alananasss.kittytune.data.together.Together.active.value != null) {
@@ -5765,6 +5779,8 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
 
     fun smartPrevious(isCrossfade: Boolean = playerPrefs.getCrossfadeEnabled(), autoPlay: Boolean = true) {
         if (routeRemote("previous")) return
+        SyncPlayback.claimLocal()
+        sessionSuperseded = true
         com.alananasss.kittytune.ui.pet.PetEvents.emit(com.alananasss.kittytune.ui.pet.PetEvent.Previous)
         if (!applyingTogether && com.alananasss.kittytune.data.together.Together.active.value != null) {
             com.alananasss.kittytune.data.together.Together.control(com.alananasss.kittytune.data.together.TogetherMessage.CONTROL_PREVIOUS, currentPosition)
@@ -6038,6 +6054,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
     fun togglePlayPause() {
         if (routeRemote(if (uiIsPlaying) "pause" else "play")) return
         SyncPlayback.claimLocal()
+        sessionSuperseded = true
         if (!applyingTogether && com.alananasss.kittytune.data.together.Together.active.value != null) {
             com.alananasss.kittytune.data.together.Together.control(
                 if (player.isPlaying) com.alananasss.kittytune.data.together.TogetherMessage.CONTROL_PAUSE
@@ -6095,6 +6112,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         scrubPreview = null
         if (routeRemote("seek", position)) return
         SyncPlayback.claimLocal()
+        sessionSuperseded = true
         if (!applyingTogether && com.alananasss.kittytune.data.together.Together.active.value != null) {
             com.alananasss.kittytune.data.together.Together.control(com.alananasss.kittytune.data.together.TogetherMessage.CONTROL_SEEK, position)
         }
@@ -7655,6 +7673,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
                 require(index >= 0)
                 shuffleEnabled = false
                 pendingSeekPosition = remote.positionMs
+                sessionSuperseded = true
                 playPlaylist(portable, index, maintainPlayerState = true, autoPlay = remote.isPlaying)
                 currentPosition = remote.positionMs
                 shuffleEnabled = remote.shuffleEnabled
@@ -8153,53 +8172,55 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
                 val lastShuffle = playerPrefs.getLastShuffleEnabled()
                 val lastRepeat = playerPrefs.getLastRepeatMode()
                 withContext(Dispatchers.Main) {
-                    if (lastQueue.isNotEmpty()) {
-                        _queue.clear(); _queue.addAll(lastQueue); _originalQueue.clear(); _originalQueue.addAll(
-                            lastQueue
-                        ); updateQueueState()
-                    }
-                    if (lastTrack != null) {
-                        shuffleEnabled = lastShuffle; repeatMode = lastRepeat; currentContext = lastContext
-                        MusicManager.updateContext(lastContext)
+                    if (!sessionSuperseded) {
+                        if (lastQueue.isNotEmpty()) {
+                            _queue.clear(); _queue.addAll(lastQueue); _originalQueue.clear(); _originalQueue.addAll(
+                                lastQueue
+                            ); updateQueueState()
+                        }
+                        if (lastTrack != null) {
+                            shuffleEnabled = lastShuffle; repeatMode = lastRepeat; currentContext = lastContext
+                            MusicManager.updateContext(lastContext)
 
-                        currentTrack = lastTrack
-                        MusicManager.currentTrack = lastTrack; isLiked =
-                            LikeRepository.isTrackLiked(lastTrack.id); loadLyrics(lastTrack)
-                        currentQueueIndex = resolveQueueIndex(_queue, lastTrack.id, savedIndex)
-                        if (currentQueueIndex == -1) {
-                            _queue.add(0, lastTrack); _originalQueue.add(
-                                0,
-                                lastTrack
-                            ); updateQueueState(); currentQueueIndex = 0
-                        }
-                        if (shuffleEnabled && _queue.size > 1) {
-                            applyShuffle(currentQueueIndex)
-                            updateQueueState()
-                        }
-                        val currentPlayerMediaId = MusicManager.player.currentMediaItem?.mediaId
-                        Logger.e(
-                            "PlayerViewModel",
-                            "restoring session. lastPosition = $lastPosition, currentPlayerMediaId = $currentPlayerMediaId, lastTrackId = ${lastTrack.id}"
-                        )
-                        if (currentPlayerMediaId == lastTrack.id.toString() && MusicManager.player.isPlaying) {
-                            isPlaying = true
-                            duration = MusicManager.player.duration.coerceAtLeast(lastTrack.effectiveFullDurationMs ?: lastTrack.durationMs ?: 0L)
-                            currentPosition = MusicManager.player.currentPosition
-                            MusicManager.applyEffects(effectsState)
+                            currentTrack = lastTrack
+                            MusicManager.currentTrack = lastTrack; isLiked =
+                                LikeRepository.isTrackLiked(lastTrack.id); loadLyrics(lastTrack)
+                            currentQueueIndex = resolveQueueIndex(_queue, lastTrack.id, savedIndex)
+                            if (currentQueueIndex == -1) {
+                                _queue.add(0, lastTrack); _originalQueue.add(
+                                    0,
+                                    lastTrack
+                                ); updateQueueState(); currentQueueIndex = 0
+                            }
+                            if (shuffleEnabled && _queue.size > 1) {
+                                applyShuffle(currentQueueIndex)
+                                updateQueueState()
+                            }
+                            val currentPlayerMediaId = MusicManager.player.currentMediaItem?.mediaId
                             Logger.e(
                                 "PlayerViewModel",
-                                "player already has track and is playing. currentPosition set to $currentPosition"
+                                "restoring session. lastPosition = $lastPosition, currentPlayerMediaId = $currentPlayerMediaId, lastTrackId = ${lastTrack.id}"
                             )
-                        } else {
-                            currentPosition = lastPosition
-                            duration = lastTrack.effectiveFullDurationMs ?: lastTrack.durationMs ?: 0L
-                            Logger.e("PlayerViewModel", "calling playRobustly with startPosition = $lastPosition")
-                            if (currentQueueIndex >= 0) {
-                                playRobustly(currentQueueIndex, autoPlay = false, startPosition = lastPosition)
+                            if (currentPlayerMediaId == lastTrack.id.toString() && MusicManager.player.isPlaying) {
+                                isPlaying = true
+                                duration = MusicManager.player.duration.coerceAtLeast(lastTrack.effectiveFullDurationMs ?: lastTrack.durationMs ?: 0L)
+                                currentPosition = MusicManager.player.currentPosition
+                                MusicManager.applyEffects(effectsState)
+                                Logger.e(
+                                    "PlayerViewModel",
+                                    "player already has track and is playing. currentPosition set to $currentPosition"
+                                )
+                            } else {
+                                currentPosition = lastPosition
+                                duration = lastTrack.effectiveFullDurationMs ?: lastTrack.durationMs ?: 0L
+                                Logger.e("PlayerViewModel", "calling playRobustly with startPosition = $lastPosition")
+                                if (currentQueueIndex >= 0) {
+                                    playRobustly(currentQueueIndex, autoPlay = false, startPosition = lastPosition)
+                                }
                             }
+                            updateMprisMedia()
+                            delay(200.milliseconds)
                         }
-                        updateMprisMedia()
-                        delay(200.milliseconds)
                     }
                     isRestoringSession = false
                 }
@@ -8212,6 +8233,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
 
     /** Refresh when a backgrounded window becomes active again. */
     fun refreshSyncedPlaybackOnForeground() {
+        ConnectManager.reconnectNow()
         if (!syncPlaybackReady || !SyncPlayback.enabled ||
             ConnectManager.selectedDevice.value != null || ConnectManager.hasLivePeer()) return
         viewModelScope.launch { restoreSyncedPlayback() }
@@ -8222,11 +8244,12 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         runCatching { SyncScheduler.syncAll("playback restore") }
         withContext(Dispatchers.Main) {
             val wasReady = syncPlaybackReady
+            val skipInitialRemote = !wasReady && sessionSuperseded
             var appliedRemote = false
             val remote = SyncPlayback.current()?.takeIf {
                 it.deviceId != SyncLog.deviceId && it.updatedAtMs > lastAppliedRemotePlaybackAtMs
             }
-            if (!isPlaying && ConnectManager.selectedDevice.value == null && !ConnectManager.hasLivePeer() &&
+            if (!skipInitialRemote && !isPlaying && ConnectManager.selectedDevice.value == null && !ConnectManager.hasLivePeer() &&
                 com.alananasss.kittytune.data.together.Together.active.value == null && remote != null) {
                 val track = remote.queue.getOrNull(remote.currentIndex)
                 if (track != null && track.source != "local" && !BlockManager.isBlocked(track)) {
@@ -8238,7 +8261,8 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
                             else remote.positionMs
                         shuffleEnabled = false // preserve the sender's exact queue order
                         pendingSeekPosition = position
-                        playPlaylist(portable, index, autoPlay = shouldPlay)
+                        // Loaded, not taken over: see SyncPlayback.adopt.
+                        SyncPlayback.adopt { playPlaylist(portable, index, autoPlay = shouldPlay) }
                         currentPosition = position
                         appliedRemote = true
                         lastAppliedRemotePlaybackAtMs = remote.updatedAtMs
@@ -8275,7 +8299,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
                 val savedContext = playerPrefs.getLastContext()
 
                 withContext(Dispatchers.Main) {
-                    if (_queue.isNotEmpty()) return@withContext
+                    if (_queue.isNotEmpty() || sessionSuperseded) return@withContext
                     if (savedQueue.isNotEmpty()) {
                         _queue.clear()
                         _queue.addAll(savedQueue)

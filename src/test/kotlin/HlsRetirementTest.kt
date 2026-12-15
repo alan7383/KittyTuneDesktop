@@ -123,6 +123,45 @@ class HlsRetirementTest {
         }
     }
 
+    @Test fun synchronousRetirementWaitsForAnOngoingClose() = withAdapter(true) { adapter ->
+        val closing = CountDownLatch(1)
+        val finishClose = CountDownLatch(1)
+        val started = CountDownLatch(1)
+        val completed = CompletableFuture<Unit>()
+        val closes = AtomicInteger()
+        adapter.licenseToken = "fixture"
+        adapter.sessionProvider = { _, _ -> session {
+            closes.incrementAndGet()
+            closing.countDown()
+            check(finishClose.await(5, TimeUnit.SECONDS))
+        } }
+        adapter.sessionRelease = { it.close() }
+        val input = adapter.getInputStream(0)
+        var waiter: Thread? = null
+        try {
+            val bytes = ByteArray(64 * 1024)
+            assertTrue(input.read(bytes) > 0)
+            assertTrue(input.read(bytes) > 0)
+            adapter.retire()
+            assertTrue(closing.await(2, TimeUnit.SECONDS))
+            waiter = thread(name = "synchronous-retirement") {
+                started.countDown()
+                try { adapter.releaseAndRetire(); completed.complete(Unit) }
+                catch (e: Throwable) { completed.completeExceptionally(e) }
+            }
+            assertTrue(started.await(2, TimeUnit.SECONDS))
+            assertThrows(TimeoutException::class.java) { completed.get(200, TimeUnit.MILLISECONDS) }
+            finishClose.countDown()
+            completed.get(2, TimeUnit.SECONDS)
+            assertEquals(1, closes.get())
+        } finally {
+            finishClose.countDown()
+            waiter?.join(2000)
+            input.close()
+            adapter.releaseAndRetire()
+        }
+    }
+
     @Test fun retiringAnOpenSessionDoesNotWaitForItsClose() = withAdapter(true) { adapter ->
         val engine = AudioEngine()
         AudioEngine::class.java.getDeclaredField("hlsAdapter").apply { isAccessible = true }.set(engine, adapter)

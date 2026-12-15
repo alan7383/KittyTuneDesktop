@@ -8,6 +8,7 @@ import com.alananasss.kittytune.data.network.PlaylistLikeItem
 import com.alananasss.kittytune.data.network.PlaylistLikeRequest
 import com.alananasss.kittytune.data.network.RetrofitClient
 import com.alananasss.kittytune.data.network.SoundCloudApi
+import com.alananasss.kittytune.data.network.getMePreferMobile
 import com.alananasss.kittytune.domain.*
 import com.alananasss.kittytune.utils.Logger
 import com.mpatric.mp3agic.ID3v24Tag
@@ -877,52 +878,181 @@ object DownloadManager {
     suspend fun saveArtist(user: User) = dao.insertArtist(LocalArtist(user.numericId, user.username ?: "", user.avatarUrl ?: "", user.trackCount))
     suspend fun deleteArtist(artistId: Long) = dao.deleteArtist(artistId)
 
-    fun refreshFollowings() {
+    private val followingsSyncMutex = Mutex()
+    private val followingsPrefs by lazy {
+        com.alananasss.kittytune.core.NamedPrefs("kittytune_followings_sync_v1")
+    }
+    @Volatile
+    private var lastFollowingsSyncCheckMs: Long = 0L
+
+    private const val FOLLOWINGS_CHECK_COOLDOWN_MS = 2 * 60 * 1000L
+    private const val FOLLOWINGS_PROFILE_TTL_MS = 6 * 60 * 60 * 1000L
+    private const val FOLLOWINGS_FETCH_BATCH_SIZE = 100
+    private const val FOLLOWINGS_FETCH_CONCURRENCY = 4
+    private const val PREF_FOLLOWINGS_PROFILE_REFRESH_MS = "last_profile_refresh_ms"
+    private const val PREF_FOLLOWINGS_USER_ID = "last_user_id"
+
+    fun resetFollowingsSyncCache() {
+        lastFollowingsSyncCheckMs = 0L
+        followingsPrefs.clear()
+    }
+
+    fun refreshFollowings(force: Boolean = false) {
         scope.launch {
+            refreshFollowingsNow(force)
+        }
+    }
+
+    suspend fun refreshFollowingsNow(force: Boolean = false) {
+        followingsSyncMutex.withLock {
             try {
-                if (tokenManager.isGuestMode()) return@launch
-                val me = api.getMe()
-                val allFollowings = mutableListOf<User>()
-
-                var nextCursor: String?
-                val userSchema = "urn permalink username avatarUrl firstName lastName city country countryCode tracksCount playlistCount followersCount followingsCount verified isPro description userAvatarUrlTemplate visualUrlTemplate stationUrns createdAt badges"
-                val followingsQuery = "query UserFollowingsQuery(\$input: UserFollowsInput!) { userFollowings(input: \$input) { pageInfo { endCursor } items { user { $userSchema } } } }"
-
-                val req = GraphQlFollowsRequest(
-                    operationName = "UserFollowingsQuery",
-                    query = followingsQuery,
-                    variables = GraphQlFollowsVariables(GraphQlFollowsInput(urn = "soundcloud:users:${me.id}", first = 200, after = null))
-                )
-                val firstPage = api.getUserFollowingsGraphQL(req)
-                val result = firstPage.data?.userFollowings
-                result?.items?.forEach { it.user?.let { u -> allFollowings.add(u) } }
-                nextCursor = result?.pageInfo?.endCursor
-
-                var safetyCount = 0
-                while (nextCursor != null && safetyCount < 20) {
-                    val nextReq = req.copy(variables = GraphQlFollowsVariables(GraphQlFollowsInput(urn = "soundcloud:users:${me.id}", first = 200, after = nextCursor)))
-                    val page = api.getUserFollowingsGraphQL(nextReq)
-                    val pageResult = page.data?.userFollowings
-                    pageResult?.items?.forEach { it.user?.let { u -> allFollowings.add(u) } }
-                    nextCursor = pageResult?.pageInfo?.endCursor
-                    safetyCount++
-                }
-
+                if (tokenManager.isGuestMode()) return@withLock
                 val now = System.currentTimeMillis()
-                val artists = allFollowings.filter { it.numericId != 0L }.mapIndexed { index, user ->
-                    LocalArtist(
-                        id = user.numericId,
-                        username = user.username ?: "",
-                        avatarUrl = user.avatarUrl ?: "",
-                        trackCount = user.trackCount,
-                        savedAt = now - (index * 1000L)
-                    )
+                if (!force && now - lastFollowingsSyncCheckMs < FOLLOWINGS_CHECK_COOLDOWN_MS) {
+                    return@withLock
                 }
-                dao.insertArtists(artists)
+
+                val syncedViaMobile = runCatching {
+                    syncFollowingsViaMobile(force = force, now = now)
+                }.onFailure { e ->
+                    if (e is CancellationException) throw e
+                }.getOrDefault(false)
+
+                if (syncedViaMobile) {
+                    lastFollowingsSyncCheckMs = now
+                    return@withLock
+                }
+
+                syncFollowingsViaGraphQl(now = now)
+                lastFollowingsSyncCheckMs = now
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 e.printStackTrace()
             }
         }
+    }
+
+    private suspend fun syncFollowingsViaMobile(force: Boolean, now: Long): Boolean {
+        val followedIds = LinkedHashSet<Long>()
+        val firstPage = api.getMyFollowingUrnsMobile()
+        firstPage.collection.forEach { item ->
+            com.alananasss.kittytune.data.network.parseSoundCloudUrnId(item.targetUrn)?.let(followedIds::add)
+        }
+        var nextUrl = firstPage.nextUrl
+        var pageCount = 0
+        while (!nextUrl.isNullOrBlank() && pageCount < 20) {
+            val nextPage = api.getMobileFollowingsNextPage(nextUrl)
+            nextPage.collection.forEach { item ->
+                com.alananasss.kittytune.data.network.parseSoundCloudUrnId(item.targetUrn)?.let(followedIds::add)
+            }
+            nextUrl = nextPage.nextUrl
+            pageCount++
+        }
+
+        val orderedIds = followedIds.toList()
+        if (orderedIds.isEmpty()) {
+            return true
+        }
+
+        val existingById = dao.getAllSavedArtists().first().associateBy { it.id }
+        val lastProfileRefreshMs = followingsPrefs.getLong(PREF_FOLLOWINGS_PROFILE_REFRESH_MS, 0L)
+        val cachedUserId = followingsPrefs.getLong(PREF_FOLLOWINGS_USER_ID, 0L)
+        val currentUserId = LikeRepository.lastSyncedUserId() ?: 0L
+        val userChanged = currentUserId > 0L && cachedUserId > 0L && currentUserId != cachedUserId
+        val missingIds = orderedIds.filter { it !in existingById }
+        val shouldRefreshAll = force ||
+            existingById.isEmpty() ||
+            userChanged ||
+            (now - lastProfileRefreshMs >= FOLLOWINGS_PROFILE_TTL_MS)
+
+        if (!shouldRefreshAll && missingIds.isEmpty()) {
+            return true
+        }
+
+        val idsToFetch = if (shouldRefreshAll) orderedIds else missingIds
+        val fetchedUsers = fetchMobileUsersByIds(idsToFetch)
+        val artists = idsToFetch.mapIndexedNotNull { index, id ->
+            val user = fetchedUsers[id] ?: return@mapIndexedNotNull null
+            LocalArtist(
+                id = id,
+                username = user.username ?: "",
+                avatarUrl = user.avatarUrl ?: "",
+                trackCount = user.trackCount,
+                savedAt = now - (index * 1000L)
+            )
+        }
+        if (artists.isNotEmpty()) {
+            dao.insertArtists(artists)
+        }
+
+        if (shouldRefreshAll) {
+            followingsPrefs.putLong(PREF_FOLLOWINGS_PROFILE_REFRESH_MS, now)
+            if (currentUserId > 0L) {
+                followingsPrefs.putLong(PREF_FOLLOWINGS_USER_ID, currentUserId)
+            }
+        }
+        return true
+    }
+
+    private suspend fun fetchMobileUsersByIds(ids: List<Long>): Map<Long, User> = coroutineScope {
+        if (ids.isEmpty()) return@coroutineScope emptyMap()
+        val semaphore = Semaphore(FOLLOWINGS_FETCH_CONCURRENCY)
+        val chunks = ids.chunked(FOLLOWINGS_FETCH_BATCH_SIZE)
+        val fetched = chunks.map { chunk ->
+            async(Dispatchers.IO) {
+                semaphore.withPermit {
+                    val urns = chunk.map { "soundcloud:users:$it" }
+                    api.fetchUsersMobile(
+                        com.alananasss.kittytune.data.network.MobileUrnsFetchRequest(urns)
+                    ).collection.map { it.toDomainUser() }
+                }
+            }
+        }.awaitAll().flatten()
+        fetched.filter { it.numericId != 0L }.associateBy { it.numericId }
+    }
+
+    private suspend fun syncFollowingsViaGraphQl(now: Long) {
+        val me = api.getMePreferMobile()
+        val allFollowings = mutableListOf<User>()
+
+        var nextCursor: String?
+        val userSchema = "urn permalink username avatarUrl firstName lastName city country countryCode tracksCount playlistCount followersCount followingsCount verified isPro description userAvatarUrlTemplate visualUrlTemplate stationUrns createdAt badges"
+        val followingsQuery = "query UserFollowingsQuery(\$input: UserFollowsInput!) { userFollowings(input: \$input) { pageInfo { endCursor } items { user { $userSchema } } } }"
+
+        val req = GraphQlFollowsRequest(
+            operationName = "UserFollowingsQuery",
+            query = followingsQuery,
+            variables = GraphQlFollowsVariables(GraphQlFollowsInput(urn = "soundcloud:users:${me.id}", first = 200, after = null))
+        )
+        val firstPage = api.getUserFollowingsGraphQL(req)
+        val result = firstPage.data?.userFollowings
+        result?.items?.forEach { it.user?.let { u -> allFollowings.add(u) } }
+        nextCursor = result?.pageInfo?.endCursor
+
+        var safetyCount = 0
+        while (nextCursor != null && safetyCount < 20) {
+            val nextReq = req.copy(variables = GraphQlFollowsVariables(GraphQlFollowsInput(urn = "soundcloud:users:${me.id}", first = 200, after = nextCursor)))
+            val page = api.getUserFollowingsGraphQL(nextReq)
+            val pageResult = page.data?.userFollowings
+            pageResult?.items?.forEach { it.user?.let { u -> allFollowings.add(u) } }
+            nextCursor = pageResult?.pageInfo?.endCursor
+            safetyCount++
+        }
+
+        val artists = allFollowings.filter { it.numericId != 0L }.mapIndexed { index, user ->
+            LocalArtist(
+                id = user.numericId,
+                username = user.username ?: "",
+                avatarUrl = user.avatarUrl ?: "",
+                trackCount = user.trackCount,
+                savedAt = now - (index * 1000L)
+            )
+        }
+        if (artists.isNotEmpty()) {
+            dao.insertArtists(artists)
+        }
+        followingsPrefs.putLong(PREF_FOLLOWINGS_PROFILE_REFRESH_MS, now)
     }
 
     fun downloadPlaylist(playlist: Playlist, tracks: List<Track>) {

@@ -15,6 +15,7 @@ import com.alananasss.kittytune.data.local.PlayerPreferences
 import com.alananasss.kittytune.data.mix.MixRanking
 import com.alananasss.kittytune.data.network.FollowingFeedGraphQl
 import com.alananasss.kittytune.data.network.RetrofitClient
+import com.alananasss.kittytune.data.network.parseSoundCloudUrnId
 import com.alananasss.kittytune.data.wave.DiscoverFeed
 import com.alananasss.kittytune.data.wave.WaveFeedback
 import com.alananasss.kittytune.data.wave.soundCloudFeedCursor
@@ -39,6 +40,8 @@ class FeedViewModel(application: Application) : AndroidViewModel(application) {
     private val seenPosts = mutableSetOf<PostKey>()
     private val seenDiscover = mutableSetOf<Long>()
     private val followRequests = mutableSetOf<Long>()
+    private var mobileFollowedIds: Set<Long>? = null
+    private var mobileFollowingsLoading = false
 
     val discover = mutableStateListOf<Track>()
     val feedItems = mutableStateListOf<StreamItem>()
@@ -188,8 +191,27 @@ class FeedViewModel(application: Application) : AndroidViewModel(application) {
 
     fun checkFollow(id: Long) {
         if (!isLoggedIn || id <= 0 || id in followState || !followRequests.add(id)) return
+        mobileFollowedIds?.let { known ->
+            followState[id] = id in known
+            followRequests.remove(id)
+            return
+        }
         viewModelScope.launch {
             try {
+                if (mobileFollowedIds == null && !mobileFollowingsLoading) {
+                    mobileFollowingsLoading = true
+                    val fetched = runCatching {
+                        api.getMyFollowingUrnsMobile().collection
+                            .mapNotNull { parseSoundCloudUrnId(it.targetUrn).takeIf { uid -> uid > 0L } }
+                            .toSet()
+                    }.getOrNull()
+                    mobileFollowingsLoading = false
+                    if (fetched != null) {
+                        mobileFollowedIds = fetched
+                        followState[id] = id in fetched
+                        return@launch
+                    }
+                }
                 val response = api.checkFollowState(id)
                 if (response.isSuccessful || response.code() == 404) followState[id] = response.isSuccessful
             } catch (e: CancellationException) {
@@ -206,11 +228,13 @@ class FeedViewModel(application: Application) : AndroidViewModel(application) {
         val previous = followState[id] ?: return
         if (!followRequests.add(id)) return
         followState[id] = !previous
+        mobileFollowedIds = mobileFollowedIds?.let { if (previous) it - id else it + id }
         viewModelScope.launch {
             try {
                 val result = if (previous) api.unfollowUser(id) else api.followUser(id)
                 if (!result.isSuccessful) {
                     followState[id] = previous
+                    mobileFollowedIds = mobileFollowedIds?.let { if (previous) it + id else it - id }
                 } else {
                     com.alananasss.kittytune.data.DownloadManager.refreshFollowings()
                 }
@@ -218,6 +242,7 @@ class FeedViewModel(application: Application) : AndroidViewModel(application) {
                 throw e
             } catch (_: Exception) {
                 followState[id] = previous
+                mobileFollowedIds = mobileFollowedIds?.let { if (previous) it + id else it - id }
             } finally {
                 followRequests.remove(id)
             }
