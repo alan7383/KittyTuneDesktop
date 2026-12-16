@@ -1,7 +1,6 @@
 package com.alananasss.kittytune.data.lyrics.clients
 
 import com.alananasss.kittytune.data.LyricsMatcher
-import com.github.houbb.opencc4j.util.ZhConverterUtil
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.engine.okhttp.OkHttp
@@ -155,9 +154,9 @@ internal object KuGouClient {
         val footer = (29 until afterHeader.size).firstOrNull { afterHeader[it] matches creditLine }
         val lines = footer?.let(afterHeader::take) ?: afterHeader
         val first = lines.firstOrNull()?.takeUnless { "纯音乐，请欣赏" in it } ?: return null
-        val heading = ZhConverterUtil.toSimple(first)
+        val heading = ChineseScript.toSimple(first)
         val credits = listOf(title) + artist.split('、')
-        val lyrics = if (credits.any { it.isNotBlank() && ZhConverterUtil.toSimple(it) in heading }) {
+        val lyrics = if (credits.any { it.isNotBlank() && ChineseScript.toSimple(it) in heading }) {
             lines.drop(1)
         } else lines
         return lyrics.joinToString("\n").takeIf { it.isNotBlank() }
