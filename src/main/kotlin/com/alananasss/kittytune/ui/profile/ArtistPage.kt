@@ -182,8 +182,11 @@ private fun ArtistCoverCollage(covers: List<String>, modifier: Modifier = Modifi
 
 /** The sleeve's colour, deep and not dull: the field the artist's name sits on. */
 private fun collageTone(color: Color): Color {
-    val hsv = FloatArray(3)
-    java.awt.Color.RGBtoHSB((color.red * 255).toInt(), (color.green * 255).toInt(), (color.blue * 255).toInt(), hsv)
+    val hsv = com.alananasss.kittytune.core.Hsb.fromRgb(
+        (color.red * 255).toInt(),
+        (color.green * 255).toInt(),
+        (color.blue * 255).toInt(),
+    )
     val saturation = if (hsv[1] < 0.08f) hsv[1] else hsv[1].coerceIn(0.4f, 0.75f)
     return Color.hsv(hsv[0] * 360f, saturation, hsv[2].coerceIn(0.3f, 0.5f))
 }

@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.ui.InternalComposeUiApi::class)
+
 package com.alananasss.kittytune.ui.main
 
 import androidx.compose.foundation.background
@@ -13,6 +15,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.registerSkikoComposeImplementation
 import androidx.compose.ui.unit.Density
 import org.jetbrains.skia.EncodedImageFormat
 import org.jetbrains.skia.Image
@@ -20,6 +23,7 @@ import java.io.File
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 
 /**
@@ -30,6 +34,7 @@ class FullPlayerRevealTest {
 
     @Test
     fun app_shrinks_into_a_shape_until_only_the_full_player_is_left() {
+        registerSkikoComposeImplementation()
         val progress = mutableFloatStateOf(0f)
         val transition = FullPlayerShapeTransition(Random(7))
         val scene = ImageComposeScene(width = 960, height = 540, density = Density(1f)) {
@@ -86,6 +91,22 @@ class FullPlayerRevealTest {
             }
         } finally {
             scene.close()
+        }
+    }
+
+    @Test
+    fun adaptive_backdrop_reaches_the_selected_color_as_the_player_starts_fading_in() {
+        val transition = FullPlayerShapeTransition(Random(7))
+        assertEquals(Color.Red, transition.backdropColor(Color.Red, null, 0.6f))
+        for (target in listOf(Color.Blue, Color.Black)) {
+            assertEquals(Color.Red, transition.backdropColor(Color.Red, target, 0f))
+            val middle = transition.backdropColor(Color.Red, target, 0.3f)
+            assertNotEquals(Color.Red, middle)
+            assertNotEquals(target, middle)
+            assertEquals(1f, middle.alpha)
+            assertEquals(0f, transition.playerAlpha(0.6f))
+            assertEquals(target, transition.backdropColor(Color.Red, target, 0.6f))
+            assertEquals(target, transition.backdropColor(Color.Red, target, 0.9f))
         }
     }
 
