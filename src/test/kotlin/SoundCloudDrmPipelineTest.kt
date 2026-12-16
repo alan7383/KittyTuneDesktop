@@ -330,18 +330,24 @@ class SoundCloudDrmPipelineTest {
         val cdm = FakeCdm()
         WidevineCdmRegistry.install(cdm)
         val adapter = HlsStreamAdapter("$base/long.m3u8", emptyMap()).apply { licenseToken = "fixture" }
+        val released = AtomicInteger()
+        val release = adapter.sessionRelease
+        adapter.sessionRelease = { session ->
+            release(session)
+            released.incrementAndGet()
+        }
         try {
             val buffer = ByteArray(64 * 1024)
             adapter.getInputStream(0).use { input ->
                 input.read(buffer)
                 input.read(buffer)
                 adapter.releaseDrm()
-                assertTrue(cdm.closed)
+                assertTrue("the adapter must release its own session", released.get() > 0)
                 // Read to the end: a fragment prefetched before the release may already be in hand.
                 assertTrue(input.readBytes().isNotEmpty())
                 assertEquals(2, licensePosts.get())
             }
-        } finally { adapter.releaseDrm() }
+        } finally { adapter.releaseAndRetire() }
     }
 
     @Test
