@@ -1,15 +1,15 @@
 {
-    "version": "2.0.0",
+    "version": "2.1.0",
     "description": "Desktop music player with SoundCloud integration and synchronized lyrics.",
     "homepage": "https://github.com/alan7383/KittyTuneDesktop",
     "license": {
         "identifier": "GPL-3.0-only",
-        "url": "https://github.com/alan7383/KittyTuneDesktop/blob/v2.0.0/LICENSE"
+        "url": "https://github.com/alan7383/KittyTuneDesktop/blob/v2.1.0/LICENSE"
     },
     "architecture": {
         "64bit": {
-            "url": "https://github.com/alan7383/KittyTuneDesktop/releases/download/v2.0.0/KittyTune-2.0.0-Windows-Portable-x64.zip",
-            "hash": "351ab90c0dbe8b7fc50ad3c77738fd7afa916ab67a85b3582a0547e043d468f3",
+            "url": "https://github.com/alan7383/KittyTuneDesktop/releases/download/v2.1.0/KittyTune-2.1.0-Windows-Portable-x64.zip",
+            "hash": "9f850f0eec82f14223e022c9d8e32ccd15ad119f35532bbf3a73a1ffc7a97ed8",
             "extract_dir": "KittyTune"
         }
     },
