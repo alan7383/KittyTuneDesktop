@@ -483,7 +483,9 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
     var autoEqAutoApplyEnabled by mutableStateOf(playerPrefs.getAutoEqAutoApply())
         private set
     private var lastAutoEqDeviceKey: String? = null
-    var isPreciseSpeedEnabled by mutableStateOf(playerPrefs.getPreciseSpeedEnabled())
+    var speedIntervals by mutableStateOf(playerPrefs.getSpeedSteps())
+        private set
+    val isPreciseSpeedEnabled get() = speedIntervals != 15
     var isQueuePreserveUpcomingEnabled by mutableStateOf(playerPrefs.getQueuePreserveUpcomingOnJump())
     var isQueueAutoArchiveEnabled by mutableStateOf(playerPrefs.getQueueAutoArchiveEnabled())
     var fullPlayerBgStyle by mutableStateOf(playerPrefs.getFullPlayerBgStyle())
@@ -6593,7 +6595,13 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
     }
 
     fun togglePreciseSpeedEnabled(enabled: Boolean) {
-        isPreciseSpeedEnabled = enabled; playerPrefs.setPreciseSpeedEnabled(enabled)
+        selectSpeedStep(if (enabled) 30 else 15)
+    }
+
+    fun selectSpeedStep(intervals: Int) {
+        require(intervals in listOf(15, 30, 60))
+        speedIntervals = intervals
+        playerPrefs.saveSpeedSteps(intervals)
     }
 
     fun toggleQueuePreserveUpcoming(enabled: Boolean) {
@@ -6730,14 +6738,38 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
             clearModifiedAudioFxPreset()
             return
         }
-        val factor = if (isPreciseSpeedEnabled) 20f else 10f;
-        val r = (speed * factor).roundToInt() / factor; effectsState =
-            effectsState.copy(speed = r); applyEffectsAndSave()
+        setExactSpeed(snapRatio(speed))
+    }
+
+    fun snapRatio(value: Float): Float {
+        val factor = speedIntervals / 1.5f
+        return (value * factor).roundToInt() / factor
+    }
+
+    fun setExactSpeed(value: Float) {
+        if (isRemotePlayback || value !in 0.5f..2f) return
+        effectsState = effectsState.copy(speed = value)
+        applyEffectsAndSave()
         ConnectManager.publish(connectSnapshot())
     }
 
     fun togglePitchEnabled(e: Boolean) {
-        effectsState = effectsState.copy(isPitchEnabled = e); applyEffectsAndSave()
+        if (isRemotePlayback) return
+        effectsState = effectsState.linkPitch(e)
+        applyEffectsAndSave()
+    }
+
+    fun setFixedPitch(value: Float) {
+        if (isRemotePlayback || value !in 0.5f..2f) return
+        effectsState = effectsState.withPitch(value)
+        applyEffectsAndSave()
+    }
+
+    fun resetPlaybackRatios() {
+        if (isRemotePlayback) return
+        effectsState = effectsState.copy(speed = 1f).linkPitch(true)
+        applyEffectsAndSave()
+        ConnectManager.publish(connectSnapshot())
     }
 
     fun toggle8D() {
@@ -7238,6 +7270,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         effectsState = AudioEffectsState(
             speed = effectsState.speed,
             isPitchEnabled = effectsState.isPitchEnabled,
+            fixedPitch = effectsState.fixedPitch,
             ambientType = effectsState.ambientType
         )
         applyEffectsAndSave()
