@@ -3,6 +3,7 @@ package com.alananasss.kittytune.ui.main
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Easing
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.runtime.Composable
@@ -15,9 +16,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.GraphicsLayerScope
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Matrix
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.asComposeRenderEffect
+import androidx.compose.ui.graphics.lerp
 import org.jetbrains.skia.ImageFilter
 import org.jetbrains.skia.Matrix33
 import org.jetbrains.skia.SamplingMode
@@ -57,6 +60,9 @@ internal class FullPlayerShapeTransition(private val random: Random = Random.Def
      * first frames, which were the slow ones of the first way in (up to 42 ms in the native build).
      */
     var warming by mutableStateOf(false)
+
+    // Written by the warmup draw pass and read by the frame clock on the UI thread.
+    var warmedSize = Size.Zero
 
     /** The next shape and starting angle, for the next time round. Only once the full player is gone. */
     fun pickRandomShape() {
@@ -108,10 +114,16 @@ internal class FullPlayerShapeTransition(private val random: Random = Random.Def
     /**
      * The full player's opacity over the backdrop colour. The overview fades its backdrop in with the progress, but
      * there nothing shows outside the shape; here the app would, and the shape would be lost in a cross-fade. So the
-     * colour is solid around the shape throughout, and the player only comes in over it once the shape has mostly
+     * colour is opaque around the shape throughout, and the player only comes in over it once the shape has mostly
      * closed (and leaves first on the way out, so the shape grows back over plain colour).
      */
     fun playerAlpha(progress: Float): Float = ((progress - PLAYER_FADE_START) / (1f - PLAYER_FADE_START)).coerceIn(0f, 1f)
+
+    fun backdropColor(themeColor: Color, target: Color?, progress: Float): Color {
+        if (target == null || progress <= 0f) return themeColor
+        if (progress >= PLAYER_FADE_START) return target
+        return lerp(themeColor, target, FastOutSlowInEasing.transform(progress / PLAYER_FADE_START))
+    }
 
     /** Whether the full player has a hole in it at [progress]: everywhere short of fully open. */
     fun hasCutout(progress: Float): Boolean = progress < 1f
@@ -303,10 +315,14 @@ internal fun RaiseGpuCacheForTransition() {
     DisposableEffect(renderContext, layers) {
         val skia = renderContext.skiaContext
         val previous = runCatching { renderContext.runOnGpuThread { skia.resourceCacheLimit } }.getOrNull()
+        val floor = 64L * 1024 * 1024
         val raised = previous != null && layers > 0L
-        if (raised) runCatching { renderContext.runOnGpuThread { skia.resourceCacheLimit = previous!! + layers } }
+        if (raised) {
+            val target = maxOf(previous, floor) + layers
+            runCatching { renderContext.runOnGpuThread { skia.resourceCacheLimit = target } }
+        }
         onDispose {
-            if (raised) runCatching { renderContext.runOnGpuThread { skia.resourceCacheLimit = previous!! } }
+            if (raised) runCatching { renderContext.runOnGpuThread { skia.resourceCacheLimit = previous } }
         }
     }
 }

@@ -1150,11 +1150,11 @@ class Letter(Pen):
         min_sh_x = min(right - 6.0, stem_r + (trap_x * 0.5 if (not draw_spine and inktrap_top) else 0.0) + 4.0)
         min_sh_xb = min(right - 6.0, stem_r + (trap_x * 0.5 if (not draw_spine and inktrap_bot) else 0.0) + 4.0)
         if draw_spine:
-            shoulder_t = max(min_sh_x, min(right - 8.0, left + width * 0.46))
-            shoulder_b = max(min_sh_xb, min(right - 8.0, left + width * 0.46))
+            shoulder_t = max(min_sh_x, min(right - 8.0, left + width * 0.42))
+            shoulder_b = max(min_sh_xb, min(right - 8.0, left + width * 0.42))
         else:
-            shoulder_t = max(min_sh_x, min(right - 8.0, stem_r + (right - stem_r) * 0.36))
-            shoulder_b = max(min_sh_xb, min(right - 8.0, stem_r + (right - stem_r) * 0.36))
+            shoulder_t = max(min_sh_x, min(right - 8.0, stem_r + (right - stem_r) * 0.30))
+            shoulder_b = max(min_sh_xb, min(right - 8.0, stem_r + (right - stem_r) * 0.30))
 
         if draw_spine:
             outer = [
@@ -1204,11 +1204,13 @@ class Letter(Pen):
         self.outline.contours.append(outer)
 
         # Inner counter contour (CCW), safely tucked inside stem_r.
+        # Keep the right curved wall at strong optical contrast even when min_counter_width is requested.
         in_x = left + min(sw * 0.72, sw - 4.0) if draw_spine else stem_r
         in_l = stem_r
+        min_wall_guard = max(8.0, eff_wall * 0.88)
         in_r = max(in_l + min_cw, right - eff_wall)
         if min_counter_width is not None:
-            in_r = max(in_r, in_l + min_counter_width)
+            in_r = max(in_r, min(right - min_wall_guard, in_l + min_counter_width))
         in_b = out_b + raw_bot_bar
         in_t = out_t - raw_top_bar
         in_mid = (in_b + in_t) * 0.5
@@ -1219,7 +1221,7 @@ class Letter(Pen):
         iy_t = in_mid + ih_flat
         i_arc_b = max(1e-3, iy_b - in_b)
         i_arc_t = max(1e-3, in_t - iy_t)
-        sh_in = min(shoulder_t, in_l + (in_r - in_l) * 0.45)
+        sh_in = min(shoulder_t, in_l + (in_r - in_l) * 0.36)
 
         self.outline.contours.append([
             (in_x, in_b, True),
@@ -1299,27 +1301,27 @@ class Letter(Pen):
         sp_r = min(sp_r, height * 0.35, w_top * 0.35)
 
         if waist_x is None:
-            pinch = min(w_bot * 0.28, max(24.0, w_bot * 0.24))
+            pinch = min(w_bot * 0.20, max(18.0, w_bot * 0.165))
             wx = max(left + sw + min_cw * 0.6, right_bot - pinch)
         else:
             wx = waist_x
 
-        wy_t = mid + 4.0
-        wy_b = mid - 4.0
+        wy_t = mid + 3.0
+        wy_b = mid - 3.0
 
         # Upper outer lobe
-        sh_t = min(right_top - 6.0, left + w_top * 0.52)
+        sh_t = min(right_top - 6.0, left + w_top * 0.48)
         up_mid = (top + wy_t) * 0.5
         up_half = max(2.0, (top - wy_t) * 0.5)
-        fu = _adaptive_flat(w_top * 0.55, up_half, m.flat_out * 0.7 if (m is not None and flat_frac is None) else flat_frac)
+        fu = _adaptive_flat(w_top * 0.55, up_half, m.flat_out * 0.65 if (m is not None and flat_frac is None) else flat_frac)
         ut_side = up_mid + up_half * fu
         ub_side = up_mid - up_half * fu
 
         # Lower outer lobe
-        sh_b = min(right_bot - 6.0, left + w_bot * 0.55)
+        sh_b = min(right_bot - 6.0, left + w_bot * 0.50)
         lo_mid = (wy_b + bottom) * 0.5
         lo_half = max(2.0, (wy_b - bottom) * 0.5)
-        fl = _adaptive_flat(w_bot * 0.55, lo_half, m.flat_out * 0.7 if (m is not None and flat_frac is None) else flat_frac)
+        fl = _adaptive_flat(w_bot * 0.55, lo_half, m.flat_out * 0.65 if (m is not None and flat_frac is None) else flat_frac)
         lt_side = lo_mid + lo_half * fl
         lb_side = lo_mid - lo_half * fl
 
@@ -1337,12 +1339,12 @@ class Letter(Pen):
             (right_top, ut_side + max(1.0, top - ut_side) * _ky, False),
             (right_top, ut_side, True),
             (right_top, ub_side, True),
-            (right_top, ub_side - max(1.0, ub_side - wy_t) * _ky * 0.85, False),
-            (wx + (right_top - wx) * 0.38, wy_t + max(1.0, ub_side - wy_t) * 0.20, False),
+            (right_top, ub_side - max(1.0, ub_side - wy_t) * _ky * 0.72, False),
+            (wx + (right_top - wx) * 0.52, wy_t + max(1.0, ub_side - wy_t) * 0.24, False),
             (wx, wy_t, True),
             (wx, wy_b, True),
-            (wx + (right_bot - wx) * 0.42, wy_b - max(1.0, wy_b - lt_side) * 0.20, False),
-            (right_bot, lt_side + max(1.0, wy_b - lt_side) * _ky * 0.85, False),
+            (wx + (right_bot - wx) * 0.54, wy_b - max(1.0, wy_b - lt_side) * 0.24, False),
+            (right_bot, lt_side + max(1.0, wy_b - lt_side) * _ky * 0.72, False),
             (right_bot, lt_side, True),
             (right_bot, lb_side, True),
             (right_bot, lb_side - max(1.0, lb_side - bottom) * _ky, False),
@@ -1481,26 +1483,30 @@ class Letter(Pen):
                 (0.0, in_join_y, True),
             ]
         else:
-            # Deep continuous U/u-cup curve (e.g. Ч/ч) when join_y or join_frac is specified.
+            # Deep continuous U/u-cup curve (e.g. Ч/ч) matched to native Google Sans Flex u/U.
             raw_join = abs(join_y - base_y) if join_y is not None else (span_h * float(join_frac))
-            join_rel = min(peak_y_rel - max(tb * 0.45, 18.0), max(max(16.0, tb * 0.25), raw_join))
-            arch_h = max(12.0, peak_y_rel - join_rel)
-            in_peak_y = max(24.0, min(peak_y_rel - max(tb * 0.55, 2.0), peak_y_rel - tb))
-            in_join_y = max(4.0, min(in_peak_y - max(tb * 0.40, 2.0), join_rel - max(tb * 0.65, 2.0)))
-            shoulder_y_rel = max(-end_rel + r_pill, min(peak_y_rel - 8.0, peak_y_rel - arch_h * 1.02))
-            in_sh_y = max(-end_rel + r_pill, min(in_peak_y - 4.0, shoulder_y_rel))
-            trap_in = min(lw * 0.08, 10.0) if inktrap else 0.0
-            trap_h = min(arch_h * 0.04, 10.0) if inktrap else 0.0
+            join_rel = min(peak_y_rel - max(tb * 0.32, 16.0), max(max(18.0, tb * 0.35), raw_join))
+            arch_h = max(14.0, peak_y_rel - join_rel)
+            in_peak_y = max(24.0, min(peak_y_rel - max(tb * 0.65, 2.0), peak_y_rel - tb))
+            in_join_y = max(4.0, min(in_peak_y - max(tb * 0.48, 2.0), join_rel - max(tb * 0.62, 2.0)))
+            shoulder_y_rel = max(-end_rel + r_pill, min(peak_y_rel - 12.0, peak_y_rel - max(arch_h * 1.15, span_h * 0.48)))
+            in_sh_y = max(-end_rel + r_pill, min(in_peak_y - 8.0, in_peak_y - max((in_peak_y - in_join_y) * 0.78, span_h * 0.30)))
+            trap_in = min(lw * 0.05, 8.0) if inktrap else 0.0
+            trap_h = min(arch_h * 0.03, 8.0) if inktrap else 0.0
             j0 = join_rel + trap_h
+            # Smooth diagonal-to-horizontal curve out of the stem join (native u-style), avoiding boxy flat bottom.
+            c1_out_x = max(4.0, peak_x * 0.24)
+            c1_out_y = j0 + (peak_y_rel - j0) * 0.58
+            c2_out_x = max(c1_out_x + 2.0, peak_x * 0.56)
             pts = [
                 (0.0, join_rel, True),
                 (-trap_in, j0, True),
                 (0.0, j0, True),
-                (0.0, j0 + (peak_y_rel - j0) * 0.50, False),
-                (max(8.0, min(in_peak_x * 0.54, peak_x * 0.50)), peak_y_rel, False),
+                (c1_out_x, c1_out_y, False),
+                (c2_out_x, peak_y_rel, False),
                 (peak_x, peak_y_rel, True),
-                (peak_x + (span_w - peak_x) * 0.46, peak_y_rel, False),
-                (span_w, shoulder_y_rel + (peak_y_rel - shoulder_y_rel) * 0.52, False),
+                (peak_x + (span_w - peak_x) * 0.48, peak_y_rel, False),
+                (span_w, shoulder_y_rel + (peak_y_rel - shoulder_y_rel) * 0.50, False),
                 (span_w, shoulder_y_rel, True),
                 (span_w, -end_rel + r_pill, True),
                 (span_w, -end_rel + r_pill * (1.0 - ARC_K), False),
@@ -1511,11 +1517,11 @@ class Letter(Pen):
                 (in_x, -end_rel + r_pill * (1.0 - ARC_K), False),
                 (in_x, -end_rel + r_pill, True),
                 (in_x, in_sh_y, True),
-                (in_x, in_sh_y + (in_peak_y - in_sh_y) * 0.48, False),
-                (in_peak_x + (in_x - in_peak_x) * 0.45, in_peak_y, False),
+                (in_x, in_sh_y + (in_peak_y - in_sh_y) * 0.50, False),
+                (in_peak_x + (in_x - in_peak_x) * 0.48, in_peak_y, False),
                 (in_peak_x, in_peak_y, True),
-                (in_peak_x * 0.55, in_peak_y, False),
-                (0.0, in_join_y + (in_peak_y - in_join_y) * 0.46, False),
+                (in_peak_x * 0.52, in_peak_y, False),
+                (in_peak_x * 0.14, in_join_y + (in_peak_y - in_join_y) * 0.50, False),
                 (0.0, in_join_y, True),
             ]
 
