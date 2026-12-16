@@ -90,6 +90,8 @@ enum class FullPlayerLayout { LYRICS_RIGHT, LYRICS_LEFT, LYRICS_CENTRED, COVER_A
  */
 enum class FullPlayerTheme { APPLE_MUSIC, SONORA, MATERIAL_3 }
 
+enum class FullPlayerTransitionColor { BACKGROUND, COVER }
+
 /** Where the full player sets the title and artist under the cover. The heart goes on the other side. */
 enum class FullPlayerInfoAlign { START, CENTER, END }
 
@@ -381,6 +383,9 @@ class PlayerPreferences {
         private const val KEY_FULL_PLAYER_BG_STYLE = "full_player_bg_style"
         private const val KEY_FULL_PLAYER_LAYOUT = "full_player_layout"
         private const val KEY_FULL_PLAYER_THEME = "full_player_theme"
+        private const val KEY_FULL_PLAYER_TRANSITION_ENABLED = "full_player_transition_enabled"
+        private const val KEY_FULL_PLAYER_ADAPTIVE_TRANSITION_COLOR = "full_player_adaptive_transition_color"
+        private const val KEY_FULL_PLAYER_TRANSITION_COLOR = "full_player_transition_color"
         private const val KEY_FULL_PLAYER_INFO_ALIGN = "full_player_info_align"
         private const val KEY_FULL_PLAYER_HEART_SIDE = "full_player_heart_side"
 
@@ -1625,6 +1630,17 @@ class PlayerPreferences {
         FullPlayerTheme.entries.firstOrNull { it.name == Prefs.getString(KEY_FULL_PLAYER_THEME, null) }
             ?: FullPlayerTheme.APPLE_MUSIC
     fun setFullPlayerTheme(theme: FullPlayerTheme) = Prefs.putString(KEY_FULL_PLAYER_THEME, theme.name)
+
+    fun getFullPlayerTransitionEnabled(): Boolean = Prefs.getBoolean(KEY_FULL_PLAYER_TRANSITION_ENABLED, true)
+    fun setFullPlayerTransitionEnabled(enabled: Boolean) = Prefs.putBoolean(KEY_FULL_PLAYER_TRANSITION_ENABLED, enabled)
+
+    fun getFullPlayerAdaptiveTransitionColor(): Boolean = Prefs.getBoolean(KEY_FULL_PLAYER_ADAPTIVE_TRANSITION_COLOR, false)
+    fun setFullPlayerAdaptiveTransitionColor(enabled: Boolean) = Prefs.putBoolean(KEY_FULL_PLAYER_ADAPTIVE_TRANSITION_COLOR, enabled)
+
+    fun getFullPlayerTransitionColor(): FullPlayerTransitionColor =
+        FullPlayerTransitionColor.entries.firstOrNull { it.name == Prefs.getString(KEY_FULL_PLAYER_TRANSITION_COLOR, null) }
+            ?: FullPlayerTransitionColor.COVER
+    fun setFullPlayerTransitionColor(color: FullPlayerTransitionColor) = Prefs.putString(KEY_FULL_PLAYER_TRANSITION_COLOR, color.name)
 
     fun getFullPlayerInfoAlign(): FullPlayerInfoAlign =
         FullPlayerInfoAlign.entries.firstOrNull { it.name == Prefs.getString(KEY_FULL_PLAYER_INFO_ALIGN, null) }

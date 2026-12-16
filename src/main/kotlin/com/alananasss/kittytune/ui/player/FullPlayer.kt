@@ -100,6 +100,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextAlign
@@ -155,7 +156,11 @@ import com.alananasss.kittytune.utils.makeTimeString
  * that says what it should look like.
  */
 @Composable
-fun FullPlayerScreen(viewModel: PlayerViewModel, onExitFullScreen: () -> Unit) {
+internal fun FullPlayerScreen(
+    viewModel: PlayerViewModel,
+    palette: FullPlayerPalette = rememberFullPlayerPalette(),
+    onExitFullScreen: () -> Unit,
+) {
     com.alananasss.kittytune.ui.debug.TraceRecompositions("FullPlayer")
     val track = viewModel.uiCurrentTrack
     var showText by remember { mutableStateOf(true) }
@@ -200,15 +205,6 @@ fun FullPlayerScreen(viewModel: PlayerViewModel, onExitFullScreen: () -> Unit) {
         }
     })
 
-    // And the window itself goes full screen, rather than this covering it. Tied to being composed rather
-    // than to the flag, so every way out of here — the button, Escape, the mouse, or the track ending and
-    // this leaving on its own — gives the window back without any of them having to remember to.
-    androidx.compose.runtime.DisposableEffect(Unit) {
-        com.alananasss.kittytune.core.AppWindowState.fullScreen = true
-        onDispose { com.alananasss.kittytune.core.AppWindowState.fullScreen = false }
-    }
-
-    val palette = rememberFullPlayerPalette()
     val drift = rememberMeshDrift(playing = { viewModel.uiIsPlaying })
 
     // — Screensaver / Focus mode (Point 22) —
@@ -917,7 +913,7 @@ internal fun FullPlayerBackground(
             Box(
                 Modifier
                     .fillMaxSize()
-                    .background(Color(0xFF080808))
+                    .background(fullPlayerBlack)
             )
         }
     }
@@ -1046,7 +1042,7 @@ private fun rememberMeshDrift(playing: () -> Boolean): androidx.compose.runtime.
 private const val MESH_CYCLE_MS = 26_000f
 
 @Composable
-private fun rememberFullPlayerPalette(): FullPlayerPalette {
+internal fun rememberFullPlayerPalette(): FullPlayerPalette {
     val cover = com.alananasss.kittytune.ui.theme.ThemeState.coverMeshColors
     val fallbackSeed = com.alananasss.kittytune.ui.theme.ThemeState.coverSeedColor
         ?.let { Color(it) }
@@ -1073,6 +1069,38 @@ private fun rememberFullPlayerPalette(): FullPlayerPalette {
         bright = Color.White.copy(alpha = 0.94f),
         dim = Color.White.copy(alpha = 0.34f),
     )
+}
+
+private val fullPlayerBlack = Color(0xFF080808)
+
+/** A representative colour from the background the selected player will actually draw. */
+@Composable
+internal fun fullPlayerBackgroundTransitionColor(viewModel: PlayerViewModel, palette: FullPlayerPalette): Color {
+    val accent = palette.mesh.first()
+    return when (viewModel.fullPlayerTheme) {
+        com.alananasss.kittytune.data.local.FullPlayerTheme.APPLE_MUSIC -> {
+            val hasVideoBackground = viewModel.playerPrefs.getAnimatedCoversFadeUiEnabled() &&
+                !(viewModel.currentAnimatedCoverTallUrl ?: viewModel.uiCurrentAnimatedCoverUrl).isNullOrBlank()
+            if (hasVideoBackground) {
+                lerp(palette.base, Color.Black, 0.35f)
+            } else {
+                when (viewModel.fullPlayerBgStyle) {
+                    FullPlayerBgStyle.PURE_BLACK -> fullPlayerBlack
+                    FullPlayerBgStyle.BLUR -> palette.base
+                    FullPlayerBgStyle.GRADIENT, FullPlayerBgStyle.APPLE_MUSIC -> lerp(palette.base, accent, 0.40f)
+                }
+            }
+        }
+        com.alananasss.kittytune.data.local.FullPlayerTheme.SONORA -> {
+            val seed = com.alananasss.kittytune.ui.theme.ThemeState.coverSeedColor?.let { Color(it) } ?: accent
+            sonoraWaveColors(seed, palette.mesh.getOrNull(1)).first()
+        }
+        com.alananasss.kittytune.data.local.FullPlayerTheme.MATERIAL_3 -> {
+            val scheme = if (viewModel.fullPlayerMaterialAppColors) MaterialTheme.colorScheme
+            else rememberCoverColorScheme(fallbackSeed = accent)
+            lerp(scheme.surfaceContainerLowest, scheme.primaryContainer, 0.35f)
+        }
+    }
 }
 
 /**

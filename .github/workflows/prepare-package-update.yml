@@ -1,0 +1,119 @@
+name: Maintain package-manager definitions
+on:
+  schedule:
+    - cron: '17 7 * * *'
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Stable release tag, or leave empty for the highest stable version
+        required: false
+        type: string
+      publish_updates:
+        description: Open an update PR in Alan's repository (requires repository permission)
+        default: false
+        type: boolean
+  push:
+    branches: [packaging/release-tools]
+    paths: ['packaging/release-tools/**', '.github/workflows/prepare-package-update.yml']
+  pull_request:
+    paths: ['packaging/release-tools/**', '.github/workflows/prepare-package-update.yml']
+permissions:
+  contents: read
+concurrency:
+  group: package-maintenance-${{ github.repository }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: python -m unittest discover -s packaging/release-tools/tests -v
+  integration:
+    needs: test
+    if: github.event_name == 'push' && github.repository_id == '1448325061'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Install ordinary binary metadata readers
+        run: sudo apt-get update && sudo apt-get install -y msitools 7zip appstream
+      - name: Assemble disposable branch fixtures
+        run: python packaging/release-tools/tests/prepare_integration_fixture.py --output "$RUNNER_TEMP/package-fixture"
+      - name: Verify the full updater against the real 2.0 release
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          python packaging/release-tools/auto_update.py --root "$RUNNER_TEMP/package-fixture" --tag v2.0.0 --assets-dir "$RUNNER_TEMP/package-assets" --download --write --report "$RUNNER_TEMP/package-report.json"
+          python packaging/release-tools/auto_update.py --root "$RUNNER_TEMP/package-fixture" --tag v2.0.0 --assets-dir "$RUNNER_TEMP/package-assets" --report "$RUNNER_TEMP/package-repeat.json"
+          python - <<'PY'
+          import json, os
+          from pathlib import Path
+          root=Path(os.environ['RUNNER_TEMP'])
+          first=json.loads((root/'package-report.json').read_text())
+          repeat=json.loads((root/'package-repeat.json').read_text())
+          assert first['status']=='update' and len(first['current_versions'])==8
+          assert len(first['verified_assets'])==8
+          assert repeat['status']=='current' and not repeat['changed_files']
+          print('PASS: eight-format verified refresh and idempotent second run')
+          PY
+          appstreamcli validate --no-net "$RUNNER_TEMP/package-fixture/packaging/appstream/io.github.alan7383.KittyTuneDesktop.metainfo.xml"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: package-updater-integration
+          path: |
+            ${{ runner.temp }}/package-report.json
+            ${{ runner.temp }}/package-repeat.json
+          if-no-files-found: ignore
+  maintain:
+    needs: test
+    if: github.event_name == 'workflow_dispatch' || (github.repository == 'alan7383/KittyTuneDesktop' && (github.event_name == 'schedule' || (github.event_name == 'release' && !github.event.release.prerelease && !github.event.release.draft)))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.repository == 'alan7383/KittyTuneDesktop' && github.event.repository.default_branch || github.ref_name }}
+          fetch-depth: 0
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: sudo apt-get update && sudo apt-get install -y msitools 7zip
+      - name: Prepare or submit the deterministic update
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PACKAGE_UPDATE_BASE: ${{ github.event.repository.default_branch }}
+          RELEASE_TAG: ${{ inputs.tag }}
+          PUBLISH_UPDATES: ${{ github.repository == 'alan7383/KittyTuneDesktop' && (github.event_name == 'schedule' || github.event_name == 'release' || inputs.publish_updates) }}
+        run: |
+          args=()
+          if [ -n "$RELEASE_TAG" ]; then args+=(--tag "$RELEASE_TAG"); fi
+          if [ "$PUBLISH_UPDATES" = true ]; then args+=(--check-proposals --publish); fi
+          python packaging/release-tools/auto_update.py --assets-dir "$RUNNER_TEMP/package-assets" --download --write --report "$RUNNER_TEMP/package-report.json" "${args[@]}"
+      - name: Show the exact maintenance result
+        if: always()
+        run: |
+          if [ -f "$RUNNER_TEMP/package-report.json" ]; then
+            cat "$RUNNER_TEMP/package-report.json" >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: package-update-report
+          path: ${{ runner.temp }}/package-report.json
+          if-no-files-found: ignore

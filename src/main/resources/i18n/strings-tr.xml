@@ -1946,6 +1946,13 @@
     <string name="mix_resume">Mikse devam et</string>
     <string name="mix_dislike">Bunu beğenmedim</string>
     <string name="full_player_bg_style">Oynatıcı arka planı</string>
+    <string name="full_player_transition_enabled">Tam ekran animasyonu</string>
+    <string name="full_player_transition_enabled_desc">Tam ekran oynatıcıya giriş ve çıkışı canlandırır.</string>
+    <string name="full_player_transition_adaptive">Uyarlanabilir geçiş rengi</string>
+    <string name="full_player_transition_adaptive_desc">Seçilen renge yumuşak geçiş yapar. Uygulama temasını kullanmak için kapatın.</string>
+    <string name="full_player_transition_source">Renk kaynağı</string>
+    <string name="full_player_transition_background">Oynatıcı arka planı</string>
+    <string name="full_player_transition_cover">Kapak resmi</string>
     <string name="full_player_bg_apple_music">Akışkan (Apple Music)</string>
     <string name="full_player_theme">Tam ekran görünümü</string>
     <string name="full_player_theme_apple_music">Apple Music</string>

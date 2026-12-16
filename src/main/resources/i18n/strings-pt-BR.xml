@@ -1968,6 +1968,13 @@
     <string name="mix_resume">Retomar mix</string>
     <string name="mix_dislike">Não curti</string>
     <string name="full_player_bg_style">Estilo do fundo</string>
+    <string name="full_player_transition_enabled">Animação de tela cheia</string>
+    <string name="full_player_transition_enabled_desc">Anima a entrada e a saída do player em tela cheia.</string>
+    <string name="full_player_transition_adaptive">Cor adaptativa da transição</string>
+    <string name="full_player_transition_adaptive_desc">Faz uma transição suave para a cor selecionada. Desative para usar o tema do app.</string>
+    <string name="full_player_transition_source">Origem da cor</string>
+    <string name="full_player_transition_background">Fundo do player</string>
+    <string name="full_player_transition_cover">Capa</string>
     <string name="full_player_bg_apple_music">Apple Music</string>
     <string name="full_player_theme">Estilo da tela cheia</string>
     <string name="full_player_theme_apple_music">Apple Music</string>

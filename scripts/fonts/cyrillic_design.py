@@ -28,8 +28,8 @@ def pairs(cyrillic, latin):
 
 
 HOMOGLYPHS = pairs(
-    "АВЕКМНОРСТХаеорсухЅІЈѕіјҮһӀӏӔӕԁԌԚԛԜԝ",
-    "ABEKMHOPCTXaeopcyxSIJsijYhIlÆædGQqWw",
+    "АВЕКМНОРСТХаеорсухЅІЈѕіјҮһӀӏӔӕӘәԁԌԚԛԜԝ",
+    "ABEKMHOPCTXaeopcyxSIJsijYhIlÆæƏədGQqWw",
 )
 
 MODIFIERS = (
@@ -215,8 +215,8 @@ def _draw_ruble(d: Design):
         sharp_corners=(2, 3),
     )
 
-    low_h = min(m.H_bar * 0.88, y_bot * 0.46)
-    low_y0 = 0.42 * (y_bot - low_h)
+    low_h = min(m.H_bar * 0.90, max(y_bot * 0.56, mid_h * 0.78))
+    low_y0 = max(0.0, 0.44 * (y_bot - low_h))
     low_x1 = l_p + ext + m.H_stem + (r_p - l_p) * 0.34
     p.bar(
         l_p,
@@ -236,14 +236,14 @@ def marks_and_symbols(d: Design):
     m = d.metrics
     wd_s = max(0.56, min(1.38, m.n_adv / 1122.0))
     cap_s = m.cap_h / 1432.0
-    v_mark = min(m.n_stem, 300.0)
-    h_mark = min(m.o_top, 250.0)
+    v_mark = min(m.n_stem, 320.0)
+    h_mark = min(m.o_top, 280.0)
     rnd = m.roundness
 
-    p = Pen(Outline(690.0 * wd_s), v_mark, h_mark, rnd, metrics=m)
-    p.stroke((150.0 * wd_s, -312.0 * cap_s), (547.0 * wd_s, 809.0 * cap_s), weight=0.83)
-    p.stroke((150.0 * wd_s, 125.0 * cap_s), (528.0 * wd_s, -10.0 * cap_s), weight=0.77)
-    p.stroke((267.0 * wd_s, 439.0 * cap_s), (647.0 * wd_s, 304.0 * cap_s), weight=0.77)
+    p = Pen(Outline(690.0 * wd_s), m.n_stem, m.o_top, rnd, metrics=m)
+    p.stroke((150.0 * wd_s, -312.0 * cap_s), (547.0 * wd_s, 809.0 * cap_s), weight=0.88)
+    p.stroke((150.0 * wd_s, 125.0 * cap_s), (528.0 * wd_s, -10.0 * cap_s), weight=0.84)
+    p.stroke((267.0 * wd_s, 439.0 * cap_s), (647.0 * wd_s, 304.0 * cap_s), weight=0.84)
     d.put("҂", p)
 
     for char, mode in (
@@ -402,13 +402,19 @@ def accent_letters(d: Design):
     """Build native-matched accented Cyrillic letters (Ё/ё/Ї/ї, Й/й, Ў/ў, Ѓ/ѓ, Ќ/ќ, etc.)."""
     m = d.metrics
 
-    # Exact Google Sans Flex optical dots, slant curves, and ROND=100 for Ё/ё/Ї/ї.
-    for cyr, lat in (("Ё", "Ë"), ("ё", "ë"), ("Ї", "Ï"), ("ї", "ï")):
+    # Exact Google Sans Flex optical marks, slant curves, and ROND=100 for exact accented Latin twins.
+    native_accents = (
+        ("Ё", "Ë"), ("ё", "ë"), ("Ї", "Ï"), ("ї", "ï"),
+        ("Ѐ", "È"), ("ѐ", "è"), ("Ӑ", "Ă"), ("ӑ", "ă"),
+        ("Ӓ", "Ä"), ("ӓ", "ä"), ("Ӧ", "Ö"), ("ӧ", "ö"), ("ӱ", "ÿ"),
+    )
+    native_accent_chars = {cyr for cyr, _ in native_accents}
+    for cyr, lat in native_accents:
         d.put(cyr, d.native(lat, upright=False), slanted=True)
 
     for code in coverage():
         character = chr(code)
-        if character in "ЁёЇї":
+        if character in native_accent_chars:
             continue
         parts = decomposition(character).split()
         if len(parts) != 2 or parts[0].startswith("<"):

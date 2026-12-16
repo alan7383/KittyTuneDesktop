@@ -22,9 +22,10 @@ object DeezerAudioProxy {
         try {
             val s = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
             s.createContext("/deezer-stream", StreamHandler())
-            s.executor = Executors.newCachedThreadPool { r ->
-                Thread(r, "DeezerAudioProxy").apply { isDaemon = true }
-            }
+            s.executor = com.alananasss.kittytune.core.newBoundedDaemonExecutor(
+                name = "DeezerAudioProxy",
+                maxThreads = 4,
+            )
             s.start()
             server = s
             port = s.address.port

@@ -4,6 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.ImageComposeScene
 import com.alananasss.kittytune.core.LocalWindowSeen
 import com.alananasss.kittytune.data.PlaybackTrackKey
@@ -12,8 +13,8 @@ import com.alananasss.kittytune.ui.player.slider.PlayheadClock
 import com.alananasss.kittytune.ui.player.slider.rememberMixTransition
 import com.alananasss.kittytune.ui.player.slider.rememberSmoothPlayhead
 import com.alananasss.kittytune.ui.player.slider.rememberSliderWavePhase
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -22,33 +23,39 @@ import kotlin.test.assertTrue
 class PlayheadClockTest {
     private val frameNanos = 16_000_000L
 
+    private fun ImageComposeScene.drawFrame(nanos: Long) {
+        // Flush state writes synchronously before drawing so tests don't race GlobalSnapshotManager.
+        Snapshot.sendApplyNotifications()
+        render(nanos).close()
+    }
+
     @Test
-    fun `slider wave resumes from its last visible phase`() {
+    fun `slider wave resumes from its last visible phase`() = runBlocking(Dispatchers.Main) {
         var seen by mutableStateOf(true)
         var phase = 0f
-        val scene = ImageComposeScene(width = 1, height = 1) {
+        val scene = ImageComposeScene(width = 1, height = 1, coroutineContext = Dispatchers.Main.immediate) {
             CompositionLocalProvider(LocalWindowSeen provides seen) {
                 phase = rememberSliderWavePhase(true, speedPx = 50f, wavelengthPx = 80f).floatValue
             }
         }
         try {
-            repeat(5) { scene.render(it * frameNanos).close() }
+            repeat(5) { scene.drawFrame(it * frameNanos) }
             assertTrue(phase > 0f)
 
             seen = false
-            scene.render(5 * frameNanos).close()
+            scene.drawFrame(5 * frameNanos)
             val before = phase
-            scene.render(2_000_000_000L).close()
+            scene.drawFrame(2_000_000_000L)
             assertEquals(before, phase)
 
             seen = true
             val restored = 3_000_000_000L
-            scene.render(restored).close()
+            scene.drawFrame(restored)
             assertEquals(before, phase)
-            scene.render(restored + frameNanos).close()
+            scene.drawFrame(restored + frameNanos)
             assertEquals(before, phase)
-            scene.render(restored + 2 * frameNanos).close()
-            scene.render(restored + 3 * frameNanos).close()
+            scene.drawFrame(restored + 2 * frameNanos)
+            scene.drawFrame(restored + 3 * frameNanos)
             assertTrue(phase > before)
             assertTrue(phase - before <= 1.601f)
         } finally {
@@ -73,19 +80,19 @@ class PlayheadClockTest {
             }
         }
         try {
-            scene.render(0L).close()
+            scene.drawFrame(0L)
             assertEquals(0.9f, displayed)
             seen = false
-            scene.render(frameNanos).close()
+            scene.drawFrame(frameNanos)
 
             fade.value = CrossfadePlayback(1L, incoming, progress = 0.3f)
             track = incoming
             reported = 0.1f
             seen = true
-            scene.render(2 * frameNanos).close()
+            scene.drawFrame(2 * frameNanos)
             assertEquals(0.1f, displayed)
             reported = 0.11f
-            scene.render(3 * frameNanos).close()
+            scene.drawFrame(3 * frameNanos)
             assertEquals(0.11f, displayed)
         } finally {
             scene.close()
@@ -93,29 +100,29 @@ class PlayheadClockTest {
     }
 
     @Test
-    fun `restoring the window immediately shows the latest position`() {
+    fun `restoring the window immediately shows the latest position`() = runBlocking(Dispatchers.Main) {
         var seen by mutableStateOf(true)
         var reported by mutableLongStateOf(10_000L)
         var displayed = 0L
-        val scene = ImageComposeScene(width = 1, height = 1) {
+        val scene = ImageComposeScene(width = 1, height = 1, coroutineContext = Dispatchers.Main.immediate) {
             CompositionLocalProvider(LocalWindowSeen provides seen) {
                 val shown = rememberSmoothPlayhead({ reported }, true, false, "track", 0L)
                 SideEffect { displayed = shown }
             }
         }
         try {
-            scene.render(0L).close()
+            scene.drawFrame(0L)
             assertEquals(10_000L, displayed)
 
             seen = false
-            scene.render(frameNanos).close()
+            scene.drawFrame(frameNanos)
             reported = 60_000L
-            scene.render(2 * frameNanos).close()
+            scene.drawFrame(2 * frameNanos)
             assertEquals(60_000L, displayed)
 
             seen = true
             reported = 61_000L
-            scene.render(3 * frameNanos).close()
+            scene.drawFrame(3 * frameNanos)
             assertEquals(61_000L, displayed)
         } finally {
             scene.close()
@@ -123,11 +130,11 @@ class PlayheadClockTest {
     }
 
     @Test
-    fun `a click shows its committed position in the first frame`() {
+    fun `a click shows its committed position in the first frame`() = runBlocking(Dispatchers.Main) {
         var reported by mutableLongStateOf(10_000L)
         var revision by mutableLongStateOf(0L)
         var displayed = 0L
-        val scene = ImageComposeScene(width = 1, height = 1) {
+        val scene = ImageComposeScene(width = 1, height = 1, coroutineContext = Dispatchers.Main.immediate) {
             val shown = rememberSmoothPlayhead(
                 reportedMs = { reported },
                 isRunning = false,
@@ -138,21 +145,21 @@ class PlayheadClockTest {
             SideEffect { displayed = shown }
         }
         try {
-            scene.render(0L).close()
+            scene.drawFrame(0L)
             assertEquals(10_000L, displayed)
 
             reported = 80_000L
             revision++
-            scene.render(frameNanos).close()
+            scene.drawFrame(frameNanos)
             assertEquals(80_000L, displayed)
 
             reported = 50_000L
             revision++
             reported = 25_000L
             revision++
-            scene.render(2 * frameNanos).close()
+            scene.drawFrame(2 * frameNanos)
             assertEquals(25_000L, displayed)
-            scene.render(3 * frameNanos).close()
+            scene.drawFrame(3 * frameNanos)
             assertEquals(25_000L, displayed)
         } finally {
             scene.close()
@@ -160,34 +167,34 @@ class PlayheadClockTest {
     }
 
     @Test
-    fun `rapid seeks hold the latest target while the decoder catches up`() {
+    fun `rapid seeks hold the latest target while the decoder catches up`() = runBlocking(Dispatchers.Main) {
         var reported by mutableLongStateOf(10_000L)
         var revision by mutableLongStateOf(0L)
         var seeking by mutableStateOf(false)
         var displayed = 0L
-        val scene = ImageComposeScene(width = 1, height = 1) {
+        val scene = ImageComposeScene(width = 1, height = 1, coroutineContext = Dispatchers.Main.immediate) {
             val shown = rememberSmoothPlayhead({ reported }, true, seeking, "track", revision)
             SideEffect { displayed = shown }
         }
         try {
             val start = System.nanoTime()
-            scene.render(start).close()
+            scene.drawFrame(start)
             seeking = true
             reported = 15_000L
             revision++
-            scene.render(start + frameNanos).close()
+            scene.drawFrame(start + frameNanos)
             assertEquals(15_000L, displayed)
 
             reported = 20_000L
             revision++
             repeat(25) { frame ->
-                scene.render(start + (frame + 2) * frameNanos).close()
+                scene.drawFrame(start + (frame + 2) * frameNanos)
                 assertEquals(20_000L, displayed)
             }
 
             seeking = false
             reported = 20_032L
-            scene.render(start + 30 * frameNanos).close()
+            scene.drawFrame(start + 30 * frameNanos)
             assertEquals(20_032L, displayed)
         } finally {
             scene.close()
