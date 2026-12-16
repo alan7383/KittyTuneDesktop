@@ -148,13 +148,13 @@ class SoundCloudDrmPipelineTest {
     /** Returns a fixed key, and records what the app asked the license server for. */
     private inner class FakeCdm(private val beforeOpen: () -> Unit = {}) : WidevineCdm {
         override val name = "test CDM"
-        val forks = mutableListOf<FakeCdm>()
-        var disposed = false
+        val forks = java.util.concurrent.CopyOnWriteArrayList<FakeCdm>()
+        @Volatile var disposed = false
         override fun fork(): WidevineCdm = FakeCdm().also { forks.add(it) }
         override fun close() { disposed = true }
 
-        var psshSeen: ByteArray? = null
-        var closed = false
+        @Volatile var psshSeen: ByteArray? = null
+        @Volatile var closed = false
 
 
         override fun openSession(pssh: ByteArray): WidevineLicenseSession {
@@ -219,7 +219,7 @@ class SoundCloudDrmPipelineTest {
         try {
             next.getInputStream(0).use { it.readBytes() }
             assertTrue("the primary instance should be reusable", cdm.forks.isEmpty())
-        } finally { next.releaseDrm() }
+        } finally { next.releaseAndRetire() }
     }
 
     @Test
@@ -241,7 +241,7 @@ class SoundCloudDrmPipelineTest {
                 assertTrue("extra CDM was not disposed", cdm.forks.all { it.closed && it.disposed })
                 assertFalse("analysis closed the playing session", cdm.closed)
             }
-        } finally { playing.releaseDrm() }
+        } finally { playing.releaseAndRetire() }
     }
 
     @Test
@@ -262,7 +262,7 @@ class SoundCloudDrmPipelineTest {
                     assertTrue(a.read(buffer) > 0)
                 }
             }
-        } finally { first.releaseDrm(); second.releaseDrm() }
+        } finally { first.releaseAndRetire(); second.releaseAndRetire() }
     }
 
     @Test
@@ -293,7 +293,7 @@ class SoundCloudDrmPipelineTest {
             try {
                 next.getInputStream(0).use { it.readBytes() }
                 assertTrue("the retired reader kept the primary CDM reserved", cdm.forks.isEmpty())
-            } finally { next.releaseDrm() }
+            } finally { next.releaseAndRetire() }
         } finally {
             finish.countDown()
             worker.join(2000)
@@ -322,7 +322,7 @@ class SoundCloudDrmPipelineTest {
                 assertFalse("retirement closed the other reader's CDM", cdm.forks.single().disposed)
                 assertTrue("the other reader could no longer decrypt", input.read(buffer) > 0)
             }
-        } finally { first.releaseDrm(); second.releaseDrm() }
+        } finally { first.releaseAndRetire(); second.releaseAndRetire() }
     }
 
     @Test
@@ -366,7 +366,7 @@ class SoundCloudDrmPipelineTest {
         try {
             assertTrue("head prefetch did not complete", ready?.isEncrypted == true)
             assertEquals(0, licensePosts.get())
-        } finally { ready?.releaseDrm() }
+        } finally { ready?.releaseAndRetire() }
     }
 
     @Test
