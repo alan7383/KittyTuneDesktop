@@ -77,7 +77,10 @@ object MusicApiAuthLauncher {
             }
         }
         try {
-            httpServer!!.executor = Executors.newCachedThreadPool()
+            httpServer!!.executor = com.alananasss.kittytune.core.newBoundedDaemonExecutor(
+                name = "MusicApiAuthCallback",
+                maxThreads = 2,
+            )
             httpServer.createContext("/callback") { exchange ->
                 val url = when (exchange.requestMethod.uppercase()) {
                     "GET" -> exchange.requestURI.toString()
@@ -136,18 +139,35 @@ object MusicApiAuthLauncher {
         }
     }
 
+    private var stopScheduler: java.util.concurrent.ScheduledExecutorService? = null
+
     private fun scheduleStop() {
-        Executors.newSingleThreadScheduledExecutor().schedule({
+        stopScheduler?.shutdownNow()
+        val scheduler = Executors.newSingleThreadScheduledExecutor { runnable ->
+            Thread(runnable, "MusicApiAuth-stop").apply { isDaemon = true }
+        }
+        stopScheduler = scheduler
+        scheduler.schedule({
             stopCallbackServer()
         }, 5, TimeUnit.SECONDS)
     }
 
     private fun stopCallbackServer() {
+        val currentServer = server
+        server = null
         try {
-            server?.stop(0)
+            currentServer?.stop(0)
         } catch (_: Exception) {
         }
-        server = null
+        try {
+            (currentServer?.executor as? java.util.concurrent.ExecutorService)?.shutdown()
+        } catch (_: Exception) {
+        }
+        try {
+            stopScheduler?.shutdown()
+        } catch (_: Exception) {
+        }
+        stopScheduler = null
         // Keep isRegistered=true so we don't re-write the .desktop file next time;
         // the handler script already points to the fixed port.
     }

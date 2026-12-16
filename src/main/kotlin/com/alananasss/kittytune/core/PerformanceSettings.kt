@@ -10,14 +10,14 @@ data class PerformanceOptions(
     val gpu: PerformanceGpu = PerformanceGpu.AUTO,
     val vsync: Boolean = true,
     val imageCacheMiB: Int = 32,
-    val gpuCacheMiB: Int = 64,
+    val gpuCacheMiB: Int = 16,
     val diskCacheMiB: Int = 256,
     val gpuId: String? = null,
     val gpuName: String? = null,
 )
 
 internal enum class PerformancePreset(val titleKey: String, val options: PerformanceOptions) {
-    RESOURCE_SAVER("performance_preset_saver", PerformanceOptions(imageCacheMiB = 16, gpuCacheMiB = 32, diskCacheMiB = 128)),
+    RESOURCE_SAVER("performance_preset_saver", PerformanceOptions(imageCacheMiB = 16, gpuCacheMiB = 16, diskCacheMiB = 128)),
     BALANCED("performance_preset_balanced", PerformanceOptions()),
     SMOOTH_BROWSING("performance_preset_smooth", PerformanceOptions(imageCacheMiB = 64, gpuCacheMiB = 128, diskCacheMiB = 512));
 
@@ -39,7 +39,7 @@ object PerformanceSettings {
     const val DISK_CACHE = "performance_disk_cache"
     val keys = listOf(RENDERER, GPU, GPU_ID, GPU_NAME, VSYNC, IMAGE_CACHE, GPU_CACHE, DISK_CACHE)
     val imageCacheSizes = listOf(16, 32, 64, 128)
-    val gpuCacheSizes = listOf(32, 64, 128, 256)
+    val gpuCacheSizes = listOf(16, 32, 64, 128, 256)
     val diskCacheSizes = listOf(128, 256, 512, 1024)
 
     @Volatile var active = PerformanceOptions()
@@ -79,7 +79,7 @@ object PerformanceSettings {
             gpu = PerformanceGpu.entries.firstOrNull { it.name == value(GPU) } ?: PerformanceGpu.AUTO,
             vsync = value(VSYNC)?.toBooleanStrictOrNull() ?: true,
             imageCacheMiB = size(IMAGE_CACHE, imageCacheSizes, 32),
-            gpuCacheMiB = size(GPU_CACHE, gpuCacheSizes, 64),
+            gpuCacheMiB = size(GPU_CACHE, gpuCacheSizes, 16),
             diskCacheMiB = size(DISK_CACHE, diskCacheSizes, 256),
             gpuId = value(GPU_ID)?.trim()?.takeIf { it.isNotBlank() && it.length <= 512 },
             gpuName = value(GPU_NAME)?.trim()?.takeIf { it.isNotBlank() && it.length <= 256 },

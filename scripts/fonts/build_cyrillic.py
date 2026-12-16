@@ -316,7 +316,7 @@ def _build_cyrillic_kern(font, glyphs, added, designs, locations, varying, text_
     assign(left_map, "CAP_EF", "Ф")
     assign(left_map, "CAP_BE", "Б")
     assign(left_map, "CAP_B", "В")
-    assign(left_map, "CAP_O", "ОӨҨЮѲѺѼꙨꙪꚚ")
+    assign(left_map, "CAP_O", "ОӨҨЮѲѺѼꙨꙪꚚӘ")
     assign(left_map, "CAP_ZE", "ЗӞ")
     assign(left_map, "CAP_E_REV", "ЭӬ")
     assign(left_map, "CAP_C", "СЄЅ")
@@ -339,7 +339,7 @@ def _build_cyrillic_kern(font, glyphs, added, designs, locations, varying, text_
     assign(left_map, "LOW_BE", "б")
     assign(left_map, "LOW_EF", "ф")
     assign(left_map, "LOW_ASC_STEM", "іӏђћѣ")
-    assign(left_map, "LOW_ROUND_O", "орвьъөюҩѳ")
+    assign(left_map, "LOW_ROUND_O", "орвьъөюҩѳә")
     assign(left_map, "LOW_ROUND_E", "есэє")
     assign(left_map, "LOW_A", "аӑӓ")
     assign(left_map, "LOW_ZE", "зҙӟ")
@@ -365,7 +365,7 @@ def _build_cyrillic_kern(font, glyphs, added, designs, locations, varying, text_
     assign(right_map, "CAP_TALL_ACC", "ЁЙЀЍЌӢӤҐ")
     assign(right_map, "CAP_A", "АӐӒ")
     assign(right_map, "CAP_DL", "ДЛЉӅԮԒ")
-    assign(right_map, "CAP_ROUND", "ОСЄӨФҨѲѺѼꙨꙪꚚ")
+    assign(right_map, "CAP_ROUND", "ОСЄӨФҨѲѺѼꙨꙪꚚӘ")
     assign(right_map, "CAP_E_REV", "ЗЭӞӬ")
     assign(right_map, "CAP_T", "ТҬ")
     assign(right_map, "CAP_Y_BREVE", "Ў")
@@ -385,7 +385,7 @@ def _build_cyrillic_kern(font, glyphs, added, designs, locations, varying, text_
     assign(right_map, "LOW_BE", "б")
     assign(right_map, "LOW_EF", "ф")
     assign(right_map, "LOW_DL", "длљӆԯԓ")
-    assign(right_map, "LOW_ROUND", "аеосэєөзвӑӓӕҙӟ")
+    assign(right_map, "LOW_ROUND", "аеосэєөзвӑӓӕҙӟә")
     assign(right_map, "LOW_Y", "уүұ")
     assign(right_map, "LOW_X", "хжҗҳӽӿ")
     assign(right_map, "LOW_TE", "тҭ")
@@ -424,14 +424,14 @@ def _build_cyrillic_kern(font, glyphs, added, designs, locations, varying, text_
         (("CAP_GAMMA",), ("CAP_ROUND",), -50, "overhang"),
         (("CAP_GAMMA",), ("CAP_E_REV", "CAP_YA"), -45, "overhang"),
         (("CAP_GAMMA",), ("CAP_CHE",), -25, "overhang"),
-        (("CAP_GAMMA",), ("LOW_ROUND", "LOW_EO", "LOW_BE"), -125, "overhang"),
-        (("CAP_GAMMA",), ("LOW_DL",), -135, "overhang"),
-        (("CAP_GAMMA",), ("LOW_STEM", "LOW_HARD"), -100, "overhang"),
-        (("CAP_GAMMA",), ("LOW_YA",), -105, "overhang"),
-        (("CAP_GAMMA",), ("LOW_Y", "LOW_Y_BREVE"), -90, "overhang"),
-        (("CAP_GAMMA",), ("LOW_X",), -110, "overhang"),
-        (("CAP_GAMMA",), ("LOW_TE",), -65, "overhang"),
-        (("CAP_GAMMA",), ("LOW_EF",), -65, "overhang"),
+        (("CAP_GAMMA",), ("LOW_ROUND", "LOW_EO"), -115, "overhang"),
+        (("CAP_GAMMA",), ("LOW_DL",), -125, "overhang"),
+        (("CAP_GAMMA",), ("LOW_STEM", "LOW_HARD"), -95, "overhang"),
+        (("CAP_GAMMA",), ("LOW_YA",), -100, "overhang"),
+        (("CAP_GAMMA",), ("LOW_Y", "LOW_Y_BREVE"), -85, "overhang"),
+        (("CAP_GAMMA",), ("LOW_X",), -105, "overhang"),
+        (("CAP_GAMMA",), ("LOW_TE",), -60, "overhang"),
+        (("CAP_GAMMA",), ("LOW_EF",), -55, "overhang"),
         (("CAP_GAMMA",), ("P_PERIOD", "P_COMMA"), -185, "overhang"),
         (("CAP_GAMMA",), ("P_DASH",), -90, "overhang"),
 
@@ -439,11 +439,11 @@ def _build_cyrillic_kern(font, glyphs, added, designs, locations, varying, text_
         (("CAP_GHE_UP",), ("CAP_DL",), -115, "overhang"),
         (("CAP_GHE_UP",), ("CAP_ROUND",), -45, "overhang"),
         (("CAP_GHE_UP",), ("CAP_E_REV", "CAP_YA"), -40, "overhang"),
-        (("CAP_GHE_UP",), ("LOW_ROUND", "LOW_EO", "LOW_BE"), -115, "overhang"),
-        (("CAP_GHE_UP",), ("LOW_DL",), -125, "overhang"),
-        (("CAP_GHE_UP",), ("LOW_STEM", "LOW_HARD", "LOW_YA"), -90, "overhang"),
-        (("CAP_GHE_UP",), ("LOW_Y", "LOW_Y_BREVE", "LOW_X"), -85, "overhang"),
-        (("CAP_GHE_UP",), ("LOW_TE", "LOW_EF"), -55, "overhang"),
+        (("CAP_GHE_UP",), ("LOW_ROUND", "LOW_EO"), -105, "overhang"),
+        (("CAP_GHE_UP",), ("LOW_DL",), -115, "overhang"),
+        (("CAP_GHE_UP",), ("LOW_STEM", "LOW_HARD", "LOW_YA"), -85, "overhang"),
+        (("CAP_GHE_UP",), ("LOW_Y", "LOW_Y_BREVE", "LOW_X"), -80, "overhang"),
+        (("CAP_GHE_UP",), ("LOW_TE", "LOW_EF"), -50, "overhang"),
         (("CAP_GHE_UP",), ("P_PERIOD", "P_COMMA"), -175, "overhang"),
 
         (("CAP_T",), ("CAP_A",), -165, "overhang"),
@@ -451,14 +451,15 @@ def _build_cyrillic_kern(font, glyphs, added, designs, locations, varying, text_
         (("CAP_T",), ("CAP_ROUND",), -70, "overhang"),
         (("CAP_T",), ("CAP_E_REV", "CAP_YA"), -60, "overhang"),
         (("CAP_T",), ("CAP_Y", "CAP_Y_CYR", "CAP_Y_HOMO"), 20, "wedge"),
-        (("CAP_T",), ("LOW_ROUND", "LOW_EO", "LOW_BE"), -185, "overhang"),
-        (("CAP_T",), ("LOW_DL",), -155, "overhang"),
-        (("CAP_T",), ("LOW_STEM",), -140, "overhang"),
-        (("CAP_T",), ("LOW_YA",), -125, "overhang"),
-        (("CAP_T",), ("LOW_Y",), -110, "overhang"),
-        (("CAP_T",), ("LOW_X",), -140, "overhang"),
-        (("CAP_T",), ("LOW_TE",), -55, "overhang"),
-        (("CAP_T",), ("LOW_EF",), -75, "overhang"),
+        (("CAP_T",), ("LOW_ROUND",), -175, "overhang"),
+        (("CAP_T",), ("LOW_EO",), -145, "overhang"),
+        (("CAP_T",), ("LOW_DL",), -145, "overhang"),
+        (("CAP_T",), ("LOW_STEM",), -135, "overhang"),
+        (("CAP_T",), ("LOW_YA",), -120, "overhang"),
+        (("CAP_T",), ("LOW_Y",), -105, "overhang"),
+        (("CAP_T",), ("LOW_X",), -135, "overhang"),
+        (("CAP_T",), ("LOW_TE",), -50, "overhang"),
+        (("CAP_T",), ("LOW_EF",), -65, "overhang"),
         (("CAP_T",), ("P_PERIOD", "P_COMMA"), -207, "overhang"),
         (("CAP_T",), ("P_COLON",), -38, "overhang"),
         (("CAP_T",), ("P_HYPHEN",), -47, "overhang"),
@@ -469,13 +470,14 @@ def _build_cyrillic_kern(font, glyphs, added, designs, locations, varying, text_
         (("CAP_Y", "CAP_Y_BREVE"), ("CAP_ROUND",), -90, "wedge"),
         (("CAP_Y", "CAP_Y_BREVE"), ("CAP_E_REV", "CAP_YA"), -70, "wedge"),
         (("CAP_Y", "CAP_Y_BREVE"), ("CAP_T",), 20, "wedge"),
-        (("CAP_Y", "CAP_Y_BREVE"), ("LOW_ROUND", "LOW_EO", "LOW_BE"), -180, "overhang"),
-        (("CAP_Y", "CAP_Y_BREVE"), ("LOW_DL",), -150, "overhang"),
-        (("CAP_Y", "CAP_Y_BREVE"), ("LOW_STEM",), -150, "overhang"),
-        (("CAP_Y", "CAP_Y_BREVE"), ("LOW_YA",), -115, "overhang"),
-        (("CAP_Y", "CAP_Y_BREVE"), ("LOW_Y", "LOW_X"), -115, "overhang"),
-        (("CAP_Y", "CAP_Y_BREVE"), ("LOW_TE",), -65, "overhang"),
-        (("CAP_Y", "CAP_Y_BREVE"), ("LOW_EF",), -80, "overhang"),
+        (("CAP_Y", "CAP_Y_BREVE"), ("LOW_ROUND",), -175, "overhang"),
+        (("CAP_Y", "CAP_Y_BREVE"), ("LOW_EO",), -145, "overhang"),
+        (("CAP_Y", "CAP_Y_BREVE"), ("LOW_DL",), -145, "overhang"),
+        (("CAP_Y", "CAP_Y_BREVE"), ("LOW_STEM",), -145, "overhang"),
+        (("CAP_Y", "CAP_Y_BREVE"), ("LOW_YA",), -110, "overhang"),
+        (("CAP_Y", "CAP_Y_BREVE"), ("LOW_Y", "LOW_X"), -110, "overhang"),
+        (("CAP_Y", "CAP_Y_BREVE"), ("LOW_TE",), -60, "overhang"),
+        (("CAP_Y", "CAP_Y_BREVE"), ("LOW_EF",), -70, "overhang"),
         (("CAP_Y", "CAP_Y_BREVE"), ("P_PERIOD", "P_COMMA"), -215, "overhang"),
         (("CAP_Y", "CAP_Y_BREVE"), ("P_COLON",), -65, "overhang"),
         (("CAP_Y", "CAP_Y_BREVE"), ("P_HYPHEN",), -55, "overhang"),
@@ -490,7 +492,7 @@ def _build_cyrillic_kern(font, glyphs, added, designs, locations, varying, text_
         (("CAP_P",), ("CAP_Y_CYR", "CAP_Y_BREVE"), -35, "overhang"),
         (("CAP_P",), ("CAP_E_REV", "CAP_YA", "CAP_CHE"), -30, "overhang"),
         (("CAP_P",), ("LOW_DL",), -55, "overhang"),
-        (("CAP_P",), ("LOW_ROUND", "LOW_EO", "LOW_BE"), -40, "overhang"),
+        (("CAP_P",), ("LOW_ROUND", "LOW_EO"), -40, "overhang"),
         (("CAP_P",), ("LOW_STEM", "LOW_YA"), -25, "overhang"),
         (("CAP_P",), ("LOW_X",), -25, "overhang"),
         (("CAP_P",), ("P_PERIOD", "P_COMMA"), -225, "overhang"),
@@ -501,7 +503,7 @@ def _build_cyrillic_kern(font, glyphs, added, designs, locations, varying, text_
         (("CAP_EF",), ("CAP_Y_CYR", "CAP_Y_BREVE"), -45, "wedge"),
         (("CAP_EF",), ("CAP_DIAG",), -65, "wedge"),
         (("CAP_EF",), ("CAP_E_REV", "CAP_YA", "CAP_CHE", "CAP_FLAG"), -35, "wedge"),
-        (("CAP_EF",), ("LOW_ROUND", "LOW_EO", "LOW_BE"), -24, "text_wedge"),
+        (("CAP_EF",), ("LOW_ROUND", "LOW_EO"), -24, "text_wedge"),
         (("CAP_EF",), ("LOW_DL",), -30, "wedge"),
         (("CAP_EF",), ("LOW_X",), -30, "wedge"),
         (("CAP_EF",), ("P_PERIOD",), -44, "wedge"),
@@ -511,7 +513,7 @@ def _build_cyrillic_kern(font, glyphs, added, designs, locations, varying, text_
         (("CAP_BE",), ("CAP_Y_HOMO",), -55, "wedge"),
         (("CAP_BE",), ("CAP_Y_CYR", "CAP_Y_BREVE"), -35, "wedge"),
         (("CAP_BE",), ("CAP_DIAG", "CAP_A", "CAP_DL"), -25, "wedge"),
-        (("CAP_BE",), ("LOW_ROUND", "LOW_EO", "LOW_BE"), -25, "wedge"),
+        (("CAP_BE",), ("LOW_ROUND", "LOW_EO"), -25, "wedge"),
 
         (("CAP_B",), ("CAP_T",), -38, "wedge"),
         (("CAP_B",), ("CAP_Y_HOMO",), -63, "wedge"),
@@ -537,7 +539,7 @@ def _build_cyrillic_kern(font, glyphs, added, designs, locations, varying, text_
         (("CAP_E_REV",), ("CAP_Y_CYR", "CAP_Y_BREVE"), -45, "wedge"),
         (("CAP_E_REV",), ("CAP_A", "CAP_DL"), -45, "wedge"),
         (("CAP_E_REV",), ("CAP_DIAG",), -55, "wedge"),
-        (("CAP_E_REV",), ("LOW_ROUND", "LOW_EO", "LOW_BE", "LOW_DL", "LOW_Y"), -25, "wedge"),
+        (("CAP_E_REV",), ("LOW_ROUND", "LOW_EO", "LOW_DL", "LOW_Y"), -25, "wedge"),
         (("CAP_E_REV",), ("P_PERIOD", "P_COMMA"), -35, "wedge"),
 
         (("CAP_ZE",), ("CAP_T",), -35, "wedge"),
@@ -548,7 +550,7 @@ def _build_cyrillic_kern(font, glyphs, added, designs, locations, varying, text_
 
         (("CAP_C",), ("CAP_A", "CAP_DL"), -20, "wedge"),
         (("CAP_C",), ("CAP_ROUND",), -45, "wedge"),
-        (("CAP_C",), ("LOW_ROUND", "LOW_EO", "LOW_BE", "LOW_DL"), -35, "wedge"),
+        (("CAP_C",), ("LOW_ROUND", "LOW_EO", "LOW_DL"), -35, "wedge"),
         (("CAP_C",), ("LOW_Y", "LOW_Y_BREVE"), -20, "wedge"),
 
         # --- Uppercase Triangles, Soft/Hard Bowls, Diagonals ---
@@ -560,9 +562,9 @@ def _build_cyrillic_kern(font, glyphs, added, designs, locations, varying, text_
         (("CAP_A",), ("CAP_E_REV",), -35, "wedge"),
         (("CAP_A",), ("CAP_CHE",), -50, "wedge"),
         (("CAP_A",), ("CAP_FLAG",), -90, "wedge"),
-        (("CAP_A",), ("LOW_ROUND", "LOW_EO", "LOW_BE"), -45, "wedge"),
+        (("CAP_A",), ("LOW_ROUND", "LOW_EO"), -45, "wedge"),
         (("CAP_A",), ("LOW_Y", "LOW_Y_BREVE"), -150, "wedge"),
-        (("CAP_A",), ("LOW_TE",), -85, "wedge"),
+        (("CAP_A",), ("LOW_TE",), -75, "wedge"),
         (("CAP_A",), ("LOW_X",), -20, "wedge"),
         (("CAP_A",), ("P_DASH",), -55, "wedge"),
         (("CAP_A",), ("P_QUOTE_CLOSE", "P_QUOTE_OPEN"), -110, "wedge"),
@@ -592,26 +594,25 @@ def _build_cyrillic_kern(font, glyphs, added, designs, locations, varying, text_
         (("CAP_SOFT",), ("P_PERIOD", "P_COMMA"), -75, "wedge"),
 
         (("CAP_K",), ("CAP_ROUND",), -49, "wedge"),
-        (("CAP_K",), ("LOW_ROUND", "LOW_EO", "LOW_BE", "LOW_DL"), -55, "wedge"),
+        (("CAP_K",), ("LOW_ROUND", "LOW_EO", "LOW_DL"), -50, "wedge"),
         (("CAP_K",), ("LOW_Y", "LOW_Y_BREVE"), -77, "wedge"),
-        (("CAP_K",), ("LOW_TE", "LOW_EF"), -45, "wedge"),
+        (("CAP_K",), ("LOW_TE", "LOW_EF"), -40, "wedge"),
         (("CAP_K",), ("LOW_STEM",), -20, "wedge"),
         (("CAP_K",), ("P_DASH",), -50, "wedge"),
         (("CAP_K",), ("P_GUIL_OPEN",), -60, "wedge"),
 
         (("CAP_X",), ("CAP_ROUND",), -70, "wedge"),
         (("CAP_X",), ("CAP_DIAG",), -30, "wedge"),
-        (("CAP_X",), ("LOW_ROUND", "LOW_EO", "LOW_BE", "LOW_DL"), -55, "wedge"),
-        (("CAP_X",), ("LOW_STEM",), -60, "text_wedge"),
-        (("CAP_X",), ("LOW_Y", "LOW_Y_BREVE", "LOW_TE", "LOW_EF"), -50, "wedge"),
+        (("CAP_X",), ("LOW_ROUND", "LOW_EO", "LOW_DL"), -50, "wedge"),
+        (("CAP_X",), ("LOW_STEM",), -55, "text_wedge"),
+        (("CAP_X",), ("LOW_Y", "LOW_Y_BREVE", "LOW_TE", "LOW_EF"), -45, "wedge"),
         (("CAP_X",), ("P_DASH",), -50, "wedge"),
 
         # --- Lowercase Overhangs, Rounds, Diagonals, Stems ---
-        (("LOW_GHE",), ("LOW_A",), -35, "overhang"),
-        (("LOW_GHE",), ("LOW_ROUND", "LOW_EO", "LOW_DL"), -65, "text_overhang"),
-        (("LOW_GHE",), ("LOW_BE",), -52, "overhang"),
-        (("LOW_GHE",), ("LOW_STEM", "LOW_ACC"), -68, "text_overhang"),
-        (("LOW_GHE",), ("LOW_X",), -30, "overhang"),
+        (("LOW_GHE",), ("LOW_A",), -30, "overhang"),
+        (("LOW_GHE",), ("LOW_ROUND", "LOW_EO", "LOW_DL"), -44, "text_overhang"),
+        (("LOW_GHE",), ("LOW_STEM", "LOW_ACC"), -46, "text_overhang"),
+        (("LOW_GHE",), ("LOW_X",), -25, "overhang"),
         (("LOW_GHE",), ("CAP_A",), -128, "overhang"),
         (("LOW_GHE",), ("CAP_DL",), -110, "overhang"),
         (("LOW_GHE",), ("CAP_T",), -107, "overhang"),
@@ -620,17 +621,16 @@ def _build_cyrillic_kern(font, glyphs, added, designs, locations, varying, text_
         (("LOW_GHE",), ("P_PERIOD",), -180, "overhang"),
         (("LOW_GHE",), ("P_COMMA",), -160, "overhang"),
 
-        (("LOW_GHE_UP",), ("LOW_ROUND", "LOW_EO", "LOW_BE", "LOW_DL"), -35, "overhang"),
+        (("LOW_GHE_UP",), ("LOW_ROUND", "LOW_EO", "LOW_DL"), -28, "overhang"),
         (("LOW_GHE_UP",), ("P_PERIOD",), -150, "overhang"),
         (("LOW_GHE_UP",), ("P_COMMA",), -135, "overhang"),
 
         (("LOW_TE",), ("LOW_ROUND", "LOW_EO", "LOW_DL"), -50, "text_overhang"),
-        (("LOW_TE",), ("LOW_BE",), -20, "overhang"),
         (("LOW_TE",), ("LOW_STEM", "LOW_ACC"), -62, "text_overhang"),
         (("LOW_TE",), ("CAP_T", "CAP_Y_HOMO", "CAP_Y_CYR", "CAP_A", "CAP_DL"), -68, "overhang"),
         (("LOW_TE",), ("P_PERIOD", "P_COMMA"), -50, "overhang"),
 
-        (("LOW_Y", "LOW_Y_BREVE"), ("LOW_ROUND", "LOW_EO", "LOW_BE", "LOW_DL"), -48, "wedge"),
+        (("LOW_Y", "LOW_Y_BREVE"), ("LOW_ROUND", "LOW_EO", "LOW_DL"), -42, "wedge"),
         (("LOW_Y",), ("CAP_A",), -155, "wedge"),
         (("LOW_Y",), ("CAP_DL",), -130, "wedge"),
         (("LOW_Y",), ("CAP_T",), -110, "wedge"),
@@ -639,10 +639,10 @@ def _build_cyrillic_kern(font, glyphs, added, designs, locations, varying, text_
         (("LOW_Y",), ("CAP_DIAG",), -53, "wedge"),
         (("LOW_Y", "LOW_Y_BREVE"), ("P_PERIOD", "P_COMMA"), -120, "wedge"),
 
-        (("LOW_ROUND_O",), ("LOW_Y", "LOW_Y_BREVE", "LOW_EF"), -30, "wedge"),
-        (("LOW_ROUND_O",), ("LOW_X",), -48, "wedge"),
-        (("LOW_ROUND_O",), ("LOW_TE",), -43, "text_wedge"),
-        (("LOW_ROUND_O",), ("LOW_YA",), -34, "text_wedge"),
+        (("LOW_ROUND_O",), ("LOW_Y", "LOW_Y_BREVE", "LOW_EF"), -26, "wedge"),
+        (("LOW_ROUND_O",), ("LOW_X",), -44, "wedge"),
+        (("LOW_ROUND_O",), ("LOW_TE",), -24, "text_wedge"),
+        (("LOW_ROUND_O",), ("LOW_YA",), -28, "text_wedge"),
         (("LOW_ROUND_O",), ("CAP_A",), -45, "wedge"),
         (("LOW_ROUND_O",), ("CAP_DL",), -35, "wedge"),
         (("LOW_ROUND_O",), ("CAP_T",), -180, "overhang"),
@@ -655,8 +655,8 @@ def _build_cyrillic_kern(font, glyphs, added, designs, locations, varying, text_
         (("LOW_ROUND_O",), ("P_QUESTION",), -100, "wedge"),
 
         (("LOW_ROUND_E", "LOW_EO"), ("LOW_Y", "LOW_Y_BREVE"), -22, "wedge"),
-        (("LOW_ROUND_E", "LOW_EO"), ("LOW_X",), -32, "wedge"),
-        (("LOW_ROUND_E", "LOW_EO"), ("LOW_TE",), -46, "text_wedge"),
+        (("LOW_ROUND_E", "LOW_EO"), ("LOW_X",), -30, "wedge"),
+        (("LOW_ROUND_E", "LOW_EO"), ("LOW_TE",), -24, "text_wedge"),
         (("LOW_ROUND_E", "LOW_EO"), ("CAP_T",), -185, "overhang"),
         (("LOW_ROUND_E", "LOW_EO"), ("CAP_Y_HOMO",), -160, "overhang"),
         (("LOW_ROUND_E", "LOW_EO"), ("CAP_Y_CYR", "CAP_Y_BREVE"), -115, "overhang"),
@@ -669,7 +669,7 @@ def _build_cyrillic_kern(font, glyphs, added, designs, locations, varying, text_
         (("LOW_EF",), ("CAP_T", "CAP_Y_HOMO", "CAP_Y_CYR"), -55, "wedge"),
         (("LOW_EF",), ("P_PERIOD", "P_COMMA"), -25, "wedge"),
 
-        (("LOW_A",), ("LOW_TE",), -48, "text_wedge"),
+        (("LOW_A",), ("LOW_TE",), -26, "text_wedge"),
         (("LOW_A",), ("LOW_Y", "LOW_Y_BREVE"), -36, "wedge"),
         (("LOW_A",), ("LOW_X",), -20, "wedge"),
         (("LOW_A",), ("CAP_T",), -215, "overhang"),
@@ -677,13 +677,13 @@ def _build_cyrillic_kern(font, glyphs, added, designs, locations, varying, text_
         (("LOW_A",), ("CAP_Y_CYR", "CAP_Y_BREVE"), -145, "overhang"),
         (("LOW_A",), ("P_QUESTION",), -110, "wedge"),
 
-        (("LOW_K",), ("LOW_ROUND", "LOW_EO", "LOW_BE", "LOW_DL"), -31, "wedge"),
+        (("LOW_K",), ("LOW_ROUND", "LOW_EO", "LOW_DL"), -28, "wedge"),
         (("LOW_K",), ("CAP_ROUND",), -40, "wedge"),
         (("LOW_K",), ("CAP_T",), -107, "overhang"),
         (("LOW_K",), ("CAP_Y_HOMO",), -105, "overhang"),
         (("LOW_K",), ("CAP_Y_CYR", "CAP_Y_BREVE"), -75, "overhang"),
 
-        (("LOW_X",), ("LOW_ROUND", "LOW_EO", "LOW_BE", "LOW_DL"), -45, "wedge"),
+        (("LOW_X",), ("LOW_ROUND", "LOW_EO", "LOW_DL"), -40, "wedge"),
         (("LOW_X",), ("CAP_ROUND",), -21, "wedge"),
         (("LOW_X",), ("CAP_T",), -140, "overhang"),
         (("LOW_X",), ("CAP_Y_HOMO",), -125, "overhang"),
@@ -695,7 +695,7 @@ def _build_cyrillic_kern(font, glyphs, added, designs, locations, varying, text_
         (("LOW_ZE",), ("CAP_Y_CYR", "CAP_Y_BREVE"), -95, "overhang"),
 
         (("LOW_STEM", "LOW_L_STEM"), ("LOW_Y", "LOW_Y_BREVE"), -35, "wedge"),
-        (("LOW_STEM", "LOW_L_STEM"), ("LOW_TE",), -43, "text_wedge"),
+        (("LOW_STEM", "LOW_L_STEM"), ("LOW_TE",), -22, "text_wedge"),
         (("LOW_STEM", "LOW_L_STEM"), ("CAP_T",), -165, "overhang"),
         (("LOW_STEM", "LOW_L_STEM"), ("CAP_Y_HOMO",), -185, "overhang"),
         (("LOW_STEM", "LOW_L_STEM"), ("CAP_Y_CYR", "CAP_Y_BREVE"), -125, "overhang"),

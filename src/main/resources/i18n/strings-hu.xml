@@ -1931,6 +1931,13 @@
     <string name="mix_resume">Mix folytatása</string>
     <string name="mix_dislike">Nem tetszik</string>
     <string name="full_player_bg_style">Háttér stílus</string>
+    <string name="full_player_transition_enabled">Teljes képernyős animáció</string>
+    <string name="full_player_transition_enabled_desc">Animálja a teljes képernyős lejátszó megnyitását és bezárását.</string>
+    <string name="full_player_transition_adaptive">Adaptív átmenetszín</string>
+    <string name="full_player_transition_adaptive_desc">Átúszás a kiválasztott színbe. Kikapcsolva az alkalmazás témája érvényes.</string>
+    <string name="full_player_transition_source">Színforrás</string>
+    <string name="full_player_transition_background">Lejátszó háttere</string>
+    <string name="full_player_transition_cover">Borítókép</string>
     <string name="full_player_bg_apple_music">Apple Music</string>
     <string name="full_player_theme">Teljes képernyő stílusa</string>
     <string name="full_player_theme_apple_music">Apple Music</string>

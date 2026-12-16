@@ -6,6 +6,36 @@
 #    instance through the no-arg constructor to convert arguments and return values
 import json, os, sys, zipfile
 from classinfo import read as read_class
+
+target_os = sys.argv[3].lower() if len(sys.argv) > 3 else 'all'
+
+
+def keep_for_target_os(name):
+    if target_os in ('all', ''):
+        return True
+    if target_os != 'windows' and (
+        name.startswith('com.sun.jna.platform.win32.')
+        or name.startswith('io.github.vinceglb.filekit.dialogs.platform.windows.')
+    ):
+        return False
+    if target_os != 'mac' and (
+        name.startswith('com.sun.jna.platform.mac.')
+        or name.startswith('io.github.vinceglb.filekit.dialogs.platform.mac.')
+    ):
+        return False
+    if target_os not in ('linux', 'mac') and name.startswith('com.sun.jna.platform.unix.'):
+        return False
+    if target_os != 'linux' and (
+        name.startswith('com.sun.jna.platform.linux.')
+        or name.startswith('io.github.vinceglb.filekit.dialogs.platform.linux.')
+        or name.startswith('io.github.vinceglb.filekit.dialogs.platform.xdg.')
+    ):
+        return False
+    if name.startswith(('io.github.vinceglb.filekit.dialogs.platform.awt.', 'io.github.vinceglb.filekit.dialogs.platform.swing.')):
+        return False
+    return True
+
+
 cp = [l.strip() for l in open(sys.argv[1])]
 infos = {}
 for jar in cp:
@@ -29,10 +59,16 @@ def ancestors(cls, seen=None):
             if parent: ancestors(parent, seen)
     return seen
 
+
+# Leave entries unconditional for the active OS so JNA proxies, return-value NativeMapped
+# holders, and Structure fields instantiated by reflection before static reachability never deadlock;
+# foreign-OS packages are excluded up front by keep_for_target_os().
 out, counts = [], {'proxy': 0, 'structure': 0, 'callback': 0, 'mapped': 0}
 for cls, info in infos.items():
     up = ancestors(cls)
     name = cls.replace('/', '.')
+    if not keep_for_target_os(name):
+        continue
     if info['is_interface'] and 'com/sun/jna/Library' in up and cls != 'com/sun/jna/Library':
         out.append({"type": {"proxy": [name]}}); counts['proxy'] += 1
         out.append({"type": name, "allPublicMethods": True}); continue

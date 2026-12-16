@@ -1,0 +1,19 @@
+name: Scoop package lifecycle
+on:
+  push:
+    branches: [packaging/scoop]
+    paths: ['packaging/scoop/**', '.github/workflows/scoop-package-check.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  scoop:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Test with Scoop in a disposable local bucket
+        shell: pwsh
+        run: ./packaging/scoop/ci/test-scoop.ps1

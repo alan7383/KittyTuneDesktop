@@ -4,6 +4,17 @@
    "type": "org.bytedeco.ffmpeg.global.postproc",
    "allDeclaredFields": true,
    "allDeclaredConstructors": true
+  },
+  {
+   "condition": {
+    "typeReached": "dev.nucleusframework.window.tao.TaoWindow"
+   },
+   "type": "dev.nucleusframework.window.tao.TaoWindow",
+   "fields": [
+    {
+     "name": "pointerButtonListener"
+    }
+   ]
   }
  ]
 }
