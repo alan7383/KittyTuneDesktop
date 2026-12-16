@@ -84,6 +84,9 @@
    "type": "java.util.Collections$EmptyList",
    "allDeclaredConstructors": true,
    "allPublicConstructors": true
+  },
+  {
+   "type": "java.lang.Cloneable"
   }
  ]
 }

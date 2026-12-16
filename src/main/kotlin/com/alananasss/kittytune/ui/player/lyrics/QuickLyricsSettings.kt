@@ -69,6 +69,7 @@ import com.alananasss.kittytune.core.BackHandler
 import com.alananasss.kittytune.core.EscapableAlertDialog
 import com.alananasss.kittytune.core.str
 import com.alananasss.kittytune.data.local.FullPlayerBgStyle
+import com.alananasss.kittytune.data.local.FullPlayerTransitionColor
 import com.alananasss.kittytune.data.local.FullPlayerHeartSide
 import com.alananasss.kittytune.data.local.FullPlayerInfoAlign
 import com.alananasss.kittytune.data.local.FullPlayerLayout
@@ -418,6 +419,43 @@ private fun ColumnScope.LookTab(viewModel: PlayerViewModel, knobs: ModeKnobs, is
                 onSelect = { viewModel.updateFullPlayerBgStyle(it) },
                 sketch = { BackgroundSketch(it) },
             )
+        }
+        SwitchRow(
+            icon = Icons.Rounded.Fullscreen,
+            title = str("full_player_transition_enabled"),
+            subtitle = str("full_player_transition_enabled_desc"),
+            checked = viewModel.fullPlayerTransitionEnabled,
+            onChange = viewModel::updateFullPlayerTransitionEnabled,
+        )
+        AnimatedVisibility(viewModel.fullPlayerTransitionEnabled) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                SwitchRow(
+                    icon = Icons.Rounded.Palette,
+                    title = str("full_player_transition_adaptive"),
+                    subtitle = str("full_player_transition_adaptive_desc"),
+                    checked = viewModel.fullPlayerAdaptiveTransitionColor,
+                    onChange = viewModel::updateFullPlayerAdaptiveTransitionColor,
+                )
+                AnimatedVisibility(viewModel.fullPlayerAdaptiveTransitionColor) {
+                    ChoiceRow(icon = Icons.Rounded.Wallpaper, title = str("full_player_transition_source")) {
+                        ExpressiveConnectedButtonGroup(
+                            options = FullPlayerTransitionColor.entries,
+                            selectedOption = viewModel.fullPlayerTransitionColor,
+                            onOptionSelected = viewModel::updateFullPlayerTransitionColor,
+                            fillMaxWidth = true,
+                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp),
+                            labelProvider = {
+                                ChoiceLabel(
+                                    str(when (it) {
+                                        FullPlayerTransitionColor.BACKGROUND -> "full_player_transition_background"
+                                        FullPlayerTransitionColor.COVER -> "full_player_transition_cover"
+                                    })
+                                )
+                            },
+                        )
+                    }
+                }
+            }
         }
         // The layouts, the credit's alignment and the sleeve's feather and zoom are the Apple Music screen's.
         if (theme == com.alananasss.kittytune.data.local.FullPlayerTheme.APPLE_MUSIC) {

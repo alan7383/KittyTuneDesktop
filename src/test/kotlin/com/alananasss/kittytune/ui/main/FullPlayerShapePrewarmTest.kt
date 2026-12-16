@@ -1,8 +1,12 @@
+@file:OptIn(androidx.compose.ui.InternalComposeUiApi::class)
+
 package com.alananasss.kittytune.ui.main
 
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.asSkiaPath
+import androidx.compose.ui.platform.registerSkikoComposeImplementation
+import java.util.concurrent.FutureTask
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertTrue
@@ -15,9 +19,10 @@ class FullPlayerShapePrewarmTest {
 
     @Test
     fun prewarm_runs_off_the_ui_thread_and_the_shape_at_0_hides_the_whole_window() {
-        val worker = Thread { FullPlayerShapeTransition.prewarm() }
-        worker.start()
-        worker.join()
+        registerSkikoComposeImplementation()
+        val warmup = FutureTask { FullPlayerShapeTransition.prewarm() }
+        Thread(warmup).start()
+        warmup.get()
 
         val path = Path()
         for (seed in 0 until 60) {

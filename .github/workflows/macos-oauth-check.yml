@@ -56,6 +56,7 @@ jobs:
           --tests MacDockIconTest --tests LyricsSpringPlacementTest --tests AppIconRuntimeTest
           --tests GraphicsDevicesTest --tests PerformanceSettingsTest --tests OnnxNativeLoadTest
           -PdesktopOnly=true -Pkotlin.compiler.execution.strategy=in-process
+          '-Dorg.gradle.jvmargs=-Xmx4g -Dfile.encoding=UTF-8' --max-workers=2
           --no-daemon --no-configuration-cache --console=plain
       - name: Build GraalVM native DMG
         run: >-
