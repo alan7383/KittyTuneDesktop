@@ -72,8 +72,8 @@ object NativeRuntime {
         default("jna.nosys", "true")
         // The JVM build passes these as launcher options (build.gradle.kts, compose.desktop jvmArgs). An
         // option given to native-image only applies while the image is built, so they are set here.
-        // Without the limit Skia's GPU cache keeps ~90 MB more of Direct3D memory while playing.
-        default("skiko.gpu.resourceCacheLimit", (64L * 1024 * 1024).toString())
+        // Without the limit Skia's GPU cache holds onto large Direct3D/ANGLE backing pools while playing.
+        default("skiko.gpu.resourceCacheLimit", (16L * 1024 * 1024).toString())
         default("compose.application.configure.swing.globals", "true")
         default("ORT_DISABLE_TELEMETRY", "1")
         // The resources directory of the packaged build, so BundledFontFile finds shipped files beside the
@@ -194,4 +194,31 @@ object NativeRuntime {
 object NativeImageFlag {
     @JvmField
     val ACTIVE: Boolean = System.getProperty("org.graalvm.nativeimage.imagecode") != null
+}
+
+/** Replaced in the native image with Platform.includedIn(LINUX) so non-Linux targets fold Linux-only services out. */
+internal fun isLinuxPlatform(): Boolean = System.getProperty("os.name").lowercase().contains("linux")
+
+/**
+ * Creates a bounded daemon thread pool whose idle workers expire after [keepAliveSeconds],
+ * releasing per-thread committed stacks (`~1 MB` each on Windows) when background subsystems go idle.
+ */
+internal fun newBoundedDaemonExecutor(
+    name: String,
+    maxThreads: Int,
+    keepAliveSeconds: Long = 30L,
+): java.util.concurrent.ThreadPoolExecutor {
+    val seq = java.util.concurrent.atomic.AtomicInteger(1)
+    return java.util.concurrent.ThreadPoolExecutor(
+        maxThreads,
+        maxThreads,
+        keepAliveSeconds,
+        java.util.concurrent.TimeUnit.SECONDS,
+        java.util.concurrent.LinkedBlockingQueue(),
+    ) { task ->
+        val threadName = if (maxThreads == 1) name else "$name-${seq.getAndIncrement()}"
+        Thread(task, threadName).apply { isDaemon = true }
+    }.apply {
+        allowCoreThreadTimeOut(true)
+    }
 }

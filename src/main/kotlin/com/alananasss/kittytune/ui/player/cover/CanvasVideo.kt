@@ -29,7 +29,12 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 import org.bytedeco.ffmpeg.global.avutil
 import org.bytedeco.javacv.FFmpegFrameGrabber
-import org.bytedeco.javacv.Java2DFrameConverter
+import org.bytedeco.javacv.Frame
+import org.jetbrains.skia.ColorAlphaType
+import org.jetbrains.skia.ColorType
+import org.jetbrains.skia.Image as SkiaImage
+import org.jetbrains.skia.ImageInfo
+import java.nio.ByteBuffer
 import kotlin.math.max
 
 /** Decodes are app-wide and shared: every CanvasVideo showing one URL splits one stream. */
@@ -126,12 +131,11 @@ private suspend fun CoroutineScope.decodeCanvasFrames(
         val isApple = streamUrl.contains("apple.com") || streamUrl.contains("itunes.apple.com")
 
         var grabber: FFmpegFrameGrabber? = null
-        var converter: Java2DFrameConverter? = null
         try {
             grabber = openCanvasGrabber(streamUrl, isApple, clipEndMs != null, decodeSize = null)
 
             // A canvas is ambience, always drawn downscaled: decoding it full-res feeds
-            // full-size frames through H.264, a Java2D conversion and a Skia upload for
+            // full-size frames through H.264, pixel conversion and a Skia upload for
             // nothing. Probe once, reopen scaled when worth it.
             val probed = grabber.imageWidth to grabber.imageHeight
             val longest = max(probed.first, probed.second)
@@ -145,7 +149,6 @@ private suspend fun CoroutineScope.decodeCanvasFrames(
                 )
             }
 
-            converter = Java2DFrameConverter()
             val fps = grabber.frameRate.takeIf { it > 0 && it.isFinite() } ?: 30.0
             val targetFrameDelayMs = max(CANVAS_TARGET_FRAME_DELAY_MS, (1000.0 / fps).toLong())
 
@@ -167,10 +170,7 @@ private suspend fun CoroutineScope.decodeCanvasFrames(
                     if (frame == null) break
                 }
 
-                val bufferedImage = converter.convert(frame)
-                if (bufferedImage != null) {
-                    emit(bufferedImage.toComposeImageBitmap())
-                }
+                frameToComposeImageBitmap(frame)?.let(emit)
 
                 val elapsed = System.currentTimeMillis() - frameStart
                 val sleepMs = max(4L, targetFrameDelayMs - elapsed)
@@ -181,7 +181,6 @@ private suspend fun CoroutineScope.decodeCanvasFrames(
         } catch (e: Exception) {
             Logger.w("CanvasVideo", "Error decoding canvas video: ${e.javaClass.simpleName}")
         } finally {
-            runCatching { converter?.close() }
             runCatching {
                 grabber?.stop()
                 grabber?.release()
@@ -230,4 +229,70 @@ private fun openCanvasGrabber(
         runCatching { release() }
         throw e
     }
+}
+
+/**
+ * Converts a decoded JavaCV [Frame] (BGR24/BGRA/GRAY8) directly into a Compose [ImageBitmap]
+ * via Skia without instantiating `java.awt.image.BufferedImage` (which would load AWT).
+ */
+internal fun frameToComposeImageBitmap(frame: Frame?): ImageBitmap? {
+    if (frame == null) return null
+    val buffers = frame.image ?: return null
+    if (buffers.isEmpty()) return null
+    val width = frame.imageWidth
+    val height = frame.imageHeight
+    val channels = frame.imageChannels
+    if (width <= 0 || height <= 0) return null
+    if (channels != 1 && channels != 3 && channels != 4) return null
+
+    val src = (buffers[0] as? ByteBuffer)?.duplicate() ?: return null
+    val rowBytesNeeded = width * channels
+    val stride = max(frame.imageStride, rowBytesNeeded)
+    val minBytes = (height - 1) * stride + rowBytesNeeded
+    if (src.capacity() < minBytes) return null
+
+    val bgra = ByteArray(width * height * 4)
+    val row = ByteArray(rowBytesNeeded)
+    var dstOff = 0
+    for (y in 0 until height) {
+        src.position(y * stride)
+        src.get(row, 0, rowBytesNeeded)
+        when (channels) {
+            3 -> {
+                var s = 0
+                for (x in 0 until width) {
+                    bgra[dstOff] = row[s]
+                    bgra[dstOff + 1] = row[s + 1]
+                    bgra[dstOff + 2] = row[s + 2]
+                    bgra[dstOff + 3] = 0xFF.toByte()
+                    s += 3
+                    dstOff += 4
+                }
+            }
+            4 -> {
+                var s = 0
+                for (x in 0 until width) {
+                    bgra[dstOff] = row[s]
+                    bgra[dstOff + 1] = row[s + 1]
+                    bgra[dstOff + 2] = row[s + 2]
+                    bgra[dstOff + 3] = row[s + 3]
+                    s += 4
+                    dstOff += 4
+                }
+            }
+            else -> {
+                for (x in 0 until width) {
+                    val v = row[x]
+                    bgra[dstOff] = v
+                    bgra[dstOff + 1] = v
+                    bgra[dstOff + 2] = v
+                    bgra[dstOff + 3] = 0xFF.toByte()
+                    dstOff += 4
+                }
+            }
+        }
+    }
+
+    val info = ImageInfo(width, height, ColorType.BGRA_8888, ColorAlphaType.OPAQUE)
+    return SkiaImage.makeRaster(info, bgra, width * 4).toComposeImageBitmap()
 }
