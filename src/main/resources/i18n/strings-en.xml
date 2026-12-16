@@ -1968,6 +1968,13 @@
     <string name="mix_resume">Resume mix</string>
     <string name="mix_dislike">I don\'t like this</string>
     <string name="full_player_bg_style">Background style</string>
+    <string name="full_player_transition_enabled">Full-screen animation</string>
+    <string name="full_player_transition_enabled_desc">Animate entering and leaving the full-screen player.</string>
+    <string name="full_player_transition_adaptive">Adaptive transition color</string>
+    <string name="full_player_transition_adaptive_desc">Blend into the selected color. Turn off to use the app theme.</string>
+    <string name="full_player_transition_source">Color source</string>
+    <string name="full_player_transition_background">Player background</string>
+    <string name="full_player_transition_cover">Cover artwork</string>
     <string name="full_player_bg_apple_music">Apple Music</string>
     <string name="full_player_theme">Full screen look</string>
     <string name="full_player_theme_apple_music">Apple Music</string>

@@ -23,6 +23,7 @@ import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import com.alananasss.kittytune.core.str
@@ -43,6 +44,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.runtime.collectAsState
@@ -50,8 +52,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -74,10 +79,15 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.alananasss.kittytune.core.AppInstance
+import com.alananasss.kittytune.core.AppWindowState
+import com.alananasss.kittytune.data.local.FullPlayerTransitionColor
 import com.alananasss.kittytune.ui.home.ChartsViewModel
 import com.alananasss.kittytune.ui.home.HomeViewModel
 import com.alananasss.kittytune.ui.library.LibraryViewModel
 import com.alananasss.kittytune.ui.player.PlayerViewModel
+import com.alananasss.kittytune.ui.player.fullPlayerBackgroundTransitionColor
+import com.alananasss.kittytune.ui.player.rememberFullPlayerPalette
+import com.alananasss.kittytune.ui.theme.ThemeState
 import com.alananasss.kittytune.ui.common.CoverViewerOverlay
 
 /**
@@ -129,18 +139,28 @@ private val FULLSCREEN_WARM_PROGRESS = floatArrayOf(0.25f, 0.5f, 0.7f, 0.85f, 0.
  * frame is at that pace when it is under 1.6 times as long: 6.7 ms at 240 Hz, 27 ms at 60 Hz. A fixed 25 ms let the
  * first way in start on frames of 22 ms, at 240 Hz, with a 37 ms one right behind.
  */
-private suspend fun awaitSettledFrames() {
-    val start = androidx.compose.runtime.withFrameNanos { it }
+private suspend fun awaitSettledFrames(drawnSize: () -> Size) {
+    val start = withFrameNanos { it }
     var last = start
+    var size = Size.Zero
     var shortest = Long.MAX_VALUE
     var calm = 0
     while (true) {
-        val now = androidx.compose.runtime.withFrameNanos { it }
+        val now = withFrameNanos { it }
+        if (now - start >= FULLSCREEN_WARMUP_CAP_NS) return
+        val currentSize = drawnSize()
+        if (currentSize != size) {
+            size = currentSize
+            last = now
+            shortest = Long.MAX_VALUE
+            calm = 0
+        }
         val frame = now - last
+        if (size.isEmpty() || frame < 2_500_000L) continue
         last = now
-        if (frame >= 2_500_000L && frame < shortest) shortest = frame
-        calm = if (shortest != Long.MAX_VALUE && frame * 10 < shortest * 16) calm + 1 else 0
-        if (calm >= 3 || now - start >= FULLSCREEN_WARMUP_CAP_NS) return
+        shortest = minOf(frame, shortest)
+        calm = if (frame * 10 < shortest * 16) calm + 1 else 0
+        if (calm >= 3) return
     }
 }
 
@@ -636,7 +656,8 @@ private fun MainAccountScreen(playerViewModel: PlayerViewModel) {
     val fullPlayerTransition = remember { FullPlayerShapeTransition() }
     val reveal = fullPlayerTransition.progress
     // The shapes are built and the drawing code run once off the UI thread now, not on the first way in.
-    LaunchedEffect(Unit) {
+    LaunchedEffect(playerViewModel.fullPlayerTransitionEnabled) {
+        if (!playerViewModel.fullPlayerTransitionEnabled) return@LaunchedEffect
         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
             runCatching { FullPlayerShapeTransition.prewarm() }
         }
@@ -1863,7 +1884,18 @@ private fun MainAccountScreen(playerViewModel: PlayerViewModel) {
     // [RaiseGpuCacheForTransition].
     var fullPlayerMoving by remember { mutableStateOf(false) }
     LaunchedEffect(playerViewModel.isLyricsFullScreen) {
+        val animate = playerViewModel.fullPlayerTransitionEnabled
         if (playerViewModel.isLyricsFullScreen) {
+            if (!fullPlayerShown && playerViewModel.uiCurrentTrack == null) {
+                playerViewModel.isLyricsFullScreen = false
+                return@LaunchedEffect
+            }
+            if (!animate) {
+                reveal.snapTo(1f)
+                fullPlayerShown = true
+                coveredByFullPlayer = true
+                return@LaunchedEffect
+            }
             fullPlayerShown = true
             fullPlayerMoving = true
             // Before the clock starts, the player is composed, laid out at the window's full-screen size and drawn
@@ -1873,15 +1905,16 @@ private fun MainAccountScreen(playerViewModel: PlayerViewModel) {
             // into them and skipped ahead each time, which is what made the first way in stutter and only the
             // first. So it waits for the frames to come at an even pace again, as long as that takes up to a cap:
             // a few frames when everything is warm, a short pause before a smooth start when it is not.
-            if (reveal.value == 0f) {
-                fullPlayerTransition.warming = true
-                try {
-                    awaitSettledFrames()
-                } finally {
-                    fullPlayerTransition.warming = false
-                }
-            }
             try {
+                if (reveal.value == 0f) {
+                    fullPlayerTransition.warmedSize = Size.Zero
+                    fullPlayerTransition.warming = true
+                    try {
+                        awaitSettledFrames { fullPlayerTransition.warmedSize }
+                    } finally {
+                        fullPlayerTransition.warming = false
+                    }
+                }
                 reveal.animateTo(
                     1f,
                     androidx.compose.animation.core.tween(FULLSCREEN_ENTER_MS, easing = FullPlayerShapeTransition.EnterEasing),
@@ -1892,6 +1925,11 @@ private fun MainAccountScreen(playerViewModel: PlayerViewModel) {
             coveredByFullPlayer = true
         } else if (fullPlayerShown) {
             coveredByFullPlayer = false
+            if (!animate) {
+                reveal.snapTo(0f)
+                fullPlayerShown = false
+                return@LaunchedEffect
+            }
             // The same curve as the way in, run backwards: the app grows back from the middle over the theme's
             // colour, and the shape is past every corner exactly as the animation ends.
             fullPlayerMoving = true
@@ -1900,6 +1938,8 @@ private fun MainAccountScreen(playerViewModel: PlayerViewModel) {
                     0f,
                     androidx.compose.animation.core.tween(FULLSCREEN_EXIT_MS, easing = FullPlayerShapeTransition.ExitEasing),
                 )
+                // Draw the fully revealed app at fullscreen size before restoring the window.
+                withFrameNanos { }
             } finally {
                 fullPlayerMoving = false
             }
@@ -1909,10 +1949,20 @@ private fun MainAccountScreen(playerViewModel: PlayerViewModel) {
         }
     }
     if (fullPlayerShown) {
+        DisposableEffect(Unit) {
+            AppWindowState.fullScreen = true
+            onDispose { AppWindowState.fullScreen = false }
+        }
         if (fullPlayerMoving) RaiseGpuCacheForTransition()
         val cutout = remember { androidx.compose.ui.graphics.Path() }
-        // The overview's solid backdrop (colPrimaryContainer there): the user's Material You colour around the shape.
-        val backdropColor = MaterialTheme.colorScheme.primaryContainer
+        val palette = rememberFullPlayerPalette()
+        val themeColor = MaterialTheme.colorScheme.primaryContainer
+        val transitionColor = if (fullPlayerMoving && playerViewModel.fullPlayerAdaptiveTransitionColor) {
+            when (playerViewModel.fullPlayerTransitionColor) {
+                FullPlayerTransitionColor.BACKGROUND -> fullPlayerBackgroundTransitionColor(playerViewModel, palette)
+                FullPlayerTransitionColor.COVER -> ThemeState.coverSeedColor?.let { Color(it) }
+            }
+        } else null
         // Out here it is not under the root that notes where the pointer pressed, so the track menu opened at the
         // last press made somewhere else: to the left of its three dots, as if the player were not full screen.
         Box(
@@ -1951,11 +2001,14 @@ private fun MainAccountScreen(playerViewModel: PlayerViewModel) {
                                     blendMode = androidx.compose.ui.graphics.BlendMode.DstOut,
                                 )
                             }
+                            fullPlayerTransition.warmedSize = size
                         }
                     }
                 }
                 .notePointerPresses()
-                .background(backdropColor)
+                .drawBehind {
+                    drawRect(fullPlayerTransition.backdropColor(themeColor, transitionColor, reveal.value))
+                }
         ) {
         // The player itself fades in over the colour once the shape has mostly closed, and out first on the way back.
         // While warming it is drawn half-opaque rather than not at all, so that every picture, shader and layer is
@@ -1969,15 +2022,8 @@ private fun MainAccountScreen(playerViewModel: PlayerViewModel) {
         }) {
         com.alananasss.kittytune.ui.player.FullPlayerScreen(
             viewModel = playerViewModel,
-            onExitFullScreen = {
-                playerViewModel.isLyricsFullScreen = false
-                // Said here as well as on disposal. Disposal happens at the *end* of the exit animation, so
-                // relying on it alone left the window full screen for a fifth of a second after the view had
-                // gone — and if the window manager missed that one change, for good: "quand on quitte le mode
-                // fullscreen il faut qu'il arrête le mode fullscreen" (issue #33). Asking twice is harmless
-                // and the effect that applies it is idempotent.
-                com.alananasss.kittytune.core.AppWindowState.fullScreen = false
-            },
+            palette = palette,
+            onExitFullScreen = { playerViewModel.isLyricsFullScreen = false },
         )
         }
         }
