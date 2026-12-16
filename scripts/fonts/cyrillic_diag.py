@@ -216,7 +216,7 @@ def _draw_i_lower(d):
 
     st = min(m.n_stem * (1.0 - 0.035 * wt), w * 0.39)
     gap = max(20.0, w - 2.0 * st)
-    diag_w = min(st * (0.89 - 0.04 * wt), max(22.0, gap * 0.84))
+    diag_w = min(st * (0.90 - 0.13 * wt), max(22.0, gap * 0.78))
     trap = min(8.0, st * 0.055)
     apex_w = min(6.0, st * 0.14)
 
@@ -427,21 +427,31 @@ def _k_branch_contours(
 
 
 def _draw_zhe_branches(p, m, stem_w, weight):
-    """Draw two mirrored forks whose outer diagonals meet at mid-height."""
+    """Draw two mirrored forks with truly parallel X/x-matched diagonals meeting at mid-height."""
     right = Outline(0)
     waist = p.top * 0.50
     half_width = p.width * 0.5
-    overshoot_x = min(stem_w * 0.16, half_width * 0.08) * m.roundness * weight
+    overshoot_x = min(stem_w * 0.14, half_width * 0.07) * m.roundness * weight
     span = half_width + overshoot_x
-    # Follow the stroke weight of X/x away from the central join. Preserve a
-    # smaller amount of thinning where the branches and stem share ink.
-    contrast = 0.96 - 0.09 * weight if p.cap else 0.91 - 0.055 * weight
-    diagonal = min(stem_w * contrast, span * 0.38)
-    tip_width = min(diagonal * hypot(span, waist) / waist, span * (0.60 if p.cap else 0.58))
+    # Match native X/x diagonal contrast cleanly across all weights and widths (no pinch at waist or wdth=151).
+    contrast = (0.95 - 0.08 * weight) if p.cap else (0.92 - 0.08 * weight)
+    diagonal = min(stem_w * contrast, span * 0.44)
     tip_x = p.mid + span
-    root_x = p.mid + stem_w * 0.22
-    joint = (p.mid + stem_w * 0.50 + diagonal * 0.22, waist)
-    join_half = min(diagonal * 0.61, waist * 0.23)
+    root_x = p.mid + stem_w * 0.20
+    # Anchor outer waist joint cleanly outside center stem so inner/outer diagonal edges are genuinely parallel.
+    joint_x = p.mid + stem_w * 0.50 + min(diagonal * 0.24, (span - stem_w * 0.50) * 0.24)
+    joint = (joint_x, waist)
+
+    dx_edge = max(12.0, tip_x - joint_x)
+    dy_edge = waist
+    edge_len = hypot(dx_edge, dy_edge)
+    # Horizontal cut width at y=top/0 corresponding to exact perpendicular stroke thickness `diagonal`.
+    tip_width = min(diagonal * edge_len / dy_edge, span * (0.64 if p.cap else 0.62))
+    # Parallel inner line shifted left by tip_width: compute exact y-intercept at x = root_x.
+    # For upper branch: y_in(x) = top - (tip_x - tip_width - x) * (dy_edge / dx_edge)
+    # Slight optical waist trim only when stem + branch ink overlap heavily at wght=900..1000.
+    raw_root_y = p.top - (tip_x - tip_width - root_x) * (dy_edge / dx_edge)
+    join_half = _clamp(raw_root_y - waist, max(6.0, diagonal * 0.36), waist * 0.46)
     roots = [(root_x, waist + join_half), (root_x, waist - join_half)]
 
     terminals = []
@@ -461,6 +471,7 @@ def _draw_zhe_branches(p, m, stem_w, weight):
     _append_cw(right, [(*roots[0], True), *upper, (*joint, True), *reversed(lower), (*roots[1], True)])
     p.outline.add(right.transform(sx=-1.0, dx=2.0 * p.mid))
     p.outline.add(right)
+    return tip_x - tip_width * 0.5, tip_width
 
 
 def _zhe_form(d, cap, *, crossing_diagonals=False):
@@ -480,13 +491,14 @@ def _zhe_form(d, cap, *, crossing_diagonals=False):
     st = min(st, p.width * 0.31)
     p.stem(p.mid - st * 0.5, weight=st / p.v)
     if crossing_diagonals:
-        _draw_zhe_branches(p, m, st, wt)
+        p._zhe_tip_anchor = _draw_zhe_branches(p, m, st, wt)
     else:
         half_span = p.width * 0.5
         arm_w = min(st * (0.84 - 0.14 * wt), half_span * 0.44)
         leg_w = min(st * (0.88 - 0.14 * wt), half_span * 0.46)
         _k_branch_contours(p, p.mid, -1.0, p.top, 0.0, p.left, st, arm_w, leg_w, m, cap=cap)
-        _k_branch_contours(p, p.mid, 1.0, p.top, 0.0, p.right, st, arm_w, leg_w, m, cap=cap)
+        _, _, tip_cx, tip_w = _k_branch_contours(p, p.mid, 1.0, p.top, 0.0, p.right, st, arm_w, leg_w, m, cap=cap)
+        p._zhe_tip_anchor = (tip_cx, tip_w)
     return p
 
 
@@ -519,38 +531,36 @@ def _draw_m_lower(d):
 
     st = min(st_base * (0.98 - 0.03 * wt), w * 0.29)
     inner_gap = max(24.0, w - 2.0 * st)
-    diag_w = min(st * (0.86 - 0.09 * wt), inner_gap * 0.54)
+    diag_w = min(st * (0.88 - 0.11 * wt), inner_gap * 0.50)
     trap = min(8.0, st * 0.055)
     ink_apex = min(6.0, st * 0.14)
 
     cond_lift = max(0.0, (100.0 - m.wdth) / 75.0) * wt * 0.10
     w_light = _clamp(st_base / 170.0, 0.0, 1.0)
-    valley_y = h * (0.04 + 0.14 * w_light + 0.18 * wt + cond_lift)
-    valley_y = _clamp(valley_y, 12.0, h * 0.52)
+    valley_y = h * (0.05 + 0.15 * w_light + 0.19 * wt + cond_lift)
+    valley_y = _clamp(valley_y, 12.0, h * 0.54)
     apex_top_half = min(4.0, inner_gap * 0.08)
 
     # Top diagonal shoulder matches M (~1.35 * stem at 400, narrowing cleanly in black/condensed).
-    top_sh = min(w * 0.43, st + max(18.0, min(st * 0.40, inner_gap * 0.24)))
-    bot_apex_half = max(3.5, min(diag_w * 0.45, inner_gap * 0.20))
+    top_sh = min(w * 0.43, st + max(18.0, min(st * 0.38, inner_gap * 0.24)))
+    bot_apex_half = max(3.5, min(diag_w * 0.44, inner_gap * 0.19))
 
-    # Diagonal line from top shoulder to valley apex and bottom V-apex to inner stem inktrap.
+    # Diagonal line from top shoulder to valley apex and truly parallel lower edge to bottom V-apex.
     x_li = l + st
     x_ri = r - st
-    # Lower edge parallel to upper diagonal at perpendicular offset diag_w.
     l_u0, l_u1 = (l + top_sh, h), (p.mid - apex_top_half, valley_y)
-    dx_d, dy_d, len_d = _unit(l_u1[0] - l_u0[0], l_u1[1] - l_u0[1])
-    # Downward-left normal from upper edge to lower edge: (dy_d, -dx_d) since dx_d > 0, dy_d < 0 -> wait:
-    # (-dy_d, dx_d) points (-(-), +) -> no, (dy_d, -dx_d) points (-, -): left and down!
+    dx_d, dy_d, _ = _unit(l_u1[0] - l_u0[0], l_u1[1] - l_u0[1])
     nx_l, ny_l = dy_d, -dx_d
     if nx_l > 0:
         nx_l, ny_l = -nx_l, -ny_l
+    # Lower edge strictly parallel to upper diagonal passing through (p.mid - bot_apex_half, 0.0)
+    # with exact perpendicular separation diag_w at the inner stem join.
     l_d0 = (l_u0[0] + nx_l * diag_w, l_u0[1] + ny_l * diag_w)
     l_d1 = (l_u1[0] + nx_l * diag_w, l_u1[1] + ny_l * diag_w)
-
-    # Anchor lower diagonal edge through (p.mid - bot_apex_half, 0) while preserving thickness.
     x_at_zero = _line_x_at_y(l_d0, l_d1, 0.0)
+    # Keep lower edge strictly parallel to (dx_d, dy_d) by translating horizontally to the exact bottom apex.
     shift_x = (p.mid - bot_apex_half) - x_at_zero
-    l_b0 = (l_d0[0] + shift_x * 0.5, l_d0[1])
+    l_b0 = (l_d0[0] + shift_x, l_d0[1])
     l_b1 = (p.mid - bot_apex_half, 0.0)
 
     notch_y = _clamp(
@@ -615,12 +625,13 @@ def _draw_u_cap(d):
     p_fork_x = (fork_l[0] + fork_r[0]) * 0.5
     w_fork = max(2.0, fork_r[0] - fork_l[0])
 
-    tip_width = min(w_fork * 0.91, max(m.H_stem * 0.84, m.H_bar * 0.92))
-    tip_roundness = 0.24 + 0.76 * m.roundness
+    tip_width = min(w_fork * 0.94, max(m.H_stem * 0.90, m.H_bar * 0.96))
+    # Crisp flat terminal at ROND=0, true semicircular pill cap at ROND=100.
+    tip_roundness = m.roundness
     x_left_bound = min(x for x, _, _ in c0[1:9])
     x_end = _clamp(
-        x_left_bound + tip_width * (0.20 + tip_roundness * 0.50),
-        m.Y_adv * 0.06, max(m.Y_adv * 0.08, fork_l[0] - 24.0),
+        x_left_bound + tip_width * (0.16 + tip_roundness * 0.50),
+        m.Y_adv * 0.05, max(m.Y_adv * 0.08, fork_l[0] - 24.0),
     )
     y_end = tip_width * 0.50 - m.rond_ov_cap
 
@@ -640,19 +651,18 @@ def _u_cap_single_contour(c0, tip_width, x_end, y_end, tip_roundness):
     p_out_end = (x_end, y_end - hw1)
     p_in_end = (x_end, y_end + hw1)
 
-    # Outer & inner cubics with strict control-point dominance: co_k.x >= ci_k.x and co_k.y <= ci_k.y
-    # guarantees zero curve crossing even at wght=1 hairlines (fork width = 2u) and opsz=144 wght=1000.
+    # Smooth sweeping outer & inner cubics with control-point dominance (no abrupt elbow kink or hairline crossing).
     dx_out = max(10.0, fork_r[0] - p_out_end[0])
     dy_out = max(10.0, fork_r[1] - p_out_end[1])
-    co2 = (p_out_end[0] + dx_out * 0.54, p_out_end[1])
+    co2 = (p_out_end[0] + dx_out * 0.46, p_out_end[1])
 
     dx_in = max(8.0, fork_l[0] - p_in_end[0])
     in_end_y = min(p_in_end[1], fork_l[1] - max(1.0, min(18.0, fork_l[1] * 0.03)))
     p_in_adj = (p_in_end[0], in_end_y)
     dy_in = max(2.0, fork_l[1] - in_end_y)
-    ci1 = (p_in_adj[0] + dx_in * 0.48, in_end_y)
-    ci2 = (fork_l[0] - dx_in * 0.08, in_end_y + dy_in * 0.46)
-    co1 = (max(ci2[0], fork_r[0] - dx_out * 0.17), p_out_end[1] + dy_out * 0.44)
+    ci1 = (p_in_adj[0] + dx_in * 0.42, in_end_y)
+    ci2 = (fork_l[0] - dx_in * 0.14, in_end_y + dy_in * 0.44)
+    co1 = (max(ci2[0], fork_r[0] - dx_out * 0.24), p_out_end[1] + dy_out * 0.42)
 
     steps = 8
     pts_outer, pts_inner = [], []
@@ -711,7 +721,7 @@ def _draw_straight_y_and_bar(d):
     y_stem_top = max(y for _, y, _ in yc1)
     stem_cx = (min(x for x, _, _ in yc1) + max(x for x, _, _ in yc1)) * 0.5
     y_bar = 0.46 * min(y_crotch, y_stem_top)
-    bar_h = min(m.E_mid * 0.88, max(20.0, y_bar * 0.65))
+    bar_h = min(m.H_bar * 0.90, max(24.0, y_bar * 0.85))
     half_bw = min(m.Y_adv * 0.27, m.H_stem * 1.40)
 
     p_big = Letter.from_metrics(m, cap=True, width=1.0)
@@ -725,8 +735,8 @@ def _draw_straight_y_and_bar(d):
     d.put("Ұ", p_big)
 
     # ұ (lowercase): ү + horizontal bar cleanly centered on descender stem below baseline.
-    y_bar_low = m.desc_y * 0.41
-    bar_h_low = min(m.o_top * 0.80, abs(m.desc_y) * 0.32)
+    y_bar_low = m.desc_y * 0.44
+    bar_h_low = min(m.o_top * 0.88, abs(m.desc_y) * 0.48)
     half_bw_low = min(y_native.advance * 0.27, m.n_stem * 1.38)
 
     p_low = Letter.from_metrics(m, cap=False, width=1.0)
@@ -741,16 +751,17 @@ def _draw_straight_y_and_bar(d):
 
 
 def _draw_che_body(p, l, r, m, cap):
-    """Draw right stem + u-matched 2-handle cup of Ч/ч without self-intersections."""
+    """Draw right stem + U/u-matched 2-handle cup of Ч/ч without self-intersections."""
     wt = _wt(m, cap)
     st = min(m.stem(cap) * (1.0 - 0.03 * wt), (r - l) * 0.42)
     p.stem(r - st, weight=st / p.v)
 
-    waist_y = p.top * (0.39 - 0.04 * wt)
-    cup_bar = (m.E_mid * 0.94 if cap else (0.55 * m.o_top + 0.45 * m.e_bar))
+    waist_y = p.top * ((0.425 if cap else 0.41) - 0.03 * wt)
+    # Match native Google Sans Flex U/u bottom arc thickness (never thin with closed-eye e_bar).
+    cup_bar = (m.O_top * (0.94 - 0.06 * wt)) if cap else (m.o_top * (0.96 - 0.10 * wt))
     cup_bar = min(cup_bar, (p.top - waist_y) * 0.56)
-    leg_w = min(st * 0.96, (r - l) * 0.40)
-    arch_ov = (m.cap_ov if cap else m.low_ov) * 0.35
+    leg_w = min(st * 0.98, (r - l) * 0.40)
+    arch_ov = (m.cap_ov if cap else m.low_ov) * 0.45
     join_x = r - st * 0.52
 
     p.curved_arch(
@@ -760,7 +771,7 @@ def _draw_che_body(p, l, r, m, cap):
         waist_y,
         leg_w=leg_w,
         top_bar=cup_bar,
-        join_frac=0.50 if cap else 0.55,
+        join_frac=0.52 if cap else 0.54,
         arch_ov=arch_ov,
         bottom_y=p.tip,
         inktrap=True,
@@ -972,9 +983,10 @@ def _draw_zhe_x_derived(d):
         desc_w = st * (0.74 - 0.08 * wt)
         y_join = min(st * 0.45, top_h * 0.10)
 
-        # Җ / җ retain the leg geometry used by the descender join.
-        zhe = _zhe_form(d, cap).outline
-        leg_cx, leg_w = _k_leg_anchor(zhe.contours[4], y_join)
+        # Җ / җ match Ж / ж crossing-diagonal branches with a clean bottom-right descender.
+        zhe_p = _zhe_form(d, cap, crossing_diagonals=True)
+        zhe = zhe_p.outline
+        leg_cx, leg_w = zhe_p._zhe_tip_anchor
         p = Letter.from_metrics(m, cap=cap, width=1.0)
         p.outline = zhe
         dw = min(desc_w, leg_w * 0.72)
@@ -1052,15 +1064,15 @@ def _draw_che_m_n_k_hook_derived(d):
         p.stem(bar_cx - bar_w * 0.5, bottom=top_h * 0.20, top=top_h * 0.74, weight=bar_w / p.v)
         d.put("Ҹ" if cap else "ҹ", p)
 
-        # Ӌ / ӌ (Ч/ч + left-curling hook descender, bounded >= -350)
+        # Ӌ / ӌ (Ч/ч + left-curling hook descender, bounded >= -370)
         che_out = d.get("Ч" if cap else "ч").copy()
         cl, _, cr, _ = che_out.bounds()
         p = Letter.from_metrics(m, cap=cap, width=1.0)
         p.outline = che_out
-        y_bot_outer = -(260.0 if cap else 208.0) - 0.12 * st
-        hook_w = min(st * (0.76 - 0.08 * wt), abs(y_bot_outer) * 0.60, max(12.0, (cr - cl) * 0.28))
+        y_bot_outer = -(285.0 if cap else 235.0) - 0.16 * st
+        hook_w = min(st * (0.84 - 0.06 * wt), abs(y_bot_outer) * 0.72, max(12.0, (cr - cl) * 0.34))
         sx = cr - st * 0.50
-        curl_len = min(max(hook_w * 1.20, st * 1.10), abs(y_bot_outer) * 1.25)
+        curl_len = min(max(hook_w * 1.25, st * 1.15), abs(y_bot_outer) * 1.30)
         _append_j_hook_cw(
             p, sx, min(st * 0.45, top_h * 0.10), y_bot_outer,
             sx - curl_len, hook_w, m, dir_x=-1.0,
@@ -1072,7 +1084,7 @@ def _draw_che_m_n_k_hook_derived(d):
         _, _, er, _ = em_out.bounds()
         p = Letter.from_metrics(m, cap=cap, width=1.0)
         p.outline = em_out
-        shelf_h = min(m.E_mid if cap else m.o_top, top_h * 0.14) * 0.85
+        shelf_h = min(m.H_bar if cap else m.o_top, top_h * 0.18) * 0.90
         ext_r = st * 0.16
         p.bar(er - st * 0.5, shelf_h * 0.5, er + ext_r, thickness=shelf_h,
               corner_radii=(0.0, 0.0, min(shelf_h * 0.45 * m.roundness, 28.0), 0.0),
@@ -1081,7 +1093,7 @@ def _draw_che_m_n_k_hook_derived(d):
         p.outline.advance += ext_r
         d.put("Ӎ" if cap else "ӎ", p)
 
-        # Ӄ / ӄ (Ka with hook — fix -657 overflow -> strictly bounded >= -350!)
+        # Ӄ / ӄ (Ka with hook — strong bounded hook across all weights)
         p = d.adv_letter(cap, adv_ratio=0.82 if cap else 0.78, ref="K" if cap else "k", right=48.0)
         l, r, h = p.left, p.right, p.top
         st_k = min(st, p.width * 0.38)
@@ -1104,8 +1116,8 @@ def _draw_che_m_n_k_hook_derived(d):
         )
         _append_cw(p.outline, [(inner_x, arm_in_bot, True), (inner_x, arm_in_top, True)] + arm_cap)
         # Bounded curved hook dropping from fork and curling left (analytic CW, ROND 0..100 clean)
-        y_bot_outer = -(280.0 if cap else 220.0) - 0.12 * st_k
-        hook_w = min(st_k * (0.76 - 0.10 * wt), span * 0.38, abs(y_bot_outer) * 0.56)
+        y_bot_outer = -(300.0 if cap else 245.0) - 0.16 * st_k
+        hook_w = min(st_k * (0.84 - 0.06 * wt), span * 0.42, abs(y_bot_outer) * 0.70)
         hw = hook_w * 0.5
         r_tip = hw * m.roundness
         y_bot_in = y_bot_outer + hook_w
@@ -1148,15 +1160,15 @@ def _draw_che_m_n_k_hook_derived(d):
         )
         d.put("Ӄ" if cap else "ӄ", p)
 
-        # Ӈ / ӈ (Н/н + bounded curved descender hook, fix -578 overflow -> >= -350!)
+        # Ӈ / ӈ (Н/н + bounded curved descender hook)
         n_src = d.get("Н" if cap else "н").copy()
         nl, _, nr, _ = n_src.bounds()
         p = Letter.from_metrics(m, cap=cap, width=1.0)
         p.outline = n_src
-        y_bot_outer = -(275.0 if cap else 215.0) - 0.14 * st
-        hook_w = min(st * (0.82 - 0.08 * wt), (nr - nl) * 0.32, abs(y_bot_outer) * 0.60)
+        y_bot_outer = -(295.0 if cap else 240.0) - 0.16 * st
+        hook_w = min(st * (0.86 - 0.06 * wt), (nr - nl) * 0.36, abs(y_bot_outer) * 0.72)
         sx = nr - st * 0.50
-        curl_len = min(max(hook_w * 1.20, (nr - nl) * 0.42), abs(y_bot_outer) * 1.25)
+        curl_len = min(max(hook_w * 1.25, (nr - nl) * 0.44), abs(y_bot_outer) * 1.30)
         _append_j_hook_cw(
             p, sx, min(st * 0.45, top_h * 0.10), y_bot_outer,
             sx - curl_len, hook_w, m, dir_x=-1.0,
@@ -1168,7 +1180,7 @@ def _draw_che_m_n_k_hook_derived(d):
         _, _, er, _ = em_out.bounds()
         p = Letter.from_metrics(m, cap=cap, width=1.0)
         p.outline = em_out
-        bar_h = m.E_mid if cap else m.o_top
+        bar_h = m.H_bar if cap else m.o_top
         ext_r = max(st * 1.10, (295.0 if cap else 236.0) * (p.outline.advance / (1732.0 if cap else 1378.0)))
         p.bar(
             er - st * 0.62, top_h - bar_h * 0.5, er + ext_r,
@@ -1183,16 +1195,16 @@ def _draw_che_m_n_k_hook_derived(d):
         l, r, h = p.left, p.right, p.top
         st_c = min(st, p.width * 0.24)
         mid_st_x = p.mid - st_c * 0.48
-        waist_y = h * (0.39 - 0.04 * wt)
-        cup_bar = (m.E_mid * 0.92 if cap else (0.55 * m.o_top + 0.45 * m.e_bar))
+        waist_y = h * ((0.425 if cap else 0.41) - 0.03 * wt)
+        cup_bar = (m.O_top * (0.94 - 0.06 * wt)) if cap else (m.o_top * (0.96 - 0.10 * wt))
         cup_bar = min(cup_bar, (h - waist_y) * 0.54)
-        arch_ov = (m.cap_ov if cap else m.low_ov) * 0.35
+        arch_ov = (m.cap_ov if cap else m.low_ov) * 0.45
 
         # Left cup joining middle stem
         p.stem(mid_st_x, weight=st_c / p.v)
         p.curved_arch(
             mid_st_x + st_c * 0.48, h, l, waist_y,
-            leg_w=st_c * 0.94, top_bar=cup_bar, join_frac=0.58 if cap else 0.55,
+            leg_w=st_c * 0.96, top_bar=cup_bar, join_frac=0.52 if cap else 0.54,
             arch_ov=arch_ov, bottom_y=p.tip,
             inktrap=True, invert=True, mirror=True,
         )
@@ -1200,7 +1212,7 @@ def _draw_che_m_n_k_hook_derived(d):
         p.stem(r - st_c, weight=st_c / p.v)
         p.curved_arch(
             r - st_c * 0.52, h, mid_st_x + st_c * 0.08, waist_y,
-            leg_w=st_c * 0.94, top_bar=cup_bar, join_frac=0.58 if cap else 0.55,
+            leg_w=st_c * 0.96, top_bar=cup_bar, join_frac=0.52 if cap else 0.54,
             arch_ov=arch_ov, bottom_y=p.tip,
             inktrap=True, invert=True, mirror=True,
         )
@@ -1211,7 +1223,7 @@ def _draw_che_m_n_k_hook_derived(d):
         ext_l = max(st * 0.55, 84.0 * (p.width / 1050.0))
         cup_l = p.left + ext_l
         st_t, _, _ = _draw_che_body(p, cup_l, p.right, m, cap)
-        bar_h = m.E_mid if cap else m.f_bar
+        bar_h = m.H_bar if cap else m.o_top * 0.98
         p.bar(
             p.left, p.top - bar_h * 0.5, cup_l + (p.right - cup_l) * 0.56,
             thickness=bar_h,
@@ -1244,7 +1256,7 @@ def _draw_izhitsa(d):
 
         # Right sweeping curved scroll bounded strictly within [0 .. h + cap_ov].
         from cyrillic_outlines import _fit_quads, _pill_cap
-        sc_w = min(st * (0.86 - 0.10 * wt), p.width * 0.28)
+        sc_w = min(st * (0.92 - 0.08 * wt), p.width * 0.30)
         y_top_outer = h + (m.cap_ov if cap else m.low_ov)
         scroll_r = max(v_cx + sc_w + 18.0, r)
         p_out0 = (v_cx + min(apex_half * 0.75, sc_w * 0.35), 0.0)
@@ -1287,7 +1299,7 @@ def _draw_ligatures(d):
         _, _, er, _ = el_out.bounds()
         ha_out = d.native("X" if cap else "x", upright=True)
         hl, _, _, _ = ha_out.bounds()
-        sx_ha = 0.86
+        sx_ha = 0.92
         gap = max(st * 0.55, er - hl * sx_ha - min(st * 0.48, 150.0))
         p = Letter.from_metrics(m, cap=cap, width=1.0)
         p.outline = el_out
@@ -1300,9 +1312,9 @@ def _draw_ligatures(d):
         _, _, dr, _ = de_out.bounds()
         ka_out = d.get("К" if cap else "к").copy()
         kl, _, _, _ = ka_out.bounds()
-        sx_ka = 0.84
+        sx_ka = 0.90
         # Align К's left stem cleanly onto Д's right stem so shared stem has no double step.
-        x_ka = dr - st * 0.95 - kl * sx_ka
+        x_ka = dr - st * 1.15 - kl * sx_ka
         p = Letter.from_metrics(m, cap=cap, width=1.0)
         p.outline = de_out
         p.outline.add(ka_out.transform(sx=sx_ka, dx=x_ka))
@@ -1312,18 +1324,18 @@ def _draw_ligatures(d):
         # Ԭ / ԭ (Д + Ч ligature: left Д-leg + Ч cup + shelf + 2 descenders)
         p = d.adv_letter(cap, adv_ratio=1.04 if cap else 1.06, ref="H" if cap else "n", left=68.0, right=68.0)
         l, r, h = p.left, p.right, p.top
-        shelf = min(m.E_mid if cap else m.o_top, h * 0.15) * 0.88
+        shelf = min(m.H_bar if cap else m.o_top, h * 0.18) * 0.92
         st_r = min(st * (0.96 - 0.03 * wt), p.width * 0.28)
         cup_w = min(st_r * 0.92, p.width * 0.24)
-        waist_y = h * (0.40 - 0.04 * wt)
-        cup_bar = min(m.E_mid * 0.90 if cap else (0.55 * m.o_top + 0.45 * m.e_bar), (h - waist_y) * 0.54)
-        arch_ov = (m.cap_ov if cap else m.low_ov) * 0.35
+        waist_y = h * ((0.425 if cap else 0.41) - 0.03 * wt)
+        cup_bar = min((m.O_top * (0.94 - 0.06 * wt)) if cap else (m.o_top * (0.96 - 0.10 * wt)), (h - waist_y) * 0.54)
+        arch_ov = (m.cap_ov if cap else m.low_ov) * 0.45
 
         # Right stem + Ч cup
         p.stem(r - st_r, bottom=0.0, top=p.tip, weight=st_r / p.v)
         p.curved_arch(
             r - st_r * 0.52, h, l + cup_w * 0.25, waist_y,
-            leg_w=cup_w, top_bar=cup_bar, join_frac=0.58 if cap else 0.55,
+            leg_w=cup_w, top_bar=cup_bar, join_frac=0.52 if cap else 0.54,
             arch_ov=arch_ov, bottom_y=p.tip,
             inktrap=True, invert=True, mirror=True,
         )
@@ -1339,7 +1351,7 @@ def _draw_ligatures(d):
         sh_r = min(shelf * 0.45 * m.roundness, 24.0)
         p.bar(l, shelf * 0.5, r, thickness=shelf, corner_radii=(0.0, sh_r, sh_r, 0.0), sharp_corners=(0, 3))
         depth = min(265.0 if cap else 210.0, 210.0 + 0.12 * st) if cap else min(210.0, 168.0 + 0.08 * st)
-        desc_w = min(st * (0.72 - 0.06 * wt), p.width * 0.22)
+        desc_w = min(st * (0.76 - 0.05 * wt), p.width * 0.22)
         _add_descender(p, l + desc_w * 0.5, shelf * 0.65, depth, desc_w, m, cap)
         _add_descender(p, r - desc_w * 0.5, shelf * 0.65, depth, desc_w, m, cap)
         d.put("Ԭ" if cap else "ԭ", p)
@@ -1352,21 +1364,21 @@ def _draw_yus_single(p, m, cap, big=False, closed=False, blend=False):
     wt = _wt(m, cap)
     st_base = m.stem(cap)
     ov_max = m.rond_ov_cap_max if cap else m.rond_ov_low_max
-    stem = min(st_base * (0.86 - 0.08 * wt), w * 0.16)
+    stem = min(st_base * (0.90 - 0.06 * wt), w * 0.20)
 
     if big:
         tip = h * (0.40 + 0.02 * wt)
         inset = w * (0.14 if blend else 0.09)
-        shoulder = min((m.E_mid if cap else m.e_bar) * 0.84, h * 0.135)
+        shoulder = min((m.H_bar if cap else m.o_top) * 0.88, h * 0.175)
         top_w = max(stem * 1.4, (r - inset) - (l + inset))
-        eye_half = max(12.0, (top_w * 0.5) * (1.0 - shoulder / max(10.0, h - tip)) - min(st_base * 0.60, w * 0.110))
-        eye_tip = min(h * 0.56, tip + max(shoulder * 0.82, 20.0))
+        eye_half = max(12.0, (top_w * 0.5) * (1.0 - shoulder / max(10.0, h - tip)) - min(st_base * 0.68, w * 0.135))
+        eye_tip = min(h * 0.58, tip + max(shoulder * 0.88, 22.0))
         if eye_tip >= h - shoulder - 10.0:
             eye_tip = (tip + (h - shoulder)) * 0.5
 
         cap_r = min(st_base * 0.36 * m.roundness, shoulder * 0.45)
         p.polygon(
-            [(l + inset, h), (r - inset, h), (c + stem * 0.46, tip), (c - stem * 0.46, tip)],
+            [(l + inset, h), (r - inset, h), (c + stem * 0.48, tip), (c - stem * 0.48, tip)],
             corner_radii=(cap_r, cap_r, cap_r * 0.45, cap_r * 0.45),
         )
         hole_r = min(cap_r * 0.55, eye_half * 0.25, (h - shoulder - eye_tip) * 0.22)
@@ -1376,11 +1388,11 @@ def _draw_yus_single(p, m, cap, big=False, closed=False, blend=False):
             hole=True,
         )
         if blend:
-            bar_t = min(m.E_mid * 0.72 if cap else m.e_bar * 0.88, h * 0.12)
+            bar_t = min((m.H_bar if cap else m.o_top) * 0.80, h * 0.14)
             p.bar(l + w * 0.16, h * 0.275, r - w * 0.16, thickness=bar_t)
 
         # Curved outer legs sweeping from fork down to baseline cleanly.
-        leg_w = min(stem * 0.96, w * 0.175)
+        leg_w = min(stem * 0.98, w * 0.20)
         for side in (-1.0, 1.0):
             x_foot = l + leg_w * 0.52 if side < 0 else r - leg_w * 0.52
             p.curved_leg(
@@ -1388,11 +1400,11 @@ def _draw_yus_single(p, m, cap, big=False, closed=False, blend=False):
                 (c + side * w * 0.24, h * 0.36),
                 (x_foot, h * 0.22),
                 (x_foot, 0.0),
-                start_width=leg_w * 0.90,
+                start_width=leg_w * 0.92,
                 end_width=leg_w,
                 flat_end_y=0.0,
                 cap_start=0.0,
-                foot_radius=min(leg_w * 0.38 * m.roundness, (m.E_mid if cap else m.o_top) * 0.35),
+                foot_radius=min(leg_w * 0.38 * m.roundness, (m.H_bar if cap else m.o_top) * 0.35),
             )
         p.stem(c - stem * 0.5, bottom=-m.rond_ov(cap), top=tip + h * 0.04, weight=stem / p.v)
     elif closed:
@@ -1428,7 +1440,7 @@ def _draw_yus_single(p, m, cap, big=False, closed=False, blend=False):
         t_cap = _diag_cap_pts((c - peak, h), (l, 0.0), (c + peak, h), (r, 0.0), h, ov_max, m.roundness, 1.0)
         r_cap = _diag_cap_pts((r, 0.0), (c + peak, h), (r - feet, 0.0), (c, crotch_y), 0.0, ov_max, m.roundness, -1.0)
         _append_cw(p.outline, l_cap + t_cap + r_cap + [(c, crotch_y, True)])
-        bar_t = min(m.E_mid * 0.90 if cap else m.o_top * 0.90, h * 0.15)
+        bar_t = min((m.H_bar if cap else m.o_top) * 0.90, h * 0.17)
         p.bar(l + w * 0.24, h * 0.405, r - w * 0.24, thickness=bar_t)
         p.stem(c - stem * 0.5, bottom=-m.rond_ov(cap), top=h * 0.43, weight=stem / p.v)
 
@@ -1464,8 +1476,10 @@ def _draw_yus_family(d):
             x_b = p.left + st + gap
             p.outline.add(body.transform(sx=sx_b, dx=x_b))
             p.outline.advance = x_b + body.advance * sx_b
-            bar_t = min(m.E_mid if cap else m.o_top, p.top * 0.15)
-            p.bar(p.left + st * 0.45, p.top * 0.42, x_b + body.advance * 0.48, thickness=bar_t)
+            bar_t = min(m.H_bar if cap else m.o_top, p.top * 0.16)
+            # Stop the connecting bridge cleanly inside the left leg of the Yus rather than slicing across the counter.
+            bridge_frac = 0.42 if chars == "Ѭѭ" else 0.28
+            p.bar(p.left + st * 0.45, p.top * 0.42, x_b + body.advance * bridge_frac, thickness=bar_t)
             d.put(chars[0 if cap else 1], p)
 
         # Ꙟ / ꙟ (Yn): inverted V + bounded central descender + left curved hook

@@ -1973,6 +1973,13 @@
     <string name="mix_resume">Продолжить микс</string>
     <string name="mix_dislike">Не нравится</string>
     <string name="full_player_bg_style">Стиль фона</string>
+    <string name="full_player_transition_enabled">Анимация полноэкранного режима</string>
+    <string name="full_player_transition_enabled_desc">Анимирует вход в полноэкранный проигрыватель и выход из него.</string>
+    <string name="full_player_transition_adaptive">Адаптивный цвет перехода</string>
+    <string name="full_player_transition_adaptive_desc">Плавно меняет цвет на выбранный. Если отключить, используется тема приложения.</string>
+    <string name="full_player_transition_source">Источник цвета</string>
+    <string name="full_player_transition_background">Фон проигрывателя</string>
+    <string name="full_player_transition_cover">Обложка</string>
     <string name="full_player_bg_apple_music">Apple Music</string>
     <string name="full_player_theme">Стиль полноэкранного режима</string>
     <string name="full_player_theme_apple_music">Apple Music</string>

@@ -493,6 +493,12 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
     /** The look of the whole full-screen player: Apple Music, Sonora or Material 3. */
     var fullPlayerTheme by mutableStateOf(playerPrefs.getFullPlayerTheme())
         private set
+    var fullPlayerTransitionEnabled by mutableStateOf(playerPrefs.getFullPlayerTransitionEnabled())
+        private set
+    var fullPlayerAdaptiveTransitionColor by mutableStateOf(playerPrefs.getFullPlayerAdaptiveTransitionColor())
+        private set
+    var fullPlayerTransitionColor by mutableStateOf(playerPrefs.getFullPlayerTransitionColor())
+        private set
     /** The Material 3 full player in the app's own colours instead of the sleeve's. */
     var fullPlayerMaterialAppColors by mutableStateOf(com.alananasss.kittytune.core.Prefs.getBoolean(KEY_FULL_PLAYER_MATERIAL_APP_COLORS, false))
         private set
@@ -2716,7 +2722,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
     }
 
     private fun initMprisService() {
-        if (mprisService != null || !System.getProperty("os.name").lowercase().contains("linux")) return
+        if (mprisService != null || !com.alananasss.kittytune.core.isLinuxPlatform()) return
         mprisService = runCatching {
             com.alananasss.kittytune.data.MprisService(
                 onRaise = { com.alananasss.kittytune.core.MainWindowRaiser.raise() },
@@ -5992,9 +5998,10 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
     fun clearUpcoming() {
         if (currentQueueIndex !in _queue.indices || currentQueueIndex == _queue.lastIndex) return
         val upcoming = _queue.subList(currentQueueIndex + 1, _queue.size)
-        val dropped = upcoming.toList()
+        val droppedByIdentity = java.util.Collections.newSetFromMap(java.util.IdentityHashMap<Track, Boolean>())
+        droppedByIdentity.addAll(upcoming)
         upcoming.clear()
-        _originalQueue.removeAll { original -> dropped.any { it === original } }
+        _originalQueue.removeAll { it in droppedByIdentity }
         updateQueueState()
         refreshPreloadedNext()
         saveStateAsync(saveQueue = true)
@@ -6629,6 +6636,21 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
     fun updateFullPlayerTheme(theme: com.alananasss.kittytune.data.local.FullPlayerTheme) {
         fullPlayerTheme = theme
         playerPrefs.setFullPlayerTheme(theme)
+    }
+
+    fun updateFullPlayerTransitionEnabled(enabled: Boolean) {
+        fullPlayerTransitionEnabled = enabled
+        playerPrefs.setFullPlayerTransitionEnabled(enabled)
+    }
+
+    fun updateFullPlayerAdaptiveTransitionColor(enabled: Boolean) {
+        fullPlayerAdaptiveTransitionColor = enabled
+        playerPrefs.setFullPlayerAdaptiveTransitionColor(enabled)
+    }
+
+    fun updateFullPlayerTransitionColor(color: com.alananasss.kittytune.data.local.FullPlayerTransitionColor) {
+        fullPlayerTransitionColor = color
+        playerPrefs.setFullPlayerTransitionColor(color)
     }
 
     fun updateFullPlayerLayout(layout: com.alananasss.kittytune.data.local.FullPlayerLayout) {
