@@ -62,8 +62,83 @@ internal class SyncLineScanner {
         if (!expect(",\\\"atMs\\\":")) return null
         val atMs = number() ?: return null
         val hasTrack = expect(",\\\"track\\\":{")
-        if (!hasTrack && !expect("}")) return null
-        return LikeHeader(trackId, liked, atMs, hasTrack)
+        if (hasTrack && !skipInnerObject()) return null
+        val source = if (expect(",\\\"source\\\":\\\"")) innerAsciiString() ?: return null else null
+        if (!expect("}")) return null
+        return LikeHeader(trackId, liked, atMs, hasTrack, source = source)
+    }
+
+    private fun skipInnerObject(): Boolean {
+        var depth = 1
+        var inString = false
+        while (depth > 0) {
+            val c = nextPayloadByte()
+            if (c < 0) return false
+            if (inString) {
+                if (c == '\\'.code) {
+                    if (nextPayloadByte() < 0) return false
+                } else if (c == '"'.code) {
+                    inString = false
+                }
+            } else {
+                when (c) {
+                    '"'.code -> inString = true
+                    '{'.code -> depth++
+                    '}'.code -> depth--
+                }
+            }
+        }
+        return true
+    }
+
+    private fun nextPayloadByte(): Int {
+        if (at >= end - 2) return -1
+        val b = bytes[at++].toInt() and 0xFF
+        if (b != '\\'.code) return b
+        if (at >= end - 2) return -1
+        val escaped = bytes[at++].toInt() and 0xFF
+        return when (escaped) {
+            '"'.code, '\\'.code, '/'.code -> escaped
+            'b'.code -> '\b'.code
+            'f'.code -> '\u000C'.code
+            'n'.code -> '\n'.code
+            'r'.code -> '\r'.code
+            't'.code -> '\t'.code
+            'u'.code -> {
+                if (at + 4 > end - 2) return -1
+                var code = 0
+                repeat(4) {
+                    val hex = hexDigit(bytes[at++].toInt() and 0xFF)
+                    if (hex < 0) return -1
+                    code = (code shl 4) or hex
+                }
+                if (code < 0x80) code else 0x80
+            }
+            else -> -1
+        }
+    }
+
+    private fun hexDigit(b: Int): Int = when (b) {
+        in '0'.code..'9'.code -> b - '0'.code
+        in 'a'.code..'f'.code -> b - 'a'.code + 10
+        in 'A'.code..'F'.code -> b - 'A'.code + 10
+        else -> -1
+    }
+
+    private fun innerAsciiString(): String? {
+        val start = at
+        while (at < end - 2) {
+            val b = bytes[at]
+            if (b == '\\'.code.toByte()) {
+                if (at + 1 >= end - 2 || bytes[at + 1] != '"'.code.toByte()) return null
+                val result = String(bytes, start, at - start, Charsets.US_ASCII)
+                at += 2
+                return result
+            }
+            if (b !in 0x20..0x7E) return null
+            at++
+        }
+        return null
     }
 
     private fun expect(text: String): Boolean {
@@ -103,4 +178,11 @@ internal class SyncLineScanner {
 }
 
 /** What a like event decides, without the track it carries. */
-internal data class LikeHeader(val trackId: Long, val liked: Boolean, val atMs: Long, val hasTrack: Boolean, val seq: Long = 0)
+internal data class LikeHeader(
+    val trackId: Long,
+    val liked: Boolean,
+    val atMs: Long,
+    val hasTrack: Boolean,
+    val seq: Long = 0,
+    val source: String? = null,
+)
