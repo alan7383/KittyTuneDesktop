@@ -26,12 +26,15 @@ class SyncListeningStatsTest {
     private val gson = Gson()
     private var isolated = false
     private var wasSharing = true
+    private var wasPaused = false
 
     @Before
     fun prepare() = runBlocking {
         assumeTrue("Requires Gradle's isolated profile", System.getenv("APPDATA")?.contains("test-profile") == true)
         AppDatabase.init()
         isolated = true
+        wasPaused = SyncLog.sessionPaused
+        SyncLog.beginPairedSession()
         wasSharing = preferences.getSyncListensEnabled()
         preferences.setSyncListensEnabled(true)
         SyncLog.clear()
@@ -46,6 +49,7 @@ class SyncListeningStatsTest {
         SyncLog.clear()
         dao.clearStats()
         preferences.setSyncListensEnabled(wasSharing)
+        if (wasPaused) SyncLog.endAccountSession()
         ListeningStatsRepository.onStatsChanged()
     }
 
@@ -105,6 +109,17 @@ class SyncListeningStatsTest {
         } finally {
             assertTrue(path.delete())
         }
+        assertEquals(listOf(event), SyncApply.mergeAndApply(listOf(event)))
+        assertEquals(60_000L, ListeningStatsRepository.getTotalListenTime(0L))
+    }
+
+    @Test
+    fun `logout rejects incoming listens until explicit pairing`() = runBlocking {
+        val event = listen(1, 1_000L, 60_000L)
+        SyncLog.endAccountSession()
+        assertFailsWith<IllegalStateException> { SyncApply.mergeAndApply(listOf(event)) }
+        assertTrue(SyncLog.all().isEmpty())
+        SyncLog.beginPairedSession()
         assertEquals(listOf(event), SyncApply.mergeAndApply(listOf(event)))
         assertEquals(60_000L, ListeningStatsRepository.getTotalListenTime(0L))
     }

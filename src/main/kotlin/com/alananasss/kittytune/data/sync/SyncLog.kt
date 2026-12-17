@@ -29,8 +29,10 @@ object SyncLog {
      * Not derived from the hostname or the MAC address: both change, and an identity that changes
      * makes every past event look like it came from a device we have never met.
      */
-    val deviceId: String by lazy {
-        prefs.getString(KEY_DEVICE_ID, null)?.takeIf { it.isNotBlank() } ?: UUID.randomUUID().toString()
+    @get:Synchronized
+    val deviceId: String
+        get() {
+        return sessionFile.read()?.deviceId ?: prefs.getString(KEY_DEVICE_ID, null)?.takeIf { it.isNotBlank() } ?: UUID.randomUUID().toString()
             .also { prefs.putString(KEY_DEVICE_ID, it) }
     }
 
@@ -39,6 +41,42 @@ object SyncLog {
         get() = prefs.getString(KEY_DEVICE_NAME, null)?.takeIf { it.isNotBlank() }
             ?: defaultDeviceName()
         set(value) = prefs.putString(KEY_DEVICE_NAME, value.trim().take(64))
+
+    @Volatile private var pauseRequested = false
+    private val sessionFile by lazy { SyncSessionFile(File(file.parentFile, file.name + ".session")) }
+    val sessionPaused: Boolean get() = pauseRequested || (sessionFile.read()?.paused ?: prefs.getBoolean("session_paused", false))
+
+    @Synchronized fun endAccountSession() {
+        pauseRequested = true
+        SyncScheduler.stop()
+        SyncService.stop()
+        sessionFile.write(SyncSessionState(deviceId, true))
+        prefs.putBoolean("session_paused", true)
+        SyncScheduler.stop()
+        SyncService.stop()
+        SyncPeers.forgetAll()
+        archiveSyncJournal(file)
+        // The archive remains available; reset only the live journal's in-memory index.
+        journal.clear()
+        java.nio.file.Files.deleteIfExists(File(file.parentFile, file.name + ".sequence").toPath())
+        receivedMarks = emptyMap()
+        val nextDeviceId = UUID.randomUUID().toString()
+        prefs.putString(KEY_DEVICE_ID, nextDeviceId)
+        prefs.remove(KEY_MARKS)
+        prefs.remove("cleared_local_seq")
+        prefs.all().keys.filter { it.startsWith("peer_marks_") }.forEach { prefs.remove(it) }
+        sessionFile.write(SyncSessionState(nextDeviceId, true))
+        loaded = true
+    }
+
+    @Synchronized fun beginPairedSession() {
+        if (!sessionPaused) return
+        // Retry an interrupted logout before allowing explicit pairing to send anything.
+        endAccountSession()
+        prefs.putBoolean("session_paused", false)
+        sessionFile.write(SyncSessionState(deviceId, false))
+        pauseRequested = false
+    }
 
     private const val KEY_DEVICE_ID = "device_id"
     private const val KEY_DEVICE_NAME = "device_name"
@@ -115,6 +153,7 @@ object SyncLog {
      */
     @Synchronized
     fun append(kind: String, payload: Any, timestampMs: Long = System.currentTimeMillis()): SyncEvent {
+        check(!sessionPaused) { "Sync is paused until explicit pairing" }
         ensureLoaded()
         val event = SyncEvent(
             deviceId = deviceId,
@@ -131,6 +170,7 @@ object SyncLog {
 
     @Synchronized
     fun appendBatch(items: List<BatchItem>): List<SyncEvent> {
+        check(!sessionPaused) { "Sync is paused until explicit pairing" }
         if (items.isEmpty()) return emptyList()
         ensureLoaded()
         var currentSeq = nextSyncSequence(journal.maxSequence(deviceId), sequenceFloor.read())
