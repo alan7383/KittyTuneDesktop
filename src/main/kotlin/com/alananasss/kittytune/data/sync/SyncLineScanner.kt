@@ -103,4 +103,4 @@ internal class SyncLineScanner {
 }
 
 /** What a like event decides, without the track it carries. */
-internal data class LikeHeader(val trackId: Long, val liked: Boolean, val atMs: Long, val hasTrack: Boolean)
+internal data class LikeHeader(val trackId: Long, val liked: Boolean, val atMs: Long, val hasTrack: Boolean, val seq: Long = 0)
