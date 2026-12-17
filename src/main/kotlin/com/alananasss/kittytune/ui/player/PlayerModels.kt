@@ -103,8 +103,26 @@ data class AudioEffectsState(
     val isNightDriveEnabled: Boolean = false,
     val nightDriveCabin: Float = 0.65f,
     val nightDriveRoad: Float = 0.45f,
-    val ambientType: String = "rain"
-)
+    val ambientType: String = "rain",
+    val fixedPitch: Float? = null,
+) {
+    val playbackPitch: Float
+        get() = if (isPitchEnabled) speed else fixedPitch?.takeIf { it in 0.5f..2f } ?: 1f
+
+    fun linkPitch(linked: Boolean) = copy(
+        isPitchEnabled = linked,
+        fixedPitch = if (linked) null else playbackPitch,
+    )
+
+    fun withPitch(value: Float) = copy(isPitchEnabled = false, fixedPitch = value.coerceIn(0.5f, 2f))
+}
+
+private val playbackRatioPattern = Regex("[0-9]*([.,][0-9]{1,3})?")
+
+internal fun parsePlaybackRatio(text: String): Float? = text.trim()
+    .takeIf { playbackRatioPattern.matches(it) }
+    ?.replace(',', '.')?.toFloatOrNull()?.takeIf { it in 0.5f..2f }
+
 
 data class PlaybackContext(
     val displayText: String,

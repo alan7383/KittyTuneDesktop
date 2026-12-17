@@ -114,15 +114,17 @@ private val primaryIntensity: Map<String, (AudioEffectsState) -> Float> = mapOf(
 private const val AMBIENT_ID = "rain"
 
 internal fun speedText(speed: Float): String =
-    String.format(Strings.locale(), "%.2f", speed).trimEnd('0').trimEnd('.', ',') + "×"
+    String.format(Strings.locale(), "%.3f", speed).trimEnd('0').trimEnd('.', ',') + "×"
 
 /** Everything the export changes, in the panel's order: speed first, then each effect, then the equalizer. */
 internal fun appliedFx(state: AudioEffectsState, equalizer: EqualizerState, effects: List<AudioFxDefinition>): List<AppliedFx> {
     val list = mutableListOf<AppliedFx>()
-    if (state.speed != 1f) {
+    if (state.speed != 1f || state.playbackPitch != 1f) {
         list += AppliedFx(
             str("fx_export_speed"),
-            speedText(state.speed) + " · " + str(if (state.isPitchEnabled) "fx_export_with_pitch" else "fx_export_pitch_kept"),
+            speedText(state.speed) + " · " + if (!state.isPitchEnabled && state.playbackPitch != 1f)
+                str("player_pitch") + " " + speedText(state.playbackPitch)
+            else str(if (state.isPitchEnabled) "fx_export_with_pitch" else "fx_export_pitch_kept"),
             Icons.Rounded.Speed,
         )
     }

@@ -83,7 +83,7 @@ class TimeStretcher(sampleRate: Int, private val channels: Int) {
     /** Feed interleaved 16-bit PCM (as shorts). */
     fun queue(samples: ShortArray, count: Int) {
         val frames = count / channels
-        if (abs(speed / pitch - 1f) < 1e-3f && abs(pitch - 1f) < 1e-3f &&
+        if (abs(speed / pitch - 1f) < 4e-4f && abs(pitch - 1f) < 4e-4f &&
             (!inputState.isInitialized() || input.size == 0)
         ) {
             if (midState.isInitialized() && mid.size > 0) {
@@ -111,8 +111,8 @@ class TimeStretcher(sampleRate: Int, private val channels: Int) {
 
     private fun process() {
         val stretch = speed / pitch
-        val stretchIsUnity = abs(stretch - 1f) < 1e-3f
-        val pitchIsUnity = abs(pitch - 1f) < 1e-3f
+        val stretchIsUnity = abs(stretch - 1f) < 4e-4f
+        val pitchIsUnity = abs(pitch - 1f) < 4e-4f
 
         if (stretchIsUnity && pitchIsUnity) {
             passInputToOutput()

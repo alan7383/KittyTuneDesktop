@@ -32,6 +32,23 @@ import org.junit.Test
 import java.io.File
 
 class AudioFxPresetTest {
+    @Test
+    fun independentPitchSurvivesSpeedChanges() {
+        val slower = AudioEffectsState(speed = 1.25f).linkPitch(false).copy(speed = 1.1f)
+        assertEquals(1.25f, slower.playbackPitch, 0f)
+        assertEquals(1.1f, slower.linkPitch(true).playbackPitch, 0f)
+        val edited = slower.linkPitch(true).withPitch(0.975f)
+        assertFalse(edited.isPitchEnabled)
+        assertEquals(0.975f, edited.playbackPitch, 0f)
+        assertEquals(1f, AudioEffectsState(speed = 1.25f, isPitchEnabled = false).playbackPitch, 0f)
+    }
+
+    @Test
+    fun exactRatiosAcceptBothDecimalSeparators() {
+        for (text in listOf("1,025", "1.025")) assertEquals(1.025f, parsePlaybackRatio(text)!!, 0f)
+        for (text in listOf("0.499", "2.001", "1.0001", "1,2.3", "NaN", "")) assertNull(parsePlaybackRatio(text))
+    }
+
 
     private val preset = AudioFxPreset(
         effects = AudioEffectsState(

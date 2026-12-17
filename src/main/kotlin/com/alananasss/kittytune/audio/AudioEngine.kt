@@ -717,7 +717,7 @@ class AudioEngine(private val isolated: Boolean = false) {
         // Callers can resubmit the same state after changing the separate karaoke preference.
         val snapshot = state.copy()
         dspSettings.updateAndGet {
-            it.copy(effects = snapshot, speed = state.speed, pitch = if (state.isPitchEnabled) state.speed else 1f)
+            it.copy(effects = snapshot, speed = state.speed, pitch = state.playbackPitch)
         }
     }
 
@@ -864,7 +864,7 @@ class AudioEngine(private val isolated: Boolean = false) {
             "Player FX" to fxOn,
             "Equalizer" to (settings.equalizer?.isEnabled == true),
             "LUFS normalization" to effects.isNormalizationEnabled,
-            "Time stretch" to (effects.speed != 1f),
+            "Time stretch" to (effects.speed != 1f || effects.playbackPitch != 1f),
             "Peak limiter" to true,
         )
     }
@@ -912,7 +912,7 @@ class AudioEngine(private val isolated: Boolean = false) {
     fun setStretcherRatio(tempoRatio: Float, pitchRatio: Float) {
         dspSettings.updateAndGet { settings ->
             val baseSpeed = settings.effects.speed
-            val basePitch = if (settings.effects.isPitchEnabled) baseSpeed else 1f
+            val basePitch = settings.effects.playbackPitch
             settings.copy(
                 speed = (baseSpeed * tempoRatio).coerceIn(0.5f, 2.0f),
                 pitch = (basePitch * pitchRatio).coerceIn(0.5f, 2.0f),

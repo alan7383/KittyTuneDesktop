@@ -8,6 +8,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import com.alananasss.kittytune.core.trackTextInput
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.PointerMatcher
@@ -949,89 +950,87 @@ fun FxTile(
 /** Playback speed: the value, whether the pitch moves with it, and the slider. */
 @Composable
 private fun SpeedCard(viewModel: PlayerViewModel, allowPitch: Boolean = true) {
-    val speed = viewModel.effectsState.speed
-    val isPitchActive = allowPitch && viewModel.effectsState.isPitchEnabled
+    val state = viewModel.effectsState
+    val local = allowPitch && !viewModel.isRemotePlayback
+    var panel by remember { mutableStateOf(false) }
+    var editing by remember { mutableStateOf<String?>(null) }
+    val speedLabel = str("fx_export_speed")
+    val pitchLabel = str("player_pitch")
     Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(28.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainer)
-            .padding(20.dp)
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainer).padding(16.dp)
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Rounded.Speed, null, tint = MaterialTheme.colorScheme.primary)
-                Spacer(Modifier.width(12.dp))
-                Text(
-                    text = formatSpeed(speed),
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold
-                )
-                if (speed != 1f) {
-                    Tip(str("fx_reset_speed")) {
-                        IconButton(onClick = { viewModel.setCustomSpeed(1f) }, shapes = IconButtonDefaults.shapes()) {
-                            Icon(Icons.Rounded.RestartAlt, contentDescription = str("fx_reset_speed"), modifier = Modifier.size(20.dp))
-                        }
-                    }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Rounded.Speed, null, tint = MaterialTheme.colorScheme.primary)
+            Text(speedText(state.speed), Modifier.clickable(enabled = local) { editing = speedLabel }.padding(6.dp),
+                style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            if (state.speed != 1f) {
+                IconButton(onClick = { viewModel.setCustomSpeed(1f) }, modifier = Modifier.size(32.dp)) {
+                    Icon(Icons.Rounded.RestartAlt, str("fx_reset_speed"))
                 }
             }
-
-            val pitchContainerColor = com.alananasss.kittytune.ui.theme.animatePaletteColor(
-                selected = isPitchActive,
-                selectedColor = MaterialTheme.colorScheme.primary,
-                unselectedColor = MaterialTheme.colorScheme.surface,
-                animationSpec = spring(),
-                label = "pitchContainer",
-            )
-            val pitchContentColor = com.alananasss.kittytune.ui.theme.animatePaletteColor(
-                selected = isPitchActive,
-                selectedColor = MaterialTheme.colorScheme.onPrimary,
-                unselectedColor = MaterialTheme.colorScheme.onSurface,
-                animationSpec = spring(),
-                label = "pitchContent",
-            )
-            Surface(
-                onClick = { viewModel.togglePitchEnabled(!isPitchActive) },
-                enabled = allowPitch,
-                shape = CircleShape,
-                color = pitchContainerColor,
-                contentColor = pitchContentColor
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    AnimatedVisibility(visible = isPitchActive) {
-                        Row {
-                            Icon(Icons.Default.Check, null, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(8.dp))
-                        }
-                    }
-                    Text(text = str("player_pitch"), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
-                }
+            Spacer(Modifier.weight(1f))
+            if (local) {
+                FilterChip(selected = state.isPitchEnabled, onClick = { viewModel.togglePitchEnabled(!state.isPitchEnabled) },
+                    label = { Text(pitchLabel) })
+                IconButton(onClick = { panel = true }) { Icon(Icons.Rounded.Settings, "$speedLabel · $pitchLabel") }
             }
         }
-
-        Spacer(Modifier.height(20.dp))
-
-        Slider(
-            value = speed,
-            onValueChange = { viewModel.setCustomSpeed(it) },
-            valueRange = 0.5f..2.0f,
-            steps = if (viewModel.isPreciseSpeedEnabled) 29 else 14,
-            modifier = Modifier.fillMaxWidth()
+        Slider(value = state.speed, onValueChange = { viewModel.setCustomSpeed(it) },
+            valueRange = 0.5f..2f, steps = if (local) viewModel.speedIntervals - 1 else if (viewModel.isPreciseSpeedEnabled) 29 else 14)
+    }
+    if (!local) return
+    if (panel) EscapableAlertDialog(
+        onDismissRequest = { panel = false },
+        title = { Text("$speedLabel · $pitchLabel") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                for (pitch in listOf(false, true)) {
+                    val label = if (pitch) pitchLabel else speedLabel
+                    val ratio = if (pitch) state.playbackPitch else state.speed
+                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
+                        .background(MaterialTheme.colorScheme.surfaceContainer).padding(16.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(label, Modifier.weight(1f), fontWeight = FontWeight.Bold)
+                            TextButton(onClick = { editing = label }) { Text(speedText(ratio)) }
+                            if (pitch) IconToggleButton(checked = state.isPitchEnabled,
+                                onCheckedChange = viewModel::togglePitchEnabled) {
+                                Icon(if (state.isPitchEnabled) Icons.Rounded.Link else Icons.Rounded.LinkOff,
+                                    str("fx_export_with_pitch"))
+                            }
+                        }
+                        Slider(value = ratio, valueRange = 0.5f..2f, steps = viewModel.speedIntervals - 1,
+                            onValueChange = {
+                                if (pitch) viewModel.setFixedPitch(viewModel.snapRatio(it)) else viewModel.setCustomSpeed(it)
+                            })
+                    }
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                    for (n in listOf(15, 30, 60)) {
+                        FilterChip(selected = viewModel.speedIntervals == n, onClick = { viewModel.selectSpeedStep(n) },
+                            label = { Text(speedText(1.5f / n)) })
+                    }
+                }
+            }
+        },
+        dismissButton = { TextButton(onClick = viewModel::resetPlaybackRatios) { Text(str("btn_reset")) } },
+        confirmButton = { TextButton(onClick = { panel = false }) { Text(str("btn_close")) } }
+    )
+    editing?.let { label ->
+        val pitch = label == pitchLabel
+        var input by remember(label) { mutableStateOf((if (pitch) state.playbackPitch else state.speed).toString()) }
+        val value = parsePlaybackRatio(input)
+        EscapableAlertDialog(
+            onDismissRequest = { editing = null }, title = { Text(label) },
+            text = { OutlinedTextField(modifier = Modifier.trackTextInput(), value = input, onValueChange = { input = it }, singleLine = true,
+                isError = value == null, supportingText = { Text("0.5× – 2×  ·  1.025") }) },
+            dismissButton = { TextButton(onClick = { editing = null }) { Text(str("btn_cancel")) } },
+            confirmButton = { TextButton(enabled = value != null, onClick = {
+                value?.let { if (pitch) viewModel.setFixedPitch(it) else viewModel.setExactSpeed(it) }
+                editing = null
+            }) { Text(str("btn_ok")) } }
         )
     }
-}
-
-private fun formatSpeed(value: Float): String {
-    val rounded = (value * 100).roundToInt() / 100f
-    val text = if (rounded == rounded.toInt().toFloat()) "${rounded.toInt()}.0" else rounded.toString().trimEnd('0')
-    return "$text×"
 }
 
 @Composable

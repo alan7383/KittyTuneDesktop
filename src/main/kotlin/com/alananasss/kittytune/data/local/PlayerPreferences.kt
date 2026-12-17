@@ -1162,6 +1162,14 @@ class PlayerPreferences {
     fun setVerifiedFilterEnabled(enabled: Boolean) = Prefs.putBoolean(KEY_VERIFIED_FILTER_ENABLED, enabled)
     fun verifiedFilterEnabledFlow(): Flow<Boolean> = Prefs.booleanFlow(KEY_VERIFIED_FILTER_ENABLED, false)
 
+    fun getSpeedSteps() = Prefs.getInt("speed_intervals", 0).takeIf { it in listOf(15, 30, 60) }
+        ?: if (getPreciseSpeedEnabled()) 30 else 15
+
+    fun saveSpeedSteps(intervals: Int) {
+        Prefs.putInt("speed_intervals", intervals)
+        setPreciseSpeedEnabled(intervals != 15)
+    }
+
     fun getPreciseSpeedEnabled(): Boolean = Prefs.getBoolean(KEY_PRECISE_SPEED, false)
     fun setPreciseSpeedEnabled(enabled: Boolean) = Prefs.putBoolean(KEY_PRECISE_SPEED, enabled)
 
