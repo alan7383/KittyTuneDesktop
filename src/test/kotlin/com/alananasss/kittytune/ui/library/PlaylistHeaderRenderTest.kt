@@ -88,6 +88,8 @@ class PlaylistHeaderRenderTest {
         desc: String,
         verifyExpand: Boolean = false,
     ) {
+        var likesClicked = 0
+        var repostsClicked = 0
         val scene = ImageComposeScene(width = width, height = height) {
             SoundTuneTheme(
                 themeMode = AppThemeMode.DARK,
@@ -150,6 +152,8 @@ class PlaylistHeaderRenderTest {
                                 genre = "Breakcore",
                                 tagList = "Electronic Breakbeat dnb break drums",
                                 onTag = {},
+                                onLikesClick = { likesClicked++ },
+                                onRepostsClick = { repostsClicked++ },
                             )
                         },
                     )
@@ -166,6 +170,14 @@ class PlaylistHeaderRenderTest {
 
             // Description is selectable (no dead click modifier on the text itself).
             assertNull(descNode.config.getOrNull(SemanticsActions.OnClick))
+
+            // Likes & reposts pills are clickable and route independently.
+            val likesLabel = com.alananasss.kittytune.core.pluralStr("playlist_likes_count", 441, "441")
+            val repostsLabel = com.alananasss.kittytune.core.pluralStr("playlist_reposts_count", 11, "11")
+            assertTrue(scene.findLabel(likesLabel).config[SemanticsActions.OnClick].action?.invoke() == true)
+            assertTrue(scene.findLabel(repostsLabel).config[SemanticsActions.OnClick].action?.invoke() == true)
+            assertEquals(1, likesClicked)
+            assertEquals(1, repostsClicked)
 
             // Shelf sits strictly below primary actions so cover + title + buttons remain aligned at top.
             assertTrue(

@@ -2,9 +2,14 @@
 
 package com.alananasss.kittytune.ui.library
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -20,6 +25,7 @@ import androidx.compose.foundation.text.selection.DisableSelection
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.Update
@@ -60,14 +66,45 @@ private fun compact(n: Int): String = when {
 }
 
 @Composable
-private fun Fact(icon: ImageVector, text: String) {
+private fun Fact(icon: ImageVector, text: String, onClick: (() -> Unit)? = null) {
+    val interaction = remember { MutableInteractionSource() }
+    val hovered by interaction.collectIsHoveredAsState()
+    val scheme = MaterialTheme.colorScheme
+    val baseBg = scheme.surfaceContainerHighest.copy(alpha = 0.85f)
+    val bg by animateColorAsState(
+        targetValue = if (onClick != null && hovered) androidx.compose.ui.graphics.lerp(baseBg, scheme.primary, 0.16f) else baseBg,
+        animationSpec = tween(140),
+        label = "factBg",
+    )
     Row(
-        Modifier.clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.85f)).padding(start = 10.dp, end = 12.dp, top = 5.dp, bottom = 5.dp),
+        Modifier
+            .clip(CircleShape)
+            .background(bg)
+            .then(
+                if (onClick != null) {
+                    Modifier
+                        .hoverable(interaction)
+                        .pointerHoverIcon(PointerIcon.Hand)
+                        .clickable(interactionSource = interaction, indication = null, onClick = onClick)
+                } else {
+                    Modifier
+                }
+            )
+            .padding(start = 10.dp, end = if (onClick != null) 8.dp else 12.dp, top = 5.dp, bottom = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(icon, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(14.dp))
+        Icon(icon, null, tint = scheme.primary, modifier = Modifier.size(14.dp))
         Spacer(Modifier.width(5.dp))
         Text(text, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        if (onClick != null) {
+            Spacer(Modifier.width(2.dp))
+            Icon(
+                Icons.Rounded.ChevronRight,
+                contentDescription = null,
+                tint = scheme.onSurfaceVariant.copy(alpha = 0.78f),
+                modifier = Modifier.size(15.dp),
+            )
+        }
     }
 }
 
@@ -86,6 +123,8 @@ internal fun PlaylistHeaderDetails(
     genre: String?,
     tagList: String?,
     onTag: (String) -> Unit,
+    onLikesClick: (() -> Unit)? = null,
+    onRepostsClick: (() -> Unit)? = null,
 ) {
     val locale = com.alananasss.kittytune.core.Strings.locale()
     val updatedMs = remember(updated) { parseTime(updated) }
@@ -106,8 +145,8 @@ internal fun PlaylistHeaderDetails(
     ) {
         if (hasFacts) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                likes?.takeIf { it > 0 }?.let { Fact(Icons.Rounded.Favorite, com.alananasss.kittytune.core.pluralStr("playlist_likes_count", it, compact(it))) }
-                reposts?.takeIf { it > 0 }?.let { Fact(Icons.Rounded.Repeat, com.alananasss.kittytune.core.pluralStr("playlist_reposts_count", it, compact(it))) }
+                likes?.takeIf { it > 0 }?.let { Fact(Icons.Rounded.Favorite, com.alananasss.kittytune.core.pluralStr("playlist_likes_count", it, compact(it)), onClick = onLikesClick) }
+                reposts?.takeIf { it > 0 }?.let { Fact(Icons.Rounded.Repeat, com.alananasss.kittytune.core.pluralStr("playlist_reposts_count", it, compact(it)), onClick = onRepostsClick) }
                 if (releaseMs != null) {
                     Fact(Icons.Rounded.CalendarMonth, java.text.SimpleDateFormat("d MMM yyyy", locale).format(java.util.Date(releaseMs)))
                 } else if (updatedMs != null) {

@@ -2088,6 +2088,18 @@ fun PlaylistDetailScreen(
                     },
                     detailsContent = {
                         if (!isArtistView) {
+                            val isExternalCatalog = playlistId.startsWith("spotify") ||
+                                playlistId.startsWith("station_spotify") ||
+                                playlistId.startsWith("deezer") ||
+                                playlistId.startsWith("tidal") ||
+                                playlistId.startsWith("qobuz") ||
+                                isYoutubeRadio
+                            val canOpenFans = !isLocalPlaylist && !isExternalCatalog && currentIdLong > 0L &&
+                                !playlistId.startsWith("system_playlist:") &&
+                                !playlistId.startsWith("station") &&
+                                playlistId != "likes" &&
+                                playlistId != "downloads" &&
+                                playlistId != "local_files"
                             PlaylistHeaderDetails(
                                 likes = playlistLikes,
                                 reposts = playlistReposts,
@@ -2097,6 +2109,8 @@ fun PlaylistDetailScreen(
                                 genre = playlistGenre,
                                 tagList = playlistTagList,
                                 onTag = { tag -> playerViewModel.navigateToPlaylistId = "tag:$tag" },
+                                onLikesClick = { onNavigate("playlist_fans/$currentIdLong?tab=0") }.takeIf { canOpenFans },
+                                onRepostsClick = { onNavigate("playlist_fans/$currentIdLong?tab=1") }.takeIf { canOpenFans },
                             )
                         }
                     },

@@ -1326,10 +1326,10 @@ private fun TrackAboutSection(
     }
 }
 
-private data class DetailTab(val icon: ImageVector, val label: String, val count: Int?)
+internal data class DetailTab(val icon: ImageVector, val label: String, val count: Int?)
 
 @Composable
-private fun DetailConnectedTabs(
+internal fun DetailConnectedTabs(
     selected: Int,
     tabs: List<DetailTab>,
     onSelect: (Int) -> Unit,
