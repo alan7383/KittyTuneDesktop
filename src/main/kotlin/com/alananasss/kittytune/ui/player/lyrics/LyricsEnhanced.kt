@@ -371,25 +371,23 @@ fun buildSyncedLyrics(
         if (cleanText.isBlank() && entry.words.isEmpty()) return@forEachIndexed
         val cleanTranslation = entry.translation?.let { LyricsUtils.decodeHtmlEntities(it) }?.takeUnless { LyricsUtils.isDuplicateTranslation(cleanText, it) }
 
+        val userKaraokeAlignment = when (userAlignment) {
+            LyricsAlignment.RIGHT -> KaraokeAlignment.End
+            LyricsAlignment.CENTER -> KaraokeAlignment.Unspecified
+            LyricsAlignment.LEFT -> KaraokeAlignment.Start
+        }
+
         val effectiveSinger = entry.effectiveDuetSinger(hasDuetLayout)
 
-        val alignment = if (isDuetEnabled && effectiveSinger != LyricSinger.DEFAULT) {
+        val alignment = if (isDuetEnabled) {
             when (effectiveSinger) {
                 LyricSinger.SINGER_2 -> KaraokeAlignment.End
                 LyricSinger.SINGER_1 -> KaraokeAlignment.Start
                 LyricSinger.BOTH -> KaraokeAlignment.Unspecified
-                else -> when (userAlignment) {
-                    LyricsAlignment.RIGHT -> KaraokeAlignment.End
-                    LyricsAlignment.CENTER -> KaraokeAlignment.Unspecified
-                    LyricsAlignment.LEFT -> KaraokeAlignment.Start
-                }
+                LyricSinger.DEFAULT -> userKaraokeAlignment
             }
         } else {
-            when (userAlignment) {
-                LyricsAlignment.RIGHT -> KaraokeAlignment.End
-                LyricsAlignment.CENTER -> KaraokeAlignment.Unspecified
-                LyricsAlignment.LEFT -> KaraokeAlignment.Start
-            }
+            userKaraokeAlignment
         }
 
         val hasWords = isWordSynced && entry.words.any { it.text.isNotBlank() }
@@ -471,9 +469,10 @@ fun buildSyncedLyrics(
                 )
             } else {
                 val lineStart = entry.startTime.toInt()
-                val isRightDuet = isDuetEnabled && effectiveSinger == LyricSinger.SINGER_2
+                val isRightAligned = alignment == KaraokeAlignment.End
+                val overridesUserAlignment = alignment != userKaraokeAlignment
                 val (mainText, backing) = if (splitBacking) splitBackingVocals(cleanText) else cleanText to null
-                if (!isRightDuet && backing == null && !revealWords) {
+                if (!isRightAligned && !overridesUserAlignment && backing == null && !revealWords) {
                     lines.add(
                         SyncedLine(
                             content = cleanText,
@@ -483,12 +482,11 @@ fun buildSyncedLyrics(
                         )
                     )
                 } else {
-                    val lineAlignment = if (isRightDuet) KaraokeAlignment.End else alignment
                     val syllables = when {
                         revealWords -> revealSyllables(mainText, lineStart, lineEnd)
                         // Word by word, so the line can wrap. As one syllable holding the whole line it could not
                         // break anywhere, and a long right-aligned line ran off the left edge (issue #66).
-                        isRightDuet && backing == null -> buildWrappingKaraokeSyllables(
+                        isRightAligned && backing == null -> buildWrappingKaraokeSyllables(
                             content = cleanText,
                             romanizedText = entry.romanization ?: "",
                             start = lineStart,
@@ -507,7 +505,7 @@ fun buildSyncedLyrics(
                             syllables = if (revealWords) revealSyllables(text, backingStart, lineEnd)
                             else instantSyllables(text, lineStart, lineEnd),
                             translation = null,
-                            alignment = lineAlignment,
+                            alignment = alignment,
                             start = lineStart,
                             end = lineEnd,
                             phonetic = null,
@@ -517,7 +515,7 @@ fun buildSyncedLyrics(
                         KaraokeLine.MainKaraokeLine(
                             syllables = syllables,
                             translation = cleanTranslation,
-                            alignment = lineAlignment,
+                            alignment = alignment,
                             start = lineStart,
                             end = lineEnd,
                             phonetic = null,

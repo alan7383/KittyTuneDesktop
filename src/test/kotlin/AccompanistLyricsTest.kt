@@ -406,6 +406,160 @@ class AccompanistLyricsTest {
             (rightAligned.lines[0] as KaraokeLine.MainKaraokeLine).alignment
         )
     }
+
+    @Test
+    fun testDuetLineTimedRespectsSingerSidesUnderCenterAndRightUserAlignment() {
+        val duetLines = listOf(
+            com.alananasss.kittytune.ui.player.lyrics.LyricLine(
+                startTime = 1000L,
+                endTime = 3000L,
+                text = "Lead singer line",
+                words = emptyList(),
+                singer = com.alananasss.kittytune.ui.player.lyrics.LyricSinger.SINGER_1
+            ),
+            com.alananasss.kittytune.ui.player.lyrics.LyricLine(
+                startTime = 3200L,
+                endTime = 5000L,
+                text = "Second singer line",
+                words = emptyList(),
+                singer = com.alananasss.kittytune.ui.player.lyrics.LyricSinger.SINGER_2
+            ),
+            com.alananasss.kittytune.ui.player.lyrics.LyricLine(
+                startTime = 5200L,
+                endTime = 7000L,
+                text = "Both singers line",
+                words = emptyList(),
+                singer = com.alananasss.kittytune.ui.player.lyrics.LyricSinger.BOTH
+            )
+        )
+
+        val centered = buildSyncedLyrics(
+            duetLines,
+            isWordSynced = false,
+            isDuetEnabled = true,
+            userAlignment = com.alananasss.kittytune.data.local.LyricsAlignment.CENTER
+        )
+        assertEquals(
+            KaraokeAlignment.Start,
+            (centered.lines[0] as KaraokeLine.MainKaraokeLine).alignment
+        )
+        assertEquals(
+            KaraokeAlignment.End,
+            (centered.lines[1] as KaraokeLine.MainKaraokeLine).alignment
+        )
+        assertTrue(centered.lines[2] is SyncedLine)
+
+        val rightAligned = buildSyncedLyrics(
+            duetLines,
+            isWordSynced = false,
+            isDuetEnabled = true,
+            userAlignment = com.alananasss.kittytune.data.local.LyricsAlignment.RIGHT
+        )
+        assertEquals(
+            KaraokeAlignment.Start,
+            (rightAligned.lines[0] as KaraokeLine.MainKaraokeLine).alignment
+        )
+        assertEquals(
+            KaraokeAlignment.End,
+            (rightAligned.lines[1] as KaraokeLine.MainKaraokeLine).alignment
+        )
+        assertEquals(
+            KaraokeAlignment.Unspecified,
+            (rightAligned.lines[2] as KaraokeLine.MainKaraokeLine).alignment
+        )
+
+        val leftAligned = buildSyncedLyrics(
+            duetLines,
+            isWordSynced = false,
+            isDuetEnabled = true,
+            userAlignment = com.alananasss.kittytune.data.local.LyricsAlignment.LEFT
+        )
+        assertEquals(
+            KaraokeAlignment.Unspecified,
+            (leftAligned.lines[2] as KaraokeLine.MainKaraokeLine).alignment
+        )
+    }
+
+    @Test
+    fun testLineTimedRightAlignmentUsesWrappingKaraokeLine() {
+        val soloLines = listOf(
+            com.alananasss.kittytune.ui.player.lyrics.LyricLine(
+                startTime = 1000L,
+                endTime = 4000L,
+                text = "Right aligned lyric line",
+                words = emptyList(),
+                singer = com.alananasss.kittytune.ui.player.lyrics.LyricSinger.DEFAULT
+            )
+        )
+
+        val synced = buildSyncedLyrics(
+            soloLines,
+            isWordSynced = false,
+            isDuetEnabled = false,
+            userAlignment = com.alananasss.kittytune.data.local.LyricsAlignment.RIGHT
+        )
+        val line = synced.lines[0] as KaraokeLine.MainKaraokeLine
+        assertEquals(KaraokeAlignment.End, line.alignment)
+        assertTrue(line.syllables.size > 1, "Right-aligned line-timed lyrics should split into wrapping syllables")
+    }
+
+    @Test
+    fun testMusixmatchFallbackPrefersMostFrequentPerformerOverIntroGuest() {
+        val tagging = com.alananasss.kittytune.data.network.MxmPerformerTagging(
+            completed = true,
+            content = listOf(
+                com.alananasss.kittytune.data.network.MxmPerformerPart(
+                    snippet = "Intro guest",
+                    position = 0,
+                    performers = listOf(com.alananasss.kittytune.data.network.MxmPerformer("artist", "mxm:artist:2"))
+                ),
+                com.alananasss.kittytune.data.network.MxmPerformerPart(
+                    snippet = "Main verse 1",
+                    position = 1,
+                    performers = listOf(com.alananasss.kittytune.data.network.MxmPerformer("artist", "mxm:artist:1"))
+                ),
+                com.alananasss.kittytune.data.network.MxmPerformerPart(
+                    snippet = "Main verse 2",
+                    position = 2,
+                    performers = listOf(com.alananasss.kittytune.data.network.MxmPerformer("artist", "mxm:artist:1"))
+                ),
+                com.alananasss.kittytune.data.network.MxmPerformerPart(
+                    snippet = "Main chorus",
+                    position = 3,
+                    performers = listOf(com.alananasss.kittytune.data.network.MxmPerformer("artist", "mxm:artist:1"))
+                )
+            ),
+            resources = com.alananasss.kittytune.data.network.MxmPerformerResources(
+                artists = listOf(
+                    com.alananasss.kittytune.data.network.MxmPerformerArtist(1L, "Lead"),
+                    com.alananasss.kittytune.data.network.MxmPerformerArtist(2L, "Guest")
+                )
+            )
+        )
+
+        val fallbackOrder = com.alananasss.kittytune.data.network.resolveMusixmatchPartSingers(
+            performerTagging = tagging,
+            leadArtistId = 999L,
+            leadArtistName = "Other Name"
+        )
+        assertEquals(
+            listOf(
+                com.alananasss.kittytune.ui.player.lyrics.LyricSinger.SINGER_2,
+                com.alananasss.kittytune.ui.player.lyrics.LyricSinger.SINGER_1,
+                com.alananasss.kittytune.ui.player.lyrics.LyricSinger.SINGER_1,
+                com.alananasss.kittytune.ui.player.lyrics.LyricSinger.SINGER_1
+            ),
+            fallbackOrder
+        )
+
+        val explicitLead = com.alananasss.kittytune.data.network.resolveMusixmatchPartSingers(
+            performerTagging = tagging,
+            leadArtistId = 2L,
+            leadArtistName = "Guest"
+        )
+        assertEquals(com.alananasss.kittytune.ui.player.lyrics.LyricSinger.SINGER_1, explicitLead[0])
+        assertEquals(com.alananasss.kittytune.ui.player.lyrics.LyricSinger.SINGER_2, explicitLead[1])
+    }
 }
 
 

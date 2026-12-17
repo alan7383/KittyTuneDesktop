@@ -346,30 +346,7 @@ object MusixmatchClient {
         val leadArtistId = trackDetail?.artistId
         val leadArtistName = trackDetail?.artistName
 
-        val partSingers = if (parts.isNotEmpty()) {
-            val allArtists = parts.flatMap { it.performers.orEmpty() }
-                .filter { it.type != "fan_chant" }
-                .mapNotNull { it.fqid }
-                .distinct()
-
-            val leadFqid = performerTagging?.resources?.artists?.firstOrNull {
-                (leadArtistId != null && it.artistId == leadArtistId) ||
-                (leadArtistName != null && it.artistName.equals(leadArtistName, ignoreCase = true))
-            }?.let { "mxm:artist:${it.artistId}" } ?: allArtists.firstOrNull()
-
-            val secondFqid = allArtists.firstOrNull { it != leadFqid }
-
-            parts.map { part ->
-                val performers = part.performers.orEmpty()
-                when {
-                    performers.isEmpty() -> LyricSinger.DEFAULT
-                    performers.any { it.type == "fan_chant" } || performers.size > 1 -> LyricSinger.BOTH
-                    performers[0].fqid == leadFqid -> LyricSinger.SINGER_1
-                    performers[0].fqid == secondFqid -> LyricSinger.SINGER_2
-                    else -> if (allArtists.size > 1) LyricSinger.SINGER_2 else LyricSinger.SINGER_1
-                }
-            }
-        } else emptyList()
+        val partSingers = resolveMusixmatchPartSingers(performerTagging, leadArtistId, leadArtistName)
 
         var currentPartIdx = 0
         fun findSingerForLine(lineText: String): LyricSinger {
@@ -546,5 +523,46 @@ object FreeTranslator {
         }
         deferreds.awaitAll()
         return@withContext resultMap
+    }
+}
+
+/**
+ * Assigns each performer-tagging part to [LyricSinger.SINGER_1], [LyricSinger.SINGER_2], or [LyricSinger.BOTH].
+ * When [leadArtistId] / [leadArtistName] do not match Musixmatch's artist table, the most frequent non-chant
+ * performer becomes the lead so a brief guest intro does not flip main and featured sides across the song.
+ */
+internal fun resolveMusixmatchPartSingers(
+    performerTagging: MxmPerformerTagging?,
+    leadArtistId: Long?,
+    leadArtistName: String?,
+): List<LyricSinger> {
+    val parts = performerTagging?.content.orEmpty()
+    if (parts.isEmpty()) return emptyList()
+
+    val allArtists = parts.flatMap { it.performers.orEmpty() }
+        .filter { it.type != "fan_chant" }
+        .mapNotNull { it.fqid }
+        .groupingBy { it }
+        .eachCount()
+        .entries
+        .sortedByDescending { it.value }
+        .map { it.key }
+
+    val leadFqid = performerTagging?.resources?.artists?.firstOrNull {
+        (leadArtistId != null && it.artistId == leadArtistId) ||
+            (leadArtistName != null && it.artistName.equals(leadArtistName, ignoreCase = true))
+    }?.let { "mxm:artist:${it.artistId}" } ?: allArtists.firstOrNull()
+
+    val secondFqid = allArtists.firstOrNull { it != leadFqid }
+
+    return parts.map { part ->
+        val performers = part.performers.orEmpty()
+        when {
+            performers.isEmpty() -> LyricSinger.DEFAULT
+            performers.any { it.type == "fan_chant" } || performers.size > 1 -> LyricSinger.BOTH
+            performers[0].fqid == leadFqid -> LyricSinger.SINGER_1
+            performers[0].fqid == secondFqid -> LyricSinger.SINGER_2
+            else -> if (allArtists.size > 1) LyricSinger.SINGER_2 else LyricSinger.SINGER_1
+        }
     }
 }
