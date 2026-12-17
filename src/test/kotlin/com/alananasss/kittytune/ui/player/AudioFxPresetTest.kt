@@ -362,6 +362,36 @@ class AudioFxPresetTest {
         }
     }
 
+    @Test
+    fun speedPitchDialogUsesSettingsRowAndExpressiveStepGroup() = withPlayer { player, _, _ ->
+        player.setExactSpeed(1.15f)
+        val scene = ImageComposeScene(width = 700, height = 960) {
+            SoundTuneTheme(themeMode = AppThemeMode.DARK, dynamicColor = false, keyColor = 0xFF6382FF.toInt(), colorStyle = "Expressive") {
+                Surface(Modifier.fillMaxSize()) { SpeedPitchDialog(player) }
+            }
+        }
+        try {
+            repeat(40) { scene.render(it * 16_000_000L).close() }
+            scene.findLabel(str("speed_pitch_controls"))
+            scene.findLabel(str("speed_pitch_link"))
+            scene.findLabel(str("speed_pitch_hint"))
+            scene.findLabel(str("speed_pitch_step"))
+            scene.findLabel(str("btn_close"))
+            assertTrue(scene.findLabel("0.025×").config[SemanticsActions.OnClick].action?.invoke() == true)
+            assertEquals(60, player.speedIntervals)
+            assertTrue(scene.findLabel(str("speed_pitch_link")).config[SemanticsActions.OnClick].action?.invoke() == true)
+            assertEquals(1.15f, player.effectsState.fixedPitch!!, 0f)
+            repeat(40) { scene.render((40 + it) * 16_000_000L).close() }
+            scene.render(1_500_000_000L).use { it.save("speed-pitch-dialog.png") }
+            assertTrue(scene.findLabel(str("btn_reset")).config[SemanticsActions.OnClick].action?.invoke() == true)
+            assertEquals(1f, player.effectsState.speed, 0f)
+            assertNull(player.effectsState.fixedPitch)
+            assertTrue(player.effectsState.isPitchEnabled)
+        } finally {
+            scene.close()
+        }
+    }
+
     private fun org.jetbrains.skia.Image.save(name: String) {
         val preview = File("build/previews/$name").apply { parentFile.mkdirs() }
         encodeToData(EncodedImageFormat.PNG)!!.use { preview.writeBytes(it.bytes) }

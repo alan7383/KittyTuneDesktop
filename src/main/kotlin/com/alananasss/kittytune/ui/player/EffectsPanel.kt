@@ -53,19 +53,27 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import com.alananasss.kittytune.core.BackHandler
 import com.alananasss.kittytune.core.EscapableAlertDialog
 import com.alananasss.kittytune.core.str
 import com.alananasss.kittytune.data.local.KaraokeEngineMode
 import com.alananasss.kittytune.data.local.PlayerPreferences
 import com.alananasss.kittytune.ui.common.ExpressiveConnectedButtonGroup
-import com.alananasss.kittytune.ui.common.SettingsSwitch
+import com.alananasss.kittytune.ui.common.SettingsItem
 import com.alananasss.kittytune.ui.common.Slider
 import com.alananasss.kittytune.ui.common.Tip
+import com.alananasss.kittytune.ui.common.getSettingsShape
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ButtonGroupDefaults
+import androidx.compose.material3.ButtonShapes
+import androidx.compose.material3.MaterialShapes
+import androidx.compose.material3.toShape
+import androidx.compose.animation.core.Animatable
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.animation.AnimatedContent
@@ -949,6 +957,7 @@ fun FxTile(
 }
 
 /** Playback speed: the value, whether the pitch moves with it, and the slider. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SpeedCard(viewModel: PlayerViewModel, allowPitch: Boolean = true) {
     val state = viewModel.effectsState
@@ -1057,76 +1066,12 @@ private fun SpeedCard(viewModel: PlayerViewModel, allowPitch: Boolean = true) {
 
     if (!local) return
     if (panel) {
-        EscapableAlertDialog(
-            onDismissRequest = { panel = false },
-            title = { Text(str("speed_pitch_controls"), fontWeight = FontWeight.Bold) },
-            text = {
-                Column(
-                    Modifier.verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    Column(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp))
-                            .background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        for (isPitch in listOf(false, true)) {
-                            val label = if (isPitch) pitchLabel else speedLabel
-                            val ratio = if (isPitch) state.playbackPitch else state.speed
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(label, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-                                Text(
-                                    text = speedText(ratio),
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .clickable { editing = label }
-                                        .padding(horizontal = 6.dp, vertical = 4.dp),
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold,
-                                )
-                            }
-                            Slider(
-                                value = ratio.coerceIn(0.5f, 2f),
-                                valueRange = 0.5f..2f,
-                                steps = viewModel.multiplierSteps(ratio),
-                                onValueChange = {
-                                    if (isPitch) viewModel.changePitch(viewModel.snapRatio(it))
-                                    else viewModel.setCustomSpeed(it)
-                                },
-                            )
-                        }
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(str("speed_pitch_link"), Modifier.weight(1f))
-                            SettingsSwitch(checked = isLinked, onCheckedChange = viewModel::linkPitch)
-                        }
-                        Text(
-                            str("speed_pitch_hint"),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    Text(str("speed_pitch_step"), style = MaterialTheme.typography.titleMedium)
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        for (n in listOf(15, 30, 60)) {
-                            FilterChip(
-                                selected = viewModel.speedIntervals == n,
-                                onClick = { viewModel.selectSpeedStep(n) },
-                                label = { Text("${formatMultiplier(1.5f / n)}×") },
-                            )
-                        }
-                    }
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = viewModel::resetPlaybackRatios, shapes = ButtonDefaults.shapes()) {
-                    Text(str("reset_speed_pitch"))
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { panel = false }, shapes = ButtonDefaults.shapes()) {
-                    Text(str("btn_close"))
-                }
-            },
+        SpeedPitchDialog(
+            viewModel = viewModel,
+            speedLabel = speedLabel,
+            pitchLabel = pitchLabel,
+            onEditRatio = { editing = it },
+            onDismiss = { panel = false },
         )
     }
     editing?.let { label ->
@@ -1134,35 +1079,309 @@ private fun SpeedCard(viewModel: PlayerViewModel, allowPitch: Boolean = true) {
         val current = if (pitch) state.playbackPitch else state.speed
         var input by remember(label, current) { mutableStateOf(formatMultiplier(current)) }
         val value = parsePlaybackRatio(input)
-        EscapableAlertDialog(
+        val leading = ButtonGroupDefaults.connectedLeadingButtonShapes()
+        val trailing = ButtonGroupDefaults.connectedTrailingButtonShapes()
+        BackHandler { editing = null }
+        BasicAlertDialog(
             onDismissRequest = { editing = null },
-            title = { Text(label) },
-            text = {
-                OutlinedTextField(
-                    modifier = Modifier.trackTextInput(),
-                    value = input,
-                    onValueChange = { input = it },
-                    singleLine = true,
-                    isError = value == null,
-                    supportingText = { Text(str("multiplier_range_hint")) },
-                )
-            },
-            dismissButton = {
-                TextButton(onClick = { editing = null }, shapes = ButtonDefaults.shapes()) {
-                    Text(str("btn_cancel"))
+            modifier = Modifier.padding(24.dp).widthIn(max = 400.dp).fillMaxWidth(),
+            properties = DialogProperties(usePlatformDefaultWidth = false),
+        ) {
+            Surface(shape = RoundedCornerShape(32.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
+                Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                        Box(
+                            Modifier.size(44.dp).clip(MaterialShapes.Cookie9Sided.toShape())
+                                .background(MaterialTheme.colorScheme.primaryContainer),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                if (pitch) Icons.Rounded.MusicNote else Icons.Rounded.Speed,
+                                null,
+                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.size(22.dp),
+                            )
+                        }
+                        Text(label, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold)
+                    }
+                    OutlinedTextField(
+                        modifier = Modifier.fillMaxWidth().trackTextInput(),
+                        value = input,
+                        onValueChange = { input = it },
+                        singleLine = true,
+                        isError = value == null,
+                        shape = RoundedCornerShape(16.dp),
+                        supportingText = { Text(str("multiplier_range_hint")) },
+                    )
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
+                    ) {
+                        FilledTonalButton(
+                            onClick = { editing = null },
+                            shapes = ButtonShapes(leading.shape, leading.pressedShape),
+                            modifier = Modifier.weight(1f).height(52.dp),
+                        ) { Text(str("btn_cancel"), maxLines = 1) }
+                        Button(
+                            enabled = value != null,
+                            shapes = ButtonShapes(trailing.shape, trailing.pressedShape),
+                            modifier = Modifier.weight(1.4f).height(52.dp),
+                            onClick = {
+                                value?.let { if (pitch) viewModel.changePitch(it) else viewModel.setExactSpeed(it) }
+                                editing = null
+                            },
+                        ) { Text(str("btn_ok"), maxLines = 1) }
+                    }
                 }
-            },
-            confirmButton = {
-                TextButton(
-                    enabled = value != null,
-                    shapes = ButtonDefaults.shapes(),
-                    onClick = {
-                        value?.let { if (pitch) viewModel.changePitch(it) else viewModel.setExactSpeed(it) }
-                        editing = null
-                    },
-                ) { Text(str("btn_ok")) }
-            },
-        )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun SpeedPitchDialog(
+    viewModel: PlayerViewModel,
+    speedLabel: String = str("fx_export_speed"),
+    pitchLabel: String = str("player_pitch"),
+    onEditRatio: (String) -> Unit = {},
+    onDismiss: () -> Unit = {},
+) {
+    val state = viewModel.effectsState
+    val isLinked = state.isPitchEnabled && state.fixedPitch == null
+    val scheme = MaterialTheme.colorScheme
+    val rotation = remember { Animatable(0f) }
+    LaunchedEffect(state.speed, state.playbackPitch, state.isPitchEnabled) {
+        rotation.animateTo(rotation.value + 30f, spring(dampingRatio = 0.55f, stiffness = 180f))
+    }
+
+    BackHandler(onBack = onDismiss)
+    BasicAlertDialog(
+        onDismissRequest = onDismiss,
+        modifier = Modifier.padding(24.dp).widthIn(max = 520.dp).fillMaxWidth(),
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        Surface(shape = RoundedCornerShape(36.dp), color = scheme.surfaceContainer) {
+            Column(Modifier.fillMaxWidth().heightIn(max = 780.dp).padding(16.dp)) {
+                Column(
+                    Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    Column(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(32.dp))
+                            .background(scheme.primaryContainer).padding(20.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp),
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                            Box(
+                                Modifier.size(64.dp)
+                                    .graphicsLayer { rotationZ = rotation.value }
+                                    .clip(MaterialShapes.Cookie9Sided.toShape())
+                                    .background(scheme.onPrimaryContainer),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    Icons.Rounded.Speed,
+                                    null,
+                                    tint = scheme.primaryContainer,
+                                    modifier = Modifier.size(30.dp).graphicsLayer { rotationZ = -rotation.value },
+                                )
+                            }
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text(
+                                    str("speed_pitch_controls"),
+                                    style = MaterialTheme.typography.headlineSmall,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = scheme.onPrimaryContainer,
+                                )
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Surface(
+                                        onClick = { onEditRatio(speedLabel) },
+                                        shape = CircleShape,
+                                        color = scheme.onPrimaryContainer.copy(alpha = 0.12f),
+                                        contentColor = scheme.onPrimaryContainer,
+                                    ) {
+                                        Text(
+                                            "$speedLabel · ${speedText(state.speed)}",
+                                            style = MaterialTheme.typography.labelLarge,
+                                            fontWeight = FontWeight.Bold,
+                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+                                        )
+                                    }
+                                    Surface(
+                                        onClick = { onEditRatio(pitchLabel) },
+                                        shape = CircleShape,
+                                        color = scheme.onPrimaryContainer.copy(alpha = 0.12f),
+                                        contentColor = scheme.onPrimaryContainer,
+                                    ) {
+                                        Text(
+                                            "$pitchLabel · ${speedText(state.playbackPitch)}",
+                                            style = MaterialTheme.typography.labelLarge,
+                                            fontWeight = FontWeight.Bold,
+                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        SpeedPitchSliderRow(
+                            shape = getSettingsShape(3, 0),
+                            icon = Icons.Rounded.Speed,
+                            label = speedLabel,
+                            value = state.speed,
+                            steps = viewModel.multiplierSteps(state.speed),
+                            onEdit = { onEditRatio(speedLabel) },
+                            onValueChange = viewModel::setCustomSpeed,
+                        )
+                        SpeedPitchSliderRow(
+                            shape = getSettingsShape(3, 1),
+                            icon = Icons.Rounded.MusicNote,
+                            label = pitchLabel,
+                            value = state.playbackPitch,
+                            steps = viewModel.multiplierSteps(state.playbackPitch),
+                            onEdit = { onEditRatio(pitchLabel) },
+                            onValueChange = { viewModel.changePitch(viewModel.snapRatio(it)) },
+                        )
+                        SettingsItem(
+                            shape = getSettingsShape(3, 2),
+                            title = str("speed_pitch_link"),
+                            subtitle = str("speed_pitch_hint"),
+                            icon = if (isLinked) Icons.Rounded.Link else Icons.Rounded.LinkOff,
+                            hasSwitch = true,
+                            switchState = isLinked,
+                            onSwitchChange = viewModel::linkPitch,
+                        )
+                    }
+
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            str("speed_pitch_step"),
+                            modifier = Modifier.padding(start = 16.dp),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = scheme.primary,
+                        )
+                        Surface(
+                            shape = RoundedCornerShape(24.dp),
+                            color = scheme.surfaceContainerHigh,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            ExpressiveConnectedButtonGroup(
+                                options = listOf(15, 30, 60),
+                                selectedOption = viewModel.speedIntervals,
+                                onOptionSelected = viewModel::selectSpeedStep,
+                                fillMaxWidth = true,
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp),
+                                checkedContainerColor = scheme.primary,
+                                uncheckedContainerColor = scheme.surfaceBright,
+                                checkedContentColor = scheme.onPrimary,
+                                uncheckedContentColor = scheme.onSurface,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                iconProvider = { n ->
+                                    if (viewModel.speedIntervals == n) {
+                                        Icon(Icons.Rounded.Check, null, modifier = Modifier.size(16.dp))
+                                    }
+                                },
+                                labelProvider = { n ->
+                                    Text(
+                                        "${formatMultiplier(1.5f / n)}×",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                    )
+                                },
+                            )
+                        }
+                    }
+                }
+
+                Spacer(Modifier.height(16.dp))
+
+                val leading = ButtonGroupDefaults.connectedLeadingButtonShapes()
+                val trailing = ButtonGroupDefaults.connectedTrailingButtonShapes()
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
+                ) {
+                    Box(Modifier.weight(1f)) {
+                        Tip(str("reset_speed_pitch")) {
+                            FilledTonalButton(
+                                onClick = viewModel::resetPlaybackRatios,
+                                shapes = ButtonShapes(leading.shape, leading.pressedShape),
+                                modifier = Modifier.fillMaxWidth().height(56.dp),
+                            ) {
+                                Icon(Icons.Rounded.RestartAlt, null, Modifier.size(20.dp))
+                                Spacer(Modifier.width(8.dp))
+                                Text(str("btn_reset"), style = MaterialTheme.typography.titleSmall, maxLines = 1)
+                            }
+                        }
+                    }
+                    Button(
+                        onClick = onDismiss,
+                        shapes = ButtonShapes(trailing.shape, trailing.pressedShape),
+                        modifier = Modifier.weight(1.5f).height(56.dp),
+                    ) {
+                        Text(str("btn_close"), style = MaterialTheme.typography.titleSmall, maxLines = 1)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SpeedPitchSliderRow(
+    shape: androidx.compose.ui.graphics.Shape,
+    icon: ImageVector,
+    label: String,
+    value: Float,
+    steps: Int,
+    onEdit: () -> Unit,
+    onValueChange: (Float) -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    Card(
+        shape = shape,
+        colors = CardDefaults.cardColors(containerColor = scheme.surfaceContainerHigh),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Surface(modifier = Modifier.size(42.dp), shape = CircleShape, color = scheme.secondaryContainer) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(icon, null, modifier = Modifier.size(24.dp), tint = scheme.onSecondaryContainer)
+                    }
+                }
+                Spacer(Modifier.width(16.dp))
+                Text(label, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Medium)
+                Surface(
+                    onClick = onEdit,
+                    shape = CircleShape,
+                    color = scheme.primaryContainer,
+                    contentColor = scheme.onPrimaryContainer,
+                ) {
+                    Row(
+                        Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Icon(Icons.Rounded.Edit, null, modifier = Modifier.size(14.dp))
+                        Text(speedText(value), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+            Slider(
+                value = value.coerceIn(0.5f, 2f),
+                onValueChange = onValueChange,
+                valueRange = 0.5f..2f,
+                steps = steps,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
     }
 }
 
