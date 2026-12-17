@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.DisableSelection
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Favorite
@@ -71,8 +73,8 @@ private fun Fact(icon: ImageVector, text: String) {
 
 /**
  * What a playlist header had room for and did not say: how many like and repost it, when it last changed (or,
- * for an album, when it came out), what its maker wrote about it (two lines, the rest on a click), and its genre
- * and tags as chips that open the tag's page.
+ * for an album, when it came out), what its maker wrote about it (selectable to copy, with an explicit expand
+ * toggle only when truncated), and its genre and tags as chips that open the tag's page.
  */
 @Composable
 internal fun PlaylistHeaderDetails(
@@ -115,19 +117,40 @@ internal fun PlaylistHeaderDetails(
         }
         if (about != null) {
             var expanded by remember(about) { mutableStateOf(false) }
-            Text(
-                about,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.86f),
-                maxLines = if (expanded) 12 else 3,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(10.dp))
-                    .clickable { expanded = !expanded }
-                    .pointerHoverIcon(PointerIcon.Hand)
-                    .animateContentSize(),
-            )
+            var hasOverflow by remember(about) { mutableStateOf(false) }
+            Column(
+                modifier = Modifier.fillMaxWidth().animateContentSize(),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                SelectionContainer {
+                    Text(
+                        about,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.86f),
+                        maxLines = if (expanded) 12 else 3,
+                        overflow = TextOverflow.Ellipsis,
+                        onTextLayout = { layout ->
+                            if (!expanded) hasOverflow = layout.hasVisualOverflow
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+                if (hasOverflow || expanded) {
+                    DisableSelection {
+                        Text(
+                            text = str(if (expanded) "detail_show_less" else "detail_show_more"),
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable { expanded = !expanded }
+                                .pointerHoverIcon(PointerIcon.Hand)
+                                .padding(end = 6.dp, top = 2.dp, bottom = 2.dp),
+                        )
+                    }
+                }
+            }
         }
         if (tags.isNotEmpty()) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {

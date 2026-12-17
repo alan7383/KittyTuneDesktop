@@ -41,6 +41,7 @@ import org.jetbrains.skia.EncodedImageFormat
 import org.jetbrains.skia.Paint
 import org.jetbrains.skia.Rect
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -163,6 +164,9 @@ class PlaylistHeaderRenderTest {
             val descNode = scene.findLabel(desc)
             val tagBefore = scene.findLabel("#Breakcore").boundsInRoot
 
+            // Description is selectable (no dead click modifier on the text itself).
+            assertNull(descNode.config.getOrNull(SemanticsActions.OnClick))
+
             // Shelf sits strictly below primary actions so cover + title + buttons remain aligned at top.
             assertTrue(
                 "Details shelf (${descNode.boundsInRoot.top}) should start below Play (${playBefore.bottom})",
@@ -171,8 +175,8 @@ class PlaylistHeaderRenderTest {
             scene.render(1_000_000_000L).use { it.save(outName) }
 
             if (verifyExpand) {
-                val descHeightBefore = descNode.boundsInRoot.height
-                assertTrue(descNode.config[SemanticsActions.OnClick].action?.invoke() == true)
+                val showMoreNode = scene.findLabel(str("detail_show_more"))
+                assertTrue(showMoreNode.config[SemanticsActions.OnClick].action?.invoke() == true)
                 repeat(40) { scene.render((40 + it) * 16_000_000L).close() }
                 val titleAfter = scene.findLabel("amen break").boundsInRoot
                 val playAfter = scene.findLabel(str("btn_play")).boundsInRoot
@@ -184,6 +188,9 @@ class PlaylistHeaderRenderTest {
                     tagAfter.top > tagBefore.top,
                 )
                 scene.render(2_000_000_000L).use { it.save("playlist-hero-rich-expanded.png") }
+            } else {
+                // Short descriptions stay selectable without showing an empty "Show more" toggle.
+                assertNull(scene.findNode { it.config.getOrNull(SemanticsProperties.Text)?.any { t -> t.text == str("detail_show_more") } == true })
             }
         } finally {
             scene.close()
