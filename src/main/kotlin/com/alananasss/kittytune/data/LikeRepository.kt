@@ -170,7 +170,7 @@ object LikeRepository {
         loadFromDb()
 
         scope.launch {
-            com.alananasss.kittytune.data.sync.SyncLikes.seedMissing()
+            com.alananasss.kittytune.data.sync.SyncLikes.seedAllMissing()
             com.alananasss.kittytune.data.sync.SyncLikes.seedMissingPlaylists()
         }
 
@@ -541,7 +541,7 @@ object LikeRepository {
         scheduleSave()
         _isSyncing.value = false
         scope.launch {
-            com.alananasss.kittytune.data.sync.SyncLikes.seedMissing()
+            com.alananasss.kittytune.data.sync.SyncLikes.seedAllMissing()
         }
     }
 
