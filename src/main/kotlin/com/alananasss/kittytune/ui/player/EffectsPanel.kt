@@ -8,6 +8,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import com.alananasss.kittytune.core.trackTextInput
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.PointerMatcher
@@ -1021,7 +1022,7 @@ private fun SpeedCard(viewModel: PlayerViewModel, allowPitch: Boolean = true) {
         val value = parsePlaybackRatio(input)
         EscapableAlertDialog(
             onDismissRequest = { editing = null }, title = { Text(label) },
-            text = { OutlinedTextField(value = input, onValueChange = { input = it }, singleLine = true,
+            text = { OutlinedTextField(modifier = Modifier.trackTextInput(), value = input, onValueChange = { input = it }, singleLine = true,
                 isError = value == null, supportingText = { Text("0.5× – 2×  ·  1.025") }) },
             dismissButton = { TextButton(onClick = { editing = null }) { Text(str("btn_cancel")) } },
             confirmButton = { TextButton(enabled = value != null, onClick = {
