@@ -226,10 +226,8 @@ object DownloadManager {
                 allPlaylists.forEach { localPlaylist ->
                     val isExternal = ExternalPlaylists.isExternalPermalink(localPlaylist.permalinkUrl)
                     val isLiked = currentLiked.contains(localPlaylist.id)
-                    if (!localPlaylist.isUserCreated && localPlaylist.id > 0 && !isExternal && !isLiked) {
-                        val tracks = dao.getTracksForPlaylistSync(localPlaylist.id)
-                        val hasDownloadedTracks = tracks.any { it.localAudioPath.isNotEmpty() }
-                        if (!hasDownloadedTracks) {
+                    if (LikeRepository.isReady && !localPlaylist.isUserCreated && localPlaylist.id > 0 && !isExternal && !isLiked) {
+                        if (!dao.hasDownloadedPlaylistTrack(localPlaylist.id)) {
                             dao.deletePlaylist(localPlaylist.id)
                             dao.deletePlaylistRefs(localPlaylist.id)
                         }

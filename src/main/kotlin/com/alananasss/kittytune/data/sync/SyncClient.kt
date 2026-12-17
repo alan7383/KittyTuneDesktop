@@ -48,6 +48,7 @@ object SyncClient {
             /** Of [received] and [sent], how many were listens; the rest are likes. */
             val receivedListens: Int = 0,
             val sentListens: Int = 0,
+            val receivedPageSize: Int = received,
         ) : Result
 
         /** Reached, and it refused us: the secret is wrong, or it was regenerated on that device. */
@@ -169,10 +170,11 @@ object SyncClient {
                 NetLog.i("sync", "Synced with ${reply.deviceName.ifBlank { peer.deviceName }} at $targetHost: ${applied.size} in, ${outgoing.events.size} out")
                 Result.Success(
                     peerName = reply.deviceName.ifBlank { peer.deviceName },
-                    received = reply.events.size,
+                    received = applied.size,
                     sent = outgoing.events.size,
                     receivedListens = applied.count { it.kind == SyncKinds.LISTEN },
                     sentListens = outgoing.events.count { it.kind == SyncKinds.LISTEN },
+                    receivedPageSize = reply.events.size,
                 )
             }
         } catch (cancelled: CancellationException) {

@@ -47,6 +47,16 @@ object SyncService {
     private const val KEY_PORT = "listener_port"
 
     private var server: HttpServer? = null
+    @Volatile
+    private var pairingWindowOpen = false
+
+    internal fun beginPairingWindow() {
+        pairingWindowOpen = true
+    }
+
+    internal fun endPairingWindow() {
+        pairingWindowOpen = false
+    }
 
     /** What a device has to know to reach this one. Never logged, never sent anywhere. */
     val pairingSecret: String
@@ -185,6 +195,8 @@ object SyncService {
             exchange.responseHeaders.add("Content-Type", "application/json")
             exchange.sendResponseHeaders(200, bytes.size.toLong())
             exchange.responseBody.use { it.write(bytes) }
+        } catch (_: IllegalStateException) {
+            runCatching { exchange.sendResponseHeaders(403, -1) }
         } catch (t: Throwable) {
             runCatching { exchange.sendResponseHeaders(500, -1) }
         } finally {
@@ -219,7 +231,17 @@ object SyncService {
      *   does exactly this — would otherwise have us saving an address that answers nothing.
      */
     suspend fun respondTo(request: SyncExchange, observedHost: String? = null): SyncExchange {
+        val pairedFromPaused = if (SyncLog.sessionPaused && pairingWindowOpen) {
+            SyncLog.beginPairedSession()
+            isListenerEnabled = true
+            true
+        } else {
+            false
+        }
         SyncApply.mergeAndApply(request.events)
+        if (pairedFromPaused) {
+            SyncScheduler.start()
+        }
         SyncPlayback.accept(request.playback)
         ConnectManager.importRelayUrl(request.relayUrl)
         ConnectManager.importInternetControl(request.internetControl)

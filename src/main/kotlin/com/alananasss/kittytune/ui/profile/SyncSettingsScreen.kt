@@ -321,7 +321,6 @@ fun SyncOptionsPage() {
                     if (enabled) {
                         scope.launch {
                             com.alananasss.kittytune.data.sync.SyncLikes.seedAllMissing()
-                            com.alananasss.kittytune.data.sync.SyncLikes.seedMissingPlaylists()
                             SyncScheduler.triggerImmediateSync("sync likes enabled")
                         }
                     }
@@ -599,9 +598,13 @@ internal fun PairDeviceDialog(
     // The listener has to be up before the code is shown, or the phone scans something that cannot be
     // answered and reports a connection failure that says nothing about a switch being off.
     DisposableEffect(Unit) {
+        SyncService.beginPairingWindow()
         SyncService.isListenerEnabled = true
         SyncDiscovery.isAdvertising = true
-        onDispose { SyncDiscovery.isAdvertising = false }
+        onDispose {
+            SyncDiscovery.isAdvertising = false
+            SyncService.endPairingWindow()
+        }
     }
 
     // Success arrives as an inbound call, not as a return value. Poll for a device we did not have when

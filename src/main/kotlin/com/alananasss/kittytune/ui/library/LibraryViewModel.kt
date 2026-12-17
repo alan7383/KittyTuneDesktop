@@ -905,6 +905,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
             withContext(Dispatchers.IO) {
                 val likedPlaylistsDeferred = async {
                     val allLiked = mutableListOf<com.alananasss.kittytune.domain.PlaylistLikeItem>()
+                    var complete = false
                     try {
                         var resp = api.getUserPlaylistLikes(user.id, limit = 200)
                         allLiked.addAll(resp.collection)
@@ -912,11 +913,12 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                             resp = api.getPlaylistLikesNextPage(resp.next_href!!)
                             allLiked.addAll(resp.collection)
                         }
+                        complete = true
                     } catch (e: Exception) {
                         cutShort.set(true)
                         Logger.e("LibraryVM", "Failed to fetch playlist likes", e)
                     }
-                    allLiked
+                    allLiked to complete
                 }
                 val createdPlaylistsDeferred = async {
                     val allCreated = mutableListOf<Playlist>()
@@ -947,6 +949,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                 }
                 val libraryAllDeferred = async {
                     val allItems = mutableListOf<StationLibraryItem>()
+                    var complete = false
                     try {
                         // SoundCloud sometimes answers a 200-item page of library/all with a 500 that 100 does not get.
                         var resp = try {
@@ -960,11 +963,12 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                             resp = api.getStationLibraryNextPage(resp.next_href!!)
                             allItems.addAll(resp.collection)
                         }
+                        complete = true
                     } catch (e: Exception) {
                         cutShort.set(true)
                         Logger.e("LibraryVM", "Failed to fetch library/all", e)
                     }
-                    allItems
+                    allItems to complete
                 }
                 val uploadedTracksDeferred = async {
                     val tracks = mutableListOf<Track>()
@@ -985,10 +989,10 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                     tracks
                 }
 
-                val likedResponse = likedPlaylistsDeferred.await()
+                val (likedResponse, likesComplete) = likedPlaylistsDeferred.await()
                 val createdResponse = createdPlaylistsDeferred.await()
                 val repostedResponse = repostedPlaylistsDeferred.await()
-                val libraryAllResponse = libraryAllDeferred.await()
+                val (libraryAllResponse, libraryComplete) = libraryAllDeferred.await()
                 val uploadedResponse = uploadedTracksDeferred.await()
 
                 if (!playlistsOnly) withContext(Dispatchers.Main) {
@@ -1088,7 +1092,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                         try {
                             val localInDb = db.getPlaylist(playlist.id)
                             if (localInDb == null) {
-                                db.insertPlaylist(
+                                db.cacheOnlinePlaylist(
                                     LocalPlaylist(
                                         id = playlist.id,
                                         title = playlist.title ?: str("untitled_track"),
@@ -1104,6 +1108,9 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                                 )
                             } else {
                                 DownloadManager.refreshOwnPlaylist(playlist)
+                            }
+                            if (localInDb?.isUserCreated != true) {
+                                db.markPlaylistCreated(playlist.id)
                             }
                         } catch (e: Exception) {
                             e.printStackTrace()
@@ -1150,7 +1157,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                                 try {
                                     val existing = db.getPlaylist(pl.id)
                                     if (existing == null) {
-                                        db.insertPlaylist(
+                                        db.cacheOnlinePlaylist(
                                             LocalPlaylist(
                                                 id = pl.id,
                                                 title = pl.title ?: str("untitled_track"),
@@ -1166,6 +1173,9 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                                         )
                                     } else {
                                         DownloadManager.refreshOwnPlaylist(pl)
+                                    }
+                                    if (existing?.isUserCreated != true) {
+                                        db.markPlaylistCreated(pl.id)
                                     }
                                 } catch (e: Exception) {
                                     e.printStackTrace()
@@ -1196,15 +1206,22 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
 
                 val published = withContext(Dispatchers.Main) {
                     val isCurrent = session == uploadsSession && session?.isCurrent() == true
-                    if (isCurrent && !(cutShort.get() && onlineItemsCache.isNotEmpty())) {
-                        LikeRepository.setLikedPlaylists(trulyLikedIds)
-                        onlineItemsCache = newOnlineItems
-                        libraryHead = if (!cutShort.get() && isNewestFirst(libraryAllResponse)) libraryHeadOf(libraryAllResponse) else null
-                        rebuildAllItems()
+                    if (isCurrent) {
+                        if (playlistRefreshComplete(likesComplete, libraryComplete)) {
+                            LikeRepository.setLikedPlaylists(trulyLikedIds)
+                        } else {
+                            // A partial page can prove membership, never removal.
+                            LikeRepository.restorePlaylistLikes(trulyLikedIds)
+                        }
+                        if (!(cutShort.get() && onlineItemsCache.isNotEmpty())) {
+                            onlineItemsCache = newOnlineItems
+                            libraryHead = if (!cutShort.get() && isNewestFirst(libraryAllResponse)) libraryHeadOf(libraryAllResponse) else null
+                            rebuildAllItems()
+                        }
                     }
                     isCurrent
                 }
-                if (!published) return@withContext
+                if (!published || cutShort.get()) return@withContext
                 launch {
                     try {
                         DownloadManager.dropNeedlessPlaylistCopies(addedPlaylistIds.toSet())

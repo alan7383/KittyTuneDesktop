@@ -234,6 +234,23 @@ class DownloadDao(private val db: AppDatabase) {
         p.id, p.title, p.artist, p.artworkUrl, p.trackCount, p.isUserCreated, p.localCoverPath, p.permalinkUrl, p.isAlbum, p.addedAt, if (p.isDownloaded) 1 else 0
     )
 
+    suspend fun cacheOnlinePlaylist(p: LocalPlaylist) = insertSyncedPlaylistIfMissing(p)
+
+    suspend fun markPlaylistCreated(id: Long) = db.exec(
+        "UPDATE downloaded_playlists SET isUserCreated = 1 WHERE id = ? AND isUserCreated = 0",
+        id,
+    )
+
+    suspend fun getAllPlaylistIdsSync(): List<Long> =
+        db.query("SELECT id FROM downloaded_playlists") { rs -> rs.getLong(1) }
+
+    suspend fun hasDownloadedPlaylistTrack(playlistId: Long): Boolean = db.query(
+        """SELECT 1 FROM playlist_track_cross_ref R
+           INNER JOIN downloaded_tracks T ON T.id = R.trackId
+           WHERE R.playlistId = ? AND T.localAudioPath != '' LIMIT 1""",
+        playlistId,
+    ) { _ -> true }.isNotEmpty()
+
     /** Batch-inserts playlists in one transaction (audit Phase 5 — used by BackupManager.restore). */
     suspend fun insertPlaylists(playlists: List<LocalPlaylist>) {
         if (playlists.isEmpty()) return

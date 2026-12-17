@@ -223,9 +223,10 @@ object ListeningStatsRepository {
 
     fun clearStats() {
         scope.launch {
-            dao.clearStats()
-            // The log is the source; leaving it behind would refill the table on the next sync.
-            SyncLog.clear()
+            com.alananasss.kittytune.data.sync.SyncApply.withListenGate {
+                com.alananasss.kittytune.data.sync.SyncLog.clearListens()
+                dao.clearStats()
+            }
             onStatsChanged()
         }
     }

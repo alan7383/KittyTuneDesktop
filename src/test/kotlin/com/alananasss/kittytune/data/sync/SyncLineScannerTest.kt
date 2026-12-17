@@ -17,20 +17,29 @@ class SyncLineScannerTest {
 
     private fun scan(text: String) = text.toByteArray().let { scanner.scan(it + ByteArray(50) { 'x'.code.toByte() }, it.size) }
 
-    private fun like(seq: Long, trackId: Long, liked: Boolean, atMs: Long, title: String? = null) = SyncEvent(
+    private fun like(seq: Long, trackId: Long, liked: Boolean, atMs: Long, title: String? = null, source: String? = null) = SyncEvent(
         "phone", seq, 5, SyncKinds.LIKE,
-        gson.toJson(LikePayload(trackId, liked, atMs, title?.let { Track(trackId, it, null, 1, null) })),
+        gson.toJson(LikePayload(trackId, liked, atMs, title?.let { Track(trackId, it, null, 1, null, source = source ?: "soundcloud") }, source = source)),
     )
 
     @Test
     fun `a line we wrote reads the same as decoding it`() {
         val title = "\"Quote\" \\ back } 中文 🐱 <b>&'\n\t"
-        for (event in listOf(like(1, 42, true, 99, title), like(2, -659422467, false, 100), like(3, 7, true, 1),
-            SyncEvent("pc-1", 4, 0, SyncKinds.LISTEN, gson.toJson(mapOf("t" to title))))) {
+        for (event in listOf(
+            like(1, 42, true, 99, title),
+            like(2, -659422467, false, 100),
+            like(3, 7, true, 1),
+            like(5, 88, true, 200, title, source = "vk"),
+            like(6, 89, false, 201, source = "spotify"),
+            SyncEvent("pc-1", 4, 0, SyncKinds.LISTEN, gson.toJson(mapOf("t" to title))),
+        )) {
             assertTrue(scan(gson.toJson(event)), event.toString())
             assertEquals(listOf(event.deviceId, event.seq, event.kind), listOf(scanner.deviceId, scanner.seq, scanner.kind))
             val payload = gson.fromJson(event.payload, LikePayload::class.java)
-            val expected = if (event.kind == SyncKinds.LIKE) LikeHeader(payload.trackId, payload.liked, payload.atMs, payload.track != null) else null
+            val expected = if (event.kind == SyncKinds.LIKE) LikeHeader(
+                payload.trackId, payload.liked, payload.atMs, payload.track != null,
+                source = payload.source ?: payload.track?.source,
+            ) else null
             assertEquals(expected, scanner.like)
         }
     }
@@ -62,7 +71,12 @@ class SyncLineScannerTest {
         )
         val journal = SyncJournal(file)
         journal.append(listOf(like(4, 10, false, 40)))
-        val expected = listOf(LikeHeader(10, true, 10, true), LikeHeader(11, false, 20, false), LikeHeader(12, true, 30, true), LikeHeader(10, false, 40, false))
+        val expected = listOf(
+            LikeHeader(10, true, 10, true, seq = 1, source = "soundcloud"),
+            LikeHeader(11, false, 20, false, seq = 2, source = null),
+            LikeHeader(12, true, 30, true, seq = 3, source = "soundcloud"),
+            LikeHeader(10, false, 40, false, seq = 4, source = null),
+        )
         assertEquals(expected, journal.likes().map { it.second })
         assertEquals(expected, SyncJournal(file).likes().map { it.second })
         assertEquals(listOf(1L, 3L), journal.likesWithTrack(setOf(10, 12)).map { it.seq })

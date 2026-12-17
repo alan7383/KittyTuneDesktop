@@ -54,6 +54,8 @@ internal class SyncLineScanner {
         }
     }
 
+    private var trackSource: String? = null
+
     private fun likeHeader(): LikeHeader? {
         if (!expect("{\\\"trackId\\\":")) return null
         val trackId = number() ?: return null
@@ -62,33 +64,88 @@ internal class SyncLineScanner {
         if (!expect(",\\\"atMs\\\":")) return null
         val atMs = number() ?: return null
         val hasTrack = expect(",\\\"track\\\":{")
+        trackSource = null
         if (hasTrack && !skipInnerObject()) return null
         val source = if (expect(",\\\"source\\\":\\\"")) innerAsciiString() ?: return null else null
         if (!expect("}")) return null
-        return LikeHeader(trackId, liked, atMs, hasTrack, source = source)
+        return LikeHeader(trackId, liked, atMs, hasTrack, source = source ?: trackSource)
     }
 
     private fun skipInnerObject(): Boolean {
         var depth = 1
-        var inString = false
+        var wantKey = true
         while (depth > 0) {
             val c = nextPayloadByte()
             if (c < 0) return false
-            if (inString) {
-                if (c == '\\'.code) {
-                    if (nextPayloadByte() < 0) return false
-                } else if (c == '"'.code) {
-                    inString = false
+            when (c) {
+                '"'.code -> {
+                    val atTrackKey = depth == 1 && wantKey
+                    val isSourceKey = if (atTrackKey) matchInnerStringSource() else { if (!skipInnerString()) return false; false }
+                    if (atTrackKey) wantKey = false
+                    if (isSourceKey) {
+                        val colon = nextPayloadByte()
+                        if (colon != ':'.code) return false
+                        val open = nextPayloadByte()
+                        if (open == '"'.code) {
+                            trackSource = readInnerAsciiString() ?: return false
+                        } else if (open == '{'.code) {
+                            depth++
+                        } else if (open < 0) return false
+                    }
                 }
-            } else {
-                when (c) {
-                    '"'.code -> inString = true
-                    '{'.code -> depth++
-                    '}'.code -> depth--
+                '{'.code, '['.code -> {
+                    depth++
+                    if (depth == 1) wantKey = false
                 }
+                '}'.code, ']'.code -> {
+                    depth--
+                }
+                ','.code -> if (depth == 1) wantKey = true
+                ':'.code -> if (depth == 1) wantKey = false
             }
         }
         return true
+    }
+
+    private fun skipInnerString(): Boolean {
+        while (true) {
+            val c = nextPayloadByte()
+            if (c < 0) return false
+            if (c == '\\'.code) {
+                if (nextPayloadByte() < 0) return false
+            } else if (c == '"'.code) {
+                return true
+            }
+        }
+    }
+
+    private fun matchInnerStringSource(): Boolean {
+        val target = "source"
+        var index = 0
+        var matched = true
+        while (true) {
+            val c = nextPayloadByte()
+            if (c < 0) return false
+            if (c == '\\'.code) {
+                if (nextPayloadByte() < 0) return false
+                matched = false
+            } else if (c == '"'.code) {
+                return matched && index == target.length
+            } else {
+                if (index >= target.length || c != target[index].code) matched = false
+                index++
+            }
+        }
+    }
+
+    private fun readInnerAsciiString(): String? {
+        val out = StringBuilder(16)
+        while (true) {
+            val c = nextPayloadByte()
+            if (c < 0 || c == '\\'.code || c !in 0x20..0x7E) return null
+            if (c == '"'.code) return out.toString()
+            out.append(c.toChar())
+        }
     }
 
     private fun nextPayloadByte(): Int {

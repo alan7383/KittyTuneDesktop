@@ -244,7 +244,7 @@ object SyncScheduler {
             sent += result.sent
             receivedListens += result.receivedListens
             sentListens += result.sentListens
-            val more = result.received >= SyncMerge.MAX_EVENTS_PER_EXCHANGE ||
+            val more = result.receivedPageSize >= SyncMerge.MAX_EVENTS_PER_EXCHANGE ||
                 result.sent >= SyncMerge.MAX_EVENTS_PER_EXCHANGE
             if (!more) {
                 return SyncClient.Result.Success(result.peerName, received, sent, receivedListens, sentListens)

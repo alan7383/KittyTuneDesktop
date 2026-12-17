@@ -29,12 +29,17 @@ object SyncLog {
      * Not derived from the hostname or the MAC address: both change, and an identity that changes
      * makes every past event look like it came from a device we have never met.
      */
+    @Volatile private var cachedDeviceId: String? = null
+
     @get:Synchronized
     val deviceId: String
         get() {
-        return sessionFile.read()?.deviceId ?: prefs.getString(KEY_DEVICE_ID, null)?.takeIf { it.isNotBlank() } ?: UUID.randomUUID().toString()
-            .also { prefs.putString(KEY_DEVICE_ID, it) }
-    }
+            cachedDeviceId?.let { return it }
+            val resolved = sessionFile.read()?.deviceId ?: prefs.getString(KEY_DEVICE_ID, null)?.takeIf { it.isNotBlank() }
+                ?: UUID.randomUUID().toString().also { prefs.putString(KEY_DEVICE_ID, it) }
+            cachedDeviceId = resolved
+            return resolved
+        }
 
     /** A name for the pairing screen, so two devices are told apart by something readable. */
     var deviceName: String
@@ -48,8 +53,10 @@ object SyncLog {
 
     @Synchronized fun endAccountSession() {
         pauseRequested = true
+        SyncLikes.discardPendingLikes()
         SyncScheduler.stop()
         SyncService.stop()
+        SyncService.regeneratePairingSecret()
         sessionFile.write(SyncSessionState(deviceId, true))
         prefs.putBoolean("session_paused", true)
         SyncScheduler.stop()
@@ -59,12 +66,16 @@ object SyncLog {
         // The archive remains available; reset only the live journal's in-memory index.
         journal.clear()
         java.nio.file.Files.deleteIfExists(File(file.parentFile, file.name + ".sequence").toPath())
+        sequenceFloor.reset()
         receivedMarks = emptyMap()
         val nextDeviceId = UUID.randomUUID().toString()
+        cachedDeviceId = nextDeviceId
         prefs.putString(KEY_DEVICE_ID, nextDeviceId)
         prefs.remove(KEY_MARKS)
         prefs.remove("cleared_local_seq")
-        prefs.all().keys.filter { it.startsWith("peer_marks_") }.forEach { prefs.remove(it) }
+        prefs.all().keys
+            .filter { it.startsWith(PEER_MARKS_PREFIX) || it.startsWith(PEER_RANGES_PREFIX) }
+            .forEach { prefs.remove(it) }
         sessionFile.write(SyncSessionState(nextDeviceId, true))
         loaded = true
     }
@@ -253,18 +264,29 @@ object SyncLog {
 
     @Synchronized fun ranges(): Map<String, List<SyncSeqRange>> { ensureLoaded(); return journal.ranges() }
 
+    @Synchronized
     fun peerRanges(id: String): Map<String, List<SyncSeqRange>> {
-        val raw=prefs.getString("peer_ranges_$id", null) ?: return emptyMap()
-        val type=object : com.google.gson.reflect.TypeToken<Map<String, List<SyncSeqRange>>>() {}.type
-        return runCatching { gson.fromJson<Map<String,List<SyncSeqRange>>>(raw,type) }.getOrNull().orEmpty()
+        val raw = prefs.getString("$PEER_RANGES_PREFIX$id", null) ?: return emptyMap()
+        val type = object : com.google.gson.reflect.TypeToken<Map<String, List<SyncSeqRange>>>() {}.type
+        return runCatching { gson.fromJson<Map<String, List<SyncSeqRange>>>(raw, type) }.getOrNull().orEmpty()
     }
+
+    @Synchronized
     fun setPeerRanges(id: String, ranges: Map<String, List<SyncSeqRange>>?) {
-        prefs.putString("peer_ranges_$id", gson.toJson(ranges.orEmpty()))
+        if (id.isBlank()) return
+        prefs.putString("$PEER_RANGES_PREFIX$id", gson.toJson(ranges.orEmpty()))
     }
 
     private fun keyPeerMarks(peerDeviceId: String) = "$PEER_MARKS_PREFIX$peerDeviceId"
 
     private const val PEER_MARKS_PREFIX = "peer_marks_"
+    private const val PEER_RANGES_PREFIX = "peer_ranges_"
+
+    @Synchronized
+    internal fun clearListens() {
+        ensureLoaded()
+        journal.clearListens(deviceId)
+    }
 
     /**
      * Wipes the log and everything remembered about how far each device has got. Used by "clear my
@@ -289,7 +311,7 @@ object SyncLog {
         loaded = true
         prefs.remove(KEY_MARKS)
         prefs.all().keys
-            .filter { it.startsWith(PEER_MARKS_PREFIX) }
+            .filter { it.startsWith(PEER_MARKS_PREFIX) || it.startsWith(PEER_RANGES_PREFIX) }
             .forEach { prefs.remove(it) }
     }
 

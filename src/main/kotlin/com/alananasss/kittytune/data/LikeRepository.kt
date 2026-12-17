@@ -13,10 +13,12 @@ import com.alananasss.kittytune.domain.Track
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
@@ -171,7 +173,6 @@ object LikeRepository {
 
         scope.launch {
             com.alananasss.kittytune.data.sync.SyncLikes.seedAllMissing()
-            com.alananasss.kittytune.data.sync.SyncLikes.seedMissingPlaylists()
         }
 
         // Closes the coalescing window: a burst of likes still in the 1 s delay would otherwise
@@ -261,16 +262,19 @@ object LikeRepository {
 
         val now = System.currentTimeMillis()
         removeFromBlacklist(toLike.map { it.id })
+        val likedCopies = toLike.map { track ->
+            val safeSource = (track.source as? String) ?: "soundcloud"
+            track.copy(isLiked = true, source = safeSource, likedAt = now)
+        }
         _likedTracks.update { current ->
             val byId = current.associateBy { it.id }.toMutableMap()
-            for (track in toLike) {
-                val safeSource = (track.source as? String) ?: "soundcloud"
-                byId[track.id] = track.copy(isLiked = true, source = safeSource, likedAt = now)
+            for (copied in likedCopies) {
+                byId[copied.id] = copied
             }
             byId.values.sortedByDescending { it.likedAt ?: 0L }
         }
         scheduleSave()
-        toLike.forEach { com.alananasss.kittytune.data.sync.SyncLikes.record(it.id, liked = true, track = it) }
+        com.alananasss.kittytune.data.sync.SyncLikes.recordBulk(likedCopies, now)
 
         val soundCloudLikeable = toLike.filter { track ->
             track.id > 0 &&
@@ -314,7 +318,6 @@ object LikeRepository {
     }
 
     fun removeLike(trackId: Long) {
-        val syncTrack = _likedTracks.value.firstOrNull { it.id == trackId }
         val targetTrack = _likedTracks.value.find { it.id == trackId }
         val isSpotify = targetTrack?.source == "spotify" || targetTrack?.user?.urn?.startsWith("spotify") == true
                 || (targetTrack?.permalinkUrl != null && targetTrack.permalinkUrl!!.contains("spotify")) || trackId > 1000000000000000L
@@ -326,7 +329,7 @@ object LikeRepository {
         // Was a synchronous whole-library serialisation on whichever thread unliked — the UI one,
         // when it came from a row in a list.
         scheduleSave()
-        com.alananasss.kittytune.data.sync.SyncLikes.record(trackId, liked = false, track = syncTrack)
+        com.alananasss.kittytune.data.sync.SyncLikes.record(trackId, liked = false, track = targetTrack)
 
         if (isSpotify) return
 
@@ -615,7 +618,7 @@ object LikeRepository {
         _isSyncing.value = false
         if (fullReplace || outcome.addedTracks.isNotEmpty()) {
             scope.launch {
-                com.alananasss.kittytune.data.sync.SyncLikes.seedMissing()
+                com.alananasss.kittytune.data.sync.SyncLikes.seedAllMissing()
             }
         }
     }
@@ -756,6 +759,7 @@ object LikeRepository {
     }
 
     fun clear() {
+        com.alananasss.kittytune.data.sync.SyncLikes.discardPendingLikes()
         cachedUserId = null
         _recentPlaylistLikes.value = emptyList()
         _likedTracks.value = emptyList()
@@ -763,9 +767,9 @@ object LikeRepository {
         _isSyncing.value = false
         // The table goes with the session: a login that did not clear it would meet its likes
         // again on the next launch, from a store nobody had written to since.
+        pendingSaves.request()
         pendingSave?.cancel()
-        // Async: the previous runBlocking here blocked the calling thread on a DB transaction.
-        scope.launch { runCatching { likeDao.clear() } }
+        scope.launch(dbWrites) { runCatching { likeDao.clear() } }
         prefs.remove(KEY_LIKED_TRACKS)
         prefs.remove(KEY_LIKED_PLAYLISTS)
         prefs.remove(KEY_LOCALLY_UNLIKED_IDS)
@@ -796,12 +800,15 @@ object LikeRepository {
      * also already on its way to the server, which is where the next launch reads it from anyway.
      */
     private var pendingSave: Job? = null
+    private val pendingSaves = SaveGeneration()
+    private val dbWrites = Dispatchers.IO.limitedParallelism(1)
 
     private fun scheduleSave() {
+        val ticket = pendingSaves.request()
         pendingSave?.cancel()
         pendingSave = scope.launch {
             delay(SAVE_COALESCE_MS)
-            saveToDb()
+            saveToDb(ticket)
         }
     }
 
@@ -824,12 +831,15 @@ object LikeRepository {
      * The window is short and the shutdown hook closes it, so nothing is lost by waiting; a like is
      * also already on its way to the server, which is where the next launch reads it from anyway.
      */
-    private suspend fun saveToDb() {
-        runCatching { likeDao.replaceAll(_likedTracks.value) }
-            .onFailure { e ->
-                e.printStackTrace()
-            }
-        putStringSet(KEY_LIKED_PLAYLISTS, _likedPlaylists.value.map { it.toString() }.toSet())
+    private suspend fun saveToDb(ticket: Long? = null) {
+        withContext(dbWrites + NonCancellable) {
+            if (ticket != null && !pendingSaves.isCurrent(ticket)) return@withContext
+            runCatching { likeDao.replaceAll(_likedTracks.value) }
+                .onFailure { e ->
+                    e.printStackTrace()
+                }
+            putStringSet(KEY_LIKED_PLAYLISTS, _likedPlaylists.value.map { it.toString() }.toSet())
+        }
     }
 
     /** Long enough to swallow a run of likes, short enough that nobody could close the app inside it. */
@@ -852,7 +862,7 @@ object LikeRepository {
                 emptyList()
             }
             prefs.remove(KEY_LIKED_TRACKS)
-            scope.launch { runCatching { likeDao.replaceAll(parsed) } }
+            scope.launch(dbWrites) { runCatching { likeDao.replaceAll(parsed) } }
             populateFromLoaded(parsed)
         } else {
             // Normal path: load from the DB asynchronously. The previous runBlocking here on

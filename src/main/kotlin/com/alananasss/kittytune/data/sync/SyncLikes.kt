@@ -66,30 +66,57 @@ object SyncLikes {
     /** What the log says about one track, once every event about it has been taken into account. */
     private data class Resolved(val liked: Boolean, val atMs: Long, val track: Track?, val source: String?)
 
-    /**
-     * Records that the user liked or unliked [trackId] here, now.
-     *
-     * Cheap enough to call from the like button: one appended line. Called for every like whether or not
-     * anything is paired — a log that only started recording at the moment of pairing would have nothing
-     * to hand over, and pairing is meant to be the moment the two libraries meet, not the moment they
-     * start being watched.
-     */
+    private val writes = com.alananasss.kittytune.data.LikeJournalQueue(
+        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO)
+    )
+
+    internal fun discardPendingLikes() = writes.invalidate()
+
     fun record(trackId: Long, liked: Boolean, track: Track?) {
-        runCatching {
-            SyncLog.append(
-                kind = SyncKinds.LIKE,
-                payload = LikePayload(
-                    trackId = trackId,
-                    liked = liked,
-                    atMs = System.currentTimeMillis(),
-                    // Carried on a like so the other device can add it outright, and dropped on an unlike,
-                    // which needs nothing but the id.
-                    track = track?.takeIf { liked },
-                    source = track?.source,
-                ),
-            )
-        }.onFailure { Logger.e("SyncLikes", "could not record like for $trackId: ${it.message}") }
-        SyncScheduler.requestSync("like changed")
+        val atMs = System.currentTimeMillis()
+        writes.enqueue {
+            runCatching {
+                SyncLog.append(
+                    kind = SyncKinds.LIKE,
+                    payload = LikePayload(
+                        trackId = trackId,
+                        liked = liked,
+                        atMs = atMs,
+                        // Carried on a like so the other device can add it outright, and dropped on an unlike,
+                        // which needs nothing but the id.
+                        track = track?.takeIf { liked },
+                        source = track?.source,
+                    ),
+                    timestampMs = atMs,
+                )
+            }.onFailure { Logger.e("SyncLikes", "could not record like for $trackId: ${it.message}") }
+            SyncScheduler.requestSync("like changed")
+        }
+    }
+
+    fun recordBulk(tracks: List<Track>, atMs: Long) {
+        if (tracks.isEmpty()) return
+        val snapshot = tracks.toList()
+        writes.enqueue {
+            snapshot.forEachLikeBatch { batch ->
+                runCatching {
+                    SyncLog.appendBatch(batch.map { track ->
+                        SyncLog.BatchItem(
+                            kind = SyncKinds.LIKE,
+                            payload = LikePayload(
+                                trackId = track.id,
+                                liked = true,
+                                atMs = atMs,
+                                track = track,
+                                source = track.source,
+                            ),
+                            timestampMs = atMs,
+                        )
+                    })
+                }.onFailure { Logger.e("SyncLikes", "Could not journal bulk likes: ${it.message}") }
+            }
+            SyncScheduler.requestSync("bulk likes")
+        }
     }
 
     /** The same, for a playlist. [permalinkUrl] and [urn] are what the other device needs to unlike it. */
@@ -133,9 +160,13 @@ object SyncLikes {
      *
      * @return how many events it added.
      */
+    private val seedGate = kotlinx.coroutines.sync.Mutex()
+
     suspend fun seedAllMissing() {
-        drainSyncSeedBatches { seedMissing() }
-        drainSyncSeedBatches { seedMissingPlaylists() }
+        seedGate.withLock {
+            drainSyncSeedBatches { seedMissing() }
+            drainSyncSeedBatches { seedMissingPlaylistsLocked() }
+        }
     }
 
     fun seedMissing(): Int {
@@ -172,7 +203,9 @@ object SyncLikes {
     }
 
     /** The same for playlist likes, which are held as bare ids and so need nothing but the id. */
-    suspend fun seedMissingPlaylists(): Int {
+    suspend fun seedMissingPlaylists(): Int = seedGate.withLock { seedMissingPlaylistsLocked() }
+
+    private suspend fun seedMissingPlaylistsLocked(): Int {
         val known = playlistEventsById()
         val resolved = resolvePlaylists()
         val library = runCatching { LikeRepository.likedPlaylists.value }.getOrDefault(emptySet())
@@ -243,8 +276,13 @@ object SyncLikes {
         }
 
         val likedPlaylists = runCatching { LikeRepository.likedPlaylists.value }.getOrDefault(emptySet())
+        val existingPlaylists = runCatching {
+            com.alananasss.kittytune.data.local.AppDatabase.downloadDao.getAllPlaylistIdsSync().toHashSet()
+        }.getOrDefault(emptySet())
         for ((playlistId, resolved) in resolvePlaylists()) {
-            if (resolved.liked) resolved.info?.let { importPlaylist(playlistId, it) }
+            if (resolved.liked && playlistId !in existingPlaylists) {
+                resolved.info?.let { importPlaylist(playlistId, it) }
+            }
             val isPresent = playlistId in likedPlaylists
             if (resolved.liked != isPresent) {
                 LikeRepository.applyRemotePlaylistLike(
