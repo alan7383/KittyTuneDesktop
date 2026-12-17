@@ -35,6 +35,8 @@ import com.alananasss.kittytune.core.AppInstance
 import com.alananasss.kittytune.core.str
 import com.alananasss.kittytune.data.DownloadManager
 import com.alananasss.kittytune.ui.library.TrackListItem
+import com.alananasss.kittytune.ui.common.ShimmerHost
+import com.alananasss.kittytune.ui.common.TrackListItemShimmer
 import com.alananasss.kittytune.ui.common.rememberFilteredTracks
 import com.alananasss.kittytune.ui.player.PlayerViewModel
 import kotlinx.coroutines.delay
@@ -113,8 +115,16 @@ fun TagScreen(
             ) { state ->
                 when (state) {
                     "LOADING" -> {
-                        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            CircularWavyProgressIndicator()
+                        ShimmerHost(modifier = Modifier.fillMaxSize()) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(bottom = 24.dp),
+                            ) {
+                                repeat(11) { index ->
+                                    TrackListItemShimmer(index = index)
+                                }
+                            }
                         }
                     }
                     "EMPTY" -> {

@@ -29,8 +29,8 @@ class HistoryViewModel(application: Application) : AndroidViewModel(application)
     val tracksHistory = mutableStateListOf<HistoryTrackItem>()
     val contextsHistory = mutableStateListOf<HistoryContextItem>()
 
-    var isLoadingTracks by mutableStateOf(false)
-    var isLoadingContexts by mutableStateOf(false)
+    var isLoadingTracks by mutableStateOf(true)
+    var isLoadingContexts by mutableStateOf(true)
     var isLoadingMoreTracks by mutableStateOf(false)
     var isLoadingMoreContexts by mutableStateOf(false)
     var canLoadMoreTracks by mutableStateOf(true)
@@ -82,7 +82,10 @@ class HistoryViewModel(application: Application) : AndroidViewModel(application)
     }
 
     suspend fun loadTracksHistory(forceRefresh: Boolean = false) = withContext(Dispatchers.IO) {
-        if (tracksHistory.isNotEmpty() && !forceRefresh) return@withContext
+        if (tracksHistory.isNotEmpty() && !forceRefresh) {
+            isLoadingTracks = false
+            return@withContext
+        }
         isLoadingTracks = true
         errorMessage = null
         tracksNextUrl = null
@@ -311,7 +314,10 @@ class HistoryViewModel(application: Application) : AndroidViewModel(application)
     }
 
     suspend fun loadContextsHistory(forceRefresh: Boolean = false) = withContext(Dispatchers.IO) {
-        if (contextsHistory.isNotEmpty() && !forceRefresh) return@withContext
+        if (contextsHistory.isNotEmpty() && !forceRefresh) {
+            isLoadingContexts = false
+            return@withContext
+        }
         isLoadingContexts = true
         contextsNextUrl = null
         canLoadMoreContexts = true

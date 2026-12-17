@@ -1,5 +1,14 @@
 package com.alananasss.kittytune.ui.profile
 
+import androidx.compose.material3.Surface
+import com.alananasss.kittytune.ui.common.ShimmerBox
+import com.alananasss.kittytune.ui.common.ShimmerHost
+import com.alananasss.kittytune.ui.common.ShimmerLine
+import com.alananasss.kittytune.ui.common.ShimmerPill
+import com.alananasss.kittytune.ui.common.ShimmerTone
+import com.alananasss.kittytune.ui.common.shimmerCardSubtitleFraction
+import com.alananasss.kittytune.ui.common.shimmerCardTitleFraction
+
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -115,6 +124,7 @@ internal fun ReleaseGridScreen(
     onOpen: (Playlist) -> Unit,
     hasMore: Boolean = false,
     onLoadMore: () -> Unit = {},
+    isLoading: Boolean = false,
 ) {
     var sort by remember { mutableStateOf(initialSort) }
     val ordered = remember(releases, sort) {
@@ -153,15 +163,39 @@ internal fun ReleaseGridScreen(
                     sidePadding = 0.dp,
                 )
             }
-            items(ordered, key = { it.urn ?: it.permalink ?: it.id.toString() }) { release -> ReleaseCard(release) { onOpen(release) } }
-            if (ordered.isEmpty() && !hasMore) {
-                item(span = { GridItemSpan(maxLineSpan) }, key = "empty") {
-                    Text(
-                        text = str("no_results"),
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(vertical = 32.dp),
-                    )
+            if (isLoading && ordered.isEmpty()) {
+                items(10, key = { "release_shimmer_$it" }) { index ->
+                    ShimmerHost(modifier = Modifier.fillMaxWidth()) {
+                        Surface(
+                            shape = RoundedCornerShape(20.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainer,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Column(modifier = Modifier.padding(10.dp)) {
+                                ShimmerBox(
+                                    modifier = Modifier.fillMaxWidth().aspectRatio(1f),
+                                    shape = RoundedCornerShape(14.dp),
+                                    tone = ShimmerTone.OnContainer,
+                                )
+                                Spacer(Modifier.height(10.dp))
+                                ShimmerLine(Modifier.fillMaxWidth(shimmerCardTitleFraction(index)).height(14.dp), tone = ShimmerTone.OnContainer)
+                                Spacer(Modifier.height(6.dp))
+                                ShimmerLine(Modifier.fillMaxWidth(shimmerCardSubtitleFraction(index)).height(11.dp), tone = ShimmerTone.OnContainer)
+                            }
+                        }
+                    }
+                }
+            } else {
+                items(ordered, key = { it.urn ?: it.permalink ?: it.id.toString() }) { release -> ReleaseCard(release) { onOpen(release) } }
+                if (ordered.isEmpty() && !hasMore) {
+                    item(span = { GridItemSpan(maxLineSpan) }, key = "empty") {
+                        Text(
+                            text = str("no_results"),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(vertical = 32.dp),
+                        )
+                    }
                 }
             }
             if (hasMore) {
@@ -237,6 +271,7 @@ internal fun AllReleasesScreen(
     onOpen: (ArtistRelease) -> Unit,
     hasMore: Boolean = false,
     onLoadMore: () -> Unit = {},
+    isLoading: Boolean = false,
 ) {
     var newestFirst by remember { mutableStateOf(true) }
     val ordered = remember(releases, newestFirst) { orderReleases(releases, newestFirst) }
@@ -285,8 +320,35 @@ internal fun AllReleasesScreen(
                     }
                 }
             }
-            items(ordered, key = { it.key }) { release ->
-                ArtistReleaseTile(release, today, { onOpen(release) })
+            if (isLoading && ordered.isEmpty()) {
+                items(10, key = { "all_release_shimmer_$it" }) { index ->
+                    ShimmerHost(modifier = Modifier.fillMaxWidth()) {
+                        Surface(
+                            shape = RoundedCornerShape(22.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainer,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Column {
+                                ShimmerBox(
+                                    modifier = Modifier.fillMaxWidth().aspectRatio(1.15f),
+                                    shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp),
+                                    tone = ShimmerTone.OnContainer,
+                                )
+                                Column(
+                                    modifier = Modifier.padding(12.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    ShimmerLine(Modifier.fillMaxWidth(shimmerCardTitleFraction(index)).height(14.dp), tone = ShimmerTone.OnContainer)
+                                    ShimmerPill(width = 72.dp, height = 18.dp, tone = ShimmerTone.OnContainer)
+                                }
+                            }
+                        }
+                    }
+                }
+            } else {
+                items(ordered, key = { it.key }) { release ->
+                    ArtistReleaseTile(release, today, { onOpen(release) })
+                }
             }
             if (hasMore) {
                 item(span = { GridItemSpan(maxLineSpan) }, key = "more") {

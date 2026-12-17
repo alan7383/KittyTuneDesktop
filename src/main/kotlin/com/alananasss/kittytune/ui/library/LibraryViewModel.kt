@@ -219,10 +219,11 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         LibraryUploadsRequest(uploadedTracks, searchQuery, uploadsPrivacyFilter, uploadsSortOption)
 
     // --- state variables ---
-    var isLoading by mutableStateOf(false)
+    var isLoading by mutableStateOf(!tokenManager.isGuestMode() && !tokenManager.getAccessToken().isNullOrEmpty())
+    var isLoadingItems by mutableStateOf(!tokenManager.isGuestMode() && !tokenManager.getAccessToken().isNullOrEmpty())
     var isOfflineMode by mutableStateOf(false)
     var searchQuery by mutableStateOf("")
-    var isGuestUser by mutableStateOf(false)
+    var isGuestUser by mutableStateOf(tokenManager.isGuestMode())
     var showLocalMedia by mutableStateOf(false)
     val isSyncing = LikeRepository.isSyncing
     var selectedFilter by mutableStateOf<String?>(null)
@@ -639,7 +640,13 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         // Back online with nothing loaded yet (offline at launch, or every attempt failed): load it now.
         viewModelScope.launch {
             com.alananasss.kittytune.core.NetworkMonitor.isOnline.collect { online ->
-                if (online && userProfile == null && SessionManager.isClientIdValid.value) loadData()
+                if (online && userProfile == null && SessionManager.isClientIdValid.value) {
+                    loadData()
+                } else if (!online && userProfile == null) {
+                    isOfflineMode = true
+                    isLoading = false
+                    isLoadingItems = false
+                }
             }
         }
 
@@ -769,6 +776,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
             refreshJob?.cancel()
             libraryHead = null
             onlineItemsCache = emptyList()
+            isLoadingItems = session != null && !tokenManager.isGuestMode()
             rebuildAllItems()
         }
         if (session != null) viewModelScope.launch {
@@ -849,6 +857,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         val token = tokenManager.getAccessToken()
         if (!isGuestUser && token.isNullOrEmpty()) {
             isLoading = false
+            isLoadingItems = false
             return
         }
 
@@ -857,6 +866,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
             uploadedTracks = emptyList()
             isOfflineMode = false
             isLoading = false
+            isLoadingItems = false
             return
         }
 
@@ -864,9 +874,12 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         previousLoad?.cancel()
         refreshJob?.cancel()
         playlistsAskedAt = System.currentTimeMillis()
+        isLoading = true
+        isLoadingItems = true
         loadJob = viewModelScope.launch {
             previousLoad?.join()
             isLoading = true
+            isLoadingItems = true
             if (NetworkUtils.isInternetAvailable()) {
                 isOfflineMode = false
                 // The library is only fetched here: one failed /me (SoundCloud answers the odd 500) used to leave it
@@ -885,6 +898,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                         Logger.e("LibraryVM", "Library load failed (attempt ${attempt + 1})", e)
                         if (wait == null || !NetworkUtils.isInternetAvailable()) {
                             isLoading = false
+                            isLoadingItems = false
                             break
                         }
                         kotlinx.coroutines.delay(wait)
@@ -893,6 +907,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
             } else {
                 isOfflineMode = true
                 isLoading = false
+                isLoadingItems = false
             }
         }
     }
@@ -1218,10 +1233,16 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                             libraryHead = if (!cutShort.get() && isNewestFirst(libraryAllResponse)) libraryHeadOf(libraryAllResponse) else null
                             rebuildAllItems()
                         }
+                        isLoadingItems = false
                     }
                     isCurrent
                 }
-                if (!published || cutShort.get()) return@withContext
+                if (!published || cutShort.get()) {
+                    if (published && !playlistsOnly) {
+                        withContext(Dispatchers.Main) { isLoading = false }
+                    }
+                    return@withContext
+                }
                 launch {
                     try {
                         DownloadManager.dropNeedlessPlaylistCopies(addedPlaylistIds.toSet())
@@ -1368,6 +1389,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
             currentCoroutineContext().ensureActive()
             Logger.e("LibraryVM", "Failed to load the library", e)
             isLoading = false
+            isLoadingItems = false
         }
     }
 }

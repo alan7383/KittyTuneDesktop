@@ -45,7 +45,15 @@ import com.alananasss.kittytune.domain.Playlist
 import com.alananasss.kittytune.domain.StreamItem
 import com.alananasss.kittytune.domain.Track
 import com.alananasss.kittytune.ui.common.ScrollableLazyColumn as LazyColumn
+import com.alananasss.kittytune.ui.common.ShimmerBox
+import com.alananasss.kittytune.ui.common.ShimmerCircle
+import com.alananasss.kittytune.ui.common.ShimmerHost
+import com.alananasss.kittytune.ui.common.ShimmerLine
+import com.alananasss.kittytune.ui.common.ShimmerPill
+import com.alananasss.kittytune.ui.common.ShimmerTone
 import com.alananasss.kittytune.ui.common.rememberFilteredTracks
+import com.alananasss.kittytune.ui.common.shimmerSubtitleFraction
+import com.alananasss.kittytune.ui.common.shimmerTitleFraction
 import com.alananasss.kittytune.ui.player.PlayerViewModel
 import java.time.Instant
 import java.time.ZoneId
@@ -77,7 +85,7 @@ fun FeedScreen(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             FilterChip(selected = !following, onClick = { following = false }, label = { Text(str("feed_tab_discover")) })
-            FilterChip(selected = following, onClick = { following = true }, label = { Text(str("feed_tab_following")) })
+            FilterChip(selected = following, onClick = { feedViewModel.ensureFollowing(); following = true }, label = { Text(str("feed_tab_following")) })
             Spacer(Modifier.weight(1f))
             FilterChip(
                 selected = officialOnly,
@@ -112,12 +120,17 @@ fun FeedScreen(
             } else {
                 rememberFilteredTracks(feedViewModel.discover.toList()).map { PreviewPost(it, it.user) }
             }
-            val loading = if (following) feedViewModel.isLoading || feedViewModel.isLoadingMore else feedViewModel.discoverLoading
+            val isOnline by com.alananasss.kittytune.core.NetworkMonitor.isOnline.collectAsState()
+            val loading = if (following) {
+                feedViewModel.isLoading || feedViewModel.isLoadingMore
+            } else {
+                feedViewModel.discoverLoading || (!feedViewModel.discoverHasLoaded && !feedViewModel.discoverFailed && isOnline)
+            }
             val requestMore = if (following) feedViewModel::loadMore else feedViewModel::loadDiscover
             val failed = if (following) feedViewModel.error else feedViewModel.discoverFailed
             if (posts.isEmpty()) {
                 when {
-                    loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularWavyProgressIndicator() }
+                    loading -> FeedPreviewPagerShimmer()
                     failed -> FeedMessage(str("error_generic"), if (following) feedViewModel::refresh else requestMore)
                     following -> FeedMessage(str("feed_empty"), if (feedViewModel.hasMore) requestMore else null, "feed_more")
                     else -> FeedMessage(str("feed_empty_discover"), requestMore)
@@ -178,9 +191,7 @@ private fun FollowingFeedList(
     Column(Modifier.fillMaxSize()) {
         when {
             feedViewModel.isLoading -> {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    CircularWavyProgressIndicator()
-                }
+                FollowingFeedListShimmer()
             }
             feedViewModel.error && feedViewModel.feedItems.isEmpty() -> {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -671,5 +682,119 @@ private fun formatRelativeTime(rawTime: String): String {
         months < 12 -> str("time_months_ago", months.toInt())
         years == 1L -> str("time_one_year_ago")
         else -> str("time_years_ago", years.toInt())
+    }
+}
+
+
+@Composable
+private fun FeedPreviewPagerShimmer() {
+    ShimmerHost(modifier = Modifier.fillMaxSize()) {
+        Row(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = Modifier
+                    .widthIn(max = 580.dp)
+                    .fillMaxWidth(0.85f)
+                    .fillMaxHeight()
+                    .padding(bottom = 8.dp),
+            ) {
+                ShimmerBox(
+                    modifier = Modifier.fillMaxSize(),
+                    shape = RoundedCornerShape(24.dp),
+                    tone = ShimmerTone.Container,
+                )
+                Row(
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .fillMaxWidth()
+                        .padding(18.dp),
+                    verticalAlignment = Alignment.Bottom,
+                ) {
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        ShimmerLine(Modifier.fillMaxWidth(0.72f).height(22.dp), tone = ShimmerTone.OnContainer)
+                        ShimmerLine(Modifier.fillMaxWidth(0.42f).height(14.dp), tone = ShimmerTone.OnContainer)
+                        Spacer(Modifier.height(4.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            repeat(5) {
+                                ShimmerCircle(size = 32.dp, tone = ShimmerTone.OnContainer)
+                            }
+                        }
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    ShimmerCircle(size = 44.dp, tone = ShimmerTone.Accent)
+                }
+            }
+            Column(
+                modifier = Modifier.padding(start = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                ShimmerCircle(size = 40.dp)
+                ShimmerCircle(size = 40.dp)
+            }
+        }
+    }
+}
+
+@Composable
+private fun FollowingFeedListShimmer() {
+    ShimmerHost(modifier = Modifier.fillMaxSize()) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 20.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            repeat(7) { index ->
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainer,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(modifier = Modifier.fillMaxWidth().padding(12.dp)) {
+                        if (index % 3 == 1) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                ShimmerCircle(size = 20.dp, tone = ShimmerTone.OnContainer)
+                                Spacer(Modifier.width(8.dp))
+                                ShimmerLine(Modifier.width(142.dp).height(11.dp), tone = ShimmerTone.OnContainer)
+                            }
+                            Spacer(Modifier.height(8.dp))
+                        }
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            ShimmerBox(
+                                modifier = Modifier.size(64.dp),
+                                shape = RoundedCornerShape(8.dp),
+                                tone = ShimmerTone.OnContainer,
+                            )
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                ShimmerLine(Modifier.fillMaxWidth(shimmerSubtitleFraction(index)).height(12.dp), tone = ShimmerTone.OnContainer)
+                                ShimmerLine(Modifier.fillMaxWidth(shimmerTitleFraction(index)).height(16.dp), tone = ShimmerTone.OnContainer)
+                                Spacer(Modifier.height(2.dp))
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    ShimmerPill(width = 58.dp, height = 22.dp, tone = ShimmerTone.OnContainer)
+                                    ShimmerPill(width = 52.dp, height = 22.dp, tone = ShimmerTone.OnContainer)
+                                    ShimmerPill(width = 48.dp, height = 22.dp, tone = ShimmerTone.OnContainer)
+                                }
+                            }
+                        }
+                        Spacer(Modifier.height(6.dp))
+                        ShimmerLine(Modifier.width(64.dp).height(10.dp), tone = ShimmerTone.OnContainer)
+                    }
+                }
+            }
+        }
     }
 }

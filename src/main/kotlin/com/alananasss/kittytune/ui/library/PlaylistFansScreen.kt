@@ -12,8 +12,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -28,6 +30,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -46,6 +49,11 @@ import com.alananasss.kittytune.core.AppInstance
 import com.alananasss.kittytune.core.str
 import com.alananasss.kittytune.domain.Playlist
 import com.alananasss.kittytune.ui.common.LocalMainNavigationVisible
+import com.alananasss.kittytune.ui.common.ShimmerBox
+import com.alananasss.kittytune.ui.common.ShimmerHost
+import com.alananasss.kittytune.ui.common.ShimmerLine
+import com.alananasss.kittytune.ui.common.ShimmerTone
+import com.alananasss.kittytune.ui.track.GroupedUserListShimmer
 import com.alananasss.kittytune.ui.track.DetailConnectedTabs
 import com.alananasss.kittytune.ui.track.DetailTab
 import com.alananasss.kittytune.ui.track.UserList
@@ -103,6 +111,37 @@ fun PlaylistFansScreen(
         ) {
             if (playlist != null) {
                 PlaylistFansContextHeader(playlist = playlist)
+            } else if (viewModel.isLoading) {
+                ShimmerHost(modifier = Modifier.fillMaxWidth()) {
+                    Surface(
+                        shape = RoundedCornerShape(20.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp),
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 10.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            ShimmerBox(
+                                modifier = Modifier.size(44.dp),
+                                shape = RoundedCornerShape(12.dp),
+                                tone = ShimmerTone.OnContainer,
+                            )
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                ShimmerLine(Modifier.width(180.dp).height(14.dp), tone = ShimmerTone.OnContainer)
+                                ShimmerLine(Modifier.width(116.dp).height(11.dp), tone = ShimmerTone.OnContainer)
+                            }
+                        }
+                    }
+                }
             }
 
             DetailConnectedTabs(
@@ -113,9 +152,11 @@ fun PlaylistFansScreen(
             )
 
             if (viewModel.isLoading) {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    CircularWavyProgressIndicator()
-                }
+                GroupedUserListShimmer(
+                    horizontalPadding = 16.dp,
+                    count = 10,
+                    modifier = Modifier.weight(1f),
+                )
             } else {
                 HorizontalPager(
                     state = pagerState,

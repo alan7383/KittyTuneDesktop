@@ -91,7 +91,14 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import coil3.compose.AsyncImage
 import com.alananasss.kittytune.core.EscapableAlertDialog
 import com.alananasss.kittytune.core.str
+import com.alananasss.kittytune.ui.common.ShimmerBox
+import com.alananasss.kittytune.ui.common.ShimmerHost
+import com.alananasss.kittytune.ui.common.ShimmerLine
 import com.alananasss.kittytune.ui.common.Tip
+import com.alananasss.kittytune.ui.common.shimmerCardSubtitleFraction
+import com.alananasss.kittytune.ui.common.shimmerCardTitleFraction
+import com.alananasss.kittytune.ui.common.shimmerSubtitleFraction
+import com.alananasss.kittytune.ui.common.shimmerTitleFraction
 import com.alananasss.kittytune.ui.common.escapeDismisses
 import com.alananasss.kittytune.ui.common.focusLossDismisses
 import com.alananasss.kittytune.data.local.PlayerPreferences
@@ -1592,10 +1599,23 @@ private fun androidx.compose.foundation.layout.ColumnScope.LibraryContent(
         return
     }
 
-    if (entries.isEmpty() && libraryViewModel.currentFolderId != null) {
+    if (entries.isEmpty() && libraryViewModel.currentFolderId != null && !libraryViewModel.isPreparingFolder) {
         EmptyFolderView(modifier = Modifier.weight(1f))
         return
     }
+
+    val isUploadsFilter = libraryViewModel.selectedFilter == str("lib_your_uploads")
+    val isArtistsFilter = libraryViewModel.selectedFilter == str("lib_artists")
+    val hasDynamicItems = if (isUploadsFilter) {
+        libraryViewModel.displayedUploads.isNotEmpty()
+    } else {
+        libraryViewModel.displayedItems.isNotEmpty()
+    }
+    val showLoadingPlaceholders = libraryViewModel.isLoadingItems &&
+        !hasDynamicItems &&
+        !libraryViewModel.isGuestUser &&
+        libraryViewModel.currentFolderId == null &&
+        libraryViewModel.searchQuery.isBlank()
 
     androidx.compose.runtime.key(
         libraryViewModel.isSortDescending,
@@ -1618,6 +1638,17 @@ private fun androidx.compose.foundation.layout.ColumnScope.LibraryContent(
                 items(entries, key = { it.key }) { entry ->
                     CompactListRow(entry, collapse = collapse, expandedWidth = expandedWidth, onRightClick = onRightClick(entry)) { onOpen(entry) }
                 }
+                if (showLoadingPlaceholders) {
+                    item(key = "lib_shimmer_compact") {
+                        ShimmerHost(modifier = Modifier.fillMaxWidth()) {
+                            Column(modifier = Modifier.fillMaxWidth()) {
+                                repeat(if (fullScreen) 14 else 9) { index ->
+                                    CompactListRowShimmer(index = index, collapse = collapse, expandedWidth = expandedWidth)
+                                }
+                            }
+                        }
+                    }
+                }
             }
 
             LibraryViewMode.LIST -> LazyColumn(
@@ -1627,6 +1658,23 @@ private fun androidx.compose.foundation.layout.ColumnScope.LibraryContent(
             ) {
                 items(entries, key = { it.key }) { entry ->
                     LibraryRow(entry, collapse = collapse, expandedWidth = expandedWidth, onRightClick = onRightClick(entry)) { onOpen(entry) }
+                }
+                if (showLoadingPlaceholders) {
+                    item(key = "lib_shimmer_list") {
+                        ShimmerHost(modifier = Modifier.fillMaxWidth()) {
+                            Column(modifier = Modifier.fillMaxWidth()) {
+                                repeat(if (fullScreen) 12 else 8) { index ->
+                                    val isRound = isArtistsFilter || (!isUploadsFilter && index % 5 == 3)
+                                    LibraryRowShimmer(
+                                        index = index,
+                                        round = isRound,
+                                        collapse = collapse,
+                                        expandedWidth = expandedWidth,
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
             }
 
@@ -1651,6 +1699,17 @@ private fun androidx.compose.foundation.layout.ColumnScope.LibraryContent(
                         )
                     }
                 }
+                if (showLoadingPlaceholders) {
+                    items(if (fullScreen) 16 else 10, key = { "lib_shimmer_cgrid_$it" }) { index ->
+                        val isRound = isArtistsFilter || (!isUploadsFilter && index % 5 == 3)
+                        ShimmerHost(modifier = Modifier.fillMaxWidth()) {
+                            ShimmerBox(
+                                modifier = Modifier.fillMaxWidth().aspectRatio(1f),
+                                shape = if (isRound) CircleShape else RoundedCornerShape(8.dp),
+                            )
+                        }
+                    }
+                }
             }
 
             LibraryViewMode.GRID -> ScrollableLazyVerticalGrid(
@@ -1662,6 +1721,14 @@ private fun androidx.compose.foundation.layout.ColumnScope.LibraryContent(
                 items(entries.size, key = { entries[it].key }) { index ->
                     val entry = entries[index]
                     GridCell(entry, onRightClick = onRightClick(entry)) { onOpen(entry) }
+                }
+                if (showLoadingPlaceholders) {
+                    items(if (fullScreen) 14 else 8, key = { "lib_shimmer_grid_$it" }) { index ->
+                        val isRound = isArtistsFilter || (!isUploadsFilter && index % 5 == 3)
+                        ShimmerHost(modifier = Modifier.fillMaxWidth()) {
+                            GridCellShimmer(index = index, round = isRound)
+                        }
+                    }
                 }
             }
         }
@@ -2153,5 +2220,85 @@ private fun UploadMenu(
                 )
             }
         }
+    }
+}
+
+
+@Composable
+private fun CompactListRowShimmer(
+    index: Int,
+    collapse: Float = 0f,
+    expandedWidth: Dp? = null,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 8.dp, vertical = 7.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        ShimmerBox(
+            modifier = Modifier.size(14.dp),
+            shape = RoundedCornerShape(4.dp),
+        )
+        Spacer(Modifier.width(6.dp))
+        val maxLabelWidth = expandedWidth?.let { (it - 44.dp).coerceAtLeast(0.dp) } ?: Dp.Unspecified
+        Box(modifier = Modifier.pushedBack(collapse, maxWidth = maxLabelWidth)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                ShimmerLine(Modifier.fillMaxWidth(shimmerTitleFraction(index) * 0.68f).height(13.dp))
+                ShimmerLine(Modifier.width(42.dp).height(10.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun LibraryRowShimmer(
+    index: Int,
+    round: Boolean,
+    collapse: Float = 0f,
+    expandedWidth: Dp? = null,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 8.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        ShimmerBox(
+            modifier = Modifier.size(48.dp),
+            shape = if (round) CircleShape else RoundedCornerShape(6.dp),
+        )
+        val maxLabelWidth = expandedWidth?.let { (it - 72.dp).coerceAtLeast(0.dp) } ?: Dp.Unspecified
+        Box(
+            modifier = Modifier
+                .pushedBack(collapse, maxWidth = maxLabelWidth)
+                .padding(start = 12.dp),
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(7.dp),
+            ) {
+                ShimmerLine(Modifier.fillMaxWidth(shimmerTitleFraction(index) * 0.88f).height(14.dp))
+                ShimmerLine(Modifier.fillMaxWidth(shimmerSubtitleFraction(index) * 0.95f).height(11.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun GridCellShimmer(index: Int, round: Boolean) {
+    Column(modifier = Modifier.padding(6.dp)) {
+        ShimmerBox(
+            modifier = Modifier.fillMaxWidth().aspectRatio(1f),
+            shape = if (round) CircleShape else RoundedCornerShape(8.dp),
+        )
+        Spacer(Modifier.height(6.dp))
+        ShimmerLine(Modifier.fillMaxWidth(shimmerCardTitleFraction(index)).height(13.dp))
+        Spacer(Modifier.height(5.dp))
+        ShimmerLine(Modifier.fillMaxWidth(shimmerCardSubtitleFraction(index)).height(10.dp))
     }
 }

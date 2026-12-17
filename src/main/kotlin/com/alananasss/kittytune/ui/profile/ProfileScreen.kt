@@ -2130,87 +2130,117 @@ fun ProfileCollectionScreen(
         }
     }
 
-    if (profileViewModel.isLoading) {
-        Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background), contentAlignment = Alignment.Center) {
-            CircularWavyProgressIndicator(modifier = Modifier.size(36.dp))
+    val openRelease: (Playlist) -> Unit = { playlist ->
+        playerViewModel.navigateToPlaylistId = externalCollectionDestination(playlist)
+    }
+    when {
+        section == "releases_all" || section == "latest" -> {
+            AllReleasesScreen(
+                title = str("artist_new_releases"),
+                releases = rememberArtistReleases(profileViewModel),
+                onBack = onBackClick,
+                onOpen = { release -> playerViewModel.openArtistRelease(release, artistPlaybackContext) },
+                hasMore = profileViewModel.isSpotifyProfile && profileViewModel.hasMoreDiscography(),
+                onLoadMore = { profileViewModel.loadMoreDiscography() },
+                isLoading = profileViewModel.isLoading,
+            )
         }
-    } else {
-        val openRelease: (Playlist) -> Unit = { playlist ->
-            playerViewModel.navigateToPlaylistId = externalCollectionDestination(playlist)
+        // Covers, not a line of five: every album, single or compilation, or all of them as releases.
+        section in RELEASE_SECTIONS -> {
+            val (title, releases) = when (section) {
+                "popular_releases" -> str("spotify_popular_releases") to profileViewModel.popularReleases.toList()
+                "albums" -> str("profile_tab_albums") to profileViewModel.albums.toList()
+                "singles" -> str("spotify_singles_eps") to profileViewModel.singles.toList()
+                "compilations" -> str("spotify_compilations") to profileViewModel.compilations.toList()
+                "appears_on" -> str("spotify_appears_on") to profileViewModel.appearsOn.toList()
+                "discovered_on" -> str("spotify_discovered_on") to profileViewModel.discoveredOn.toList()
+                "playlists" -> str("profile_playlists_by_user", user?.username ?: str("generic_artist")) to profileViewModel.playlists.toList()
+                else -> str("artist_new_releases") to (profileViewModel.albums + profileViewModel.singles + profileViewModel.compilations)
+                    .distinctBy { it.urn ?: it.permalink ?: it.id.toString() }
+            }
+            val isDiscographySection = section in setOf("albums", "singles", "compilations", "releases")
+            ReleaseGridScreen(
+                title = title,
+                releases = releases,
+                initialSort = if (section == "playlists" || section == "discovered_on") ArtistOrder.ReleaseSort.LIKES else ArtistOrder.ReleaseSort.NEWEST,
+                onBack = onBackClick,
+                onOpen = openRelease,
+                hasMore = profileViewModel.isSpotifyProfile && isDiscographySection && profileViewModel.hasMoreDiscography(),
+                onLoadMore = { profileViewModel.loadMoreDiscography() },
+                isLoading = profileViewModel.isLoading,
+            )
         }
-        when {
-            section == "releases_all" || section == "latest" -> {
-                AllReleasesScreen(
-                    title = str("artist_new_releases"),
-                    releases = rememberArtistReleases(profileViewModel),
-                    onBack = onBackClick,
-                    onOpen = { release -> playerViewModel.openArtistRelease(release, artistPlaybackContext) },
-                    hasMore = profileViewModel.isSpotifyProfile && profileViewModel.hasMoreDiscography(),
-                    onLoadMore = { profileViewModel.loadMoreDiscography() },
-                )
+        section == "clips" -> {
+            val artistName = user?.username.orEmpty()
+            var clips by remember(artistName) { mutableStateOf(com.alananasss.kittytune.data.artist.ArtistClips.cachedClipsFor(artistName)) }
+            var loadingClips by remember(artistName) {
+                mutableStateOf(artistName.isNotBlank() && !com.alananasss.kittytune.data.artist.ArtistClips.hasAllClipsCached(artistName))
             }
-            // Covers, not a line of five: every album, single or compilation, or all of them as releases.
-            section in RELEASE_SECTIONS -> {
-                val (title, releases) = when (section) {
-                    "popular_releases" -> str("spotify_popular_releases") to profileViewModel.popularReleases.toList()
-                    "albums" -> str("profile_tab_albums") to profileViewModel.albums.toList()
-                    "singles" -> str("spotify_singles_eps") to profileViewModel.singles.toList()
-                    "compilations" -> str("spotify_compilations") to profileViewModel.compilations.toList()
-                    "appears_on" -> str("spotify_appears_on") to profileViewModel.appearsOn.toList()
-                    "discovered_on" -> str("spotify_discovered_on") to profileViewModel.discoveredOn.toList()
-                    "playlists" -> str("profile_playlists_by_user", user?.username ?: str("generic_artist")) to profileViewModel.playlists.toList()
-                    else -> str("artist_new_releases") to (profileViewModel.albums + profileViewModel.singles + profileViewModel.compilations)
-                        .distinctBy { it.urn ?: it.permalink ?: it.id.toString() }
-                }
-                val isDiscographySection = section in setOf("albums", "singles", "compilations", "releases")
-                ReleaseGridScreen(
-                    title = title,
-                    releases = releases,
-                    initialSort = if (section == "playlists" || section == "discovered_on") ArtistOrder.ReleaseSort.LIKES else ArtistOrder.ReleaseSort.NEWEST,
-                    onBack = onBackClick,
-                    onOpen = openRelease,
-                    hasMore = profileViewModel.isSpotifyProfile && isDiscographySection && profileViewModel.hasMoreDiscography(),
-                    onLoadMore = { profileViewModel.loadMoreDiscography() },
-                )
-            }
-            section == "clips" -> {
-                val artistName = user?.username.orEmpty()
-                var clips by remember(artistName) { mutableStateOf(com.alananasss.kittytune.data.artist.ArtistClips.cachedClipsFor(artistName)) }
-                var loadingClips by remember(artistName) {
-                    mutableStateOf(artistName.isNotBlank() && !com.alananasss.kittytune.data.artist.ArtistClips.hasAllClipsCached(artistName))
-                }
-                LaunchedEffect(artistName) {
-                    if (artistName.isBlank()) {
-                        loadingClips = false
-                        return@LaunchedEffect
-                    }
-                    loadingClips = !com.alananasss.kittytune.data.artist.ArtistClips.hasAllClipsCached(artistName)
-                    com.alananasss.kittytune.data.artist.ArtistClips.allClipsFlow(artistName).collect { clips = it }
+            LaunchedEffect(artistName) {
+                if (artistName.isBlank()) {
                     loadingClips = false
+                    return@LaunchedEffect
                 }
-                AllClipsScreen(
-                    title = str("artist_clips_title"),
-                    clips = clips,
-                    playerViewModel = playerViewModel,
-                    onBack = onBackClick,
-                    isLoading = loadingClips,
-                )
+                loadingClips = !com.alananasss.kittytune.data.artist.ArtistClips.hasAllClipsCached(artistName)
+                com.alananasss.kittytune.data.artist.ArtistClips.allClipsFlow(artistName).collect { clips = it }
+                loadingClips = false
             }
-            section == "reposts" -> ArtistRepostsScreen(
-                title = str("profile_tab_reposts"),
-                tracks = profileViewModel.repostedTracks.toList(),
-                captions = profileViewModel.repostCaptions,
+            AllClipsScreen(
+                title = str("artist_clips_title"),
+                clips = clips,
                 playerViewModel = playerViewModel,
                 onBack = onBackClick,
+                isLoading = profileViewModel.isLoading || loadingClips,
             )
-            section == "comments" -> ArtistCommentsScreen(
-                title = str("profile_tab_comments"),
-                comments = profileViewModel.userComments,
-                profileViewModel = profileViewModel,
-                playerViewModel = playerViewModel,
-                onBack = onBackClick,
-            )
-            else -> {
+        }
+        (section == "reposts" || section == "comments") && profileViewModel.isLoading -> {
+            val title = if (section == "reposts") str("profile_tab_reposts") else str("profile_tab_comments")
+            Scaffold(
+                topBar = {
+                    TopAppBar(
+                        title = { Text(title, fontWeight = FontWeight.Bold) },
+                        navigationIcon = {
+                            if (!com.alananasss.kittytune.ui.common.LocalMainNavigationVisible.current) {
+                                IconButton(onClick = onBackClick, shapes = IconButtonDefaults.shapes()) {
+                                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = str("btn_back"))
+                                }
+                            }
+                        },
+                        colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
+                    )
+                },
+                containerColor = MaterialTheme.colorScheme.background,
+            ) { innerPadding ->
+                ShimmerHost(modifier = Modifier.padding(innerPadding).fillMaxSize()) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(horizontal = ARTIST_GUTTER, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(GROUP_GAP),
+                    ) {
+                        val count = 8
+                        repeat(count) { index ->
+                            GroupedTrackRowShimmer(index = index, count = count, showRank = false)
+                        }
+                    }
+                }
+            }
+        }
+        section == "reposts" -> ArtistRepostsScreen(
+            title = str("profile_tab_reposts"),
+            tracks = profileViewModel.repostedTracks.toList(),
+            captions = profileViewModel.repostCaptions,
+            playerViewModel = playerViewModel,
+            onBack = onBackClick,
+        )
+        section == "comments" -> ArtistCommentsScreen(
+            title = str("profile_tab_comments"),
+            comments = profileViewModel.userComments,
+            profileViewModel = profileViewModel,
+            playerViewModel = playerViewModel,
+            onBack = onBackClick,
+        )
+        else -> {
                 val (title, list) = when (section) {
                     // Every song of theirs. It opens in the order the card's popular songs are in, then by what is
                     // played now, not by plays of all time, which put the song that had longest to collect them first;
@@ -2260,7 +2290,6 @@ fun ProfileCollectionScreen(
                         }
                     },
                 )
-            }
         }
     }
 }

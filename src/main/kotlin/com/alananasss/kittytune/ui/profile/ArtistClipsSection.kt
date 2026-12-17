@@ -13,6 +13,12 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import com.alananasss.kittytune.ui.common.ShimmerBox
+import com.alananasss.kittytune.ui.common.ShimmerHost
+import com.alananasss.kittytune.ui.common.ShimmerLine
+import com.alananasss.kittytune.ui.common.ShimmerPill
+import com.alananasss.kittytune.ui.common.ShimmerTone
+import com.alananasss.kittytune.ui.common.shimmerCardTitleFraction
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -630,8 +636,44 @@ internal fun AllClipsScreen(
         containerColor = MaterialTheme.colorScheme.background,
     ) { innerPadding ->
         if (isLoading && ordered.isEmpty()) {
-            Box(Modifier.padding(innerPadding).fillMaxSize(), contentAlignment = Alignment.Center) {
-                ContainedLoadingIndicator(Modifier.size(48.dp))
+            ShimmerHost(modifier = Modifier.padding(innerPadding).fillMaxSize()) {
+                LazyVerticalGrid(
+                    columns = GridCells.Adaptive(minSize = 260.dp),
+                    contentPadding = PaddingValues(start = 24.dp, end = 24.dp, bottom = 32.dp, top = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(20.dp),
+                    userScrollEnabled = false,
+                    modifier = Modifier.fillMaxSize(),
+                ) {
+                    item(span = { GridItemSpan(maxLineSpan) }, key = "sort_shimmer") {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            val widths = listOf(78.dp, 88.dp, 96.dp, 72.dp)
+                            widths.forEachIndexed { idx, w ->
+                                ShimmerPill(width = w, height = 32.dp, tone = if (idx == 0) ShimmerTone.Accent else ShimmerTone.Surface)
+                            }
+                        }
+                    }
+                    items(12, key = { "clip_shimmer_$it" }) { index ->
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            Box(modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f)) {
+                                ShimmerBox(
+                                    modifier = Modifier.fillMaxSize(),
+                                    shape = RoundedCornerShape(18.dp),
+                                )
+                                ShimmerPill(
+                                    width = 44.dp,
+                                    height = 20.dp,
+                                    tone = ShimmerTone.OnContainer,
+                                    modifier = Modifier.align(Alignment.BottomEnd).padding(8.dp),
+                                )
+                            }
+                            Spacer(Modifier.height(8.dp))
+                            ShimmerLine(Modifier.fillMaxWidth(shimmerCardTitleFraction(index)).height(14.dp))
+                            Spacer(Modifier.height(6.dp))
+                            ShimmerLine(Modifier.fillMaxWidth(0.42f).height(11.dp))
+                        }
+                    }
+                }
             }
         } else {
             LazyVerticalGrid(

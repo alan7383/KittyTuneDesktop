@@ -2,6 +2,16 @@
 package com.alananasss.kittytune.ui.main
 
 import com.alananasss.kittytune.ui.home.searchSourceName
+import com.alananasss.kittytune.ui.common.ShimmerBox
+import com.alananasss.kittytune.ui.common.ShimmerCircle
+import com.alananasss.kittytune.ui.common.ShimmerHost
+import com.alananasss.kittytune.ui.common.ShimmerLine
+import com.alananasss.kittytune.ui.common.ShimmerPill
+import com.alananasss.kittytune.ui.common.ShimmerShape
+import com.alananasss.kittytune.ui.common.ShimmerTone
+import com.alananasss.kittytune.ui.common.shimmerCardTitleFraction
+import com.alananasss.kittytune.ui.common.shimmerSubtitleFraction
+import com.alananasss.kittytune.ui.common.shimmerTitleFraction
 import com.alananasss.kittytune.ui.common.rememberFilteredArtists
 import com.alananasss.kittytune.ui.common.rememberFilteredTracks
 
@@ -12,6 +22,7 @@ import androidx.compose.animation.expandVertically
 import com.alananasss.kittytune.core.trackTextInput
 import com.alananasss.kittytune.utils.SoundCloudLocalizationUtils
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.toShape
 
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -732,7 +743,7 @@ private fun SearchResults(
                 vm.searchResultsQobuzAlbums.isEmpty()
 
         AnimatedVisibility(
-            visible = vm.isSearchLoading && hasQuery,
+            visible = vm.isSearchLoading && hasQuery && !noSearchResultsYet,
             enter = androidx.compose.animation.fadeIn(tween(180)) + androidx.compose.animation.expandVertically(tween(200)),
             exit = androidx.compose.animation.fadeOut(tween(180)) + androidx.compose.animation.shrinkVertically(tween(200)),
         ) {
@@ -770,10 +781,11 @@ private fun SearchResults(
                 onOpenTag = { tag -> navController.navigate("tag/${java.net.URLEncoder.encode(tag, "UTF-8")}") },
             )
         } else if (vm.isSearchLoading && noSearchResultsYet) {
-            // Initial loading — centered spinner
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                CircularWavyProgressIndicator()
-            }
+            SearchResultsShimmer(
+                filter = vm.activeFilter,
+                source = vm.activeSearchSource,
+                allPlatforms = vm.searchAllPlatforms,
+            )
         } else {
             // Actual results
             if (vm.searchAllPlatforms) {
@@ -3322,5 +3334,178 @@ internal fun listenedLabel(ms: Long): String {
         str("listening_stats_duration_hr_min", hours, minutes)
     } else {
         str("listening_stats_duration_min", totalMinutes)
+    }
+}
+
+
+@Composable
+private fun SearchResultsShimmer(
+    filter: SearchFilter,
+    source: SearchSource,
+    allPlatforms: Boolean,
+) {
+    val tracksOnly = allPlatforms ||
+        source == SearchSource.YOUTUBE ||
+        source == SearchSource.YOUTUBE_MUSIC ||
+        source == SearchSource.APPLE_MUSIC ||
+        source == SearchSource.YANDEX_MUSIC
+    val effectiveFilter = if (tracksOnly) SearchFilter.TRACKS else filter
+    ShimmerHost(modifier = Modifier.fillMaxSize()) {
+        BoxWithConstraints(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 20.dp, vertical = 8.dp),
+        ) {
+            val isNarrow = maxWidth < 660.dp
+            when {
+                effectiveFilter == SearchFilter.ARTISTS -> {
+                    val columns = ((maxWidth + 14.dp) / 168.dp).toInt().coerceIn(2, 6)
+                    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                        repeat(3) { row ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                            ) {
+                                repeat(columns) { col ->
+                                    val idx = row * columns + col
+                                    Column(
+                                        modifier = Modifier.weight(1f).padding(6.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                    ) {
+                                        ShimmerBox(
+                                            modifier = Modifier.fillMaxWidth().aspectRatio(1f),
+                                            shape = CircleShape,
+                                        )
+                                        Spacer(Modifier.height(10.dp))
+                                        ShimmerLine(Modifier.fillMaxWidth(shimmerCardTitleFraction(idx).coerceAtMost(0.76f)).height(13.dp))
+                                        Spacer(Modifier.height(5.dp))
+                                        ShimmerLine(Modifier.fillMaxWidth(0.46f).height(10.dp))
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                effectiveFilter == SearchFilter.ALL && !isNarrow -> {
+                    Column(modifier = Modifier.fillMaxSize()) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(bottom = 18.dp),
+                            horizontalArrangement = Arrangement.spacedBy(20.dp),
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                ShimmerLine(Modifier.padding(bottom = 10.dp).width(116.dp).height(18.dp))
+                                Surface(
+                                    shape = RoundedCornerShape(32.dp),
+                                    color = MaterialTheme.colorScheme.surfaceContainer,
+                                    modifier = Modifier.fillMaxWidth().height(220.dp),
+                                ) {
+                                    Column(
+                                        modifier = Modifier.fillMaxSize().padding(20.dp),
+                                        verticalArrangement = Arrangement.SpaceBetween,
+                                    ) {
+                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            ShimmerPill(width = 86.dp, height = 24.dp, tone = ShimmerTone.Accent)
+                                            ShimmerPill(width = 62.dp, height = 24.dp, tone = ShimmerTone.OnContainer)
+                                        }
+                                        Row(
+                                            horizontalArrangement = Arrangement.spacedBy(16.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                        ) {
+                                            ShimmerShape(
+                                                shape = androidx.compose.material3.MaterialShapes.Cookie12Sided.toShape(),
+                                                modifier = Modifier.size(100.dp),
+                                                tone = ShimmerTone.OnContainer,
+                                            )
+                                            Column(
+                                                modifier = Modifier.weight(1f),
+                                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                                            ) {
+                                                ShimmerLine(Modifier.fillMaxWidth(0.82f).height(24.dp), tone = ShimmerTone.OnContainer)
+                                                ShimmerLine(Modifier.fillMaxWidth(0.50f).height(14.dp), tone = ShimmerTone.OnContainer)
+                                            }
+                                        }
+                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            ShimmerPill(width = 108.dp, height = 38.dp, tone = ShimmerTone.Accent)
+                                            ShimmerCircle(size = 38.dp, tone = ShimmerTone.OnContainer)
+                                        }
+                                    }
+                                }
+                            }
+                            Column(modifier = Modifier.weight(1.15f)) {
+                                ShimmerLine(Modifier.padding(bottom = 10.dp).width(92.dp).height(18.dp))
+                                repeat(4) { index ->
+                                    SearchTrackRowShimmer(index = index)
+                                }
+                            }
+                        }
+                        ShimmerLine(Modifier.padding(top = 6.dp, bottom = 12.dp).width(96.dp).height(18.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(bottom = 20.dp),
+                            horizontalArrangement = Arrangement.spacedBy(16.dp),
+                        ) {
+                            repeat(6) { index ->
+                                Column(
+                                    modifier = Modifier.width(136.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                ) {
+                                    ShimmerCircle(size = 120.dp)
+                                    Spacer(Modifier.height(8.dp))
+                                    ShimmerLine(Modifier.fillMaxWidth(shimmerCardTitleFraction(index).coerceAtMost(0.76f)).height(13.dp))
+                                }
+                            }
+                        }
+                        ShimmerLine(Modifier.padding(bottom = 10.dp).width(112.dp).height(18.dp))
+                        repeat(4) { index ->
+                            SearchTrackRowShimmer(index = index + 4, showDuration = false)
+                        }
+                    }
+                }
+                else -> {
+                    Column(
+                        modifier = Modifier.fillMaxSize(),
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                        ShimmerLine(Modifier.padding(start = 8.dp, top = 4.dp, bottom = 10.dp).width(118.dp).height(18.dp))
+                        repeat(10) { index ->
+                            SearchTrackRowShimmer(
+                                index = index,
+                                showDuration = effectiveFilter != SearchFilter.PLAYLISTS,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SearchTrackRowShimmer(index: Int, showDuration: Boolean = true) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 8.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        ShimmerBox(
+            modifier = Modifier.size(48.dp),
+            shape = RoundedCornerShape(6.dp),
+        )
+        Spacer(Modifier.width(12.dp))
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            ShimmerLine(Modifier.fillMaxWidth(shimmerTitleFraction(index)).height(14.dp))
+            ShimmerLine(Modifier.fillMaxWidth(shimmerSubtitleFraction(index)).height(11.dp))
+        }
+        if (showDuration) {
+            ShimmerLine(
+                Modifier
+                    .padding(horizontal = 8.dp)
+                    .width(34.dp)
+                    .height(11.dp),
+            )
+        }
     }
 }

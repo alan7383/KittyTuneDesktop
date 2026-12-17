@@ -51,6 +51,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LoadingIndicator
+import androidx.compose.material3.Surface
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -80,6 +81,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
+import com.alananasss.kittytune.ui.common.ShimmerBox
+import com.alananasss.kittytune.ui.common.ShimmerHost
+import com.alananasss.kittytune.ui.common.ShimmerLine
+import com.alananasss.kittytune.ui.common.ShimmerPill
+import com.alananasss.kittytune.ui.common.ShimmerShape
+import com.alananasss.kittytune.ui.common.ShimmerTone
+import com.alananasss.kittytune.ui.common.shimmerGroupShape
+import com.alananasss.kittytune.ui.common.shimmerTitleFraction
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.alananasss.kittytune.core.str
@@ -294,7 +303,89 @@ fun NotificationsScreen(playerViewModel: PlayerViewModel, onBack: () -> Unit) {
             }
             when {
                 loading -> item(key = "loading") {
-                    Box(Modifier.fillMaxWidth().padding(48.dp), contentAlignment = Alignment.Center) { LoadingIndicator(Modifier.size(56.dp)) }
+                    ShimmerHost(modifier = Modifier.fillMaxWidth()) {
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            val avatarShape = MaterialShapes.Cookie9Sided.toShape()
+                            val badgeShape = MaterialShapes.Cookie6Sided.toShape()
+                            val groups = listOf(84.dp to 3, 118.dp to 5)
+                            var running = 0
+                            groups.forEach { (headerWidth, count) ->
+                                ShimmerLine(
+                                    modifier = Modifier
+                                        .padding(horizontal = ARTIST_GUTTER + 6.dp)
+                                        .padding(top = 20.dp, bottom = 8.dp)
+                                        .width(headerWidth)
+                                        .height(16.dp),
+                                    tone = ShimmerTone.Accent,
+                                )
+                                repeat(count) { index ->
+                                    val rowIdx = running++
+                                    Surface(
+                                        shape = shimmerGroupShape(index, count),
+                                        color = MaterialTheme.colorScheme.surfaceContainer,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = ARTIST_GUTTER)
+                                            .padding(bottom = GROUP_GAP),
+                                    ) {
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                        ) {
+                                            Box(modifier = Modifier.size(56.dp)) {
+                                                ShimmerShape(
+                                                    shape = avatarShape,
+                                                    modifier = Modifier
+                                                        .size(52.dp)
+                                                        .align(Alignment.TopStart),
+                                                    tone = ShimmerTone.OnContainer,
+                                                )
+                                                ShimmerShape(
+                                                    shape = badgeShape,
+                                                    modifier = Modifier
+                                                        .size(24.dp)
+                                                        .align(Alignment.BottomEnd),
+                                                    tone = ShimmerTone.Accent,
+                                                )
+                                            }
+                                            Spacer(Modifier.width(14.dp))
+                                            Column(
+                                                modifier = Modifier.weight(1f),
+                                                verticalArrangement = Arrangement.spacedBy(7.dp),
+                                            ) {
+                                                ShimmerLine(
+                                                    Modifier.fillMaxWidth(shimmerTitleFraction(rowIdx).coerceAtLeast(0.58f)).height(14.dp),
+                                                    tone = ShimmerTone.OnContainer,
+                                                )
+                                                if (rowIdx % 2 == 0) {
+                                                    ShimmerLine(
+                                                        Modifier.fillMaxWidth(0.52f).height(13.dp),
+                                                        tone = ShimmerTone.OnContainer,
+                                                    )
+                                                }
+                                                ShimmerLine(
+                                                    Modifier.width(48.dp).height(11.dp),
+                                                    tone = ShimmerTone.OnContainer,
+                                                )
+                                            }
+                                            Spacer(Modifier.width(12.dp))
+                                            if (rowIdx % 3 == 1) {
+                                                ShimmerPill(width = 104.dp, height = 40.dp, tone = ShimmerTone.OnContainer)
+                                            } else {
+                                                ShimmerBox(
+                                                    modifier = Modifier.size(56.dp),
+                                                    shape = RoundedCornerShape(if (rowIdx % 4 == 0) 10.dp else 14.dp),
+                                                    tone = ShimmerTone.OnContainer,
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
                 failed && items.isEmpty() -> item(key = "failed") { EmptyFeed(str("notifications_load_failed"), str("messages_load_failed_sub")) }
                 items.isEmpty() -> item(key = "empty") { EmptyFeed(str("notifications_empty"), str("notifications_empty_sub")) }

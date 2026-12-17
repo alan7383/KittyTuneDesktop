@@ -105,6 +105,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.rotate
+import com.alananasss.kittytune.ui.common.ShimmerBox
+import com.alananasss.kittytune.ui.common.ShimmerCircle
+import com.alananasss.kittytune.ui.common.ShimmerHost
+import com.alananasss.kittytune.ui.common.ShimmerLine
+import com.alananasss.kittytune.ui.common.ShimmerPill
+import com.alananasss.kittytune.ui.common.ShimmerShape
+import com.alananasss.kittytune.ui.common.ShimmerTone
+import com.alananasss.kittytune.ui.common.shimmerGroupShape
+import com.alananasss.kittytune.ui.common.shimmerSubtitleFraction
+import com.alananasss.kittytune.ui.common.shimmerTitleFraction
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.lerp
@@ -210,9 +220,7 @@ fun TrackDetailScreen(
             modifier = Modifier.fillMaxSize().padding(innerPadding),
         ) { isLoadingState ->
             if (isLoadingState) {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    CircularWavyProgressIndicator()
-                }
+                TrackDetailShimmer()
             } else if (track == null) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Text(
@@ -1959,3 +1967,191 @@ private fun compactCount(value: Long): String =
         com.alananasss.kittytune.core.Strings.locale(),
         java.text.NumberFormat.Style.SHORT,
     ).format(value)
+
+
+@Composable
+private fun TrackDetailShimmer() {
+    ShimmerHost(modifier = Modifier.fillMaxSize()) {
+        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+            val isTwoColumn = maxWidth >= 760.dp
+            if (isTwoColumn) {
+                val leftPaneWidth = when {
+                    maxWidth >= 1200.dp -> 372.dp
+                    maxWidth >= 980.dp -> 340.dp
+                    else -> 304.dp
+                }
+                Row(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(18.dp),
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .width(leftPaneWidth)
+                            .padding(top = 6.dp),
+                    ) {
+                        TrackDetailHeroShimmer(horizontalPadding = 0.dp)
+                    }
+                    Column(modifier = Modifier.weight(1f).fillMaxHeight()) {
+                        TrackDetailTabsShimmer(horizontalPadding = 0.dp)
+                        GroupedUserListShimmer(horizontalPadding = 0.dp, count = 9, showRankOnTop = true)
+                    }
+                }
+            } else {
+                Column(modifier = Modifier.fillMaxSize()) {
+                    TrackDetailHeroShimmer(horizontalPadding = 16.dp)
+                    TrackDetailTabsShimmer(horizontalPadding = 16.dp)
+                    GroupedUserListShimmer(horizontalPadding = 16.dp, count = 8)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TrackDetailHeroShimmer(horizontalPadding: androidx.compose.ui.unit.Dp) {
+    Surface(
+        shape = RoundedCornerShape(30.dp),
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = horizontalPadding, vertical = 4.dp),
+    ) {
+        Box(modifier = Modifier.fillMaxWidth().clipToBounds()) {
+            ShimmerShape(
+                shape = MaterialShapes.SoftBurst.toShape(),
+                modifier = Modifier
+                    .size(156.dp)
+                    .align(Alignment.TopEnd)
+                    .offset(x = 42.dp, y = (-38).dp),
+                tone = ShimmerTone.Accent,
+            )
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    ShimmerPill(width = 76.dp, height = 24.dp, tone = ShimmerTone.OnContainer)
+                    ShimmerPill(width = 58.dp, height = 24.dp, tone = ShimmerTone.OnContainer)
+                    ShimmerPill(width = 84.dp, height = 24.dp, tone = ShimmerTone.OnContainer)
+                }
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    ShimmerBox(
+                        modifier = Modifier.size(104.dp),
+                        shape = RoundedCornerShape(22.dp),
+                        tone = ShimmerTone.OnContainer,
+                    )
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        ShimmerLine(Modifier.fillMaxWidth(0.86f).height(22.dp), tone = ShimmerTone.OnContainer)
+                        ShimmerLine(Modifier.fillMaxWidth(0.56f).height(14.dp), tone = ShimmerTone.OnContainer)
+                    }
+                }
+                Surface(
+                    shape = RoundedCornerShape(20.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            ShimmerPill(width = 68.dp, height = 26.dp)
+                            ShimmerPill(width = 74.dp, height = 26.dp)
+                            ShimmerPill(width = 62.dp, height = 26.dp)
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            ShimmerCircle(size = 38.dp)
+                            ShimmerPill(width = 122.dp, height = 40.dp, tone = ShimmerTone.Accent)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TrackDetailTabsShimmer(horizontalPadding: androidx.compose.ui.unit.Dp) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = horizontalPadding, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
+    ) {
+        val count = 4
+        repeat(count) { idx ->
+            val shape = when (idx) {
+                0 -> RoundedCornerShape(topStart = 20.dp, bottomStart = 20.dp, topEnd = 6.dp, bottomEnd = 6.dp)
+                count - 1 -> RoundedCornerShape(topStart = 6.dp, bottomStart = 6.dp, topEnd = 20.dp, bottomEnd = 20.dp)
+                else -> RoundedCornerShape(6.dp)
+            }
+            ShimmerBox(
+                modifier = Modifier.weight(1f).height(40.dp),
+                shape = shape,
+                tone = if (idx == 0) ShimmerTone.Accent else ShimmerTone.Surface,
+            )
+        }
+    }
+}
+
+@Composable
+internal fun GroupedUserListShimmer(
+    horizontalPadding: androidx.compose.ui.unit.Dp,
+    modifier: Modifier = Modifier,
+    count: Int = 9,
+    showRankOnTop: Boolean = false,
+) {
+    ShimmerHost(modifier = modifier.fillMaxSize()) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(start = horizontalPadding, end = horizontalPadding, top = 6.dp, bottom = 28.dp),
+            verticalArrangement = Arrangement.spacedBy(3.dp),
+        ) {
+            repeat(count) { index ->
+                Surface(
+                    shape = shimmerGroupShape(index, count),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        if (showRankOnTop && index < 3) {
+                            ShimmerCircle(size = 26.dp, tone = if (index == 0) ShimmerTone.Accent else ShimmerTone.Surface)
+                        }
+                        ShimmerCircle(size = 46.dp)
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            ShimmerLine(Modifier.fillMaxWidth(shimmerTitleFraction(index) * 0.72f).height(14.dp))
+                            ShimmerLine(Modifier.fillMaxWidth(shimmerSubtitleFraction(index)).height(11.dp))
+                        }
+                        ShimmerCircle(size = 20.dp)
+                    }
+                }
+            }
+        }
+    }
+}

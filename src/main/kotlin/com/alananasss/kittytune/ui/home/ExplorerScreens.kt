@@ -120,6 +120,8 @@ import com.alananasss.kittytune.ui.common.ShimmerHost
 import com.alananasss.kittytune.ui.common.ShimmerLine
 import com.alananasss.kittytune.ui.common.ShimmerPill
 import com.alananasss.kittytune.ui.common.SquareCardShimmer
+import com.alananasss.kittytune.ui.common.shimmerCardSubtitleFraction
+import com.alananasss.kittytune.ui.common.shimmerCardTitleFraction
 import com.alananasss.kittytune.ui.common.shimmerSubtitleFraction
 import com.alananasss.kittytune.ui.common.shimmerTitleFraction
 import com.alananasss.kittytune.ui.common.rememberFilteredTracks
@@ -1319,8 +1321,40 @@ fun SduiCategoryScreen(
 
     val loaded = screen
     when {
-        loaded == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            androidx.compose.material3.CircularProgressIndicator()
+        loaded == null -> Column(modifier = Modifier.fillMaxSize()) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 8.dp),
+            )
+            ShimmerHost(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                LazyVerticalGrid(
+                    columns = GridCells.Adaptive(200.dp),
+                    contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 20.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    userScrollEnabled = false,
+                    modifier = Modifier.fillMaxSize(),
+                ) {
+                    item(span = { GridItemSpan(maxLineSpan) }, key = "sdui_sec_1") {
+                        ShimmerLine(Modifier.padding(top = 4.dp, bottom = 2.dp).width(168.dp).height(18.dp))
+                    }
+                    items(8, key = { "sdui_tile_1_$it" }) { index ->
+                        Column(modifier = Modifier.padding(6.dp)) {
+                            ShimmerBox(
+                                modifier = Modifier.fillMaxWidth().aspectRatio(1f),
+                                shape = RoundedCornerShape(10.dp),
+                            )
+                            Spacer(Modifier.height(8.dp))
+                            ShimmerLine(Modifier.fillMaxWidth(shimmerCardTitleFraction(index)).height(13.dp))
+                            Spacer(Modifier.height(5.dp))
+                            ShimmerLine(Modifier.fillMaxWidth(shimmerCardSubtitleFraction(index)).height(11.dp))
+                        }
+                    }
+                }
+            }
         }
         loaded.isEmpty -> Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
             Text(

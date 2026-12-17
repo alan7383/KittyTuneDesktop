@@ -42,6 +42,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LoadingIndicator
+import androidx.compose.material3.Surface
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -64,6 +65,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import com.alananasss.kittytune.ui.common.ShimmerHost
+import com.alananasss.kittytune.ui.common.ShimmerLine
+import com.alananasss.kittytune.ui.common.ShimmerShape
+import com.alananasss.kittytune.ui.common.ShimmerTone
+import com.alananasss.kittytune.ui.common.shimmerGroupShape
+import com.alananasss.kittytune.ui.common.shimmerSubtitleFraction
+import com.alananasss.kittytune.ui.common.shimmerTitleFraction
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.alananasss.kittytune.core.str
@@ -233,7 +241,54 @@ fun InboxScreen(
 
             when {
                 loading && conversations.isEmpty() -> item(key = "loading") {
-                    Box(Modifier.fillMaxWidth().padding(48.dp), contentAlignment = Alignment.Center) { LoadingIndicator(Modifier.size(56.dp)) }
+                    ShimmerHost(modifier = Modifier.fillMaxWidth()) {
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            val count = 8
+                            val avatarShape = MaterialShapes.Cookie9Sided.toShape()
+                            repeat(count) { index ->
+                                Surface(
+                                    shape = shimmerGroupShape(index, count),
+                                    color = MaterialTheme.colorScheme.surfaceContainer,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = ARTIST_GUTTER)
+                                        .padding(bottom = GROUP_GAP),
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        ShimmerShape(
+                                            shape = avatarShape,
+                                            modifier = Modifier.size(54.dp),
+                                            tone = ShimmerTone.OnContainer,
+                                        )
+                                        Spacer(Modifier.width(14.dp))
+                                        Column(
+                                            modifier = Modifier.weight(1f),
+                                            verticalArrangement = Arrangement.spacedBy(7.dp),
+                                        ) {
+                                            ShimmerLine(
+                                                Modifier.fillMaxWidth(shimmerTitleFraction(index) * 0.7f).height(15.dp),
+                                                tone = ShimmerTone.OnContainer,
+                                            )
+                                            ShimmerLine(
+                                                Modifier.fillMaxWidth((shimmerSubtitleFraction(index) + 0.34f).coerceAtMost(0.88f)).height(12.dp),
+                                                tone = ShimmerTone.OnContainer,
+                                            )
+                                        }
+                                        Spacer(Modifier.width(12.dp))
+                                        ShimmerLine(
+                                            Modifier.width(38.dp).height(11.dp),
+                                            tone = ShimmerTone.OnContainer,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
                 failed && conversations.isEmpty() -> item(key = "failed") {
                     InboxEmpty(str("messages_load_failed"), str("messages_load_failed_sub"))

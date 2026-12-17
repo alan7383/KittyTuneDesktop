@@ -51,6 +51,8 @@ class FeedViewModel(application: Application) : AndroidViewModel(application) {
         private set
     var discoverLoading by mutableStateOf(false)
         private set
+    var discoverHasLoaded by mutableStateOf(false)
+        private set
     var discoverFailed by mutableStateOf(false)
         private set
     var isLoading by mutableStateOf(false)
@@ -63,6 +65,7 @@ class FeedViewModel(application: Application) : AndroidViewModel(application) {
     val isLoggedIn get() = !TokenManager.isGuestMode() && TokenManager.hasAccessToken()
 
     init {
+        if (SessionManager.isClientIdValid.value) loadDiscover()
         viewModelScope.launch {
             SessionManager.isClientIdValid.collect { ready ->
                 if (ready && discover.isEmpty()) loadDiscover()
@@ -105,7 +108,10 @@ class FeedViewModel(application: Application) : AndroidViewModel(application) {
             } catch (_: Exception) {
                 discoverFailed = true
             } finally {
-                if (current === source) discoverLoading = false
+                if (current === source) {
+                    discoverLoading = false
+                    discoverHasLoaded = true
+                }
             }
         }
     }

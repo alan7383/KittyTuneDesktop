@@ -1,6 +1,14 @@
 @file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 package com.alananasss.kittytune.ui.profile
 
+import com.alananasss.kittytune.ui.common.ShimmerCircle
+import com.alananasss.kittytune.ui.common.ShimmerHost
+import com.alananasss.kittytune.ui.common.ShimmerLine
+import com.alananasss.kittytune.ui.common.ShimmerPill
+import com.alananasss.kittytune.ui.common.ShimmerTone
+import com.alananasss.kittytune.ui.common.shimmerSubtitleFraction
+import com.alananasss.kittytune.ui.common.shimmerTitleFraction
+
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import com.alananasss.kittytune.ui.common.ScrollableLazyColumn as LazyColumn
@@ -167,9 +175,11 @@ fun UserListDialog(
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
 
                 if (viewModel.isLoading && viewModel.users.isEmpty()) {
-                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        CircularWavyProgressIndicator()
-                    }
+                    UserListShimmer(
+                        count = 7,
+                        tone = ShimmerTone.OnContainer,
+                        modifier = Modifier.fillMaxSize(),
+                    )
                 } else if (viewModel.users.isEmpty()) {
                     Box(modifier = Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
                         Text(
@@ -257,9 +267,13 @@ fun UserListScreen(
         containerColor = MaterialTheme.colorScheme.background
     ) { innerPadding ->
         if (viewModel.isLoading && viewModel.users.isEmpty()) {
-            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                CircularWavyProgressIndicator()
-            }
+            UserListShimmer(
+                count = 10,
+                tone = ShimmerTone.Surface,
+                modifier = Modifier
+                    .padding(innerPadding)
+                    .fillMaxSize(),
+            )
         } else {
             UserFilterChips(
                 users = viewModel.users,
@@ -338,6 +352,47 @@ fun UserRow(user: User, onClick: () -> Unit) {
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+        }
+    }
+}
+
+
+@Composable
+private fun UserListShimmer(
+    count: Int,
+    tone: ShimmerTone,
+    modifier: Modifier = Modifier,
+) {
+    ShimmerHost(modifier = modifier) {
+        Column(modifier = Modifier.fillMaxSize().padding(bottom = 16.dp)) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                ShimmerPill(width = 64.dp, height = 32.dp, tone = ShimmerTone.Accent)
+                ShimmerPill(width = 82.dp, height = 32.dp, tone = tone)
+                ShimmerPill(width = 80.dp, height = 32.dp, tone = tone)
+            }
+            repeat(count) { index ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    ShimmerCircle(size = 56.dp, tone = tone)
+                    Spacer(Modifier.width(16.dp))
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        ShimmerLine(Modifier.fillMaxWidth(shimmerTitleFraction(index) * 0.72f).height(15.dp), tone = tone)
+                        ShimmerLine(Modifier.fillMaxWidth(shimmerSubtitleFraction(index)).height(11.dp), tone = tone)
+                    }
+                }
+            }
         }
     }
 }
