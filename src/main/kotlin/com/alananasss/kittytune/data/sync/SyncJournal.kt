@@ -121,13 +121,20 @@ internal class SyncJournal(private val file: File, private val gson: Gson = Gson
         return read(records.values.filter { it.like?.hasTrack == true && it.like.trackId in trackIds })
     }
 
+    @Synchronized fun ranges(): Map<String, List<SyncSeqRange>> {
+        load()
+        return syncSequenceRanges(records.values.map { it.deviceId to it.seq })
+    }
+
     @Synchronized fun eventsToSend(
         peerMarks: Map<String, Long>, peerDeviceId: String? = null,
         limit: Int = SyncMerge.MAX_EVENTS_PER_EXCHANGE,
+        peerRanges: Map<String, List<SyncSeqRange>> = emptyMap(),
     ): List<SyncEvent> {
         load()
         val selected = records.values.asSequence()
             .filter { it.wellFormed && it.deviceId != peerDeviceId && it.seq > (peerMarks[it.deviceId] ?: 0L) }
+            .filterNot { syncRangeContains(peerRanges[it.deviceId], it.seq) }
             .sortedWith(compareBy({ it.deviceId }, { it.seq }))
             .take(limit).toList()
         return read(selected)
