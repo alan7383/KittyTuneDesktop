@@ -54,6 +54,8 @@ class LimiterCeilingTest {
     fun `off-speed playback buys headroom`() {
         assertEquals(PeakLimiter.CEILING_SAFE, peakLimiterCeilingFor(AudioEffectsState(speed = 1.25f)), 0f)
         assertEquals(PeakLimiter.CEILING_SAFE, peakLimiterCeilingFor(AudioEffectsState(speed = 0.8f)), 0f)
+        assertEquals(PeakLimiter.CEILING_SAFE, peakLimiterCeilingFor(AudioEffectsState(fixedPitch = 1.2f)), 0f)
+        assertEquals(PeakLimiter.CEILING_TRANSPARENT, peakLimiterCeilingFor(AudioEffectsState(speed = 1f, isPitchEnabled = false)), 0f)
     }
 
     /**

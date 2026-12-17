@@ -107,15 +107,21 @@ data class AudioEffectsState(
     val fixedPitch: Float? = null,
 ) {
     val playbackPitch: Float
-        get() = if (isPitchEnabled) speed else fixedPitch?.takeIf { it in 0.5f..2f } ?: 1f
+        get() = if (!isPitchEnabled) 1f else fixedPitch?.takeIf { it in 0.5f..2f } ?: speed
 
-    fun linkPitch(linked: Boolean) = copy(
-        isPitchEnabled = linked,
-        fixedPitch = if (linked) null else playbackPitch,
+    fun withPitchLink(link: Boolean) = copy(
+        isPitchEnabled = true,
+        fixedPitch = if (link) null else playbackPitch,
     )
 
-    fun withPitch(value: Float) = copy(isPitchEnabled = false, fixedPitch = value.coerceIn(0.5f, 2f))
+    fun withPitch(value: Float) = copy(
+        isPitchEnabled = true,
+        fixedPitch = value.coerceIn(0.5f, 2f),
+    )
 }
+
+internal fun formatMultiplier(value: Float): String =
+    String.format(java.util.Locale.US, "%.3f", value).trimEnd('0').trimEnd('.')
 
 private val playbackRatioPattern = Regex("[0-9]*([.,][0-9]{1,3})?")
 

@@ -6746,8 +6746,13 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         return (value * factor).roundToInt() / factor
     }
 
+    // A manually entered ratio can sit between ticks and must not snap while untouched.
+    fun multiplierSteps(value: Float): Int =
+        if (snapRatio(value) == value) speedIntervals - 1 else 0
+
     fun setExactSpeed(value: Float) {
         if (isRemotePlayback || value !in 0.5f..2f) return
+        if (effectsState.speed == value) return
         effectsState = effectsState.copy(speed = value)
         applyEffectsAndSave()
         ConnectManager.publish(connectSnapshot())
@@ -6755,19 +6760,28 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
 
     fun togglePitchEnabled(e: Boolean) {
         if (isRemotePlayback) return
-        effectsState = effectsState.linkPitch(e)
+        effectsState = effectsState.copy(isPitchEnabled = e)
         applyEffectsAndSave()
+        ConnectManager.publish(connectSnapshot())
     }
 
-    fun setFixedPitch(value: Float) {
+    fun linkPitch(link: Boolean) {
+        if (isRemotePlayback) return
+        effectsState = effectsState.withPitchLink(link)
+        applyEffectsAndSave()
+        ConnectManager.publish(connectSnapshot())
+    }
+
+    fun changePitch(value: Float) {
         if (isRemotePlayback || value !in 0.5f..2f) return
         effectsState = effectsState.withPitch(value)
         applyEffectsAndSave()
+        ConnectManager.publish(connectSnapshot())
     }
 
     fun resetPlaybackRatios() {
         if (isRemotePlayback) return
-        effectsState = effectsState.copy(speed = 1f).linkPitch(true)
+        effectsState = effectsState.copy(speed = 1f, isPitchEnabled = true, fixedPitch = null)
         applyEffectsAndSave()
         ConnectManager.publish(connectSnapshot())
     }

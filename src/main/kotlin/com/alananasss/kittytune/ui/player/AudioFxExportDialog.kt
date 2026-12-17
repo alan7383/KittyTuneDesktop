@@ -122,7 +122,7 @@ internal fun appliedFx(state: AudioEffectsState, equalizer: EqualizerState, effe
     if (state.speed != 1f || state.playbackPitch != 1f) {
         list += AppliedFx(
             str("fx_export_speed"),
-            speedText(state.speed) + " · " + if (!state.isPitchEnabled && state.playbackPitch != 1f)
+            speedText(state.speed) + " · " + if (state.fixedPitch != null && state.isPitchEnabled)
                 str("player_pitch") + " " + speedText(state.playbackPitch)
             else str(if (state.isPitchEnabled) "fx_export_with_pitch" else "fx_export_pitch_kept"),
             Icons.Rounded.Speed,

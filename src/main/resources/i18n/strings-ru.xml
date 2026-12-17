@@ -4316,4 +4316,10 @@
     <string name="profile_social_links">Социальные сети</string>
     <string name="profile_support_link">Поддержать</string>
     <string name="profile_saving">Сохранение…</string>
+    <string name="speed_pitch_controls">Скорость и тон</string>
+    <string name="speed_pitch_link">Связать скорость и тон</string>
+    <string name="speed_pitch_hint">Изменение тона отвязывает его от скорости.</string>
+    <string name="speed_pitch_step">Шаг ползунка</string>
+    <string name="reset_speed_pitch">Сбросить скорость и тон</string>
+    <string name="multiplier_range_hint">0,5× – 2× · До трёх знаков после запятой</string>
 </resources>

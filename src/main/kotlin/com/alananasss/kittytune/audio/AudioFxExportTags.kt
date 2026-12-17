@@ -39,9 +39,10 @@ internal object AudioFxExportTags {
     private fun speedLabel(effects: AudioEffectsState): String =
         "${"%.3f".format(java.util.Locale.US, effects.speed).trimEnd('0').trimEnd('.')}x" +
             when {
-                effects.isPitchEnabled -> ""
-                effects.playbackPitch == 1f -> " (pitch kept)"
-                else -> " (pitch ${effects.playbackPitch}x)"
+                !effects.isPitchEnabled -> " (pitch kept)"
+                effects.fixedPitch != null ->
+                    " (pitch ${"%.3f".format(java.util.Locale.US, effects.playbackPitch).trimEnd('0').trimEnd('.')}x)"
+                else -> ""
             }
 
     private fun artwork(track: Track): ByteArray? = runCatching {

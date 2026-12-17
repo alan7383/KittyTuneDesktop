@@ -2513,7 +2513,8 @@ class PlayerPreferences {
             preampDb = equalizer.preampDb.takeIf { it.isFinite() }?.coerceIn(-12f, 12f) ?: 0f,
         )
         val speed = effects.speed.takeIf { it.isFinite() && it > 0f }?.coerceIn(0.5f, 2f) ?: 1f
-        return AudioFxPreset(effects.copy(speed = speed), cleanEqualizer).portable()
+        val fixedPitch = effects.fixedPitch?.takeIf { it.isFinite() }?.coerceIn(0.5f, 2f)
+        return AudioFxPreset(effects.copy(speed = speed, fixedPitch = fixedPitch), cleanEqualizer).portable()
     }
 
     /** [defaults] with every field [element] holds that still makes a valid object laid on top. */

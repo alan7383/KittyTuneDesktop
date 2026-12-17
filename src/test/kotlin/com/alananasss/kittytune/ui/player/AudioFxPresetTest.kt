@@ -34,13 +34,16 @@ import java.io.File
 class AudioFxPresetTest {
     @Test
     fun independentPitchSurvivesSpeedChanges() {
-        val slower = AudioEffectsState(speed = 1.25f).linkPitch(false).copy(speed = 1.1f)
+        val slower = AudioEffectsState(speed = 1.25f).withPitchLink(false).copy(speed = 1.1f)
         assertEquals(1.25f, slower.playbackPitch, 0f)
-        assertEquals(1.1f, slower.linkPitch(true).playbackPitch, 0f)
-        val edited = slower.linkPitch(true).withPitch(0.975f)
-        assertFalse(edited.isPitchEnabled)
+        assertEquals(1.1f, slower.withPitchLink(true).playbackPitch, 0f)
+        val edited = slower.withPitchLink(true).withPitch(0.975f)
+        assertTrue(edited.isPitchEnabled)
         assertEquals(0.975f, edited.playbackPitch, 0f)
+        assertEquals(1f, edited.copy(isPitchEnabled = false).playbackPitch, 0f)
         assertEquals(1f, AudioEffectsState(speed = 1.25f, isPitchEnabled = false).playbackPitch, 0f)
+        assertEquals("0.025", formatMultiplier(1.5f / 60))
+        assertEquals("1.1", formatMultiplier(1.1000001f))
     }
 
     @Test

@@ -4270,4 +4270,10 @@
     <string name="profile_social_links">Közösségi linkek</string>
     <string name="profile_support_link">Támogatás</string>
     <string name="profile_saving">Mentés…</string>
+    <string name="speed_pitch_controls">Sebesség és hangmagasság</string>
+    <string name="speed_pitch_link">Sebesség és hangmagasság összekapcsolása</string>
+    <string name="speed_pitch_hint">A hangmagasság módosítása leválasztja a sebességről.</string>
+    <string name="speed_pitch_step">Csúszka lépésköze</string>
+    <string name="reset_speed_pitch">Sebesség és hangmagasság visszaállítása</string>
+    <string name="multiplier_range_hint">0,5× – 2× · Legfeljebb három tizedesjegy</string>
 </resources>

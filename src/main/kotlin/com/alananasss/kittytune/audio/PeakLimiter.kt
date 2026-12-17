@@ -19,7 +19,7 @@ import kotlin.math.tanh
  * float, so it cannot overflow the conversion however much it boosts.
  */
 internal fun peakLimiterCeilingFor(state: AudioEffectsState): Float {
-    if (state.speed != 1f) return PeakLimiter.CEILING_SAFE
+    if (state.speed != 1f || state.playbackPitch != 1f) return PeakLimiter.CEILING_SAFE
     val anyEffectOn = effectToggles.any { getter ->
         runCatching { getter.invoke(state) as? Boolean }.getOrNull() == true
     }
