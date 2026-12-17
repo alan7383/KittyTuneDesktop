@@ -215,19 +215,24 @@ import kotlin.math.roundToInt
                                 EmptyLyricsState(onManualSearch = { viewModel.isSearchingLyrics = true })
                             }
                         } else {
-                            // On a wide window the words used to run edge to edge at the same size, which read as a
-                            // stretched phone layout. They keep a readable measure instead, centred, and grow a
-                            // little with the room they have.
+                            // Keep a readable measure when centred or right-aligned, while letting Left stay
+                            // flush to the start edge (and full width so duets still span both sides).
                             val readableWidth = centralLyricsWidth(this@BoxWithConstraints.maxWidth)
                             val baseFont = viewModel.fontSizeFor(isFullScreen = false, isSidebar = false)
-                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-                                Box(Modifier.width(readableWidth).fillMaxHeight()) {
+                            val position = viewModel.lyricsCentralPosition
+                            val boxModifier = if (centralLyricsUsesReadableWidth(position)) {
+                                Modifier.width(readableWidth).fillMaxHeight()
+                            } else {
+                                Modifier.fillMaxSize()
+                            }
+                            Box(Modifier.fillMaxSize(), contentAlignment = centralLyricsBoxAlignment(position)) {
+                                Box(boxModifier) {
                                     if (snap.lines.isNotEmpty()) {
                                         LyricsEnhanced(
                                             viewModel = viewModel,
                                             textColorOverride = null,
                                             fontSizeOverride = baseFont * centralLyricsFontGrowth(this@BoxWithConstraints.maxWidth),
-                                            contentPosition = viewModel.lyricsCentralPosition,
+                                            contentPosition = position,
                                             linesOverride = snap.lines,
                                             plainTextOverride = snap.plainText,
                                             trackKeyOverride = snap.trackKey,
@@ -235,7 +240,7 @@ import kotlin.math.roundToInt
                                     } else {
                                         PlainLyricsView(
                                             viewModel,
-                                            contentPosition = viewModel.lyricsCentralPosition,
+                                            contentPosition = position,
                                             plainTextOverride = snap.plainText,
                                         )
                                     }
@@ -248,6 +253,15 @@ import kotlin.math.roundToInt
         }
     }
     
+    internal fun centralLyricsBoxAlignment(position: LyricsAlignment): Alignment = when (position) {
+        LyricsAlignment.LEFT -> Alignment.TopStart
+        LyricsAlignment.CENTER -> Alignment.TopCenter
+        LyricsAlignment.RIGHT -> Alignment.TopEnd
+    }
+
+    internal fun centralLyricsUsesReadableWidth(position: LyricsAlignment): Boolean =
+        position != LyricsAlignment.LEFT
+
     /** How wide the Central view's words run: all of a narrow column, about two thirds of a wide one. */
     internal fun centralLyricsWidth(available: androidx.compose.ui.unit.Dp): androidx.compose.ui.unit.Dp =
         (available * 0.68f).coerceIn(CENTRAL_LYRICS_MIN_WIDTH, CENTRAL_LYRICS_MAX_WIDTH).coerceAtMost(available)

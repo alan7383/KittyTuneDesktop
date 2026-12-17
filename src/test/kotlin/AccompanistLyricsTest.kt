@@ -560,6 +560,48 @@ class AccompanistLyricsTest {
         assertEquals(com.alananasss.kittytune.ui.player.lyrics.LyricSinger.SINGER_1, explicitLead[0])
         assertEquals(com.alananasss.kittytune.ui.player.lyrics.LyricSinger.SINGER_2, explicitLead[1])
     }
+
+    @Test
+    fun testCentralLyricsLocationRespectsLeftCenterAndRight() {
+        assertEquals(
+            androidx.compose.ui.Alignment.TopStart,
+            com.alananasss.kittytune.ui.player.lyrics.centralLyricsBoxAlignment(
+                com.alananasss.kittytune.data.local.LyricsAlignment.LEFT
+            )
+        )
+        assertEquals(
+            false,
+            com.alananasss.kittytune.ui.player.lyrics.centralLyricsUsesReadableWidth(
+                com.alananasss.kittytune.data.local.LyricsAlignment.LEFT
+            )
+        )
+
+        assertEquals(
+            androidx.compose.ui.Alignment.TopCenter,
+            com.alananasss.kittytune.ui.player.lyrics.centralLyricsBoxAlignment(
+                com.alananasss.kittytune.data.local.LyricsAlignment.CENTER
+            )
+        )
+        assertEquals(
+            true,
+            com.alananasss.kittytune.ui.player.lyrics.centralLyricsUsesReadableWidth(
+                com.alananasss.kittytune.data.local.LyricsAlignment.CENTER
+            )
+        )
+
+        assertEquals(
+            androidx.compose.ui.Alignment.TopEnd,
+            com.alananasss.kittytune.ui.player.lyrics.centralLyricsBoxAlignment(
+                com.alananasss.kittytune.data.local.LyricsAlignment.RIGHT
+            )
+        )
+        assertEquals(
+            true,
+            com.alananasss.kittytune.ui.player.lyrics.centralLyricsUsesReadableWidth(
+                com.alananasss.kittytune.data.local.LyricsAlignment.RIGHT
+            )
+        )
+    }
 }
 
 
