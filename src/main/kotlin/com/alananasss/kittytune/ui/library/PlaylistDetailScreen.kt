@@ -1,4 +1,7 @@
-@file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+@file:OptIn(
+    androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class,
+    androidx.compose.foundation.layout.ExperimentalLayoutApi::class,
+)
 package com.alananasss.kittytune.ui.library
 
 import com.alananasss.kittytune.data.isUserLocalMedia
@@ -14,6 +17,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
@@ -64,8 +68,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.material3.toPath
 import androidx.compose.ui.graphics.graphicsLayer
@@ -76,6 +82,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import com.alananasss.kittytune.core.trackTextInput
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -1641,34 +1648,16 @@ fun PlaylistDetailScreen(
         ) {
             // -------- header: cover + meta + actions
             item {
-                // Narrow, with the right panel open: the cover gives way so the title and the artist keep their room.
-                BoxWithConstraints(Modifier.fillMaxWidth()) {
-                val coverSize = if (maxWidth < 520.dp) 120.dp else 180.dp
-                // The header as a tonal card in the sleeve's colours, Material 3 Expressive (tester's list, 39).
-                CoverHeroCard(cover = playlistCover, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 12.dp, bottom = 20.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(24.dp),
-                    verticalAlignment = Alignment.Bottom
-                ) {
-                    Card(shape = RoundedCornerShape(12.dp), elevation = CardDefaults.cardElevation(12.dp), modifier = Modifier.size(coverSize)) {
-                        if (!playlistCover.isNullOrEmpty()) {
-                            AsyncImage(model = playlistCover, contentDescription = null, modifier = Modifier.fillMaxSize().viewableCover(playlistCover), contentScale = ContentScale.Crop)
-                        } else if (defaultIcon != null) {
-                            Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainerHigh), contentAlignment = Alignment.Center) {
-                                Icon(defaultIcon!!, null, modifier = Modifier.size(72.dp), tint = MaterialTheme.colorScheme.primary)
-                            }
-                        } else {
-                            Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
-                                Icon(if (isArtistView) Icons.Rounded.Person else Icons.Default.MusicNote, null, modifier = Modifier.size(72.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                        }
-                    }
-                    Spacer(Modifier.width(24.dp))
-                    Column(Modifier.weight(1f)) {
+                PlaylistHeroFrame(
+                    cover = playlistCover,
+                    defaultIcon = defaultIcon,
+                    isArtistView = isArtistView,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 12.dp, bottom = 20.dp),
+                    identityContent = { compactTitle ->
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
                                 text = playlistTitle,
-                                style = MaterialTheme.typography.headlineLarge,
+                                style = if (compactTitle) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.headlineLarge,
                                 fontWeight = FontWeight.Bold,
                                 maxLines = 2,
                                 overflow = TextOverflow.Ellipsis,
@@ -1676,7 +1665,7 @@ fun PlaylistDetailScreen(
                             )
                             if (playlistSharing == "private" || playlistSharing == "secret") {
                                 Spacer(Modifier.width(8.dp))
-                                Icon(Icons.Rounded.Lock, null, modifier = Modifier.size(24.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Icon(Icons.Rounded.Lock, null, modifier = Modifier.size(22.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
                         if (isArtistView) {
@@ -1797,6 +1786,307 @@ fun PlaylistDetailScreen(
                         if (trackCountText.isNotEmpty()) {
                             Text(trackCountText, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f), style = MaterialTheme.typography.bodyMedium)
                         }
+                    },
+                    actionsContent = {
+                        // Action row
+                        val isThisContextActive = playerViewModel.currentContext?.navigationId == playbackContext.navigationId
+                        val isThisContextPlaying = isThisContextActive && playerViewModel.uiIsPlaying
+                        val isPlayActive = isThisContextActive && !playerViewModel.shuffleEnabled
+                        val isShuffleActive = isThisContextActive && playerViewModel.shuffleEnabled
+                        if (tracksToDisplay.isNotEmpty()) {
+                            if (isMixMode) {
+                                MixCdjPlayButton(onClick = { playerViewModel.playPlaylist(tracksToDisplay.toList(), 0, playbackContext) })
+                            } else Button(
+                                shapes = ButtonDefaults.shapes(),
+                                onClick = {
+                                    if (isPlayActive) {
+                                        playerViewModel.togglePlayPause()
+                                    } else {
+                                        if (playerViewModel.shuffleEnabled) playerViewModel.toggleShuffle()
+                                        playerViewModel.playPlaylist(tracksToDisplay.toList(), 0, playbackContext, respectShuffle = false)
+                                    }
+                                },
+                                modifier = Modifier.height(44.dp)
+                            ) {
+                                if (isPlayActive) {
+                                    com.alananasss.kittytune.ui.common.PlayingBars(
+                                        isPlaying = isThisContextPlaying,
+                                        color = LocalContentColor.current,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                } else {
+                                    Icon(Icons.Default.PlayArrow, null)
+                                }
+                                Spacer(Modifier.width(8.dp))
+                                Text(
+                                    when {
+                                        !isPlayActive -> str("btn_play")
+                                        isThisContextPlaying -> str("btn_playing")
+                                        else -> str("btn_resume")
+                                    },
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                )
+                            }
+                            FilledTonalButton(
+                                shapes = ButtonDefaults.shapes(),
+                                colors = if (isShuffleActive) {
+                                    ButtonDefaults.filledTonalButtonColors(
+                                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                                    )
+                                } else {
+                                    ButtonDefaults.filledTonalButtonColors()
+                                },
+                                onClick = {
+                                    if (isShuffleActive) {
+                                        playerViewModel.togglePlayPause()
+                                    } else {
+                                        playerViewModel.playPlaylistShuffled(tracksToDisplay.toList(), context = playbackContext)
+                                    }
+                                },
+                                modifier = Modifier.height(44.dp)
+                            ) {
+                                if (isShuffleActive) {
+                                    com.alananasss.kittytune.ui.common.PlayingBars(
+                                        isPlaying = isThisContextPlaying,
+                                        color = LocalContentColor.current,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                } else {
+                                    Icon(Icons.Default.Shuffle, null)
+                                }
+                                Spacer(Modifier.width(8.dp))
+                                Text(
+                                    when {
+                                        !isShuffleActive -> str("btn_shuffle")
+                                        isThisContextPlaying -> str("btn_shuffling")
+                                        else -> str("btn_resume")
+                                    },
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                )
+                            }
+                        }
+
+                        // Play and shuffle are the page's two buttons; the heart is the one thing about a
+                        // playlist you flip often. Editing, the cover, downloading and deleting are rarer
+                        // and live in the menu, where a row of five mismatched icons used to sit (issue #66).
+                        val canEdit = (isLocalPlaylist || isUserCreated) && !isYoutubeRadio
+                        val canDownload = !isYoutubeRadio && playlistId != "downloads" && tracksToDisplay.isNotEmpty()
+                        val canDelete = !isYoutubeRadio && stableId != 0L &&
+                            playlistId != "likes" && playlistId != "downloads" && playlistId != "local_files"
+
+                        // Your own playlists and albums: editing is a button of its own, not a line in the menu
+                        // (tester's list, 69).
+                        if (canEdit) {
+                            FilledTonalButton(
+                                shapes = ButtonDefaults.shapes(),
+                                onClick = { if (isUserCreated) showEditDialog = true else showRenameDialog = true },
+                                modifier = Modifier.height(44.dp),
+                            ) {
+                                Icon(Icons.Outlined.Edit, null)
+                                Spacer(Modifier.width(8.dp))
+                                Text(str("profile_edit"), fontWeight = FontWeight.Bold, maxLines = 1)
+                            }
+                        }
+                        if (playlistId != "downloads" && playlistId != "likes" && playlistId != "local_files" && !isUserCreated) {
+                            val isPlaylistLiked = likedPlaylistsRepo.contains(stableId) ||
+                                (legacyStableId != stableId && likedPlaylistsRepo.contains(legacyStableId))
+                            FilledTonalIconButton(
+                                shapes = IconButtonDefaults.shapes(),
+                                modifier = Modifier.size(44.dp),
+                                onClick = {
+                                    if (!isPlaylistLiked) {
+                                        val savedPermalink = radioRoutePermalink ?: playlistPermalinkUrl
+                                        val targetPlaylist = Playlist(
+                                            id = stableId,
+                                            title = playlistTitle,
+                                            artworkUrl = playlistCover,
+                                            calculatedArtworkUrl = null,
+                                            // Everything in it, not what a search or a filter leaves; unknown while loading.
+                                            trackCount = unfilteredTracks.size.takeIf { it > 0 },
+                                            user = playlistUser ?: User(0, playlistUser?.username ?: "", null),
+                                            tracks = unfilteredTracks.toList(),
+                                            isAlbum = isAlbum,
+                                            permalinkUrl = savedPermalink ?: shareUrl,
+                                            urn = playlistUrn
+                                        )
+                                        DownloadManager.importPlaylistToLibrary(
+                                            playlist = targetPlaylist,
+                                            tracks = unfilteredTracks.toList(),
+                                            syncToCloud = radioRoutePermalink == null &&
+                                                !ExternalPlaylists.isExternalPermalink(savedPermalink ?: shareUrl) &&
+                                                !(playlistId.startsWith("spotify") || playlistId.startsWith("station_spotify") || playlistUrn?.startsWith("spotify:") == true || playlistPermalinkUrl?.contains("spotify") == true),
+                                            likePlaylist = true
+                                        )
+                                    } else {
+                                        LikeRepository.togglePlaylistLike(
+                                            stableId,
+                                            false,
+                                            radioRoutePermalink ?: playlistPermalinkUrl,
+                                            playlistUrn
+                                        )
+                                        if (legacyStableId != stableId) {
+                                            LikeRepository.togglePlaylistLike(
+                                                legacyStableId,
+                                                false,
+                                                playlistPermalinkUrl,
+                                                playlistUrn
+                                            )
+                                        }
+                                    }
+                                },
+                            ) {
+                                if (isPlaylistLiked) Icon(Icons.Rounded.Favorite, str("lib_liked_tracks"), tint = MaterialTheme.colorScheme.primary)
+                                else Icon(Icons.Outlined.FavoriteBorder, str("menu_add_playlist"))
+                            }
+                        }
+
+                        Box {
+                            FilledTonalIconButton(
+                                onClick = { showOptionsMenu = true },
+                                shapes = IconButtonDefaults.shapes(),
+                                modifier = Modifier.size(44.dp),
+                            ) {
+                                Icon(Icons.Default.MoreVert, str("btn_options"))
+                            }
+                            if (showOptionsMenu) com.alananasss.kittytune.ui.common.MenuAtPointer(onDismiss = { showOptionsMenu = false }, width = 360.dp) { _ ->
+                            Column(Modifier.padding(vertical = 12.dp)) {
+                                // What the menu is about, then the four things done to it most, as tiles; the rest as
+                                // plain rows, without an icon each (tester's list, 37: "too much junk and icons").
+                                PlaylistMenuHeader(
+                                    cover = playlistCover,
+                                    title = playlistTitle,
+                                    subtitle = listOfNotNull(
+                                        if (isAlbum) str("release_kind_album") else null,
+                                        playlistUser?.username?.takeIf { it.isNotBlank() },
+                                    ).joinToString(" · "),
+                                )
+                                if (!isYoutubeRadio && tracksToDisplay.isNotEmpty()) {
+                                    Row(
+                                        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    ) {
+                                        PlaylistMenuTile(Icons.Rounded.Waves, str("wave_title"), Modifier.weight(1f)) {
+                                            playerViewModel.startWaveFrom(tracksToDisplay.toList(), playlistTitle)
+                                            showOptionsMenu = false
+                                        }
+                                        PlaylistMenuTile(Icons.AutoMirrored.Rounded.PlaylistPlay, str("menu_play_next"), Modifier.weight(1f)) {
+                                            playerViewModel.insertNext(tracksToDisplay.toList()); showOptionsMenu = false
+                                        }
+                                        PlaylistMenuTile(Icons.AutoMirrored.Rounded.QueueMusic, str("menu_add_queue"), Modifier.weight(1f)) {
+                                            playerViewModel.addToQueue(tracksToDisplay.toList()); showOptionsMenu = false
+                                        }
+                                        PlaylistMenuTile(Icons.Default.Add, str("menu_add_playlist"), Modifier.weight(1f)) {
+                                            playerViewModel.prepareBulkAdd(tracksToDisplay.toList()); showOptionsMenu = false
+                                        }
+                                    }
+                                }
+                                val togetherCode by com.alananasss.kittytune.data.together.Together.active.collectAsState()
+                                togetherCode?.takeIf { tracksToDisplay.isNotEmpty() }?.let { code ->
+                                    PlaylistMenuRow(onClick = {
+                                            com.alananasss.kittytune.data.together.Together.proposePlaylist(code, tracksToDisplay.toList())
+                                            showOptionsMenu = false
+                                        }) { Text(str("together_propose_playlist")) }
+                                }
+                                if (tracksToDisplay.isNotEmpty() && !isAlbum) {
+                                    PlaylistMenuRow(onClick = {
+                                            showOptionsMenu = false
+                                            SnakeGameLauncher.launch(
+                                                SnakeGameRequest(playlistTitle, SnakeGameMode.PLAYLIST, tracksToDisplay.toList(), playbackContext)
+                                            )
+                                        }) { Text(str("game_eat_playlist")) }
+                                }
+                                if (isAlbum && tracksToDisplay.isNotEmpty() && !isYoutubeRadio) {
+                                    PlaylistMenuRow(onClick = {
+                                            showOptionsMenu = false
+                                            LikeAllPrompt.ask(tracksToDisplay.toList())
+                                        }) { Text(str("menu_like_all_songs")) }
+                                }
+                                if (canEdit) {
+                                    HorizontalDivider(Modifier.padding(horizontal = 16.dp, vertical = 6.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                                    PlaylistMenuRow(onClick = {
+                                            showOptionsMenu = false
+                                            if (isUserCreated) showEditDialog = true else showRenameDialog = true
+                                        }) { Text(str("profile_edit")) }
+                                    PlaylistMenuRow(onClick = {
+                                            showOptionsMenu = false
+                                            com.alananasss.kittytune.core.NativeFileDialog.launch {
+                                                val file = openFile(
+                                                    str("storage_change_btn"),
+                                                    com.alananasss.kittytune.core.NativeFileDialog.FileType("Images", listOf("png", "jpg", "jpeg", "webp")),
+                                                )
+                                                if (file != null && currentIdLong != 0L) DownloadManager.updatePlaylistCover(currentIdLong, file, title = playlistTitle, artist = playlistUser?.username)
+                                            }
+                                        }) { Text(str("playlist_menu_change_cover")) }
+                                }
+                                if (canDownload) {
+                                    PlaylistMenuRow(onClick = {
+                                            showOptionsMenu = false
+                                            val targetBatchId = if (playlistId == "likes") DownloadManager.LIKES_BATCH_ID else stableId
+                                            if (isPlaylistDownloading) {
+                                                DownloadManager.cancelBatch(targetBatchId)
+                                            } else if (isFullyDownloaded) {
+                                                showRemoveDownloadDialog = true
+                                            } else {
+                                                if (playlistId == "likes") {
+                                                    DownloadManager.downloadBatch(tracksToDisplay.toList(), DownloadManager.LIKES_BATCH_ID)
+                                                } else if (stableId != 0L) {
+                                                    val fakePlaylist = Playlist(
+                                                        id = stableId,
+                                                        title = playlistTitle,
+                                                        artworkUrl = playlistCover,
+                                                        calculatedArtworkUrl = null,
+                                                        trackCount = tracks.size,
+                                                        user = playlistUser,
+                                                        tracks = null,
+                                                        permalinkUrl = playlistPermalinkUrl,
+                                                        urn = playlistUrn,
+                                                        isAlbum = isAlbum
+                                                    )
+                                                    DownloadManager.downloadPlaylist(fakePlaylist, tracks.toList())
+                                                }
+                                            }
+                                        }) { Text(
+                                                str(
+                                                    when {
+                                                        isPlaylistDownloading -> "playlist_menu_cancel_download"
+                                                        isFullyDownloaded -> "playlist_menu_remove_download"
+                                                        else -> "playlist_menu_download"
+                                                    }
+                                                )
+                                            ) }
+                                }
+                                val isSystemPlaylist = playlistId.startsWith("system_playlist:")
+                                if (!isLocalPlaylist && (currentIdLong > 0 || isSystemPlaylist) && !isYoutubeRadio &&
+                                    !playlistId.startsWith("station") && playlistId != "likes" &&
+                                    playlistId != "downloads" && playlistId != "local_files"
+                                ) {
+                                    PlaylistMenuRow(onClick = { showOptionsMenu = false; showDetailsSheet = true }) { Text(str("menu_playlist_details")) }
+                                }
+                                playlistUser?.id?.takeIf { it > 0 }?.let { ownerId ->
+                                    PlaylistMenuRow(onClick = { showOptionsMenu = false; playerViewModel.navigateToArtist(ownerId) }) { Text(str("menu_go_artist")) }
+                                }
+                                if (shareUrl.isNotEmpty()) {
+                                    PlaylistMenuRow(onClick = {
+                                            com.alananasss.kittytune.core.AppClipboard.set(StringSelection(shareUrl))
+                                            com.alananasss.kittytune.core.Toaster.confirm(str("artist_link_copied"))
+                                            showOptionsMenu = false
+                                        }) { Text(str("cover_copy_link")) }
+                                }
+                                if (canDelete) {
+                                    HorizontalDivider(Modifier.padding(horizontal = 16.dp, vertical = 6.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                                    PlaylistMenuRow(onClick = {
+                                            showOptionsMenu = false
+                                            showDeleteDialog = true
+                                        }) { Text(str(if (isUserCreated) "menu_delete_playlist" else "dialog_delete_playlist_from_lib_title"), color = MaterialTheme.colorScheme.error) }
+                                }
+                            }
+                        }
+                        }
+                    },
+                    detailsContent = {
                         if (!isArtistView) {
                             PlaylistHeaderDetails(
                                 likes = playlistLikes,
@@ -1809,315 +2099,8 @@ fun PlaylistDetailScreen(
                                 onTag = { tag -> playerViewModel.navigateToPlaylistId = "tag:$tag" },
                             )
                         }
-                        Spacer(Modifier.height(12.dp))
-
-                        // Action row
-                        val isThisContextActive = playerViewModel.currentContext?.navigationId == playbackContext.navigationId
-                        val isThisContextPlaying = isThisContextActive && playerViewModel.uiIsPlaying
-                        val isPlayActive = isThisContextActive && !playerViewModel.shuffleEnabled
-                        val isShuffleActive = isThisContextActive && playerViewModel.shuffleEnabled
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            if (tracksToDisplay.isNotEmpty()) {
-                                if (isMixMode) {
-                                    MixCdjPlayButton(onClick = { playerViewModel.playPlaylist(tracksToDisplay.toList(), 0, playbackContext) })
-                                } else Button(
-                                    shapes = ButtonDefaults.shapes(),
-                                    onClick = {
-                                        if (isPlayActive) {
-                                            playerViewModel.togglePlayPause()
-                                        } else {
-                                            if (playerViewModel.shuffleEnabled) playerViewModel.toggleShuffle()
-                                            playerViewModel.playPlaylist(tracksToDisplay.toList(), 0, playbackContext, respectShuffle = false)
-                                        }
-                                    },
-                                    modifier = Modifier.height(44.dp)
-                                ) {
-                                    if (isPlayActive) {
-                                        com.alananasss.kittytune.ui.common.PlayingBars(
-                                            isPlaying = isThisContextPlaying,
-                                            color = LocalContentColor.current,
-                                            modifier = Modifier.size(18.dp),
-                                        )
-                                    } else {
-                                        Icon(Icons.Default.PlayArrow, null)
-                                    }
-                                    Spacer(Modifier.width(8.dp))
-                                    Text(
-                                        when {
-                                            !isPlayActive -> str("btn_play")
-                                            isThisContextPlaying -> str("btn_playing")
-                                            else -> str("btn_resume")
-                                        },
-                                        fontWeight = FontWeight.Bold,
-                                        maxLines = 1,
-                                    )
-                                }
-                                Spacer(Modifier.width(8.dp))
-                                FilledTonalButton(
-                                    shapes = ButtonDefaults.shapes(),
-                                    colors = if (isShuffleActive) {
-                                        ButtonDefaults.filledTonalButtonColors(
-                                            containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                                            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                                        )
-                                    } else {
-                                        ButtonDefaults.filledTonalButtonColors()
-                                    },
-                                    onClick = {
-                                        if (isShuffleActive) {
-                                            playerViewModel.togglePlayPause()
-                                        } else {
-                                            playerViewModel.playPlaylistShuffled(tracksToDisplay.toList(), context = playbackContext)
-                                        }
-                                    },
-                                    modifier = Modifier.height(44.dp)
-                                ) {
-                                    if (isShuffleActive) {
-                                        com.alananasss.kittytune.ui.common.PlayingBars(
-                                            isPlaying = isThisContextPlaying,
-                                            color = LocalContentColor.current,
-                                            modifier = Modifier.size(18.dp),
-                                        )
-                                    } else {
-                                        Icon(Icons.Default.Shuffle, null)
-                                    }
-                                    Spacer(Modifier.width(8.dp))
-                                    Text(
-                                        when {
-                                            !isShuffleActive -> str("btn_shuffle")
-                                            isThisContextPlaying -> str("btn_shuffling")
-                                            else -> str("btn_resume")
-                                        },
-                                        fontWeight = FontWeight.Bold,
-                                        maxLines = 1,
-                                    )
-                                }
-                                Spacer(Modifier.width(8.dp))
-                            }
-
-                            // Play and shuffle are the page's two buttons; the heart is the one thing about a
-                            // playlist you flip often. Editing, the cover, downloading and deleting are rarer
-                            // and live in the menu, where a row of five mismatched icons used to sit (issue #66).
-                            val canEdit = (isLocalPlaylist || isUserCreated) && !isYoutubeRadio
-                            val canDownload = !isYoutubeRadio && playlistId != "downloads" && tracksToDisplay.isNotEmpty()
-                            val canDelete = !isYoutubeRadio && stableId != 0L &&
-                                playlistId != "likes" && playlistId != "downloads" && playlistId != "local_files"
-
-                            // Your own playlists and albums: editing is a button of its own, not a line in the menu
-                            // (tester's list, 69).
-                            if (canEdit) {
-                                FilledTonalButton(
-                                    shapes = ButtonDefaults.shapes(),
-                                    onClick = { if (isUserCreated) showEditDialog = true else showRenameDialog = true },
-                                    modifier = Modifier.height(44.dp),
-                                ) {
-                                    Icon(Icons.Outlined.Edit, null)
-                                    Spacer(Modifier.width(8.dp))
-                                    Text(str("profile_edit"), fontWeight = FontWeight.Bold, maxLines = 1)
-                                }
-                                Spacer(Modifier.width(8.dp))
-                            }
-                            if (playlistId != "downloads" && playlistId != "likes" && playlistId != "local_files" && !isUserCreated) {
-                                val isPlaylistLiked = likedPlaylistsRepo.contains(stableId) ||
-                                    (legacyStableId != stableId && likedPlaylistsRepo.contains(legacyStableId))
-                                FilledTonalIconButton(
-                                    shapes = IconButtonDefaults.shapes(),
-                                    modifier = Modifier.size(44.dp),
-                                    onClick = {
-                                        if (!isPlaylistLiked) {
-                                            val savedPermalink = radioRoutePermalink ?: playlistPermalinkUrl
-                                            val targetPlaylist = Playlist(
-                                                id = stableId,
-                                                title = playlistTitle,
-                                                artworkUrl = playlistCover,
-                                                calculatedArtworkUrl = null,
-                                                // Everything in it, not what a search or a filter leaves; unknown while loading.
-                                                trackCount = unfilteredTracks.size.takeIf { it > 0 },
-                                                user = playlistUser ?: User(0, playlistUser?.username ?: "", null),
-                                                tracks = unfilteredTracks.toList(),
-                                                isAlbum = isAlbum,
-                                                permalinkUrl = savedPermalink ?: shareUrl,
-                                                urn = playlistUrn
-                                            )
-                                            DownloadManager.importPlaylistToLibrary(
-                                                playlist = targetPlaylist,
-                                                tracks = unfilteredTracks.toList(),
-                                                syncToCloud = radioRoutePermalink == null &&
-                                                    !ExternalPlaylists.isExternalPermalink(savedPermalink ?: shareUrl) &&
-                                                    !(playlistId.startsWith("spotify") || playlistId.startsWith("station_spotify") || playlistUrn?.startsWith("spotify:") == true || playlistPermalinkUrl?.contains("spotify") == true),
-                                                likePlaylist = true
-                                            )
-                                        } else {
-                                            LikeRepository.togglePlaylistLike(
-                                                stableId,
-                                                false,
-                                                radioRoutePermalink ?: playlistPermalinkUrl,
-                                                playlistUrn
-                                            )
-                                            if (legacyStableId != stableId) {
-                                                LikeRepository.togglePlaylistLike(
-                                                    legacyStableId,
-                                                    false,
-                                                    playlistPermalinkUrl,
-                                                    playlistUrn
-                                                )
-                                            }
-                                        }
-                                    },
-                                ) {
-                                    if (isPlaylistLiked) Icon(Icons.Rounded.Favorite, str("lib_liked_tracks"), tint = MaterialTheme.colorScheme.primary)
-                                    else Icon(Icons.Outlined.FavoriteBorder, str("menu_add_playlist"))
-                                }
-                                Spacer(Modifier.width(8.dp))
-                            }
-
-                            Box {
-                                FilledTonalIconButton(
-                                    onClick = { showOptionsMenu = true },
-                                    shapes = IconButtonDefaults.shapes(),
-                                    modifier = Modifier.size(44.dp),
-                                ) {
-                                    Icon(Icons.Default.MoreVert, str("btn_options"))
-                                }
-                                if (showOptionsMenu) com.alananasss.kittytune.ui.common.MenuAtPointer(onDismiss = { showOptionsMenu = false }, width = 360.dp) { _ ->
-                                Column(Modifier.padding(vertical = 12.dp)) {
-                                    // What the menu is about, then the four things done to it most, as tiles; the rest as
-                                    // plain rows, without an icon each (tester's list, 37: "too much junk and icons").
-                                    PlaylistMenuHeader(
-                                        cover = playlistCover,
-                                        title = playlistTitle,
-                                        subtitle = listOfNotNull(
-                                            if (isAlbum) str("release_kind_album") else null,
-                                            playlistUser?.username?.takeIf { it.isNotBlank() },
-                                        ).joinToString(" · "),
-                                    )
-                                    if (!isYoutubeRadio && tracksToDisplay.isNotEmpty()) {
-                                        Row(
-                                            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
-                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                        ) {
-                                            PlaylistMenuTile(Icons.Rounded.Waves, str("wave_title"), Modifier.weight(1f)) {
-                                                playerViewModel.startWaveFrom(tracksToDisplay.toList(), playlistTitle)
-                                                showOptionsMenu = false
-                                            }
-                                            PlaylistMenuTile(Icons.AutoMirrored.Rounded.PlaylistPlay, str("menu_play_next"), Modifier.weight(1f)) {
-                                                playerViewModel.insertNext(tracksToDisplay.toList()); showOptionsMenu = false
-                                            }
-                                            PlaylistMenuTile(Icons.AutoMirrored.Rounded.QueueMusic, str("menu_add_queue"), Modifier.weight(1f)) {
-                                                playerViewModel.addToQueue(tracksToDisplay.toList()); showOptionsMenu = false
-                                            }
-                                            PlaylistMenuTile(Icons.Default.Add, str("menu_add_playlist"), Modifier.weight(1f)) {
-                                                playerViewModel.prepareBulkAdd(tracksToDisplay.toList()); showOptionsMenu = false
-                                            }
-                                        }
-                                    }
-                                    val togetherCode by com.alananasss.kittytune.data.together.Together.active.collectAsState()
-                                    togetherCode?.takeIf { tracksToDisplay.isNotEmpty() }?.let { code ->
-                                        PlaylistMenuRow(onClick = {
-                                                com.alananasss.kittytune.data.together.Together.proposePlaylist(code, tracksToDisplay.toList())
-                                                showOptionsMenu = false
-                                            }) { Text(str("together_propose_playlist")) }
-                                    }
-                                    if (tracksToDisplay.isNotEmpty() && !isAlbum) {
-                                        PlaylistMenuRow(onClick = {
-                                                showOptionsMenu = false
-                                                SnakeGameLauncher.launch(
-                                                    SnakeGameRequest(playlistTitle, SnakeGameMode.PLAYLIST, tracksToDisplay.toList(), playbackContext)
-                                                )
-                                            }) { Text(str("game_eat_playlist")) }
-                                    }
-                                    if (isAlbum && tracksToDisplay.isNotEmpty() && !isYoutubeRadio) {
-                                        PlaylistMenuRow(onClick = {
-                                                showOptionsMenu = false
-                                                LikeAllPrompt.ask(tracksToDisplay.toList())
-                                            }) { Text(str("menu_like_all_songs")) }
-                                    }
-                                    if (canEdit) {
-                                        HorizontalDivider(Modifier.padding(horizontal = 16.dp, vertical = 6.dp), color = MaterialTheme.colorScheme.outlineVariant)
-                                        PlaylistMenuRow(onClick = {
-                                                showOptionsMenu = false
-                                                if (isUserCreated) showEditDialog = true else showRenameDialog = true
-                                            }) { Text(str("profile_edit")) }
-                                        PlaylistMenuRow(onClick = {
-                                                showOptionsMenu = false
-                                                com.alananasss.kittytune.core.NativeFileDialog.launch {
-                                                    val file = openFile(
-                                                        str("storage_change_btn"),
-                                                        com.alananasss.kittytune.core.NativeFileDialog.FileType("Images", listOf("png", "jpg", "jpeg", "webp")),
-                                                    )
-                                                    if (file != null && currentIdLong != 0L) DownloadManager.updatePlaylistCover(currentIdLong, file, title = playlistTitle, artist = playlistUser?.username)
-                                                }
-                                            }) { Text(str("playlist_menu_change_cover")) }
-                                    }
-                                    if (canDownload) {
-                                        PlaylistMenuRow(onClick = {
-                                                showOptionsMenu = false
-                                                val targetBatchId = if (playlistId == "likes") DownloadManager.LIKES_BATCH_ID else stableId
-                                                if (isPlaylistDownloading) {
-                                                    DownloadManager.cancelBatch(targetBatchId)
-                                                } else if (isFullyDownloaded) {
-                                                    showRemoveDownloadDialog = true
-                                                } else {
-                                                    if (playlistId == "likes") {
-                                                        DownloadManager.downloadBatch(tracksToDisplay.toList(), DownloadManager.LIKES_BATCH_ID)
-                                                    } else if (stableId != 0L) {
-                                                        val fakePlaylist = Playlist(
-                                                            id = stableId,
-                                                            title = playlistTitle,
-                                                            artworkUrl = playlistCover,
-                                                            calculatedArtworkUrl = null,
-                                                            trackCount = tracks.size,
-                                                            user = playlistUser,
-                                                            tracks = null,
-                                                            permalinkUrl = playlistPermalinkUrl,
-                                                            urn = playlistUrn,
-                                                            isAlbum = isAlbum
-                                                        )
-                                                        DownloadManager.downloadPlaylist(fakePlaylist, tracks.toList())
-                                                    }
-                                                }
-                                            }) { Text(
-                                                    str(
-                                                        when {
-                                                            isPlaylistDownloading -> "playlist_menu_cancel_download"
-                                                            isFullyDownloaded -> "playlist_menu_remove_download"
-                                                            else -> "playlist_menu_download"
-                                                        }
-                                                    )
-                                                ) }
-                                    }
-                                    val isSystemPlaylist = playlistId.startsWith("system_playlist:")
-                                    if (!isLocalPlaylist && (currentIdLong > 0 || isSystemPlaylist) && !isYoutubeRadio &&
-                                        !playlistId.startsWith("station") && playlistId != "likes" &&
-                                        playlistId != "downloads" && playlistId != "local_files"
-                                    ) {
-                                        PlaylistMenuRow(onClick = { showOptionsMenu = false; showDetailsSheet = true }) { Text(str("menu_playlist_details")) }
-                                    }
-                                    playlistUser?.id?.takeIf { it > 0 }?.let { ownerId ->
-                                        PlaylistMenuRow(onClick = { showOptionsMenu = false; playerViewModel.navigateToArtist(ownerId) }) { Text(str("menu_go_artist")) }
-                                    }
-                                    if (shareUrl.isNotEmpty()) {
-                                        PlaylistMenuRow(onClick = {
-                                                com.alananasss.kittytune.core.AppClipboard.set(StringSelection(shareUrl))
-                                                com.alananasss.kittytune.core.Toaster.confirm(str("artist_link_copied"))
-                                                showOptionsMenu = false
-                                            }) { Text(str("cover_copy_link")) }
-                                    }
-                                    if (canDelete) {
-                                        HorizontalDivider(Modifier.padding(horizontal = 16.dp, vertical = 6.dp), color = MaterialTheme.colorScheme.outlineVariant)
-                                        PlaylistMenuRow(onClick = {
-                                                showOptionsMenu = false
-                                                showDeleteDialog = true
-                                            }) { Text(str(if (isUserCreated) "menu_delete_playlist" else "dialog_delete_playlist_from_lib_title"), color = MaterialTheme.colorScheme.error) }
-                                    }
-                                }
-}
-                            }
-                        }
-                    }
-                }
-                }
-                }
+                    },
+                )
             }
 
             // -------- playlist download progress
@@ -3426,6 +3409,106 @@ private fun PlaylistMenuRow(onClick: () -> Unit, content: @Composable () -> Unit
     }
 }
 
+@Composable
+internal fun PlaylistHeroFrame(
+    cover: String?,
+    defaultIcon: ImageVector?,
+    isArtistView: Boolean,
+    modifier: Modifier = Modifier,
+    identityContent: @Composable (compactTitle: Boolean) -> Unit,
+    actionsContent: @Composable FlowRowScope.() -> Unit,
+    detailsContent: @Composable () -> Unit,
+) {
+    CoverHeroCard(cover = cover, modifier = modifier) {
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val availableWidth = maxWidth
+            val isCompact = availableWidth < 500.dp
+            val coverSize = when {
+                availableWidth < 460.dp -> 124.dp
+                availableWidth < 640.dp -> 156.dp
+                else -> 176.dp
+            }
+            val outerPad = if (isCompact) 18.dp else 22.dp
+            val coverShape = when {
+                isArtistView -> MaterialShapes.Cookie12Sided.toShape()
+                coverSize < 140.dp -> RoundedCornerShape(18.dp)
+                else -> RoundedCornerShape(22.dp)
+            }
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(outerPad),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    PlaylistHeroArtwork(
+                        cover = cover,
+                        defaultIcon = defaultIcon,
+                        isArtistView = isArtistView,
+                        size = coverSize,
+                        shape = coverShape,
+                    )
+                    Spacer(Modifier.width(if (isCompact) 16.dp else 22.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        identityContent(availableWidth < 600.dp)
+                        Spacer(Modifier.height(12.dp))
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                            content = actionsContent,
+                        )
+                    }
+                }
+                detailsContent()
+            }
+        }
+    }
+}
+
+@Composable
+private fun PlaylistHeroArtwork(
+    cover: String?,
+    defaultIcon: ImageVector?,
+    isArtistView: Boolean,
+    size: Dp,
+    shape: Shape,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val fallbackTint = if (defaultIcon != null) scheme.primary else scheme.onSurfaceVariant
+    val fallbackBg = if (defaultIcon != null) scheme.surfaceContainerHighest else scheme.surfaceContainerHigh
+    Box(
+        modifier = Modifier
+            .size(size)
+            .shadow(
+                elevation = 10.dp,
+                shape = shape,
+                ambientColor = Color.Black.copy(alpha = 0.22f),
+                spotColor = Color.Black.copy(alpha = 0.28f),
+            )
+            .clip(shape)
+            .background(fallbackBg)
+            .border(1.5.dp, scheme.onSurface.copy(alpha = 0.12f), shape),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (!cover.isNullOrEmpty()) {
+            AsyncImage(
+                model = cover,
+                contentDescription = null,
+                modifier = Modifier.fillMaxSize().viewableCover(cover),
+                contentScale = ContentScale.Crop,
+            )
+        } else {
+            Icon(
+                imageVector = defaultIcon ?: if (isArtistView) Icons.Rounded.Person else Icons.Default.MusicNote,
+                contentDescription = null,
+                modifier = Modifier.size((size.value * 0.42f).dp),
+                tint = fallbackTint,
+            )
+        }
+    }
+}
+
 /**
  * The header of a playlist or album as a Material 3 Expressive card (tester's list, 39): a tonal surface from a scheme
  * generated from the sleeve, with large rounded corners and margins so it touches neither the toolbar nor the panels
@@ -3483,14 +3566,22 @@ private fun CoverHeroCard(cover: String?, modifier: Modifier, content: @Composab
                 return androidx.compose.ui.graphics.Path().apply { addPath(path); transform(m) }
             }
             val h = size.height
-            drawPath(place(cookie, size.width - h * 0.18f, h * 0.12f, h * 1.25f, 12f), big)
-            drawPath(place(sunny, size.width - h * 0.95f, h * 1.02f, h * 0.62f, -8f), small)
+            // Cap shape scale so taller metadata cards do not inflate the backdrop shapes behind text.
+            val shapeScale = h.coerceAtMost(220.dp.toPx())
+            drawPath(
+                place(cookie, size.width - shapeScale * 0.16f, shapeScale * 0.14f, shapeScale * 1.15f, 12f),
+                big.copy(alpha = 0.72f),
+            )
+            drawPath(
+                place(sunny, size.width - shapeScale * 0.85f, h - shapeScale * 0.04f, shapeScale * 0.56f, -8f),
+                small.copy(alpha = 0.55f),
+            )
         }
         content()
     }
 }
 
-private val HERO_CORNER = 36.dp
+private val HERO_CORNER = 32.dp
 
 /** Below this the sleeve is taken for black and white, and the card keeps to the theme's own colours. */
 private const val MIN_SLEEVE_CHROMA = 0.12f

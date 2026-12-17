@@ -10,11 +10,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -91,9 +90,19 @@ internal fun PlaylistHeaderDetails(
     val releaseMs = remember(releaseDate) { parseTime(releaseDate) }
     val tags = remember(genre, tagList) { (listOfNotNull(genre?.takeIf { it.isNotBlank() }) + parseTagList(tagList)).distinctBy { it.lowercase() }.take(6) }
     val hasFacts = (likes ?: 0) > 0 || (reposts ?: 0) > 0 || updatedMs != null || releaseMs != null
-    Column(Modifier.widthIn(max = 640.dp)) {
+    val about = description?.trim()?.takeIf { it.isNotEmpty() }?.let { com.alananasss.kittytune.ui.profile.decodeHtmlEntities(it) }
+    if (!hasFacts && about == null && tags.isEmpty()) return
+
+    // Recessed tonal shelf across the hero width so long facts/descriptions never push the cover down.
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(20.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.80f))
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
         if (hasFacts) {
-            Spacer(Modifier.height(10.dp))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 likes?.takeIf { it > 0 }?.let { Fact(Icons.Rounded.Favorite, com.alananasss.kittytune.core.pluralStr("playlist_likes_count", it, compact(it))) }
                 reposts?.takeIf { it > 0 }?.let { Fact(Icons.Rounded.Repeat, com.alananasss.kittytune.core.pluralStr("playlist_reposts_count", it, compact(it))) }
@@ -104,17 +113,16 @@ internal fun PlaylistHeaderDetails(
                 }
             }
         }
-        val about = description?.trim()?.takeIf { it.isNotEmpty() }?.let { com.alananasss.kittytune.ui.profile.decodeHtmlEntities(it) }
         if (about != null) {
             var expanded by remember(about) { mutableStateOf(false) }
-            Spacer(Modifier.height(10.dp))
             Text(
                 about,
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f),
-                maxLines = if (expanded) 12 else 2,
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.86f),
+                maxLines = if (expanded) 12 else 3,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier
+                    .fillMaxWidth()
                     .clip(RoundedCornerShape(10.dp))
                     .clickable { expanded = !expanded }
                     .pointerHoverIcon(PointerIcon.Hand)
@@ -122,7 +130,6 @@ internal fun PlaylistHeaderDetails(
             )
         }
         if (tags.isNotEmpty()) {
-            Spacer(Modifier.height(10.dp))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 tags.forEach { tag ->
                     Text(
