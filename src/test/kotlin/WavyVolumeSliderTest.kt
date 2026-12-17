@@ -116,5 +116,24 @@ class WavyVolumeSliderTest {
             "VolumeControl must maintain idleGap at 5.dp so track connects to 7.dp thumb",
         )
     }
+
+    @Test
+    fun `toggleMute applies target volume immediately without a stepped glide`() {
+        val vmSource = java.io.File("src/main/kotlin/com/alananasss/kittytune/ui/player/PlayerViewModel.kt").readText()
+        assertTrue(
+            !vmSource.contains("fun glideVolumeTo("),
+            "toggleMute must not glide volume over a delayed coroutine loop",
+        )
+        val muteBlock = vmSource.substringAfter("fun toggleMute()").substringBefore("\n    fun ")
+        assertTrue(
+            muteBlock.contains("applyVolume(target)"),
+            "toggleMute must call applyVolume(target) immediately",
+        )
+        val playerSource = java.io.File("src/main/kotlin/com/alananasss/kittytune/media/PlayerCompat.kt").readText()
+        assertTrue(
+            playerSource.contains("fadingEngine?.setVolume(0f)"),
+            "Muting during a crossfade must silence fadingEngine immediately",
+        )
+    }
 }
 

@@ -54,13 +54,13 @@ internal fun LazyListScope.artistPageBody(
     onNavigate: (String) -> Unit,
 ) {
     val name = user.username.orEmpty()
-    val openCollection: (String) -> Unit = { section -> onNavigate("profile_collection:${user.id}:$section") }
+    val artistId = user.artistRouteId(profileViewModel.providerSource)
+    val openCollection: (String) -> Unit = { section -> onNavigate("profile_collection:$artistId:$section") }
 
     item(key = "artist_popular") {
         val popular = popularTracks.ifEmpty { allTracks }
         // The newest in full and the two before it compact, as one group, about as tall as the five popular songs.
         val latest = rememberArtistReleases(profileViewModel).take(3)
-        val artistId = user.urn?.takeIf { it.startsWith("spotify:artist:") }?.substringAfterLast(':') ?: user.id.toString()
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val popularColumn: @Composable (Modifier) -> Unit = { m ->
                 if (popular.isNotEmpty()) Column(m) {
@@ -125,7 +125,7 @@ internal fun LazyListScope.artistPageBody(
     }
 
     val openRelease: (Playlist) -> Unit = { playlist ->
-        onNavigate(if (playlist.urn?.contains("spotify") == true) playlist.urn!! else playlist.id.toString())
+        onNavigate(externalCollectionDestination(playlist))
     }
     fun releaseShelf(key: String, title: String, items: List<Playlist>, icon: ImageVector, accent: Int, section: String?, albumStyle: Boolean = true) {
         if (items.isEmpty()) return
@@ -133,8 +133,6 @@ internal fun LazyListScope.artistPageBody(
             ProfileHorizontalCarouselRow(
                 title = title,
                 items = items,
-                showMore = section == null && profileViewModel.isSpotifyProfile && profileViewModel.hasMoreDiscography(),
-                onMoreClick = { profileViewModel.loadMoreDiscography() },
                 onTitleClick = section?.let { s -> { openCollection(s) } },
                 icon = icon,
                 accentIndex = accent,
@@ -143,7 +141,7 @@ internal fun LazyListScope.artistPageBody(
             }
         }
     }
-    releaseShelf("artist_popular_releases", str("spotify_popular_releases"), profileViewModel.popularReleases, Icons.Rounded.Star, 3, null)
+    releaseShelf("artist_popular_releases", str("spotify_popular_releases"), profileViewModel.popularReleases, Icons.Rounded.Star, 3, "popular_releases")
     releaseShelf("artist_albums", str("profile_tab_albums"), profileViewModel.albums, Icons.Rounded.Album, 4, "albums")
     releaseShelf("artist_singles", str("spotify_singles_eps"), profileViewModel.singles, Icons.Rounded.LibraryMusic, 5, "singles")
     releaseShelf("artist_compilations", str("spotify_compilations"), profileViewModel.compilations, Icons.AutoMirrored.Rounded.QueueMusic, 6, "compilations")
@@ -167,7 +165,7 @@ internal fun LazyListScope.artistPageBody(
     }
 
     // What they reposted, with what they wrote about it: SoundCloud shows the words over the song, this page did not.
-    if (!profileViewModel.isSpotifyProfile && repostedTracks.isNotEmpty()) {
+    if (!profileViewModel.isExternalProfile && repostedTracks.isNotEmpty()) {
         item(key = "artist_reposts") {
             val captions = profileViewModel.repostCaptions
             val shown = repostedTracks.take(20)
@@ -195,7 +193,7 @@ internal fun LazyListScope.artistPageBody(
     }
 
     // What they wrote under songs, right after what they reposted: the two ways an artist talks on SoundCloud.
-    if (!profileViewModel.isSpotifyProfile && profileViewModel.userComments.isNotEmpty()) {
+    if (!profileViewModel.isExternalProfile && profileViewModel.userComments.isNotEmpty()) {
         item(key = "artist_comments") {
             Column {
                 ArtistSectionTitle(
@@ -225,8 +223,8 @@ internal fun LazyListScope.artistPageBody(
         )
     }
 
-    releaseShelf("artist_appears_on", str("spotify_appears_on"), profileViewModel.appearsOn, Icons.Rounded.Group, 9, null)
-    releaseShelf("artist_discovered_on", str("spotify_discovered_on"), profileViewModel.discoveredOn, Icons.Rounded.Explore, 10, null, albumStyle = false)
+    releaseShelf("artist_appears_on", str("spotify_appears_on"), profileViewModel.appearsOn, Icons.Rounded.Group, 9, "appears_on")
+    releaseShelf("artist_discovered_on", str("spotify_discovered_on"), profileViewModel.discoveredOn, Icons.Rounded.Explore, 10, "discovered_on", albumStyle = false)
 
     if (similarArtists.isNotEmpty()) {
         item(key = "artist_similar") {
@@ -237,8 +235,11 @@ internal fun LazyListScope.artistPageBody(
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     // The biggest neighbours first: the order SoundCloud gave read as random (issue #66).
-                    val sorted = similarArtists.sortedByDescending { it.followersCount }
-                    itemsIndexed(sorted, key = { _, a -> a.id }) { index, artist ->
+                    val sorted = similarArtists
+                        .filter { a -> a.urn != "spotify:artist:" && (!a.urn.isNullOrBlank() || a.id > 0L) }
+                        .distinctBy { a -> a.urn ?: a.id.toString() }
+                        .sortedByDescending { it.followersCount }
+                    itemsIndexed(sorted, key = { _, a -> a.urn ?: a.id.toString() }) { index, artist ->
                         com.alananasss.kittytune.ui.main.ArtistBubble(artist, index) { onNavigate(artist.profileNavId) }
                     }
                 }
@@ -247,7 +248,7 @@ internal fun LazyListScope.artistPageBody(
     }
 
     // Their playlists and what they liked are rarely what somebody opened their page for: buttons at the foot.
-    val entries = listOfNotNull(
+    val entries = if (profileViewModel.isExternalProfile) emptyList() else listOfNotNull(
         (if (user.playlistCount > 0) user.playlistCount else profileViewModel.playlists.size).takeIf { it > 0 }?.let { ArtistMoreEntry(Icons.AutoMirrored.Rounded.QueueMusic, str("artist_more_playlists"), it, "playlists") },
         (if (user.likesCount > 0) user.likesCount else profileViewModel.likedTracks.size).takeIf { it > 0 }?.let { ArtistMoreEntry(Icons.Rounded.FavoriteBorder, str("profile_tab_likes"), it, "likes") },
     )

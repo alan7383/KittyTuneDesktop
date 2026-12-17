@@ -117,7 +117,9 @@ internal fun ReleaseGridScreen(
     onLoadMore: () -> Unit = {},
 ) {
     var sort by remember { mutableStateOf(initialSort) }
-    val ordered = remember(releases, sort) { ArtistOrder.sortReleases(sort, releases) }
+    val ordered = remember(releases, sort) {
+        ArtistOrder.sortReleases(sort, releases.distinctBy { it.urn ?: it.permalink ?: it.id.toString() })
+    }
 
     Scaffold(
         topBar = {
@@ -151,7 +153,17 @@ internal fun ReleaseGridScreen(
                     sidePadding = 0.dp,
                 )
             }
-            items(ordered, key = { it.id }) { release -> ReleaseCard(release) { onOpen(release) } }
+            items(ordered, key = { it.urn ?: it.permalink ?: it.id.toString() }) { release -> ReleaseCard(release) { onOpen(release) } }
+            if (ordered.isEmpty() && !hasMore) {
+                item(span = { GridItemSpan(maxLineSpan) }, key = "empty") {
+                    Text(
+                        text = str("no_results"),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(vertical = 32.dp),
+                    )
+                }
+            }
             if (hasMore) {
                 item(span = { GridItemSpan(maxLineSpan) }, key = "more") {
                     OutlinedButton(

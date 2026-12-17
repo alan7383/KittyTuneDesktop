@@ -96,10 +96,6 @@ enum class CommentSort(
 
 enum class LyricsMode { SYNCED, PLAIN }
 
-/** The volume glide of the mute button: 15 steps over about a quarter of a second. */
-private const val VOLUME_GLIDE_STEPS = 15
-private const val VOLUME_GLIDE_MS = 260L
-
 /** A held mix starts this long before the last line is done, so the line's end is the start of the fade. */
 private const val LYRICS_MIX_LEAD_MS = 2_500L
 
@@ -537,7 +533,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
     private var volumePersistJob: Job? = null
 
     val uiVolume: Float get() = if (isRemotePlayback) remotePeer?.snapshot?.volume ?: 1f else volume
-    /** Sets the volume, ending any glide under way: a drag or the wheel takes over from where it got to. */
+    /** Sets the volume directly on the audio engine (debounced only when controlling a remote Connect peer). */
     fun updateVolume(v: Float) {
         if (!applyingConnectCommand && ConnectManager.selectedDevice.value != null) {
             val id = ConnectManager.selectedDevice.value!!
@@ -548,7 +544,6 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
             }
             return
         }
-        volumeGlideJob?.cancel()
         applyVolume(v)
     }
 
@@ -581,8 +576,6 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         }
     }
 
-    private var volumeGlideJob: Job? = null
-
     fun toggleMute() {
         if (routeRemote("volume", if (uiVolume > 0.001f) 0 else 1000)) return
         val target = if (volume > 0.001f) {
@@ -591,29 +584,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         } else {
             if (volumeBeforeMute > 0.001f) volumeBeforeMute else 1.0f
         }
-        glideVolumeTo(target)
-    }
-
-    /**
-     * Moves the volume to [target] over a quarter of a second, so the percentage counts and the sound swells
-     * or fades rather than cutting (issue #66). Any other change of volume takes over from wherever it got to.
-     */
-    private fun glideVolumeTo(target: Float) {
-        volumeGlideJob?.cancel()
-        val from = volume
-        if (kotlin.math.abs(target - from) < 0.005f) {
-            applyVolume(target)
-            return
-        }
-        volumeGlideJob = viewModelScope.launch {
-            val steps = VOLUME_GLIDE_STEPS
-            for (step in 1..steps) {
-                val eased = androidx.compose.animation.core.FastOutSlowInEasing.transform(step.toFloat() / steps)
-                applyVolume(from + (target - from) * eased)
-                delay(VOLUME_GLIDE_MS / steps)
-            }
-            applyVolume(target)
-        }
+        applyVolume(target)
     }
 
     fun volumeUp(delta: Float = 0.1f) {
@@ -4566,8 +4537,23 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
                 else track.user?.id?.takeIf { it > 0 }?.let { navigateToArtist(it) }
             }
             else -> {
+                val urn = track.user?.urn
+                val externalArtistUrn = when {
+                    urn?.startsWith("deezer:artist:") == true ||
+                        urn?.startsWith("tidal:artist:") == true ||
+                        urn?.startsWith("qobuz:artist:") == true ||
+                        urn?.startsWith("vk:artist:") == true -> urn
+                    urn?.startsWith("spotify:artist:") == true -> "spotify_artist:${com.alananasss.kittytune.data.spotify.SpotifyRepository.extractId(urn)}"
+                    else -> null
+                }
                 val userId = track.user?.id
-                if (userId != null && userId > 0) {
+                if (!externalArtistUrn.isNullOrBlank()) {
+                    showDetailsSheet = false
+                    showMenuSheet = false
+                    showCommentsSheet = false
+                    isPlayerExpanded = false
+                    navigateToPlaylistId = externalArtistUrn
+                } else if (userId != null && userId > 0) {
                     navigateToArtist(userId)
                 } else if (track.displayArtist.isNotBlank()) {
                     resolveAndNavigateToArtist(track.displayArtist)

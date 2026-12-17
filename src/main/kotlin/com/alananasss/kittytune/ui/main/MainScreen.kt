@@ -368,10 +368,18 @@ private fun MainAccountScreen(playerViewModel: PlayerViewModel) {
                 destinationId.startsWith("chat:") -> "chat/${java.net.URLEncoder.encode(destinationId.removePrefix("chat:"), "UTF-8")}"
                 destinationId.startsWith("together:") -> "together/${destinationId.removePrefix("together:")}"
                 destinationId.startsWith("edit_track:") -> "edit_track/${destinationId.removePrefix("edit_track:")}"
-                destinationId.startsWith("profile:") -> "profile/${destinationId.removePrefix("profile:")}"
-                // Spotify artist profiles route to the profile screen; the string
-                // dispatcher in ProfileViewModel detects catalog artists.
-                destinationId.startsWith("spotify_artist:") -> "profile/${destinationId.removePrefix("spotify_artist:")}"
+                destinationId.startsWith("profile:") -> {
+                    val target = destinationId.removePrefix("profile:")
+                    "profile/${java.net.URLEncoder.encode(target, "UTF-8")}"
+                }
+                // External catalog artist profiles route to the redesigned profile screen.
+                destinationId.startsWith("spotify_artist:") -> "profile/${java.net.URLEncoder.encode(destinationId.removePrefix("spotify_artist:"), "UTF-8")}"
+                destinationId.startsWith("spotify:artist:") -> "profile/${java.net.URLEncoder.encode(com.alananasss.kittytune.data.spotify.SpotifyRepository.extractId(destinationId), "UTF-8")}"
+                destinationId.startsWith("deezer:artist:") || destinationId.startsWith("deezer_artist:") ||
+                    destinationId.startsWith("tidal:artist:") || destinationId.startsWith("tidal_artist:") ||
+                    destinationId.startsWith("qobuz:artist:") || destinationId.startsWith("qobuz_artist:") ->
+                    "profile/${java.net.URLEncoder.encode(destinationId, "UTF-8")}"
+                destinationId.startsWith("profile_collection:") -> encodeProfileCollectionRoute(destinationId)
                 destinationId.startsWith("tag:") -> "tag/${java.net.URLEncoder.encode(destinationId.removePrefix("tag:"), "UTF-8")}"
                 destinationId.startsWith("track_detail:") -> "track_detail/${destinationId.removePrefix("track_detail:")}"
                 destinationId.startsWith("playlist_fans/") -> destinationId
@@ -1037,14 +1045,19 @@ private fun MainAccountScreen(playerViewModel: PlayerViewModel) {
                                                 if (target.startsWith("spotify:artist:") || target.startsWith("spotify_artist:")) {
                                                     navController.navigate("profile/${com.alananasss.kittytune.data.spotify.SpotifyRepository.extractId(target)}")
                                                 } else {
-                                                    navController.navigate("profile/$target")
+                                                    navController.navigate("profile/${java.net.URLEncoder.encode(target, "UTF-8")}")
                                                 }
                                             }
                                             id.startsWith("spotify_artist:") -> navController.navigate("profile/${id.removePrefix("spotify_artist:")}")
+                                            id.startsWith("spotify:artist:") -> navController.navigate("profile/${com.alananasss.kittytune.data.spotify.SpotifyRepository.extractId(id)}")
+                                            id.startsWith("deezer:artist:") || id.startsWith("deezer_artist:") ||
+                                                id.startsWith("tidal:artist:") || id.startsWith("tidal_artist:") ||
+                                                id.startsWith("qobuz:artist:") || id.startsWith("qobuz_artist:") ->
+                                                navController.navigate("profile/${java.net.URLEncoder.encode(id, "UTF-8")}")
                                             id.startsWith("followers:") -> navController.navigate("followers/${id.removePrefix("followers:")}")
                                             id.startsWith("followings:") -> navController.navigate("followings/${id.removePrefix("followings:")}")
                                             id.startsWith("artist_clips:") -> navController.navigate("artist_clips/${java.net.URLEncoder.encode(id.removePrefix("artist_clips:"), "UTF-8")}")
-                                            id.startsWith("profile_collection:") -> navController.navigate("profile_collection/${id.removePrefix("profile_collection:").replace(':', '/')}")
+                                            id.startsWith("profile_collection:") -> navController.navigate(encodeProfileCollectionRoute(id))
                                             id == "messages" -> navController.navigate("messages")
                                             id == "notifications" -> navController.navigate("notifications")
                                             id.startsWith("chat:") -> navController.navigate("chat/${java.net.URLEncoder.encode(id.removePrefix("chat:"), "UTF-8")}")
@@ -1277,10 +1290,15 @@ private fun MainAccountScreen(playerViewModel: PlayerViewModel) {
                                             if (target.startsWith("spotify:artist:") || target.startsWith("spotify_artist:")) {
                                                 navController.navigate("profile/${com.alananasss.kittytune.data.spotify.SpotifyRepository.extractId(target)}")
                                             } else {
-                                                navController.navigate("profile/$target")
+                                                navController.navigate("profile/${java.net.URLEncoder.encode(target, "UTF-8")}")
                                             }
                                         }
                                         dest.startsWith("spotify_artist:") -> navController.navigate("profile/${dest.removePrefix("spotify_artist:")}")
+                                        dest.startsWith("spotify:artist:") -> navController.navigate("profile/${com.alananasss.kittytune.data.spotify.SpotifyRepository.extractId(dest)}")
+                                        dest.startsWith("deezer:artist:") || dest.startsWith("deezer_artist:") ||
+                                            dest.startsWith("tidal:artist:") || dest.startsWith("tidal_artist:") ||
+                                            dest.startsWith("qobuz:artist:") || dest.startsWith("qobuz_artist:") ->
+                                            navController.navigate("profile/${java.net.URLEncoder.encode(dest, "UTF-8")}")
                                         dest.startsWith("playlist_fans/") -> navController.navigate(dest)
                                         else -> navController.navigate("playlist_detail/${java.net.URLEncoder.encode(dest, "UTF-8")}")
                                     }
@@ -1289,9 +1307,10 @@ private fun MainAccountScreen(playerViewModel: PlayerViewModel) {
                             )
                         }
                         composable("profile/{userId}") { backStackEntry ->
-                            val userId = backStackEntry.arguments?.let { args ->
+                            val rawUserId = backStackEntry.arguments?.let { args ->
                                 runCatching { args.read { getString("userId") } }.getOrNull()
                             } ?: ""
+                            val userId = runCatching { java.net.URLDecoder.decode(rawUserId, "UTF-8") }.getOrDefault(rawUserId)
                             com.alananasss.kittytune.ui.profile.ProfileScreen(
                                 userId = userId,
                                 onBackClick = { navController.popBackStack() },
@@ -1310,14 +1329,19 @@ private fun MainAccountScreen(playerViewModel: PlayerViewModel) {
                                             if (target.startsWith("spotify:artist:") || target.startsWith("spotify_artist:")) {
                                                 navController.navigate("profile/${com.alananasss.kittytune.data.spotify.SpotifyRepository.extractId(target)}")
                                             } else {
-                                                navController.navigate("profile/$target")
+                                                navController.navigate("profile/${java.net.URLEncoder.encode(target, "UTF-8")}")
                                             }
                                         }
                                         id.startsWith("spotify_artist:") -> navController.navigate("profile/${id.removePrefix("spotify_artist:")}")
+                                        id.startsWith("spotify:artist:") -> navController.navigate("profile/${com.alananasss.kittytune.data.spotify.SpotifyRepository.extractId(id)}")
+                                        id.startsWith("deezer:artist:") || id.startsWith("deezer_artist:") ||
+                                            id.startsWith("tidal:artist:") || id.startsWith("tidal_artist:") ||
+                                            id.startsWith("qobuz:artist:") || id.startsWith("qobuz_artist:") ->
+                                            navController.navigate("profile/${java.net.URLEncoder.encode(id, "UTF-8")}")
                                         id.startsWith("followers:") -> navController.navigate("followers/${id.removePrefix("followers:")}")
                                         id.startsWith("followings:") -> navController.navigate("followings/${id.removePrefix("followings:")}")
                                         id.startsWith("artist_clips:") -> navController.navigate("artist_clips/${java.net.URLEncoder.encode(id.removePrefix("artist_clips:"), "UTF-8")}")
-                                        id.startsWith("profile_collection:") -> navController.navigate("profile_collection/${id.removePrefix("profile_collection:").replace(':', '/')}")
+                                        id.startsWith("profile_collection:") -> navController.navigate(encodeProfileCollectionRoute(id))
                                             id == "messages" -> navController.navigate("messages")
                                             id == "notifications" -> navController.navigate("notifications")
                                             id.startsWith("chat:") -> navController.navigate("chat/${java.net.URLEncoder.encode(id.removePrefix("chat:"), "UTF-8")}")
@@ -1349,9 +1373,10 @@ private fun MainAccountScreen(playerViewModel: PlayerViewModel) {
                             )
                         }
                         composable("profile_collection/{userId}/{section}") { backStackEntry ->
-                            val userId = backStackEntry.arguments?.let { args ->
+                            val rawUserId = backStackEntry.arguments?.let { args ->
                                 runCatching { args.read { getString("userId") } }.getOrNull()
                             } ?: ""
+                            val userId = runCatching { java.net.URLDecoder.decode(rawUserId, "UTF-8") }.getOrDefault(rawUserId)
                             val section = backStackEntry.arguments?.let { args ->
                                 runCatching { args.read { getString("section") } }.getOrNull()
                             } ?: ""
@@ -2133,6 +2158,16 @@ private fun desktopHomeDestination(route: String): String = when {
     else -> route
 }
 
+/** Splits `profile_collection:<userId>:<section>` on the LAST colon so catalog ids containing colons survive intact. */
+private fun encodeProfileCollectionRoute(raw: String): String {
+    val rest = raw.removePrefix("profile_collection:")
+    val sep = rest.lastIndexOf(':')
+    if (sep <= 0) return "profile_collection/${java.net.URLEncoder.encode(rest, "UTF-8")}/"
+    val userId = rest.substring(0, sep)
+    val section = rest.substring(sep + 1)
+    return "profile_collection/${java.net.URLEncoder.encode(userId, "UTF-8")}/${java.net.URLEncoder.encode(section, "UTF-8")}"
+}
+
 private fun isSameRoute(navController: androidx.navigation.NavController, targetRoute: String): Boolean {
     val currentEntry = navController.currentBackStackEntry ?: return false
     val pattern = currentEntry.destination.route ?: return false
@@ -2151,10 +2186,12 @@ private fun isSameRoute(navController: androidx.navigation.NavController, target
             currentPlaylistId == targetPlaylistId
         }
         pattern == "profile/{userId}" -> {
-            val currentId = currentEntry.arguments?.let { args ->
+            val rawCurrent = currentEntry.arguments?.let { args ->
                 runCatching { args.read { getString("userId") } }.getOrNull()
             } ?: ""
-            val targetId = targetRoute.removePrefix("profile:").removePrefix("profile/")
+            val currentId = runCatching { java.net.URLDecoder.decode(rawCurrent, "UTF-8") }.getOrDefault(rawCurrent)
+            val rawTarget = targetRoute.removePrefix("profile:").removePrefix("profile/")
+            val targetId = runCatching { java.net.URLDecoder.decode(rawTarget, "UTF-8") }.getOrDefault(rawTarget)
             currentId == targetId
         }
         pattern == "followers/{userId}" -> {

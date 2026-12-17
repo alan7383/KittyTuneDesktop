@@ -203,7 +203,7 @@ internal fun ArtistHero(
 ) {
     val profile = rememberArtistProfile(user.username)
     val streamingBanner = com.alananasss.kittytune.ui.common.rememberArtistBanner(user.username)
-    val banner = user.bannerUrl ?: streamingBanner ?: profileViewModel.spotifyArtist?.headerImageUrl
+    val banner = user.bannerUrl ?: profileViewModel.spotifyArtist?.headerImageUrl ?: streamingBanner
     val portrait = user.avatarUrl.takeIf { !it.isDefaultAvatar() }?.getHighResAvatarUrl() ?: profile?.avatarUrl
     val heroCovers = remember(profileViewModel.popularTracks.size) {
         profileViewModel.popularTracks.mapNotNull { it.fullResArtwork.takeIf { url -> url.isNotBlank() } }.distinct().take(4)
@@ -262,8 +262,11 @@ internal fun ArtistHero(
                 Spacer(Modifier.width(20.dp))
                 Column(Modifier.weight(1f).padding(bottom = 6.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
+                        val eyebrow = profileViewModel.externalProviderLabel?.let {
+                            "${str("generic_artist").uppercase()} • ${it.uppercase()}"
+                        } ?: str("generic_artist").uppercase()
                         Text(
-                            str("generic_artist").uppercase(),
+                            eyebrow,
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.Bold,
                             color = scheme.primary,
@@ -288,12 +291,20 @@ internal fun ArtistHero(
 
         Column(Modifier.fillMaxWidth().padding(horizontal = ARTIST_GUTTER).padding(top = 16.dp).widthIn(max = 1100.dp)) {
             val locale = com.alananasss.kittytune.core.Strings.locale()
+            val listeners = profileViewModel.spotifyArtist?.monthlyListeners?.takeIf { it > 0 } ?: profile?.monthlyListeners
+            val followerCount = when {
+                profileViewModel.isSpotifyProfile -> profileViewModel.spotifyArtist?.followers?.takeIf { it > 0 }
+                else -> user.followersCount.takeIf { it > 0 }?.toLong()
+            }
             val facts = listOfNotNull(
-                profile?.monthlyListeners?.let { Icons.Rounded.Headphones to monthlyListenersLabel(it) },
-                user.followersCount.takeIf { it > 0 && !profileViewModel.isSpotifyProfile }?.let {
+                listeners?.let { Icons.Rounded.Headphones to monthlyListenersLabel(it) },
+                profileViewModel.spotifyArtist?.worldRank?.takeIf { it > 0 }?.let {
+                    Icons.Rounded.AutoAwesome to str("spotify_world_rank", it)
+                },
+                followerCount?.let {
                     Icons.Rounded.Group to "${NumberFormat.getIntegerInstance(locale).format(it)} ${str("profile_followers")}"
                 },
-                user.trackCount.takeIf { it > 0 && !profileViewModel.isSpotifyProfile }?.let {
+                user.trackCount.takeIf { it > 0 && !profileViewModel.isExternalProfile }?.let {
                     Icons.Rounded.MusicNote to pluralStr("playlist_num_tracks", it)
                 },
                 com.alananasss.kittytune.domain.CountryCatalog.formatLocation(
@@ -458,7 +469,7 @@ private fun ArtistActions(
                 scope.launch {
                     shuffling = true
                     try {
-                        val all = if (profileViewModel.isSpotifyProfile) profileViewModel.allTracks.toList() else profileViewModel.loadAllTracks()
+                        val all = if (profileViewModel.isExternalProfile) profileViewModel.allTracks.toList() else profileViewModel.loadAllTracks()
                         val pool = com.alananasss.kittytune.ui.common.filterBlockedTracks(
                             (all + profileViewModel.popularTracks).distinctBy { it.id }
                         )
@@ -515,7 +526,7 @@ private fun ArtistActions(
                 )
             }
         }
-        if (!profileViewModel.isSpotifyProfile) {
+        if (profileViewModel.canFollowArtist) {
             val following = isSaved != null
             androidx.compose.material3.ToggleButton(
                 checked = following,
@@ -526,8 +537,8 @@ private fun ArtistActions(
                 Spacer(Modifier.width(8.dp))
                 Text(str(if (following) "artist_following" else "btn_follow"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
             }
-            // A direct message, through SoundCloud's own messaging (see data/messages); not in guest mode.
-            if (com.alananasss.kittytune.data.messages.messagingAvailable(playerViewModel.currentUserId)) Tip(str("messages_send_to", user.username.orEmpty())) {
+            // A direct message, through SoundCloud's own messaging (see data/messages); not in guest mode or external catalogs.
+            if (!profileViewModel.isExternalProfile && com.alananasss.kittytune.data.messages.messagingAvailable(playerViewModel.currentUserId)) Tip(str("messages_send_to", user.username.orEmpty())) {
                 FilledTonalIconButton(
                     onClick = { onNavigate("chat:${user.id}") },
                     shapes = IconButtonDefaults.shapes(),
@@ -562,13 +573,16 @@ private fun ArtistActions(
                 ArtistMenuItem(Icons.Rounded.AutoAwesome, str("artist_mix_style", user.username.orEmpty())) {
                     menuOpen = false
                     scope.launch {
-                        val tracks = ArtistMixes.inTheStyleOf(user.id.takeIf { !profileViewModel.isSpotifyProfile }, user.username.orEmpty())
+                        val tracks = ArtistMixes.inTheStyleOf(user.id.takeIf { !profileViewModel.isExternalProfile }, user.username.orEmpty())
                         if (tracks.isNotEmpty()) playerViewModel.playPlaylist(tracks, 0, context, respectShuffle = false)
                     }
                 }
-                ArtistMenuItem(Icons.Rounded.Radio, str("artist_mix_radio", user.username.orEmpty())) {
-                    menuOpen = false
-                    onNavigate(artistRadioDestination(user, profileViewModel))
+                val radioDest = artistRadioDestination(user, profileViewModel)
+                if (radioDest != null) {
+                    ArtistMenuItem(Icons.Rounded.Radio, str("artist_mix_radio", user.username.orEmpty())) {
+                        menuOpen = false
+                        onNavigate(radioDest)
+                    }
                 }
                 ArtistMenuItem(Icons.Rounded.Share, str("btn_share")) {
                     menuOpen = false
@@ -604,7 +618,7 @@ private fun ArtistActions(
                             artistId = user.id,
                             artistName = user.username.orEmpty(),
                             avatarUrl = user.avatarUrl,
-                            source = if (profileViewModel.isSpotifyProfile) "spotify" else "soundcloud",
+                            source = profileViewModel.providerSource,
                             currentlyPlayingTrack = playerViewModel.currentTrack,
                         )
                     }
@@ -665,12 +679,57 @@ internal fun ArtistMoreRow(entries: List<ArtistMoreEntry>, onOpen: (String) -> U
     }
 }
 
-/** Where an artist's radio opens: the catalogue's for a streaming profile, SoundCloud's station otherwise. */
-internal fun artistRadioDestination(user: User, profileViewModel: ProfileViewModel): String =
-    if (profileViewModel.isSpotifyProfile) {
-        "spotify_radio:" + com.alananasss.kittytune.data.spotify.SpotifyRepository.extractId(user.permalink ?: user.urn ?: "")
+/** Canonical route identifier for an artist profile or its sub-collection screens (never a fake hash for external catalogs). */
+internal fun User.artistRouteId(provider: String? = null): String {
+    val rawUrn = urn.orEmpty()
+    return when {
+        rawUrn.startsWith("spotify:artist:") -> "spotify_artist:${com.alananasss.kittytune.data.spotify.SpotifyRepository.extractId(rawUrn)}"
+        rawUrn.startsWith("deezer:artist:") -> "deezer_artist:${rawUrn.removePrefix("deezer:artist:")}"
+        rawUrn.startsWith("tidal:artist:") -> "tidal_artist:${rawUrn.removePrefix("tidal:artist:")}"
+        rawUrn.startsWith("qobuz:artist:") -> "qobuz_artist:${rawUrn.removePrefix("qobuz:artist:")}"
+        provider == "spotify" && !permalink.isNullOrBlank() -> "spotify_artist:${com.alananasss.kittytune.data.spotify.SpotifyRepository.extractId(permalink)}"
+        provider in setOf("deezer", "tidal", "qobuz") && !permalink.isNullOrBlank() -> "${provider}_artist:$permalink"
+        else -> id.toString()
+    }
+}
+
+/** Destination id for an album or playlist card across SoundCloud and external catalogs. */
+internal fun externalCollectionDestination(playlist: Playlist): String {
+    val rawUrn = playlist.urn
+    return if (rawUrn != null && (
+            rawUrn.startsWith("spotify:") ||
+                rawUrn.startsWith("deezer:") ||
+                rawUrn.startsWith("tidal:") ||
+                rawUrn.startsWith("qobuz:") ||
+                rawUrn.startsWith("vk:")
+            )
+    ) {
+        rawUrn
     } else {
-        "station_artist:${user.id}"
+        playlist.id.toString()
+    }
+}
+
+/** Where an artist's radio opens: the catalogue's for a streaming profile, SoundCloud's station otherwise, or null when unsupported. */
+internal fun artistRadioDestination(user: User, profileViewModel: ProfileViewModel): String? =
+    when (profileViewModel.providerSource) {
+        "spotify" -> {
+            val id = com.alananasss.kittytune.data.spotify.SpotifyRepository.extractId(user.permalink ?: user.urn ?: "")
+            id.takeIf { it.isNotBlank() }?.let { "spotify_radio:$it" }
+        }
+        "deezer" -> {
+            val id = (user.permalink ?: user.urn?.removePrefix("deezer:artist:")).orEmpty().trim()
+            id.takeIf { it.isNotBlank() }?.let { "deezer_radio:$it" }
+        }
+        "tidal" -> {
+            val seed = profileViewModel.popularTracks.firstOrNull()?.permalink?.removePrefix("tidal:track:")?.trim()
+            seed?.takeIf { it.isNotBlank() }?.let { "tidal_radio:$it" }
+        }
+        "qobuz" -> {
+            val seed = profileViewModel.popularTracks.firstOrNull()?.permalink?.removePrefix("qobuz:track:")?.trim()
+            seed?.takeIf { it.isNotBlank() }?.let { "qobuz_radio:$it" }
+        }
+        else -> "station_artist:${user.id}"
     }
 
 /**
@@ -823,7 +882,7 @@ internal fun rememberArtistMixes(user: User, profileViewModel: ProfileViewModel)
                 })
             }
             add(ArtistMix(str("artist_mix_label_style"), str("artist_mix_style", name), avatar, Icons.Rounded.AutoAwesome) {
-                ArtistMixes.inTheStyleOf(user.id.takeIf { !profileViewModel.isSpotifyProfile }, name)
+                ArtistMixes.inTheStyleOf(user.id.takeIf { !profileViewModel.isExternalProfile }, name)
             })
             if (profileViewModel.allTracks.size > 8) {
                 val rareCover = profileViewModel.allTracks.lastOrNull()?.fullResArtwork?.takeIf { it.isNotBlank() } ?: avatar

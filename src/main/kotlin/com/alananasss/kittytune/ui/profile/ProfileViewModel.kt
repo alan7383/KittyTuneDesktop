@@ -41,6 +41,12 @@
             /** Profiles opened lately, kept for the next time they are opened. */
             private val snapshots = com.alananasss.kittytune.core.BoundedCache<Long, ProfileSnapshot>(16)
 
+            /** External catalog profiles (Spotify/Deezer/TIDAL/Qobuz) keyed by route id so sub-screens open instantly. */
+            private val externalSnapshots = com.alananasss.kittytune.core.BoundedCache<String, ExternalProfileSnapshot>(16)
+
+            /** Maps synthetic numeric [User.id] hashes back to their canonical external artist route id. */
+            private val stableIdRoutes = com.alananasss.kittytune.core.BoundedCache<Long, String>(64)
+
             /** A copy younger than this is shown and not asked for again. */
             private const val SNAPSHOT_FRESH_MS = 90_000L
 
@@ -60,6 +66,17 @@
         var user by mutableStateOf<User?>(null)
         var isCurrentUser by mutableStateOf(false)
         var isSpotifyProfile by mutableStateOf(false)
+        var externalProvider by mutableStateOf<String?>(null)
+        val isExternalProfile: Boolean get() = externalProvider != null || isSpotifyProfile
+        val providerSource: String get() = externalProvider ?: if (isSpotifyProfile) "spotify" else "soundcloud"
+        val externalProviderLabel: String? get() = when (providerSource) {
+            "spotify" -> "Spotify"
+            "deezer" -> "Deezer"
+            "tidal" -> "TIDAL"
+            "qobuz" -> "Qobuz"
+            else -> null
+        }
+        val canFollowArtist: Boolean get() = !isExternalProfile || isSpotifyProfile
         var spotifyArtist by mutableStateOf<com.alananasss.kittytune.data.spotify.SpotifyArtist?>(null)
         var isLoading by mutableStateOf(true)
         var selectedTab by mutableStateOf(ProfileTab.POPULAR)
@@ -238,6 +255,7 @@
 
                     discographyOffset += releases.size
                     if (discographyTotalCount in 1..discographyOffset) discographyExhausted = true
+                    saveExternalSnapshot("spotify_artist:$artistId")
                 } catch (e: Exception) {
                     println("[ProfileViewModel] Failed to load discography page: ${e.message}")
                 } finally {
@@ -250,7 +268,7 @@
         viewModelScope.launch {
             _refreshTrigger.collect { targetUserId ->
                 val currentId = user?.id
-                if (currentId != null && (targetUserId == 0L || targetUserId == currentId)) {
+                if (!isExternalProfile && currentId != null && (targetUserId == 0L || targetUserId == currentId)) {
                     loadProfile(currentId, forceReload = true)
                 }
             }
@@ -429,17 +447,37 @@
         }
 
         fun loadProfile(userIdStr: String, forceRefresh: Boolean = false) {
-            val cleanId = com.alananasss.kittytune.data.spotify.SpotifyRepository.extractId(userIdStr)
-            if (userIdStr.startsWith("spotify:") || userIdStr.startsWith("spotify_artist:") || userIdStr.startsWith("spotify")) {
-                loadSpotifyArtist(cleanId, forceRefresh)
-                return
+            val decoded = runCatching { java.net.URLDecoder.decode(userIdStr, "UTF-8") }.getOrDefault(userIdStr).trim()
+            val cleanId = com.alananasss.kittytune.data.spotify.SpotifyRepository.extractId(decoded)
+            when {
+                decoded.startsWith("deezer:artist:") || decoded.startsWith("deezer_artist:") -> {
+                    loadExternalArtist("deezer", decoded.removePrefix("deezer:artist:").removePrefix("deezer_artist:"), forceRefresh)
+                    return
+                }
+                decoded.startsWith("tidal:artist:") || decoded.startsWith("tidal_artist:") -> {
+                    loadExternalArtist("tidal", decoded.removePrefix("tidal:artist:").removePrefix("tidal_artist:"), forceRefresh)
+                    return
+                }
+                decoded.startsWith("qobuz:artist:") || decoded.startsWith("qobuz_artist:") -> {
+                    loadExternalArtist("qobuz", decoded.removePrefix("qobuz:artist:").removePrefix("qobuz_artist:"), forceRefresh)
+                    return
+                }
+                decoded.startsWith("spotify:") || decoded.startsWith("spotify_artist:") || decoded.startsWith("spotify") -> {
+                    loadSpotifyArtist(cleanId, forceRefresh)
+                    return
+                }
             }
             if (cleanId.length == 22 && cleanId.all { it.isLetterOrDigit() }) {
                 loadSpotifyArtist(cleanId, forceRefresh)
                 return
             }
-            val id = userIdStr.toLongOrNull()
+            val id = decoded.toLongOrNull()
             if (id != null && id > 0L) {
+                val cachedRoute = stableIdRoutes[id]
+                if (!cachedRoute.isNullOrBlank() && cachedRoute != decoded) {
+                    loadProfile(cachedRoute, forceRefresh)
+                    return
+                }
                 val prefs = com.alananasss.kittytune.data.local.PlayerPreferences()
                 val mappedSpotifyId = prefs.getSpotifyArtistIdForStableId(id)
                 if (!mappedSpotifyId.isNullOrBlank()) {
@@ -467,8 +505,8 @@
                     return
                 }
                 loadProfile(id, forceRefresh)
-            } else if (userIdStr.isNotBlank() && userIdStr != "0") {
-                resolveAndLoadProfile(userIdStr, forceRefresh)
+            } else if (decoded.isNotBlank() && decoded != "0") {
+                resolveAndLoadProfile(decoded, forceRefresh)
             }
         }
 
@@ -508,40 +546,118 @@
             }
         }
 
+        private fun clearProfileLists() {
+            popularTracks.clear()
+            allTracks.clear()
+            repostedTracks.clear()
+            repostCaptions.clear()
+            popularReleases.clear()
+            albums.clear()
+            singles.clear()
+            compilations.clear()
+            appearsOn.clear()
+            discoveredOn.clear()
+            playlists.clear()
+            likedTracks.clear()
+            similarArtists.clear()
+            socialMediaLinks.clear()
+            supportLink = null
+            userComments.clear()
+            commentsNextUrl = null
+        }
+
+        fun loadExternalArtist(provider: String, rawId: String, forceRefresh: Boolean = false) {
+            val cleanId = rawId.trim()
+            if (cleanId.isBlank()) return
+            val routeKey = "${provider}_artist:$cleanId"
+            if (!forceRefresh && externalProvider == provider && user?.permalink == cleanId && user != null) {
+                isLoading = false
+                return
+            }
+            if (!forceRefresh) {
+                val kept = externalSnapshots[routeKey]
+                if (kept != null && System.currentTimeMillis() - kept.savedAtMs < SNAPSHOT_TTL_MS) {
+                    restoreExternalSnapshot(kept)
+                    if (System.currentTimeMillis() - kept.savedAtMs < SNAPSHOT_FRESH_MS) return
+                }
+            }
+            viewModelScope.launch {
+                val hadCached = user?.permalink == cleanId && externalProvider == provider
+                isSpotifyProfile = false
+                spotifyArtist = null
+                externalProvider = provider
+                isCurrentUser = false
+                if (!hadCached) {
+                    isLoading = true
+                    user = null
+                    clearProfileLists()
+                }
+                discographyOffset = 0
+                discographyTotalCount = 0
+                discographyExhausted = true
+                try {
+                    val payload = when (provider) {
+                        "deezer" -> com.alananasss.kittytune.data.deezer.DeezerSearchRepository.getArtistProfile(cleanId)
+                        "tidal" -> com.alananasss.kittytune.data.tidal.TidalSearchRepository.getArtistProfile(cleanId)
+                        "qobuz" -> com.alananasss.kittytune.data.qobuz.QobuzSearchRepository.getArtistProfile(cleanId)
+                        else -> null
+                    }
+                    if (payload != null) {
+                        clearProfileLists()
+                        val resolvedUser = payload.user.copy(
+                            description = payload.biography ?: payload.user.description,
+                        )
+                        user = resolvedUser
+                        stableIdRoutes[resolvedUser.id] = routeKey
+                        popularTracks.addAll(payload.topTracks)
+                        albums.addAll(payload.albums)
+                        singles.addAll(payload.singles)
+                        compilations.addAll(payload.compilations)
+                        similarArtists.addAll(payload.similarArtists)
+                        saveExternalSnapshot(routeKey)
+                    }
+                } catch (e: Exception) {
+                    println("[ProfileViewModel] Failed to load $provider artist: ${e.message}")
+                } finally {
+                    isLoading = false
+                }
+            }
+        }
+
         fun loadSpotifyArtist(artistId: String, forceRefresh: Boolean = false) {
             val cleanId = com.alananasss.kittytune.data.spotify.SpotifyRepository.extractId(artistId)
             if (cleanId.isBlank()) return
-            if (spotifyArtist?.id == cleanId && user != null && !forceRefresh) return
+            if (spotifyArtist?.id == cleanId && user != null && !forceRefresh) {
+                isLoading = false
+                return
+            }
+            val routeKey = "spotify_artist:$cleanId"
+            if (!forceRefresh) {
+                val kept = externalSnapshots[routeKey]
+                if (kept != null && System.currentTimeMillis() - kept.savedAtMs < SNAPSHOT_TTL_MS) {
+                    restoreExternalSnapshot(kept)
+                    if (System.currentTimeMillis() - kept.savedAtMs < SNAPSHOT_FRESH_MS) return
+                }
+            }
 
             viewModelScope.launch {
+                val hadCached = spotifyArtist?.id == cleanId && user != null
                 isSpotifyProfile = true
+                externalProvider = "spotify"
                 isCurrentUser = false
-                isLoading = true
-                user = null
-                popularTracks.clear()
-                allTracks.clear()
-                repostedTracks.clear()
-                repostCaptions.clear()
-                popularReleases.clear()
-                albums.clear()
-                singles.clear()
-                compilations.clear()
-                appearsOn.clear()
-                discoveredOn.clear()
-                playlists.clear()
-                likedTracks.clear()
-                similarArtists.clear()
-                socialMediaLinks.clear()
-                supportLink = null
-                userComments.clear()
-                commentsNextUrl = null
+                if (!hadCached) {
+                    isLoading = true
+                    user = null
+                    clearProfileLists()
+                }
 
                 try {
-                    var artist = if (cleanId.length == 22 && cleanId.all { it.isLetterOrDigit() }) {
+                    val isBase62Id = cleanId.length == 22 && cleanId.all { it.isLetterOrDigit() }
+                    var artist = if (isBase62Id) {
                         com.alananasss.kittytune.data.spotify.SpotifyRepository.getArtist(cleanId)
                     } else null
 
-                    if (artist == null) {
+                    if (artist == null && !isBase62Id) {
                         val searchRes = com.alananasss.kittytune.data.spotify.SpotifyRepository.search(cleanId)
                         val match = searchRes.artists.firstOrNull { it.name.trim().equals(cleanId.trim(), ignoreCase = true) }
                             ?: searchRes.artists.firstOrNull { it.name.trim().startsWith(cleanId.trim(), ignoreCase = true) || cleanId.trim().startsWith(it.name.trim(), ignoreCase = true) }
@@ -551,11 +667,14 @@
                         }
                     }
                     if (artist != null) {
+                        clearProfileLists()
                         spotifyArtist = artist
                         val u = artist.toUser()
                         user = u.copy(
                             description = artist.biography
                         )
+                        val canonicalKey = "spotify_artist:${artist.id}"
+                        stableIdRoutes[u.id] = canonicalKey
                         popularTracks.addAll(artist.topTracks.map { it.toTrack() })
                         val popRels = artist.popularReleases.map { it.toPlaylist() }
                         val albRels = artist.albums.map { it.toPlaylist() }
@@ -575,22 +694,32 @@
                         appearsOn.addAll(artist.appearsOn.map { it.toPlaylist() })
                         discoveredOn.addAll(artist.discoveredOn.map { it.toPlaylist() })
                         similarArtists.addAll(
-                            artist.relatedArtists.map { rel ->
-                                User(
-                                    id = kotlin.math.abs(rel.id.hashCode().toLong()),
-                                    username = rel.name,
-                                    avatarUrl = rel.avatarUrl,
-                                    verified = rel.verified,
-                                    urn = "spotify:artist:${rel.id}",
-                                    permalink = rel.id
-                                )
-                            }
+                            artist.relatedArtists
+                                .filter { it.id.isNotBlank() }
+                                .distinctBy { it.id }
+                                .map { rel ->
+                                    User(
+                                        id = kotlin.math.abs(rel.id.hashCode().toLong() shl 16 or (rel.id.reversed().hashCode().toLong() and 0xFFFFL)),
+                                        username = rel.name,
+                                        avatarUrl = rel.avatarUrl,
+                                        verified = rel.verified,
+                                        urn = "spotify:artist:${rel.id}",
+                                        permalink = rel.id
+                                    )
+                                }
+                        )
+                        socialMediaLinks.addAll(
+                            artist.externalLinks
+                                .filter { it.url.isNotBlank() }
+                                .map { ProfileSocialLink(title = it.name, network = it.name.lowercase(), url = it.url) }
                         )
 
                         // Reset full-discography pagination state (queryArtistDiscographyAll).
                         discographyOffset = 0
                         discographyTotalCount = 0
                         discographyExhausted = false
+                        saveExternalSnapshot(canonicalKey)
+                        if (routeKey != canonicalKey) saveExternalSnapshot(routeKey)
                     }
                 } catch (e: Exception) {
                     println("[ProfileViewModel] Failed to load Spotify artist: ${e.message}")
@@ -598,6 +727,71 @@
                     isLoading = false
                 }
             }
+        }
+
+        private class ExternalProfileSnapshot(
+            val savedAtMs: Long,
+            val provider: String,
+            val user: User,
+            val spotifyArtist: com.alananasss.kittytune.data.spotify.SpotifyArtist?,
+            val popular: List<Track>,
+            val popularReleases: List<Playlist>,
+            val albums: List<Playlist>,
+            val singles: List<Playlist>,
+            val compilations: List<Playlist>,
+            val appearsOn: List<Playlist>,
+            val discoveredOn: List<Playlist>,
+            val similar: List<User>,
+            val socialLinks: List<ProfileSocialLink>,
+            val discographyOffset: Int,
+            val discographyTotalCount: Int,
+            val discographyExhausted: Boolean,
+        )
+
+        private fun saveExternalSnapshot(routeKey: String) {
+            val u = user ?: return
+            val provider = externalProvider ?: if (isSpotifyProfile) "spotify" else return
+            externalSnapshots[routeKey] = ExternalProfileSnapshot(
+                savedAtMs = System.currentTimeMillis(),
+                provider = provider,
+                user = u,
+                spotifyArtist = spotifyArtist,
+                popular = popularTracks.toList(),
+                popularReleases = popularReleases.toList(),
+                albums = albums.toList(),
+                singles = singles.toList(),
+                compilations = compilations.toList(),
+                appearsOn = appearsOn.toList(),
+                discoveredOn = discoveredOn.toList(),
+                similar = similarArtists.toList(),
+                socialLinks = socialMediaLinks.toList(),
+                discographyOffset = discographyOffset,
+                discographyTotalCount = discographyTotalCount,
+                discographyExhausted = discographyExhausted,
+            )
+            stableIdRoutes[u.id] = routeKey
+        }
+
+        private fun restoreExternalSnapshot(k: ExternalProfileSnapshot) {
+            clearProfileLists()
+            externalProvider = k.provider
+            isSpotifyProfile = k.provider == "spotify"
+            spotifyArtist = k.spotifyArtist
+            isCurrentUser = false
+            user = k.user
+            popularTracks.addAll(k.popular)
+            popularReleases.addAll(k.popularReleases)
+            albums.addAll(k.albums)
+            singles.addAll(k.singles)
+            compilations.addAll(k.compilations)
+            appearsOn.addAll(k.appearsOn)
+            discoveredOn.addAll(k.discoveredOn)
+            similarArtists.addAll(k.similar)
+            socialMediaLinks.addAll(k.socialLinks)
+            discographyOffset = k.discographyOffset
+            discographyTotalCount = k.discographyTotalCount
+            discographyExhausted = k.discographyExhausted
+            isLoading = false
         }
 
         private class ProfileSnapshot(
@@ -623,7 +817,7 @@
 
         private fun saveSnapshot(userId: Long) {
             val u = user ?: return
-            if (u.id != userId || isSpotifyProfile) return
+            if (u.id != userId || isExternalProfile) return
             snapshots[userId] = ProfileSnapshot(
                 System.currentTimeMillis(), u, isCurrentUser, popularTracks.toList(), allTracks.toList(), repostedTracks.toList(), repostCaptions.toMap(),
                 albums.toList(), playlists.toList(), likedTracks.toList(), similarArtists.toList(),
@@ -634,6 +828,7 @@
 
         private fun restoreSnapshot(k: ProfileSnapshot) {
             isSpotifyProfile = false
+            externalProvider = null
             spotifyArtist = null
             user = k.user
             isCurrentUser = k.isCurrentUser
@@ -672,6 +867,7 @@
             }
             viewModelScope.launch {
                 isSpotifyProfile = false
+                externalProvider = null
                 spotifyArtist = null
                 if (user?.id != userId) {
                     // Another artist's page must not stand in while this one loads.

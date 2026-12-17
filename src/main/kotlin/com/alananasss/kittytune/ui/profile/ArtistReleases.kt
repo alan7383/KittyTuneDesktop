@@ -25,7 +25,7 @@ internal sealed interface ArtistRelease {
     }
 
     data class Record(val playlist: Playlist) : ArtistRelease {
-        val destination get() = playlist.urn?.takeIf { it.startsWith("spotify:album:") } ?: playlist.id.toString()
+        val destination get() = externalCollectionDestination(playlist)
         override val key get() = "album:$destination"
         override val title get() = playlist.title.orEmpty()
         override val artist get() = playlist.user?.username.orEmpty()
@@ -139,7 +139,7 @@ internal fun ArtistRelease.freshness(today: LocalDate): ReleaseFreshness? {
 }
 
 private val Track.catalogSource: String get() = source?.takeIf { it.isNotBlank() } ?: "soundcloud"
-private val Playlist.catalogSource: String get() = if (urn?.startsWith("spotify:album:") == true) "spotify" else "soundcloud"
+private val Playlist.catalogSource: String get() = urn?.substringBefore(':')?.takeIf { it.isNotBlank() && it != urn } ?: "soundcloud"
 
 private val RELEASE_TITLE_SPACES = Regex("\\s+")
 

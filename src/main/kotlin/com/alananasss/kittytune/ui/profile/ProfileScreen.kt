@@ -191,13 +191,7 @@ fun ProfileScreen(
         user?.let {
             // Route playback history back to the right catalog: Spotify
             // artists must not be recorded as SoundCloud profiles.
-            val navId = if (it.urn?.startsWith("spotify:artist:") == true) {
-                "spotify_artist:${com.alananasss.kittytune.data.spotify.SpotifyRepository.extractId(it.urn)}"
-            } else if (it.urn?.startsWith("spotify") == true || it.permalinkUrl?.contains("spotify") == true) {
-                "spotify_artist:${com.alananasss.kittytune.data.spotify.SpotifyRepository.extractId(it.permalink ?: "")}"
-            } else {
-                "profile:${it.id}"
-            }
+            val navId = it.profileNavId
             PlaybackContext(
                 displayText = "$artistText • ${it.username}",
                 navigationId = navId,
@@ -737,7 +731,7 @@ fun ProfileScreen(
                                 Icon(Icons.Outlined.Edit, str("profile_edit"), tint = contentColor)
                             }
                         }
-                    } else if (showBarBackground) {
+                    } else if (showBarBackground && profileViewModel.canFollowArtist) {
                         IconButton(shapes = IconButtonDefaults.shapes(), onClick = { DownloadManager.toggleSaveArtist(user) },
                             colors = IconButtonDefaults.iconButtonColors(containerColor = if (showBarBackground) Color.Transparent else Color.Black.copy(alpha = 0.3f), contentColor = if (isArtistSaved != null) MaterialTheme.colorScheme.primary else contentColor)
                         ) {
@@ -2105,7 +2099,7 @@ fun getRelativeTime(dateStr: String?): String {
 }
 
 /** Sections of a profile that open as a grid of releases rather than a list of songs. */
-private val RELEASE_SECTIONS = setOf("albums", "singles", "compilations", "playlists", "releases")
+private val RELEASE_SECTIONS = setOf("popular_releases", "albums", "singles", "compilations", "appears_on", "discovered_on", "playlists", "releases")
 
 @Composable
 fun ProfileCollectionScreen(
@@ -2128,7 +2122,7 @@ fun ProfileCollectionScreen(
         user?.let {
             PlaybackContext(
                 displayText = "$artistText • ${it.username}",
-                navigationId = "profile:${it.id}",
+                navigationId = it.profileNavId,
                 imageUrl = it.avatarUrl,
                 artistName = it.username,
                 isVerified = it.verified
@@ -2142,7 +2136,7 @@ fun ProfileCollectionScreen(
         }
     } else {
         val openRelease: (Playlist) -> Unit = { playlist ->
-            playerViewModel.navigateToPlaylistId = if (playlist.urn?.contains("spotify") == true) playlist.urn!! else playlist.id.toString()
+            playerViewModel.navigateToPlaylistId = externalCollectionDestination(playlist)
         }
         when {
             section == "releases_all" || section == "latest" -> {
@@ -2158,20 +2152,24 @@ fun ProfileCollectionScreen(
             // Covers, not a line of five: every album, single or compilation, or all of them as releases.
             section in RELEASE_SECTIONS -> {
                 val (title, releases) = when (section) {
+                    "popular_releases" -> str("spotify_popular_releases") to profileViewModel.popularReleases.toList()
                     "albums" -> str("profile_tab_albums") to profileViewModel.albums.toList()
                     "singles" -> str("spotify_singles_eps") to profileViewModel.singles.toList()
                     "compilations" -> str("spotify_compilations") to profileViewModel.compilations.toList()
+                    "appears_on" -> str("spotify_appears_on") to profileViewModel.appearsOn.toList()
+                    "discovered_on" -> str("spotify_discovered_on") to profileViewModel.discoveredOn.toList()
                     "playlists" -> str("profile_playlists_by_user", user?.username ?: str("generic_artist")) to profileViewModel.playlists.toList()
                     else -> str("artist_new_releases") to (profileViewModel.albums + profileViewModel.singles + profileViewModel.compilations)
-                        .distinctBy { it.id }
+                        .distinctBy { it.urn ?: it.permalink ?: it.id.toString() }
                 }
+                val isDiscographySection = section in setOf("albums", "singles", "compilations", "releases")
                 ReleaseGridScreen(
                     title = title,
                     releases = releases,
-                    initialSort = if (section == "playlists") ArtistOrder.ReleaseSort.LIKES else ArtistOrder.ReleaseSort.NEWEST,
+                    initialSort = if (section == "playlists" || section == "discovered_on") ArtistOrder.ReleaseSort.LIKES else ArtistOrder.ReleaseSort.NEWEST,
                     onBack = onBackClick,
                     onOpen = openRelease,
-                    hasMore = profileViewModel.isSpotifyProfile && section != "playlists" && profileViewModel.hasMoreDiscography(),
+                    hasMore = profileViewModel.isSpotifyProfile && isDiscographySection && profileViewModel.hasMoreDiscography(),
                     onLoadMore = { profileViewModel.loadMoreDiscography() },
                 )
             }

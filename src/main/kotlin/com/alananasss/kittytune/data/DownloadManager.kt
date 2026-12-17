@@ -834,6 +834,10 @@ object DownloadManager {
         scope.launch {
             val userId = user.numericId
             val isSpotifyArtist = user.urn?.startsWith("spotify") == true || user.permalink?.length == 22
+            val isOtherExternalArtist = user.urn?.let {
+                it.startsWith("deezer:") || it.startsWith("tidal:") || it.startsWith("qobuz:") || it.startsWith("vk:")
+            } == true
+            if (isOtherExternalArtist) return@launch
             val isSaved = dao.getArtist(userId) != null
             val spotifyId = if (isSpotifyArtist) user.permalink ?: user.urn?.removePrefix("spotify:artist:") else null
             val playerPrefs = spotifyId?.takeIf { it.isNotBlank() }?.let {

@@ -347,7 +347,14 @@ class Player {
     var volume: Float = 1f
         set(value) {
             field = value
-            if (fadingEngine == null) activeEngine.setVolume(volumeAmplitude)
+            val amp = volumeAmplitude
+            if (fadingEngine == null) {
+                activeEngine.setVolume(amp)
+            } else if (amp <= 0f) {
+                // Mute silences both crossfading decks immediately without waiting for the next step tick.
+                activeEngine.setVolume(0f)
+                fadingEngine?.setVolume(0f)
+            }
         }
 
     private val volumeAmplitude: Float

@@ -381,12 +381,13 @@ private fun loadImage(url: String): org.jetbrains.skia.Image? = runCatching {
 internal fun rememberArtistShareCard(user: com.alananasss.kittytune.domain.User, profileViewModel: ProfileViewModel): ArtistShareCard {
     val profile = com.alananasss.kittytune.ui.common.rememberArtistProfile(user.username)
     val locale = com.alananasss.kittytune.core.Strings.locale()
+    val listeners = profileViewModel.spotifyArtist?.monthlyListeners?.takeIf { it > 0 } ?: profile?.monthlyListeners
     val facts = listOfNotNull(
-        profile?.monthlyListeners?.let { com.alananasss.kittytune.ui.common.monthlyListenersLabel(it) },
+        listeners?.let { com.alananasss.kittytune.ui.common.monthlyListenersLabel(it) },
         user.followersCount.takeIf { it > 0 && !profileViewModel.isSpotifyProfile }?.let {
             "${java.text.NumberFormat.getIntegerInstance(locale).format(it)} ${str("profile_followers")}"
         },
-        user.trackCount.takeIf { it > 0 && !profileViewModel.isSpotifyProfile }?.let { com.alananasss.kittytune.core.pluralStr("playlist_num_tracks", it) },
+        user.trackCount.takeIf { it > 0 && !profileViewModel.isExternalProfile }?.let { com.alananasss.kittytune.core.pluralStr("playlist_num_tracks", it) },
         listOfNotNull(user.city, user.countryCode).filter { it.isNotBlank() }.joinToString(", ").takeIf { it.isNotBlank() },
     )
     val portrait = user.avatarUrl?.takeIf { !it.isDefaultAvatar() }?.getHighResAvatarUrl() ?: profile?.avatarUrl

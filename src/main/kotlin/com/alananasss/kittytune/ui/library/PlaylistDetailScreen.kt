@@ -975,7 +975,7 @@ fun PlaylistDetailScreen(
                     }
                 }
 
-                playlistId.startsWith("tidal:") -> {
+                playlistId.startsWith("tidal:") || playlistId.startsWith("tidal_radio:") || playlistId.startsWith("deezer_radio:") || playlistId.startsWith("qobuz_radio:") -> {
                     val isTidalAlbum = playlistId.startsWith("tidal:album:")
                     val isTidalPlaylist = playlistId.startsWith("tidal:playlist:")
                     val isTidalArtist = playlistId.startsWith("tidal:artist:")
