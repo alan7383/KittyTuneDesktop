@@ -229,6 +229,11 @@ class DownloadDao(private val db: AppDatabase) {
         p.id, p.title, p.artist, p.artworkUrl, p.trackCount, p.isUserCreated, p.localCoverPath, p.permalinkUrl, p.isAlbum, p.addedAt, if (p.isDownloaded) 1 else 0
     )
 
+    suspend fun insertSyncedPlaylistIfMissing(p: LocalPlaylist) = db.exec(
+        "INSERT OR IGNORE INTO downloaded_playlists(id,title,artist,artworkUrl,trackCount,isUserCreated,localCoverPath,permalinkUrl,isAlbum,addedAt,isDownloaded) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+        p.id, p.title, p.artist, p.artworkUrl, p.trackCount, p.isUserCreated, p.localCoverPath, p.permalinkUrl, p.isAlbum, p.addedAt, if (p.isDownloaded) 1 else 0
+    )
+
     /** Batch-inserts playlists in one transaction (audit Phase 5 — used by BackupManager.restore). */
     suspend fun insertPlaylists(playlists: List<LocalPlaylist>) {
         if (playlists.isEmpty()) return
