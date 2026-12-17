@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -62,6 +63,15 @@ import com.alananasss.kittytune.domain.Track
 import com.alananasss.kittytune.domain.User
 import com.alananasss.kittytune.domain.getHighResAvatarUrl
 import com.alananasss.kittytune.domain.isDefaultAvatar
+import com.alananasss.kittytune.ui.common.ArtistCircleShimmer
+import com.alananasss.kittytune.ui.common.GroupedTrackRowShimmer
+import com.alananasss.kittytune.ui.common.ShimmerBox
+import com.alananasss.kittytune.ui.common.ShimmerHost
+import com.alananasss.kittytune.ui.common.ShimmerLine
+import com.alananasss.kittytune.ui.common.ShimmerShape
+import com.alananasss.kittytune.ui.common.ShimmerShelfHeader
+import com.alananasss.kittytune.ui.common.ShimmerTone
+import com.alananasss.kittytune.ui.common.SquareCardShimmer
 import com.alananasss.kittytune.ui.common.pressScale
 import com.alananasss.kittytune.ui.home.HomeLink
 import com.alananasss.kittytune.ui.home.HomeSection
@@ -322,3 +332,204 @@ private fun homeGreetingText(): String = when (Calendar.getInstance().get(Calend
 private val AVATAR_SIZE: Dp = 148.dp
 private val RING: Dp = 7.dp
 private val GAP: Dp = 4.dp
+
+/** Mirrors [HomeFeed]: cookie hero avatar + 2×2 grouped shortcuts, continue row, square shelf, artists, and grouped wall. */
+@Composable
+internal fun HomeScreenShimmer(modifier: Modifier = Modifier) {
+    val cookie = MaterialShapes.Cookie9Sided.toShape()
+    val scheme = MaterialTheme.colorScheme
+    ShimmerHost(modifier.fillMaxSize()) {
+        androidx.compose.foundation.lazy.LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(top = 0.dp, bottom = 32.dp),
+            verticalArrangement = Arrangement.spacedBy(30.dp),
+            userScrollEnabled = false,
+        ) {
+            item(key = "hero_shimmer") {
+                BoxWithConstraints(Modifier.fillMaxWidth()) {
+                    val wide = maxWidth >= 1000.dp
+                    val identity: @Composable (Modifier) -> Unit = { m ->
+                        Row(m, verticalAlignment = Alignment.CenterVertically) {
+                            Box(
+                                Modifier.size(AVATAR_SIZE).clip(cookie).background(scheme.surfaceContainerHigh),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                ShimmerShape(
+                                    shape = cookie,
+                                    modifier = Modifier.size(AVATAR_SIZE - RING * 2),
+                                    tone = ShimmerTone.Accent,
+                                )
+                            }
+                            Spacer(Modifier.width(24.dp))
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                ShimmerLine(Modifier.width(148.dp).height(13.dp), tone = ShimmerTone.Accent)
+                                ShimmerLine(Modifier.width(210.dp).height(26.dp))
+                                ShimmerLine(Modifier.width(172.dp).height(38.dp))
+                            }
+                        }
+                    }
+                    val shortcuts: @Composable (Modifier) -> Unit = { m ->
+                        Column(m, verticalArrangement = Arrangement.spacedBy(GAP)) {
+                            repeat(2) { r ->
+                                Row(horizontalArrangement = Arrangement.spacedBy(GAP)) {
+                                    repeat(2) { c ->
+                                        val isLikes = r == 1 && c == 1
+                                        val shape = tileShape(r, 1, c, 1)
+                                        Row(
+                                            Modifier
+                                                .weight(1f)
+                                                .height(68.dp)
+                                                .clip(shape)
+                                                .background(if (isLikes) scheme.primaryContainer.copy(alpha = 0.35f) else scheme.surfaceContainer)
+                                                .padding(8.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                        ) {
+                                            ShimmerBox(
+                                                modifier = Modifier.size(52.dp),
+                                                shape = if (isLikes) cookie else RoundedCornerShape(14.dp),
+                                                tone = if (isLikes) ShimmerTone.Accent else ShimmerTone.OnContainer,
+                                            )
+                                            Spacer(Modifier.width(12.dp))
+                                            ShimmerLine(
+                                                Modifier.fillMaxWidth(if (isLikes) 0.56f else 0.72f).height(13.dp),
+                                                tone = ShimmerTone.OnContainer,
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    if (wide) {
+                        Row(
+                            Modifier.fillMaxWidth().padding(start = 24.dp, end = 20.dp, top = 20.dp, bottom = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            identity(Modifier.weight(1f))
+                            Spacer(Modifier.width(24.dp))
+                            shortcuts(Modifier.weight(1f))
+                        }
+                    } else {
+                        Column(
+                            Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 4.dp),
+                            verticalArrangement = Arrangement.spacedBy(20.dp),
+                        ) {
+                            identity(Modifier.fillMaxWidth())
+                            shortcuts(Modifier.fillMaxWidth())
+                        }
+                    }
+                }
+            }
+
+            item(key = "continue_shimmer") {
+                Column {
+                    ShimmerShelfHeader(
+                        modifier = Modifier.padding(horizontal = HOME_GUTTER, vertical = 6.dp).padding(bottom = 6.dp),
+                        badgeIndex = 2,
+                        titleWidth = 180.dp,
+                    )
+                    androidx.compose.foundation.lazy.LazyRow(
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = HOME_GUTTER),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        userScrollEnabled = false,
+                    ) {
+                        items(6) { idx ->
+                            Row(
+                                Modifier
+                                    .width(270.dp)
+                                    .height(64.dp)
+                                    .clip(RoundedCornerShape(20.dp))
+                                    .background(scheme.surfaceContainerHigh),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                ShimmerBox(
+                                    modifier = Modifier.size(64.dp),
+                                    shape = RoundedCornerShape(0.dp),
+                                    tone = ShimmerTone.OnContainer,
+                                )
+                                Column(
+                                    Modifier.weight(1f).padding(horizontal = 12.dp),
+                                    verticalArrangement = Arrangement.spacedBy(7.dp),
+                                ) {
+                                    ShimmerLine(Modifier.fillMaxWidth(if (idx % 2 == 0) 0.78f else 0.62f).height(13.dp), tone = ShimmerTone.OnContainer)
+                                    ShimmerLine(Modifier.fillMaxWidth(0.42f).height(10.dp), tone = ShimmerTone.OnContainer)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            item(key = "cards_shimmer") {
+                Column {
+                    ShimmerShelfHeader(
+                        modifier = Modifier.padding(horizontal = HOME_GUTTER, vertical = 6.dp).padding(bottom = 6.dp),
+                        badgeIndex = 0,
+                        titleWidth = 220.dp,
+                        subtitleWidth = 150.dp,
+                    )
+                    androidx.compose.foundation.lazy.LazyRow(
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = HOME_GUTTER),
+                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                        userScrollEnabled = false,
+                    ) {
+                        items(8) { idx ->
+                            SquareCardShimmer(width = 172.dp, cornerRadius = 18.dp, index = idx)
+                        }
+                    }
+                }
+            }
+
+            item(key = "wall_shimmer") {
+                Column {
+                    ShimmerShelfHeader(
+                        modifier = Modifier.padding(horizontal = HOME_GUTTER, vertical = 6.dp).padding(bottom = 6.dp),
+                        badgeIndex = 3,
+                        titleWidth = 200.dp,
+                    )
+                    androidx.compose.foundation.lazy.LazyRow(
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = HOME_GUTTER),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        userScrollEnabled = false,
+                    ) {
+                        items(4) { col ->
+                            Column(
+                                modifier = Modifier.width(340.dp),
+                                verticalArrangement = Arrangement.spacedBy(3.dp),
+                            ) {
+                                repeat(3) { row ->
+                                    GroupedTrackRowShimmer(
+                                        index = row,
+                                        count = 3,
+                                        artworkSize = 50.dp,
+                                        showDuration = false,
+                                        modifier = Modifier.fillMaxWidth(),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            item(key = "artists_shimmer") {
+                Column {
+                    ShimmerShelfHeader(
+                        modifier = Modifier.padding(horizontal = HOME_GUTTER, vertical = 6.dp).padding(bottom = 6.dp),
+                        badgeIndex = 1,
+                        titleWidth = 164.dp,
+                    )
+                    androidx.compose.foundation.lazy.LazyRow(
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = HOME_GUTTER),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        userScrollEnabled = false,
+                    ) {
+                        items(8) { idx ->
+                            ArtistCircleShimmer(size = 148.dp, innerSize = 118.dp, index = idx, showSubtitle = true)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

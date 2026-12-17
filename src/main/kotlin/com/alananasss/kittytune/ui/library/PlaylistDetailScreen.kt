@@ -110,7 +110,15 @@ import com.alananasss.kittytune.domain.Track
 import com.alananasss.kittytune.domain.User
 import com.alananasss.kittytune.ui.common.viewableCover
 import com.alananasss.kittytune.ui.common.rememberFilteredTracks
-import com.alananasss.kittytune.ui.common.TrackListItemShimmer
+import com.alananasss.kittytune.ui.common.ShimmerBox
+import com.alananasss.kittytune.ui.common.ShimmerCircle
+import com.alananasss.kittytune.ui.common.ShimmerConnectedButtons
+import com.alananasss.kittytune.ui.common.ShimmerHost
+import com.alananasss.kittytune.ui.common.ShimmerLine
+import com.alananasss.kittytune.ui.common.ShimmerPill
+import com.alananasss.kittytune.ui.common.ShimmerTone
+import com.alananasss.kittytune.ui.common.shimmerSubtitleFraction
+import com.alananasss.kittytune.ui.common.shimmerTitleFraction
 import com.alananasss.kittytune.ui.player.PlaybackContext
 import com.alananasss.kittytune.ui.player.PlayerViewModel
 import com.alananasss.kittytune.utils.NetworkUtils
@@ -1648,6 +1656,12 @@ fun PlaylistDetailScreen(
         ) {
             // -------- header: cover + meta + actions
             item {
+                if (isLoading && rawTracks.isEmpty() && playlistId != "likes" && playlistTitle.isBlank() && defaultIcon == null) {
+                    PlaylistHeroShimmer(
+                        isArtistView = isArtistView,
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 12.dp, bottom = 20.dp),
+                    )
+                } else {
                 PlaylistHeroFrame(
                     cover = playlistCover,
                     defaultIcon = defaultIcon,
@@ -2115,6 +2129,7 @@ fun PlaylistDetailScreen(
                         }
                     },
                 )
+                }
             }
 
             // -------- playlist download progress
@@ -2188,7 +2203,13 @@ fun PlaylistDetailScreen(
 
             // -------- track list
             if (isLoading && playlistId != "likes") {
-                items(10) { TrackListItemShimmer() }
+                item(key = "tracks_shimmer") {
+                    PlaylistTrackListShimmer(
+                        compact = TrackViewModePref.mode == TrackViewMode.COMPACT,
+                        showAlbum = !isAlbum,
+                        showDate = showDateColumn,
+                    )
+                }
             } else {
                 val isReallyEmpty = rawTracks.isEmpty() &&
                     (playlistId != "downloads" || downloadedPlaylists.isEmpty()) &&
@@ -3592,6 +3613,226 @@ private fun CoverHeroCard(cover: String?, modifier: Modifier, content: @Composab
             )
         }
         content()
+    }
+}
+
+@Composable
+private fun PlaylistHeroShimmer(
+    isArtistView: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val scheme = MaterialTheme.colorScheme
+    ShimmerHost(modifier) {
+        BoxWithConstraints(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(HERO_CORNER))
+                .background(scheme.surfaceContainerHigh),
+        ) {
+            val availableWidth = maxWidth
+            val isCompact = availableWidth < 500.dp
+            val coverSize = when {
+                availableWidth < 460.dp -> 124.dp
+                availableWidth < 640.dp -> 156.dp
+                else -> 176.dp
+            }
+            val outerPad = if (isCompact) 18.dp else 22.dp
+            val coverShape = when {
+                isArtistView -> MaterialShapes.Cookie12Sided.toShape()
+                coverSize < 140.dp -> RoundedCornerShape(18.dp)
+                else -> RoundedCornerShape(22.dp)
+            }
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(outerPad),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    ShimmerBox(
+                        modifier = Modifier.size(coverSize),
+                        shape = coverShape,
+                        tone = ShimmerTone.OnContainer,
+                    )
+                    Spacer(Modifier.width(if (isCompact) 16.dp else 22.dp))
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        ShimmerLine(
+                            Modifier.fillMaxWidth(0.58f).height(if (availableWidth < 600.dp) 26.dp else 34.dp),
+                            tone = ShimmerTone.OnContainer,
+                        )
+                        ShimmerLine(
+                            Modifier.width(148.dp).height(15.dp),
+                            tone = ShimmerTone.Accent,
+                        )
+                        ShimmerLine(
+                            Modifier.width(184.dp).height(13.dp),
+                            tone = ShimmerTone.OnContainer,
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            ShimmerConnectedButtons(height = 44.dp, leadingWidth = 104.dp, trailingWidth = 112.dp)
+                            ShimmerCircle(size = 44.dp, tone = ShimmerTone.OnContainer)
+                            ShimmerCircle(size = 44.dp, tone = ShimmerTone.OnContainer)
+                        }
+                    }
+                }
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    ShimmerPill(width = 96.dp, height = 30.dp, tone = ShimmerTone.Container)
+                    ShimmerPill(width = 108.dp, height = 30.dp, tone = ShimmerTone.Container)
+                    ShimmerPill(width = 132.dp, height = 30.dp, tone = ShimmerTone.Container)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PlaylistTrackListShimmer(
+    compact: Boolean,
+    showAlbum: Boolean,
+    showDate: Boolean,
+) {
+    val columnGap = 16.dp
+    ShimmerHost(Modifier.fillMaxWidth()) {
+        Column(Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                ShimmerBox(
+                    modifier = Modifier.weight(1f).height(50.dp),
+                    shape = RoundedCornerShape(14.dp),
+                    tone = ShimmerTone.Container,
+                )
+                ShimmerPill(width = 116.dp, height = 40.dp)
+                ShimmerCircle(size = 40.dp)
+            }
+            Spacer(Modifier.height(8.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(Modifier.width(48.dp), contentAlignment = Alignment.Center) {
+                    ShimmerLine(Modifier.width(12.dp).height(10.dp))
+                }
+                Spacer(Modifier.width(16.dp))
+                Box(Modifier.weight(TrackTableColumns.title)) {
+                    ShimmerLine(Modifier.width(46.dp).height(10.dp))
+                }
+                if (showAlbum) {
+                    Spacer(Modifier.width(columnGap))
+                    Box(Modifier.weight(TrackTableColumns.album)) {
+                        ShimmerLine(Modifier.width(52.dp).height(10.dp))
+                    }
+                }
+                if (showDate) {
+                    Spacer(Modifier.width(columnGap))
+                    Box(Modifier.weight(TrackTableColumns.date)) {
+                        ShimmerLine(Modifier.width(68.dp).height(10.dp))
+                    }
+                }
+                Spacer(Modifier.width(columnGap))
+                Box(Modifier.width(60.dp), contentAlignment = Alignment.CenterEnd) {
+                    ShimmerLine(Modifier.width(24.dp).height(10.dp))
+                }
+            }
+            HorizontalDivider(
+                modifier = Modifier.padding(horizontal = 24.dp),
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+            )
+            repeat(10) { idx ->
+                if (compact) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(32.dp)
+                            .padding(horizontal = 32.dp, vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(Modifier.width(48.dp), contentAlignment = Alignment.Center) {
+                            ShimmerLine(Modifier.width(16.dp).height(11.dp))
+                        }
+                        Spacer(Modifier.width(16.dp))
+                        Box(Modifier.weight(TrackTableColumns.title)) {
+                            ShimmerLine(Modifier.fillMaxWidth(shimmerTitleFraction(idx)).height(12.dp))
+                        }
+                        if (showAlbum) {
+                            Spacer(Modifier.width(columnGap))
+                            Box(Modifier.weight(TrackTableColumns.album)) {
+                                ShimmerLine(Modifier.fillMaxWidth(shimmerSubtitleFraction(idx + 1)).height(11.dp))
+                            }
+                        }
+                        if (showDate) {
+                            Spacer(Modifier.width(columnGap))
+                            Box(Modifier.weight(TrackTableColumns.date)) {
+                                ShimmerLine(Modifier.width(64.dp).height(11.dp))
+                            }
+                        }
+                        Spacer(Modifier.width(columnGap))
+                        Box(Modifier.width(60.dp), contentAlignment = Alignment.CenterEnd) {
+                            ShimmerLine(Modifier.width(34.dp).height(11.dp))
+                        }
+                    }
+                } else {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(56.dp)
+                            .padding(horizontal = 32.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(Modifier.width(48.dp), contentAlignment = Alignment.Center) {
+                            ShimmerLine(Modifier.width(18.dp).height(12.dp))
+                        }
+                        Spacer(Modifier.width(16.dp))
+                        Row(
+                            modifier = Modifier.weight(TrackTableColumns.title),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            ShimmerBox(
+                                modifier = Modifier.size(40.dp),
+                                shape = RoundedCornerShape(4.dp),
+                            )
+                            Spacer(Modifier.width(12.dp))
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                ShimmerLine(Modifier.fillMaxWidth(shimmerTitleFraction(idx)).height(13.dp))
+                                ShimmerLine(Modifier.fillMaxWidth(shimmerSubtitleFraction(idx)).height(10.dp))
+                            }
+                        }
+                        if (showAlbum) {
+                            Spacer(Modifier.width(columnGap))
+                            Box(Modifier.weight(TrackTableColumns.album)) {
+                                ShimmerLine(Modifier.fillMaxWidth(shimmerSubtitleFraction(idx + 2)).height(11.dp))
+                            }
+                        }
+                        if (showDate) {
+                            Spacer(Modifier.width(columnGap))
+                            Box(Modifier.weight(TrackTableColumns.date)) {
+                                ShimmerLine(Modifier.width(68.dp).height(11.dp))
+                            }
+                        }
+                        Spacer(Modifier.width(columnGap))
+                        Box(Modifier.width(60.dp), contentAlignment = Alignment.CenterEnd) {
+                            ShimmerLine(Modifier.width(34.dp).height(11.dp))
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 

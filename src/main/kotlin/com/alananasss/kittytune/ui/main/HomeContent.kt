@@ -217,9 +217,7 @@ fun HomeContent(
             ) {
                 SearchResults(vm, playerViewModel, navController)
             }
-            HomeMode.LOADING -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                CircularWavyProgressIndicator()
-            }
+            HomeMode.LOADING -> HomeScreenShimmer()
             HomeMode.FEED -> HomeFeed(vm, chartsViewModel, playerViewModel, navController)
         }
     }

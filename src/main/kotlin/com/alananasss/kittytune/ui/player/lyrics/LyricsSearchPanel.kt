@@ -85,6 +85,9 @@ import com.alananasss.kittytune.core.trackTextInput
 import com.alananasss.kittytune.data.lyrics.providers.PreferredLyricsProvider
 import com.alananasss.kittytune.ui.common.ShimmerBox
 import com.alananasss.kittytune.ui.common.ShimmerLine
+import com.alananasss.kittytune.ui.common.ShimmerTone
+import com.alananasss.kittytune.ui.common.shimmerSubtitleFraction
+import com.alananasss.kittytune.ui.common.shimmerTitleFraction
 import com.alananasss.kittytune.ui.common.escapeDismisses
 import com.alananasss.kittytune.ui.player.ManualLyricsSearch
 import com.alananasss.kittytune.ui.player.PlayerViewModel
@@ -289,8 +292,8 @@ private fun SearchResults(viewModel: PlayerViewModel, onUpload: () -> Unit) {
                 )
             }
             if (searching) {
-                items(PLACEHOLDER_ROWS, key = { "placeholder-$it" }) {
-                    ResultPlaceholder(Modifier.animateItem())
+                items(PLACEHOLDER_ROWS, key = { "placeholder-$it" }) { index ->
+                    ResultPlaceholder(index = index, modifier = Modifier.animateItem())
                 }
             }
             // Last in the list, so a reader who has been through every result finds it at the bottom.
@@ -455,16 +458,41 @@ private fun Badge(text: String, container: Color, content: Color, icon: ImageVec
 }
 
 @Composable
-private fun ResultPlaceholder(modifier: Modifier = Modifier) {
+private fun ResultPlaceholder(index: Int = 0, modifier: Modifier = Modifier) {
     Surface(
         shape = RoundedCornerShape(16.dp),
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
         modifier = modifier.fillMaxWidth(),
     ) {
-        Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            ShimmerLine(Modifier.fillMaxWidth(0.45f))
-            ShimmerLine(Modifier.fillMaxWidth(0.3f).height(12.dp))
-            ShimmerBox(Modifier.fillMaxWidth().height(30.dp))
+        Row(Modifier.height(IntrinsicSize.Min)) {
+            ShimmerBox(
+                modifier = Modifier.width(4.dp).fillMaxHeight(),
+                shape = androidx.compose.ui.graphics.RectangleShape,
+                tone = if (index == 0) ShimmerTone.Accent else ShimmerTone.OnContainer,
+            )
+            Column(Modifier.weight(1f).padding(start = 14.dp, end = 16.dp, top = 12.dp, bottom = 12.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                        ShimmerLine(Modifier.fillMaxWidth(shimmerTitleFraction(index)).height(14.dp), tone = ShimmerTone.OnContainer)
+                        ShimmerLine(Modifier.fillMaxWidth(shimmerSubtitleFraction(index)).height(11.dp), tone = ShimmerTone.OnContainer)
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        ShimmerBox(Modifier.width(62.dp).height(18.dp), shape = RoundedCornerShape(8.dp), tone = ShimmerTone.OnContainer)
+                        ShimmerBox(
+                            Modifier.width(78.dp).height(18.dp),
+                            shape = RoundedCornerShape(8.dp),
+                            tone = if (index == 0) ShimmerTone.Accent else ShimmerTone.OnContainer,
+                        )
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                ShimmerBox(
+                    Modifier.fillMaxWidth().height(24.dp),
+                    shape = RoundedCornerShape(8.dp),
+                    tone = ShimmerTone.Container,
+                )
+            }
         }
     }
 }

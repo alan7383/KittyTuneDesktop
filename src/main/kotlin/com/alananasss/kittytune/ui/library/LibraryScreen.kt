@@ -64,7 +64,13 @@ import com.alananasss.kittytune.data.local.LocalArtist
 import com.alananasss.kittytune.domain.Playlist
 import com.alananasss.kittytune.domain.Track
 import com.alananasss.kittytune.domain.User
-import com.alananasss.kittytune.ui.common.SquareCardShimmer
+import com.alananasss.kittytune.ui.common.ShimmerBox
+import com.alananasss.kittytune.ui.common.ShimmerHost
+import com.alananasss.kittytune.ui.common.ShimmerLine
+import com.alananasss.kittytune.ui.common.shimmerCardSubtitleFraction
+import com.alananasss.kittytune.ui.common.shimmerCardTitleFraction
+import com.alananasss.kittytune.ui.common.shimmerSubtitleFraction
+import com.alananasss.kittytune.ui.common.shimmerTitleFraction
 import com.alananasss.kittytune.ui.player.PlayerViewModel
 import com.alananasss.kittytune.ui.profile.ArtistAvatar
 import androidx.compose.material3.IconButtonDefaults
@@ -440,7 +446,10 @@ fun LibraryScreen(
                     SortAndLayoutControls(libraryViewModel)
     
                     if (libraryViewModel.isLoading && libraryViewModel.displayedItems.isEmpty() && libraryViewModel.currentFolderId == null) {
-                        LibraryShimmerGrid(isGridLayout = libraryViewModel.isGridLayout)
+                        LibraryShimmerGrid(
+                            isGridLayout = libraryViewModel.isGridLayout,
+                            isArtistFilter = libraryViewModel.selectedFilter == str("lib_artists")
+                        )
                     } else if (libraryViewModel.currentFolderId != null && !libraryViewModel.isPreparingFolder && libraryViewModel.displayedItems.isEmpty()) {
                         EmptyFolderView()
                     } else {
@@ -671,17 +680,51 @@ fun LibraryScreen(
     }
     
     @Composable
-    fun LibraryShimmerGrid(isGridLayout: Boolean) {
+    fun LibraryShimmerGrid(isGridLayout: Boolean, isArtistFilter: Boolean = false) {
         val columns = if (isGridLayout) GridCells.Fixed(2) else GridCells.Fixed(1)
-        LazyVerticalGrid(
-            columns = columns,
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 180.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-            userScrollEnabled = false
-        ) {
-            items(10) {
-                SquareCardShimmer()
+        ShimmerHost(Modifier.fillMaxSize()) {
+            LazyVerticalGrid(
+                columns = columns,
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 180.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                userScrollEnabled = false
+            ) {
+                items(10) { idx ->
+                    if (isGridLayout) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalAlignment = if (isArtistFilter) Alignment.CenterHorizontally else Alignment.Start
+                        ) {
+                            ShimmerBox(
+                                modifier = Modifier.fillMaxWidth().aspectRatio(1f),
+                                shape = if (isArtistFilter) CircleShape else RoundedCornerShape(12.dp)
+                            )
+                            Spacer(Modifier.height(8.dp))
+                            ShimmerLine(Modifier.fillMaxWidth(shimmerCardTitleFraction(idx)).height(14.dp))
+                            Spacer(Modifier.height(5.dp))
+                            ShimmerLine(Modifier.fillMaxWidth(shimmerCardSubtitleFraction(idx)).height(11.dp))
+                        }
+                    } else {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().height(80.dp).padding(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            ShimmerBox(
+                                modifier = Modifier.size(64.dp),
+                                shape = if (isArtistFilter) CircleShape else RoundedCornerShape(8.dp)
+                            )
+                            Spacer(Modifier.width(16.dp))
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(7.dp)
+                            ) {
+                                ShimmerLine(Modifier.fillMaxWidth(shimmerTitleFraction(idx)).height(14.dp))
+                                ShimmerLine(Modifier.fillMaxWidth(shimmerSubtitleFraction(idx)).height(11.dp))
+                            }
+                        }
+                    }
+                }
             }
         }
     }

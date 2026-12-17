@@ -114,8 +114,14 @@ import com.alananasss.kittytune.data.network.RetrofitClient
 import com.alananasss.kittytune.domain.Playlist
 import com.alananasss.kittytune.domain.Track
 import com.alananasss.kittytune.domain.User
+import com.alananasss.kittytune.ui.common.CinematicCardShimmer
+import com.alananasss.kittytune.ui.common.ShimmerBox
+import com.alananasss.kittytune.ui.common.ShimmerHost
+import com.alananasss.kittytune.ui.common.ShimmerLine
+import com.alananasss.kittytune.ui.common.ShimmerPill
 import com.alananasss.kittytune.ui.common.SquareCardShimmer
-import com.alananasss.kittytune.ui.common.TrackListItemShimmer
+import com.alananasss.kittytune.ui.common.shimmerSubtitleFraction
+import com.alananasss.kittytune.ui.common.shimmerTitleFraction
 import com.alananasss.kittytune.ui.common.rememberFilteredTracks
 import com.alananasss.kittytune.ui.player.PlayerViewModel
 import com.google.gson.Gson
@@ -455,8 +461,99 @@ fun GenreDetailScreen(
         }
 
         if (viewModel.isLoading && viewModel.popularTracks.isEmpty()) {
-            LazyColumn {
-                items(10) { TrackListItemShimmer() }
+            ShimmerHost(Modifier.fillMaxSize()) {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(bottom = 24.dp),
+                    verticalArrangement = Arrangement.spacedBy(24.dp),
+                    userScrollEnabled = false
+                ) {
+                    item {
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            ShimmerLine(
+                                Modifier
+                                    .padding(horizontal = 16.dp, vertical = 4.dp)
+                                    .width(140.dp)
+                                    .height(22.dp)
+                            )
+                            LazyRow(
+                                contentPadding = PaddingValues(horizontal = 16.dp),
+                                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                                userScrollEnabled = false
+                            ) {
+                                items(3) { page ->
+                                    Column(
+                                        modifier = Modifier.width(320.dp),
+                                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        repeat(5) { row ->
+                                            val idx = page * 5 + row
+                                            Row(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .padding(8.dp),
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                ShimmerBox(
+                                                    modifier = Modifier.size(48.dp),
+                                                    shape = RoundedCornerShape(10.dp)
+                                                )
+                                                Spacer(Modifier.width(16.dp))
+                                                Column(
+                                                    modifier = Modifier.weight(1f),
+                                                    verticalArrangement = Arrangement.spacedBy(7.dp)
+                                                ) {
+                                                    ShimmerLine(Modifier.fillMaxWidth(shimmerTitleFraction(idx)).height(14.dp))
+                                                    ShimmerLine(Modifier.fillMaxWidth(shimmerSubtitleFraction(idx)).height(11.dp))
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    item {
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                ShimmerLine(Modifier.width(168.dp).height(22.dp))
+                                ShimmerPill(width = 116.dp, height = 34.dp)
+                            }
+                            LazyRow(
+                                contentPadding = PaddingValues(horizontal = 16.dp),
+                                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                                userScrollEnabled = false
+                            ) {
+                                items(6) { idx ->
+                                    SquareCardShimmer(width = 160.dp, cornerRadius = 10.dp, index = idx)
+                                }
+                            }
+                        }
+                    }
+                    item {
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            ShimmerLine(
+                                Modifier
+                                    .padding(horizontal = 16.dp, vertical = 4.dp)
+                                    .width(196.dp)
+                                    .height(22.dp)
+                            )
+                            LazyRow(
+                                contentPadding = PaddingValues(horizontal = 16.dp),
+                                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                                userScrollEnabled = false
+                            ) {
+                                items(6) { idx ->
+                                    SquareCardShimmer(width = 160.dp, cornerRadius = 10.dp, index = idx + 2)
+                                }
+                            }
+                        }
+                    }
+                }
             }
         } else {
             LazyColumn(
@@ -845,13 +942,16 @@ fun GenrePlaylistsScreen(
         }
 
         if (viewModel.isLoading) {
-            LazyVerticalGrid(
-                columns = GridCells.Adaptive(minSize = 180.dp),
-                contentPadding = PaddingValues(16.dp),
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
-                items(10) { SquareCardShimmer() }
+            ShimmerHost(Modifier.fillMaxSize()) {
+                LazyVerticalGrid(
+                    columns = GridCells.Adaptive(minSize = 180.dp),
+                    contentPadding = PaddingValues(16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                    userScrollEnabled = false
+                ) {
+                    items(10) { idx -> CinematicCardShimmer(index = idx) }
+                }
             }
         } else if (viewModel.playlists.isEmpty()) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {

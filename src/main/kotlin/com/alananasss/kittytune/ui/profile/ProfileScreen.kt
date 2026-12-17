@@ -1,4 +1,7 @@
-@file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+@file:OptIn(
+    androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class,
+    androidx.compose.foundation.layout.ExperimentalLayoutApi::class,
+)
 package com.alananasss.kittytune.ui.profile
 
 import androidx.compose.material.icons.automirrored.rounded.Comment
@@ -104,7 +107,20 @@ import com.alananasss.kittytune.domain.Track
 import com.alananasss.kittytune.domain.User
 import com.alananasss.kittytune.domain.isDefaultAvatar
 import com.alananasss.kittytune.domain.getHighResAvatarUrl
+import com.alananasss.kittytune.ui.common.GroupedTrackRowShimmer
+import com.alananasss.kittytune.ui.common.ShimmerBox
+import com.alananasss.kittytune.ui.common.ShimmerCircle
+import com.alananasss.kittytune.ui.common.ShimmerConnectedButtons
+import com.alananasss.kittytune.ui.common.ShimmerHost
 import com.alananasss.kittytune.ui.common.ShimmerLine
+import com.alananasss.kittytune.ui.common.ShimmerPill
+import com.alananasss.kittytune.ui.common.ShimmerShape
+import com.alananasss.kittytune.ui.common.ShimmerShelfHeader
+import com.alananasss.kittytune.ui.common.ShimmerTone
+import com.alananasss.kittytune.ui.common.SquareCardShimmer
+import com.alananasss.kittytune.ui.common.shimmerGroupShape
+import com.alananasss.kittytune.ui.common.shimmerSubtitleFraction
+import com.alananasss.kittytune.ui.common.shimmerTitleFraction
 import com.alananasss.kittytune.ui.common.rememberFilteredArtists
 import com.alananasss.kittytune.ui.common.rememberFilteredTracks
 import com.alananasss.kittytune.ui.common.viewableCover
@@ -777,26 +793,181 @@ fun ProfileScreen(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ProfileScreenShimmer(onBackClick: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    val cookie = MaterialShapes.Cookie9Sided.toShape()
+    val bannerHeight = 300.dp
+    val avatarSize = 164.dp
+    val avatarRing = 7.dp
+    val avatarOverlap = 92.dp
     Box(modifier = Modifier.fillMaxSize()) {
-        LazyColumn(userScrollEnabled = false) {
-            item {
-                Box(modifier = Modifier.fillMaxWidth().height(420.dp)) {
-                    Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceVariant))
-                    Box(modifier = Modifier.fillMaxSize().background(Brush.verticalGradient(colors = listOf(Color.Transparent, MaterialTheme.colorScheme.background.copy(alpha = 0.5f), MaterialTheme.colorScheme.background, MaterialTheme.colorScheme.background), startY = 0f)))
+        ShimmerHost(Modifier.fillMaxSize()) {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(top = 12.dp, bottom = 40.dp),
+                verticalArrangement = Arrangement.spacedBy(28.dp),
+                userScrollEnabled = false,
+            ) {
+                item(key = "artist_hero_shimmer") {
                     Column(
-                        modifier = Modifier.align(Alignment.BottomCenter).padding(horizontal = 24.dp).padding(bottom = 24.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = ARTIST_GUTTER),
                     ) {
-                        ArtistAvatar(avatarUrl = null, modifier = Modifier.size(140.dp).clip(CircleShape))
-                        Spacer(Modifier.height(20.dp))
-                        ShimmerLine(Modifier.width(200.dp).height(30.dp))
+                        Box(modifier = Modifier.fillMaxWidth()) {
+                            ShimmerBox(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(bottom = avatarOverlap)
+                                    .height(bannerHeight),
+                                shape = RoundedCornerShape(32.dp),
+                                tone = ShimmerTone.Container,
+                            )
+                            Row(
+                                modifier = Modifier
+                                    .align(Alignment.BottomStart)
+                                    .padding(start = 20.dp, end = 20.dp),
+                                verticalAlignment = Alignment.Bottom,
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(avatarSize)
+                                        .clip(cookie)
+                                        .background(scheme.background),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    ShimmerShape(
+                                        shape = cookie,
+                                        modifier = Modifier.size(avatarSize - avatarRing * 2),
+                                        tone = ShimmerTone.Accent,
+                                    )
+                                }
+                                Spacer(Modifier.width(20.dp))
+                                Column(
+                                    modifier = Modifier.padding(bottom = 12.dp),
+                                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                                ) {
+                                    ShimmerLine(Modifier.width(108.dp).height(13.dp), tone = ShimmerTone.Accent)
+                                    ShimmerLine(Modifier.width(280.dp).height(40.dp))
+                                }
+                            }
+                        }
+                        Spacer(Modifier.height(16.dp))
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            ShimmerPill(width = 112.dp, height = 32.dp)
+                            ShimmerPill(width = 98.dp, height = 32.dp)
+                            ShimmerPill(width = 124.dp, height = 32.dp)
+                            ShimmerPill(width = 88.dp, height = 32.dp)
+                        }
                         Spacer(Modifier.height(12.dp))
-                        ShimmerLine(Modifier.width(150.dp))
+                        ShimmerLine(Modifier.fillMaxWidth(0.56f).height(14.dp))
+                        Spacer(Modifier.height(18.dp))
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            ShimmerConnectedButtons(height = 56.dp)
+                            ShimmerPill(width = 116.dp, height = 56.dp)
+                            ShimmerPill(width = 104.dp, height = 56.dp)
+                            ShimmerCircle(size = 56.dp)
+                            ShimmerCircle(size = 56.dp)
+                        }
+                    }
+                }
+                item(key = "artist_body_shimmer") {
+                    BoxWithConstraints(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = ARTIST_GUTTER),
+                    ) {
+                        val popularTracks: @Composable (Modifier) -> Unit = { m ->
+                            Column(m, verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                                ShimmerShelfHeader(badgeIndex = 0, titleWidth = 156.dp, showAction = true)
+                                Column(verticalArrangement = Arrangement.spacedBy(GROUP_GAP)) {
+                                    repeat(5) { idx ->
+                                        GroupedTrackRowShimmer(index = idx, count = 5)
+                                    }
+                                }
+                            }
+                        }
+                        val releases: @Composable (Modifier) -> Unit = { m ->
+                            Column(m, verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                                ShimmerShelfHeader(badgeIndex = 1, titleWidth = 164.dp, showAction = true)
+                                Column(verticalArrangement = Arrangement.spacedBy(GROUP_GAP)) {
+                                    repeat(2) { idx ->
+                                        Surface(
+                                            shape = shimmerGroupShape(idx, 2, outer = 22.dp, inner = 6.dp),
+                                            color = scheme.surfaceContainer,
+                                            modifier = Modifier.fillMaxWidth().height(100.dp),
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.fillMaxSize().padding(10.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                            ) {
+                                                ShimmerBox(
+                                                    modifier = Modifier.size(80.dp),
+                                                    shape = RoundedCornerShape(14.dp),
+                                                    tone = ShimmerTone.OnContainer,
+                                                )
+                                                Spacer(Modifier.width(14.dp))
+                                                Column(
+                                                    modifier = Modifier.weight(1f),
+                                                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                                                ) {
+                                                    ShimmerLine(
+                                                        Modifier.fillMaxWidth(shimmerTitleFraction(idx)).height(15.dp),
+                                                        tone = ShimmerTone.OnContainer,
+                                                    )
+                                                    ShimmerLine(
+                                                        Modifier.fillMaxWidth(shimmerSubtitleFraction(idx)).height(11.dp),
+                                                        tone = ShimmerTone.OnContainer,
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        if (maxWidth >= 980.dp) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(20.dp),
+                                verticalAlignment = Alignment.Top,
+                            ) {
+                                popularTracks(Modifier.weight(1.45f))
+                                releases(Modifier.weight(1f))
+                            }
+                        } else {
+                            Column(verticalArrangement = Arrangement.spacedBy(28.dp)) {
+                                popularTracks(Modifier.fillMaxWidth())
+                                releases(Modifier.fillMaxWidth())
+                            }
+                        }
+                    }
+                }
+                item(key = "artist_shelf_shimmer") {
+                    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                        ShimmerShelfHeader(
+                            modifier = Modifier.padding(horizontal = ARTIST_GUTTER),
+                            badgeIndex = 3,
+                            titleWidth = 172.dp,
+                            showAction = true,
+                        )
+                        LazyRow(
+                            contentPadding = PaddingValues(horizontal = ARTIST_GUTTER),
+                            horizontalArrangement = Arrangement.spacedBy(14.dp),
+                            userScrollEnabled = false,
+                        ) {
+                            items(6) { idx ->
+                                SquareCardShimmer(width = 172.dp, cornerRadius = 18.dp, index = idx)
+                            }
+                        }
                     }
                 }
             }
-            item { ProfileSectionTitle(title = "...") }
-            items(5) { TrackListItemShimmer() }
         }
         CenterAlignedTopAppBar(
             title = {},
@@ -1204,7 +1375,15 @@ internal fun FullListScreen(
             }
 
             if (isLoading) {
-                items(10) { TrackListItemShimmer() }
+                item(key = "collection_tracks_shimmer") {
+                    ShimmerHost(Modifier.fillMaxWidth()) {
+                        Column(Modifier.fillMaxWidth()) {
+                            repeat(10) { idx ->
+                                TrackListItemShimmer(index = idx, showRank = true, showTrailing = true)
+                            }
+                        }
+                    }
+                }
             } else if (visibleTracks.isNotEmpty()) {
                 item(key = "search_and_sort") {
                     Row(

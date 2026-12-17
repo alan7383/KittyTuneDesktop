@@ -94,7 +94,13 @@ import com.alananasss.kittytune.ui.common.ExpressiveConnectedButtonGroup
 import com.alananasss.kittytune.ui.common.GoPlusBadge
 import com.alananasss.kittytune.ui.common.PlayingBars
 import com.alananasss.kittytune.ui.common.ShimmerBox
+import com.alananasss.kittytune.ui.common.ShimmerCircle
+import com.alananasss.kittytune.ui.common.ShimmerHost
 import com.alananasss.kittytune.ui.common.ShimmerLine
+import com.alananasss.kittytune.ui.common.ShimmerPill
+import com.alananasss.kittytune.ui.common.ShimmerTone
+import com.alananasss.kittytune.ui.common.shimmerSubtitleFraction
+import com.alananasss.kittytune.ui.common.shimmerTitleFraction
 import com.alananasss.kittytune.ui.common.Tip
 import com.alananasss.kittytune.ui.common.TrackArtistClick
 import com.alananasss.kittytune.ui.common.TrackRowSocialMarkers
@@ -976,33 +982,42 @@ private fun ChartMetricPill(
 internal fun ChartLoadingRows(modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
     val count = 5
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
-        repeat(count) { index ->
-            Surface(
-                shape = chartGroupItemShape(index, count),
-                color = colors.surfaceContainerHigh,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 72.dp)
-                        .padding(horizontal = 14.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ShimmerHost(modifier) {
+        Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
+            repeat(count) { index ->
+                Surface(
+                    shape = chartGroupItemShape(index, count),
+                    color = colors.surfaceContainerHigh,
+                    modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Box(Modifier.width(40.dp), contentAlignment = Alignment.Center) {
-                        ShimmerBox(Modifier.size(if (index == 0) 36.dp else 28.dp).clip(CircleShape))
-                    }
-                    ShimmerBox(Modifier.size(48.dp).clip(RoundedCornerShape(12.dp)))
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 72.dp)
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        ShimmerLine(Modifier.fillMaxWidth(if (index == 0) 0.62f else 0.52f))
-                        ShimmerLine(Modifier.fillMaxWidth(0.34f).height(12.dp))
+                        Box(Modifier.width(40.dp), contentAlignment = Alignment.Center) {
+                            ShimmerCircle(
+                                size = if (index == 0) 36.dp else 28.dp,
+                                tone = if (index == 0) ShimmerTone.Accent else ShimmerTone.OnContainer,
+                            )
+                        }
+                        ShimmerBox(
+                            modifier = Modifier.size(48.dp),
+                            shape = RoundedCornerShape(12.dp),
+                            tone = ShimmerTone.OnContainer,
+                        )
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            ShimmerLine(Modifier.fillMaxWidth(shimmerTitleFraction(index)).height(14.dp), tone = ShimmerTone.OnContainer)
+                            ShimmerLine(Modifier.fillMaxWidth(shimmerSubtitleFraction(index)).height(11.dp), tone = ShimmerTone.OnContainer)
+                        }
+                        ShimmerPill(width = 58.dp, height = 26.dp, tone = ShimmerTone.OnContainer)
                     }
-                    ShimmerBox(Modifier.width(58.dp).height(26.dp).clip(CircleShape))
                 }
             }
         }
