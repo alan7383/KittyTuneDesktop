@@ -2918,6 +2918,10 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
     override fun onCleared() {
         remoteTicker?.cancel()
         remoteVolumeJob?.cancel()
+        if (effectSaveJob?.isCompleted == false) {
+            effectSaveJob?.cancel()
+            playerPrefs.saveEffects(effectsState)
+        }
         super.onCleared()
         stopDiscordPresence()
         try {
@@ -7276,15 +7280,18 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         applyEffectsAndSave()
     }
 
+    private var effectSaveJob: Job? = null
+
     private fun applyEffectsAndSave() {
         clearModifiedAudioFxPreset()
         MusicManager.applyEffects(effectsState)
         mprisService?.updateRate(effectsState.speed.toDouble())
         updateDiscordPresence()
-        viewModelScope.launch(Dispatchers.IO) {
-            playerPrefs.saveEffects(
-                effectsState
-            )
+        val snapshot = effectsState
+        effectSaveJob?.cancel()
+        effectSaveJob = viewModelScope.launch(Dispatchers.IO) {
+            delay(150)
+            playerPrefs.saveEffects(snapshot)
         }
     }
 
@@ -7309,9 +7316,10 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
     }
 
     fun setEqualizerBand(bandIndex: Int, gainDb: Float) {
+        val gain = gainDb.coerceIn(-12f, 12f)
+        if (bandIndex !in equalizerState.bandGainsDb.indices || equalizerState.bandGainsDb[bandIndex] == gain) return
         val currentGains = equalizerState.bandGainsDb.toMutableList()
-        if (bandIndex !in currentGains.indices) return
-        currentGains[bandIndex] = gainDb.coerceIn(-12f, 12f)
+        currentGains[bandIndex] = gain
         equalizerState = equalizerState.copy(
             bandGainsDb = currentGains,
             selectedPreset = "Custom",
@@ -7325,7 +7333,13 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
     }
 
     fun setEqualizerPreamp(preampDb: Float) {
-        equalizerState = equalizerState.copy(preampDb = preampDb.coerceIn(-12f, 12f))
+        val gain = preampDb.coerceIn(-12f, 12f)
+        if (equalizerState.preampDb == gain) return
+        equalizerState = equalizerState.copy(
+            preampDb = gain, selectedPreset = "Custom",
+            autoProfileId = null, autoProfileName = null, autoProfileSource = null,
+            autoProfileDeviceKey = null, autoProfileDeviceName = null,
+        )
         applyEqualizerAndSave()
     }
 

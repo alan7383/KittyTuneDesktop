@@ -61,6 +61,13 @@ class EqualizerAudioProcessor : BaseAudioProcessor() {
     private var cachedPreampDb = 0f
     private val cachedGainsDb = FloatArray(NUM_BANDS)
 
+    private var active: FilterConfig? = null
+    private var previous: FilterConfig? = null
+    private var old1 = Array(2) { FloatArray(NUM_BANDS) }
+    private var old2 = Array(2) { FloatArray(NUM_BANDS) }
+    private var fadeFrames = 1
+    private var left = 0
+    private var frame = FloatArray(2)
     private var channelCount = 2
     private var s1 = Array(2) { FloatArray(NUM_BANDS) }
     private var s2 = Array(2) { FloatArray(NUM_BANDS) }
@@ -73,11 +80,12 @@ class EqualizerAudioProcessor : BaseAudioProcessor() {
 
         synchronized(this) {
             val enabledChanged = cachedEnabled != enabled
+            if (!enabledChanged && cachedPreampDb == clampedPreamp && cachedGainsDb.contentEquals(clampedGains)) return
             cachedEnabled = enabled
             cachedPreampDb = clampedPreamp
             System.arraycopy(clampedGains, 0, cachedGainsDb, 0, NUM_BANDS)
             rebuildFilterConfig()
-            if (!enabled && enabledChanged) resetStates()
+
         }
     }
 
@@ -85,6 +93,13 @@ class EqualizerAudioProcessor : BaseAudioProcessor() {
         val channels = inputAudioFormat.channelCount.coerceAtLeast(1)
         synchronized(this) {
             channelCount = channels
+            frame = FloatArray(channels)
+            active = null
+            previous = null
+            left = 0
+            fadeFrames = (inputAudioFormat.sampleRate / 200).coerceAtLeast(1)
+            old1 = Array(channels) { FloatArray(NUM_BANDS) }
+            old2 = Array(channels) { FloatArray(NUM_BANDS) }
             s1 = Array(channels) { FloatArray(NUM_BANDS) }
             s2 = Array(channels) { FloatArray(NUM_BANDS) }
             rebuildFilterConfig()
@@ -96,6 +111,9 @@ class EqualizerAudioProcessor : BaseAudioProcessor() {
     override fun onReset() = resetStates()
 
     private fun resetStates() {
+        active = null
+        previous = null
+        left = 0
         for (channel in 0 until channelCount) {
             if (channel < s1.size) s1[channel].fill(0f)
             if (channel < s2.size) s2[channel].fill(0f)
@@ -152,12 +170,55 @@ class EqualizerAudioProcessor : BaseAudioProcessor() {
         )
     }
 
+    private fun filter(sample: Float, channel: Int, config: FilterConfig,
+                       localS1: Array<FloatArray>, localS2: Array<FloatArray>): Float {
+        if (!config.isEnabled) return sample
+        var x = sample * config.preampLinear
+
+        if (config.hasAnyActiveBand && channel < localS1.size) {
+            val channelS1 = localS1[channel]
+            val channelS2 = localS2[channel]
+            for (band in 0 until NUM_BANDS) {
+                if (!config.isBandActive[band]) continue
+                val s1Value = channelS1[band]
+                val s2Value = channelS2[band]
+                val y = config.b0[band] * x + s1Value
+                var nextS1 = config.b1[band] * x - config.a1[band] * y + s2Value
+                var nextS2 = config.b2[band] * x - config.a2[band] * y
+                if (abs(nextS1) < DENORMAL_THRESHOLD) nextS1 = 0f
+                if (abs(nextS2) < DENORMAL_THRESHOLD) nextS2 = 0f
+                channelS1[band] = nextS1
+                channelS2[band] = nextS2
+                x = y
+            }
+        }
+
+        return x
+    }
+
     override fun queueInput(inputBuffer: ByteBuffer) {
         val remaining = inputBuffer.remaining()
         if (remaining == 0) return
-        val config = filterConfig
-
-        if (!config.isEnabled || (!config.hasAnyActiveBand && !config.hasPreamp)) {
+        val requested = filterConfig
+        if (active !== requested && left == 0) {
+            previous = active
+            if (previous != null) {
+                val a = old1
+                val b = old2
+                old1 = s1
+                old2 = s2
+                s1 = a
+                s2 = b
+                for (i in s1.indices) {
+                    s1[i].fill(0f)
+                    s2[i].fill(0f)
+                }
+                left = fadeFrames
+            }
+            active = requested
+        }
+        val config = active ?: requested
+        if (left == 0 && (!config.isEnabled || (!config.hasAnyActiveBand && !config.hasPreamp))) {
             val buffer = replaceOutputBuffer(remaining)
             buffer.put(inputBuffer)
             buffer.flip()
@@ -166,46 +227,38 @@ class EqualizerAudioProcessor : BaseAudioProcessor() {
 
         val buffer = replaceOutputBuffer(remaining)
         val channels = channelCount.coerceAtLeast(1)
-        val localS1 = s1
-        val localS2 = s2
         var channelIndex = 0
+        var peak = 0f
 
         while (inputBuffer.hasRemaining()) {
             val sample = inputBuffer.getShort().toFloat()
             val channel = channelIndex
-            var x = sample * config.preampLinear
-
-            if (config.hasAnyActiveBand && channel < localS1.size) {
-                val channelS1 = localS1[channel]
-                val channelS2 = localS2[channel]
-                for (band in 0 until NUM_BANDS) {
-                    if (!config.isBandActive[band]) continue
-                    val s1Value = channelS1[band]
-                    val s2Value = channelS2[band]
-                    val y = config.b0[band] * x + s1Value
-                    var nextS1 = config.b1[band] * x - config.a1[band] * y + s2Value
-                    var nextS2 = config.b2[band] * x - config.a2[band] * y
-                    if (abs(nextS1) < DENORMAL_THRESHOLD) nextS1 = 0f
-                    if (abs(nextS2) < DENORMAL_THRESHOLD) nextS2 = 0f
-                    channelS1[band] = nextS1
-                    channelS2[band] = nextS2
-                    x = y
-                }
+            val fresh = filter(sample, channel, config, s1, s2)
+            val old = previous
+            val x = if (old == null) fresh else {
+                val prior = filter(sample, channel, old, old1, old2)
+                fresh + (prior - fresh) * (left.toFloat() / fadeFrames)
             }
-
-            buffer.putShort(softLimit(x))
-            channelIndex = (channelIndex + 1) % channels
+            frame[channelIndex++] = x
+            peak = maxOf(peak, abs(x))
+            if (channelIndex == channels || !inputBuffer.hasRemaining()) {
+                val gain = if ((previous != null || (config.isEnabled && (config.hasAnyActiveBand || config.hasPreamp))) && peak > SOFT_LIMIT_THRESHOLD) softLimit(peak) / peak else 1f
+                for (i in 0 until channelIndex) buffer.putShort((frame[i] * gain).toInt().toShort())
+                if (left > 0 && --left == 0) previous = null
+                channelIndex = 0
+                peak = 0f
+            }
         }
         buffer.flip()
     }
 
-    private fun softLimit(sample: Float): Short {
+    private fun softLimit(sample: Float): Float {
         val absSample = abs(sample)
-        if (absSample <= SOFT_LIMIT_THRESHOLD) return sample.toInt().toShort()
+        if (absSample <= SOFT_LIMIT_THRESHOLD) return sample
         val sign = if (sample >= 0f) 1f else -1f
         val excess = (absSample - SOFT_LIMIT_THRESHOLD) / (MAX_PCM_VAL - SOFT_LIMIT_THRESHOLD)
         val compressed = SOFT_LIMIT_THRESHOLD +
             (MAX_PCM_VAL - SOFT_LIMIT_THRESHOLD) * tanh(excess.toDouble()).toFloat()
-        return (sign * compressed).coerceIn(-32768f, 32767f).toInt().toShort()
+        return (sign * compressed).coerceIn(-32768f, 32767f)
     }
 }
