@@ -96,6 +96,7 @@ import com.alananasss.kittytune.core.GlobalShortcutDispatcher
 import com.alananasss.kittytune.core.Toaster
 import com.alananasss.kittytune.core.str
 import com.alananasss.kittytune.data.network.RetrofitClient
+import com.alananasss.kittytune.data.network.fetchTrackByIdMobile
 import com.alananasss.kittytune.data.yearlyplayback.Block
 import com.alananasss.kittytune.data.yearlyplayback.YearlyPlaybackState
 import com.alananasss.kittytune.data.yearlyplayback.YearlyPlaybackTarget
@@ -221,7 +222,7 @@ fun YearlyPlaybackScreen(
                         val api = RetrofitClient.create()
                         val directId = stub?.numericId?.takeIf { it > 0L }
                         if (directId != null) {
-                            runCatching { api.getTracksByIds(directId.toString()).firstOrNull() }.getOrNull()
+                            runCatching { api.fetchTrackByIdMobile(directId) }.getOrNull()
                                 ?: stub.toDomainTrack()
                         } else if (title.isNotBlank()) {
                             val q = if (artist.isNotBlank()) "$title $artist" else title

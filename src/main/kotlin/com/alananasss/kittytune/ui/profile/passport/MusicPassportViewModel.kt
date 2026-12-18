@@ -17,6 +17,7 @@ import com.alananasss.kittytune.data.TokenManager
 import com.alananasss.kittytune.data.local.ListeningStatsEvent
 import com.alananasss.kittytune.data.local.PlayerPreferences
 import com.alananasss.kittytune.data.network.RetrofitClient
+import com.alananasss.kittytune.data.network.fetchTracksByIdsMobile
 import com.alananasss.kittytune.data.stats.ListenRules
 import com.alananasss.kittytune.data.stats.ListeningRecaps
 import com.alananasss.kittytune.data.stats.ListeningReport
@@ -388,7 +389,7 @@ class MusicPassportViewModel(private val initialUser: User? = null) : ViewModel(
         val api = runCatching { RetrofitClient.create() }.getOrNull() ?: return false
         return ListeningStatsRepository.backfillGenres(missing) { ids ->
             ids.chunked(50).flatMap { chunk ->
-                runCatching { api.getTracksByIds(chunk.joinToString(",")) }.getOrDefault(emptyList())
+                runCatching { api.fetchTracksByIdsMobile(chunk) }.getOrDefault(emptyList())
             }.mapNotNull { track -> track.genre?.takeIf { it.isNotBlank() }?.let { track.id to it } }.toMap()
         }
     }

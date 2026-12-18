@@ -108,8 +108,19 @@ class PlaylistInfoViewModel(application: Application) : AndroidViewModel(applica
                 coroutineScope {
                     val playlistDef = async {
                         try {
-                            if (isSystemPlaylist) api.getSystemPlaylist(systemPlaylistUrn)
-                            else api.getPlaylist(playlistId)
+                            if (isSystemPlaylist) {
+                                val decodedUrn = runCatching { java.net.URLDecoder.decode(systemPlaylistUrn, "UTF-8") }.getOrDefault(systemPlaylistUrn)
+                                if (decodedUrn.startsWith("http") || decodedUrn.contains("soundcloud.com") || decodedUrn.contains("discover/sets")) {
+                                    val fullUrl = if (decodedUrn.startsWith("http")) decodedUrn else "https://soundcloud.com/${decodedUrn.removePrefix("/")}"
+                                    com.alananasss.kittytune.data.network.SoundCloudPlaylistRepository.fetcher.resolvePlaylist(api, fullUrl)
+                                } else {
+                                    com.alananasss.kittytune.data.network.SoundCloudPlaylistRepository.fetcher.fetchPlaylistResult(api, decodedUrn).playlist
+                                }
+                            } else {
+                                com.alananasss.kittytune.data.network.SoundCloudPlaylistRepository.fetcher
+                                    .fetchPlaylistResult(api, com.alananasss.kittytune.data.network.playlistUrnForId(playlistId))
+                                    .playlist
+                            }
                         } catch (e: CancellationException) {
                             throw e
                         } catch (_: Exception) {

@@ -8,6 +8,7 @@ import androidx.lifecycle.viewModelScope
 import com.alananasss.kittytune.core.AndroidViewModel
 import com.alananasss.kittytune.core.Application
 import com.alananasss.kittytune.data.network.RetrofitClient
+import com.alananasss.kittytune.data.network.fetchTrackByIdMobile
 import com.alananasss.kittytune.domain.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -111,7 +112,7 @@ class TrackDetailViewModel(application: Application) : AndroidViewModel(applicat
 
             try {
                 coroutineScope {
-                    val trackDef = async { api.getTracksByIds(trackId.toString()).firstOrNull() }
+                    val trackDef = async { api.fetchTrackByIdMobile(trackId) }
                     val likersResponseDef = async { try { api.getTrackLikers(trackId, limit = USERS_PAGE) } catch (_: Exception) { null } }
                     val repostersResponseDef = async { try { api.getTrackReposters(trackId, limit = USERS_PAGE) } catch (_: Exception) { null } }
                     val playlistsResponseDef = async { try { api.getTrackInPlaylists(trackId, limit = PLAYLISTS_PAGE) } catch (_: Exception) { null } }

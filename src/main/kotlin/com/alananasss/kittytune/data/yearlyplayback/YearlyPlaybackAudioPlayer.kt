@@ -5,6 +5,7 @@ import com.alananasss.kittytune.data.MusicManager
 import com.alananasss.kittytune.data.StreamResolver
 import com.alananasss.kittytune.data.local.PlayerPreferences
 import com.alananasss.kittytune.data.network.RetrofitClient
+import com.alananasss.kittytune.data.network.fetchTrackByIdMobile
 import com.alananasss.kittytune.ui.game.TrackHighlights
 import com.alananasss.kittytune.utils.Logger
 import kotlinx.coroutines.CancellationException
@@ -98,7 +99,7 @@ class YearlyPlaybackAudioPlayer(
 
                 val track = withContext(Dispatchers.IO) {
                     runCatching {
-                        RetrofitClient.create().getTracksByIds(trackId.toString()).firstOrNull()
+                        RetrofitClient.create().fetchTrackByIdMobile(trackId)
                     }.getOrNull() ?: trackStub.toDomainTrack()
                 }
                 ensureActive()

@@ -1278,24 +1278,33 @@ internal suspend fun loadPlaylistTracksForMenu(
     }
 
     val stationId = permalink.substringAfterLast(":").toLongOrNull()
+    com.alananasss.kittytune.data.network.PlaylistSecretTokenStore.rememberFromPlaylist(playlist)
     val playlistObj = when {
-        permalink.contains("artist-stations") && stationId != null -> api.getArtistStation(stationId)
-        permalink.contains("track-stations") && stationId != null -> api.getTrackStation(stationId)
-        playlist.urn?.startsWith("soundcloud:system-playlists") == true -> api.getSystemPlaylist(playlist.urn!!)
-        else -> api.getPlaylist(playlist.id)
+        permalink.contains("artist-stations") && stationId != null ->
+            com.alananasss.kittytune.data.network.SoundCloudPlaylistRepository.fetcher
+                .fetchPlaylistResult(api, com.alananasss.kittytune.data.network.artistStationUrn(stationId)).playlist
+        permalink.contains("track-stations") && stationId != null ->
+            com.alananasss.kittytune.data.network.SoundCloudPlaylistRepository.fetcher
+                .fetchPlaylistResult(api, com.alananasss.kittytune.data.network.trackStationUrn(stationId)).playlist
+        playlist.urn?.startsWith("soundcloud:system-playlists") == true ->
+            com.alananasss.kittytune.data.network.SoundCloudPlaylistRepository.fetcher
+                .fetchPlaylistResult(api, playlist.urn!!).playlist
+        else ->
+            com.alananasss.kittytune.data.network.SoundCloudPlaylistRepository.fetcher
+                .fetchPlaylistResult(api, com.alananasss.kittytune.data.network.playlistUrnForId(playlist.id), playlist.secretToken).playlist
     }
 
     val rawTracks = playlistObj.tracks ?: emptyList()
     val incompleteIds = rawTracks.filter { it.title.isNullOrBlank() || it.user == null }.map { it.id }
     if (incompleteIds.isEmpty()) return rawTracks
 
-    val fetchedMap = mutableMapOf<Long, com.alananasss.kittytune.domain.Track>()
-    incompleteIds.chunked(50).forEach { batchIds ->
-        try {
-            api.getTracksByIds(batchIds.joinToString(",")).forEach { fetchedMap[it.id] = it }
-        } catch (e: Exception) {
-            e.printStackTrace()
-        }
+    val fetchedMap = try {
+        com.alananasss.kittytune.data.network.SoundCloudPlaylistRepository.fetcher
+            .fetchTracksByIds(api, incompleteIds)
+            .associateBy { it.id }
+    } catch (e: Exception) {
+        e.printStackTrace()
+        emptyMap()
     }
     return rawTracks.map { track ->
         if (track.title.isNullOrBlank() || track.user == null) fetchedMap[track.id] ?: track else track

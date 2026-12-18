@@ -8,7 +8,10 @@ import com.alananasss.kittytune.data.network.PlaylistLikeItem
 import com.alananasss.kittytune.data.network.PlaylistLikeRequest
 import com.alananasss.kittytune.data.network.RetrofitClient
 import com.alananasss.kittytune.data.network.SoundCloudApi
+import com.alananasss.kittytune.data.network.SoundCloudPlaylistRepository
+import com.alananasss.kittytune.data.network.fetchTracksByIdsMobile
 import com.alananasss.kittytune.data.network.getMePreferMobile
+import com.alananasss.kittytune.data.network.getPlaylistMobile
 import com.alananasss.kittytune.domain.*
 import com.alananasss.kittytune.utils.Logger
 import com.mpatric.mp3agic.ID3v24Tag
@@ -98,6 +101,8 @@ object DownloadManager {
             val errorBody = runCatching { response.errorBody()?.string() }.getOrNull()
             throw Exception("SoundCloud playlist update failed (${response.code()}): ${errorBody ?: response.message()}")
         }
+        SoundCloudPlaylistRepository.invalidate(playlistId)
+        com.alananasss.kittytune.ui.library.PlaylistDetailCache.invalidate(playlistId.toString())
     }
 
     private val _downloadProgress = MutableStateFlow<Map<Long, Int>>(emptyMap())
@@ -202,21 +207,17 @@ object DownloadManager {
                 }
 
                 if (brokenTracks.isNotEmpty()) {
-                    val chunks = brokenTracks.chunked(50)
-                    chunks.forEach { chunk ->
-                        try {
-                            val idsStr = chunk.map { it.id }.joinToString(",")
-                            val onlineTracks = api.getTracksByIds(idsStr)
-                            val onlineMap = onlineTracks.associateBy { it.id }
-                            chunk.forEach { localTrack ->
-                                val online = onlineMap[localTrack.id]
-                                if (online != null && online.fullResArtwork.startsWith("http")) {
-                                    dao.updateTrack(localTrack.copy(artworkUrl = online.fullResArtwork))
-                                }
+                    try {
+                        val onlineTracks = api.fetchTracksByIdsMobile(brokenTracks.map { it.id })
+                        val onlineMap = onlineTracks.associateBy { it.id }
+                        brokenTracks.forEach { localTrack ->
+                            val online = onlineMap[localTrack.id]
+                            if (online != null && online.fullResArtwork.startsWith("http")) {
+                                dao.updateTrack(localTrack.copy(artworkUrl = online.fullResArtwork))
                             }
-                        } catch (e: Exception) {
-                            Logger.e("DownloadManager", "Failed to repair track artworks", e)
                         }
+                    } catch (e: Exception) {
+                        Logger.e("DownloadManager", "Failed to repair track artworks", e)
                     }
                     _libraryUpdated.tryEmit(Unit)
                 }
@@ -380,7 +381,7 @@ object DownloadManager {
      * it is missing, and a missing list (null) used to go out as an empty one.
      */
     private suspend fun fetchPlaylistForEdit(playlistId: Long): Playlist {
-        val playlist = api.getPlaylist(playlistId)
+        val playlist = api.getPlaylistMobile(playlistId, forceRefresh = true)
         if (!PlaylistTrackEdits.isComplete(playlist.trackCount, playlist.tracks)) {
             throw IncompletePlaylistException(playlistId, playlist.tracks?.size ?: 0, playlist.trackCount)
         }
@@ -713,6 +714,10 @@ object DownloadManager {
                         if (isUserCreated) {
                             val response = api.deletePlaylist(playlistId)
                             if (response.code() == 401) SessionManager.requestSessionRefresh(force = true)
+                            else if (response.isSuccessful) {
+                                SoundCloudPlaylistRepository.invalidate(playlistId)
+                                com.alananasss.kittytune.ui.library.PlaylistDetailCache.invalidate(playlistId.toString())
+                            }
                         } else {
                             val payload = PlaylistLikeRequest(likes = listOf(PlaylistLikeItem(targetUrn)))
                             val response = api.unlikePlaylist(payload)

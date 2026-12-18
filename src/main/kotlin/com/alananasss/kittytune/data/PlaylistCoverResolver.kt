@@ -95,7 +95,14 @@ object PlaylistCoverResolver {
 
         if (System.currentTimeMillis() < cooldownUntil) return
         val remote = runCatching {
-            semaphore.withPermit { api.getPlaylist(id) }
+            semaphore.withPermit {
+                com.alananasss.kittytune.data.network.PlaylistSecretTokenStore.rememberFromPlaylist(playlist)
+                val urn = playlist.urn?.takeIf { it.startsWith("soundcloud:") }
+                    ?: com.alananasss.kittytune.data.network.playlistUrnForId(id)
+                com.alananasss.kittytune.data.network.SoundCloudPlaylistRepository.fetcher
+                    .fetchPlaylistResult(api, urn, playlist.secretToken)
+                    .playlist
+            }
         }.getOrElse { e ->
             if ((e as? retrofit2.HttpException)?.code() == 429) {
                 cooldownUntil = System.currentTimeMillis() + cooldownStepMs
@@ -110,8 +117,6 @@ object PlaylistCoverResolver {
             return
         }
 
-        // /playlists/{id} hydrates only the first handful of tracks; the rest come back as
-        // bare ids. If none of the hydrated ones had artwork, ask for the next few directly.
         val stubIds = remote.tracks.orEmpty()
             .filter { it.artworkUrl.isNullOrBlank() && it.user == null }
             .map { it.id }
@@ -119,7 +124,10 @@ object PlaylistCoverResolver {
             .take(5)
         if (stubIds.isNotEmpty() && System.currentTimeMillis() >= cooldownUntil) {
             val hydrated = runCatching {
-                semaphore.withPermit { api.getTracksByIds(stubIds.joinToString(",")) }
+                semaphore.withPermit {
+                    com.alananasss.kittytune.data.network.SoundCloudPlaylistRepository.fetcher
+                        .fetchTracksByIds(api, stubIds)
+                }
             }.getOrNull()
             hydrated?.firstOrNull { usablePlaylistCover(it.fullResArtwork) }
                 ?.let {

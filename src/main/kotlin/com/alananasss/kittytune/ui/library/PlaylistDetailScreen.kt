@@ -591,6 +591,7 @@ fun PlaylistDetailScreen(
             val newOrder = tracks.map { it.id }
             DownloadManager.reorderPlaylistTracks(currentIdLong, newOrder)
             DownloadManager.syncPlaylistOrderOnline(currentIdLong, newOrder)
+            com.alananasss.kittytune.data.network.SoundCloudPlaylistRepository.invalidate(currentIdLong)
             PlaylistDetailCache.invalidate(playlistId)
             // The dragged order is saved: it is the playlist's own order from now on.
             preMixOrder = null
@@ -773,9 +774,20 @@ fun PlaylistDetailScreen(
             return@LaunchedEffect
         }
 
-        val freshCached = cachedSnapshot?.takeIf {
-            refreshTrigger == 0 && PlaylistDetailCache.isFresh(it)
-        }
+        val isExternalOrLikedBy = playlistId.startsWith("spotify") ||
+            playlistId.startsWith("station_spotify:") ||
+            playlistId.startsWith("deezer:") ||
+            playlistId.startsWith("tidal:") ||
+            playlistId.startsWith("qobuz:") ||
+            playlistId == "vk_likes" ||
+            playlistId.startsWith("vk_playlist:") ||
+            playlistId.startsWith("liked_by:")
+        // SoundCloud playlists always revalidate via lightweight POST /playlists/fetch (~60 ms)
+        // while showing the cached snapshot immediately, so newly added/removed/reordered tracks
+        // show up right away on reopen instead of waiting 5 minutes.
+        val freshCached = if (isExternalOrLikedBy) {
+            cachedSnapshot?.takeIf { refreshTrigger == 0 && PlaylistDetailCache.isFresh(it) }
+        } else null
         if (freshCached != null && tracks.isNotEmpty()) {
             isLoading = false
             return@LaunchedEffect
@@ -787,6 +799,7 @@ fun PlaylistDetailScreen(
 
         val newTracks = mutableListOf<Track>()
         val newDownloadedPlaylists = mutableListOf<Playlist>()
+        var soundCloudRevalidatedUnchanged = false
         playlistArtists = emptyList()
 
         try {
@@ -1302,17 +1315,91 @@ fun PlaylistDetailScreen(
                                 isUserCreated = localFallback.isUserCreated
                             }
 
+                            if (currentIdLong > 0L) {
+                                com.alananasss.kittytune.data.network.PlaylistSecretTokenStore.rememberFromUrl(currentIdLong, localFallback?.permalinkUrl)
+                            }
+                            val decodedRoute = runCatching { URLDecoder.decode(playlistId, "UTF-8") }.getOrDefault(playlistId)
+                            val routeSecretToken = com.alananasss.kittytune.data.network.PlaylistSecretTokenStore.extractFromUrl(decodedRoute)
+                                ?: com.alananasss.kittytune.data.network.PlaylistSecretTokenStore.extractFromUrl(playlistId)
+                            if (currentIdLong > 0L && routeSecretToken != null) {
+                                com.alananasss.kittytune.data.network.PlaylistSecretTokenStore.remember(currentIdLong, routeSecretToken)
+                            }
+
                             val permalinkForCheck = localFallback?.permalinkUrl ?: playlistId
                             val isArtistStation = playlistId.startsWith("station_artist:") || permalinkForCheck.contains("artist-stations") || cleanIdStr.contains("artist-stations")
                             val isTrackStation = playlistId.startsWith("station:") || permalinkForCheck.contains("track-stations") || cleanIdStr.contains("track-stations")
+                            val directUrn = when {
+                                isTrackStation && currentIdLong > 0L -> com.alananasss.kittytune.data.network.trackStationUrn(currentIdLong)
+                                isArtistStation && currentIdLong > 0L -> com.alananasss.kittytune.data.network.artistStationUrn(currentIdLong)
+                                isSystemPlaylistRoute -> cleanIdStr
+                                currentIdLong > 0L -> com.alananasss.kittytune.data.network.playlistUrnForId(currentIdLong)
+                                else -> null
+                            }
+                            if (tracks.isEmpty() && directUrn != null && !isSystemPlaylistRoute && !isArtistStation && !isTrackStation) {
+                                val diskCached = com.alananasss.kittytune.data.network.SoundCloudPlaylistRepository.fetcher.peekCached(directUrn)
+                                if (diskCached != null) {
+                                    isAlbum = diskCached.isRealAlbum
+                                    playlistTitle = diskCached.title.takeIf { !it.isNullOrBlank() } ?: playlistTitle
+                                    playlistUser = diskCached.user ?: playlistUser
+                                    if (diskCached.fullResArtwork.isNotBlank() && !diskCached.fullResArtwork.contains("picsum")) {
+                                        playlistCover = diskCached.fullResArtwork
+                                    }
+                                    playlistSharing = diskCached.sharing
+                                    playlistDescription = diskCached.description
+                                    playlistLikes = diskCached.likesCount
+                                    playlistReposts = diskCached.repostsCount
+                                    playlistUpdated = diskCached.lastModified ?: diskCached.createdAt
+                                    playlistUrn = diskCached.urn
+                                    playlistGenre = diskCached.genre
+                                    playlistTagList = diskCached.tagList
+                                    playlistSetType = diskCached.setType
+                                    playlistReleaseDate = diskCached.releaseDate
+                                    playlistPermalink = diskCached.permalink
+                                    playlistPermalinkUrl = diskCached.permalinkUrl
+                                    diskCached.tracks?.let { cachedList ->
+                                        if (cachedList.isNotEmpty()) {
+                                            tracks.addAll(cachedList)
+                                            isLoading = false
+                                        }
+                                    }
+                                }
+                            }
 
                             val playlistFetchedAt = System.currentTimeMillis()
                             val playlistObj = try {
                                 when {
-                                    isTrackStation -> api.getTrackStation(currentIdLong)
-                                    isArtistStation -> api.getArtistStation(currentIdLong)
-                                    isSystemPlaylistRoute -> api.getSystemPlaylist(cleanIdStr)
-                                    else -> api.getPlaylist(currentIdLong)
+                                    isOffline && directUrn != null -> {
+                                        com.alananasss.kittytune.data.network.SoundCloudPlaylistRepository.fetcher.peekCached(directUrn)
+                                            ?: throw java.io.IOException("Offline and playlist not cached: $directUrn")
+                                    }
+                                    isTrackStation -> com.alananasss.kittytune.data.network.SoundCloudPlaylistRepository.fetcher
+                                        .fetchPlaylistResult(api, com.alananasss.kittytune.data.network.trackStationUrn(currentIdLong))
+                                        .playlist
+                                    isArtistStation -> com.alananasss.kittytune.data.network.SoundCloudPlaylistRepository.fetcher
+                                        .fetchPlaylistResult(api, com.alananasss.kittytune.data.network.artistStationUrn(currentIdLong))
+                                        .playlist
+                                    isSystemPlaylistRoute -> {
+                                        if (cleanIdStr.startsWith("http://") || cleanIdStr.startsWith("https://") || cleanIdStr.contains("soundcloud.com") || cleanIdStr.contains("discover/sets/")) {
+                                            val fullUrl = if (cleanIdStr.startsWith("http")) cleanIdStr else "https://soundcloud.com/${cleanIdStr.removePrefix("/")}"
+                                            com.alananasss.kittytune.data.network.SoundCloudPlaylistRepository.fetcher.resolvePlaylist(api, fullUrl)
+                                        } else {
+                                            com.alananasss.kittytune.data.network.SoundCloudPlaylistRepository.fetcher
+                                                .fetchPlaylistResult(api, cleanIdStr)
+                                                .playlist
+                                        }
+                                    }
+                                    else -> {
+                                        val res = com.alananasss.kittytune.data.network.SoundCloudPlaylistRepository.fetcher
+                                            .fetchPlaylistResult(
+                                                api = api,
+                                                rawUrn = com.alananasss.kittytune.data.network.playlistUrnForId(currentIdLong),
+                                                secretToken = routeSecretToken,
+                                            )
+                                        if (res.fromCache) {
+                                            soundCloudRevalidatedUnchanged = true
+                                        }
+                                        res.playlist
+                                    }
                                 }
                             } catch (e: Exception) {
                                 if (isSystemPlaylistRoute && cleanIdStr.contains("your-playback") && e is retrofit2.HttpException && e.code() == 404) {
@@ -1321,14 +1408,22 @@ fun PlaylistDetailScreen(
                                 } else if (e is retrofit2.HttpException && e.code() == 404 && currentIdLong > 0L) {
                                     val fallbackPermalink = localFallback?.permalinkUrl ?: playlistPermalinkUrl ?: ""
                                     when {
-                                        fallbackPermalink.contains("track-stations") -> api.getTrackStation(currentIdLong)
-                                        fallbackPermalink.contains("artist-stations") -> api.getArtistStation(currentIdLong)
+                                        fallbackPermalink.contains("track-stations") -> com.alananasss.kittytune.data.network.SoundCloudPlaylistRepository.fetcher
+                                            .fetchPlaylistResult(api, com.alananasss.kittytune.data.network.trackStationUrn(currentIdLong)).playlist
+                                        fallbackPermalink.contains("artist-stations") -> com.alananasss.kittytune.data.network.SoundCloudPlaylistRepository.fetcher
+                                            .fetchPlaylistResult(api, com.alananasss.kittytune.data.network.artistStationUrn(currentIdLong)).playlist
+                                        fallbackPermalink.contains("soundcloud.com") || fallbackPermalink.contains("discover/sets") -> {
+                                            val fullUrl = if (fallbackPermalink.startsWith("http")) fallbackPermalink else "https://soundcloud.com/${fallbackPermalink.removePrefix("/")}"
+                                            com.alananasss.kittytune.data.network.SoundCloudPlaylistRepository.fetcher.resolvePlaylist(api, fullUrl)
+                                        }
                                         else -> {
                                             try {
-                                                api.getTrackStation(currentIdLong)
+                                                com.alananasss.kittytune.data.network.SoundCloudPlaylistRepository.fetcher
+                                                    .fetchPlaylistResult(api, com.alananasss.kittytune.data.network.trackStationUrn(currentIdLong)).playlist
                                             } catch (_: Exception) {
                                                 try {
-                                                    api.getArtistStation(currentIdLong)
+                                                    com.alananasss.kittytune.data.network.SoundCloudPlaylistRepository.fetcher
+                                                        .fetchPlaylistResult(api, com.alananasss.kittytune.data.network.artistStationUrn(currentIdLong)).playlist
                                                 } catch (_: Exception) {
                                                     throw e
                                                 }
@@ -1388,12 +1483,13 @@ fun PlaylistDetailScreen(
                                 val incompleteIds = rawPlaylistTracks.filter { it.title.isNullOrBlank() || it.user == null }.map { it.id }
 
                                 if (incompleteIds.isNotEmpty()) {
-                                    val fetchedTracksMap = mutableMapOf<Long, Track>()
-                                    incompleteIds.chunked(50).forEach { batchIds ->
-                                        try {
-                                            val fetched = api.getTracksByIds(batchIds.joinToString(","))
-                                            fetched.forEach { fetchedTracksMap[it.id] = it }
-                                        } catch (e: Exception) { e.printStackTrace() }
+                                    val fetchedTracksMap = try {
+                                        com.alananasss.kittytune.data.network.SoundCloudPlaylistRepository.fetcher
+                                            .fetchTracksByIds(api, incompleteIds)
+                                            .associateBy { it.id }
+                                    } catch (e: Exception) {
+                                        e.printStackTrace()
+                                        emptyMap()
                                     }
                                     newTracks.addAll(rawPlaylistTracks.map { track ->
                                         if (track.title.isNullOrBlank() || track.user == null) fetchedTracksMap[track.id] ?: track else track
@@ -1408,8 +1504,13 @@ fun PlaylistDetailScreen(
             }
 
             if (playlistId != "likes") {
-                tracks.clear()
-                tracks.addAll(newTracks)
+                val keepExistingTracks = soundCloudRevalidatedUnchanged &&
+                    tracks.size == newTracks.size &&
+                    tracks.indices.all { i -> tracks[i].id == newTracks[i].id }
+                if (!keepExistingTracks) {
+                    tracks.clear()
+                    tracks.addAll(newTracks)
+                }
                 if ((playlistCover.isNullOrBlank() || (isUserCreated && playlistCover?.contains("avatars") == true)) && newTracks.isNotEmpty()) {
                     val firstArt = newTracks.firstOrNull { it.fullResArtwork.isNotBlank() && !it.fullResArtwork.contains("picsum") && !it.fullResArtwork.contains("avatars") }?.fullResArtwork
                     if (!firstArt.isNullOrBlank()) {
@@ -1422,7 +1523,9 @@ fun PlaylistDetailScreen(
                         db.updatePlaylist(localInDb.copy(artworkUrl = playlistCover!!))
                     }
                 }
-                if (newTracks.isNotEmpty()) {
+                if (newTracks.isEmpty()) {
+                    PlaylistDetailCache.invalidate(playlistId)
+                } else {
                     PlaylistDetailCache.put(
                         playlistId = playlistId,
                         snapshot = PlaylistDetailCache.Snapshot(

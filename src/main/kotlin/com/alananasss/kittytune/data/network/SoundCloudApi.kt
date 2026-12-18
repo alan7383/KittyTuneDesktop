@@ -134,6 +134,55 @@
             @Body body: MobileUrnsFetchRequest,
         ): ApiCollection<MobileApiTrack>
 
+        @GET("https://api-mobile.soundcloud.com/tracks/soundcloud:tracks:{trackId}")
+        suspend fun getTrackMobile(
+            @Path("trackId") trackId: Long,
+            @Query("secret_token") secretToken: String? = null,
+        ): MobileApiTrack
+
+        @POST("https://api-mobile.soundcloud.com/playlists/fetch")
+        suspend fun fetchPlaylistsMobile(
+            @Body body: MobileUrnsFetchRequest,
+        ): ApiCollection<MobileApiPlaylist>
+
+        @GET("https://api-mobile.soundcloud.com/playlists/{urn}/info")
+        suspend fun getPlaylistInfoMobile(
+            @Path("urn", encoded = true) urn: String,
+            @Query("secret_token") secretToken: String? = null,
+        ): MobileApiPlaylistInfoResponse
+
+        @GET
+        suspend fun getMobileTracksPage(@Url url: String): ApiCollection<MobileApiTrack>
+
+        @GET("https://api-mobile.soundcloud.com/search/playlists_without_albums")
+        suspend fun searchPlaylistsMobile(
+            @Query("q") query: String,
+            @Query("limit") limit: Int = 20,
+        ): ApiCollection<MobileApiPlaylist>
+
+        @GET("https://api-mobile.soundcloud.com/search/albums")
+        suspend fun searchAlbumsMobile(
+            @Query("q") query: String,
+            @Query("limit") limit: Int = 20,
+        ): ApiCollection<MobileApiPlaylist>
+
+        @GET
+        suspend fun getMobilePlaylistsNextPage(@Url url: String): ApiCollection<MobileApiPlaylist>
+
+        @GET
+        suspend fun getMobilePlaylistPostsNextPage(@Url url: String): ApiCollection<MobileApiPlaylistPost>
+
+        @GET("https://api-mobile.soundcloud.com/you/posts_and_reposts/playlists")
+        suspend fun getMyPlaylistPostsMobile(): ApiCollection<MobileApiPostItem>
+
+        @GET
+        suspend fun getMyPlaylistPostsMobileNextPage(@Url url: String): ApiCollection<MobileApiPostItem>
+
+        @GET("https://api-mobile.soundcloud.com/resolve")
+        suspend fun resolveMobile(
+            @Query("identifier") identifier: String,
+        ): MobileApiResolvedResource
+
         @POST("https://api-mobile.soundcloud.com/users/fetch")
         suspend fun fetchUsersMobile(
             @Body body: MobileUrnsFetchRequest,
@@ -216,16 +265,8 @@
             @Query("limit") limit: Int = 10
         ): BasicTrackCollection
     
-        @GET("tracks")
-        suspend fun getTracksByIds(@Query("ids") ids: String): List<Track>
-    
         @GET("resolve")
         suspend fun resolveUrl(@Query("url") url: String): JsonObject
-    
-        // --- Stream & Media ---
-    
-        @GET
-        suspend fun getStreamUrl(@Url url: String): StreamUrlResponse
     
         // --- Profile Visuals (Avatar & Banner Upload Flow, mobile API) ---
     
@@ -299,24 +340,6 @@
             @Query("limit") limit: Int = 100,
             @Query("linked_partitioning") linkedPartitioning: Int = 1
         ): TrackLikesResponse
-    
-        @GET("users/{userId}/playlist_likes")
-        suspend fun getUserPlaylistLikes(
-            @Path("userId") userId: Long,
-            @Query("limit") limit: Int = 200,
-            @Query("linked_partitioning") linkedPartitioning: Int = 1
-        ): PlaylistLikesResponse
-    
-        @GET("me/library/all")
-        suspend fun getMyLibraryAll(
-            @Query("limit") limit: Int = 100,
-            @Query("linked_partitioning") linkedPartitioning: Int = 1
-        ): StationLibraryResponse
-
-        @GET
-        suspend fun getStationLibraryNextPage(
-            @Url url: String
-        ): StationLibraryResponse
 
         // --- Search ---
     
@@ -362,18 +385,6 @@
             @Query("q") query: String,
             @Query("limit") limit: Int = 20
         ): UserCollection
-    
-        @GET("search/playlists")
-        suspend fun searchPlaylists(
-            @Query("q") query: String,
-            @Query("limit") limit: Int = 20
-        ): UserPlaylistsResponse
-    
-        @GET("search/albums")
-        suspend fun searchAlbums(
-            @Query("q") query: String,
-            @Query("limit") limit: Int = 20
-        ): UserPlaylistsResponse
     
         // --- Messaging (SoundCloud's app API; see data/messages/MessagesApi.kt) ---
 
@@ -445,9 +456,6 @@
         suspend fun getSearchTracksNextPage(@Url url: String): BasicTrackCollection
     
         @GET
-        suspend fun getSearchPlaylistsNextPage(@Url url: String): UserPlaylistsResponse
-    
-        @GET
         suspend fun getSearchUsersNextPage(@Url url: String): UserCollection
     
         @GET
@@ -455,29 +463,11 @@
     
         @GET
         suspend fun getUserTracksNextPage(@Url url: String): BasicTrackCollection
-    
-        @GET
-        suspend fun getPlaylistLikesNextPage(@Url url: String): PlaylistLikesResponse
 
         @GET
         suspend fun getCommentsNextPage(@Url url: String): CommentCollection
     
         // --- Playlists ---
-    
-        @GET("users/{userId}/playlists")
-        suspend fun getUserCreatedPlaylists(
-            @Path("userId") userId: Long,
-            @Query("limit") limit: Int = 200,
-            @Query("linked_partitioning") linkedPartitioning: Int = 1
-        ): UserPlaylistsResponse
-
-        @GET("https://api-mobile.soundcloud.com/you/posts_and_reposts/playlists")
-        suspend fun getMyPlaylistPosts(
-            @Query("limit") limit: Int = 50
-        ): RepostCollection
-    
-        @GET("https://api-v2.soundcloud.com/playlists/{playlistId}")
-        suspend fun getPlaylist(@Path("playlistId") playlistId: Long): Playlist
     
         @GET("playlists/{playlistId}/likers")
         suspend fun getPlaylistLikers(
@@ -490,17 +480,6 @@
             @Path("playlistId") playlistId: Long,
             @Query("limit") limit: Int = 50
         ): ReposterCollection
-    
-        // --- Stations (System Playlists) ---
-    
-        @GET("system-playlists/soundcloud:system-playlists:track-stations:{trackId}")
-        suspend fun getTrackStation(@Path("trackId") trackId: Long): Playlist
-    
-        @GET("system-playlists/soundcloud:system-playlists:artist-stations:{userId}")
-        suspend fun getArtistStation(@Path("userId") userId: Long): Playlist
-
-        @GET("system-playlists/{urn}")
-        suspend fun getSystemPlaylist(@Path("urn", encoded = true) urn: String): Playlist
     
         @PUT("https://api-mobile.soundcloud.com/playlists/soundcloud:playlists:{id}")
         suspend fun updatePlaylist(
@@ -579,12 +558,6 @@
             @Path("userId") userId: Long,
             @Query("limit") limit: Int = 10
         ): BasicTrackCollection
-    
-        @GET("users/{userId}/albums")
-        suspend fun getUserAlbums(
-            @Path("userId") userId: Long,
-            @Query("limit") limit: Int = 20
-        ): UserPlaylistsResponse
     
         // --- Comments ---
     

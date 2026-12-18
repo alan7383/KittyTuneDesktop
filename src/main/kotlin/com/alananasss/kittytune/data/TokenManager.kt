@@ -221,6 +221,7 @@ object TokenManager {
         val cleanAccessToken = cleanToken(accessToken) ?: return
         val cleanRefreshToken = cleanToken(refreshToken)
         val cleanScope = cleanToken(scope)
+        val wasGuestOrSignedOut = isGuestMode() || !hasAccessToken()
         val now = System.currentTimeMillis()
         val expiresAt = resolveExpiresAt(now, expiresInSeconds, cleanAccessToken)
 
@@ -239,6 +240,10 @@ object TokenManager {
         values[KEY_IS_GUEST_MODE] = JsonPrimitive(false)
         syncActiveAccount()
         save()
+        if (wasGuestOrSignedOut) {
+            com.alananasss.kittytune.data.network.SoundCloudPlaylistRepository.clear()
+            com.alananasss.kittytune.ui.library.PlaylistDetailCache.clear()
+        }
     }
 
     /** An authorization-code login starts a new session; omitted fields belong to nobody yet. */
@@ -269,11 +274,16 @@ object TokenManager {
     }
 
     fun setGuestMode(isGuest: Boolean) {
+        val changed = isGuestMode() != isGuest
         values[KEY_IS_GUEST_MODE] = JsonPrimitive(isGuest)
         if (isGuest) {
             com.alananasss.kittytune.data.together.Together.soundCloudAvatarUrl = null
         }
         save()
+        if (changed) {
+            com.alananasss.kittytune.data.network.SoundCloudPlaylistRepository.clear()
+            com.alananasss.kittytune.ui.library.PlaylistDetailCache.clear()
+        }
     }
 
     fun isGuestMode(): Boolean =
@@ -318,6 +328,8 @@ object TokenManager {
         values.remove(KEY_ACTIVE_ACCOUNT_ID)
         com.alananasss.kittytune.data.together.Together.soundCloudAvatarUrl = null
         save()
+        com.alananasss.kittytune.data.network.SoundCloudPlaylistRepository.clear()
+        com.alananasss.kittytune.ui.library.PlaylistDetailCache.clear()
     }
 
     /** Signing out is for good: the account is forgotten as well, unlike switching away from it. */
@@ -348,6 +360,8 @@ object TokenManager {
         RepostRepository.clear()
         // Whose follows the social proof was about is gone with the session.
         SocialProofRepository.clear()
+        com.alananasss.kittytune.data.network.SoundCloudPlaylistRepository.clear()
+        com.alananasss.kittytune.ui.library.PlaylistDetailCache.clear()
         com.alananasss.kittytune.data.network.CookieStore.clear()
         val prefs = com.alananasss.kittytune.data.local.PlayerPreferences()
         prefs.setCachedUserId(0L)

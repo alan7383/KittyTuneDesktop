@@ -887,7 +887,13 @@
                         val userDef = async { fetchUser(userId) }
                         val commentsResponseDef = async { runCatching { api.getUserComments(userId, limit = 20) }.getOrNull() }
                         val albumsDef = async { api.loadReleaseAlbums(userId).orEmpty() }
-                        val stationDef = async { runCatching { api.getArtistStation(userId) }.getOrNull() }
+                        val stationDef = async {
+                            runCatching {
+                                com.alananasss.kittytune.data.network.SoundCloudPlaylistRepository.fetcher
+                                    .fetchPlaylistResult(api, com.alananasss.kittytune.data.network.artistStationUrn(userId))
+                                    .playlist
+                            }.getOrNull()
+                        }
 
                         val me = meDef.await()
                         if (me?.id == userId) isCurrentUser = true
@@ -970,11 +976,20 @@
                             }
                         }
                         val playDef = async {
-                            if (mobilePlaylists.isNotEmpty()) mobilePlaylists
+                            val base = if (mobilePlaylists.isNotEmpty()) mobilePlaylists
                             else runCatching {
                                 api.getUserPlaylistsMobile(userId, limit = 50).collection.mapNotNull { it.playlist?.toDomainPlaylist() }
-                            }.getOrDefault(emptyList()).ifEmpty {
-                                runCatching { api.getUserCreatedPlaylists(userId).collection.filterNotNull() }.getOrDefault(emptyList())
+                            }.getOrDefault(emptyList())
+                            if (isCurrentUser) {
+                                val own = runCatching {
+                                    com.alananasss.kittytune.data.network.SoundCloudPlaylistRepository.fetcher
+                                        .fetchMyPlaylistsAndReposts(api)
+                                        .created
+                                        .map { it.playlist }
+                                }.getOrDefault(emptyList())
+                                (own + base).distinctBy { it.id }
+                            } else {
+                                base
                             }
                         }
                         val likesDef = async {

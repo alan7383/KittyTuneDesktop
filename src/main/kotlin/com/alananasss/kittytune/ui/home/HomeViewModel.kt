@@ -21,7 +21,13 @@ import com.alananasss.kittytune.data.search.TrackVerifier
 import com.alananasss.kittytune.data.local.PlayerPreferences
 import com.alananasss.kittytune.data.local.HistoryItem
 import com.alananasss.kittytune.data.network.RetrofitClient
+import com.alananasss.kittytune.data.network.fetchUserAlbumsPageMobile
 import com.alananasss.kittytune.data.network.getMePreferMobile
+import com.alananasss.kittytune.data.network.getPlaylistsPageMobile
+import com.alananasss.kittytune.data.network.searchAlbumsPageMobile
+import com.alananasss.kittytune.data.network.searchPlaylistsPageMobile
+import com.alananasss.kittytune.data.network.fetchTrackByIdMobile
+import com.alananasss.kittytune.data.network.fetchTracksByIdsMobile
 import com.alananasss.kittytune.domain.Playlist
 import com.alananasss.kittytune.domain.Track
 import com.alananasss.kittytune.domain.User
@@ -827,23 +833,24 @@ import com.alananasss.kittytune.utils.Logger
                     }
                     scTrackUriRegex.find(decodedUrl)?.groupValues?.get(1)?.toLongOrNull()?.let { trackId ->
                         val track = withContext(Dispatchers.IO) {
-                            try { api.getTracksByIds(trackId.toString()).firstOrNull() } catch (e: Exception) { null }
+                            try { api.fetchTrackByIdMobile(trackId) } catch (e: Exception) { null }
                         }
                         if (track != null) {
                             _playTrack.emit(track); clearSearch(); isSearchLoading = false; return@launch
                         }
                     }
                     scPlaylistUriRegex.find(decodedUrl)?.groupValues?.get(1)?.let { plId ->
+                        plId.toLongOrNull()?.let { id ->
+                            com.alananasss.kittytune.data.network.PlaylistSecretTokenStore.rememberFromUrl(id, decodedUrl)
+                        }
                         _navigateTo.emit("playlist_detail/$plId"); clearSearch(); isSearchLoading = false; return@launch
                     }
                     scUserUriRegex.find(decodedUrl)?.groupValues?.get(1)?.let { userId ->
                         _navigateTo.emit("profile/$userId"); clearSearch(); isSearchLoading = false; return@launch
                     }
 
-                    var cleanUrl = decodedUrl.substringBefore("?")
-                    if (!cleanUrl.startsWith("http://") && !cleanUrl.startsWith("https://") && cleanUrl.contains("soundcloud.com")) {
-                        cleanUrl = "https://$cleanUrl"
-                    }
+                    val urlSecretToken = com.alananasss.kittytune.data.network.PlaylistSecretTokenStore.extractFromUrl(decodedUrl)
+                    val cleanUrl = com.alananasss.kittytune.data.network.PlaylistSecretTokenStore.sanitizeResolveUrl(decodedUrl)
                     val resolvedObject = api.resolveUrl(cleanUrl)
                     val kind = resolvedObject.get("kind")?.asString ?: ""
                     when (kind) {
@@ -851,7 +858,10 @@ import com.alananasss.kittytune.utils.Logger
                             val track = gson.fromJson(resolvedObject, Track::class.java); _playTrack.emit(track); clearSearch()
                         }
                         "playlist", "album" -> {
-                            val playlist = gson.fromJson(resolvedObject, Playlist::class.java); _navigateTo.emit("playlist_detail/${playlist.id}")
+                            val playlist = gson.fromJson(resolvedObject, Playlist::class.java)
+                            com.alananasss.kittytune.data.network.PlaylistSecretTokenStore.remember(playlist.id, playlist.secretToken ?: urlSecretToken)
+                            com.alananasss.kittytune.data.network.PlaylistSecretTokenStore.rememberFromPlaylist(playlist)
+                            _navigateTo.emit("playlist_detail/${playlist.id}")
                         }
                         "user" -> {
                             val user = gson.fromJson(resolvedObject, User::class.java); _navigateTo.emit("profile/${user.id}")
@@ -1608,8 +1618,8 @@ import com.alananasss.kittytune.utils.Logger
                     SearchFilter.ALL -> {
                         val tracksDef = async { try { api.searchTracks(query, limit = 15) } catch (e: Exception) { null } }
                         val usersDef = async { try { api.searchUsers(query, limit = 10) } catch (e: Exception) { null } }
-                        val albumsDef = async { try { api.searchAlbums(query, limit = 12) } catch (e: Exception) { null } }
-                        val playlistsDef = async { try { api.searchPlaylists(query, limit = 8) } catch (e: Exception) { null } }
+                        val albumsDef = async { try { api.searchAlbumsPageMobile(query, limit = 12) } catch (e: Exception) { null } }
+                        val playlistsDef = async { try { api.searchPlaylistsPageMobile(query, limit = 8) } catch (e: Exception) { null } }
     
                         tracksDef.await()?.let { searchResultsTracks.addAll(it.collection); tracksNextUrl = it.next_href }
                         usersDef.await()?.let { searchResultsArtists.addAll(it.collection); artistsNextUrl = it.next_href }
@@ -1626,8 +1636,8 @@ import com.alananasss.kittytune.utils.Logger
                         val response = api.searchUsers(query, limit = 30); searchResultsArtists.addAll(response.collection); artistsNextUrl = response.next_href
                     }
                     SearchFilter.PLAYLISTS -> {
-                        val albumsDef = async { try { api.searchAlbums(query, limit = 15) } catch (e: Exception) { null } }
-                        val playlistsDef = async { try { api.searchPlaylists(query, limit = 25) } catch (e: Exception) { null } }
+                        val albumsDef = async { try { api.searchAlbumsPageMobile(query, limit = 15) } catch (e: Exception) { null } }
+                        val playlistsDef = async { try { api.searchPlaylistsPageMobile(query, limit = 25) } catch (e: Exception) { null } }
                         albumsDef.await()?.let { res ->
                             searchResultsAlbums.addAll(res.collection.map { if (it.isRealAlbum) it else it.copy(isAlbum = true) })
                             albumsNextUrl = res.next_href
@@ -1683,13 +1693,13 @@ import com.alananasss.kittytune.utils.Logger
                         }
                         SearchFilter.PLAYLISTS -> {
                             if (albumsNextUrl != null) {
-                                val response = api.getSearchPlaylistsNextPage(albumsNextUrl!!)
+                                val response = api.getPlaylistsPageMobile(albumsNextUrl!!)
                                 checkRequest()
                                 searchResultsAlbums.addAll(response.collection.map { if (it.isRealAlbum) it else it.copy(isAlbum = true) })
                                 albumsNextUrl = response.next_href
                             }
                             if (playlistsNextUrl != null) {
-                                val response = api.getSearchPlaylistsNextPage(playlistsNextUrl!!)
+                                val response = api.getPlaylistsPageMobile(playlistsNextUrl!!)
                                 checkRequest()
                                 searchResultsPlaylists.addAll(response.collection)
                                 playlistsNextUrl = response.next_href
@@ -2055,7 +2065,7 @@ import com.alananasss.kittytune.utils.Logger
                             val favoriteArtistIds = sourceTracks.mapNotNull { it.user?.id }.distinct().shuffled().take(5)
                             if (favoriteArtistIds.isNotEmpty()) {
                                 val artistAlbums = favoriteArtistIds.map { artistId ->
-                                    async { try { api.getUserAlbums(artistId).collection } catch (e: Exception) { emptyList() } }
+                                    async { try { api.fetchUserAlbumsPageMobile(artistId).collection } catch (e: Exception) { emptyList() } }
                                 }.map { it.await() }.flatten()
                                 finalAlbumList.addAll(artistAlbums)
                             }
@@ -2066,12 +2076,12 @@ import com.alananasss.kittytune.utils.Logger
 
                             if (topGenres.isNotEmpty()) {
                                 val genreAlbums = topGenres.map { genre ->
-                                    async { try { api.searchAlbums(genre, limit = 5).collection } catch (e: Exception) { emptyList() } }
+                                    async { try { api.searchAlbumsPageMobile(genre, limit = 5).collection } catch (e: Exception) { emptyList() } }
                                 }.map { it.await() }.flatten()
                                 finalAlbumList.addAll(genreAlbums)
                             }
                         } catch (e: Exception) {
-                            finalAlbumList.addAll(api.searchAlbums(str("home_top_albums_query"), limit = 10).collection)
+                            finalAlbumList.addAll(api.searchAlbumsPageMobile(str("home_top_albums_query"), limit = 10).collection)
                         }
                         finalAlbumList.distinctBy { it.id }.shuffled().take(10)
                     }
@@ -2212,10 +2222,10 @@ import com.alananasss.kittytune.utils.Logger
             try {
                 coroutineScope {
                     val trendingDef = async { try { api.getCharts(kind = "trending", genre = "soundcloud:genres:all-music").collection.mapNotNull { it.track } } catch(e:Exception){ emptyList() } }
-                    val albumsDef = async { try { api.searchAlbums(str("home_top_albums_query") + " 2026", limit = 10).collection } catch(e:Exception){ emptyList() } }
+                    val albumsDef = async { try { api.searchAlbumsPageMobile(str("home_top_albums_query") + " 2026", limit = 10).collection } catch(e:Exception){ emptyList() } }
                     val hiphopDef = async { try { api.searchTracks("Hip-Hop & Rap", limit = 20).collection } catch(e:Exception){ emptyList() } }
                     val popDef = async { try { api.searchTracks("Pop Music Trending", limit = 20).collection } catch(e:Exception){ emptyList() } }
-                    val electroDef = async { try { api.searchPlaylists("Electro House 2026", limit = 10).collection } catch(e:Exception){ emptyList() } }
+                    val electroDef = async { try { api.searchPlaylistsPageMobile("Electro House 2026", limit = 10).collection } catch(e:Exception){ emptyList() } }
                     val artistsDef = async { try { val l1 = api.searchUsers("Billboard", limit = 5).collection; val l2 = api.searchUsers("Official Music", limit = 5).collection; (l1+l2).distinctBy{it.id}.shuffled() } catch(e:Exception){ emptyList() } }
     
                     val trending = trendingDef.await()
@@ -2336,7 +2346,7 @@ import com.alananasss.kittytune.utils.Logger
                             val fetchedTracksMap = mutableMapOf<Long, Track>()
                             for (chunk in chunkedIds) {
                                 try {
-                                    val tracks = api.getTracksByIds(chunk.joinToString(","))
+                                    val tracks = api.fetchTracksByIdsMobile(chunk)
                                     tracks.forEach { fetchedTracksMap[it.id] = it }
                                 } catch (e: Exception) {
                                     Logger.e("HomeViewModel", "Failed to fetch history tracks chunk", e)

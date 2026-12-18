@@ -1,6 +1,7 @@
 package com.alananasss.kittytune.data.upload
 
 import com.alananasss.kittytune.data.network.RetrofitClient
+import com.alananasss.kittytune.data.network.fetchTrackByIdMobile
 import com.alananasss.kittytune.domain.ArtworkUploadRequest
 import com.alananasss.kittytune.domain.Track
 import kotlin.coroutines.resumeWithException
@@ -300,7 +301,7 @@ class UploadRepository {
         withContext(Dispatchers.IO) {
             runCatching {
                 val cleanId = trackIdOrUrn.substringAfterLast(":")
-                api.getTracksByIds(cleanId).firstOrNull()
+                cleanId.toLongOrNull()?.let { api.fetchTrackByIdMobile(it) }
             }
         }
 

@@ -37,7 +37,7 @@ class ChartHydrationTest {
             "A track with no title is one of the stubs",
         )
         assertTrue(
-            repo.contains("api.getTracksByIds("),
+            repo.contains("api.fetchTracksByIdsMobile("),
             "…and it is asked for by id, which is the only way to get the rest",
         )
     }
@@ -83,7 +83,7 @@ class ChartHydrationTest {
     fun testAFailedFetchDoesNotLoseTheWholeChart() {
         val repo = repository()
         assertTrue(
-            repo.contains("runCatching { api.getTracksByIds"),
+            repo.contains("runCatching { api.fetchTracksByIdsMobile"),
             "One failed batch must not empty the chart: what resolved is still usable",
         )
     }
@@ -95,7 +95,7 @@ class ChartHydrationTest {
         val repo = repository()
         val trending = repo.substringAfter("ChartKind.TRENDING ->").substringBefore("ChartKind.TOP ->")
         assertTrue(
-            !trending.contains("getTracksByIds"),
+            !trending.contains("fetchTracksByIdsMobile"),
             "The trending feed is whole already; hydrating it would be a wasted request",
         )
     }

@@ -283,11 +283,17 @@ object MessagesRepository {
             runCatching {
                 var full = if (url.startsWith("http", ignoreCase = true)) url else "https://$url"
                 if (full.contains("on.soundcloud.com", ignoreCase = true)) full = unshorten(full)
-                val clean = full.substringBefore('?').substringBefore('#')
+                val urlToken = com.alananasss.kittytune.data.network.PlaylistSecretTokenStore.extractFromUrl(full)
+                val clean = com.alananasss.kittytune.data.network.PlaylistSecretTokenStore.sanitizeResolveUrl(full)
                 val obj = api.resolveUrl(clean)
                 when (obj.get("kind")?.asString) {
                     "track" -> MessageAttachment.Song(url, gson.fromJson(obj, Track::class.java))
-                    "playlist", "album" -> MessageAttachment.Set(url, gson.fromJson(obj, Playlist::class.java))
+                    "playlist", "album" -> {
+                        val pl = gson.fromJson(obj, Playlist::class.java)
+                        com.alananasss.kittytune.data.network.PlaylistSecretTokenStore.remember(pl.id, pl.secretToken ?: urlToken)
+                        com.alananasss.kittytune.data.network.PlaylistSecretTokenStore.rememberFromPlaylist(pl)
+                        MessageAttachment.Set(url, pl)
+                    }
                     "user" -> MessageAttachment.Person(url, gson.fromJson(obj, User::class.java))
                     else -> null
                 }

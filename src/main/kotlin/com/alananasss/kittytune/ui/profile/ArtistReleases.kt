@@ -152,7 +152,11 @@ internal suspend fun SoundCloudApi.loadReleaseAlbums(
     limit: Int = 50,
     recentCutoff: LocalDate? = null,
 ): List<Playlist>? {
-    val listing = fetchReleaseData { getUserAlbums(artistId, limit = limit).collection.filterNotNull() } ?: return null
+    val listing = fetchReleaseData {
+        com.alananasss.kittytune.data.network.SoundCloudPlaylistRepository.fetcher
+            .fetchUserAlbums(this, artistId, limit = limit)
+            .collection
+    } ?: return null
     val records = listing.filter { it.id > 0L && it.isRealAlbum && (it.user == null || it.user.id == artistId) }
         .distinctBy { it.id }
     return records.chunked(4).flatMap { batch ->
@@ -166,7 +170,11 @@ internal suspend fun SoundCloudApi.loadReleaseAlbums(
                         if (day == null || day.isBefore(recentCutoff)) return@async record
                     }
 
-                    val details = fetchReleaseData { getPlaylist(record.id) } ?: return@async record
+                    val details = fetchReleaseData {
+                        com.alananasss.kittytune.data.network.SoundCloudPlaylistRepository.fetcher
+                            .fetchPlaylistResult(this@loadReleaseAlbums, com.alananasss.kittytune.data.network.playlistUrnForId(record.id), record.secretToken)
+                            .playlist
+                    } ?: return@async record
                     val tracks = (details.tracks.orEmpty().filterNotNull() + record.tracks.orEmpty().filterNotNull())
                         .distinctBy { it.id }
                     record.copy(tracks = tracks, trackCount = details.trackCount ?: record.trackCount)

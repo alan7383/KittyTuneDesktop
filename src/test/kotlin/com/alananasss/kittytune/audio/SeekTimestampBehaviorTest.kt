@@ -2,7 +2,10 @@ package com.alananasss.kittytune.audio
 
 import com.alananasss.kittytune.data.StreamResolver
 import com.alananasss.kittytune.data.network.RetrofitClient
+import com.alananasss.kittytune.data.network.fetchTracksByIdsMobile
+import com.alananasss.kittytune.data.network.toMobileMediaUrl
 import com.alananasss.kittytune.domain.Track
+import com.alananasss.kittytune.utils.Config
 import kotlinx.coroutines.runBlocking
 import org.bytedeco.javacv.FFmpegFrameGrabber
 import org.bytedeco.javacv.FrameGrabber
@@ -17,7 +20,7 @@ class SeekTimestampBehaviorTest {
     fun testHlsSeekPruningAccuracy() = runBlocking {
         val trackId = 2067917628L
         val api = RetrofitClient.create()
-        val fetched: List<Track> = api.getTracksByIds(trackId.toString())
+        val fetched: List<Track> = api.fetchTracksByIdsMobile(listOf(trackId))
         val track = fetched.firstOrNull()
         assertNotNull(track)
 
@@ -30,16 +33,17 @@ class SeekTimestampBehaviorTest {
         val candidate = transcodings.firstOrNull()
         assertNotNull(candidate)
 
-        val authClient = okhttp3.OkHttpClient()
-        val clientId = "SSdQ80vM8nLPhbDBylHl2JFK6ElhBr9B"
-        val candidateUrlWithAuth = if (!candidate.url.contains("client_id=")) {
-            "${candidate.url}?client_id=$clientId"
-        } else candidate.url
+        val authClient = okhttp3.OkHttpClient.Builder().followRedirects(false).build()
+        val mobileUrl = toMobileMediaUrl(candidate.url)
+        val clientId = if (mobileUrl.contains("api-mobile.soundcloud.com")) Config.OFFICIAL_CLIENT_ID else Config.CLIENT_ID
+        val candidateUrlWithAuth = if (!mobileUrl.contains("client_id=")) {
+            if (mobileUrl.contains("?")) "$mobileUrl&client_id=$clientId" else "$mobileUrl?client_id=$clientId"
+        } else mobileUrl
 
         val streamInfoRequest = okhttp3.Request.Builder().url(candidateUrlWithAuth).build()
-        val streamInfoResponse = authClient.newCall(streamInfoRequest).execute()
-        val bodyStr = streamInfoResponse.body.string()
-        val mediaUrl = org.json.JSONObject(bodyStr).getString("url")
+        val mediaUrl = authClient.newCall(streamInfoRequest).execute().use { resp ->
+            resp.header("Location") ?: org.json.JSONObject(resp.body!!.string()).getString("url")
+        }
 
         val adapter = HlsStreamAdapter(mediaUrl, emptyMap()) { null }
 

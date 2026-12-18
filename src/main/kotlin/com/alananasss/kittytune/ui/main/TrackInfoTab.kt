@@ -56,6 +56,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.ui.graphics.vector.ImageVector
 import coil3.compose.AsyncImage
 import com.alananasss.kittytune.data.network.RetrofitClient
+import com.alananasss.kittytune.data.network.fetchTrackByIdMobile
 import com.alananasss.kittytune.domain.Comment
 import com.alananasss.kittytune.core.trackTextInput
 import com.alananasss.kittytune.domain.Track
@@ -109,8 +110,7 @@ fun TrackInfoTab(vm: PlayerViewModel) {
         scope.launch {
             try {
                 val api = RetrofitClient.create()
-                val tracks = api.getTracksByIds(trackId.toString())
-                fullTrack = tracks.firstOrNull { it.id == trackId }
+                fullTrack = api.fetchTrackByIdMobile(trackId)
             } catch (e: Exception) { e.printStackTrace() }
             finally {
                 isLoading = false

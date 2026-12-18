@@ -78,6 +78,8 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 import com.alananasss.kittytune.data.network.MusixmatchClient
 import com.alananasss.kittytune.data.network.SoundCloudTelemetryTracker
+import com.alananasss.kittytune.data.network.fetchTrackByIdMobile
+import com.alananasss.kittytune.data.network.fetchTracksByIdStringMobile
 import com.alananasss.kittytune.utils.Logger
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -244,7 +246,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
                 remotePeer = peer
                 peer?.snapshot?.let { remote ->
                     viewModelScope.launch(Dispatchers.IO) {
-                        com.alananasss.kittytune.data.sync.RemoteQueueArtwork.fill(remote.queue, remote.currentIndex) { ids -> api.getTracksByIds(ids) }
+                        com.alananasss.kittytune.data.sync.RemoteQueueArtwork.fill(remote.queue, remote.currentIndex) { ids -> api.fetchTracksByIdStringMobile(ids) }
                     }
                 }
                 remotePosition = peer?.position() ?: 0L
@@ -848,8 +850,10 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         viewModelScope.launch {
             try {
                 val api = RetrofitClient.create()
-                val me = api.getMePreferMobile()
-                val online = api.getUserCreatedPlaylists(me.id).collection
+                val online = com.alananasss.kittytune.data.network.SoundCloudPlaylistRepository.fetcher
+                    .fetchMyPlaylistsAndReposts(api)
+                    .created
+                    .map { it.playlist }
                 val currentLocalIds = userPlaylists.map { it.id }.toSet()
                 val newPlaylists = online.filter { !currentLocalIds.contains(it.id) }.map {
                     LocalPlaylist(
@@ -2562,8 +2566,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
 
                 if (finalTrack.source == "soundcloud" && finalTrack.id > 0 && (finalTrack.permalinkUrl.isNullOrEmpty() || finalTrack.user?.avatarUrl.isNullOrEmpty() || finalTrack.playbackCount == 0)) {
                     try {
-                        val fullTracks = api.getTracksByIds(finalTrack.id.toString())
-                        val fullTrack = fullTracks.firstOrNull()
+                        val fullTrack = api.fetchTrackByIdMobile(finalTrack.id, finalTrack.secretToken)
 
                         if (fullTrack != null) {
                             currentTrack = fullTrack
@@ -5311,8 +5314,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
                 (trackToPlay.user?.id == 0L || trackToPlay.media == null || trackToPlay.playbackCount == 0)
             ) {
                 try {
-                    val fullTrackList = api.getTracksByIds(trackToPlay.id.toString())
-                    val fetched = fullTrackList.firstOrNull { it.id == trackToPlay.id }
+                    val fetched = api.fetchTrackByIdMobile(trackToPlay.id, trackToPlay.secretToken)
                     if (fetched != null) {
                         finalTrack = fetched
                     }
@@ -5564,15 +5566,25 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         if (!RadioEligibility.canStartRadio(lastTrack)) return
         isAutoplayRadioLoading = true
         try {
-            val station = api.getTrackStation(lastTrack.id)
+            val station = com.alananasss.kittytune.data.network.SoundCloudPlaylistRepository.fetcher
+                .fetchPlaylistResult(api, com.alananasss.kittytune.data.network.trackStationUrn(lastTrack.id))
+                .playlist
             val partialTracks = station.tracks
             if (!partialTracks.isNullOrEmpty()) {
-                val newTrackIds = partialTracks.map { it.id }.filter { trackId -> _queue.none { it.id == trackId } }
-                if (newTrackIds.isNotEmpty()) {
-                    val unorderedFullTracks = api.getTracksByIds(newTrackIds.joinToString(","))
-                    val trackMap = unorderedFullTracks.associateBy { it.id }
+                val newTracks = partialTracks.filter { track -> _queue.none { it.id == track.id } }
+                if (newTracks.isNotEmpty()) {
+                    val missingIds = newTracks.filter { it.title.isNullOrBlank() || it.user == null }.map { it.id }.distinct()
+                    val hydratedMap = if (missingIds.isNotEmpty()) {
+                        try {
+                            com.alananasss.kittytune.data.network.SoundCloudPlaylistRepository.fetcher
+                                .fetchTracksByIds(api, missingIds)
+                                .associateBy { it.id }
+                        } catch (_: Exception) {
+                            emptyMap()
+                        }
+                    } else emptyMap()
                     val orderedFullTracks = com.alananasss.kittytune.data.BlockManager.filterBlocked(
-                        newTrackIds.mapNotNull { id -> trackMap[id] },
+                        newTracks.mapNotNull { hydratedMap[it.id] ?: it.takeIf { t -> !t.title.isNullOrBlank() } },
                     )
                     _queue.addAll(orderedFullTracks); _originalQueue.addAll(orderedFullTracks); updateQueueState()
                 }

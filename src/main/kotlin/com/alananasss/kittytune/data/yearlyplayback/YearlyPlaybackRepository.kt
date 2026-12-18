@@ -92,7 +92,9 @@ class YearlyPlaybackRepository(
         val playlistJobs = playlistYears.map { yr ->
             async {
                 val exists = runCatching {
-                    val pl = api.getSystemPlaylist("soundcloud:system-playlists:your-playback:$userId:$yr")
+                    val pl = com.alananasss.kittytune.data.network.SoundCloudPlaylistRepository.fetcher
+                        .fetchPlaylistResult(api, "soundcloud:system-playlists:your-playback:$userId:$yr")
+                        .playlist
                     pl.id > 0 || (pl.trackCount ?: 0) > 0 || pl.tracks?.isNotEmpty() == true
                 }.getOrDefault(false)
                 yr to exists
@@ -199,10 +201,13 @@ class YearlyPlaybackRepository(
         if (trimmed.isEmpty()) return@withContext null
         runCatching {
             when {
-                trimmed.startsWith("soundcloud:system-playlists:") -> api.getSystemPlaylist(trimmed)
+                trimmed.startsWith("soundcloud:system-playlists:") ->
+                    com.alananasss.kittytune.data.network.SoundCloudPlaylistRepository.fetcher
+                        .fetchPlaylistResult(api, trimmed).playlist
                 else -> {
                     val id = extractPlaylistId(trimmed)
-                    if (id > 0L) api.getPlaylist(id) else null
+                    if (id > 0L) com.alananasss.kittytune.data.network.SoundCloudPlaylistRepository.fetcher
+                        .fetchPlaylistResult(api, com.alananasss.kittytune.data.network.playlistUrnForId(id)).playlist else null
                 }
             }
         }.onFailure { err ->

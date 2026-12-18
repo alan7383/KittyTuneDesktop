@@ -8,6 +8,7 @@ import androidx.lifecycle.viewModelScope
 import com.alananasss.kittytune.core.Prefs
 import com.alananasss.kittytune.data.ListeningStatsRepository
 import com.alananasss.kittytune.data.network.RetrofitClient
+import com.alananasss.kittytune.data.network.fetchTracksByIdsMobile
 import com.alananasss.kittytune.data.stats.ListeningRecap
 import com.alananasss.kittytune.data.stats.ListeningRecaps
 import com.alananasss.kittytune.data.stats.ListeningReports
@@ -190,7 +191,7 @@ class RecapStoryViewModel : ViewModel() {
         val api = runCatching { RetrofitClient.create() }.getOrNull() ?: return false
         return ListeningStatsRepository.backfillGenres(missing) { ids ->
             ids.chunked(50).flatMap { chunk ->
-                runCatching { api.getTracksByIds(chunk.joinToString(",")) }.getOrDefault(emptyList())
+                runCatching { api.fetchTracksByIdsMobile(chunk) }.getOrDefault(emptyList())
             }.mapNotNull { track -> track.genre?.takeIf { it.isNotBlank() }?.let { track.id to it } }.toMap()
         }
     }

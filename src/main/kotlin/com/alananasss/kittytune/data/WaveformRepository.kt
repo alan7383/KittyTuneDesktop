@@ -5,6 +5,7 @@ import com.alananasss.kittytune.core.AppDirs
 import com.alananasss.kittytune.core.AtomicFiles
 import com.alananasss.kittytune.core.BoundedCache
 import com.alananasss.kittytune.data.network.RetrofitClient
+import com.alananasss.kittytune.data.network.fetchTrackByIdMobile
 import com.alananasss.kittytune.domain.Track
 import com.alananasss.kittytune.utils.Logger
 import kotlinx.coroutines.CancellationException
@@ -165,7 +166,7 @@ object WaveformRepository {
         var url = track.waveformUrl
         if (url.isNullOrBlank() && (track.source == null || track.source == "soundcloud")) {
             url = try {
-                RetrofitClient.create().getTracksByIds(track.id.toString()).firstOrNull()?.waveformUrl
+                RetrofitClient.create().fetchTrackByIdMobile(track.id, track.secretToken)?.waveformUrl
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {

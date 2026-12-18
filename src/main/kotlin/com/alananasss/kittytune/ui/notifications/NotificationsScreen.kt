@@ -94,6 +94,7 @@ import coil3.compose.AsyncImage
 import com.alananasss.kittytune.core.str
 import com.alananasss.kittytune.data.messages.messagingAvailable
 import com.alananasss.kittytune.data.network.RetrofitClient
+import com.alananasss.kittytune.data.network.fetchTrackByIdMobile
 import com.alananasss.kittytune.data.notifications.Activity
 import com.alananasss.kittytune.data.notifications.ActivityFilter
 import com.alananasss.kittytune.data.notifications.ActivityKind
@@ -432,7 +433,7 @@ private fun openActivity(a: Activity, playerViewModel: PlayerViewModel, scope: k
         t.isPlaylist -> t.id?.let { playerViewModel.navigateToPlaylistId = it.toString() }
         else -> t.id?.let { id ->
             scope.launch {
-                val track = runCatching { RetrofitClient.create().getTracksByIds(id.toString()).firstOrNull() }.getOrNull() ?: return@launch
+                val track = runCatching { RetrofitClient.create().fetchTrackByIdMobile(id) }.getOrNull() ?: return@launch
                 val at = a.comment?.trackTimeMs
                 if (at != null && at > 0) playerViewModel.playTrackAtPosition(track, at) else playerViewModel.playPlaylist(listOf(track), 0)
             }

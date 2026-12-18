@@ -12,6 +12,8 @@ import com.alananasss.kittytune.data.drm.SoundCloudDrm
 import com.alananasss.kittytune.data.local.PlayerPreferences
 import com.alananasss.kittytune.data.network.CookieStore
 import com.alananasss.kittytune.data.network.RetrofitClient
+import com.alananasss.kittytune.data.network.fetchTrackByIdMobile
+import com.alananasss.kittytune.data.network.toMobileMediaUrl
 import com.alananasss.kittytune.domain.Track
 import com.alananasss.kittytune.data.spotify.spotifyCatalogTrackId
 import com.alananasss.kittytune.utils.Config
@@ -252,18 +254,6 @@ object StreamResolver {
             }
         }
         val result = withContext(Dispatchers.IO) {
-            var trackToResolve = track
-            if (isNativeSoundCloud(track)) {
-                if (track.id > 0 && (track.media == null || track.media.transcodings.isNullOrEmpty() || track.policy == null)) {
-                    try {
-                        val fetched = RetrofitClient.create().getTracksByIds(track.id.toString())
-                        fetched.firstOrNull { it.id == track.id }?.let { trackToResolve = it }
-                    } catch (_: Exception) {}
-                }
-            }
-
-            val restricted = isRestricted(trackToResolve)
-
             try {
                 val localTrack = DownloadManager.getLocalTrack(track.id)?.takeIf { it.matchesPlayback(track) }
                 if (localTrack != null && localTrack.localAudioPath.isNotEmpty()) {
@@ -275,11 +265,36 @@ object StreamResolver {
             } catch (e: Exception) {
                 e.printStackTrace()
             }
+
+            var trackToResolve = track
+            var alreadyHydrated = false
+            suspend fun hydrateIfNeeded() {
+                if (alreadyHydrated) return
+                if (isNativeSoundCloud(trackToResolve) && trackToResolve.id > 0 &&
+                    (trackToResolve.media == null || trackToResolve.media?.transcodings.isNullOrEmpty() || trackToResolve.policy == null)
+                ) {
+                    alreadyHydrated = true
+                    try {
+                        RetrofitClient.create()
+                            .fetchTrackByIdMobile(trackToResolve.id, trackToResolve.secretToken)
+                            ?.let { trackToResolve = it }
+                    } catch (_: Exception) {}
+                }
+            }
+
             // A track heard before plays from the cache: no network, no stream to expire.
+            // Only hydrate a small cached file when the track's policy is unknown so a restricted
+            // 30 s preview snippet isn't mistaken for a full song.
             if (!forDownload) {
                 val cached = com.alananasss.kittytune.data.cache.AudioCache.lookup(track)
                 if (cached != null) {
-                    val isCachedSnippet = restricted && cached.length() < 1_000_000L
+                    if (cached.length() >= 1_000_000L) {
+                        return@withContext ResolvedStream(cached.absolutePath, source = track.source ?: "cache")
+                    }
+                    if (!isRestricted(trackToResolve) && trackToResolve.policy == null) {
+                        hydrateIfNeeded()
+                    }
+                    val isCachedSnippet = isRestricted(trackToResolve) && cached.length() < 1_000_000L
                     if (isCachedSnippet) {
                         Logger.w("StreamResolver", "Cached file for restricted track '${trackToResolve.title}' is a snippet (${cached.length()} bytes). Evicting from cache.")
                         com.alananasss.kittytune.data.cache.AudioCache.evict(track)
@@ -288,6 +303,9 @@ object StreamResolver {
                     }
                 }
             }
+
+            hydrateIfNeeded()
+            val restricted = isRestricted(trackToResolve)
  
             if (trackKey.source == "local") return@withContext null
             if (isYoutubeTrack(trackToResolve)) {
@@ -338,7 +356,7 @@ object StreamResolver {
                 }
             }
 
-            val scStream = resolveFromSoundCloudWithDrm(trackToResolve, forDownload, allowSnippet = false)
+            val scStream = resolveFromSoundCloudWithDrm(trackToResolve, forDownload, allowSnippet = false, alreadyHydrated = alreadyHydrated)
             if (scStream != null) {
                 scStream
             } else {
@@ -355,7 +373,7 @@ object StreamResolver {
                         ytFallback
                     } else if (restricted && !forDownload) {
                         Logger.w("StreamResolver", "All alternatives failed for restricted track '${trackToResolve.title}', using 30s preview snippet as last resort")
-                        resolveFromSoundCloudWithDrm(trackToResolve, forDownload, allowSnippet = true)
+                        resolveFromSoundCloudWithDrm(trackToResolve, forDownload, allowSnippet = true, alreadyHydrated = alreadyHydrated)
                     } else {
                         null
                     }
@@ -661,7 +679,8 @@ object StreamResolver {
     private suspend fun resolveFromSoundCloudWithDrm(
         track: Track,
         forDownload: Boolean,
-        allowSnippet: Boolean = true
+        allowSnippet: Boolean = true,
+        alreadyHydrated: Boolean = false
     ): ResolvedStream? {
         if (!isNativeSoundCloud(track)) return null
 
@@ -669,10 +688,9 @@ object StreamResolver {
         val api = RetrofitClient.create()
         var trackToUse = track
 
-        if (track.media == null || track.media.transcodings.isNullOrEmpty() || track.policy == null) {
+        if (!alreadyHydrated && (track.media == null || track.media.transcodings.isNullOrEmpty() || track.policy == null)) {
             try {
-                val fetched = api.getTracksByIds(track.id.toString())
-                trackToUse = fetched.firstOrNull { it.id == track.id } ?: return null
+                trackToUse = api.fetchTrackByIdMobile(track.id, track.secretToken) ?: return null
             } catch (e: Exception) {
                 return null
             }
@@ -692,30 +710,37 @@ object StreamResolver {
 
         val qualityPref = prefs.getAudioQuality()
 
-        // Synthesize mobile stream endpoints when track has an id (SoundCloud Android app behavior).
-        // Official SoundCloud Android uses api-mobile.soundcloud.com/tracks/soundcloud:tracks:{id}/streams/https (128k MP3 progressive)
-        // and api-mobile.soundcloud.com/tracks/soundcloud:tracks:{id}/streams/hls (128k MP3 HLS), which works in guest mode and authenticated.
+        // Append legacy mobile /streams/* aliases only when the track's own transcoding list omits
+        // progressive MP3 or MP3 HLS: real `/media/.../stream/*` endpoints resolve ~2x faster.
         val mobileTranscodings = if (trackToUse.id > 0) {
             val trackUrn = "soundcloud:tracks:${trackToUse.id}"
-            listOf(
-                com.alananasss.kittytune.domain.Transcoding(
-                    url = "https://api-mobile.soundcloud.com/tracks/$trackUrn/streams/https",
-                    preset = "mp3_128k",
-                    duration = trackToUse.durationMs,
-                    snipped = false,
-                    format = com.alananasss.kittytune.domain.Format(protocol = "progressive", mimeType = "audio/mpeg")
-                ),
-                com.alananasss.kittytune.domain.Transcoding(
-                    url = "https://api-mobile.soundcloud.com/tracks/$trackUrn/streams/hls",
-                    preset = "mp3_128k_hls",
-                    duration = trackToUse.durationMs,
-                    snipped = false,
-                    format = com.alananasss.kittytune.domain.Format(protocol = "hls", mimeType = "audio/mpeg")
-                )
-            )
+            buildList {
+                if (transcodings.none { it.format?.protocol == "progressive" }) {
+                    add(
+                        com.alananasss.kittytune.domain.Transcoding(
+                            url = "https://api-mobile.soundcloud.com/tracks/$trackUrn/streams/https",
+                            preset = "mp3_128k",
+                            duration = trackToUse.durationMs,
+                            snipped = false,
+                            format = com.alananasss.kittytune.domain.Format(protocol = "progressive", mimeType = "audio/mpeg")
+                        )
+                    )
+                }
+                if (transcodings.none { it.format?.protocol == "hls" && it.format.mimeType?.contains("mpeg") == true }) {
+                    add(
+                        com.alananasss.kittytune.domain.Transcoding(
+                            url = "https://api-mobile.soundcloud.com/tracks/$trackUrn/streams/hls",
+                            preset = "mp3_128k_hls",
+                            duration = trackToUse.durationMs,
+                            snipped = false,
+                            format = com.alananasss.kittytune.domain.Format(protocol = "hls", mimeType = "audio/mpeg")
+                        )
+                    )
+                }
+            }
         } else emptyList()
 
-        val transcodingsWithMobile = (mobileTranscodings + transcodings).distinctBy { it.url }
+        val transcodingsWithMobile = (transcodings + mobileTranscodings).distinctBy { it.url }
 
         // Widevine (`ctr-encrypted-hls`) candidates are only offered once a CDM is registered: the
         // license cannot be answered without one, and a protected fragment without a key is noise.
@@ -755,9 +780,10 @@ object StreamResolver {
 
         for (candidate in candidates) {
             val protocol = candidate.format?.protocol ?: continue
-            val apiUrl = candidate.url ?: continue
+            val apiUrl = toMobileMediaUrl(candidate.url ?: continue)
 
             val isMobileApi = apiUrl.contains("api-mobile.soundcloud.com")
+            if (isMobileApi && candidate.preset == "abr_sq" && protocol == "hls") continue
             fun urlWithClientId(cid: String): String =
                 if (apiUrl.contains("?")) "$apiUrl&client_id=$cid" else "$apiUrl?client_id=$cid"
 
@@ -773,6 +799,7 @@ object StreamResolver {
 
                 if (!streamInfoResponse.isSuccessful && streamInfoResponse.code !in 300..399 && isAuthFailure(streamInfoResponse.code)) {
                     val refreshedToken = SessionManager.awaitFreshAccessToken(staleToken = mutableToken, force = true)
+                    var triedUnauthOfficial = mutableToken.isNullOrEmpty() && primaryClientId == Config.OFFICIAL_CLIENT_ID
                     if (!refreshedToken.isNullOrEmpty() && refreshedToken != mutableToken) {
                         streamInfoResponse.close()
                         streamInfoResponse = null
@@ -782,9 +809,11 @@ object StreamResolver {
                         streamInfoResponse.close()
                         streamInfoResponse = null
                         mutableToken = null
-                        streamInfoResponse = streamClient.newCall(buildStreamInfoRequest(urlWithClientId(Config.CLIENT_ID), null)).execute()
+                        val unauthClientId = if (isMobileApi) Config.OFFICIAL_CLIENT_ID else Config.CLIENT_ID
+                        if (unauthClientId == Config.OFFICIAL_CLIENT_ID) triedUnauthOfficial = true
+                        streamInfoResponse = streamClient.newCall(buildStreamInfoRequest(urlWithClientId(unauthClientId), null)).execute()
                     }
-                    if (!streamInfoResponse.isSuccessful && streamInfoResponse.code !in 300..399 && isAuthFailure(streamInfoResponse.code) && Config.CLIENT_ID != Config.OFFICIAL_CLIENT_ID) {
+                    if (!triedUnauthOfficial && !streamInfoResponse.isSuccessful && streamInfoResponse.code !in 300..399 && isAuthFailure(streamInfoResponse.code) && Config.CLIENT_ID != Config.OFFICIAL_CLIENT_ID) {
                         streamInfoResponse.close()
                         streamInfoResponse = null
                         streamInfoResponse = streamClient.newCall(buildStreamInfoRequest(urlWithClientId(Config.OFFICIAL_CLIENT_ID), null)).execute()
@@ -856,9 +885,20 @@ object StreamResolver {
                     return ResolvedStream(streamInfoUrl, licenseAuthToken, mimeType = resolvedMime, source = "soundcloud")
                 }
 
-                val finalRequest = okhttp3.Request.Builder().url(streamInfoUrl).build()
-                val finalUrl = client.newCall(finalRequest).execute().use { finalResponse ->
-                    if (!finalResponse.isSuccessful) null else finalResponse.request.url.toString()
+                val finalRequest = okhttp3.Request.Builder().url(streamInfoUrl).head().build()
+                val finalResponse = try {
+                    client.newCall(finalRequest).execute()
+                } catch (_: Exception) {
+                    client.newCall(okhttp3.Request.Builder().url(streamInfoUrl).build()).execute()
+                }
+                val finalUrl = finalResponse.use { resp ->
+                    if (!resp.isSuccessful && resp.code !in 300..399) {
+                        if (resp.request.method == "HEAD") {
+                            client.newCall(okhttp3.Request.Builder().url(streamInfoUrl).build()).execute().use { getResp ->
+                                if (!getResp.isSuccessful) null else getResp.request.url.toString()
+                            }
+                        } else null
+                    } else resp.request.url.toString()
                 } ?: continue
                 val finalMime = when {
                     finalUrl.contains(".mp3") -> "audio/mpeg"
@@ -976,7 +1016,7 @@ object StreamResolver {
     private fun buildStreamInfoRequest(url: String, token: String?): okhttp3.Request {
         val isMobileApi = url.contains("api-mobile.soundcloud.com")
         val userAgent = if (isMobileApi) {
-            "SoundCloud/2026.10.28-release (Android 14; Pixel 8)"
+            "SoundCloud/2026.12.04-beta (Android 14; Pixel 8)"
         } else {
             Config.USER_AGENT
         }
@@ -985,6 +1025,10 @@ object StreamResolver {
             .url(url)
             .header("User-Agent", userAgent)
             .header("Accept", if (isMobileApi) "*/*" else "application/json")
+
+        if (isMobileApi) {
+            builder.header("App-Version", "384071")
+        }
 
         if (!isMobileApi) {
             builder.header("Origin", "https://soundcloud.com")

@@ -356,8 +356,9 @@ class GenreDetailViewModel(application: Application) : ViewModel() {
             try {
                 coroutineScope {
                     val popularDef = async { api.searchTracks(query = query, limit = 50).collection }
-                    val communityDef = async { api.searchPlaylists(query = query, limit = 20).collection }
-                    val albumsDef = async { api.searchAlbums(query = query, limit = 20).collection }
+                    val fetcher = com.alananasss.kittytune.data.network.SoundCloudPlaylistRepository.fetcher
+                    val communityDef = async { fetcher.searchPlaylists(api, query = query, limit = 20).collection }
+                    val albumsDef = async { fetcher.searchAlbums(api, query = query, limit = 20).collection }
 
                     popularTracks.addAll(popularDef.await())
 
@@ -387,7 +388,8 @@ class GenreDetailViewModel(application: Application) : ViewModel() {
                 val resolvedUserJson = api.resolveUrl(userUrl)
                 val user = gson.fromJson(resolvedUserJson, User::class.java)
                 if (user.id != 0L) {
-                    val userPlaylistsResponse = api.getUserCreatedPlaylists(userId = user.id, limit = 200)
+                    val userPlaylistsResponse = com.alananasss.kittytune.data.network.SoundCloudPlaylistRepository.fetcher
+                        .fetchUserPlaylists(api, userId = user.id, limit = 200)
                     officialPlaylists.addAll(userPlaylistsResponse.collection.filter { playlist ->
                         playlist.title?.contains(currentGenreQuery, ignoreCase = true) == true
                     })
@@ -873,7 +875,8 @@ class GenrePlaylistsViewModel(application: Application) : ViewModel() {
         nextHref = null
         viewModelScope.launch {
             try {
-                val response = api.searchPlaylists(query, limit = 50)
+                val response = com.alananasss.kittytune.data.network.SoundCloudPlaylistRepository.fetcher
+                    .searchPlaylists(api, query, limit = 50)
                 playlists.addAll(response.collection)
                 nextHref = response.next_href
             } catch (e: Exception) {
@@ -889,7 +892,8 @@ class GenrePlaylistsViewModel(application: Application) : ViewModel() {
         viewModelScope.launch {
             isLoadingMore = true
             try {
-                val response = api.getSearchPlaylistsNextPage(nextHref!!)
+                val response = com.alananasss.kittytune.data.network.SoundCloudPlaylistRepository.fetcher
+                    .getPlaylistsNextPage(api, nextHref!!)
                 playlists.addAll(response.collection)
                 nextHref = response.next_href
             } catch (e: Exception) {

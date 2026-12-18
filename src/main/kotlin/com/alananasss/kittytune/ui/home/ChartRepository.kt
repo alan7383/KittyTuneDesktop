@@ -3,6 +3,7 @@ package com.alananasss.kittytune.ui.home
 import com.alananasss.kittytune.core.BoundedCache
 import com.alananasss.kittytune.core.BoundedSet
 import com.alananasss.kittytune.data.network.SoundCloudApi
+import com.alananasss.kittytune.data.network.fetchTracksByIdsMobile
 import com.alananasss.kittytune.domain.Playlist
 import com.alananasss.kittytune.domain.Track
 import com.google.gson.Gson
@@ -247,7 +248,7 @@ private suspend fun fillInMissingTracks(
     if (missing.isEmpty()) return listed.filter { !it.title.isNullOrBlank() }
 
     val fetched = missing.chunked(ID_BATCH).map { batch ->
-        runCatching { api.getTracksByIds(batch.joinToString(",")) }.getOrDefault(emptyList())
+        runCatching { api.fetchTracksByIdsMobile(batch) }.getOrDefault(emptyList())
     }.flatten().associateBy { it.id }
 
     return listed.mapNotNull { entry ->
