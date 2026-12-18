@@ -6,9 +6,16 @@ import javax.sound.sampled.SourceDataLine
  * Decouples the decode/DSP jitter cushion from the hardware [SourceDataLine] buffer so
  * [OutputGainStage] runs just milliseconds before audio reaches the speakers.
  *
- * The decode worker pushes pre-gain 16-bit PCM into a ~400 ms ring buffer (preserving full
- * tolerance for slow CDN/FFmpeg bursts), while a dedicated writer thread pulls small chunks,
- * applies live [gainProvider] via [outputGain], and feeds a short (~46 ms) [SourceDataLine].
+ * The decode worker pushes pre-gain 16-bit PCM into a ~400 ms ring buffer (the cushion for a slow
+ * CDN read or HLS segment), while a dedicated writer thread pulls small chunks, applies live
+ * [gainProvider] via [outputGain], and feeds a ~186 ms [SourceDataLine].
+ *
+ * The line has to outlast any pause of the writer thread itself. In the Windows native image the
+ * garbage collector stops every thread, and the line used to hold only ~46 ms: a longer pause
+ * emptied it and played as a short gap every so often, whatever the format. Mute and unmute stay
+ * instant anyway: when the gain goes between silent and audible, the line is flushed, so what it
+ * held at the old gain is dropped instead of played (at most ~186 ms, which falls inside the
+ * silence). Other volume changes reach the speakers with the line's delay.
  * Muting, unmuting, and volume changes therefore take effect within tens of milliseconds
  * without discarding or skipping samples, and without touching `FloatControl.Type.MASTER_GAIN`.
  */
@@ -132,7 +139,8 @@ internal class BufferedAudioOutput(
             runCatching { line.stop() }
         }
         if (shouldJoin) {
-            runCatching { writerThread.join(if (drain) 1_500L else 100L) }
+            // Draining plays out whatever the ring still holds, up to RING_MS, before the line closes.
+            runCatching { writerThread.join(if (drain) RING_MS + 1_500L else 100L) }
         }
         closeLineOnce(drain = false)
     }
@@ -162,6 +170,7 @@ internal class BufferedAudioOutput(
 
     private fun runWriter() {
         var shouldDrainLine = false
+        var lastAudible: Boolean? = null
         try {
             while (true) {
                 var stopLine = false
@@ -209,11 +218,18 @@ internal class BufferedAudioOutput(
                 }
 
                 val frames = toRead / channels
+                val targetGain = gainProvider()
+                val audible = targetGain > 0f
+                if (lastAudible != null && audible != lastAudible) {
+                    // Muted or unmuted: what the line holds was rendered at the old gain.
+                    runCatching { line.flush() }
+                }
+                lastAudible = audible
                 val bytes = outputGain.renderChunk(
                     samples = scratchShorts,
                     sampleOffset = 0,
                     frames = frames,
-                    targetGain = gainProvider(),
+                    targetGain = targetGain,
                     outBytes = scratchBytes,
                 )
                 if (aborted || gen != flushGeneration) continue
@@ -242,11 +258,14 @@ internal class BufferedAudioOutput(
     }
 
     companion object {
-        /** Pre-gain software ring buffer (~400 ms at 44.1 kHz) preserving the CDN jitter cushion. */
-        const val DEFAULT_RING_FRAMES = 44100 * 400 / 1000
+        /** How much decoded audio waits ahead of the line: covers a slow CDN read. */
+        const val RING_MS = 400
 
-        /** Hardware line buffer (~46 ms at 44.1 kHz): short enough for snappy mute/volume, safe against timer ticks. */
-        const val HARDWARE_BUFFER_FRAMES = OutputGainStage.CHUNK_FRAMES * 4
+        /** Pre-gain software ring buffer (~400 ms at 44.1 kHz). */
+        const val DEFAULT_RING_FRAMES = 44100 * RING_MS / 1000
+
+        /** Hardware line buffer (~186 ms at 44.1 kHz): outlasts a native-image GC pause of the writer thread. */
+        const val HARDWARE_BUFFER_FRAMES = OutputGainStage.CHUNK_FRAMES * 16
 
         /** Chunk size fed through [OutputGainStage] per write (~5.8 ms at 44.1 kHz). */
         const val DEFAULT_CHUNK_FRAMES = 256

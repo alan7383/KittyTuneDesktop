@@ -74,10 +74,12 @@ class BufferedAudioOutputTest {
     }
 
     @Test
-    fun hardwareBufferIsShortWhileRingKeeps400msCushion() {
+    fun hardwareBufferOutlastsAWriterPauseWhileRingKeeps400msCushion() {
         val hardwareMs = BufferedAudioOutput.HARDWARE_BUFFER_FRAMES * 1000.0 / 44100.0
         val ringMs = BufferedAudioOutput.DEFAULT_RING_FRAMES * 1000.0 / 44100.0
-        assertTrue("Hardware buffer ($hardwareMs ms) should stay <= 50 ms for snappy mute", hardwareMs <= 50.0)
+        // 46 ms was shorter than a native-image GC pause: the line ran dry and the music cut out.
+        assertTrue("Hardware buffer ($hardwareMs ms) must outlast a GC pause of the writer", hardwareMs >= 150.0)
+        assertTrue("Hardware buffer ($hardwareMs ms) should stay well under the old 400 ms", hardwareMs <= 250.0)
         assertTrue("Pre-gain ring buffer ($ringMs ms) must preserve the 400 ms jitter cushion", ringMs >= 399.0)
     }
 
@@ -111,8 +113,11 @@ class BufferedAudioOutputTest {
         assertTrue("Line should drain on clean close", line.drained)
         assertTrue("Line should close on clean close", line.closed)
 
+        // What the hardware line held at the old gain is flushed so mute/unmute are instant;
+        // the pre-gain ring itself loses nothing.
+        assertTrue("Mute and unmute should flush the line", line.flushed)
         val rendered = decodeShorts(line.captured.toByteArray())
-        assertEquals("No samples may be dropped during mute/unmute toggles", input.size, rendered.size)
+        assertEquals("No samples may be dropped from the ring during mute/unmute toggles", input.size, rendered.size)
 
         val phase1End = chunkFrames * chunksPerPhase * 2
         val phase2End = chunkFrames * chunksPerPhase * 2 * 2

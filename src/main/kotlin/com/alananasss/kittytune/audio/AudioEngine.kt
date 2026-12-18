@@ -1716,8 +1716,8 @@ class AudioEngine(private val isolated: Boolean = false) {
         // Leave MASTER_GAIN untouched at its 0 dB default: OpenJDK's DirectAudioDevice.nWrite
         // corrupts audio for gains in (0.99, 1.01) \ {1.0} when GetByteArrayElements pins without
         // copying (GraalVM Native Image). Volume and track trim are applied in [outputGain] inside
-        // [BufferedAudioOutput] right before the short (~46 ms) hardware buffer, while its ~400 ms
-        // pre-gain ring buffer preserves the CDN/GC jitter cushion (#17).
+        // [BufferedAudioOutput] right before the ~186 ms hardware buffer (flushed on mute/unmute so
+        // those stay instant), while its ~400 ms pre-gain ring buffer is the CDN jitter cushion (#17).
         outputGain.reset()
         val line = openPlaybackLine(fmt, BufferedAudioOutput.HARDWARE_BUFFER_FRAMES * outputChannels * 2)
         val created = BufferedAudioOutput(
@@ -1725,7 +1725,7 @@ class AudioEngine(private val isolated: Boolean = false) {
             channels = outputChannels,
             outputGain = outputGain,
             gainProvider = { OutputGainStage.linearGainFor(volume, trackGainDb) },
-            ringFrames = outputSampleRate * 400 / 1000,
+            ringFrames = outputSampleRate * BufferedAudioOutput.RING_MS / 1000,
         )
         if (paused) created.setPaused(true)
         return created
