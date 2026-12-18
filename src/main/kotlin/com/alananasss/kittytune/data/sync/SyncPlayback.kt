@@ -29,6 +29,8 @@ data class PlaybackSnapshot(
     val sleepTimerEndOfTrack: Boolean? = null,
     val durationMs: Long? = null,
     val aiVerdict: ConnectAiVerdict? = null,
+    val pitchEnabled: Boolean? = null,
+    val fixedPitch: Float? = null,
 ) {
     val currentTrack: Track? get() = queue.getOrNull(currentIndex)
     val playbackDurationMs: Long? get() = durationMs?.takeIf { it > 0L }

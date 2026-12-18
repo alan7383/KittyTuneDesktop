@@ -960,8 +960,8 @@ fun FxTile(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SpeedCard(viewModel: PlayerViewModel, allowPitch: Boolean = true) {
-    val state = viewModel.effectsState
-    val local = allowPitch && !viewModel.isRemotePlayback
+    val state = viewModel.playbackControls
+    val local = allowPitch && viewModel.supportsPitchControl
     val isPitchActive = allowPitch && state.isPitchEnabled
     val isLinked = state.isPitchEnabled && state.fixedPitch == null
     var panel by remember { mutableStateOf(false) }
@@ -1019,7 +1019,7 @@ private fun SpeedCard(viewModel: PlayerViewModel, allowPitch: Boolean = true) {
                 )
                 Surface(
                     onClick = { viewModel.togglePitchEnabled(!isPitchActive) },
-                    enabled = allowPitch,
+                    enabled = local,
                     shape = CircleShape,
                     color = pitchContainerColor,
                     contentColor = pitchContentColor
@@ -1147,7 +1147,7 @@ internal fun SpeedPitchDialog(
     onEditRatio: (String) -> Unit = {},
     onDismiss: () -> Unit = {},
 ) {
-    val state = viewModel.effectsState
+    val state = viewModel.playbackControls
     val isLinked = state.isPitchEnabled && state.fixedPitch == null
     val scheme = MaterialTheme.colorScheme
     val rotation = remember { Animatable(0f) }

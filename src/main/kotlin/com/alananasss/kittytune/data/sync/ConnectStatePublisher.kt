@@ -24,6 +24,7 @@ internal class ConnectStatePublisher {
             old.isPlaying != state.isPlaying || old.shuffleEnabled != state.shuffleEnabled ||
             old.repeatMode != state.repeatMode || old.volume != state.volume || old.isLiked != state.isLiked ||
             old.isYourMixActive != state.isYourMixActive || old.speed != state.speed ||
+            old.pitchEnabled != state.pitchEnabled || old.fixedPitch != state.fixedPitch ||
             old.durationMs != state.durationMs || old.aiVerdict != state.aiVerdict ||
             old.sleepTimerEndOfTrack != state.sleepTimerEndOfTrack ||
             (old.sleepTimerRemainingMs == null) != (state.sleepTimerRemainingMs == null) ||
