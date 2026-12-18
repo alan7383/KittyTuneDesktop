@@ -45,6 +45,22 @@ object MyWave {
     /** How many songs one batch adds. */
     const val BATCH_SIZE = 10
 
+    private suspend fun relatedTo(seed: Track): List<Track> = try {
+        api.getRelatedTracks(seed.id, limit = 30).collection
+    } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        emptyList()
+    }
+
+    internal fun recentPair(liked: List<Track>): List<Track> {
+        val count = minOf(RECENT_LIKES, liked.size)
+        if (count < 2) return liked.take(count)
+        val first = kotlin.random.Random.nextInt(count)
+        val second = kotlin.random.Random.nextInt(count - 1)
+        return listOf(liked[first], liked[if (second >= first) second + 1 else second])
+    }
+
     private val api by lazy { RetrofitClient.create() }
 
     /**
@@ -53,13 +69,14 @@ object MyWave {
      */
     suspend fun nextBatch(mode: WaveMode, exclude: Set<Long>, size: Int = BATCH_SIZE): List<Track> = withContext(Dispatchers.IO) {
         val fresh = freshSongs(mode, exclude, size)
-        val familiar = familiarSongs(exclude)
-        val familiarCount = (size * familiarShare(mode)).toInt().coerceAtMost(familiar.size)
+        val familiar by lazy(LazyThreadSafetyMode.NONE) { familiarSongs(exclude) }
+        val quota = (size * familiarShare(mode)).toInt()
+        val familiarCount = if (quota == 0) 0 else quota.coerceAtMost(familiar.size)
         val freshCount = size - familiarCount
 
         val chosenFresh = fresh.take(freshCount)
         // Short of new songs: the gap is filled with favourites rather than left.
-        val chosenFamiliar = familiar.take(familiarCount + (freshCount - chosenFresh.size).coerceAtLeast(0))
+        val chosenFamiliar = if (chosenFresh.size >= size) emptyList() else familiar.take(size - chosenFresh.size)
         WaveTaste.distinctVersions(interleave(chosenFresh, chosenFamiliar))
     }
 
@@ -70,14 +87,15 @@ object MyWave {
      * batch follows into the queue.
      */
     suspend fun quickBatch(mode: WaveMode, exclude: Set<Long>, size: Int = QUICK_SIZE): List<Track> = withContext(Dispatchers.IO) {
-        val familiar = familiarSongs(exclude)
-        val familiarCount = (size * familiarShare(mode)).toInt().coerceAtMost(familiar.size)
+        val familiar by lazy(LazyThreadSafetyMode.NONE) { familiarSongs(exclude) }
+        val quota = (size * familiarShare(mode)).toInt()
+        val familiarCount = if (quota == 0) 0 else quota.coerceAtMost(familiar.size)
         val freshCount = size - familiarCount
         val liked = runCatching { LikeRepository.likedTracks.value }.getOrDefault(emptyList())
         val related = withTimeoutOrNull(QUICK_TIMEOUT_MS) {
             coroutineScope {
-                liked.take(RECENT_LIKES).shuffled().take(2).map { seed ->
-                    async { runCatching { api.getRelatedTracks(seed.id, limit = 30).collection }.getOrDefault(emptyList()) }
+                recentPair(liked).map { seed ->
+                    async { relatedTo(seed) }
                 }.awaitAll().flatten()
             }
         }.orEmpty()
@@ -90,7 +108,7 @@ object MyWave {
         }
         val fresh = pool.distinctBy { it.id }.filter { it.id !in exclude && WaveFeedback.isWelcome(it) }.shuffled()
         val chosenFresh = fresh.take(freshCount)
-        val chosenFamiliar = familiar.take(familiarCount + (freshCount - chosenFresh.size).coerceAtLeast(0))
+        val chosenFamiliar = if (chosenFresh.size >= size) emptyList() else familiar.take(size - chosenFresh.size)
         WaveTaste.distinctVersions(interleave(chosenFresh, chosenFamiliar))
     }
 
@@ -105,7 +123,7 @@ object MyWave {
         val related = withTimeoutOrNull(QUICK_TIMEOUT_MS * 2) {
             coroutineScope {
                 picks.map { seed ->
-                    async { runCatching { api.getRelatedTracks(seed.id, limit = 30).collection }.getOrDefault(emptyList()).shuffled() }
+                    async { relatedTo(seed).shuffled() }
                 }.awaitAll()
             }
         }.orEmpty()
@@ -171,7 +189,7 @@ object MyWave {
      * Favourites spread evenly through the new songs, by their share of the batch, and no artist twice in a row
      * where it can be helped.
      */
-    internal fun interleave(fresh: List<Track>, familiar: List<Track>): List<Track> {
+    internal fun interleave(fresh: List<Track>, familiar: List<Track>, deduplicate: Boolean = true): List<Track> {
         val merged = mutableListOf<Track>()
         val f = fresh.toMutableList()
         val k = familiar.toMutableList()
@@ -187,7 +205,7 @@ object MyWave {
             merged += pool.removeAt(index)
             if (wantFamiliar) familiarUsed++
         }
-        return merged.distinctBy { it.id }
+        return if (deduplicate) merged.distinctBy { it.id } else merged
     }
 
     internal fun artistKey(track: Track): String =

@@ -241,7 +241,7 @@ object MixQueuePlanner {
         profileOf: (T) -> MixPlaylistAnalyzer.MixTrackProfile?,
     ): List<T> {
         if (items.size <= 2) return items
-        val remaining = items.drop(1).toMutableList()
+        val remaining = items.drop(1).mapTo(ArrayList()) { it to profileOf(it) }
         val ordered = ArrayList<T>(items.size)
         ordered.add(items.first())
         var currentProfile = profileOf(items.first())
@@ -250,7 +250,7 @@ object MixQueuePlanner {
             var bestCost = Float.MAX_VALUE
             var bestProfile: MixPlaylistAnalyzer.MixTrackProfile? = null
             for (i in remaining.indices) {
-                val candidateProfile = profileOf(remaining[i])
+                val candidateProfile = remaining[i].second
                 val cost = mixDistance(currentProfile, candidateProfile)
                 if (cost < bestCost) {
                     bestCost = cost
@@ -259,7 +259,7 @@ object MixQueuePlanner {
                 }
             }
             val chosen = remaining.removeAt(bestIndex)
-            ordered.add(chosen)
+            ordered.add(chosen.first)
             currentProfile = bestProfile
         }
         return ordered

@@ -8,6 +8,8 @@ import com.alananasss.kittytune.data.network.RetrofitClient
 import com.alananasss.kittytune.domain.Track
 import com.alananasss.kittytune.utils.Logger
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
@@ -41,7 +43,7 @@ object WaveformRepository {
     }
 
     private val decodedCache = BoundedCache<Long, FullTrackWaveformDecoder.DecodedWaveform>(12)
-    private val inFlightDecodes = ConcurrentHashMap<Long, Boolean>()
+    private val inFlightDecodes = DecodeFlights<FullTrackWaveformDecoder.DecodedWaveform>()
 
     /** Disk format version of `wfdec_*.bin`; a file of another version is ignored. */
     private const val DECODED_CACHE_VERSION = 2
@@ -58,7 +60,13 @@ object WaveformRepository {
         cachedWaveform(trackId)?.let { return it }
 
         // SoundCloud's waveform JSON: real peaks, just coarse. Good enough for the editor.
-        val cloud = runCatching { soundCloudSamples(track) }.getOrNull()
+        val cloud = try {
+            soundCloudSamples(track)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        }
         val durationMs = track.durationMs ?: 0L
         if (cloud != null && cloud.isNotEmpty() && durationMs > 0L) {
             val decoded = FullTrackWaveformDecoder.DecodedWaveform(
@@ -106,61 +114,54 @@ object WaveformRepository {
         track: Track,
         onProgress: ((Float) -> Unit)?,
     ): FullTrackWaveformDecoder.DecodedWaveform? = withContext(Dispatchers.IO) {
-        if (inFlightDecodes.putIfAbsent(track.id, true) != null) {
-            // Another caller is already decoding this track: wait for its result.
-            val startedAt = System.currentTimeMillis()
-            while (currentCoroutineContext().isActive) {
-                decodedCache[track.id]?.let { return@withContext it }
-                if (System.currentTimeMillis() - startedAt > 100_000L || !inFlightDecodes.containsKey(track.id)) break
-                delay(250L)
-            }
-            return@withContext decodedCache[track.id]
-        }
-        try {
-            var best: FullTrackWaveformDecoder.DecodedWaveform? = null
-            var attempts = 0
-            // Up to three passes, each with a freshly resolved stream: the URL can expire between resolve and
-            // decode, and a read can stall mid-song.
-            while (attempts < 3 && currentCoroutineContext().isActive) {
-                attempts++
-                if (attempts > 1) delay(1_500L)
-                val local = runCatching { com.alananasss.kittytune.data.local.AppDatabase.downloadDao.getTrack(track.id) }
-                    .getOrNull()?.localAudioPath?.takeIf { it.isNotBlank() && File(it).exists() }
-                val source = local ?: StreamResolver.resolveStream(track)?.let { raw ->
-                    if (raw.startsWith("metrofuse-deezer://")) {
-                        com.alananasss.kittytune.audio.providers.deezer.DeezerAudioProxy.getPlayableUrlFromDeezerUri(raw)
-                    } else raw
+        inFlightDecodes.run(track.id) {
+            decodedCache[track.id]?.let { return@run it }
+            val job = currentCoroutineContext()[kotlinx.coroutines.Job]
+            try {
+                var best: FullTrackWaveformDecoder.DecodedWaveform? = null
+                var attempts = 0
+                // Up to three passes, each with a freshly resolved stream: the URL can expire between resolve and
+                // decode, and a read can stall mid-song.
+                while (attempts < 3 && currentCoroutineContext().isActive) {
+                    attempts++
+                    if (attempts > 1) delay(1_500L)
+                    val local = runCatching { com.alananasss.kittytune.data.local.AppDatabase.downloadDao.getTrack(track.id) }
+                        .getOrNull()?.localAudioPath?.takeIf { it.isNotBlank() && File(it).exists() }
+                    val source = local ?: StreamResolver.resolveStream(track)?.let { raw ->
+                        if (raw.startsWith("metrofuse-deezer://")) {
+                            com.alananasss.kittytune.audio.providers.deezer.DeezerAudioProxy.getPlayableUrlFromDeezerUri(raw)
+                        } else raw
+                    }
+                    if (source.isNullOrBlank()) {
+                        Logger.w(TAG, "No stream to decode a waveform from for track ${track.id} (attempt $attempts)")
+                        continue
+                    }
+                    val decoded = FullTrackWaveformDecoder.decodePeaks(
+                        source = source,
+                        headers = if (local != null) emptyMap() else MusicManager.player.buildHeaders(track),
+                        durationHintMs = track.durationMs ?: 0L,
+                        shouldCancel = { job?.isActive == false },
+                        onProgress = onProgress,
+                    ) ?: continue
+                    if (decoded.complete) { best = decoded; break }
+                    // A partial pass is still worth showing if nothing better arrives.
+                    if (best == null || decoded.durationMs > best.durationMs) best = decoded
                 }
-                if (source.isNullOrBlank()) {
-                    Logger.w(TAG, "No stream to decode a waveform from for track ${track.id} (attempt $attempts)")
-                    continue
+                // Only a complete pass may become the track's waveform.
+                if (best != null && best.complete) {
+                    decodedCache[track.id] = best
+                    runCatching { storeOnDisk(track.id, best) }
                 }
-                val decoded = FullTrackWaveformDecoder.decodePeaks(
-                    source = source,
-                    headers = if (local != null) emptyMap() else MusicManager.player.buildHeaders(track),
-                    durationHintMs = track.durationMs ?: 0L,
-                    shouldCancel = { false },
-                    onProgress = onProgress,
-                ) ?: continue
-                if (decoded.complete) { best = decoded; break }
-                // A partial pass is still worth showing if nothing better arrives.
-                if (best == null || decoded.durationMs > best.durationMs) best = decoded
+                best
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Logger.w(TAG, "Waveform decode failed for track ${track.id}: ${e.message}")
+                null
             }
-            // Only a complete pass may become the track's waveform.
-            if (best != null && best.complete) {
-                decodedCache[track.id] = best
-                runCatching { storeOnDisk(track.id, best) }
-            }
-            best
-        } catch (e: Exception) {
-            Logger.w(TAG, "Waveform decode failed for track ${track.id}: ${e.message}")
-            null
-        } finally {
-            inFlightDecodes.remove(track.id)
         }
     }
 
-    /** SoundCloud's own waveform for the track, looked up by id when the track came without its url. */
     private suspend fun soundCloudSamples(track: Track, timeoutMs: Long? = null): FloatArray? = withContext(Dispatchers.IO) {
         var url = track.waveformUrl
         if (url.isNullOrBlank() && (track.source == null || track.source == "soundcloud")) {
@@ -247,5 +248,37 @@ internal fun pruneWaveformFiles(directory: File, maxBytes: Long) {
         if (bytes <= maxBytes) break
         val length = file.length()
         if (file.delete()) bytes -= length
+    }
+}
+
+internal class DecodeFlights<T> {
+    private val pending = ConcurrentHashMap<Long, CompletableDeferred<T?>>()
+
+    suspend fun run(id: Long, decode: suspend () -> T?): T? {
+        while (true) {
+            currentCoroutineContext().ensureActive()
+            val mine = CompletableDeferred<T?>()
+            val owner = pending.putIfAbsent(id, mine)
+            if (owner != null) {
+                try {
+                    return owner.await()
+                } catch (e: CancellationException) {
+                    currentCoroutineContext().ensureActive()
+                    continue
+                }
+            }
+            try {
+                val value = decode()
+                currentCoroutineContext().ensureActive()
+                mine.complete(value)
+                return value
+            } catch (e: Throwable) {
+                pending.remove(id, mine)
+                mine.completeExceptionally(e)
+                throw e
+            } finally {
+                pending.remove(id, mine)
+            }
+        }
     }
 }
