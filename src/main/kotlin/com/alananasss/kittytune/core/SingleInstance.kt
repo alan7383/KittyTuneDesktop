@@ -32,7 +32,7 @@ private interface WinUser32Bridge : com.sun.jna.win32.StdCallLibrary {
  *
  * The request travels over a loopback socket whose port is written next to the lock. Anything local
  * could connect to it, so it understands two messages and all they can do is raise the window and
- * queue existing files for playback: `SHOW`, or `OPEN` followed by one path per line.
+ * queue existing files or links for playback: `SHOW`, or `OPEN` followed by one path or link per line.
  */
 object SingleInstance {
     private const val SHOW_COMMAND = "SHOW"
@@ -77,7 +77,8 @@ object SingleInstance {
             listOf(OPEN_COMMAND) + filesToOpen.map { raw ->
                 val trimmed = raw.trim().removeSurrounding("\"")
                 if (com.alananasss.kittytune.data.together.TogetherLinks.isCustomSchemeUri(trimmed) ||
-                    com.alananasss.kittytune.data.together.TogetherLinks.isTogetherUri(trimmed)
+                    com.alananasss.kittytune.data.together.TogetherLinks.isTogetherUri(trimmed) ||
+                    com.alananasss.kittytune.data.sharing.ShareLinks.isSoundCloudLink(trimmed)
                 ) {
                     trimmed
                 } else {

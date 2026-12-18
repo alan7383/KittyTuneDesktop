@@ -510,6 +510,10 @@
         @DELETE("https://api-mobile.soundcloud.com/follows/users/soundcloud:users:{userId}")
         suspend fun unfollowUser(@Path("userId") userId: Long): retrofit2.Response<Unit>
 
+        /** Who shared a link: `{"token": <si>}` → the sharer's user, 404 when unknown (SharerFetcher). */
+        @POST("https://api-mobile.soundcloud.com/sharer-id/identify-sharer")
+        suspend fun identifySharer(@Body body: Map<String, String>): retrofit2.Response<com.google.gson.JsonElement>
+
         @GET("https://api.soundcloud.com/me/followings/{userId}")
         suspend fun checkFollowState(@Path("userId") userId: Long): retrofit2.Response<Unit>
 

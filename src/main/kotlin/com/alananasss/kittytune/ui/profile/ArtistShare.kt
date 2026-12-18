@@ -83,6 +83,8 @@ internal class ArtistShareCard(
     val facts: List<String>,
     val avatarUrl: String?,
     val link: String,
+    /** Set for SoundCloud profiles: "Copy link" then offers the short link and "show it's me". */
+    val shareable: com.alananasss.kittytune.data.sharing.ShareLinks.Shareable? = null,
 )
 
 /** The card's three looks, all from the portrait's colour: its light tonal scheme, its dark one, and full colour. */
@@ -207,8 +209,14 @@ internal fun ArtistShareDialog(card: ArtistShareCard, onDismiss: () -> Unit, can
                     }
                     OutlinedButton(
                         onClick = {
-                            com.alananasss.kittytune.core.AppClipboard.setText(card.link)
-                            Toaster.confirm(str("artist_link_copied"))
+                            val shareable = card.shareable
+                            if (shareable != null) {
+                                onDismiss()
+                                com.alananasss.kittytune.ui.share.CopyLink.request(shareable, card.link)
+                            } else {
+                                com.alananasss.kittytune.core.AppClipboard.setText(card.link)
+                                Toaster.confirm(str("artist_link_copied"))
+                            }
                         },
                         shapes = ButtonDefaults.shapes(),
                         modifier = Modifier.fillMaxWidth().height(48.dp),
@@ -402,5 +410,7 @@ internal fun rememberArtistShareCard(user: com.alananasss.kittytune.domain.User,
         facts = facts,
         avatarUrl = portrait,
         link = link,
+        shareable = if (profileViewModel.isSpotifyProfile || profileViewModel.isExternalProfile) null
+        else com.alananasss.kittytune.ui.share.CopyLink.shareableOf(user.copy(permalinkUrl = link)),
     )
 }

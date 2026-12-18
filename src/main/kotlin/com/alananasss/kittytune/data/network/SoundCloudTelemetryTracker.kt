@@ -534,6 +534,69 @@ object SoundCloudTelemetryTracker {
         }
     }
 
+    /**
+     * Tells SoundCloud that the signed-in user shared [entityUrn] under [sharingId], so the link
+     * names them when it is opened (`sharer-id/identify-sharer`). This is the official app's
+     * `share` click (UIEvent.fromSocialShare: click_category engagement, click_attributes
+     * sharing_id), sent straight away rather than queued: the user just asked for their name on
+     * the link they are about to paste. It goes out whatever the listening-history settings say,
+     * because it only happens when the user ticks "show it's me" for this one link.
+     */
+    suspend fun reportShare(entityUrn: String, sharingId: String, clickTarget: String = "clipboard"): Boolean {
+        if (TokenManager.isGuestMode()) return false
+        val token = TokenManager.getAccessToken()?.takeIf { it.isNotBlank() && it != "null" } ?: return false
+        val userId = if (currentUserId > 0L) currentUserId else prefs().getCachedUserId()
+        if (userId <= 0L) return false
+        val now = System.currentTimeMillis()
+        val payload = linkedMapOf<String, Any>(
+            "client_id" to APP_ID,
+            "session_id" to sessionId,
+            "anonymous_id" to Config.getOrCreateSoundCloudDeviceId(),
+            "ts" to now,
+            "connection_type" to "wifi",
+            "app_version" to APP_VERSION_CODE,
+            "user" to "soundcloud:users:$userId",
+            "click_category" to "engagement",
+            "page_name" to when {
+                entityUrn.startsWith("soundcloud:playlists:") -> "playlists:main"
+                entityUrn.startsWith("soundcloud:users:") -> "users:main"
+                else -> "tracks:main"
+            },
+            "click_object" to entityUrn,
+            "click_name" to "share",
+            "click_target" to clickTarget,
+            "click_attributes" to linkedMapOf("overflow_menu" to true, "sharing_id" to sharingId),
+        )
+        val event = linkedMapOf(
+            "event" to "click",
+            "version" to BOOGALOO_VERSION,
+            "event-id" to UUID.randomUUID().toString(),
+            "payload" to payload,
+        )
+        val sentAt = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US)
+            .apply { timeZone = TimeZone.getTimeZone("UTC") }
+            .format(Date(now))
+        val body = com.google.gson.JsonObject().apply {
+            add("events", com.google.gson.JsonArray().apply { add(gson.toJsonTree(event)) })
+            addProperty("sent_at", sentAt)
+        }.toString()
+        val request = Request.Builder()
+            .url(TELEMETRY_URL)
+            .header("User-Agent", userAgent())
+            .header("Content-Type", "application/json; charset=utf-8")
+            .header("Authorization", "OAuth $token")
+            .post(body.toRequestBody(JSON_MEDIA_TYPE))
+            .build()
+        return kotlinx.coroutines.withContext(Dispatchers.IO) {
+            runCatching {
+                ProxyManager.getOkHttpClient().newCall(request).execute().use { it.isSuccessful }
+            }.getOrElse {
+                println("[$TAG] Share report failed: ${it.message}")
+                false
+            }
+        }
+    }
+
     /** Sends everything queued now, ignoring any back-off. */
     fun flushNow() {
         backoffMs = 0L

@@ -4361,13 +4361,11 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
     }
 
     fun shareTrack(track: Track) {
-        val urlToShare = track.permalinkUrl ?: "https://soundcloud.com/tracks/${track.id}"
-        try {
-            com.alananasss.kittytune.core.AppClipboard.setText(urlToShare)
-            com.alananasss.kittytune.core.Toaster.confirm(str("artist_link_copied"))
-        } catch (e: Exception) {
-            e.printStackTrace()
-        }
+        // SoundCloud tracks get the copy dialog (short link, "show it's me"); anything else is copied as is.
+        com.alananasss.kittytune.ui.share.CopyLink.request(
+            com.alananasss.kittytune.ui.share.CopyLink.shareableOf(track),
+            track.permalinkUrl ?: "https://soundcloud.com/tracks/${track.id}",
+        )
         showMenuSheet = false
     }
 
@@ -7453,14 +7451,11 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
     }
 
     fun sharePlaylist(playlist: Playlist) {
-        val urlToShare = playlist.permalinkUrl ?: "https://soundcloud.com/playlists/${playlist.id}"
-        // Desktop "share" = copy the link to the clipboard + toast (same as shareTrack).
-        try {
-            com.alananasss.kittytune.core.AppClipboard.setText(urlToShare)
-            com.alananasss.kittytune.core.Toaster.confirm(str("artist_link_copied"))
-        } catch (e: Exception) {
-            e.printStackTrace()
-        }
+        // Desktop "share" = the copy dialog for a SoundCloud playlist, the plain link otherwise.
+        com.alananasss.kittytune.ui.share.CopyLink.request(
+            com.alananasss.kittytune.ui.share.CopyLink.shareableOf(playlist),
+            playlist.permalinkUrl ?: "https://soundcloud.com/playlists/${playlist.id}",
+        )
         showPlaylistMenuSheet = false
     }
 

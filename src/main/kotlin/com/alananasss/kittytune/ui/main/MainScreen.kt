@@ -420,6 +420,12 @@ private fun MainAccountScreen(playerViewModel: PlayerViewModel) {
     }
 
     androidx.compose.runtime.LaunchedEffect(Unit) {
+        com.alananasss.kittytune.core.SoundCloudLinkRequests.requests.collect { url ->
+            homeViewModel.openSoundCloudLink(url)
+        }
+    }
+
+    androidx.compose.runtime.LaunchedEffect(Unit) {
         homeViewModel.playTrack.collect { track ->
             playerViewModel.playPlaylist(listOf(track), 0)
         }
@@ -1863,6 +1869,15 @@ private fun MainAccountScreen(playerViewModel: PlayerViewModel) {
     // "Send in a message" from any menu: the conversations to pick from, or someone found with @.
     com.alananasss.kittytune.ui.messages.SendToOverlay(playerViewModel.currentUserId)
     com.alananasss.kittytune.ui.profile.passport.PassportViewerOverlay()
+
+    // "Copy link" with its short-link and "show it's me" choices, and who shared an opened link.
+    com.alananasss.kittytune.ui.share.CopyLinkDialogHost()
+    Box(
+        modifier = Modifier.fillMaxSize().padding(top = 56.dp, start = 16.dp, end = 16.dp),
+        contentAlignment = Alignment.TopCenter,
+    ) {
+        com.alananasss.kittytune.ui.share.SharedByNoticeHost(onOpenProfile = { id -> playerViewModel.navigateToArtist(id) })
+    }
 
     // Notices about protected tracks, floating above the player bar.
     Box(

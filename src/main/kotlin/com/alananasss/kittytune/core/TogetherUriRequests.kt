@@ -40,10 +40,25 @@ object TogetherUriRequests {
             if (submitUri(trimmed) || TogetherLinks.isCustomSchemeUri(trimmed)) {
                 continue
             }
+            // SoundCloud links handed to the app ("Open with", a shortcut, the command line) open in it,
+            // short on.soundcloud.com links included.
+            if (com.alananasss.kittytune.data.sharing.ShareLinks.isSoundCloudLink(trimmed)) {
+                SoundCloudLinkRequests.submit(trimmed)
+                continue
+            }
             filePaths.add(trimmed)
         }
         if (filePaths.isNotEmpty()) {
             OpenFileRequests.submit(filePaths)
         }
     }
+}
+
+/** SoundCloud links to open, from the command line or forwarded by a second launch. */
+object SoundCloudLinkRequests {
+    private val channel = Channel<String>(Channel.UNLIMITED)
+
+    val requests: Flow<String> = channel.receiveAsFlow()
+
+    fun submit(url: String): Boolean = channel.trySend(url).isSuccess
 }

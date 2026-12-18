@@ -745,7 +745,8 @@ import com.alananasss.kittytune.utils.Logger
 
             val trimmed = query.trim()
 
-            val isSoundCloudUrl = trimmed.contains("soundcloud.com") || trimmed.startsWith("soundcloud:")
+            val isSoundCloudUrl = trimmed.contains("soundcloud.com") || trimmed.startsWith("soundcloud:") ||
+                com.alananasss.kittytune.data.sharing.ShareLinks.isSoundCloudLink(trimmed)
             val isSpotifyUrl = trimmed.contains("open.spotify.com") || trimmed.contains("spotify.link") ||
                     trimmed.startsWith("spotify:") || trimmed.startsWith("spotify_") || trimmed.startsWith("station_spotify:")
             val isYoutubeUrl = trimmed.contains("youtube.com") || trimmed.contains("youtu.be") || trimmed.startsWith("yt_radio:")
@@ -809,15 +810,26 @@ import com.alananasss.kittytune.utils.Logger
             }
         }
     
+        /** Opens a SoundCloud link that came from outside the search box (command line, another launch). */
+        fun openSoundCloudLink(url: String) {
+            val trimmed = url.trim()
+            handleSoundCloudUrl(com.alananasss.kittytune.data.sharing.ShareLinks.appUriToUrn(trimmed) ?: trimmed)
+        }
+
         private fun handleSoundCloudUrl(url: String) {
             isSearchLoading = true
             clearSearchResults()
             viewModelScope.launch {
                 try {
-                    var processedUrl = url
-                    if (url.contains("on.soundcloud.com")) {
+                    // on.soundcloud.com and the old soundcloud.app.goo.gl links stand for a long link,
+                    // expanded through shrinklink like the official app's LinkResolver.
+                    var processedUrl = com.alananasss.kittytune.data.sharing.ShareLinks.expand(url)
+                    if (processedUrl == url && url.contains("on.soundcloud.com")) {
                         processedUrl = unshortenUrl(url)
                     }
+                    // m.soundcloud.com and www. pages are the same items as soundcloud.com.
+                    processedUrl = processedUrl.replace(Regex("""^(https?://)(m\.|www\.)soundcloud\.com""", RegexOption.IGNORE_CASE), "$1soundcloud.com")
+                    val sharedUrl = processedUrl
                     val decodedUrl = try { URLDecoder.decode(processedUrl, "UTF-8") } catch (e: Exception) { processedUrl }
                     val stationTrackRegex = Regex("track-stations:(\\d+)")
                     val stationArtistRegex = Regex("artist-stations:(\\d+)")
@@ -856,14 +868,17 @@ import com.alananasss.kittytune.utils.Logger
                     when (kind) {
                         "track" -> {
                             val track = gson.fromJson(resolvedObject, Track::class.java); _playTrack.emit(track); clearSearch()
+                            com.alananasss.kittytune.ui.share.SharedByNotice.announce(sharedUrl, com.alananasss.kittytune.data.sharing.ShareLinks.Kind.TRACK)
                         }
                         "playlist", "album" -> {
+                            com.alananasss.kittytune.ui.share.SharedByNotice.announce(sharedUrl, com.alananasss.kittytune.data.sharing.ShareLinks.Kind.PLAYLIST)
                             val playlist = gson.fromJson(resolvedObject, Playlist::class.java)
                             com.alananasss.kittytune.data.network.PlaylistSecretTokenStore.remember(playlist.id, playlist.secretToken ?: urlSecretToken)
                             com.alananasss.kittytune.data.network.PlaylistSecretTokenStore.rememberFromPlaylist(playlist)
                             _navigateTo.emit("playlist_detail/${playlist.id}")
                         }
                         "user" -> {
+                            com.alananasss.kittytune.ui.share.SharedByNotice.announce(sharedUrl, com.alananasss.kittytune.data.sharing.ShareLinks.Kind.USER)
                             val user = gson.fromJson(resolvedObject, User::class.java); _navigateTo.emit("profile/${user.id}")
                         }
                         "system-playlist" -> {

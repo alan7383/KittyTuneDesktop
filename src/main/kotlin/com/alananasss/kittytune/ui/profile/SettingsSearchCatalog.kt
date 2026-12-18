@@ -697,6 +697,12 @@ internal fun buildSettingsSearchCatalog(os: String): List<SettingsSearchEntry> =
         control("sc_telemetry_contexts_title", "sc_telemetry_contexts_sub")
         control("sc_telemetry_source_title", "sc_telemetry_source_sub")
     }
+    controls(SHARING_LINKS.place) {
+        control("share_link_shorten", "share_link_shorten_desc", icon = Icons.Rounded.Link, aliases = listOf("short link", "on.soundcloud.com", "lien court", "raccourcir", "короткая ссылка"))
+        control("share_link_attach_name", icon = Icons.Rounded.Badge, aliases = listOf("shared by", "username", "partagé par", "pseudo", "si"))
+        control("share_link_with_text", "share_link_with_text_desc", icon = Icons.Rounded.Notes, aliases = listOf("share text", "message", "texte"))
+        control("share_link_ask", "share_link_ask_desc", icon = Icons.Rounded.TouchApp, aliases = listOf("copy link", "copier le lien", "dialog", "popup"))
+    }
     controls(NETWORK_ZAPRET.place) {
         control("zapret_choose")
         control("zapret_detect")

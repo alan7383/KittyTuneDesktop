@@ -259,6 +259,8 @@ internal enum class SettingsSubPage(
 
     // Privacy
     PRIVACY_TELEMETRY(SettingsCategory.PRIVACY, "sc_telemetry_title", "sc_telemetry_entry_sub", Icons.Rounded.CloudUpload),
+    // Next to telemetry: both decide what goes to SoundCloud under the user's name.
+    SHARING_LINKS(SettingsCategory.PRIVACY, "settings_sharing_links", "settings_sharing_links_sub", Icons.Rounded.Link),
 
     // Misc
     MISC_GENERAL(SettingsCategory.MISC, "settings_cat_general", "misc_general_sub", Icons.Rounded.Tune),
@@ -359,6 +361,7 @@ private fun SettingsPageContent(
         SettingsSubPage.SYNC_ADVANCED -> SyncAdvancedPage()
 
         // Network subpages
+        SettingsSubPage.SHARING_LINKS -> SharingLinksPage()
         SettingsSubPage.NETWORK_PROXY -> ProxySettingsScreen(onBackClick = null)
         SettingsSubPage.NETWORK_ZAPRET -> ZapretSection()
 

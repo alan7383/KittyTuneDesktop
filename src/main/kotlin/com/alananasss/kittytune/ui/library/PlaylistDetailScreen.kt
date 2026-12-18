@@ -2187,8 +2187,28 @@ fun PlaylistDetailScreen(
                                 }
                                 if (shareUrl.isNotEmpty()) {
                                     PlaylistMenuRow(onClick = {
-                                            com.alananasss.kittytune.core.AppClipboard.set(StringSelection(shareUrl))
-                                            com.alananasss.kittytune.core.Toaster.confirm(str("artist_link_copied"))
+                                            // A real SoundCloud playlist gets the copy dialog; stations, likes and radios are copied as is.
+                                            val soundCloudPlaylist = currentIdLong > 0 && !isLocalPlaylist && !isYoutubeRadio &&
+                                                !isSystemPlaylist && !playlistId.startsWith("station") &&
+                                                !playlistId.startsWith("liked_by:") && playlistId != "likes" &&
+                                                com.alananasss.kittytune.data.sharing.ShareLinks.isSoundCloudLink(shareUrl)
+                                            if (soundCloudPlaylist) {
+                                                com.alananasss.kittytune.ui.share.CopyLink.request(
+                                                    com.alananasss.kittytune.data.sharing.ShareLinks.Shareable(
+                                                        com.alananasss.kittytune.data.sharing.ShareLinks.Kind.PLAYLIST,
+                                                        currentIdLong,
+                                                        shareUrl,
+                                                        playlistUser?.numericId,
+                                                        com.alananasss.kittytune.data.network.PlaylistSecretTokenStore.getForId(currentIdLong),
+                                                        title = playlistTitle,
+                                                        artist = playlistUser?.username,
+                                                    ),
+                                                    shareUrl,
+                                                )
+                                            } else {
+                                                com.alananasss.kittytune.core.AppClipboard.set(StringSelection(shareUrl))
+                                                com.alananasss.kittytune.core.Toaster.confirm(str("artist_link_copied"))
+                                            }
                                             showOptionsMenu = false
                                         }) { Text(str("cover_copy_link")) }
                                 }
