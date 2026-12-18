@@ -2017,6 +2017,8 @@
     <string name="lib_no_results_hint">Versuche es mit einem anderen Suchbegriff.</string>
     <string name="lib_open_tooltip">Bibliothek öffnen</string>
     <string name="lib_playlist_create_failed">Playlist konnte nicht erstellt werden</string>
+    <string name="lib_playlist_create_failed_sc">SoundCloud hat die Playlist nicht erstellt. Deiner Mediathek wurde nichts hinzugefügt. Prüfe deine Verbindung und versuche es erneut.</string>
+    <string name="lib_playlist_create_blocked_sc">Der Bot-Schutz von SoundCloud hat die Anfrage blockiert. Deiner Mediathek wurde nichts hinzugefügt. Versuche es gleich noch einmal.</string>
     <string name="lib_playlist_created">Playlist erstellt</string>
     <string name="lib_playlist_public">Öffentlich</string>
     <string name="lib_playlist_public_desc">Für jeden auf SoundCloud sichtbar</string>

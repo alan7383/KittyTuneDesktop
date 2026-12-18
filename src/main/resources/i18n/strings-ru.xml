@@ -759,6 +759,8 @@
     <string name="lib_offline_mode">Офлайн</string>
     <string name="lib_open_tooltip">Открыть библиотеку</string>
     <string name="lib_playlist_create_failed">Не удалось создать плейлист</string>
+    <string name="lib_playlist_create_failed_sc">SoundCloud не создал плейлист. В библиотеку ничего не добавлено. Проверьте подключение и попробуйте снова.</string>
+    <string name="lib_playlist_create_blocked_sc">Защита SoundCloud от ботов заблокировала запрос. В библиотеку ничего не добавлено. Попробуйте ещё раз через минуту.</string>
     <string name="lib_playlist_created">Плейлист создан</string>
     <string name="lib_playlist_public">Публичный</string>
     <string name="lib_playlist_public_desc">Виден всем в SoundCloud</string>

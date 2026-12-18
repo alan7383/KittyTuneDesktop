@@ -7542,14 +7542,14 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
 
     fun createAndAddToPlaylist(name: String, track: Track) {
         viewModelScope.launch {
-            val id = withContext(Dispatchers.IO) { DownloadManager.createUserPlaylist(name) }
+            val id = createPlaylistOrReport(name) ?: return@launch
             addToPlaylist(id, track, name)
         }
     }
 
     fun createAndAddTracksToPlaylist(name: String, tracks: List<Track>) {
         viewModelScope.launch(Dispatchers.IO) {
-            val id = DownloadManager.createUserPlaylist(name)
+            val id = createPlaylistOrReport(name) ?: return@launch
             DownloadManager.addTracksToPlaylistBulk(id, tracks)
             withContext(Dispatchers.Main) {
                 quickAddPlaylist.remember(id, name, accountForQuickAdd)
@@ -7557,6 +7557,24 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
                 emitUiEvent(str("success_generic"))
             }
         }
+    }
+
+    /** Signed in, a playlist SoundCloud refused is not made at all: the user is told and nothing is added. */
+    private suspend fun createPlaylistOrReport(name: String): Long? = try {
+        withContext(Dispatchers.IO) { DownloadManager.createUserPlaylist(name) }
+    } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Logger.e("PlayerVM", "Playlist creation failed", e)
+        withContext(Dispatchers.Main) {
+            emitUiEvent(
+                str(
+                    if ((e as? DownloadManager.PlaylistCreateException)?.blockedBySoundCloud == true) "lib_playlist_create_blocked_sc"
+                    else "lib_playlist_create_failed_sc"
+                )
+            )
+        }
+        null
     }
 
     fun toggleTrackLike(track: Track) {

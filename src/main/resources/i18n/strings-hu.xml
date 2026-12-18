@@ -750,6 +750,8 @@
     <string name="lib_offline_mode">Offline mód • Csak helyi adatok</string>
     <string name="lib_open_tooltip">Könyvtár megnyitása</string>
     <string name="lib_playlist_create_failed">Nem sikerült létrehozni a playlistet</string>
+    <string name="lib_playlist_create_failed_sc">A SoundCloud nem hozta létre a playlistet. Semmi sem került a könyvtáradba. Ellenőrizd a kapcsolatot, és próbáld újra.</string>
+    <string name="lib_playlist_create_blocked_sc">A SoundCloud botvédelme blokkolta a kérést. Semmi sem került a könyvtáradba. Próbáld újra egy pillanat múlva.</string>
     <string name="lib_playlist_created">Playlist létrehozva</string>
     <string name="lib_playlist_public">Nyilvános</string>
     <string name="lib_playlist_public_desc">Mindenki számára látható a SoundCloudon</string>

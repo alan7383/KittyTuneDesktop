@@ -123,7 +123,14 @@ fun LibraryScreen(
     if (showCreatePlaylistDialog) {
         CreatePlaylistDialog(
             isCreating = libraryViewModel.isCreatingPlaylist,
-            onDismiss = { if (!libraryViewModel.isCreatingPlaylist) showCreatePlaylistDialog = false },
+            error = libraryViewModel.playlistCreateError,
+            onEdited = libraryViewModel::clearPlaylistCreateError,
+            onDismiss = {
+                if (!libraryViewModel.isCreatingPlaylist) {
+                    libraryViewModel.clearPlaylistCreateError()
+                    showCreatePlaylistDialog = false
+                }
+            },
             onCreate = { name, isPublic ->
                 libraryViewModel.createPlaylist(name, isPublic) { id ->
                     val navId = if (id < 0) "local_playlist:$id" else id.toString()

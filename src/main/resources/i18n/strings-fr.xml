@@ -753,6 +753,8 @@
     <string name="lib_offline_mode">Mode Hors Ligne • Accès local uniquement</string>
     <string name="lib_open_tooltip">Ouvrir la Bibliothèque</string>
     <string name="lib_playlist_create_failed">Impossible de créer la playlist</string>
+    <string name="lib_playlist_create_failed_sc">SoundCloud n\'a pas créé la playlist. Rien n\'a été ajouté à ta bibliothèque. Vérifie ta connexion et réessaie.</string>
+    <string name="lib_playlist_create_blocked_sc">La protection anti-bot de SoundCloud a bloqué la requête. Rien n\'a été ajouté à ta bibliothèque. Réessaie dans un instant.</string>
     <string name="lib_playlist_created">Playlist créée</string>
     <string name="lib_playlist_public">Publique</string>
     <string name="lib_playlist_public_desc">Visible par tout le monde sur SoundCloud</string>

@@ -131,6 +131,7 @@ object RetrofitClient {
             .cookieJar(CookieStore)
             .addInterceptor(authInterceptor)
             .addInterceptor(sessionRecoveryInterceptor)
+            .addInterceptor(dataDomeRecoveryInterceptor)
             .addInterceptor(
                 HttpLoggingInterceptor().apply {
                     val verboseHttp = System.getProperty("kittytune.httpLog") == "true" ||
@@ -152,6 +153,32 @@ object RetrofitClient {
     }
 
     private fun isAuthFailure(code: Int): Boolean = code == 401
+
+    /**
+     * DataDome answers a request it distrusts with a 403 whose body is a captcha link. The official app has
+     * DataDome's SDK show that captcha; what trips it here is a `datadome` cookie the host no longer accepts
+     * from this client, so the cookie is forgotten and the request sent once more without it (the server did
+     * nothing with the blocked one, so a write is safe to repeat). The cookie jar runs after this interceptor,
+     * so the second attempt carries whatever cookie is left, which is none.
+     */
+    private val dataDomeRecoveryInterceptor = Interceptor { chain ->
+        val request = chain.request()
+        val response = chain.proceed(request)
+        if (!isDataDomeBlock(response)) {
+            response
+        } else {
+            response.close()
+            CookieStore.dropDataDome(request.url.host)
+            chain.proceed(request)
+        }
+    }
+
+    internal fun isDataDomeBlock(response: okhttp3.Response): Boolean =
+        response.code == 403 &&
+            response.request.url.host.endsWith("soundcloud.com", ignoreCase = true) &&
+            runCatching { response.peekBody(8_192).string() }.getOrDefault("").let(::isDataDomeBody)
+
+    internal fun isDataDomeBody(body: String): Boolean = body.contains("captcha-delivery.com")
 
     private fun canRetryWithoutAuth(request: Request): Boolean =
         canRetryWithoutAuth(request.method, request.url.host, request.url.encodedPath)

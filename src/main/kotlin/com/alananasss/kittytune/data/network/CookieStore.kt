@@ -18,8 +18,16 @@ import java.util.concurrent.ConcurrentHashMap
  * Shared app-wide: OkHttp responses (login flow included) populate it
  * automatically via [saveFromResponse], and the API client sends the cookies
  * back — same behavior as the Android cookie jar.
+ *
+ * DataDome's `datadome` cookie is the exception. SoundCloud sets it on `.soundcloud.com`, so a plain jar
+ * hands the cookie one host earned to every other host. The official app talks to `api-mobile` alone and
+ * only ever sends back what `api-mobile` gave it; KittyTune also talks to api-v2, graph and the website
+ * with other client ids and user agents, and DataDome answers a mobile write (`POST /playlists`) that
+ * carries one of those cookies with a 403 captcha. So each host keeps its own `datadome` cookie.
  */
 object CookieStore : CookieJar {
+
+    const val DATADOME = "datadome"
 
     @Serializable
     private data class StoredCookie(
@@ -31,19 +39,27 @@ object CookieStore : CookieJar {
         val secure: Boolean,
         val httpOnly: Boolean,
         val hostOnly: Boolean,
+        /** The host that set this cookie and the only one it goes back to; null for ordinary cookies. */
+        val scopeHost: String? = null,
     )
+
+    private class Entry(val cookie: Cookie, val scopeHost: String?)
 
     private val file = File(AppDirs.dataDir, "cookies.json")
     private val json = Json { ignoreUnknownKeys = true }
 
-    // key: "domain|name" -> cookie
-    private val store = ConcurrentHashMap<String, Cookie>()
+    // key: "domain|name" (or "@host|name" for a host-scoped cookie) -> cookie
+    private val store = ConcurrentHashMap<String, Entry>()
 
     init {
         load()
     }
 
-    private fun keyOf(c: Cookie): String = "${c.domain}|${c.name}"
+    private fun scopeFor(url: HttpUrl, c: Cookie): String? =
+        if (c.name.equals(DATADOME, ignoreCase = true)) url.host.lowercase() else null
+
+    private fun keyOf(c: Cookie, scopeHost: String?): String =
+        if (scopeHost != null) "@$scopeHost|${c.name}" else "${c.domain}|${c.name}"
 
     @Synchronized
     private fun load() {
@@ -52,6 +68,9 @@ object CookieStore : CookieJar {
             val list = json.decodeFromString<List<StoredCookie>>(file.readText())
             val now = System.currentTimeMillis()
             list.filter { it.expiresAt > now }.forEach { s ->
+                // A datadome cookie saved before cookies were scoped belongs to no host in particular: it is the
+                // shared one that got mobile writes blocked, so it is left behind and each host earns its own.
+                if (s.name.equals(DATADOME, ignoreCase = true) && s.scopeHost == null) return@forEach
                 val c = Cookie.Builder()
                     .name(s.name)
                     .value(s.value)
@@ -63,7 +82,7 @@ object CookieStore : CookieJar {
                         if (s.httpOnly) httpOnly()
                     }
                     .build()
-                store[keyOf(c)] = c
+                store[keyOf(c, s.scopeHost)] = Entry(c, s.scopeHost)
             }
         } catch (_: Exception) {
         }
@@ -72,10 +91,11 @@ object CookieStore : CookieJar {
     @Synchronized
     private fun persist() {
         try {
-            val list = store.values.map {
+            val list = store.values.map { e ->
+                val it = e.cookie
                 StoredCookie(
                     it.name, it.value, it.domain, it.path,
-                    it.expiresAt, it.secure, it.httpOnly, it.hostOnly,
+                    it.expiresAt, it.secure, it.httpOnly, it.hostOnly, e.scopeHost,
                 )
             }
             file.writeText(json.encodeToString(list))
@@ -86,7 +106,8 @@ object CookieStore : CookieJar {
     override fun saveFromResponse(url: HttpUrl, cookies: List<Cookie>) {
         var changed = false
         cookies.forEach { c ->
-            store[keyOf(c)] = c
+            val scope = scopeFor(url, c)
+            store[keyOf(c, scope)] = Entry(c, scope)
             changed = true
         }
         if (changed) persist()
@@ -94,14 +115,23 @@ object CookieStore : CookieJar {
 
     override fun loadForRequest(url: HttpUrl): List<Cookie> {
         val now = System.currentTimeMillis()
-        val matches = store.values.filter { it.expiresAt > now && it.matches(url) }
+        val host = url.host.lowercase()
+        val matches = store.values
+            .filter { it.cookie.expiresAt > now && it.cookie.matches(url) && (it.scopeHost == null || it.scopeHost == host) }
+            .map { it.cookie }
         // prune expired lazily
-        val expired = store.values.filter { it.expiresAt <= now }
+        val expired = store.entries.filter { it.value.cookie.expiresAt <= now }
         if (expired.isNotEmpty()) {
-            expired.forEach { store.remove(keyOf(it)) }
+            expired.forEach { store.remove(it.key) }
             persist()
         }
         return matches
+    }
+
+    /** Forgets the `datadome` cookie [host] was given, after DataDome answered it with a captcha. */
+    fun dropDataDome(host: String) {
+        val key = "@${host.lowercase()}|$DATADOME"
+        if (store.remove(key) != null) persist()
     }
 
     /** Raw cookie string for a URL, like WebView CookieManager.getCookie(url). */

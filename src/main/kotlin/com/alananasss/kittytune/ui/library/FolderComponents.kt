@@ -52,6 +52,9 @@ import kotlinx.coroutines.launch
 @Composable
 fun CreatePlaylistDialog(
     isCreating: Boolean = false,
+    /** Why SoundCloud did not create it; the dialog stays open on it and nothing is in the library. */
+    error: String? = null,
+    onEdited: () -> Unit = {},
     onDismiss: () -> Unit,
     onCreate: (name: String, isPublic: Boolean) -> Unit,
 ) {
@@ -67,8 +70,12 @@ fun CreatePlaylistDialog(
             Column {
                 OutlinedTextField(
                     value = name,
-                    onValueChange = { name = it },
+                    onValueChange = {
+                        name = it
+                        if (error != null) onEdited()
+                    },
                     placeholder = { Text(str("lib_create_playlist_hint")) },
+                    isError = error != null,
                     singleLine = true,
                     enabled = !isCreating,
                     shape = RoundedCornerShape(12.dp),
@@ -103,6 +110,14 @@ fun CreatePlaylistDialog(
                                 modifier = Modifier.size(SwitchDefaults.IconSize),
                             )
                         },
+                    )
+                }
+                if (error != null) {
+                    Spacer(Modifier.height(12.dp))
+                    Text(
+                        error,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.error,
                     )
                 }
             }

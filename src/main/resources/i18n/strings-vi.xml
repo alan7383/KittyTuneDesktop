@@ -1871,6 +1871,8 @@
     <string name="lib_no_results_hint">Thử tìm kiếm với từ khóa khác.</string>
     <string name="lib_open_tooltip">Mở Thư viện của bạn</string>
     <string name="lib_playlist_create_failed">Không thể tạo danh sách phát</string>
+    <string name="lib_playlist_create_failed_sc">SoundCloud chưa tạo danh sách phát. Không có gì được thêm vào thư viện. Hãy kiểm tra kết nối và thử lại.</string>
+    <string name="lib_playlist_create_blocked_sc">Lớp chống bot của SoundCloud đã chặn yêu cầu. Không có gì được thêm vào thư viện. Hãy thử lại sau giây lát.</string>
     <string name="lib_playlist_created">Đã tạo danh sách phát</string>
     <string name="lib_playlist_public">Công khai</string>
     <string name="lib_playlist_public_desc">Mọi người trên SoundCloud đều có thể nhìn thấy</string>

@@ -750,6 +750,8 @@
     <string name="lib_offline_mode">Çevrimdışı Mod • Yalnızca yerel erişim</string>
     <string name="lib_open_tooltip">Kitaplığını Aç</string>
     <string name="lib_playlist_create_failed">Çalma listesi oluşturulamadı</string>
+    <string name="lib_playlist_create_failed_sc">SoundCloud çalma listesini oluşturmadı. Kitaplığına hiçbir şey eklenmedi. Bağlantını kontrol edip tekrar dene.</string>
+    <string name="lib_playlist_create_blocked_sc">SoundCloud\'un bot koruması isteği engelledi. Kitaplığına hiçbir şey eklenmedi. Biraz sonra tekrar dene.</string>
     <string name="lib_playlist_created">Çalma listesi oluşturuldu</string>
     <string name="lib_playlist_public">Herkese Açık</string>
     <string name="lib_playlist_public_desc">SoundCloud\'daki herkes tarafından görülebilir</string>

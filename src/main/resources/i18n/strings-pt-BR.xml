@@ -753,6 +753,8 @@
     <string name="lib_offline_mode">Modo offline • Acesso apenas local</string>
     <string name="lib_open_tooltip">Abrir sua biblioteca</string>
     <string name="lib_playlist_create_failed">Não foi possível criar a playlist</string>
+    <string name="lib_playlist_create_failed_sc">O SoundCloud não criou a playlist. Nada foi adicionado à sua biblioteca. Verifique sua conexão e tente novamente.</string>
+    <string name="lib_playlist_create_blocked_sc">A proteção anti-bot do SoundCloud bloqueou a solicitação. Nada foi adicionado à sua biblioteca. Tente novamente em instantes.</string>
     <string name="lib_playlist_created">Playlist criada</string>
     <string name="lib_playlist_public">Pública</string>
     <string name="lib_playlist_public_desc">Visível para todos no SoundCloud</string>

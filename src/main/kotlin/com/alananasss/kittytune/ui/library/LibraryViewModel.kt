@@ -274,6 +274,8 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
 
     var isLibraryFullScreen by mutableStateOf(false)
     var isCreatingPlaylist by mutableStateOf(false)
+    /** Why the last "new playlist" attempt failed, shown in the dialog until the user edits, retries or leaves. */
+    var playlistCreateError by mutableStateOf<String?>(null)
 
     var openSidebarPopupCount by mutableStateOf(0)
     val isSidebarPopupOpen: Boolean get() = openSidebarPopupCount > 0
@@ -336,18 +338,30 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         val folderId = currentFolderId
         viewModelScope.launch {
             isCreatingPlaylist = true
+            playlistCreateError = null
             try {
                 val id = DownloadManager.createUserPlaylist(name, isPublic)
                 if (folderId != null) moveItemToFolder(LibraryItem.getPlaylistCanonicalKey(id), folderId)
                 com.alananasss.kittytune.core.Toaster.show(str("lib_playlist_created"))
                 onCreated(id)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
-                e.printStackTrace()
-                com.alananasss.kittytune.core.Toaster.show(str("lib_playlist_create_failed"))
+                Logger.e("LibraryVM", "Playlist creation failed", e)
+                // Signed in, the playlist exists on SoundCloud or not at all: the dialog stays open on the error.
+                playlistCreateError = when {
+                    e is DownloadManager.PlaylistCreateException && e.blockedBySoundCloud -> str("lib_playlist_create_blocked_sc")
+                    e is DownloadManager.PlaylistCreateException -> str("lib_playlist_create_failed_sc")
+                    else -> str("lib_playlist_create_failed")
+                }
             } finally {
                 isCreatingPlaylist = false
             }
         }
+    }
+
+    fun clearPlaylistCreateError() {
+        playlistCreateError = null
     }
 
     fun createFolder(name: String, parentFolderId: Long? = currentFolderId, itemToMoveKey: String? = null, folderToMoveId: Long? = null) {

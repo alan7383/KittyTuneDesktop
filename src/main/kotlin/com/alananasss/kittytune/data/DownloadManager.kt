@@ -311,35 +311,33 @@ object DownloadManager {
         }
     }
 
+    /** Why SoundCloud did not create a playlist; the library keeps nothing in that case. */
+    class PlaylistCreateException(val blockedBySoundCloud: Boolean, message: String, cause: Throwable? = null) :
+        Exception(message, cause)
+
+    /**
+     * Signed in, the playlist is made on SoundCloud first (`POST /playlists`, the body the official app sends)
+     * and only then added to the library under SoundCloud's id; if SoundCloud does not make it, this throws
+     * [PlaylistCreateException] and the library is left as it was, so no local-only copy pretends to be synced.
+     * In guest mode the playlist is local.
+     */
     suspend fun createUserPlaylist(name: String, isPublic: Boolean = true): Long {
         var serverId: Long? = null
         if (!tokenManager.isGuestMode()) {
-            try {
-                val req = PlaylistCreateRequest(PlaylistCreatePayload(title = name, isPublic = isPublic))
-                val response = api.createPlaylist(req)
-                if (response.isSuccessful) {
-                    val body = response.body()?.asJsonObject
-                    var extractedId = 0L
-                    if (body != null) {
-                        if (body.has("id")) extractedId = body.get("id").asLong
-                        else if (body.has("playlist")) {
-                            val pObj = body.getAsJsonObject("playlist")
-                            if (pObj.has("id")) extractedId = pObj.get("id").asLong
-                            if (extractedId == 0L && pObj.has("urn")) {
-                                extractedId = pObj.get("urn").asString.split(":").lastOrNull()?.toLongOrNull() ?: 0L
-                            }
-                        }
-                        if (extractedId == 0L && body.has("urn")) {
-                            extractedId = body.get("urn").asString.split(":").lastOrNull()?.toLongOrNull() ?: 0L
-                        }
-                    }
-                    if (extractedId > 0L) {
-                        serverId = extractedId
-                    }
-                }
+            val response = try {
+                api.createPlaylist(PlaylistCreateRequest(PlaylistCreatePayload(title = name, isPublic = isPublic)))
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
-                e.printStackTrace()
+                throw PlaylistCreateException(false, "POST /playlists failed: ${e.message}", e)
             }
+            if (!response.isSuccessful) {
+                val error = runCatching { response.errorBody()?.string() }.getOrNull().orEmpty()
+                val blocked = response.code() == 403 && com.alananasss.kittytune.data.network.RetrofitClient.isDataDomeBody(error)
+                throw PlaylistCreateException(blocked, "POST /playlists answered ${response.code()}: ${error.take(200)}")
+            }
+            serverId = createdPlaylistId(response.body())
+                ?: throw PlaylistCreateException(false, "POST /playlists answered ${response.code()} without a playlist id")
         }
         val finalId = serverId ?: -(System.currentTimeMillis())
         val playlist = LocalPlaylist(
@@ -353,6 +351,16 @@ object DownloadManager {
         dao.insertPlaylist(playlist)
         _libraryUpdated.emit(Unit)
         return finalId
+    }
+
+    /** SoundCloud's id in the `POST /playlists` answer: `{"playlist":{"urn":"soundcloud:playlists:N",…}}`. */
+    internal fun createdPlaylistId(body: com.google.gson.JsonElement?): Long? {
+        val root = body?.takeIf { it.isJsonObject }?.asJsonObject ?: return null
+        val playlist = root.get("playlist")?.takeIf { it.isJsonObject }?.asJsonObject ?: root
+        fun idOf(o: com.google.gson.JsonObject): Long? =
+            o.get("id")?.takeIf { it.isJsonPrimitive }?.asString?.toLongOrNull()
+                ?: o.get("urn")?.takeIf { it.isJsonPrimitive }?.asString?.substringAfterLast(':')?.toLongOrNull()
+        return idOf(playlist)?.takeIf { it > 0 } ?: idOf(root)?.takeIf { it > 0 }
     }
 
     fun addTrackToPlaylist(playlistId: Long, track: Track) = addTracksToPlaylistBulk(playlistId, listOf(track))
