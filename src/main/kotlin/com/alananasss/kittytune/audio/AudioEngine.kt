@@ -324,6 +324,8 @@ class AudioEngine(private val isolated: Boolean = false) {
         private set
     private var currentHeaders: Map<String, String> = emptyMap()
     private var hlsAdapter: HlsStreamAdapter? = null
+    private var progressiveStreamBacked = false
+    private var progressiveTotalBytes: Long? = null
 
     /**
      * License token of the track being prepared, for a Widevine-protected (`ctr-encrypted-hls`) stream.
@@ -390,6 +392,8 @@ class AudioEngine(private val isolated: Boolean = false) {
             // fragment into the FFmpeg path, so the whole DSP chain runs.
             // The previous track's stream no longer needs its DRM session (and the CDM behind it).
             hlsAdapter?.retire()
+            progressiveStreamBacked = false
+            progressiveTotalBytes = null
             hlsAdapter = if (url.contains(".m3u8")) {
                 HlsHeadCache.take(url, ::reResolveUrl)?.also {
                     it.licenseToken = licenseToken
@@ -953,6 +957,8 @@ class AudioEngine(private val isolated: Boolean = false) {
         if (isHls) {
             val (cached, token) = synchronized(this) {
                 requireCurrentWorker(workerId)
+                progressiveStreamBacked = false
+                progressiveTotalBytes = null
                 hlsAdapter to licenseToken
             }
             var adapter = cached
@@ -980,6 +986,8 @@ class AudioEngine(private val isolated: Boolean = false) {
             return grabberFromStream(adapter.getInputStream(startPositionMs), 0).apply {
                 if (adapter.hasInitSegment) {
                     format = "mp4" // Fragments with #EXT-X-MAP are ISOBMFF (fMP4)
+                } else if (targetUrl.substringBefore('?').contains(".mp3", ignoreCase = true)) {
+                    format = "mp3"
                 }
                 setOption("probesize", "32768") // 32KB is enough for MOOV atom + some audio
                 setOption("analyzeduration", "0")
@@ -990,14 +998,42 @@ class AudioEngine(private val isolated: Boolean = false) {
                 sampleMode = FrameGrabber.SampleMode.FLOAT
             }
         } else {
+            synchronized(this) {
+                requireCurrentWorker(workerId)
+                progressiveStreamBacked = false
+                progressiveTotalBytes = null
+            }
             startSourceAnalysis(workerId, targetUrl, streamHeaders, null)
+            if (startPositionMs == 0L && ProgressiveHeadCache.isEligible(targetUrl)) {
+                val opened = ProgressiveHeadCache.open(targetUrl, streamHeaders)
+                try {
+                    synchronized(this) {
+                        requireCurrentWorker(workerId)
+                        progressiveStreamBacked = true
+                        progressiveTotalBytes = opened.totalLengthBytes
+                    }
+                } catch (e: Throwable) {
+                    runCatching { opened.stream.close() }
+                    throw e
+                }
+                return grabberFromStream(opened.stream, 0).apply {
+                    format = "mp3"
+                    setOption("probesize", "8192")
+                    setOption("analyzeduration", "0")
+                    sampleRate = outputSampleRate
+                    audioChannels = outputChannels
+                    sampleMode = FrameGrabber.SampleMode.FLOAT
+                }
+            }
             return FFmpegFrameGrabber(targetUrl).apply {
                 if (streamHeaders.isNotEmpty()) {
                     val headerBlob = streamHeaders.entries.joinToString("\r\n") { "${it.key}: ${it.value}" }
                     setOption("headers", headerBlob + "\r\n")
                 }
                 if (targetUrl.startsWith("http://") || targetUrl.startsWith("https://")) {
-                    setOption("probesize", "32768") // Bypass default 5MB probing
+                    val isMp3 = targetUrl.substringBefore('?').endsWith(".mp3", ignoreCase = true)
+                    if (isMp3) format = "mp3"
+                    setOption("probesize", if (isMp3) "8192" else "32768") // Bypass default 5MB probing
                     setOption("analyzeduration", "0") // Bypass duration analysis
                     setOption("http_seekable", "1")
                     setOption("reconnect", "1")
@@ -1178,10 +1214,21 @@ class AudioEngine(private val isolated: Boolean = false) {
             // Only trust the adapter's duration while it actually describes what we opened: a
             // re-resolve can hand back a progressive URL where the playlist used to be.
             val adapter = hlsAdapter
+            val progTotalBytes = synchronized(this) { progressiveTotalBytes }
             durationMs = if (adapter != null && adapter.playlistUrl == activeUrl) {
                 adapter.totalDurationMs
             } else {
-                (grabber.lengthInTime / 1000L).coerceAtLeast(0L)
+                val reported = (grabber.lengthInTime / 1000L).coerceAtLeast(0L)
+                if (reported > 0L) {
+                    reported
+                } else {
+                    val bitrate = grabber.audioBitrate.toLong().takeIf { it > 0L }
+                        ?: sourceFormat?.bitrateBps?.takeIf { it > 0L }
+                        ?: 0L
+                    if (progTotalBytes != null && progTotalBytes > 0L && bitrate > 0L) {
+                        (progTotalBytes * 8000L) / bitrate
+                    } else 0L
+                }
             }
 
             localOutput = openOutput()
@@ -1240,6 +1287,19 @@ class AudioEngine(private val isolated: Boolean = false) {
                             if (seekOk) {
                                 seekHlsOffsetMs = resolveHlsTimestampOffsetMs(true, originMs, grabber.timestamp)
                             }
+                        } else if (synchronized(this) { progressiveStreamBacked }) {
+                            grabber?.releaseUnlockedQuietly()
+                            grabber = null
+
+                            val seekGrabber = createGrabber(workerId, activeUrl, headers, seek.coerceAtLeast(1L))
+                            grabber = seekGrabber
+                            seekGrabber.startUnlocked()
+                            if (targetTimestamp > 0L) {
+                                seekGrabber.timestamp = targetTimestamp
+                            }
+                            seekFrame = seekGrabber.grabSamples()
+                            seekOk = seekFrame != null
+                            seekHlsOffsetMs = 0L
                         } else {
                             grabber?.timestamp = targetTimestamp
                             seekFrame = grabber?.grabSamples()

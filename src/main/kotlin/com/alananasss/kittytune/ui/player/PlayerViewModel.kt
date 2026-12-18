@@ -8918,7 +8918,9 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
     }
 
     private fun warmHlsHead(url: String, track: Track) {
-        com.alananasss.kittytune.audio.HlsHeadCache.warm(url, MusicManager.player.buildHeaders(track))
+        val headers = MusicManager.player.buildHeaders(track)
+        com.alananasss.kittytune.audio.HlsHeadCache.warm(url, headers)
+        com.alananasss.kittytune.audio.ProgressiveHeadCache.warm(url, headers)
     }
 
     private fun isColorDark(color: Int): Boolean {
