@@ -92,18 +92,10 @@
                 if (trackIds.isEmpty()) return
     
                 // fetch full track details in chunks of 50 (api limit)
-                val fullTracks = coroutineScope {
-                    trackIds.chunked(50).map { chunk ->
-                        async {
-                            try {
-                                api.getTracksByIds(chunk.joinToString(","))
-                            } catch (e: Exception) {
-                                emptyList<Track>()
-                            }
-                        }
-                    }.awaitAll().flatten()
-                }
-    
+                val fullTracks = com.alananasss.kittytune.data.trackBatches(trackIds) {
+                    api.getTracksByIds(it)
+                }.values
+
                 // sort the full tracks by playback count, remove duplicates, and take the top 50
                 val topTracks = fullTracks
                     .sortedByDescending { it.playbackCount }

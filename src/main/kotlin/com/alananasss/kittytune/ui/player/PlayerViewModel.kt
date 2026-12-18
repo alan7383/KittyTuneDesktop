@@ -5567,12 +5567,15 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
             val station = api.getTrackStation(lastTrack.id)
             val partialTracks = station.tracks
             if (!partialTracks.isNullOrEmpty()) {
-                val newTrackIds = partialTracks.map { it.id }.filter { trackId -> _queue.none { it.id == trackId } }
+                if (currentTrack !== lastTrack) return
+                val seen = _queue.mapTo(HashSet()) { it.id }
+                val newTrackIds = partialTracks.map { it.id }.filter { seen.add(it) }
                 if (newTrackIds.isNotEmpty()) {
-                    val unorderedFullTracks = api.getTracksByIds(newTrackIds.joinToString(","))
-                    val trackMap = unorderedFullTracks.associateBy { it.id }
+                    val fetched = com.alananasss.kittytune.data.trackBatches(newTrackIds) { api.getTracksByIds(it) }
+                    if (currentTrack !== lastTrack || fetched.isEmpty()) return
+                    val queued = _queue.mapTo(HashSet()) { it.id }
                     val orderedFullTracks = com.alananasss.kittytune.data.BlockManager.filterBlocked(
-                        newTrackIds.mapNotNull { id -> trackMap[id] },
+                        fetched.values.filterNot { it.id in queued },
                     )
                     _queue.addAll(orderedFullTracks); _originalQueue.addAll(orderedFullTracks); updateQueueState()
                 }

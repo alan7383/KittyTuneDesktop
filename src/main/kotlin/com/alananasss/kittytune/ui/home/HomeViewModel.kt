@@ -2332,15 +2332,8 @@ import com.alananasss.kittytune.utils.Logger
                         }.distinct()
 
                         if (trackIds.isNotEmpty()) {
-                            val chunkedIds = trackIds.chunked(50)
-                            val fetchedTracksMap = mutableMapOf<Long, Track>()
-                            for (chunk in chunkedIds) {
-                                try {
-                                    val tracks = api.getTracksByIds(chunk.joinToString(","))
-                                    tracks.forEach { fetchedTracksMap[it.id] = it }
-                                } catch (e: Exception) {
-                                    Logger.e("HomeViewModel", "Failed to fetch history tracks chunk", e)
-                                }
+                            val fetchedTracksMap = com.alananasss.kittytune.data.trackBatches(trackIds) {
+                                api.getTracksByIds(it)
                             }
 
                             val dbItemsToCache = mutableListOf<HistoryItem>()

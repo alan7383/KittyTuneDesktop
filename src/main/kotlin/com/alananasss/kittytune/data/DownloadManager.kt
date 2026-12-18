@@ -195,30 +195,18 @@ object DownloadManager {
             try {
                 dao.fixNegativeIdPlaylistsUserCreated()
 
-                val storedTracks = dao.getAllStoredTracksList()
-                val brokenTracks = storedTracks.filter { track ->
-                    track.id > 0 && !track.artworkUrl.startsWith("http") &&
-                    (track.localArtworkPath.isEmpty() || !File(track.localArtworkPath).exists() || File(track.localArtworkPath).length() == 0L)
-                }
-
-                if (brokenTracks.isNotEmpty()) {
-                    val chunks = brokenTracks.chunked(50)
-                    chunks.forEach { chunk ->
-                        try {
-                            val idsStr = chunk.map { it.id }.joinToString(",")
-                            val onlineTracks = api.getTracksByIds(idsStr)
-                            val onlineMap = onlineTracks.associateBy { it.id }
-                            chunk.forEach { localTrack ->
-                                val online = onlineMap[localTrack.id]
-                                if (online != null && online.fullResArtwork.startsWith("http")) {
-                                    dao.updateTrack(localTrack.copy(artworkUrl = online.fullResArtwork))
-                                }
-                            }
-                        } catch (e: Exception) {
-                            Logger.e("DownloadManager", "Failed to repair track artworks", e)
-                        }
+                var cursor = 0L
+                while (true) {
+                    val page = dao.coverCandidates(cursor)
+                    if (page.isEmpty()) break
+                    cursor = page.last().id
+                    val broken = page.filter { it.localArtworkPath.isEmpty() || File(it.localArtworkPath).length() == 0L }
+                    val online = trackBatches(broken.map { it.id }) { api.getTracksByIds(it) }
+                    for (track in broken) {
+                        val url = online[track.id]?.fullResArtwork ?: continue
+                        if (url.startsWith("http")) dao.repairCover(track, url)
                     }
-                    _libraryUpdated.tryEmit(Unit)
+                    if (online.isNotEmpty()) _libraryUpdated.tryEmit(Unit)
                 }
 
                 val allPlaylists = dao.getAllPlaylists().first()
@@ -234,25 +222,9 @@ object DownloadManager {
                     }
                 }
 
-                val allDownloadedTracks = dao.getAllTracksList()
-                var cleanedAny = false
-                allDownloadedTracks.forEach { track ->
-                    if (track.id > 0 && track.localAudioPath.isNotEmpty()) {
-                        if (!File(track.localAudioPath).exists()) {
-                            val refCount = dao.getPlaylistRefCount(track.id)
-                            if (refCount > 0) {
-                                dao.updateTrack(track.copy(localAudioPath = "", localArtworkPath = ""))
-                            } else {
-                                dao.deleteTrack(track.id)
-                            }
-                            cleanedAny = true
-                        }
-                    }
-                }
-                if (cleanedAny) {
-                    dao.cleanUnreferencedEmptyTracks()
-                    _storageTrigger.update { it + 1 }
-                }
+                // Missing files can belong to a temporarily disconnected drive.
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Logger.e("DownloadManager", "Failed to cleanup legacy cached playlists or verify integrity", e)
             }
@@ -399,7 +371,8 @@ object DownloadManager {
      * refs alone said 0 for a playlist filled on the website.
      */
     private suspend fun countTracks(playlistId: Long, remoteTrackIds: Collection<Long> = emptyList()): Int =
-        (remoteTrackIds + dao.getTracksForPlaylistSync(playlistId).map { it.id }).toSet().size
+        if (remoteTrackIds.isEmpty()) dao.playlistSize(playlistId)
+        else (remoteTrackIds + dao.playlistIds(playlistId)).toSet().size
 
     /** Whether SoundCloud holds the track list of [playlistId], so that counting the refs here is not enough. */
     private fun isHeldOnline(playlistId: Long) = playlistId > 0 && !tokenManager.isGuestMode()
@@ -425,9 +398,7 @@ object DownloadManager {
 
     private const val OWN_EDIT_SETTLES_MS = 60_000L
 
-    private suspend fun saveTrackStub(track: Track) {
-        if (dao.getTrack(track.id) != null) return
-        dao.insertTrack(
+    private fun trackStub(track: Track) =
             LocalTrack(
                 id = track.id,
                 title = track.title ?: str("untitled_track"),
@@ -439,8 +410,6 @@ object DownloadManager {
                 source = track.source?.takeIf { it != "soundcloud" },
                 permalinkUrl = track.permalinkUrl.takeIf { track.source != null && track.source != "soundcloud" },
             )
-        )
-    }
 
     /**
      * Drops this device's refs to tracks an owned SoundCloud playlist no longer holds (issue #171).
@@ -503,10 +472,7 @@ object DownloadManager {
     fun reorderPlaylistTracks(playlistId: Long, orderedTrackIds: List<Long>) {
         scope.launch {
             val baseTime = System.currentTimeMillis()
-            orderedTrackIds.forEachIndexed { index, trackId ->
-                val ref = dao.getRef(playlistId, trackId)
-                if (ref != null) dao.updatePlaylistTrackRef(ref.copy(addedAt = baseTime + index))
-            }
+            dao.reorderMembers(playlistId, orderedTrackIds, baseTime)
         }
     }
 
@@ -658,24 +624,7 @@ object DownloadManager {
             )
             dao.insertPlaylist(localPlaylist)
 
-            tracks.forEachIndexed { index, track ->
-                val existingTrack = dao.getTrack(track.id)
-                if (existingTrack == null) {
-                    val localTrack = LocalTrack(
-                        id = track.id,
-                        title = track.title ?: str("untitled_track"),
-                        artist = track.displayArtist.ifBlank { track.user?.username ?: str("unknown_artist") },
-                        artworkUrl = track.fullResArtwork,
-                        duration = track.effectiveFullDurationMs ?: 0L,
-                        localAudioPath = "",
-                        localArtworkPath = "",
-                        source = track.source?.takeIf { it != "soundcloud" },
-                        permalinkUrl = track.permalinkUrl.takeIf { track.source != null && track.source != "soundcloud" },
-                    )
-                    dao.insertTrack(localTrack)
-                }
-                dao.insertPlaylistTrackRef(PlaylistTrackCrossRef(targetPlaylist.id, track.id, baseTime + index))
-            }
+            dao.addMembers(targetPlaylist.id, tracks.map(::trackStub), baseTime)
             _libraryUpdated.tryEmit(Unit)
         }
     }
@@ -1476,10 +1425,7 @@ object DownloadManager {
         return scope.async {
             var added = emptySet<Long>()
             try {
-                val alreadyLocal = dao.getTracksForPlaylistSync(playlistId).mapTo(HashSet()) { it.id }
-                unique.forEach { saveTrackStub(it) }
-                val addedLocally = ids.filter { it !in alreadyLocal }
-                addedLocally.forEach { dao.insertPlaylistTrackRef(PlaylistTrackCrossRef(playlistId, it)) }
+                val addedLocally = dao.addMembers(playlistId, unique.map(::trackStub), System.currentTimeMillis())
                 added = addedLocally.toSet()
                 val countBefore = dao.getPlaylist(playlistId)?.trackCount ?: 0
                 setLocalTrackCount(
