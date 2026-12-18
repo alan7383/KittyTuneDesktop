@@ -1596,7 +1596,7 @@ tasks.register<Test>("headlessTest") {
             "*WindowsUpdateTest", "WindowsNativeDspTest", "AudioLineCloserTest", "PlaybackDrmSessionTest", "*HlsRetirementTest", "*SoundCloudDrmPipelineTest", "DesktopRenderTest", "DesktopDensityTest",
             "ConnectNetworkStateTest", "ConnectRefactorTest", "SyncPlaybackTest", "ConnectWireTest",
             "ConnectSocketListenerTest", "ConnectHandoffTest", "ConnectLanServerTest", "ConnectRenderTest", "LocalizationParityTest",
-            "*SyncProjectionReplayTest", "*SyncHistoricalTimeTest", "*SyncSeedDrainTest", "*SyncEditOrderTest",
+            "*SyncProjectionReplayTest", "*SyncHistoricalTimeTest", "QueueLikesTest", "*SyncSeedDrainTest", "*SyncEditOrderTest",
             "*SyncSequenceTest", "*SyncSequenceFloorTest", "*SyncLikeRefreshTest", "*SyncPlaylistInfoTest",
             "*SyncSessionArchiveTest", "*SyncSessionFileTest", "*SyncFavoriteProviderTest", "*SyncSequenceRangesTest", "*VkImportTest",
             "*DiscordPresenceTest", "TogetherDiscordPartyTest", "*TogetherReactionsTest", "*TogetherReactionPresentationTest",

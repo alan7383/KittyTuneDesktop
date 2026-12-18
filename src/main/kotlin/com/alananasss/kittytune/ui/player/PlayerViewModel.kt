@@ -7764,7 +7764,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
     private fun saveStateAsync(saveQueue: Boolean = false, savePositionOnly: Boolean = false) {
         if (isRestoringSession) return
         ConnectManager.publish(connectSnapshot())
-        if (syncPlaybackReady && ConnectManager.selectedDevice.value == null) {
+        if (syncPlaybackReady && SyncPlayback.enabled && ConnectManager.selectedDevice.value == null) {
             val q = queueState
             val index = resolveQueueIndex(q, currentTrack?.id, currentQueueIndex)
             if (index >= 0) {
