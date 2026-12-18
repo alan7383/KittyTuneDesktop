@@ -519,6 +519,7 @@ fun main(args: Array<String>) {
                         showMacAbout = showMacAbout,
                         onDismissMacAbout = { showMacAbout = false },
                         playerViewModel = playerViewModel,
+                        onWindowFocusLost = { shortcutKeysHeld.clear() },
                     )
                 }
             } else {
@@ -548,6 +549,7 @@ fun main(args: Array<String>) {
                         showMacAbout = showMacAbout,
                         onDismissMacAbout = { showMacAbout = false },
                         playerViewModel = playerViewModel,
+                        onWindowFocusLost = { shortcutKeysHeld.clear() },
                     )
                 }
             }
@@ -603,6 +605,7 @@ private fun MainWindowBody(
     showMacAbout: Boolean,
     onDismissMacAbout: () -> Unit,
     playerViewModel: PlayerViewModel,
+    onWindowFocusLost: () -> Unit = {},
 ) {
     com.alananasss.kittytune.utils.StartupTimeline.markOnce("window content composing")
     androidx.compose.runtime.DisposableEffect(window) {
@@ -681,11 +684,16 @@ private fun MainWindowBody(
     val windowSeen by windowSeenFlow.collectAsState()
     com.alananasss.kittytune.core.TrimMemoryWhileHidden(window, isWindowVisible)
 
+    val windowFocused = com.alananasss.kittytune.core.rememberWindowFocused(window)
+    LaunchedEffect(windowFocused) {
+        if (!windowFocused) onWindowFocusLost()
+    }
+
     CompositionLocalProvider(
         LocalDensity provides customDensity,
         com.alananasss.kittytune.core.LocalWindowSeen provides windowSeen,
         com.alananasss.kittytune.core.LocalWindowSeenFlow provides windowSeenFlow,
-        com.alananasss.kittytune.core.LocalWindowFocused provides com.alananasss.kittytune.core.rememberWindowFocused(window),
+        com.alananasss.kittytune.core.LocalWindowFocused provides windowFocused,
         *com.alananasss.kittytune.core.awtFreeLocals(),
     ) {
         KittyTuneTheme {
@@ -792,6 +800,8 @@ private fun handleMainWindowKey(event: androidx.compose.ui.input.key.KeyEvent, s
         val isMeta = event.isMetaPressed
         val noModifiers = !isShift && !isCtrl && !isAlt && !isMeta
         val char = event.utf16CodePoint.toChar()
+        // Ignore OS key-repeat while M is held so deliberate rapid taps toggle freely without strobing.
+        if (noModifiers && event.key == Key.M && event.key in shortcutKeysHeld) return true
 
         if (isCtrl) {
             when (event.key) {

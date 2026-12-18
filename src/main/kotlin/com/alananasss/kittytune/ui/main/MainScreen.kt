@@ -453,7 +453,8 @@ private fun MainAccountScreen(playerViewModel: PlayerViewModel) {
                 if (com.alananasss.kittytune.core.TextInputTracker.isFocused()) return@collect
 
                 val debounceNow = System.currentTimeMillis()
-                if (debounceNow - lastShortcutTime < 250 && event.key == lastShortcutKey) return@collect
+                // Mute must respond to every deliberate rapid tap; OS key-repeat while holding M is filtered in Main.kt.
+                if (event.key != Key.M && debounceNow - lastShortcutTime < 250 && event.key == lastShortcutKey) return@collect
                 lastShortcutTime = debounceNow
                 lastShortcutKey = event.key
 

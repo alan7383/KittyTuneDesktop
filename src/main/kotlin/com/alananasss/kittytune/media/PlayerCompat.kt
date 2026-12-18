@@ -343,17 +343,27 @@ class Player {
     val duration: Long get() = activeEngine.durationMs
     val isLoading: Boolean get() = activeEngine.state == AudioEngine.State.BUFFERING
 
+    /** Latest per-deck multipliers applied during an active crossfade so mute/unmute updates both decks immediately. */
+    @Volatile
+    private var crossfadeInGain: Float = 1f
+    @Volatile
+    private var crossfadeOutGain: Float = 0f
+
     /** The slider's position, 0..1. Engines are given [volumeAmplitude], never this directly. */
     var volume: Float = 1f
         set(value) {
             field = value
             val amp = volumeAmplitude
-            if (fadingEngine == null) {
+            val fading = fadingEngine
+            if (fading == null) {
                 activeEngine.setVolume(amp)
             } else if (amp <= 0f) {
                 // Mute silences both crossfading decks immediately without waiting for the next step tick.
                 activeEngine.setVolume(0f)
-                fadingEngine?.setVolume(0f)
+                fading.setVolume(0f)
+            } else {
+                activeEngine.setVolume(amp * crossfadeInGain)
+                fading.setVolume(amp * crossfadeOutGain)
             }
         }
 
@@ -589,6 +599,8 @@ class Player {
                 newEngine.seekTo(desiredStart)
             }
 
+            crossfadeInGain = 0f
+            crossfadeOutGain = 1f
             activeEngine = newEngine
             bindEngine(newEngine)
             fadingEngine = oldEngine
@@ -785,11 +797,15 @@ class Player {
                                 _crossfadePlayback.value = _crossfadePlayback.value?.copy(progress = progress)
                                 if (stemSwap) {
                                     // The parts carry the blend: both decks at full volume, each part on its curve.
+                                    crossfadeInGain = 1f
+                                    crossfadeOutGain = 1f
                                     newEngine.setVolume(targetVolume)
                                     oldEngine.setVolume(targetVolume)
                                     oldEngine.setStemTransition(com.alananasss.kittytune.audio.ai.stems.StemTransition.outgoing(progress))
                                     newEngine.setStemTransition(com.alananasss.kittytune.audio.ai.stems.StemTransition.incoming(progress))
                                 } else {
+                                    crossfadeInGain = fadeIn
+                                    crossfadeOutGain = fadeOut
                                     newEngine.setVolume(targetVolume * fadeIn)
                                     oldEngine.setVolume(targetVolume * fadeOut)
                                 }

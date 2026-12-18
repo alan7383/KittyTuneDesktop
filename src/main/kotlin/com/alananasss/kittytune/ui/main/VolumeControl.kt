@@ -316,22 +316,29 @@ private fun VolumeTrack(
         label = "volumeThumbInteraction",
     )
     // What is drawn follows the level on a spring, so wheel steps slide instead of jumping, and a fast spin
-    // just retargets the slide already under way. A drag is drawn exactly where the pointer is.
+    // just retargets the slide already under way. Dragging and mute/unmute snap immediately with no animation
+    // (including on the very first frame before LaunchedEffect runs).
+    val isMuted = volume <= 0.001f
+    var lastMuted by remember { mutableStateOf(isMuted) }
+    val isMuteTransition = lastMuted != isMuted
     val shownLevel = remember { Animatable(volume) }
-    LaunchedEffect(volume, isDragging) {
-        if (isDragging) shownLevel.snapTo(volume)
+    LaunchedEffect(volume, isDragging, isMuted) {
+        val muteChanged = lastMuted != isMuted
+        lastMuted = isMuted
+        if (isDragging || muteChanged) shownLevel.snapTo(volume)
         else shownLevel.animateTo(volume, spring(stiffness = Spring.StiffnessMediumLow))
     }
-    val isMuted = volume <= 0.001f
     val effectiveThumbColor = mutedThumbColor(isMuted, thumbColor, inactiveColor)
     // The wave moves while music plays and compresses to a flat line when pressed, in step with the seek bar.
+    // Mute/unmute switches amplitude immediately instead of fading the wave in/out.
     val isMoving = LocalWaveMoving.current && com.alananasss.kittytune.core.LocalWindowSeen.current &&
         com.alananasss.kittytune.core.LocalWindowFocused.current && spec.amplitude > 0.dp && !isMuted
-    val animatedAmplitude by animateFloatAsState(
-        targetValue = if (LocalWaveMoving.current && !isDragging && !isMuted) 1f else 0f,
+    val dragAmplitude by animateFloatAsState(
+        targetValue = if (LocalWaveMoving.current && !isDragging) 1f else 0f,
         animationSpec = ProgressIndicatorDefaults.ProgressAnimationSpec,
         label = "volumeWaveAmplitude",
     )
+    val animatedAmplitude = if (isMuted) 0f else dragAmplitude
     val phase = remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
     val density = androidx.compose.ui.platform.LocalDensity.current
     val waveLengthPx = with(density) { spec.wavelength.toPx() }
@@ -401,7 +408,7 @@ private fun VolumeTrack(
                 }
             },
     ) {
-        val level = shownLevel.value
+        val level = if (isDragging || isMuteTransition) volume else shownLevel.value
         val inset = TRACK_INSET.toPx()
         val length = ((if (vertical) size.height else size.width) - 2 * inset).coerceAtLeast(0f)
         val cross = (if (vertical) size.width else size.height) / 2f

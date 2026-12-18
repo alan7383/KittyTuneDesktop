@@ -317,7 +317,7 @@ class AudioEngine(private val isolated: Boolean = false) {
     private var worker: Thread? = null
 
     @Volatile
-    private var line: SourceDataLine? = null
+    private var output: BufferedAudioOutput? = null
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     var currentUrl: String? = null
@@ -516,6 +516,7 @@ class AudioEngine(private val isolated: Boolean = false) {
         val pausedFor = if (paused && pausedTimestamp > 0L) System.currentTimeMillis() - pausedTimestamp else 0L
         paused = false
         pausedTimestamp = 0L
+        output?.setPaused(false)
 
         // The decode loop can exit on its own — a recovery that ran out of attempts, an
         // unexpected throw — without ever reaching ENDED. The engine then still looks READY
@@ -543,6 +544,7 @@ class AudioEngine(private val isolated: Boolean = false) {
     fun pause() {
         paused = true
         pausedTimestamp = System.currentTimeMillis()
+        output?.setPaused(true)
         setPlaying(false)
         scheduleWarmUp()
     }
@@ -616,11 +618,10 @@ class AudioEngine(private val isolated: Boolean = false) {
      * on the beats the listener hears rather than on the ones being decoded.
      */
     fun audiblePositionMs(): Long {
-        val l = line ?: return positionMs
-        val bytesPerSecond = outputSampleRate * outputChannels * 2
-        val queuedBytes = runCatching { (l.bufferSize - l.available()).coerceAtLeast(0) }.getOrDefault(0)
-        val queuedSamples = queuedBytes / 2 + if (stretcherState.isInitialized()) stretcher.available() else 0
-        val queuedMs = queuedSamples * 1000L / (bytesPerSecond / 2)
+        val out = output ?: return positionMs
+        val samplesPerSecond = outputSampleRate * outputChannels
+        val queuedSamples = out.queuedSamples() + if (stretcherState.isInitialized()) stretcher.available() else 0
+        val queuedMs = queuedSamples * 1000L / samplesPerSecond
         return (positionMs - queuedMs).coerceAtLeast(0L)
     }
 
@@ -1130,7 +1131,7 @@ class AudioEngine(private val isolated: Boolean = false) {
 
     private fun runDecodeLoop(workerId: Long, url: String, headers: Map<String, String>) {
         var grabber: FFmpegFrameGrabber? = null
-        var localLine: SourceDataLine? = null
+        var localOutput: BufferedAudioOutput? = null
         var activeUrl = url
         var hlsTimestampOffsetMs = 0L
         var awaitingFragmentBitrate: HlsStreamAdapter? = null
@@ -1183,8 +1184,8 @@ class AudioEngine(private val isolated: Boolean = false) {
                 (grabber.lengthInTime / 1000L).coerceAtLeast(0L)
             }
 
-            localLine = openLine()
-            line = localLine
+            localOutput = openOutput()
+            output = localOutput
 
             if (stopFlag || activeWorkerId != workerId) return
             setState(State.READY)
@@ -1195,9 +1196,9 @@ class AudioEngine(private val isolated: Boolean = false) {
             while (!stopFlag && activeWorkerId == workerId) {
                 if (pendingDeviceSwap) {
                     pendingDeviceSwap = false
-                    closeLineInstance(localLine)
-                    localLine = openLine()
-                    line = localLine
+                    closeOutput(localOutput, drain = !stopFlag)
+                    localOutput = openOutput()
+                    output = localOutput
                 }
 
                 val request = seekRequest.get()
@@ -1279,7 +1280,7 @@ class AudioEngine(private val isolated: Boolean = false) {
                         decodedPositionMs = durationMs
                         if (!seekRequest.compareAndSet(request, null)) continue
                         Logger.e("AudioEngine", "Seek reached end of stream at $seek ms (duration=$durationMs ms). Ending track.")
-                        drainStretcher(outBuf, localLine)
+                        drainStretcher(outBuf, localOutput)
                         if (seekRequest.get() != null || stopFlag || activeWorkerId != workerId) continue
                         setStateAsync(State.ENDED, workerId)
                         break
@@ -1331,7 +1332,7 @@ class AudioEngine(private val isolated: Boolean = false) {
                     if (limiterState.isInitialized()) limiter.flush()
                     initializedDsp.get()?.forEach { it.flush() }
                     liveBeat.onFlush(seek.toDouble())
-                    localLine?.flush()
+                    localOutput?.flush()
                     outputGain.reset()
                     if (!seekRequest.compareAndSet(request, null)) continue
 
@@ -1349,11 +1350,11 @@ class AudioEngine(private val isolated: Boolean = false) {
                     // an underrun replays the last bit of the buffer: a short fragment of the song every few
                     // seconds for as long as it stayed paused (issue #66). Stopped, it holds still, and the
                     // buffer is picked up where it stopped when playback resumes.
-                    localLine?.let { if (it.isRunning) it.stop() }
+                    localOutput?.setPaused(true)
                     Thread.sleep(20)
                     continue
                 }
-                localLine?.let { if (!it.isRunning) it.start() }
+                localOutput?.setPaused(false)
 
                 var frame: Frame? = null
                 var readError = false
@@ -1373,7 +1374,7 @@ class AudioEngine(private val isolated: Boolean = false) {
                                 (!readError && durationMs <= 0L)
                             )
                         if (isNearEnd) {
-                            drainStretcher(outBuf, localLine)
+                            drainStretcher(outBuf, localOutput)
                             setStateAsync(State.ENDED, workerId)
                             break
                         } else {
@@ -1414,7 +1415,7 @@ class AudioEngine(private val isolated: Boolean = false) {
                 val samples = frame.samples ?: continue
                 decodedAudio = true
                 pushFrame(samples, frame.audioChannels)
-                drainStretcher(outBuf, localLine)
+                drainStretcher(outBuf, localOutput)
 
                 if (seekRequest.get() == null) {
                     val rawPos = ((grabber?.timestamp ?: 0L) / 1000L) + hlsTimestampOffsetMs
@@ -1432,7 +1433,7 @@ class AudioEngine(private val isolated: Boolean = false) {
             }
         } finally {
             grabber?.releaseUnlockedQuietly()
-            closeLineInstance(localLine)
+            closeOutput(localOutput, drain = !stopFlag)
         }
     }
 
@@ -1560,12 +1561,12 @@ class AudioEngine(private val isolated: Boolean = false) {
         stretcher.queue(processedBuffer, requiredShorts)
     }
 
-    private fun drainStretcher(outBuf: ShortArray, localLine: SourceDataLine?) {
+    private fun drainStretcher(outBuf: ShortArray, localOutput: BufferedAudioOutput?) {
         if (!stretcherState.isInitialized()) return
         while (stretcher.available() >= outputChannels) {
             val n = stretcher.drain(outBuf, outBuf.size)
             if (n <= 0) break
-            writeToLine(outBuf, n, localLine)
+            writeToOutput(outBuf, n, localOutput)
         }
     }
 
@@ -1643,60 +1644,41 @@ class AudioEngine(private val isolated: Boolean = false) {
         }
     }
 
-    private var lineWriteBuffer = ByteArray(0)
-
-    private fun writeToLine(samples: ShortArray, count: Int, localLine: SourceDataLine?) {
-        val l = localLine ?: line ?: return
-        val totalFrames = count / outputChannels
-        if (totalFrames <= 0) return
-        val maxChunkFrames = OutputGainStage.CHUNK_FRAMES
-        val maxChunkBytes = minOf(totalFrames, maxChunkFrames) * outputChannels * 2
-        if (lineWriteBuffer.size < maxChunkBytes) {
-            lineWriteBuffer = ByteArray(maxChunkBytes)
-        }
-        var frameOffset = 0
-        while (frameOffset < totalFrames && !stopFlag) {
-            val chunkFrames = minOf(maxChunkFrames, totalFrames - frameOffset)
-            val targetGain = OutputGainStage.linearGainFor(volume, trackGainDb)
-            val bytes = outputGain.renderChunk(
-                samples = samples,
-                sampleOffset = frameOffset * outputChannels,
-                frames = chunkFrames,
-                targetGain = targetGain,
-                outBytes = lineWriteBuffer,
-            )
-            try {
-                l.write(lineWriteBuffer, 0, bytes)
-            } catch (_: Exception) {
-                return
-            }
-            frameOffset += chunkFrames
-        }
+    private fun writeToOutput(samples: ShortArray, count: Int, localOutput: BufferedAudioOutput?) {
+        val out = localOutput ?: output ?: return
+        out.write(samples, count) { stopFlag || seekRequest.get() != null }
     }
 
-
-    private fun openLine(): SourceDataLine {
+    private fun openOutput(): BufferedAudioOutput {
         val fmt = JavaAudioFormat(
             outputSampleRate.toFloat(), 16, outputChannels, true, false,
         )
         // Leave MASTER_GAIN untouched at its 0 dB default: OpenJDK's DirectAudioDevice.nWrite
         // corrupts audio for gains in (0.99, 1.01) \ {1.0} when GetByteArrayElements pins without
-        // copying (GraalVM Native Image). Volume and track trim are applied in [outputGain].
+        // copying (GraalVM Native Image). Volume and track trim are applied in [outputGain] inside
+        // [BufferedAudioOutput] right before the short (~46 ms) hardware buffer, while its ~400 ms
+        // pre-gain ring buffer preserves the CDN/GC jitter cushion (#17).
         outputGain.reset()
-        // 400 ms hardware buffer cushions brief GC / CDN hiccups without affecting seek/pause
-        // (flush/stop silence it immediately, and audiblePositionMs subtracts queuedMs) (#17).
-        return openPlaybackLine(fmt, outputSampleRate * outputChannels * 2 * 400 / 1000)
+        val line = openPlaybackLine(fmt, BufferedAudioOutput.HARDWARE_BUFFER_FRAMES * outputChannels * 2)
+        val created = BufferedAudioOutput(
+            line = line,
+            channels = outputChannels,
+            outputGain = outputGain,
+            gainProvider = { OutputGainStage.linearGainFor(volume, trackGainDb) },
+            ringFrames = outputSampleRate * 400 / 1000,
+        )
+        if (paused) created.setPaused(true)
+        return created
     }
 
-    private fun closeLineInstance(localLine: SourceDataLine?, drain: Boolean = true) {
+    private fun closeOutput(localOutput: BufferedAudioOutput?, drain: Boolean = true) {
+        if (localOutput == null) return
         try {
-            if (drain) localLine?.drain() else localLine?.flush()
-            localLine?.stop()
-            localLine?.close()
+            localOutput.close(drain = drain)
         } catch (_: Exception) {
         }
-        if (line == localLine) {
-            line = null
+        if (output === localOutput) {
+            output = null
         }
     }
 
@@ -1706,15 +1688,10 @@ class AudioEngine(private val isolated: Boolean = false) {
      * whole app froze for that long on every tap. Flushing and stopping is what silences it, and is quick; the
      * worker opens a fresh line for the next track, so nothing waits for the old one to close.
      */
-    private fun silenceAndCloseLater(localLine: SourceDataLine?) {
-        if (localLine == null) return
-        if (line == localLine) line = null
-        try {
-            localLine.flush()
-            localLine.stop()
-        } catch (_: Exception) {
-        }
-        lineCloser.closeLater(localLine)
+    private fun silenceAndCloseLater(localOutput: BufferedAudioOutput?) {
+        if (localOutput == null) return
+        if (output === localOutput) output = null
+        localOutput.silenceAndCloseAsync(lineCloser)
     }
 
     /** One thread, so lines close one after another rather than piling up threads on a burst of taps. */
@@ -1741,7 +1718,7 @@ class AudioEngine(private val isolated: Boolean = false) {
         }
         worker = null
         reapFinishedWorkers()
-        silenceAndCloseLater(line)
+        silenceAndCloseLater(output)
         outputGain.reset()
         if (stretcherState.isInitialized()) stretcher.flush()
         if (limiterState.isInitialized()) limiter.flush()

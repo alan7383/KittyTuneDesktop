@@ -131,8 +131,39 @@ class WavyVolumeSliderTest {
         )
         val playerSource = java.io.File("src/main/kotlin/com/alananasss/kittytune/media/PlayerCompat.kt").readText()
         assertTrue(
-            playerSource.contains("fadingEngine?.setVolume(0f)"),
-            "Muting during a crossfade must silence fadingEngine immediately",
+            playerSource.contains("fading.setVolume(0f)") && playerSource.contains("fading.setVolume(amp * crossfadeOutGain)"),
+            "Muting and unmuting during a crossfade must update fadingEngine immediately",
+        )
+    }
+
+    @Test
+    fun `volume slider snaps immediately on mute and unmute without animation`() {
+        val volumeSource = java.io.File("src/main/kotlin/com/alananasss/kittytune/ui/main/VolumeControl.kt").readText()
+        assertTrue(
+            volumeSource.contains("if (isDragging || muteChanged) shownLevel.snapTo(volume)"),
+            "VolumeTrack must snap shownLevel on mute/unmute transitions instead of animating",
+        )
+        assertTrue(
+            volumeSource.contains("val level = if (isDragging || isMuteTransition) volume else shownLevel.value"),
+            "VolumeTrack must render the target volume on the very first frame of a mute/unmute transition",
+        )
+        assertTrue(
+            volumeSource.contains("val animatedAmplitude = if (isMuted) 0f else dragAmplitude"),
+            "VolumeTrack wave amplitude must switch immediately on mute/unmute",
+        )
+    }
+
+    @Test
+    fun `mute shortcut is not throttled by 250ms debounce and suppresses OS hold repeat`() {
+        val mainScreenSource = java.io.File("src/main/kotlin/com/alananasss/kittytune/ui/main/MainScreen.kt").readText()
+        assertTrue(
+            mainScreenSource.contains("event.key != Key.M && debounceNow - lastShortcutTime < 250"),
+            "Key.M must bypass the 250 ms repeat debounce so rapid mute/unmute taps work",
+        )
+        val mainSource = java.io.File("src/main/kotlin/com/alananasss/kittytune/Main.kt").readText()
+        assertTrue(
+            mainSource.contains("event.key == Key.M && event.key in shortcutKeysHeld"),
+            "Holding M must suppress OS auto-repeat until KeyUp",
         )
     }
 }
