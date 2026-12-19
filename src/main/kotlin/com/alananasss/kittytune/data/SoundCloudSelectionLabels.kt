@@ -33,6 +33,8 @@ object SoundCloudSelectionLabels {
         "made-for-you" to "sc_selection_made_for_you",
         "personalised-curated-global" to "sc_selection_curated",
         "personalized-albums" to "home_albums_for_you",
+        "all-you-no-algorithm" to "sc_selection_all_you",
+        "home-get-back" to "sc_selection_get_back",
         "liked-by" to "home_liked_by_section_title",
     )
 

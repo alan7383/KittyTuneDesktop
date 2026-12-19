@@ -203,6 +203,7 @@ internal fun ShelfHeader(
     modifier: Modifier = Modifier,
     onSeeAll: (() -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null,
+    showBadge: Boolean = true,
 ) {
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
@@ -242,13 +243,15 @@ internal fun ShelfHeader(
                 .padding(start = 8.dp, end = 10.dp, top = 6.dp, bottom = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(
-                Modifier.size(40.dp).clip(accent.shape).background(accent.container),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(icon, contentDescription = null, tint = accent.onContainer, modifier = Modifier.size(20.dp))
+            if (showBadge) {
+                Box(
+                    Modifier.size(40.dp).clip(accent.shape).background(accent.container),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(icon, contentDescription = null, tint = accent.onContainer, modifier = Modifier.size(20.dp))
+                }
+                Spacer(Modifier.width(14.dp))
             }
-            Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f, fill = false)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
@@ -426,19 +429,21 @@ internal fun HomeShelf(
     variant: Int,
     vm: HomeViewModel,
     playerViewModel: PlayerViewModel,
+    showSubtitles: Boolean = true,
+    showSectionBadges: Boolean = true,
 ) {
     val content = section.content
     if (content.isEmpty()) return
     val accent = shelfAccent(index)
     val title = SoundCloudLocalizationUtils.localizeSectionTitle(section.title)
-    val subtitle = SoundCloudLocalizationUtils.localizeSectionSubtitle(section.subtitle)
+    val subtitle = if (showSubtitles) SoundCloudLocalizationUtils.localizeSectionSubtitle(section.subtitle) else null
     val urn = section.urn.orEmpty()
 
     Column {
         when (section.layout) {
             HomeLayout.CONTENT_WALL -> {
                 val tracks = content.filterIsInstance<Track>()
-                ShelfHeader(title, subtitle, if (urn.contains("crew")) Icons.Rounded.Groups else Icons.Rounded.TrendingUp, accent)
+                ShelfHeader(title, subtitle, if (urn.contains("crew")) Icons.Rounded.Groups else Icons.Rounded.TrendingUp, accent, showBadge = showSectionBadges)
                 ContentWall(
                     section = section,
                     tracks = tracks,
@@ -450,15 +455,15 @@ internal fun HomeShelf(
                 )
             }
             HomeLayout.PAIR -> {
-                ShelfHeader(title, subtitle, if (urn.contains("favorites")) Icons.Rounded.Favorite else Icons.Rounded.AutoAwesome, accent)
+                ShelfHeader(title, subtitle, if (urn.contains("favorites")) Icons.Rounded.Favorite else Icons.Rounded.AutoAwesome, accent, showBadge = showSectionBadges)
                 PairShelf(section, playerViewModel)
             }
             HomeLayout.SPOTLIGHT -> {
-                ShelfHeader(title, null, Icons.Rounded.LocalFireDepartment, accent)
+                ShelfHeader(title, null, Icons.Rounded.LocalFireDepartment, accent, showBadge = showSectionBadges)
                 SpotlightCard(section, playerViewModel)
             }
             HomeLayout.REPOSTS -> {
-                ShelfHeader(title, subtitle, Icons.Rounded.Repeat, accent)
+                ShelfHeader(title, subtitle, Icons.Rounded.Repeat, accent, showBadge = showSectionBadges)
                 ShelfRow(gap = 16.dp) {
                     itemsIndexed(content, key = { i, it -> "$i:${itemTitle(it)}" }) { i, item ->
                         RepostCard(item, section.notes?.getOrNull(i), section, playerViewModel)
@@ -466,16 +471,108 @@ internal fun HomeShelf(
                 }
             }
             HomeLayout.UPDATES -> {
-                ShelfHeader(title, subtitle, Icons.Rounded.NewReleases, accent)
+                ShelfHeader(title, subtitle, Icons.Rounded.NewReleases, accent, showBadge = showSectionBadges)
                 ShelfRow(gap = 16.dp) {
                     itemsIndexed(content, key = { i, it -> "$i:${itemTitle(it)}" }) { i, item ->
                         UpdateCard(item, section.notes?.getOrNull(i), i, section, playerViewModel)
                     }
                 }
             }
+            HomeLayout.LIST_PREVIEW -> {
+                if (title.isNotBlank()) {
+                    ShelfHeader(title, subtitle, Icons.Rounded.LibraryMusic, accent, showBadge = showSectionBadges)
+                }
+                ListPreviewShelf(section, accent, playerViewModel)
+            }
             HomeLayout.PROMO -> PromoBanner(section, playerViewModel)
             HomeLayout.SHORTCUTS -> Unit // drawn in the page's header, beside the greeting
-            HomeLayout.CAROUSEL, null -> CarouselShelf(section, title, subtitle, accent, variant, playerViewModel)
+            HomeLayout.CAROUSEL, null -> CarouselShelf(section, title, subtitle, accent, variant, playerViewModel, showSectionBadges)
+        }
+    }
+}
+
+@Composable
+private fun ListPreviewShelf(
+    section: HomeSection,
+    accent: ShelfAccent,
+    playerViewModel: PlayerViewModel,
+) {
+    val main = section.content.firstOrNull { it !is Track }
+    val tracks = section.content.filterIsInstance<Track>().take(4)
+    if (main == null && tracks.isEmpty()) return
+    val scheme = MaterialTheme.colorScheme
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = HOME_GUTTER)
+            .clip(RoundedCornerShape(OUTER))
+            .background(scheme.surfaceContainer)
+            .padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(GROUP_GAP),
+    ) {
+        if (main != null) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(scheme.surfaceContainerHigh)
+                    .pointerHoverIcon(PointerIcon.Hand)
+                    .clickable { openHomeItem(main, section, playerViewModel) }
+                    .secondaryClick { showHomeItemOptions(main, playerViewModel) }
+                    .padding(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                AsyncImage(
+                    model = itemArtwork(main),
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .size(56.dp)
+                        .clip(if (main is User) CircleShape else RoundedCornerShape(12.dp))
+                        .background(accent.container),
+                )
+                Column(Modifier.weight(1f)) {
+                    Text(itemTitle(main), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    val sub = itemSubtitle(main)
+                    if (sub.isNotBlank()) {
+                        Text(sub, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+                FilledTonalIconButton(onClick = { openHomeItem(main, section, playerViewModel) }) {
+                    Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null)
+                }
+            }
+            if (tracks.isNotEmpty()) Spacer(Modifier.height(6.dp))
+        }
+        tracks.forEachIndexed { idx, track ->
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(groupShape(idx, tracks.size, outer = 14.dp, inner = INNER))
+                    .background(scheme.surfaceContainerLow)
+                    .pointerHoverIcon(PointerIcon.Hand)
+                    .clickable { playFromShelf(section, track, playerViewModel) }
+                    .secondaryClick { playerViewModel.showTrackOptions(track) }
+                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                AsyncImage(
+                    model = itemArtwork(track),
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.size(40.dp).clip(RoundedCornerShape(8.dp)).background(scheme.surfaceContainerHighest),
+                )
+                Column(Modifier.weight(1f)) {
+                    Text(itemTitle(track), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(itemSubtitle(track), style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                val dur = formatDuration(track.durationMs)
+                if (dur.isNotEmpty()) {
+                    Text(dur, style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)
+                }
+            }
         }
     }
 }
@@ -489,6 +586,7 @@ private fun CarouselShelf(
     accent: ShelfAccent,
     variant: Int,
     playerViewModel: PlayerViewModel,
+    showSectionBadges: Boolean = true,
 ) {
     val content = section.content
     val urn = section.urn.orEmpty()
@@ -513,7 +611,7 @@ private fun CarouselShelf(
         allTracks -> Icons.Rounded.Star
         else -> Icons.Rounded.LibraryMusic
     }
-    ShelfHeader(title, subtitle, icon, accent)
+    ShelfHeader(title, subtitle, icon, accent, showBadge = showSectionBadges)
 
     when {
         section.type == SectionType.DISCOVERY_ROW && allTracks && content.size >= 3 ->

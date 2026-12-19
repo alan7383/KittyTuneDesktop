@@ -48,8 +48,9 @@ object HomeSdui {
 
     private const val ENDPOINT = "https://graph.soundcloud.com/graphql"
 
-    /** How many sections to ask for; their app asks for the page in one go, and so does this. */
+    /** How many sections to ask for per page; we also follow `pageInfo.nextCursor` up to [MAX_PAGES]. */
     private const val PAGE_SIZE = 30
+    private const val MAX_PAGES = 3
 
     private val baseClient by lazy {
         com.alananasss.kittytune.data.network.ProxyManager.getOkHttpClient().newBuilder()
@@ -62,10 +63,22 @@ object HomeSdui {
         get() = com.alananasss.kittytune.data.network.ProxyManager
             .configureOkHttpClient(baseClient.newBuilder()).build()
 
-    /** @return the page's sections in their order, or null when it could not be had (no token, offline, an error). */
+    /** @return all pages' sections in their order, or null when the first page could not be had. */
     suspend fun fetch(): List<HomeSection>? = withContext(Dispatchers.IO) {
-        val data = post(actionParams = null) ?: return@withContext null
-        parsePage(data).takeIf { it.isNotEmpty() }
+        val all = mutableListOf<HomeSection>()
+        val seenCursors = HashSet<String>()
+        var cursor: String? = null
+        var page = 0
+        while (page < MAX_PAGES) {
+            val data = post(actionParams = null, after = cursor) ?: if (page == 0) return@withContext null else break
+            all += parsePage(data)
+            val pageInfo = data.obj("pageInfo")
+            val next = pageInfo?.str("nextCursor")?.takeIf { it.isNotBlank() }
+            if (pageInfo?.bool("hasNextPage") != true || next == null || !seenCursors.add(next)) break
+            cursor = next
+            page++
+        }
+        all.distinctBy { it.key }.takeIf { it.isNotEmpty() }
     }
 
     /** The sections of a `homeSdui` answer, those this app can draw, in their order. */
@@ -81,13 +94,14 @@ object HomeSdui {
         data.arr("sections")?.firstNotNullOfOrNull { runCatching { parseSection(it.asJsonObject) }.getOrNull() }
     }
 
-    private fun post(actionParams: String?): JsonObject? = runCatching {
+    private fun post(actionParams: String?, after: String? = null): JsonObject? = runCatching {
         val token = TokenManager.getAccessToken()
         if (token.isNullOrBlank()) return null
         val input = JsonObject().apply {
             addProperty("useLiteLayout", true)
             addProperty("first", PAGE_SIZE)
             if (actionParams != null) addProperty("actionParams", actionParams)
+            if (after != null) addProperty("after", after)
         }
         val body = JsonObject().apply {
             addProperty("operationName", "HomeSduiQuery")
@@ -222,10 +236,17 @@ object HomeSdui {
                     action = action,
                 )
             }
+            "ListPreviewSection" -> {
+                val main = entity(s.obj("main"))
+                val tracks = s.arr("results").orEmpty().mapNotNull { entity(it.asJsonObject) }
+                val items = (listOfNotNull(main) + tracks).distinctBy(::entityKey)
+                build(title, subtitle, urn, HomeLayout.LIST_PREVIEW, items.map { it to null })
+            }
             "SingleSection" -> build(title, subtitle, urn, HomeLayout.SPOTLIGHT, listOfNotNull(entity(s.obj("result"))?.let { it to null }))
             "GallerySection", "SimpleListSection" ->
                 build(title, subtitle, urn, HomeLayout.CAROUSEL, s.arr("results").orEmpty().mapNotNull { entity(it.asJsonObject)?.let { e -> e to null } })
-            // PlaceholderSection is their upsell banner; banners and text sections are theirs to sell with.
+            // PlaceholderSection holds upsell/ad slots (plus home-artist-uploads creator card, covered by FromYourArtistsSection);
+            // BannerSection, ImageBannerSection, TextSection are promotional/upsell banners.
             else -> null
         }
     }
@@ -346,6 +367,8 @@ object HomeSdui {
         "always-on" -> str("sc_desc_always_on")
         "new-for-you" -> str("sc_desc_daily_drops")
         "weekly" -> str("sc_desc_weekly_wave")
+        "left-on-liked" -> str("sc_desc_left_on_liked")
+        "your-ride-or-dies" -> str("sc_desc_ride_or_dies")
         else -> null
     }
 
@@ -394,6 +417,7 @@ query HomeSduiQuery(${'$'}input: HomeSduiInput!) {
       ... on ShortcutsSection { rows columns results { ...Res } action { ...Act icon } }
       ... on PairSection { results { metadata { description backgroundImage } result { ...Res } } }
       ... on PromoCarouselSection { header { text image } backgroundImage { landscape } mainResult { ...Res } mainImage description results { ...Res } }
+      ... on ListPreviewSection { main { __typename ...P ...U } results { __typename ...T } }
       ... on SingleSection { result { ...Res } }
       ... on SuggestionsSection { results { metadata { reason { description icon } } result { ...Res } } }
       ... on GallerySection { results { ...Res } }
