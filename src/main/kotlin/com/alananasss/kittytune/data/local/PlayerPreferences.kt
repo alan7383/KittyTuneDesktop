@@ -2562,7 +2562,7 @@ class PlayerPreferences {
             Prefs.putString(KEY_REPEAT_MODE, repeatMode.name)
             Prefs.remove(KEY_TRACK_JSON)
             Prefs.remove("last_queue_index")
-            if (queueFile.exists()) queueFile.delete()
+            synchronized(queueLock) { queueFile.delete() }
             positionPrefs.remove(KEY_POSITION)
             Prefs.remove(KEY_CONTEXT_JSON)
             return
@@ -2576,7 +2576,24 @@ class PlayerPreferences {
                 } else {
                     try {
                         val tempFile = File(queueFile.parentFile, "queue_cache.tmp")
-                        tempFile.writeText(gson.toJson(queue))
+                        val bytes = gson.toJson(queue).toByteArray()
+                        if (queueFile.length() == bytes.size.toLong() &&
+                            runCatching {
+                                queueFile.inputStream().use { input ->
+                                    val chunk = ByteArray(minOf(bytes.size, 8192))
+                                    var offset = 0
+                                    while (offset < bytes.size) {
+                                        val count = input.read(chunk)
+                                        if (count < 1 || offset + count > bytes.size ||
+                                            !java.util.Arrays.equals(bytes, offset, offset + count, chunk, 0, count)
+                                        ) return@use false
+                                        offset += count
+                                    }
+                                    input.read() == -1
+                                }
+                            }.getOrDefault(false)
+                        ) return@synchronized
+                        tempFile.writeBytes(bytes)
                         // renameTo silently fails on Windows while the target exists.
                         com.alananasss.kittytune.core.AtomicFiles.replace(tempFile, queueFile)
                     } catch (e: Exception) {

@@ -212,7 +212,7 @@ object LikeRepository {
                     source = safeSource,
                     likedAt = System.currentTimeMillis()
                 )
-                (listOf(newTrack) + current).sortedByDescending { it.likedAt ?: 0L }
+                insertByLikeTime(current, newTrack)
             }
         }
 
@@ -659,7 +659,7 @@ object LikeRepository {
                     source = safeSource,
                     likedAt = likedAtMs.takeIf { it > 0 } ?: System.currentTimeMillis()
                 )
-                (listOf(newTrack) + current).sortedByDescending { it.likedAt ?: 0L }
+                insertByLikeTime(current, newTrack)
             }
         }
         scheduleSave()
@@ -909,3 +909,20 @@ object LikeRepository {
     }
 }
 
+
+internal fun insertByLikeTime(current: List<Track>, added: Track): List<Track> {
+    val time = added.likedAt ?: 0L
+    var previous = Long.MAX_VALUE
+    var index = 0
+    for (track in current) {
+        val date = track.likedAt ?: 0L
+        if (date > previous) return (listOf(added) + current).sortedByDescending { it.likedAt ?: 0L }
+        if (date > time) index++
+        previous = date
+    }
+    return ArrayList<Track>(current.size + 1).apply {
+        addAll(current.subList(0, index))
+        add(added)
+        addAll(current.subList(index, current.size))
+    }
+}
