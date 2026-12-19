@@ -525,6 +525,7 @@ class PlayerPreferences {
         const val KEY_SHOW_HOME_MY_WAVE = "show_home_my_wave"
         private const val KEY_HOME_MY_WAVE_FORCE_DISABLED = "home_my_wave_force_disabled"
         const val KEY_SHOW_HOME_CHARTS = "show_home_charts"
+        private const val KEY_HOME_CHARTS_FORCE_DISABLED = "home_charts_force_disabled"
 
         const val KEY_HOME_HERO_STYLE = "home_hero_style"
         const val KEY_HOME_HERO_AVATAR_SHAPE = "home_hero_avatar_shape"
@@ -1481,9 +1482,41 @@ class PlayerPreferences {
     }
     fun getShowHomeMyWaveFlow(): Flow<Boolean> = showHomeMyWaveFlow()
 
-    fun getShowHomeCharts(): Boolean = Prefs.getBoolean(KEY_SHOW_HOME_CHARTS, true)
-    fun setShowHomeCharts(enabled: Boolean) = Prefs.putBoolean(KEY_SHOW_HOME_CHARTS, enabled)
-    fun showHomeChartsFlow(): Flow<Boolean> = Prefs.booleanFlow(KEY_SHOW_HOME_CHARTS, true)
+    private val chartsMigrationLock = Any()
+
+    private fun migrateChartsDefaultOff() = synchronized(chartsMigrationLock) {
+        if (Prefs.getBoolean(KEY_HOME_CHARTS_FORCE_DISABLED, false)) return@synchronized
+        Prefs.replaceEntries(
+            emptyList(),
+            mapOf(
+                KEY_SHOW_HOME_CHARTS to JsonPrimitive(false),
+                KEY_HOME_CHARTS_FORCE_DISABLED to JsonPrimitive(true),
+            ),
+        )
+    }
+
+    // Off by default; resets legacy enabled values once on upgrade while leaving the toggle usable in Settings.
+    fun getShowHomeCharts(): Boolean {
+        migrateChartsDefaultOff()
+        return Prefs.getBoolean(KEY_SHOW_HOME_CHARTS, false)
+    }
+
+    fun setShowHomeCharts(enabled: Boolean) {
+        synchronized(chartsMigrationLock) {
+            Prefs.replaceEntries(
+                emptyList(),
+                mapOf(
+                    KEY_HOME_CHARTS_FORCE_DISABLED to JsonPrimitive(true),
+                    KEY_SHOW_HOME_CHARTS to JsonPrimitive(enabled),
+                ),
+            )
+        }
+    }
+
+    fun showHomeChartsFlow(): Flow<Boolean> {
+        migrateChartsDefaultOff()
+        return Prefs.flow.map { getShowHomeCharts() }.distinctUntilChanged()
+    }
     fun getShowHomeChartsFlow(): Flow<Boolean> = showHomeChartsFlow()
 
     fun getHomeHeroConfig(): HomeHeroConfig = HomeHeroConfig(

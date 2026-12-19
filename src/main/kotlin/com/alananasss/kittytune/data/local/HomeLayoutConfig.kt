@@ -13,7 +13,7 @@ enum class HomeBuiltInSection(
     MY_WAVE("builtin:my_wave", defaultVisible = false, isFeatureCard = true),
     CONTINUE("builtin:continue", defaultVisible = true, isFeatureCard = false),
     LISTENING_STATS("builtin:listening_stats", defaultVisible = true, isFeatureCard = true),
-    CHARTS("builtin:charts", defaultVisible = true, isFeatureCard = true),
+    CHARTS("builtin:charts", defaultVisible = false, isFeatureCard = true),
     HOME_CLIPS("builtin:home_clips", defaultVisible = true, isFeatureCard = false),
     FROM_ARTISTS("builtin:from_artists", defaultVisible = true, isFeatureCard = false),
     YOUR_MIX("builtin:your_mix", defaultVisible = false, isFeatureCard = true);
