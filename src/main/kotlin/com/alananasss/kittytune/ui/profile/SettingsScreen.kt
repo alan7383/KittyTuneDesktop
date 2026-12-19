@@ -307,9 +307,13 @@ private fun SettingsPageContent(
             }
         }
         // Interface subpages
-        SettingsSubPage.THEMES -> ThemesSettingsPage(
-            onOpenCustomTheme = { onOpen(SettingsSubPage.CUSTOM_THEME) },
-        )
+        SettingsSubPage.THEMES -> androidx.compose.runtime.CompositionLocalProvider(
+            LocalOpenHomeCustomizer provides { navController.navigate("home_design") },
+        ) {
+            ThemesSettingsPage(
+                onOpenCustomTheme = { onOpen(SettingsSubPage.CUSTOM_THEME) },
+            )
+        }
         SettingsSubPage.CUSTOM_THEME -> ColorPaletteContent()
         SettingsSubPage.PLAYER -> PlayerDesignSettingsPage(playerViewModel)
         SettingsSubPage.LEFT_PANEL -> LeftPanelSettingsPage()

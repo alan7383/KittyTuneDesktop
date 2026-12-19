@@ -1,6 +1,7 @@
 package com.alananasss.kittytune.ui.main
 
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.DashboardCustomize
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.FolderOpen
@@ -87,6 +88,7 @@ internal fun HomeFeed(
     val showHomeListeningStats by prefs.showHomeListeningStatsFlow().collectAsState(initial = prefs.getShowHomeListeningStats())
     val showHomeMyWave by prefs.showHomeMyWaveFlow().collectAsState(initial = prefs.getShowHomeMyWave())
     val showHomeCharts by prefs.showHomeChartsFlow().collectAsState(initial = prefs.getShowHomeCharts())
+    val layoutConfig by prefs.homeLayoutConfigFlow().collectAsState(initial = prefs.getHomeLayoutConfig())
 
     val homeClips by com.alananasss.kittytune.data.artist.ArtistClips.homeClips.collectAsState()
     val likes by com.alananasss.kittytune.data.LikeRepository.likedTracks.collectAsState()
@@ -122,24 +124,69 @@ internal fun HomeFeed(
             } else 0
         }
     }
+
+    val orderedEntries = remember(
+        layoutConfig,
+        showHomeMyWave,
+        showHomeListeningStats,
+        showHomeCharts,
+        showHomeYourMix,
+        contextHistory.isNotEmpty(),
+        homeClips.isNotEmpty(),
+        vm.artistReleases.isNotEmpty(),
+        shelves,
+    ) {
+        val defaults = buildList {
+            if (showHomeMyWave) add(DesktopFeedEntry.BuiltIn(com.alananasss.kittytune.data.local.HomeBuiltInSection.MY_WAVE))
+            if (contextHistory.isNotEmpty() && com.alananasss.kittytune.data.local.HomeBuiltInSection.CONTINUE.key !in layoutConfig.hidden) {
+                add(DesktopFeedEntry.BuiltIn(com.alananasss.kittytune.data.local.HomeBuiltInSection.CONTINUE))
+            }
+            if (showHomeListeningStats) add(DesktopFeedEntry.BuiltIn(com.alananasss.kittytune.data.local.HomeBuiltInSection.LISTENING_STATS))
+            if (showHomeCharts) add(DesktopFeedEntry.BuiltIn(com.alananasss.kittytune.data.local.HomeBuiltInSection.CHARTS))
+            if (homeClips.isNotEmpty() && com.alananasss.kittytune.data.local.HomeBuiltInSection.HOME_CLIPS.key !in layoutConfig.hidden) {
+                add(DesktopFeedEntry.BuiltIn(com.alananasss.kittytune.data.local.HomeBuiltInSection.HOME_CLIPS))
+            }
+            if (vm.artistReleases.isNotEmpty() && com.alananasss.kittytune.data.local.HomeBuiltInSection.FROM_ARTISTS.key !in layoutConfig.hidden) {
+                add(DesktopFeedEntry.BuiltIn(com.alananasss.kittytune.data.local.HomeBuiltInSection.FROM_ARTISTS))
+            }
+            if (showHomeYourMix) add(DesktopFeedEntry.BuiltIn(com.alananasss.kittytune.data.local.HomeBuiltInSection.YOUR_MIX))
+            shelves.forEachIndexed { idx, section ->
+                val canonical = com.alananasss.kittytune.data.local.canonicalHomeSectionKey(section.urn, section.id, section.title)
+                val isSc = com.alananasss.kittytune.data.local.isSoundCloudDynamicKey(canonical) || section.layout != null
+                if (canonical !in layoutConfig.hidden && (!isSc || layoutConfig.showSoundCloudShelves)) {
+                    add(DesktopFeedEntry.Shelf(section, idx, canonical, isSc))
+                }
+            }
+        }
+        com.alananasss.kittytune.data.local.HomeLayoutResolver.resolveOrder(
+            defaults = defaults,
+            keyOf = { it.canonicalKey },
+            isSoundCloudOf = { it.isSoundCloud },
+            config = layoutConfig,
+        )
+    }
+
+    val sectionSpacing = if (layoutConfig.density == com.alananasss.kittytune.data.local.HomeFeedDensity.COMPACT) 18.dp else 30.dp
+
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = androidx.compose.foundation.layout.PaddingValues(top = 0.dp, bottom = 32.dp),
-        verticalArrangement = Arrangement.spacedBy(30.dp),
+        verticalArrangement = Arrangement.spacedBy(sectionSpacing),
     ) {
         item(key = "greeting") {
             HomeHeroBanner(
                 user = vm.userProfile,
                 shortcuts = shortcuts,
                 playerViewModel = playerViewModel,
+                onCustomize = { navController.navigate("home_design") },
             )
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(if (layoutConfig.density == com.alananasss.kittytune.data.local.HomeFeedDensity.COMPACT) 8.dp else 12.dp))
             androidx.compose.runtime.key(
                 if (com.alananasss.kittytune.ProtectedTracksDemo.enabled) com.alananasss.kittytune.ProtectedTracksDemo.cardRevision else 0
             ) {
                 com.alananasss.kittytune.ui.profile.ProtectedTracksAnnouncementCard(
                     modifier = Modifier.padding(horizontal = HOME_PADDING),
-                    bottomSpacing = 16.dp,
+                    bottomSpacing = 12.dp,
                 )
             }
             com.alananasss.kittytune.ui.yearlyplayback.HomeWrappedAnnouncementCard(
@@ -148,85 +195,128 @@ internal fun HomeFeed(
                 onOpenWrapped = { navController.navigate("wrapped_hub") },
                 modifier = Modifier.padding(horizontal = HOME_PADDING),
             )
-            if (showHomeMyWave) {
-                MyWaveCard(playerViewModel, Modifier.padding(horizontal = HOME_PADDING))
-            }
         }
 
-        if (contextHistory.isNotEmpty()) {
-            item(key = "continue") {
-                ShelfHeader(str("home_continue"), null, Icons.Rounded.History, shelfAccent(2))
-                ContinueGrid(contextHistory.take(CONTINUE_COUNT), playerViewModel)
-            }
-        }
-
-        if (showHomeListeningStats) {
-            item(key = "stats") { Box(Modifier.padding(horizontal = HOME_PADDING)) { ListeningStatsCard(navController, playerViewModel) } }
-        }
-
-        if (showHomeCharts) {
-            item(key = "chart") {
-                com.alananasss.kittytune.ui.home.HomeChartSection(
-                    viewModel = chartsViewModel,
-                    playerViewModel = playerViewModel,
-                    onOpenCharts = { navController.navigate("charts") },
-                )
-            }
-        }
-
-        // New videos of the artists being listened to, on the home page as on an artist's own (round 3, 24), under the chart.
-        if (homeClips.isNotEmpty()) {
-            item(key = "clips") {
-                com.alananasss.kittytune.ui.profile.HomeClipsShelf(
-                    playerViewModel = playerViewModel,
-                    clips = homeClips,
-                    onSeeAll = { navController.navigate("home_clips") },
-                )
-            }
-        }
-
-        if (vm.artistReleases.isNotEmpty()) {
-            item(key = "from_artists") {
-                com.alananasss.kittytune.ui.home.FromYourArtistsSection(
-                    releases = vm.artistReleases,
-                    playerViewModel = playerViewModel,
-                    onSeeAll = { navController.navigate("artist_releases") },
-                )
-            }
-        }
-
-        if (showHomeYourMix) {
-            item(key = "mix") { Box(Modifier.padding(horizontal = HOME_PADDING)) { StartMixingCard(playerViewModel) } }
-        }
-
-        itemsIndexed(shelves, key = { _, section -> section.key }) { index, section ->
-            // Content filtering (issue #41) drops blocked songs and artists, and their notes with them.
-            val visible = remember(section, blockedTrackIds, blockedArtistIds) {
-                val keep = section.content.map { item ->
-                    when (item) {
-                        is Track -> !BlockManager.isBlocked(item)
-                        is User -> !BlockManager.isArtistBlocked(item.id)
-                        else -> true
+        orderedEntries.forEach { entry ->
+            when (entry) {
+                is DesktopFeedEntry.BuiltIn -> when (entry.section) {
+                    com.alananasss.kittytune.data.local.HomeBuiltInSection.MY_WAVE -> {
+                        if (showHomeMyWave) {
+                            item(key = "my_wave") { MyWaveCard(playerViewModel, Modifier.padding(horizontal = HOME_PADDING)) }
+                        }
+                    }
+                    com.alananasss.kittytune.data.local.HomeBuiltInSection.CONTINUE -> {
+                        item(key = "continue") {
+                            ShelfHeader(
+                                str("home_continue"),
+                                null,
+                                Icons.Rounded.History,
+                                shelfAccent(2),
+                                showBadge = layoutConfig.showSectionBadges,
+                            )
+                            ContinueGrid(contextHistory.take(CONTINUE_COUNT), playerViewModel)
+                        }
+                    }
+                    com.alananasss.kittytune.data.local.HomeBuiltInSection.LISTENING_STATS -> {
+                        if (showHomeListeningStats) {
+                            item(key = "stats") { Box(Modifier.padding(horizontal = HOME_PADDING)) { ListeningStatsCard(navController, playerViewModel) } }
+                        }
+                    }
+                    com.alananasss.kittytune.data.local.HomeBuiltInSection.CHARTS -> {
+                        if (showHomeCharts) {
+                            item(key = "chart") {
+                                com.alananasss.kittytune.ui.home.HomeChartSection(
+                                    viewModel = chartsViewModel,
+                                    playerViewModel = playerViewModel,
+                                    onOpenCharts = { navController.navigate("charts") },
+                                )
+                            }
+                        }
+                    }
+                    com.alananasss.kittytune.data.local.HomeBuiltInSection.HOME_CLIPS -> {
+                        item(key = "clips") {
+                            com.alananasss.kittytune.ui.profile.HomeClipsShelf(
+                                playerViewModel = playerViewModel,
+                                clips = homeClips,
+                                onSeeAll = { navController.navigate("home_clips") },
+                            )
+                        }
+                    }
+                    com.alananasss.kittytune.data.local.HomeBuiltInSection.FROM_ARTISTS -> {
+                        item(key = "from_artists") {
+                            com.alananasss.kittytune.ui.home.FromYourArtistsSection(
+                                releases = vm.artistReleases,
+                                playerViewModel = playerViewModel,
+                                onSeeAll = { navController.navigate("artist_releases") },
+                            )
+                        }
+                    }
+                    com.alananasss.kittytune.data.local.HomeBuiltInSection.YOUR_MIX -> {
+                        if (showHomeYourMix) {
+                            item(key = "mix") { Box(Modifier.padding(horizontal = HOME_PADDING)) { StartMixingCard(playerViewModel) } }
+                        }
                     }
                 }
-                if (keep.all { it }) section else section.copy(
-                    content = section.content.filterIndexed { i, _ -> keep[i] },
-                    notes = section.notes?.filterIndexed { i, _ -> keep.getOrElse(i) { true } },
-                )
-            }
-            if (visible.content.isNotEmpty()) {
-                Box(Modifier.shelfEntrance(section.key, index)) {
-                    HomeShelf(
-                        section = visible,
-                        index = index,
-                        variant = variants[section.key] ?: 0,
-                        vm = vm,
-                        playerViewModel = playerViewModel,
-                    )
+                is DesktopFeedEntry.Shelf -> {
+                    val section = entry.section
+                    val index = entry.shelfIndex
+                    item(key = "shelf:${section.key}#$index") {
+                        // Content filtering (issue #41) drops blocked songs and artists, and their notes with them.
+                        val visible = remember(section, blockedTrackIds, blockedArtistIds) {
+                            val keep = section.content.map { item ->
+                                when (item) {
+                                    is Track -> !BlockManager.isBlocked(item)
+                                    is User -> !BlockManager.isArtistBlocked(item.id)
+                                    else -> true
+                                }
+                            }
+                            if (keep.all { it }) section else section.copy(
+                                content = section.content.filterIndexed { i, _ -> keep[i] },
+                                notes = section.notes?.filterIndexed { i, _ -> keep.getOrElse(i) { true } },
+                            )
+                        }
+                        if (visible.content.isNotEmpty()) {
+                            Box(Modifier.shelfEntrance(section.key, index)) {
+                                HomeShelf(
+                                    section = visible,
+                                    index = index,
+                                    variant = variants[section.key] ?: 0,
+                                    vm = vm,
+                                    playerViewModel = playerViewModel,
+                                    showSubtitles = layoutConfig.showSubtitles,
+                                    showSectionBadges = layoutConfig.showSectionBadges,
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }
+
+        item(key = "customize_footer") {
+            HomeCustomizeCard(
+                onClick = { navController.navigate("home_design") },
+                modifier = Modifier.padding(horizontal = HOME_PADDING).padding(top = 8.dp),
+            )
+        }
     }
+}
+
+private sealed interface DesktopFeedEntry {
+    val canonicalKey: String
+    val isSoundCloud: Boolean
+
+    data class BuiltIn(val section: com.alananasss.kittytune.data.local.HomeBuiltInSection) : DesktopFeedEntry {
+        override val canonicalKey: String get() = section.key
+        override val isSoundCloud: Boolean get() = false
+    }
+
+    data class Shelf(
+        val section: com.alananasss.kittytune.ui.home.HomeSection,
+        val shelfIndex: Int,
+        override val canonicalKey: String,
+        override val isSoundCloud: Boolean,
+    ) : DesktopFeedEntry
 }
 
 /** A shelf's title and, under it, what it is, both inset like the page. */

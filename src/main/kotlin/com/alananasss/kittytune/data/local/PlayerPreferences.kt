@@ -538,6 +538,15 @@ class PlayerPreferences {
         const val KEY_HOME_HERO_SHOW_ORNAMENT = "home_hero_show_ornament"
         const val KEY_HOME_HERO_CUSTOM_GREETING = "home_hero_custom_greeting"
 
+        const val KEY_HOME_LAYOUT_ORDER = "home_layout_order"
+        const val KEY_HOME_LAYOUT_HIDDEN = "home_layout_hidden"
+        const val KEY_HOME_LAYOUT_LABELS = "home_layout_labels"
+        const val KEY_HOME_LAYOUT_SHOW_SUBTITLES = "home_layout_show_subtitles"
+        const val KEY_HOME_LAYOUT_SHOW_BADGES = "home_layout_show_badges"
+        const val KEY_HOME_LAYOUT_DENSITY = "home_layout_density"
+        const val KEY_HOME_LAYOUT_NEW_PLACEMENT = "home_layout_new_placement"
+        const val KEY_HOME_LAYOUT_SHOW_SC_SHELVES = "home_layout_show_sc_shelves"
+
         private const val KEY_LIBRARY_TILES_HIDDEN = "library_tiles_hidden"
 
         const val LIBRARY_TILE_LIKES = "likes"
@@ -1519,6 +1528,46 @@ class PlayerPreferences {
     fun homeHeroConfigFlow(): Flow<HomeHeroConfig> =
         Prefs.flow.map { getHomeHeroConfig() }.distinctUntilChanged()
     fun getHomeHeroConfigFlow(): Flow<HomeHeroConfig> = homeHeroConfigFlow()
+
+    fun getHomeLayoutConfig(): HomeLayoutConfig = HomeLayoutConfig(
+        order = HomeLayoutResolver.decodeStringList(Prefs.getString(KEY_HOME_LAYOUT_ORDER, null)),
+        hidden = HomeLayoutResolver.decodeStringList(Prefs.getString(KEY_HOME_LAYOUT_HIDDEN, null)).toSet(),
+        knownLabels = HomeLayoutResolver.decodeStringMap(Prefs.getString(KEY_HOME_LAYOUT_LABELS, null)),
+        showSubtitles = Prefs.getBoolean(KEY_HOME_LAYOUT_SHOW_SUBTITLES, true),
+        showSectionBadges = Prefs.getBoolean(KEY_HOME_LAYOUT_SHOW_BADGES, true),
+        density = HomeFeedDensity.fromName(Prefs.getString(KEY_HOME_LAYOUT_DENSITY, null)),
+        newSectionsPlacement = HomeNewSectionsPlacement.fromName(Prefs.getString(KEY_HOME_LAYOUT_NEW_PLACEMENT, null)),
+        showSoundCloudShelves = Prefs.getBoolean(KEY_HOME_LAYOUT_SHOW_SC_SHELVES, true),
+    )
+
+    fun setHomeLayoutConfig(config: HomeLayoutConfig) {
+        Prefs.replaceEntries(
+            emptyList(),
+            mapOf(
+                KEY_HOME_LAYOUT_ORDER to JsonPrimitive(HomeLayoutResolver.encodeStringList(config.order.distinct())),
+                KEY_HOME_LAYOUT_HIDDEN to JsonPrimitive(HomeLayoutResolver.encodeStringList(config.hidden)),
+                KEY_HOME_LAYOUT_LABELS to JsonPrimitive(HomeLayoutResolver.encodeStringMap(config.knownLabels)),
+                KEY_HOME_LAYOUT_SHOW_SUBTITLES to JsonPrimitive(config.showSubtitles),
+                KEY_HOME_LAYOUT_SHOW_BADGES to JsonPrimitive(config.showSectionBadges),
+                KEY_HOME_LAYOUT_DENSITY to JsonPrimitive(config.density.name),
+                KEY_HOME_LAYOUT_NEW_PLACEMENT to JsonPrimitive(config.newSectionsPlacement.name),
+                KEY_HOME_LAYOUT_SHOW_SC_SHELVES to JsonPrimitive(config.showSoundCloudShelves),
+            ),
+        )
+    }
+
+    fun homeLayoutConfigFlow(): Flow<HomeLayoutConfig> =
+        Prefs.flow.map { getHomeLayoutConfig() }.distinctUntilChanged()
+    fun getHomeLayoutConfigFlow(): Flow<HomeLayoutConfig> = homeLayoutConfigFlow()
+
+    fun resetHomeCustomization() {
+        setHomeHeroConfig(HomeHeroConfig.DEFAULT)
+        setHomeLayoutConfig(HomeLayoutConfig.DEFAULT)
+        setShowHomeMyWave(HomeBuiltInSection.MY_WAVE.defaultVisible)
+        setShowHomeCharts(HomeBuiltInSection.CHARTS.defaultVisible)
+        setShowHomeListeningStats(HomeBuiltInSection.LISTENING_STATS.defaultVisible)
+        setShowHomeYourMix(HomeBuiltInSection.YOUR_MIX.defaultVisible)
+    }
     fun getAudioQuality(): String = Prefs.getString(KEY_AUDIO_QUALITY, "HIGH") ?: "HIGH"
     fun setAudioQuality(quality: String) = Prefs.putString(KEY_AUDIO_QUALITY, quality)
     fun getPersistentQueueEnabled(): Boolean = Prefs.getBoolean(KEY_PERSISTENT_QUEUE, true)

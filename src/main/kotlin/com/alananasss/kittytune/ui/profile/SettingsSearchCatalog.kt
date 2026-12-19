@@ -105,6 +105,19 @@ internal fun buildSettingsSearchCatalog(os: String): List<SettingsSearchEntry> =
             aliases = listOf("artist", "artiste", "artistes", "profile", "profiles", "profil", "profils", "anime", "animé", "animés", "animated", "video", "анимированные профили"),
         )
         control(
+            "home_customizer_title",
+            "home_customizer_settings_desc",
+            highlightKey = "pref_home_header",
+            route = "home_design",
+            icon = Icons.Rounded.DashboardCustomize,
+            aliases = listOf(
+                "home", "header", "hero", "greeting", "banner", "bento", "shapes", "editorial", "avatar", "customize",
+                "layout", "order", "reorder", "hide", "sections", "shelves", "density",
+                "accueil", "en-tête", "bannière", "disposition", "ordre", "réorganiser", "masquer", "personnaliser", "formes", "style",
+                "главная", "настроить", "порядок", "скрыть", "разделы",
+            ),
+        )
+        control(
             "wave_title",
             "pref_home_my_wave_desc",
             highlightKey = "pref_home_my_wave",

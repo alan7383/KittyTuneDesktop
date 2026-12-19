@@ -27,6 +27,11 @@ import androidx.compose.material.icons.outlined.LightMode
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import com.alananasss.kittytune.domain.getHighResAvatarUrl
+import com.alananasss.kittytune.domain.isDefaultAvatar
+import com.alananasss.kittytune.ui.main.HomeHeroData
+import com.alananasss.kittytune.ui.main.sampleHeroShortcuts
+import com.alananasss.kittytune.ui.main.titleKey
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -424,18 +429,40 @@ internal fun CoversSettingsGroup() {
     )
 }
 
+internal val LocalOpenHomeCustomizer = staticCompositionLocalOf<(() -> Unit)?> { null }
+
 /** Home screen cards: My Wave, the charts, Your mix and Listening statistics, matching KittyTune Android. */
 @Composable
 internal fun HomeScreenCardsSettingsGroup() {
     val prefs = remember { PlayerPreferences() }
-    var showHomeListeningStats by remember { mutableStateOf(prefs.getShowHomeListeningStats()) }
-    var showHomeYourMix by remember { mutableStateOf(prefs.getShowHomeYourMix()) }
-    var showHomeMyWave by remember { mutableStateOf(prefs.getShowHomeMyWave()) }
-    var showHomeCharts by remember { mutableStateOf(prefs.getShowHomeCharts()) }
+    val heroConfig by prefs.homeHeroConfigFlow().collectAsState(initial = prefs.getHomeHeroConfig())
+    val openFullCustomizer = LocalOpenHomeCustomizer.current
+    val showHomeListeningStats by prefs.showHomeListeningStatsFlow().collectAsState(initial = prefs.getShowHomeListeningStats())
+    val showHomeYourMix by prefs.showHomeYourMixFlow().collectAsState(initial = prefs.getShowHomeYourMix())
+    val showHomeMyWave by prefs.showHomeMyWaveFlow().collectAsState(initial = prefs.getShowHomeMyWave())
+    val showHomeCharts by prefs.showHomeChartsFlow().collectAsState(initial = prefs.getShowHomeCharts())
+
+    val openCustomizer: () -> Unit = { openFullCustomizer?.invoke() }
+
+    val highlight = LocalSettingsHighlight.current
+    LaunchedEffect(highlight) {
+        if (highlight?.key == "pref_home_header") openCustomizer()
+    }
 
     SettingsGroup(
         title = str("pref_home_cards_group_title"),
         items = listOf(
+            { shape ->
+                SettingsItem(
+                    shape = shape,
+                    title = str("home_customizer_title"),
+                    subtitle = str("home_customizer_settings_desc"),
+                    trailingText = str(heroConfig.style.titleKey()),
+                    icon = Icons.Rounded.DashboardCustomize,
+                    onClick = openCustomizer,
+                    highlightKey = "pref_home_header",
+                )
+            },
             { shape ->
                 SettingsItem(
                     shape = shape,
@@ -444,10 +471,7 @@ internal fun HomeScreenCardsSettingsGroup() {
                     icon = Icons.Rounded.Waves,
                     hasSwitch = true,
                     switchState = showHomeMyWave,
-                    onSwitchChange = {
-                        showHomeMyWave = it
-                        prefs.setShowHomeMyWave(it)
-                    },
+                    onSwitchChange = { prefs.setShowHomeMyWave(it) },
                     highlightKey = "pref_home_my_wave",
                 )
             },
@@ -459,10 +483,7 @@ internal fun HomeScreenCardsSettingsGroup() {
                     icon = Icons.Rounded.Leaderboard,
                     hasSwitch = true,
                     switchState = showHomeCharts,
-                    onSwitchChange = {
-                        showHomeCharts = it
-                        prefs.setShowHomeCharts(it)
-                    },
+                    onSwitchChange = { prefs.setShowHomeCharts(it) },
                     highlightKey = "pref_home_charts",
                 )
             },
@@ -474,10 +495,7 @@ internal fun HomeScreenCardsSettingsGroup() {
                     icon = Icons.Rounded.BarChart,
                     hasSwitch = true,
                     switchState = showHomeListeningStats,
-                    onSwitchChange = {
-                        showHomeListeningStats = it
-                        prefs.setShowHomeListeningStats(it)
-                    },
+                    onSwitchChange = { prefs.setShowHomeListeningStats(it) },
                     highlightKey = "pref_home_listening_stats",
                 )
             },
@@ -489,10 +507,7 @@ internal fun HomeScreenCardsSettingsGroup() {
                     icon = Icons.Rounded.AutoAwesome,
                     hasSwitch = true,
                     switchState = showHomeYourMix,
-                    onSwitchChange = {
-                        showHomeYourMix = it
-                        prefs.setShowHomeYourMix(it)
-                    },
+                    onSwitchChange = { prefs.setShowHomeYourMix(it) },
                     highlightKey = "pref_home_your_mix",
                 )
             },
