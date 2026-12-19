@@ -5573,20 +5573,23 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
                 .playlist
             val partialTracks = station.tracks
             if (!partialTracks.isNullOrEmpty()) {
-                val newTracks = partialTracks.filter { track -> _queue.none { it.id == track.id } }
+                if (currentTrack !== lastTrack) return
+                val seen = _queue.mapTo(HashSet()) { it.id }
+                val newTracks = partialTracks.filter { seen.add(it.id) }
                 if (newTracks.isNotEmpty()) {
                     val missingIds = newTracks.filter { it.title.isNullOrBlank() || it.user == null }.map { it.id }.distinct()
                     val hydratedMap = if (missingIds.isNotEmpty()) {
-                        try {
+                        com.alananasss.kittytune.data.trackBatches(missingIds) { ids ->
                             com.alananasss.kittytune.data.network.SoundCloudPlaylistRepository.fetcher
-                                .fetchTracksByIds(api, missingIds)
-                                .associateBy { it.id }
-                        } catch (_: Exception) {
-                            emptyMap()
+                                .fetchTracksByIds(api, ids.split(",").map(String::toLong))
                         }
                     } else emptyMap()
+                    if (currentTrack !== lastTrack) return
+                    val queued = _queue.mapTo(HashSet()) { it.id }
                     val orderedFullTracks = com.alananasss.kittytune.data.BlockManager.filterBlocked(
-                        newTracks.mapNotNull { hydratedMap[it.id] ?: it.takeIf { t -> !t.title.isNullOrBlank() } },
+                        newTracks
+                            .filterNot { it.id in queued }
+                            .mapNotNull { hydratedMap[it.id] ?: it.takeIf { t -> !t.title.isNullOrBlank() } },
                     )
                     _queue.addAll(orderedFullTracks); _originalQueue.addAll(orderedFullTracks); updateQueueState()
                 }

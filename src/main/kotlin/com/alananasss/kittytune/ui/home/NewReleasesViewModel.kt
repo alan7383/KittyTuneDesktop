@@ -92,16 +92,12 @@
                 val partialTracks = detailedPlaylists.flatMap { it.tracks.orEmpty() }
                 val missingIds = partialTracks.filter { it.title.isNullOrBlank() || it.user == null }.map { it.id }.distinct()
                 val hydratedMap = if (missingIds.isNotEmpty()) {
-                    try {
+                    com.alananasss.kittytune.data.trackBatches(missingIds) { ids ->
                         com.alananasss.kittytune.data.network.SoundCloudPlaylistRepository.fetcher
-                            .fetchTracksByIds(api, missingIds)
-                            .associateBy { it.id }
-                    } catch (_: Exception) {
-                        emptyMap()
+                            .fetchTracksByIds(api, ids.split(",").map(String::toLong))
                     }
                 } else emptyMap()
                 val fullTracks = partialTracks.map { hydratedMap[it.id] ?: it }
-    
                 // sort the full tracks by playback count, remove duplicates, and take the top 50
                 val topTracks = fullTracks
                     .sortedByDescending { it.playbackCount }

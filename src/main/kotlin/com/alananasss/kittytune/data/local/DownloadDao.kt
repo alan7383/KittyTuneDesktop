@@ -220,6 +220,17 @@ class DownloadDao(private val db: AppDatabase) {
     suspend fun getAllTracksList(): List<LocalTrack> =
         db.query("SELECT * FROM downloaded_tracks WHERE localAudioPath != '' ORDER BY downloadedAt DESC", mapper = ::track)
 
+    suspend fun coverCandidates(after: Long): List<LocalTrack> = db.query(
+        "SELECT * FROM downloaded_tracks WHERE id > ? AND substr(artworkUrl,1,4) <> 'http' ORDER BY id LIMIT 150",
+        after, mapper = ::track,
+    )
+
+    suspend fun repairCover(t: LocalTrack, url: String) = db.exec(
+        """UPDATE downloaded_tracks SET artworkUrl=? WHERE id=? AND artworkUrl=?
+           AND localAudioPath=? AND localArtworkPath=? AND downloadedAt=?""",
+        url, t.id, t.artworkUrl, t.localAudioPath, t.localArtworkPath, t.downloadedAt,
+    )
+
     suspend fun getAllStoredTracksList(): List<LocalTrack> =
         db.query("SELECT * FROM downloaded_tracks", mapper = ::track)
 
@@ -264,6 +275,57 @@ class DownloadDao(private val db: AppDatabase) {
         "UPDATE downloaded_playlists SET title=?,artist=?,artworkUrl=?,trackCount=?,isUserCreated=?,localCoverPath=?,permalinkUrl=?,isAlbum=?,addedAt=?,isDownloaded=? WHERE id=?",
         p.title, p.artist, p.artworkUrl, p.trackCount, p.isUserCreated, p.localCoverPath, p.permalinkUrl, p.isAlbum, p.addedAt, if (p.isDownloaded) 1 else 0, p.id
     )
+
+    suspend fun addMembers(playlistId: Long, tracks: List<LocalTrack>, start: Long): List<Long> =
+        db.execTransactionInvalidating {
+            val inserted = ArrayList<Long>()
+            val conn = db.raw()
+            conn.prepareStatement(
+                """INSERT OR IGNORE INTO downloaded_tracks
+                   (id,title,artist,artworkUrl,duration,localAudioPath,localArtworkPath,downloadedAt,source,permalinkUrl)
+                   VALUES(?,?,?,?,?,?,?,?,?,?)"""
+            ).use { row ->
+                conn.prepareStatement(
+                    "INSERT OR IGNORE INTO playlist_track_cross_ref(playlistId,trackId,addedAt) VALUES(?,?,?)"
+                ).use { ref ->
+                    tracks.forEachIndexed { index, t ->
+                        row.setLong(1, t.id)
+                        row.setString(2, t.title)
+                        row.setString(3, t.artist)
+                        row.setString(4, t.artworkUrl)
+                        row.setLong(5, t.duration)
+                        row.setString(6, t.localAudioPath)
+                        row.setString(7, t.localArtworkPath)
+                        row.setLong(8, t.downloadedAt)
+                        row.setString(9, t.source)
+                        row.setString(10, t.permalinkUrl)
+                        row.executeUpdate()
+                        ref.setLong(1, playlistId)
+                        ref.setLong(2, t.id)
+                        ref.setLong(3, start + index)
+                        if (ref.executeUpdate() == 1) inserted.add(t.id)
+                    }
+                }
+            }
+            inserted
+        }
+
+    suspend fun reorderMembers(playlistId: Long, ids: List<Long>, start: Long) {
+        if (ids.isNotEmpty()) db.execBatch(
+            "UPDATE playlist_track_cross_ref SET addedAt=? WHERE playlistId=? AND trackId=?",
+            ids.mapIndexed { i, id -> arrayOf<Any?>(start + i, playlistId, id) },
+        )
+    }
+
+    suspend fun playlistSize(playlistId: Long): Int = db.queryOne(
+        "SELECT COUNT(*) FROM downloaded_tracks t JOIN playlist_track_cross_ref r ON r.trackId=t.id WHERE r.playlistId=?",
+        playlistId,
+    ) { it.getInt(1) } ?: 0
+
+    suspend fun playlistIds(playlistId: Long): List<Long> = db.query(
+        "SELECT t.id FROM downloaded_tracks t JOIN playlist_track_cross_ref r ON r.trackId=t.id WHERE r.playlistId=?",
+        playlistId,
+    ) { it.getLong(1) }
 
     suspend fun insertPlaylistTrackRef(r: PlaylistTrackCrossRef) = db.exec(
         "INSERT OR IGNORE INTO playlist_track_cross_ref(playlistId,trackId,addedAt) VALUES(?,?,?)",
