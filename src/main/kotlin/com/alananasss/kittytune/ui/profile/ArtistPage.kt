@@ -595,6 +595,7 @@ private fun ArtistActions(
                         com.alananasss.kittytune.ui.messages.MessageShare.open(
                             com.alananasss.kittytune.ui.messages.ShareInMessage(
                                 user.username.orEmpty(), str("generic_artist"), user.avatarUrl?.getHighResAvatarUrl(), artistLink, roundArtwork = true,
+                                shareable = com.alananasss.kittytune.ui.share.CopyLink.shareableOf(user),
                             )
                         )
                     }

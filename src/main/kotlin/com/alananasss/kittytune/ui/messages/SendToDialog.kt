@@ -66,8 +66,15 @@ import com.alananasss.kittytune.ui.profile.artistGroupShape
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-/** Something to send in a message: what it is called, under what, its picture and its link. */
-data class ShareInMessage(val title: String, val subtitle: String?, val artworkUrl: String?, val link: String, val roundArtwork: Boolean = false)
+/** Something to send in a message: what it is called, under what, its picture, its link, and optional SoundCloud share metadata. */
+data class ShareInMessage(
+    val title: String,
+    val subtitle: String?,
+    val artworkUrl: String?,
+    val link: String,
+    val roundArtwork: Boolean = false,
+    val shareable: com.alananasss.kittytune.data.sharing.ShareLinks.Shareable? = null,
+)
 
 /** The thing waiting to be sent, from any menu; the main screen shows [SendToDialog] while it is set. */
 object MessageShare {
@@ -222,9 +229,8 @@ private fun SendToDialog(item: ShareInMessage, myId: Long, onDismiss: () -> Unit
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     OutlinedButton(
                         onClick = {
-                            com.alananasss.kittytune.core.AppClipboard.setText(item.link)
-                            Toaster.confirm(str("artist_link_copied"))
                             onDismiss()
+                            com.alananasss.kittytune.ui.share.CopyLink.request(item.shareable, item.link)
                         },
                         shapes = ButtonDefaults.shapes(),
                         modifier = Modifier.height(48.dp),

@@ -229,7 +229,10 @@ internal fun ArtistShareDialog(card: ArtistShareCard, onDismiss: () -> Unit, can
                             onClick = {
                                 onDismiss()
                                 com.alananasss.kittytune.ui.messages.MessageShare.open(
-                                    com.alananasss.kittytune.ui.messages.ShareInMessage(card.name, str("generic_artist"), card.avatarUrl, card.link, roundArtwork = true)
+                                    com.alananasss.kittytune.ui.messages.ShareInMessage(
+                                        card.name, str("generic_artist"), card.avatarUrl, card.link, roundArtwork = true,
+                                        shareable = card.shareable,
+                                    )
                                 )
                             },
                             shapes = ButtonDefaults.shapes(),

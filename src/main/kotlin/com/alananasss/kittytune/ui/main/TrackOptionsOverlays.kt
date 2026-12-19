@@ -605,6 +605,7 @@ private fun MenuSheetContent(viewModel: PlayerViewModel, onRequestClose: () -> U
                             com.alananasss.kittytune.ui.messages.MessageShare.open(
                                 com.alananasss.kittytune.ui.messages.ShareInMessage(
                                     track.title.orEmpty(), track.user?.username, track.fullResArtwork, trackLink,
+                                    shareable = com.alananasss.kittytune.ui.share.CopyLink.shareableOf(track),
                                 )
                             )
                         })
@@ -1201,6 +1202,7 @@ private fun PlaylistMenuSheetContent(viewModel: PlayerViewModel) {
                             com.alananasss.kittytune.ui.messages.ShareInMessage(
                                 playlist.title.orEmpty(), playlist.user?.username,
                                 playlist.usableArtwork ?: playlist.artworkUrl?.replace("large", "t500x500"), playlistLink,
+                                shareable = com.alananasss.kittytune.ui.share.CopyLink.shareableOf(playlist),
                             )
                         )
                     })
