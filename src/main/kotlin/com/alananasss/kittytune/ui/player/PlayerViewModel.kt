@@ -7322,6 +7322,8 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
     }
 
     fun resetAllEffects() {
+        equalizerState = EqualizerState()
+        applyEqualizerAndSave()
         effectsState = AudioEffectsState(
             speed = effectsState.speed,
             isPitchEnabled = effectsState.isPitchEnabled,
@@ -7372,6 +7374,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         val currentGains = equalizerState.bandGainsDb.toMutableList()
         currentGains[bandIndex] = gain
         equalizerState = equalizerState.copy(
+            isEnabled = true,
             bandGainsDb = currentGains,
             selectedPreset = "Custom",
             autoProfileId = null,
@@ -7387,6 +7390,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         val gain = preampDb.coerceIn(-12f, 12f)
         if (equalizerState.preampDb == gain) return
         equalizerState = equalizerState.copy(
+            isEnabled = true,
             preampDb = gain, selectedPreset = "Custom",
             autoProfileId = null, autoProfileName = null, autoProfileSource = null,
             autoProfileDeviceKey = null, autoProfileDeviceName = null,

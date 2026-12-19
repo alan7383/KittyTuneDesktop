@@ -1652,12 +1652,12 @@ private fun BassBoostDialog(viewModel: PlayerViewModel, onDismiss: () -> Unit) {
                 )
                 Spacer(Modifier.height(16.dp))
                 Slider(
-                    value = viewModel.effectsState.bassBoostIntensity,
+                    value = drivePosition(viewModel.effectsState.bassBoostIntensity, 2),
                     onValueChange = {
-                        viewModel.setBassBoostIntensity(it)
+                        viewModel.setBassBoostIntensity(driveValue(it, 2))
                         if (!viewModel.effectsState.isBassBoostEnabled) viewModel.toggleBassBoost()
                     },
-                    valueRange = 0f..5.0f,
+                    valueRange = 0f..1f,
                     modifier = Modifier.fillMaxWidth()
                 )
                 Spacer(Modifier.height(16.dp))
@@ -1670,7 +1670,7 @@ private fun BassBoostDialog(viewModel: PlayerViewModel, onDismiss: () -> Unit) {
                     )
                 }
                 val selectedPreset = presets.firstOrNull {
-                    kotlin.math.abs(it.first - viewModel.effectsState.bassBoostIntensity) < 0.05f
+                    kotlin.math.abs(it.first - viewModel.effectsState.bassBoostIntensity) < 0.001f
                 }
                 ExpressiveConnectedButtonGroup(
                     options = presets,
@@ -1691,6 +1691,14 @@ private fun BassBoostDialog(viewModel: PlayerViewModel, onDismiss: () -> Unit) {
     )
 }
 
+private fun driveValue(position: Float, exponent: Int): Float {
+    val x = position.coerceIn(0f, 1f)
+    return 5f * x * x * (if (exponent == 3) x else 1f)
+}
+
+private fun drivePosition(value: Float, exponent: Int): Float =
+    Math.pow((value / 5f).coerceIn(0f, 1f).toDouble(), 1.0 / exponent).toFloat()
+
 @Composable
 private fun EarrapeDialog(viewModel: PlayerViewModel, onShowWarning: () -> Unit, onDismiss: () -> Unit) {
     EscapableAlertDialog(
@@ -1706,14 +1714,14 @@ private fun EarrapeDialog(viewModel: PlayerViewModel, onShowWarning: () -> Unit,
                 )
                 Spacer(Modifier.height(16.dp))
                 Slider(
-                    value = viewModel.effectsState.earrapeIntensity,
+                    value = drivePosition(viewModel.effectsState.earrapeIntensity, 3),
                     onValueChange = {
-                        viewModel.setEarrapeIntensity(it)
+                        viewModel.setEarrapeIntensity(driveValue(it, 3))
                         if (!viewModel.effectsState.isEarrapeEnabled) {
                             if (!viewModel.hasSeenEarrapeWarning()) onShowWarning() else viewModel.toggleEarrape()
                         }
                     },
-                    valueRange = 0f..5.0f,
+                    valueRange = 0f..1f,
                     modifier = Modifier.fillMaxWidth()
                 )
                 Spacer(Modifier.height(16.dp))
@@ -1726,7 +1734,7 @@ private fun EarrapeDialog(viewModel: PlayerViewModel, onShowWarning: () -> Unit,
                     )
                 }
                 val selectedPreset = presets.firstOrNull {
-                    kotlin.math.abs(it.first - viewModel.effectsState.earrapeIntensity) < 0.05f
+                    kotlin.math.abs(it.first - viewModel.effectsState.earrapeIntensity) < 0.001f
                 }
                 ExpressiveConnectedButtonGroup(
                     options = presets,

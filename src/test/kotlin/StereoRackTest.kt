@@ -55,4 +55,23 @@ class StereoRackTest {
         assertEquals(0f, equalizerGainAt(70.5f, 140f, 20f), 0f)
         assertEquals(-12f, equalizerGainAt(130f, 140f, 20f), 0f)
     }
+
+    @Test fun earrapeIsMonotonicAcrossOldBreakpoint() {
+        val fx = EarrapeAudioProcessor()
+        fx.setEnabled(true)
+        fx.configure(AudioFormat(48000, 2))
+        var last = 0
+        for (i in 0..500) {
+            fx.setIntensity(i / 100f)
+            fx.flush()
+            val input = ByteBuffer.allocate(4).order(ByteOrder.nativeOrder())
+            input.asShortBuffer().put(shortArrayOf(3000, 0))
+            fx.queueInput(input)
+            val sample = fx.getOutput().order(ByteOrder.nativeOrder()).asShortBuffer().get(0).toInt()
+            assertTrue("intensity=${i / 100f} sample=$sample last=$last", sample in last..16057)
+            if (i == 100) assertTrue("100% sample=$sample", sample in 8000..8192)
+            if (i == 500) assertTrue("500% sample=$sample", sample in 15900..16057)
+            last = sample
+        }
+    }
 }

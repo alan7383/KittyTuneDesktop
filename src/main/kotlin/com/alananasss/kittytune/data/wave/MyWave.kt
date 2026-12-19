@@ -163,7 +163,9 @@ object MyWave {
         // What this listener is likely to want comes forward (their artists, genres and versions, and the mood of
         // the session); Popular alone goes by how much a song is played.
         return if (mode == WaveMode.POPULAR) usable.sortedByDescending { it.playbackCount }
-        else usable.withIndex().sortedByDescending { (i, t) -> WaveTaste.score(t, null) - i * 0.02f }.map { it.value }
+        else usable.mapIndexed { i, t -> t to (WaveTaste.score(t, null) - i * 0.02f) }
+            .sortedByDescending { it.second }
+            .map { it.first }
     }
 
     /** The listener's liked songs, newest likes most likely, none skipped away or excluded. */

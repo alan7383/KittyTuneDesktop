@@ -385,26 +385,18 @@ class EarrapeAudioProcessor : BaseAudioProcessor() {
     }
 
     private fun render(inputBuffer: ByteBuffer, buffer: ByteBuffer, count: Int, intensity: Float) {
-        val wet = intensity.coerceAtMost(1f).let { it * it * (3f - 2f * it) }
-        val stage1Gain = (40f * intensity).coerceIn(2f, 300f)
-        val stage2Gain = (20f * intensity).coerceIn(1f, 150f)
-        val outputGain = if (intensity <= 1.0f) {
-            0.25f + (1.0f - intensity) * 0.45f
-        } else {
-            (0.25f + (intensity - 1.0f) * 0.06f).coerceIn(0.25f, 0.55f)
-        }
+        val wet = (intensity / 0.1f).coerceIn(0f, 1f)
+        // Single continuous drive curve avoids the old drop at 100%, matching Android #184.
+        val drive = 40f * intensity + 800f * intensity * intensity
+        val ceiling = 0.25f + 0.06f * (intensity - 1f).coerceAtLeast(0f)
+        val slope = drive / (32768f * ceiling)
+        val makeup = 1f + drive
 
         repeat(count) {
             val inputSample = inputBuffer.getShort().toFloat()
-
-            var s = inputSample * stage1Gain
-            s = s.coerceIn(Short.MIN_VALUE.toFloat(), Short.MAX_VALUE.toFloat())
-
-            s *= stage2Gain
-            s = s.coerceIn(Short.MIN_VALUE.toFloat(), Short.MAX_VALUE.toFloat())
-
+            val shaped = inputSample * makeup / (1f + slope * kotlin.math.abs(inputSample))
             val outputSample =
-                (inputSample + wet * (s * outputGain - inputSample)).coerceIn(Short.MIN_VALUE.toFloat(), Short.MAX_VALUE.toFloat()).toInt().toShort()
+                (inputSample + wet * (shaped - inputSample)).coerceIn(Short.MIN_VALUE.toFloat(), Short.MAX_VALUE.toFloat()).toInt().toShort()
 
             buffer.putShort(outputSample)
         }

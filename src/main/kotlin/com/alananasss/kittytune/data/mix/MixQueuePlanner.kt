@@ -92,7 +92,9 @@ object MixPlaylistAnalyzer {
     suspend fun profilesFor(tracks: List<Track>): Map<Long, MixTrackProfile?> =
         withContext(Dispatchers.IO) {
             val ids = tracks.map { it.id.toString() }
-            val infos = runCatching { AppDatabase.beatInfoDao.getBeatInfoForSongs(ids) }.getOrDefault(emptyList())
+            val infos = ids.distinct().chunked(900).flatMap { batch ->
+                runCatching { AppDatabase.beatInfoDao.getBeatInfoForSongs(batch) }.getOrDefault(emptyList())
+            }
             val byId = infos.associateBy { it.songId }
             tracks.associate { track ->
                 val info = byId[track.id.toString()]
