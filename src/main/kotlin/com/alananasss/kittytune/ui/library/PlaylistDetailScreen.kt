@@ -541,7 +541,10 @@ fun PlaylistDetailScreen(
             val source = tracks.toList()
             if (source.size > 1) {
                 val profiles = com.alananasss.kittytune.data.mix.MixPlaylistAnalyzer.profilesFor(source)
-                val ordered = com.alananasss.kittytune.data.mix.MixQueuePlanner.greedyMixOrder(source) { profiles[it.id] }
+                val ordered = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                    com.alananasss.kittytune.data.mix.MixQueuePlanner.greedyMixOrder(source) { profiles[it.id] }
+                }
+                if (tracks.size != source.size || source.indices.any { source[it] !== tracks[it] }) return@launch
                 if (preMixOrder == null) preMixOrder = source.map { it.id }
                 tracks.clear()
                 tracks.addAll(ordered)

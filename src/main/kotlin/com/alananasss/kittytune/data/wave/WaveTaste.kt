@@ -166,7 +166,8 @@ object WaveTaste {
             if (held == null || score(t, bpm(t)) > score(held, bpm(held))) best[base] = t
         }
         sessionBases += best.keys
-        return tracks.filter { it in best.values }
+        val winners = best.values.toHashSet()
+        return tracks.filter { it in winners }
     }
 
     /** Marks songs as part of this wave already (the first ones, the album a wave started from). */
@@ -211,10 +212,14 @@ object WaveTaste {
      * engine's order kept among near-equals so the wave does not turn into one artist.
      */
     fun reshape(upcoming: List<Track>, bpm: (Track) -> Int?): Pair<List<Track>, List<Track>> {
-        val (keep, drop) = upcoming.partition { !isOffMood(it, bpm(it)) }
-        val ranked = keep.withIndex()
-            .sortedByDescending { (i, t) -> score(t, bpm(t)) - i * 0.05f }
-            .map { it.value }
-        return MyWave.interleave(ranked, emptyList()) to drop
+        val drop = ArrayList<Track>()
+        val kept = ArrayList<Pair<Track, Float>>()
+        for (track in upcoming) {
+            val value = score(track, bpm(track))
+            if (value <= -2.5f) drop.add(track)
+            else kept.add(track to (value - kept.size * 0.05f))
+        }
+        val ranked = kept.sortedByDescending { it.second }.map { it.first }
+        return MyWave.interleave(ranked, emptyList(), deduplicate = false) to drop
     }
 }

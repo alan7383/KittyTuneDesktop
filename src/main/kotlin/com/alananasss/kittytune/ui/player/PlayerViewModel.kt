@@ -6333,18 +6333,34 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         before.take(3).filter { profiles[it.id] == null }.forEach {
             com.alananasss.kittytune.audio.automix.AutomixManager.maybeAnalyzeBeat(it, com.alananasss.kittytune.audio.automix.BeatAnalysisPriority.LOOKAHEAD)
         }
-        val (ordered, dropped) = com.alananasss.kittytune.data.wave.WaveTaste.reshape(before, bpmOf)
+        val (ordered, dropped) = withContext(Dispatchers.Default) {
+            com.alananasss.kittytune.data.wave.WaveTaste.reshape(before, bpmOf)
+        }
         // The queue may have moved while the profiles were read: only apply to the queue they were read from.
         if (!isMyWaveActive || currentQueueIndex + 1 != from || slots.any { it !in _queue.indices } ||
-            slots.map { _queue[it] }.zip(before).any { (a, b) -> a !== b }
+            slots.indices.any { _queue[slots[it]] !== before[it] || before[it].id !in waveQueuedIds }
         ) return
         if (ordered == before && dropped.isEmpty()) return
         ordered.forEachIndexed { i, t -> _queue[slots[i]] = t }
-        slots.drop(ordered.size).sortedDescending().forEach { _queue.removeAt(it) }
+        if (ordered.size < slots.size) {
+            var index = 0
+            var next = ordered.size
+            _queue.removeAll {
+                val remove = next < slots.size && index == slots[next]
+                index++
+                if (remove) next++
+                remove
+            }
+        }
         if (dropped.isNotEmpty()) {
-            val gone = dropped.map { it.id }.toHashSet()
-            _originalQueue.removeAll { it.id in gone }
-            waveQueuedIds -= gone
+            val gone = java.util.IdentityHashMap<Track, Int>()
+            for (track in dropped) gone[track] = (gone[track] ?: 0) + 1
+            _originalQueue.removeAll { track ->
+                val count = gone[track] ?: return@removeAll false
+                if (count == 1) gone.remove(track) else gone[track] = count - 1
+                true
+            }
+            waveQueuedIds.removeAll(dropped.map { it.id }.toSet() - ordered.map { it.id }.toSet())
         }
         updateQueueState()
         refreshPreloadedNext()
