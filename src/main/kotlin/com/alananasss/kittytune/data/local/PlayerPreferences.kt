@@ -526,6 +526,18 @@ class PlayerPreferences {
         private const val KEY_HOME_MY_WAVE_FORCE_DISABLED = "home_my_wave_force_disabled"
         const val KEY_SHOW_HOME_CHARTS = "show_home_charts"
 
+        const val KEY_HOME_HERO_STYLE = "home_hero_style"
+        const val KEY_HOME_HERO_AVATAR_SHAPE = "home_hero_avatar_shape"
+        const val KEY_HOME_HERO_ACCENT = "home_hero_accent"
+        const val KEY_HOME_HERO_SHORTCUT_STYLE = "home_hero_shortcut_style"
+        const val KEY_HOME_HERO_SHOW_AVATAR = "home_hero_show_avatar"
+        const val KEY_HOME_HERO_SHOW_DATE = "home_hero_show_date"
+        const val KEY_HOME_HERO_SHOW_CLOCK = "home_hero_show_clock"
+        const val KEY_HOME_HERO_SHOW_GREETING = "home_hero_show_greeting"
+        const val KEY_HOME_HERO_SHOW_WEEK_STRIP = "home_hero_show_week_strip"
+        const val KEY_HOME_HERO_SHOW_ORNAMENT = "home_hero_show_ornament"
+        const val KEY_HOME_HERO_CUSTOM_GREETING = "home_hero_custom_greeting"
+
         private const val KEY_LIBRARY_TILES_HIDDEN = "library_tiles_hidden"
 
         const val LIBRARY_TILE_LIKES = "likes"
@@ -1464,6 +1476,49 @@ class PlayerPreferences {
     fun setShowHomeCharts(enabled: Boolean) = Prefs.putBoolean(KEY_SHOW_HOME_CHARTS, enabled)
     fun showHomeChartsFlow(): Flow<Boolean> = Prefs.booleanFlow(KEY_SHOW_HOME_CHARTS, true)
     fun getShowHomeChartsFlow(): Flow<Boolean> = showHomeChartsFlow()
+
+    fun getHomeHeroConfig(): HomeHeroConfig = HomeHeroConfig(
+        style = HomeHeroStyle.fromName(Prefs.getString(KEY_HOME_HERO_STYLE, null)),
+        avatarShape = HomeHeroShape.fromName(Prefs.getString(KEY_HOME_HERO_AVATAR_SHAPE, null)),
+        accent = HomeHeroAccent.fromName(Prefs.getString(KEY_HOME_HERO_ACCENT, null)),
+        shortcutStyle = HomeHeroShortcutStyle.fromName(
+            Prefs.getString(KEY_HOME_HERO_SHORTCUT_STYLE, null),
+            HomeHeroConfig.DEFAULT.shortcutStyle,
+        ),
+        showAvatar = Prefs.getBoolean(KEY_HOME_HERO_SHOW_AVATAR, true),
+        showDate = Prefs.getBoolean(KEY_HOME_HERO_SHOW_DATE, true),
+        showClock = Prefs.getBoolean(KEY_HOME_HERO_SHOW_CLOCK, false),
+        showGreeting = Prefs.getBoolean(KEY_HOME_HERO_SHOW_GREETING, true),
+        showWeekStrip = Prefs.getBoolean(KEY_HOME_HERO_SHOW_WEEK_STRIP, true),
+        showOrnament = Prefs.getBoolean(KEY_HOME_HERO_SHOW_ORNAMENT, true),
+        customGreeting = Prefs.getString(KEY_HOME_HERO_CUSTOM_GREETING, "").orEmpty()
+            .take(HomeHeroConfig.MAX_CUSTOM_GREETING_LENGTH),
+    )
+
+    fun setHomeHeroConfig(config: HomeHeroConfig) {
+        val sanitizedGreeting = config.customGreeting.replace('\n', ' ').trim()
+            .take(HomeHeroConfig.MAX_CUSTOM_GREETING_LENGTH)
+        Prefs.replaceEntries(
+            emptyList(),
+            mapOf(
+                KEY_HOME_HERO_STYLE to JsonPrimitive(config.style.name),
+                KEY_HOME_HERO_AVATAR_SHAPE to JsonPrimitive(config.avatarShape.name),
+                KEY_HOME_HERO_ACCENT to JsonPrimitive(config.accent.name),
+                KEY_HOME_HERO_SHORTCUT_STYLE to JsonPrimitive(config.shortcutStyle.name),
+                KEY_HOME_HERO_SHOW_AVATAR to JsonPrimitive(config.showAvatar),
+                KEY_HOME_HERO_SHOW_DATE to JsonPrimitive(config.showDate),
+                KEY_HOME_HERO_SHOW_CLOCK to JsonPrimitive(config.showClock),
+                KEY_HOME_HERO_SHOW_GREETING to JsonPrimitive(config.showGreeting),
+                KEY_HOME_HERO_SHOW_WEEK_STRIP to JsonPrimitive(config.showWeekStrip),
+                KEY_HOME_HERO_SHOW_ORNAMENT to JsonPrimitive(config.showOrnament),
+                KEY_HOME_HERO_CUSTOM_GREETING to JsonPrimitive(sanitizedGreeting),
+            ),
+        )
+    }
+
+    fun homeHeroConfigFlow(): Flow<HomeHeroConfig> =
+        Prefs.flow.map { getHomeHeroConfig() }.distinctUntilChanged()
+    fun getHomeHeroConfigFlow(): Flow<HomeHeroConfig> = homeHeroConfigFlow()
     fun getAudioQuality(): String = Prefs.getString(KEY_AUDIO_QUALITY, "HIGH") ?: "HIGH"
     fun setAudioQuality(quality: String) = Prefs.putString(KEY_AUDIO_QUALITY, quality)
     fun getPersistentQueueEnabled(): Boolean = Prefs.getBoolean(KEY_PERSISTENT_QUEUE, true)

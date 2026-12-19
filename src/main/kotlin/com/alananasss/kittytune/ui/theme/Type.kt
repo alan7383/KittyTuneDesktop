@@ -171,3 +171,65 @@ private object SystemFontFallback {
     fun font(weight: androidx.compose.ui.text.font.FontWeight): androidx.compose.ui.text.font.Font =
         androidx.compose.ui.text.platform.SystemFont("Segoe UI", weight)
 }
+
+/**
+ * Lazy variable-font presets derived from the bundled Google Sans Flex typeface (file-mapped via
+ * [BundledFontFile], never eagerly embedded). Inspired by ii-p3drovfx's expressive display axes.
+ *
+ * Compose Desktop's `PlatformFont.cacheKey` hashes `(class, identity, weight.weight, style)` without
+ * `variationSettings`, and `FileFont.identity` is the file path. Assigning unique weights outside
+ * `W100..W900` prevents colliding with `getDynamicTypography`'s cached `W900` typeface while keeping
+ * Skia's zero-copy file mapping intact.
+ */
+@OptIn(ExperimentalTextApi::class)
+object ExpressiveFlexFonts {
+    val CONDENSED_WEIGHT = androidx.compose.ui.text.font.FontWeight(861)
+    val EDITORIAL_WEIGHT = androidx.compose.ui.text.font.FontWeight(901)
+    val ROUNDED_WEIGHT = androidx.compose.ui.text.font.FontWeight(881)
+
+    val condensedDigits: FontFamily by lazy {
+        FontFamily(
+            flexFont(
+                identity = "KittyTuneFlex-CondensedDigits",
+                weight = CONDENSED_WEIGHT,
+                variationSettings = FontVariation.Settings(
+                    FontVariation.weight(860),
+                    FontVariation.width(52f),
+                    FontVariation.Setting("ROND", 100f),
+                    FontVariation.Setting("opsz", 144f),
+                ),
+            )
+        )
+    }
+
+    val editorialItalic: FontFamily by lazy {
+        FontFamily(
+            flexFont(
+                identity = "KittyTuneFlex-EditorialItalic",
+                weight = EDITORIAL_WEIGHT,
+                variationSettings = FontVariation.Settings(
+                    FontVariation.weight(900),
+                    FontVariation.width(78f),
+                    FontVariation.slant(-10f),
+                    FontVariation.Setting("ROND", 0f),
+                    FontVariation.Setting("opsz", 144f),
+                ),
+            )
+        )
+    }
+
+    val roundedDisplay: FontFamily by lazy {
+        FontFamily(
+            flexFont(
+                identity = "KittyTuneFlex-RoundedDisplay",
+                weight = ROUNDED_WEIGHT,
+                variationSettings = FontVariation.Settings(
+                    FontVariation.weight(880),
+                    FontVariation.width(108f),
+                    FontVariation.Setting("ROND", 100f),
+                    FontVariation.Setting("opsz", 144f),
+                ),
+            )
+        )
+    }
+}
