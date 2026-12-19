@@ -1025,9 +1025,7 @@ private fun EqualizerBandColumn(
                         onDoubleTap = { onReset() },
                         onTap = { offset ->
                             val heightPx = size.height.toFloat()
-                            val frac = 1f - (offset.y / heightPx).coerceIn(0f, 1f)
-                            val newGain = (frac * 24f - 12f).coerceIn(-12f, 12f)
-                            onGainChange(newGain)
+                            onGainChange(equalizerGainAt(offset.y, heightPx, thumbSize.toPx()))
                         }
                     )
                 }
@@ -1035,9 +1033,7 @@ private fun EqualizerBandColumn(
                     detectVerticalDragGestures { change, _ ->
                         change.consume()
                         val heightPx = size.height.toFloat()
-                        val frac = 1f - (change.position.y / heightPx).coerceIn(0f, 1f)
-                        val newGain = (frac * 24f - 12f).coerceIn(-12f, 12f)
-                        onGainChange(newGain)
+                        onGainChange(equalizerGainAt(change.position.y, heightPx, thumbSize.toPx()))
                     }
                 },
             contentAlignment = Alignment.Center
@@ -1061,7 +1057,7 @@ private fun EqualizerBandColumn(
 
                 // Active gain fill from center (0 dB)
                 val gainFrac = (gainDb / 12f).coerceIn(-1f, 1f)
-                val activeH = abs(gainFrac) * (cH / 2f)
+                val activeH = abs(gainFrac) * ((cH - thumbSize.toPx()).coerceAtLeast(0f) / 2f)
 
                 if (isEnabled && activeH > 1f) {
                     val topY = if (gainFrac > 0) midY - activeH else midY
@@ -1215,4 +1211,10 @@ private fun EqualizerCurveVisualizer(
             )
         }
     }
+}
+
+internal fun equalizerGainAt(y: Float, height: Float, thumb: Float): Float {
+    if (height <= thumb) return 0f
+    val gain = 12f - 24f * ((y - thumb / 2f) / (height - thumb)).coerceIn(0f, 1f)
+    return if (abs(gain) < 0.2f) 0f else gain
 }

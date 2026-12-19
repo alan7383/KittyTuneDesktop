@@ -54,7 +54,7 @@ class EightDAudioProcessor : BaseAudioProcessor() {
                 val left = inputBuffer.getShort().toFloat()
                 val right = inputBuffer.getShort().toFloat()
 
-                time += rotationSpeed
+                time += rotationSpeed * 44100.0 / inputAudioFormat.sampleRate
                 val pan = sin(time)
 
                 val leftVol = (1.0 - pan) / 2.0
@@ -87,10 +87,6 @@ class FxAudioProcessor : BaseAudioProcessor() {
     private var a1_m = 0f;
     private var a2_m = 0f
 
-    private var x1_m = 0f;
-    private var x2_m = 0f
-    private var y1_m = 0f;
-    private var y2_m = 0f
 
     private var b0_b = 0f;
     private var b1_b = 0f;
@@ -98,41 +94,35 @@ class FxAudioProcessor : BaseAudioProcessor() {
     private var a1_b = 0f;
     private var a2_b = 0f
 
-    private var x1_b = 0f;
-    private var x2_b = 0f
-    private var y1_b = 0f;
-    private var y2_b = 0f
+
+    private class History {
+        var x1_m = 0f; var x2_m = 0f
+        var y1_m = 0f; var y2_m = 0f
+        var x1_b = 0f; var x2_b = 0f
+        var y1_b = 0f; var y2_b = 0f
+    }
+
+    private var history = Array(2) { History() }
+    private var frame = FloatArray(2)
+    private var gain = 1f
+    private var primed = false
+    @Volatile private var muffled = false
+    @Volatile private var boost = false
+    @Volatile private var targetGain = 10f
+    @Volatile private var targetCutoff = 800f
 
     fun setEffects(muffled: Boolean, bassBoost: Boolean) {
-        if (this.isMuffled != muffled || this.isBassBoost != bassBoost) {
-            this.isMuffled = muffled
-            this.isBassBoost = bassBoost
-
-            resetStates()
-            calculateCoefficients()
-        }
+        this.muffled = muffled
+        boost = bassBoost
     }
 
     fun setBassBoostGain(normalizedIntensity: Float) {
-        val newGain = (4f + normalizedIntensity * 12f).coerceIn(4f, 64f)
-        if (newGain != bassBoostGain) {
-            bassBoostGain = newGain
-            if (isBassBoost) {
-                resetStates()
-                calculateCoefficients()
-            }
-        }
+        val v = normalizedIntensity.coerceIn(0f, 5f)
+        targetGain = if (v < 1f) 16f * v else 4f + v * 12f
     }
 
     fun setMuffledCutoff(normalizedIntensity: Float) {
-        val newCutoff = (400f + normalizedIntensity * 1100f).coerceIn(400f, 1500f)
-        if (newCutoff != muffledCutoff) {
-            muffledCutoff = newCutoff
-            if (isMuffled) {
-                resetStates()
-                calculateCoefficients()
-            }
-        }
+        targetCutoff = (400f + normalizedIntensity * 1100f).coerceIn(400f, 1500f)
     }
 
     override fun onConfigure(inputAudioFormat: AudioFormat): AudioFormat {
@@ -146,12 +136,14 @@ class FxAudioProcessor : BaseAudioProcessor() {
     }
 
     private fun resetStates() {
-        x1_m = 0f; x2_m = 0f; y1_m = 0f; y2_m = 0f
-        x1_b = 0f; x2_b = 0f; y1_b = 0f; y2_b = 0f
+        history = Array(inputAudioFormat.channelCount.coerceAtLeast(1)) { History() }
+        frame = FloatArray(history.size)
+        gain = 1f
+        primed = false
     }
 
     private fun calculateCoefficients() {
-        val fs = inputAudioFormat.sampleRate.toFloat().coerceAtLeast(44100f)
+        val fs = inputAudioFormat.sampleRate.toFloat().coerceAtLeast(8000f)
 
         if (isMuffled) {
             val f0 = muffledCutoff
@@ -192,6 +184,19 @@ class FxAudioProcessor : BaseAudioProcessor() {
         val remaining = inputBuffer.remaining()
         if (remaining == 0) return
 
+        val mix = if (primed) (remaining / (frame.size * 2f) / (inputAudioFormat.sampleRate * 0.005f)).coerceAtMost(1f) else 1f
+        val db = if (mix == 1f || targetGain == 0f) targetGain else bassBoostGain + (targetGain - bassBoostGain) * mix
+        val cutoff = if (mix == 1f) targetCutoff else muffledCutoff + (targetCutoff - muffledCutoff) * mix
+        val low = muffled
+        val bass = boost && db > 0f
+        if (low != isMuffled || bass != isBassBoost || db != bassBoostGain || cutoff != muffledCutoff) {
+            if (low != isMuffled || bass != isBassBoost) resetStates()
+            isMuffled = low
+            isBassBoost = bass
+            bassBoostGain = db
+            muffledCutoff = cutoff
+            calculateCoefficients()
+        }
         if (!isMuffled && !isBassBoost) {
             val buffer = replaceOutputBuffer(remaining)
             buffer.put(inputBuffer)
@@ -201,32 +206,44 @@ class FxAudioProcessor : BaseAudioProcessor() {
 
         val buffer = replaceOutputBuffer(remaining)
 
-        while (inputBuffer.hasRemaining()) {
-
-            var x = inputBuffer.getShort().toFloat()
-
-            if (isMuffled) {
-                val y = b0_m * x + b1_m * x1_m + b2_m * x2_m - a1_m * y1_m - a2_m * y2_m
-
-                x2_m = x1_m; x1_m = x
-                y2_m = y1_m; y1_m = y
-
-                x = y
+        primed = true
+        val release = 1f / (0.05f * inputAudioFormat.sampleRate)
+        while (inputBuffer.remaining() >= 2) {
+            val count = minOf(frame.size, inputBuffer.remaining() / 2)
+            var peak = 0f
+            for (channel in 0 until count) {
+                val value = history[channel].filter(inputBuffer.getShort().toFloat())
+                frame[channel] = value
+                peak = maxOf(peak, kotlin.math.abs(value))
             }
-
-            if (isBassBoost) {
-                val y = b0_b * x + b1_b * x1_b + b2_b * x2_b - a1_b * y1_b - a2_b * y2_b
-
-                x2_b = x1_b; x1_b = x
-                y2_b = y1_b; y1_b = y
-
-                x = y
-            }
-
-            val out = x.coerceIn(Short.MIN_VALUE.toFloat(), Short.MAX_VALUE.toFloat()).toInt().toShort()
-            buffer.putShort(out)
+            gain = minOf(gain + release, 1f, 32767f / peak.coerceAtLeast(1f))
+            for (channel in 0 until count) buffer.putShort((frame[channel] * gain).toInt().toShort())
         }
         buffer.flip()
+    }
+
+    private fun History.filter(sample: Float): Float {
+        var x = sample
+
+        if (isMuffled) {
+            val y = b0_m * x + b1_m * x1_m + b2_m * x2_m - a1_m * y1_m - a2_m * y2_m
+
+            x2_m = x1_m; x1_m = x
+            y2_m = y1_m; y1_m = y
+
+            x = y
+        }
+
+        if (isBassBoost) {
+            val y = b0_b * x + b1_b * x1_b + b2_b * x2_b - a1_b * y1_b - a2_b * y2_b
+
+            x2_b = x1_b; x1_b = x
+            y2_b = y1_b; y1_b = y
+
+            x = y
+        }
+
+        return x
     }
 }
 
@@ -316,18 +333,25 @@ class ReverbAudioProcessor : BaseAudioProcessor() {
 }
 
 class EarrapeAudioProcessor : BaseAudioProcessor() {
-    private var enabled = false
-    private var intensity = 1.0f
+    @Volatile private var enabled = false
+    @Volatile private var intensity = 1.0f
+
+    private var last = Float.NaN
+
+    override fun onFlush() {
+        last = Float.NaN
+    }
 
     fun setEnabled(enabled: Boolean) {
         this.enabled = enabled
     }
 
     fun setIntensity(intensity: Float) {
-        this.intensity = intensity.coerceIn(0.05f, 5.0f)
+        this.intensity = intensity.coerceIn(0f, 5.0f)
     }
 
     override fun onConfigure(inputAudioFormat: AudioFormat): AudioFormat {
+        last = Float.NaN
         return inputAudioFormat
     }
 
@@ -335,7 +359,10 @@ class EarrapeAudioProcessor : BaseAudioProcessor() {
         val remaining = inputBuffer.remaining()
         if (remaining == 0) return
 
-        if (!enabled) {
+        val target = if (enabled) intensity else 0f
+        val start = if (last.isNaN()) target else last
+        if (target == 0f && start == 0f) {
+            last = 0f
             val buffer = replaceOutputBuffer(remaining)
             buffer.put(inputBuffer)
             buffer.flip()
@@ -344,6 +371,21 @@ class EarrapeAudioProcessor : BaseAudioProcessor() {
 
         val buffer = replaceOutputBuffer(remaining)
 
+        val channels = inputAudioFormat.channelCount.coerceAtLeast(1)
+        val frames = (inputAudioFormat.sampleRate / 200).coerceAtLeast(1)
+        val step = (target - start) / frames
+        var position = if (target == start) frames else 0
+        while (inputBuffer.remaining() >= 2) {
+            val value = if (++position >= frames) target else start + step * position
+            last = value
+            val count = if (position >= frames) inputBuffer.remaining() / 2 else minOf(channels, inputBuffer.remaining() / 2)
+            render(inputBuffer, buffer, count, value)
+        }
+        buffer.flip()
+    }
+
+    private fun render(inputBuffer: ByteBuffer, buffer: ByteBuffer, count: Int, intensity: Float) {
+        val wet = intensity.coerceAtMost(1f).let { it * it * (3f - 2f * it) }
         val stage1Gain = (40f * intensity).coerceIn(2f, 300f)
         val stage2Gain = (20f * intensity).coerceIn(1f, 150f)
         val outputGain = if (intensity <= 1.0f) {
@@ -352,7 +394,7 @@ class EarrapeAudioProcessor : BaseAudioProcessor() {
             (0.25f + (intensity - 1.0f) * 0.06f).coerceIn(0.25f, 0.55f)
         }
 
-        while (inputBuffer.hasRemaining()) {
+        repeat(count) {
             val inputSample = inputBuffer.getShort().toFloat()
 
             var s = inputSample * stage1Gain
@@ -362,11 +404,11 @@ class EarrapeAudioProcessor : BaseAudioProcessor() {
             s = s.coerceIn(Short.MIN_VALUE.toFloat(), Short.MAX_VALUE.toFloat())
 
             val outputSample =
-                (s * outputGain).coerceIn(Short.MIN_VALUE.toFloat(), Short.MAX_VALUE.toFloat()).toInt().toShort()
+                (inputSample + wet * (s * outputGain - inputSample)).coerceIn(Short.MIN_VALUE.toFloat(), Short.MAX_VALUE.toFloat()).toInt().toShort()
 
             buffer.putShort(outputSample)
         }
-        buffer.flip()
+
     }
 }
 
@@ -4274,8 +4316,8 @@ class ReverseEchoAudioProcessor : BaseAudioProcessor() {
             val win1 = (sin(grainPhase * PI)).toFloat()
             val win2 = (sin(((grainPhase + 0.5) % 1.0) * PI)).toFloat()
 
-            val readPos1 = (writePos - grainLen + (grainLen - p1) + bufferSize * 2) and bufferMask
-            val readPos2 = (writePos - grainLen + (grainLen - p2) + bufferSize * 2) and bufferMask
+            val readPos1 = (writePos - 1 - 2 * p1 + bufferSize * 2) and bufferMask
+            val readPos2 = (writePos - 1 - 2 * p2 + bufferSize * 2) and bufferMask
 
             val revL = recordBufferL[readPos1] * win1 + recordBufferL[readPos2] * win2
             val revR = recordBufferR[readPos1] * win1 + recordBufferR[readPos2] * win2
