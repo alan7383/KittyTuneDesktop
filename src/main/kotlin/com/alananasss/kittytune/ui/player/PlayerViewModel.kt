@@ -6744,8 +6744,30 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         applyEffectsAndSave()
     }
 
+    val supportsPitchControl: Boolean get() = !isRemotePlayback || remotePeer?.snapshot?.pitchEnabled != null
+
+    val playbackControls: AudioEffectsState get() {
+        if (!isRemotePlayback) return effectsState
+        val peer = remotePeer?.snapshot
+        return effectsState.copy(
+            speed = peer?.playbackSpeed ?: effectsState.speed,
+            isPitchEnabled = peer?.pitchEnabled == true,
+            fixedPitch = peer?.fixedPitch?.takeIf { it in 0.5f..2f },
+        )
+    }
+
+    private fun sendSpeed(speed: Float) = routeRemote(
+        "speed", (speed * 100f).roundToInt().toLong(), (speed * 1000f).roundToInt().toLong()
+    )
+
+    private fun routePitch(action: String, value: Long): Boolean {
+        if (!isRemotePlayback || applyingConnectCommand) return false
+        if (supportsPitchControl) routeRemote(action, value)
+        return true
+    }
+
     fun setCustomSpeed(speed: Float) {
-        if (routeRemote("speed", (speed * 100f).toLong())) {
+        if (sendSpeed(speed)) {
             effectsState = effectsState.copy(speed = speed)
             clearModifiedAudioFxPreset()
             return
@@ -6763,7 +6785,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         if (snapRatio(value) == value) speedIntervals - 1 else 0
 
     fun setExactSpeed(value: Float) {
-        if (isRemotePlayback || value !in 0.5f..2f) return
+        if (value !in 0.5f..2f || sendSpeed(value)) return
         if (effectsState.speed == value) return
         effectsState = effectsState.copy(speed = value)
         applyEffectsAndSave()
@@ -6771,28 +6793,28 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
     }
 
     fun togglePitchEnabled(e: Boolean) {
-        if (isRemotePlayback) return
+        if (routePitch("pitch_enabled", if (e) 1L else 0L)) return
         effectsState = effectsState.copy(isPitchEnabled = e)
         applyEffectsAndSave()
         ConnectManager.publish(connectSnapshot())
     }
 
     fun linkPitch(link: Boolean) {
-        if (isRemotePlayback) return
+        if (routePitch("pitch_link", if (link) 1L else 0L)) return
         effectsState = effectsState.withPitchLink(link)
         applyEffectsAndSave()
         ConnectManager.publish(connectSnapshot())
     }
 
     fun changePitch(value: Float) {
-        if (isRemotePlayback || value !in 0.5f..2f) return
+        if (value !in 0.5f..2f || routePitch("pitch", (value * 1000f).roundToInt().toLong())) return
         effectsState = effectsState.withPitch(value)
         applyEffectsAndSave()
         ConnectManager.publish(connectSnapshot())
     }
 
     fun resetPlaybackRatios() {
-        if (isRemotePlayback) return
+        if (routePitch("pitch_reset", 0L)) return
         effectsState = effectsState.copy(speed = 1f, isPitchEnabled = true, fixedPitch = null)
         applyEffectsAndSave()
         ConnectManager.publish(connectSnapshot())
@@ -7179,7 +7201,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         val target = if (isOn) activation?.previous ?: AudioFxPreset.neutral(current) else preset
         if (target.effects.isEarrapeEnabled && !hasSeenEarrapeWarning()) return false
         if (effectsState.speed != target.effects.speed) {
-            routeRemote("speed", (target.effects.speed * 100f).roundToInt().toLong())
+            sendSpeed(target.effects.speed)
         }
 
         effectsState = target.effects
@@ -7664,6 +7686,8 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
             window.index, currentPosition.coerceAtLeast(0L), isPlaying, shuffleEnabled, repeatMode.name,
             volume = volume, isLiked = isLiked, isYourMixActive = isYourMixActive,
             speed = effectsState.speed,
+            pitchEnabled = effectsState.isPitchEnabled,
+            fixedPitch = effectsState.fixedPitch,
             sleepTimerRemainingMs = sleepTimerRemainingMs.takeIf { isSleepTimerActive && !sleepTimerEndOfTrack },
             sleepTimerEndOfTrack = sleepTimerEndOfTrack.takeIf { isSleepTimerActive },
             durationMs = duration.takeIf { it > 0L && track.playbackKey() == currentTrack?.playbackKey() },
@@ -7712,9 +7736,15 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
                 dislikeCurrentTrackInMix()
                 ConnectManager.publish(connectSnapshot())
             }
+            "pitch_enabled" -> togglePitchEnabled(command.value == 1L)
+            "pitch_link" -> linkPitch(command.value == 1L)
+            "pitch" -> if (command.value in 500L..2000L) changePitch(command.value / 1000f)
+            "pitch_reset" -> resetPlaybackRatios()
             "speed" -> {
-                val s = (command.value / 100f).coerceIn(0.25f, 3.0f)
-                setCustomSpeed(s)
+                val exact = command.value2.takeIf {
+                    it in 250L..3000L && kotlin.math.abs(it / 10f - command.value) <= 0.51f
+                }
+                setExactSpeed((exact?.let { it / 1000f } ?: (command.value / 100f)).coerceIn(0.5f, 2f))
                 ConnectManager.publish(connectSnapshot())
             }
             "sleep_timer" -> {
