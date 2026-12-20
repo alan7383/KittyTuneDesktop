@@ -12,7 +12,7 @@ class PerformanceSettingsTest {
         assertFalse(props.containsKey("skiko.renderApi"))
         assertFalse(props.containsKey("skiko.gpu.priority"))
         assertEquals("true", props["skiko.vsync.enabled"])
-        assertEquals("16777216", props["skiko.gpu.resourceCacheLimit"])
+        assertEquals("33554432", props["skiko.gpu.resourceCacheLimit"])
     }
 
     @Test fun windowsDiscretePreferenceUsesSkikosGpuPriority() {

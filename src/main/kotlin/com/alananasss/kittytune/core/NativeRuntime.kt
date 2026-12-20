@@ -73,7 +73,10 @@ object NativeRuntime {
         // The JVM build passes these as launcher options (build.gradle.kts, compose.desktop jvmArgs). An
         // option given to native-image only applies while the image is built, so they are set here.
         // Without the limit Skia's GPU cache holds onto large Direct3D/ANGLE backing pools while playing.
-        default("skiko.gpu.resourceCacheLimit", (16L * 1024 * 1024).toString())
+        // 16 MB was too small: Skia evicted and rebuilt its textures on every frame, so each frame of the playing
+        // seek bar cost ~4.5 ms of main-thread CPU instead of ~2.5 (11.7 % -> 6.5 % of a core while playing, the
+        // window focused), for no saving in private memory (136 vs 133 MB after 3 minutes). 32 MB holds them.
+        default("skiko.gpu.resourceCacheLimit", (32L * 1024 * 1024).toString())
         default("compose.application.configure.swing.globals", "true")
         default("ORT_DISABLE_TELEMETRY", "1")
         // The resources directory of the packaged build, so BundledFontFile finds shipped files beside the
