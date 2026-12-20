@@ -58,7 +58,7 @@ dependencies {
     // Substitutions (@TargetClass) that keep library code off AWT in the native image: see
     // src/main/java/com/alananasss/kittytune/nativeimage. Never on the runtime classpath.
     compileOnly("org.graalvm.nativeimage:svm:25.0.1")
-    val nucleusVersion = "3.0.6"
+    val nucleusVersion = "3.0.8"
     implementation("dev.nucleusframework:nucleus.nucleus-application:$nucleusVersion")
     implementation("dev.nucleusframework:nucleus.window-runtime:$nucleusVersion")
     implementation("dev.nucleusframework:nucleus.tray:$nucleusVersion")
