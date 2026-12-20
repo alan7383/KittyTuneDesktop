@@ -20,7 +20,7 @@ Si une 1.8 voyait la 2.0 comme « latest », elle essaierait de l'installer comm
 
 | Branche | Contenu | Version |
 |---|---|---|
-| `master` | Ligne native 2.x | `2.1.0` (build.gradle.kts) |
+| `master` | Ligne native 2.x | `2.2.0` (build.gradle.kts) |
 | `release/1.9` | Pont JVM 1.9 (ancien `master`, arrêté au 2 décembre 2026) | `1.9.0` |
 
 Ne supprime pas `release/1.9` tant que des 1.x peuvent exister. Un correctif du pont se fait sur `release/1.9`
