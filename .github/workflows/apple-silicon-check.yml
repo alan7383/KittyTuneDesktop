@@ -32,7 +32,7 @@ jobs:
           HOMEBREW_GITHUB_API_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           HOMEBREW_NO_AUTO_UPDATE: '1'
         run: bash packaging/homebrew/ci/test-homebrew.sh
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
       - name: Exercise the official Apple Silicon DMG lifecycle
