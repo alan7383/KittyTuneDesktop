@@ -545,7 +545,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                                     com.alananasss.kittytune.data.network.playlistUrnForId(playlist.id),
                                     playlist.secretToken,
                                 )
-                                .playlist
+                                .playlist.let { com.alananasss.kittytune.data.DownloadManager.joinPlaylistParts(it) }
                             if (!online.tracks.isNullOrEmpty()) {
                                 allTracks.addAll(online.tracks!!)
                             }
@@ -707,6 +707,10 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         }
 
         viewModelScope.launch {
+            com.alananasss.kittytune.data.PlaylistPartsStore.chains.collect { rebuildAllItems() }
+        }
+
+        viewModelScope.launch {
             folderDao.getAllFolders().collect { folders ->
                 allFoldersCache = folders
                 rebuildAllItems()
@@ -782,9 +786,37 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    /**
+     * The library as it should read with long playlists joined (issue #128): a part is not listed on its own,
+     * it is the rest of its head, and the head counts the whole chain.
+     *
+     * The count comes from SoundCloud's counts of the head and each part ([onlineCounts]); this device's copy of a
+     * head may count the chain already, so the larger of the two is kept.
+     */
+    private fun withPlaylistChains(items: List<LibraryItem>, onlineCounts: Map<Long, Int>): List<LibraryItem> {
+        val chains = com.alananasss.kittytune.data.PlaylistPartsStore.chains.value
+        if (chains.isEmpty()) return items
+        val parts = chains.values.flatten().toHashSet()
+        return items.mapNotNull { item ->
+            val playlist = (item as? LibraryItem.PlaylistItem)?.playlist ?: return@mapNotNull item
+            val chain = chains[playlist.id]
+            when {
+                playlist.id in parts -> null
+                chain != null -> {
+                    val chainCount = (onlineCounts[playlist.id] ?: 0) + chain.sumOf { onlineCounts[it] ?: 0 }
+                    item.copy(playlist = playlist.copy(trackCount = maxOf(playlist.trackCount ?: 0, chainCount)))
+                }
+                else -> item
+            }
+        }
+    }
+
     private fun rebuildAllItems() {
         val justLiked = LikeRepository.recentPlaylistLikes.map { LibraryItem.PlaylistItem(it.playlist, it.likedAt) }
-        val request = LibraryBuildRequest(withRecentLikes(onlineItemsCache, justLiked), localItemsCache, savedArtistsCache,
+        val onlineCounts = onlineItemsCache.mapNotNull { (it as? LibraryItem.PlaylistItem)?.playlist }
+            .associate { it.id to (it.trackCount ?: 0) }
+        val request = LibraryBuildRequest(withPlaylistChains(withRecentLikes(onlineItemsCache, justLiked), onlineCounts),
+            withPlaylistChains(localItemsCache, onlineCounts), savedArtistsCache,
             allFoldersCache, allItemMetasCache, DownloadManager.deletedPlaylistIds.value)
         currentBuild = request
         rebuildRequests.trySend(request)
@@ -1060,7 +1092,22 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                 }
 
                 launch(Dispatchers.IO) {
+                    // Which of the account's playlists are parts of a longer one (issue #128). First, so that a
+                    // head keeps counting its whole chain below.
+                    if (postsComplete) {
+                        try {
+                            DownloadManager.discoverPlaylistParts(createdResponse)
+                            // Copies here of playlists SoundCloud no longer has (deleted on the website, say).
+                            DownloadManager.forgetPlaylistsGoneFromSoundCloud(createdResponse.map { it.id }.toSet())
+                        } catch (e: Exception) {
+                            currentCoroutineContext().ensureActive()
+                            Logger.w("LibraryVM", "Failed to read playlist parts: ${e.message}")
+                        }
+                    }
+                    // Deleted here a moment ago: the list SoundCloud sent may predate it, so no copy comes back.
+                    val justDeleted = DownloadManager.deletedPlaylistIds.value
                     createdResponse.forEach { playlist ->
+                        if (playlist.id in justDeleted) return@forEach
                         try {
                             val localInDb = db.getPlaylist(playlist.id)
                             if (localInDb == null) {

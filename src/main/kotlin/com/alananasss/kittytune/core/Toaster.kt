@@ -13,6 +13,15 @@ object Toaster {
         messages.tryEmit(message)
     }
 
+    /** A message with one button, such as "Turn on" for an option the user needs. */
+    data class ActionNotice(val message: String, val actionLabel: String, val onAction: () -> Unit)
+
+    val actionNotices = MutableSharedFlow<ActionNotice>(extraBufferCapacity = 4)
+
+    fun showAction(message: String, actionLabel: String, onAction: () -> Unit) {
+        actionNotices.tryEmit(ActionNotice(message, actionLabel, onAction))
+    }
+
     /** Short "it worked" notices such as "Link copied", shown as the same pill as the app's undo bars. */
     val confirmations = MutableSharedFlow<String>(extraBufferCapacity = 8)
 

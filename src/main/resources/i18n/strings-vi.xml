@@ -4478,6 +4478,27 @@
     <string name="home_customize_card_title">Tùy biến trang chủ theo ý bạn</string>
     <string name="home_customize_card_desc">Chọn kiểu tiêu đề, sắp xếp lại các mục và chọn thẻ hiển thị</string>
     <string name="home_customize_card_action">Tùy chỉnh</string>
+    <string name="settings_experimental_title">Thử nghiệm</string>
+    <string name="pref_playlist_overflow_parts">Danh sách phát hơn 500 bài</string>
+    <string name="pref_playlist_overflow_parts_sub">Quá 500 bài, phần còn lại vào danh sách liên kết "Tên (2)" mà KittyTune hiển thị như một</string>
+    <plurals name="playlist_full_enable_parts">
+        <item quantity="one">Danh sách này đã đầy: SoundCloud giữ 500 bài, nên %1$d bài chưa được thêm. Bật danh sách phát hơn 500 bài để tiếp tục thêm.</item>
+        <item quantity="other">Danh sách này đã đầy: SoundCloud giữ 500 bài, nên %1$d bài chưa được thêm. Bật danh sách phát hơn 500 bài để tiếp tục thêm.</item>
+    </plurals>
+    <string name="playlist_full_enable_parts_action">Bật</string>
+    <string name="playlist_spilled_to_part">Đã thêm vào "%1$s" trên SoundCloud</string>
+    <string name="linked_playlists_title">Danh sách liên kết</string>
+    <string name="linked_playlists_desc">Các danh sách liên kết hiển thị như một ở đây và trên KittyTune Android. Trên SoundCloud chúng vẫn riêng biệt, và liên kết chia sẻ mở danh sách đầu tiên.</string>
+    <string name="linked_playlists_failed">SoundCloud không nhận thay đổi. Hãy thử lại.</string>
+    <string name="linked_playlists_parts">Các phần của danh sách này</string>
+    <string name="linked_playlists_add">Liên kết một danh sách làm phần tiếp theo</string>
+    <string name="linked_playlists_none">Không có danh sách nào khác của bạn có thể liên kết.</string>
+    <string name="linked_playlists_unlink">Bỏ liên kết</string>
+    <string name="linked_playlists_link">Liên kết</string>
+    <plurals name="linked_playlists_track_count">
+        <item quantity="one">%1$d bài</item>
+        <item quantity="other">%1$d bài</item>
+    </plurals>
     <string name="home_customizer_dynamic_note">Các mục SoundCloud được cập nhật động từ tài khoản của bạn (hoặc bảng xếp hạng công khai ở chế độ khách). Thứ tự và mục ẩn của bạn luôn được lưu.</string>
     <string name="home_customizer_refresh">Làm mới</string>
     <string name="home_customizer_reset_title">Đặt lại trang chủ?</string>

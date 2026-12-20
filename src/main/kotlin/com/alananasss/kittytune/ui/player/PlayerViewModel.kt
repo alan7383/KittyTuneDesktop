@@ -226,13 +226,27 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         viewModelScope.launch {
             DownloadManager.playlistEditEvents.collect { event ->
                 // Full, or not ours to edit: the next track must not be sent there too.
-                stopQuickAdding(event.playlistId)
-                _uiEvent.emit(
-                    when (event) {
-                        is DownloadManager.PlaylistEditEvent.Full -> pluralStr("playlist_full_tracks_not_added", event.rejected)
-                        is DownloadManager.PlaylistEditEvent.SyncFailed -> str("playlist_sync_failed")
-                    }
-                )
+                if (event !is DownloadManager.PlaylistEditEvent.SpilledToPart) stopQuickAdding(event.playlistId)
+                // Through the toaster: nothing on the desktop shows uiEvent, so these used to say nothing.
+                when {
+                    // Full with the 500+ option off: say so, with a way to the toggle (issue #128).
+                    event is DownloadManager.PlaylistEditEvent.Full &&
+                        !com.alananasss.kittytune.data.local.PlayerPreferences().getPlaylistOverflowPartsEnabled() ->
+                        com.alananasss.kittytune.core.Toaster.showAction(
+                            pluralStr("playlist_full_enable_parts", event.rejected),
+                            str("playlist_full_enable_parts_action"),
+                        ) {
+                            com.alananasss.kittytune.ui.profile.SettingsNavigation.openAt(
+                                com.alananasss.kittytune.ui.profile.SettingsSubPage.MISC_GENERAL.place,
+                                com.alananasss.kittytune.ui.profile.PLAYLIST_OVERFLOW_HIGHLIGHT_KEY,
+                            )
+                        }
+                    event is DownloadManager.PlaylistEditEvent.Full ->
+                        com.alananasss.kittytune.core.Toaster.show(pluralStr("playlist_full_tracks_not_added", event.rejected))
+                    event is DownloadManager.PlaylistEditEvent.SpilledToPart ->
+                        com.alananasss.kittytune.core.Toaster.show(str("playlist_spilled_to_part", event.partTitle))
+                    else -> com.alananasss.kittytune.core.Toaster.show(str("playlist_sync_failed"))
+                }
             }
         }
         viewModelScope.launch {

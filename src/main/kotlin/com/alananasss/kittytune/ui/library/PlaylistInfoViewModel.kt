@@ -114,12 +114,12 @@ class PlaylistInfoViewModel(application: Application) : AndroidViewModel(applica
                                     val fullUrl = if (decodedUrn.startsWith("http")) decodedUrn else "https://soundcloud.com/${decodedUrn.removePrefix("/")}"
                                     com.alananasss.kittytune.data.network.SoundCloudPlaylistRepository.fetcher.resolvePlaylist(api, fullUrl)
                                 } else {
-                                    com.alananasss.kittytune.data.network.SoundCloudPlaylistRepository.fetcher.fetchPlaylistResult(api, decodedUrn).playlist
+                                    com.alananasss.kittytune.data.network.SoundCloudPlaylistRepository.fetcher.fetchPlaylistResult(api, decodedUrn).playlist.let { com.alananasss.kittytune.data.DownloadManager.joinPlaylistParts(it) }
                                 }
                             } else {
                                 com.alananasss.kittytune.data.network.SoundCloudPlaylistRepository.fetcher
                                     .fetchPlaylistResult(api, com.alananasss.kittytune.data.network.playlistUrnForId(playlistId))
-                                    .playlist
+                                    .playlist.let { com.alananasss.kittytune.data.DownloadManager.joinPlaylistParts(it) }
                             }
                         } catch (e: CancellationException) {
                             throw e

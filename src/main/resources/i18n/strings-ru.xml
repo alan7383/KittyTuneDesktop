@@ -4443,6 +4443,31 @@
     <string name="home_customize_card_title">Настройте главную под себя</string>
     <string name="home_customize_card_desc">Выберите стиль шапки, измените порядок разделов и выберите, какие карточки показывать</string>
     <string name="home_customize_card_action">Настроить</string>
+    <string name="settings_experimental_title">Экспериментальное</string>
+    <string name="pref_playlist_overflow_parts">Плейлисты больше 500 треков</string>
+    <string name="pref_playlist_overflow_parts_sub">После 500 треков остальное идёт в связанный «Название (2)», который KittyTune показывает как один плейлист</string>
+    <plurals name="playlist_full_enable_parts">
+        <item quantity="one">Плейлист заполнен: SoundCloud хранит 500 треков, поэтому %1$d трек не добавлен. Включите плейлисты больше 500 треков, чтобы продолжить.</item>
+        <item quantity="few">Плейлист заполнен: SoundCloud хранит 500 треков, поэтому %1$d трека не добавлено. Включите плейлисты больше 500 треков, чтобы продолжить.</item>
+        <item quantity="many">Плейлист заполнен: SoundCloud хранит 500 треков, поэтому %1$d треков не добавлено. Включите плейлисты больше 500 треков, чтобы продолжить.</item>
+        <item quantity="other">Плейлист заполнен: SoundCloud хранит 500 треков, поэтому %1$d треков не добавлено. Включите плейлисты больше 500 треков, чтобы продолжить.</item>
+    </plurals>
+    <string name="playlist_full_enable_parts_action">Включить</string>
+    <string name="playlist_spilled_to_part">Добавлено в «%1$s» на SoundCloud</string>
+    <string name="linked_playlists_title">Связанные плейлисты</string>
+    <string name="linked_playlists_desc">Связанные плейлисты видны как один здесь и в KittyTune Android. На SoundCloud они остаются отдельными, а ссылка открывает первый.</string>
+    <string name="linked_playlists_failed">SoundCloud не принял изменение. Попробуйте ещё раз.</string>
+    <string name="linked_playlists_parts">Части этого плейлиста</string>
+    <string name="linked_playlists_add">Связать плейлист как следующую часть</string>
+    <string name="linked_playlists_none">Ни один из ваших других плейлистов нельзя связать.</string>
+    <string name="linked_playlists_unlink">Отвязать</string>
+    <string name="linked_playlists_link">Связать</string>
+    <plurals name="linked_playlists_track_count">
+        <item quantity="one">%1$d трек</item>
+        <item quantity="few">%1$d трека</item>
+        <item quantity="many">%1$d треков</item>
+        <item quantity="other">%1$d треков</item>
+    </plurals>
     <string name="home_customizer_dynamic_note">Разделы SoundCloud обновляются динамически из твоего аккаунта (или публичных чартов в гостевом режиме). Порядок сохраняется.</string>
     <string name="home_customizer_refresh">Обновить</string>
     <string name="home_customizer_reset_title">Сбросить главную?</string>

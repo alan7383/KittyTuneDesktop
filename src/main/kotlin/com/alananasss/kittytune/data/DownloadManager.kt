@@ -352,6 +352,8 @@ object DownloadManager {
         data class Full(override val playlistId: Long, val rejected: Int) : PlaylistEditEvent()
         /** The edit could not be written to SoundCloud and was undone here. */
         data class SyncFailed(override val playlistId: Long) : PlaylistEditEvent()
+        /** Past 500, tracks went to the playlist's part [partTitle] on SoundCloud (issue #128). */
+        data class SpilledToPart(override val playlistId: Long, val partTitle: String) : PlaylistEditEvent()
     }
 
     private val _playlistEditEvents = MutableSharedFlow<PlaylistEditEvent>(extraBufferCapacity = 16)
@@ -375,6 +377,208 @@ object DownloadManager {
     }
 
     private fun Playlist.remoteTrackIds(): List<Long> = tracks.orEmpty().map { it.id }
+
+    /**
+     * [playlist] with its parts' tracks after its own when it heads a chain (issue #128), as it is otherwise.
+     *
+     * For everything that reads a playlist to play or show it outside its own screen (a library card's play
+     * button, the track options, the details sheet): SoundCloud only gives the head, and those would play its
+     * first 500 tracks. A part that cannot be read is left out.
+     */
+    suspend fun joinPlaylistParts(playlist: Playlist): Playlist {
+        val partIds = PlaylistPartsStore.partsOf(playlist.id)
+        if (partIds.isEmpty()) return playlist
+        val parts = coroutineScope {
+            partIds.map { id -> async { runCatching { api.getPlaylistMobile(id) }.getOrNull() } }.awaitAll()
+        }.filterNotNull()
+        if (parts.isEmpty()) return playlist
+        val seen = HashSet<Long>()
+        val joined = (playlist.tracks.orEmpty() + parts.flatMap { it.tracks.orEmpty() }).filter { seen.add(it.id) }
+        return playlist.copy(
+            tracks = joined,
+            trackCount = (playlist.trackCount ?: 0) + parts.sumOf { it.trackCount ?: 0 },
+        )
+    }
+
+    /**
+     * Brings the parts of [headId] in line with the head on SoundCloud (issue #128), after an edit of the head.
+     *
+     * - Sharing: a head made private whose parts stayed public would still show their tracks on the profile.
+     * - Title: "Night" gets "Night (2)", "Night (3)"…; the chain holds by the part lines, not the names.
+     *
+     * The desktop does not send covers to SoundCloud (a cover set here stays on this computer), so there is no
+     * cover to pass on; KittyTune Android passes its uploads on to the parts. Each part keeps its tracks and its
+     * description with its part line. Runs under the head's lock, so call it after an edit's own lock is released.
+     */
+    suspend fun syncPartsWithHead(headId: Long) {
+        if (headId <= 0 || PlaylistPartsStore.partsOf(headId).isEmpty() || tokenManager.isGuestMode()) return
+        runCatching {
+            PlaylistTrackEdits.withPlaylistLock(headId) {
+                val head = api.getPlaylistMobile(headId, forceRefresh = true)
+                val isPublic = head.sharing == "public"
+                for (part in fetchPartsForEdit(headId)) {
+                    val index = PlaylistParts.parse(part.description)?.index ?: continue
+                    val title = PlaylistParts.partTitle(head.title.orEmpty(), index)
+                    if (part.title != title || (part.sharing == "public") != isPublic) {
+                        updateRemotePlaylist(part.id, playlistUpdateRequest(part, part.remoteTrackIds(), title = title, isPublic = isPublic))
+                        // This device's copy too: the "Linked playlists" dialog names parts from it.
+                        dao.updatePlaylistTitle(part.id, title)
+                    }
+                }
+            }
+        }.onFailure {
+            Logger.e("DownloadManager", "could not bring the parts of $headId in line: ${it.message}")
+            _playlistEditEvents.tryEmit(PlaylistEditEvent.SyncFailed(headId))
+        }
+    }
+
+    /** The playlist edits of [playlistId] go through: its head when it is a part (issue #128). */
+    fun chainHeadOf(playlistId: Long): Long = PlaylistPartsStore.headOf(playlistId) ?: playlistId
+
+    /**
+     * The parts of [headId] as SoundCloud holds them, in order, for an edit.
+     * A part SoundCloud no longer has (deleted elsewhere) is unlinked here and skipped.
+     */
+    private suspend fun fetchPartsForEdit(headId: Long): List<Playlist> {
+        val out = mutableListOf<Playlist>()
+        for (partId in PlaylistPartsStore.partsOf(headId)) {
+            try {
+                out += fetchPlaylistForEdit(partId)
+            } catch (e: retrofit2.HttpException) {
+                if (e.code() != 404) throw e
+                Logger.i("DownloadManager", "part $partId of playlist $headId is gone, unlinking it")
+                PlaylistPartsStore.removePart(headId, partId)
+            }
+        }
+        return out
+    }
+
+    /**
+     * Creates part [index] of [head] on SoundCloud holding [trackIds], with the head's sharing and the part line
+     * in its description, and links it here. Returns its id.
+     */
+    private suspend fun createPart(head: Playlist, index: Int, trackIds: List<Long>): Long {
+        val title = PlaylistParts.partTitle(head.title.orEmpty(), index)
+        val isPublic = head.sharing == "public"
+        val response = api.createPlaylist(
+            PlaylistCreateRequest(PlaylistCreatePayload(title = title, isPublic = isPublic), trackUrns = trackUrns(trackIds))
+        )
+        if (!response.isSuccessful) throw Exception("SoundCloud refused to create part $index of ${head.id} (${response.code()})")
+        val partId = createdPlaylistId(response.body())
+            ?: throw Exception("SoundCloud created part $index of ${head.id} without an id")
+        // Linked before the description is written: if that write fails the tracks still read as one here.
+        PlaylistPartsStore.addPart(head.id, partId)
+        updateRemotePlaylist(
+            partId,
+            playlistUpdateRequest(
+                playlist = head.copy(id = partId, title = title, description = null),
+                trackIds = trackIds,
+                title = title,
+                description = PlaylistParts.marker(head.id, index),
+                isPublic = isPublic,
+                // The part has its own address and is a plain playlist, whatever the head is.
+                setType = null,
+                releaseDate = null,
+                permalink = null,
+            )
+        )
+        Logger.i("DownloadManager", "created part $index ($partId) of playlist ${head.id} with ${trackIds.size} tracks")
+        return partId
+    }
+
+    /** Every SoundCloud track of [headId]'s chain, head first, for counting it. */
+    private fun chainTrackIds(head: Playlist, parts: List<Playlist>): List<Long> =
+        head.remoteTrackIds() + parts.flatMap { it.remoteTrackIds() }
+
+    /**
+     * Reads which of the account's playlists [owned] are parts of another one, from their part lines (issue #128).
+     *
+     * The list SoundCloud gives may leave descriptions out: a playlist without one is only fetched in full
+     * when its title looks like a part of another owned playlist ("Title (2)", "Title #2").
+     */
+    suspend fun discoverPlaylistParts(owned: List<Playlist>) {
+        // A playlist deleted here a moment ago can still be in the list SoundCloud sent.
+        val deleted = _deletedPlaylistIds.value
+        val ownedIds = owned.map { it.id }.filter { it > 0 && it !in deleted }.toHashSet()
+        val found = HashMap<Long, MutableList<Pair<Int, Long>>>()
+        for (playlist in owned) {
+            if (playlist.id <= 0 || playlist.id in deleted) continue
+            var ref = PlaylistParts.parse(playlist.description)
+            if (ref == null && playlist.description == null) {
+                val title = playlist.title.orEmpty()
+                val looksLikePart = owned.any { other ->
+                    other.id != playlist.id && PlaylistParts.numberedAfter(other.title.orEmpty(), title) != null
+                }
+                if (looksLikePart) {
+                    ref = runCatching { PlaylistParts.parse(api.getPlaylistMobile(playlist.id).description) }.getOrNull()
+                }
+            }
+            if (ref != null && ref.headId != playlist.id && ref.headId in ownedIds) {
+                found.getOrPut(ref.headId) { mutableListOf() } += ref.index to playlist.id
+            }
+        }
+        PlaylistPartsStore.replaceFromDiscovery(
+            found.mapValues { (_, parts) -> parts.sortedBy { it.first }.map { it.second } },
+            ownedIds,
+        )
+    }
+
+    /** Puts [tracks] at the end of this device's copy of [headId], which holds the whole chain. */
+    private suspend fun addChainTracksLocally(headId: Long, tracks: List<Track>) {
+        if (tracks.isEmpty()) return
+        val incomplete = tracks.filter { it.title.isNullOrBlank() || it.user == null }.map { it.id }
+        val hydrated = if (incomplete.isEmpty()) emptyMap() else runCatching {
+            api.fetchTracksByIdsMobile(incomplete).associateBy { it.id }
+        }.getOrDefault(emptyMap())
+        dao.addMembers(headId, tracks.map { trackStub(hydrated[it.id] ?: it) }, System.currentTimeMillis())
+    }
+
+    /**
+     * Links the account's playlist [partId] after the last part of [headId] (issue #128): its description gets
+     * the part line, and its tracks join the head here. Returns whether SoundCloud took the change.
+     */
+    suspend fun linkPlaylistPart(headId: Long, partId: Long): Boolean = withContext(Dispatchers.IO) {
+        if (headId <= 0 || partId <= 0 || headId == partId || tokenManager.isGuestMode()) return@withContext false
+        runCatching {
+            PlaylistTrackEdits.withPlaylistLock(headId) {
+                val head = fetchPlaylistForEdit(headId)
+                val parts = fetchPartsForEdit(headId)
+                val index = (parts.mapNotNull { PlaylistParts.parse(it.description)?.index }.maxOrNull() ?: 1) + 1
+                val part = fetchPlaylistForEdit(partId)
+                updateRemotePlaylist(
+                    partId,
+                    playlistUpdateRequest(part, part.remoteTrackIds(), description = PlaylistParts.withMarker(part.description, headId, index))
+                )
+                PlaylistPartsStore.addPart(headId, partId)
+                addChainTracksLocally(headId, part.tracks.orEmpty())
+                setLocalTrackCount(headId, countTracks(headId, chainTrackIds(head, parts + part)))
+            }
+            _libraryUpdated.tryEmit(Unit)
+        }.onFailure { Logger.e("DownloadManager", "could not link playlist $partId to $headId: ${it.message}") }.isSuccess
+    }
+
+    /**
+     * Turns the part [partId] of [headId] back into a playlist of its own: its part line goes, and its tracks
+     * leave this device's copy of the head. Returns whether SoundCloud took the change.
+     */
+    suspend fun unlinkPlaylistPart(headId: Long, partId: Long): Boolean = withContext(Dispatchers.IO) {
+        runCatching {
+            PlaylistTrackEdits.withPlaylistLock(headId) {
+                val part = fetchPlaylistForEdit(partId)
+                updateRemotePlaylist(
+                    partId,
+                    playlistUpdateRequest(part, part.remoteTrackIds(), description = PlaylistParts.withoutMarker(part.description))
+                )
+                PlaylistPartsStore.removePart(headId, partId)
+                val head = fetchPlaylistForEdit(headId)
+                val others = fetchPartsForEdit(headId)
+                val stay = chainTrackIds(head, others).toHashSet()
+                part.remoteTrackIds().filter { it !in stay }.forEach { dao.removeTrackFromPlaylist(headId, it) }
+                setLocalTrackCount(headId, countTracks(headId, chainTrackIds(head, others)))
+            }
+            _libraryUpdated.tryEmit(Unit)
+        }.onFailure { Logger.e("DownloadManager", "could not unlink playlist $partId from $headId: ${it.message}") }.isSuccess
+    }
 
     private suspend fun setLocalTrackCount(playlistId: Long, count: Int) {
         val playlist = dao.getPlaylist(playlistId) ?: return
@@ -400,7 +604,8 @@ object DownloadManager {
     suspend fun refreshOwnPlaylist(online: Playlist) {
         if (PlaylistTrackEdits.editedSince(online.id, System.currentTimeMillis() - OWN_EDIT_SETTLES_MS)) return
         val local = dao.getPlaylist(online.id) ?: return
-        val count = online.trackCount?.plus(
+        // A head's count on SoundCloud is its own 500 at most: this device's copy counts the whole chain (issue #128).
+        val count = if (PlaylistPartsStore.partsOf(online.id).isNotEmpty()) local.trackCount else online.trackCount?.plus(
             dao.getTracksForPlaylistSync(online.id).count { !PlaylistTrackEdits.isSoundCloudTrack(it.id, it.source) }
         ) ?: local.trackCount
         val updated = local.copy(
@@ -462,7 +667,24 @@ object DownloadManager {
                         if (trackIds.remove(trackId)) {
                             updateRemotePlaylist(playlistId, playlistUpdateRequest(onlinePlaylist, trackIds))
                         }
-                        setLocalTrackCount(playlistId, countTracks(playlistId, trackIds))
+                        // Not in the head: in one of its parts (issue #128). An emptied part goes.
+                        val parts = fetchPartsForEdit(playlistId).toMutableList()
+                        if (trackId !in onlinePlaylist.remoteTrackIds()) {
+                            for ((i, part) in parts.withIndex()) {
+                                val partIds = part.remoteTrackIds().toMutableList()
+                                if (!partIds.remove(trackId)) continue
+                                if (partIds.isEmpty()) {
+                                    api.deletePlaylist(part.id)
+                                    PlaylistPartsStore.removePart(playlistId, part.id)
+                                    parts.removeAt(i)
+                                } else {
+                                    updateRemotePlaylist(part.id, playlistUpdateRequest(part, partIds))
+                                    parts[i] = part.copy(tracks = part.tracks.orEmpty().filter { it.id != trackId })
+                                }
+                                break
+                            }
+                        }
+                        setLocalTrackCount(playlistId, countTracks(playlistId, trackIds + parts.flatMap { it.remoteTrackIds() }))
                     }
                 } catch (e: Exception) {
                     Logger.e("DownloadManager", "could not remove track $trackId from playlist $playlistId: ${e.message}")
@@ -497,8 +719,21 @@ object DownloadManager {
                 try {
                     PlaylistTrackEdits.withPlaylistLock(playlistId) {
                         val onlinePlaylist = fetchPlaylistForEdit(playlistId)
-                        val finalTrackIds = mergeReorderedTrackIds(onlinePlaylist.remoteTrackIds(), newOrderIds)
-                        updateRemotePlaylist(playlistId, playlistUpdateRequest(onlinePlaylist, finalTrackIds))
+                        val parts = fetchPartsForEdit(playlistId)
+                        if (parts.isEmpty()) {
+                            val finalTrackIds = mergeReorderedTrackIds(onlinePlaylist.remoteTrackIds(), newOrderIds)
+                            updateRemotePlaylist(playlistId, playlistUpdateRequest(onlinePlaylist, finalTrackIds))
+                        } else {
+                            // The order runs across the head and its parts: lay the chain out again, 500 a list,
+                            // and write only the lists that changed (issue #128).
+                            val targets = listOf(onlinePlaylist) + parts
+                            val lists = targets.map { it.remoteTrackIds() }
+                            val repacked = PlaylistParts.repack(lists, newOrderIds)
+                                ?: throw Exception("playlist $playlistId: the new order does not fit its parts")
+                            targets.forEachIndexed { i, target ->
+                                if (repacked[i] != lists[i]) updateRemotePlaylist(target.id, playlistUpdateRequest(target, repacked[i]))
+                            }
+                        }
                     }
                 } catch (e: Exception) {
                     Logger.e("DownloadManager", "could not reorder playlist $playlistId: ${e.message}")
@@ -561,6 +796,8 @@ object DownloadManager {
                         )
                         updateRemotePlaylist(playlistId, request)
                     }
+                    // Its parts follow its title and sharing (issue #128).
+                    syncPartsWithHead(playlistId)
                 } catch (e: Exception) {
                     Logger.e("DownloadManager", "could not edit playlist $playlistId: ${e.message}")
                     _playlistEditEvents.tryEmit(PlaylistEditEvent.SyncFailed(playlistId))
@@ -572,7 +809,14 @@ object DownloadManager {
     }
 
     fun getAllPlaylistsFlow() = dao.getAllPlaylists()
-    fun getUserPlaylistsFlow() = dao.getUserPlaylists()
+    /** The account's own playlists, parts of longer ones included (issue #128). */
+    fun getOwnedPlaylistsWithPartsFlow() = dao.getUserPlaylists()
+
+    /** The account's own playlists, without the parts of longer ones: those read as their head (issue #128). */
+    fun getUserPlaylistsFlow() = kotlinx.coroutines.flow.combine(dao.getUserPlaylists(), PlaylistPartsStore.chains) { playlists, chains ->
+        val parts = chains.values.flatten().toHashSet()
+        if (parts.isEmpty()) playlists else playlists.filter { it.id !in parts }
+    }
     fun isPlaylistInLibraryFlow(playlistId: Long) = dao.getPlaylistFlow(playlistId)
 
     fun importPlaylistToLibrary(
@@ -644,6 +888,43 @@ object DownloadManager {
         }
     }
 
+    /**
+     * Forgets this computer's copies of the account's own playlists that SoundCloud no longer has.
+     *
+     * A playlist deleted on the website, or on another device, used to stay in the library here for good: nothing
+     * dropped the copy of an owned playlist. [listedIds] is the account's complete list; a copy missing from it is
+     * only forgotten once SoundCloud answers 404 for it, so a playlist made a moment ago (not listed yet) or a
+     * network hiccup never costs one. Downloaded copies stay: their files are the user's.
+     */
+    suspend fun forgetPlaylistsGoneFromSoundCloud(listedIds: Set<Long>) {
+        if (tokenManager.isGuestMode()) return
+        val candidates = dao.getAllPlaylists().first().filter {
+            it.id > 0 && it.isUserCreated && !it.isDownloaded && it.id !in listedIds &&
+                System.currentTimeMillis() - it.addedAt > 10 * 60_000L
+        }.take(10)
+        for (local in candidates) {
+            val gone = try {
+                api.getPlaylistMobile(local.id, forceRefresh = true)
+                false
+            } catch (e: retrofit2.HttpException) {
+                e.code() == 404
+            } catch (_: Exception) {
+                false
+            }
+            if (!gone) continue
+            Logger.i("DownloadManager", "playlist ${local.id} is gone from SoundCloud, forgetting it here")
+            PlaylistPartsStore.headOf(local.id)?.let { PlaylistPartsStore.removePart(it, local.id) }
+            PlaylistPartsStore.removeHead(local.id)
+            dao.deletePlaylist(local.id)
+            dao.deletePlaylistRefs(local.id)
+            _deletedPlaylistIds.update { it + local.id }
+        }
+        if (candidates.isNotEmpty()) {
+            dao.cleanUnreferencedEmptyTracks()
+            _libraryUpdated.tryEmit(Unit)
+        }
+    }
+
     /** Drops the copies older versions made of liked playlists, for those the account does list. */
     suspend fun dropNeedlessPlaylistCopies(listedOnline: Set<Long>) {
         val needless = dao.getAllPlaylists().first().filter {
@@ -675,6 +956,14 @@ object DownloadManager {
                         }
                         val isUserCreated = forceUserCreated ?: playlistToDelete?.isUserCreated ?: false
                         if (isUserCreated) {
+                            // A head's parts are the rest of the same playlist: they go with it (issue #128).
+                            for (partId in PlaylistPartsStore.partsOf(playlistId)) {
+                                runCatching { api.deletePlaylist(partId) }
+                                    .onFailure { Logger.w("DownloadManager", "could not delete part $partId of $playlistId: ${it.message}") }
+                                dao.deletePlaylist(partId)
+                                dao.deletePlaylistRefs(partId)
+                            }
+                            PlaylistPartsStore.removeHead(playlistId)
                             val response = api.deletePlaylist(playlistId)
                             if (response.code() == 401) SessionManager.requestSessionRefresh(force = true)
                             else if (response.isSuccessful) {
@@ -1457,11 +1746,29 @@ object DownloadManager {
                     val outcome = runCatching {
                         PlaylistTrackEdits.withPlaylistLock(playlistId) {
                             val onlinePlaylist = fetchPlaylistForEdit(playlistId)
-                            val plan = PlaylistTrackEdits.planAppend(onlinePlaylist.remoteTrackIds(), soundCloudIds)
-                            if (plan.added.isNotEmpty()) {
-                                updateRemotePlaylist(playlistId, playlistUpdateRequest(onlinePlaylist, plan.trackIds))
+                            // The head and its parts, one list each: new tracks go at the end of the last one (issue #128).
+                            val parts = fetchPartsForEdit(playlistId)
+                            val lists = listOf(onlinePlaylist.remoteTrackIds()) + parts.map { it.remoteTrackIds() }
+                            val chain = PlaylistParts.planChainAppend(lists, soundCloudIds)
+                            for (i in chain.changed) {
+                                val target = if (i == 0) onlinePlaylist else parts[i - 1]
+                                updateRemotePlaylist(target.id, playlistUpdateRequest(target, chain.lists[i]))
                             }
-                            plan
+                            var added = chain.added
+                            var rejected = chain.overflow
+                            if (rejected.isNotEmpty() && com.alananasss.kittytune.data.local.PlayerPreferences().getPlaylistOverflowPartsEnabled()) {
+                                var index = (parts.mapNotNull { PlaylistParts.parse(it.description)?.index }.maxOrNull() ?: 1) + 1
+                                for (chunk in rejected.chunked(PlaylistTrackEdits.MAX_TRACKS)) {
+                                    createPart(onlinePlaylist, index, chunk)
+                                    _playlistEditEvents.tryEmit(
+                                        PlaylistEditEvent.SpilledToPart(playlistId, PlaylistParts.partTitle(onlinePlaylist.title.orEmpty(), index))
+                                    )
+                                    added = added + chunk
+                                    rejected = rejected - chunk.toSet()
+                                    index++
+                                }
+                            }
+                            PlaylistTrackEdits.AppendPlan(chain.lists.flatten() + added.filter { it !in chain.added }, added, rejected)
                         }
                     }
                     outcome.onSuccess { plan ->

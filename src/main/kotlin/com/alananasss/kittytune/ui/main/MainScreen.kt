@@ -197,6 +197,12 @@ private fun MainAccountScreen(playerViewModel: PlayerViewModel) {
     LaunchedEffect(windowFocused) { if (windowFocused) libraryViewModel.refreshPlaylistsIfStale() }
 
     val navController = rememberNavController()
+    // A notice's button can ask for a settings row (issue #128): show settings, the row glows there.
+    LaunchedEffect(navController) {
+        com.alananasss.kittytune.ui.profile.SettingsNavigation.openRequests.collect {
+            if (navController.currentDestination?.route != "settings") navController.navigate("settings")
+        }
+    }
     val playerPrefs = remember { com.alananasss.kittytune.data.local.PlayerPreferences() }
     val hiddenPanelTabs by playerPrefs.hiddenPanelTabsFlow().collectAsState(initial = playerPrefs.getHiddenPanelTabs())
     val devicesPanelTabEnabled = com.alananasss.kittytune.data.local.PlayerPreferences.PANEL_TAB_DEVICES !in hiddenPanelTabs
@@ -332,7 +338,10 @@ private fun MainAccountScreen(playerViewModel: PlayerViewModel) {
     }
 
     androidx.compose.runtime.LaunchedEffect(playerViewModel.navigateToPlaylistId) {
-        playerViewModel.navigateToPlaylistId?.let { destinationId ->
+        playerViewModel.navigateToPlaylistId?.let { requested ->
+            // A part of a longer playlist opens as that playlist, the one the library shows (issue #128).
+            val destinationId = requested.toLongOrNull()
+                ?.let { com.alananasss.kittytune.data.PlaylistPartsStore.headOf(it)?.toString() } ?: requested
             // the Kitty pet window's "settings": settings, opened on the pet's page
             if (destinationId == "pet_settings") {
                 com.alananasss.kittytune.ui.profile.SettingsNavigation.go(

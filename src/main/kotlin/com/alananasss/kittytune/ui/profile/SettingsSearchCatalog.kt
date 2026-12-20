@@ -2,6 +2,7 @@ package com.alananasss.kittytune.ui.profile
 
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.MenuBook
+import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.alananasss.kittytune.core.PerformancePreset
@@ -724,6 +725,12 @@ internal fun buildSettingsSearchCatalog(os: String): List<SettingsSearchEntry> =
         control("zapret_remove_own")
     }
     controls(MISC_GENERAL.place) {
+        control(
+            "pref_playlist_overflow_parts",
+            "settings_experimental_title",
+            icon = Icons.AutoMirrored.Rounded.PlaylistAdd,
+            aliases = listOf("playlist", "500", "limit", "full", "overflow", "experimental", "parts", "pleine", "limite"),
+        )
         control(
             "onboard_replay",
             "onboard_replay_body",

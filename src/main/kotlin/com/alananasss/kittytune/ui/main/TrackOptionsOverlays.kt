@@ -1293,7 +1293,7 @@ internal suspend fun loadPlaylistTracksForMenu(
                 .fetchPlaylistResult(api, playlist.urn!!).playlist
         else ->
             com.alananasss.kittytune.data.network.SoundCloudPlaylistRepository.fetcher
-                .fetchPlaylistResult(api, com.alananasss.kittytune.data.network.playlistUrnForId(playlist.id), playlist.secretToken).playlist
+                .fetchPlaylistResult(api, com.alananasss.kittytune.data.network.playlistUrnForId(playlist.id), playlist.secretToken).playlist.let { com.alananasss.kittytune.data.DownloadManager.joinPlaylistParts(it) }
     }
 
     val rawTracks = playlistObj.tracks ?: emptyList()

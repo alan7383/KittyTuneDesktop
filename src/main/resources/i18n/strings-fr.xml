@@ -4408,6 +4408,27 @@
     <string name="home_customize_card_title">Personnalisez votre accueil</string>
     <string name="home_customize_card_desc">Choisissez le style de l'en-tête, réorganisez les sections et les cartes affichées</string>
     <string name="home_customize_card_action">Personnaliser</string>
+    <string name="settings_experimental_title">Expérimental</string>
+    <string name="pref_playlist_overflow_parts">Playlists de plus de 500 titres</string>
+    <string name="pref_playlist_overflow_parts_sub">Au-delà de 500 titres, la suite va dans une playlist liée « Titre (2) » que KittyTune affiche comme une seule</string>
+    <plurals name="playlist_full_enable_parts">
+        <item quantity="one">Cette playlist est pleine : SoundCloud garde 500 titres, %1$d titre n'a donc pas été ajouté. Active les playlists de plus de 500 titres pour continuer.</item>
+        <item quantity="other">Cette playlist est pleine : SoundCloud garde 500 titres, %1$d titres n'ont donc pas été ajoutés. Active les playlists de plus de 500 titres pour continuer.</item>
+    </plurals>
+    <string name="playlist_full_enable_parts_action">Activer</string>
+    <string name="playlist_spilled_to_part">Ajouté à « %1$s » sur SoundCloud</string>
+    <string name="linked_playlists_title">Playlists liées</string>
+    <string name="linked_playlists_desc">Les playlists liées se lisent comme une seule ici et sur KittyTune Android. Sur SoundCloud elles restent séparées, et un lien de partage ouvre la première.</string>
+    <string name="linked_playlists_failed">SoundCloud n'a pas pris la modification. Réessaie.</string>
+    <string name="linked_playlists_parts">Parties de cette playlist</string>
+    <string name="linked_playlists_add">Lier une playlist comme partie suivante</string>
+    <string name="linked_playlists_none">Aucune autre de tes playlists ne peut être liée.</string>
+    <string name="linked_playlists_unlink">Délier</string>
+    <string name="linked_playlists_link">Lier</string>
+    <plurals name="linked_playlists_track_count">
+        <item quantity="one">%1$d titre</item>
+        <item quantity="other">%1$d titres</item>
+    </plurals>
     <string name="home_customizer_dynamic_note">Les sections SoundCloud viennent dynamiquement de ton compte (ou des classements publics en invité). Ton ordre et tes sections masquées restent mémorisés.</string>
     <string name="home_customizer_refresh">Actualiser</string>
     <string name="home_customizer_reset_title">Réinitialiser l\'accueil ?</string>

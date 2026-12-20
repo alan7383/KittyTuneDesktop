@@ -90,6 +90,15 @@ fun SettingsScreen(
     LaunchedEffect(location) {
         if (SettingsNavigation.current == location && highlighted?.first != location) highlighted = null
     }
+    val pending = SettingsNavigation.pendingHighlight
+    LaunchedEffect(pending) {
+        val (place, key) = pending ?: return@LaunchedEffect
+        searchQuery = ""
+        highlighted = place to SettingsHighlight(key) { request ->
+            if (highlighted?.second === request) highlighted = null
+        }
+        SettingsNavigation.pendingHighlight = null
+    }
 
     BoxWithConstraints(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         val isWide = maxWidth >= WIDE_LAYOUT

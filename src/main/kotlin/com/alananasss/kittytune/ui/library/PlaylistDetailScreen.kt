@@ -62,6 +62,8 @@ import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.Dispatchers
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -499,6 +501,9 @@ fun PlaylistDetailScreen(
     }
 
     var showDeleteDialog by remember { mutableStateOf(false) }
+    var showLinkedPlaylists by remember { mutableStateOf(false) }
+    // Bumped when parts are linked or unlinked, so the joined list is read again (issue #128).
+    var linkRevision by remember { mutableStateOf(0) }
     var showRemoveDownloadDialog by remember { mutableStateOf(false) }
     var showRenameDialog by remember { mutableStateOf(false) }
     var showEditDialog by remember { mutableStateOf(false) }
@@ -739,7 +744,16 @@ fun PlaylistDetailScreen(
         }
     }
 
-    LaunchedEffect(playlistId, refreshTrigger) {
+    if (showLinkedPlaylists) {
+        LinkedPlaylistsDialog(
+            headId = stableId,
+            headTitle = playlistTitle,
+            onDismiss = { showLinkedPlaylists = false },
+            onChanged = { linkRevision++ },
+        )
+    }
+
+    LaunchedEffect(playlistId, refreshTrigger, linkRevision) {
         if (playlistId.startsWith("yt_radio:")) {
             // A liked radio is a snapshot. Reopen it instead of re-resolving
             // the seed remotely, which used to come back empty after a while.
@@ -1369,7 +1383,7 @@ fun PlaylistDetailScreen(
                             }
 
                             val playlistFetchedAt = System.currentTimeMillis()
-                            val playlistObj = try {
+                            val headPlaylistObj = try {
                                 when {
                                     isOffline && directUrn != null -> {
                                         com.alananasss.kittytune.data.network.SoundCloudPlaylistRepository.fetcher.peekCached(directUrn)
@@ -1435,6 +1449,41 @@ fun PlaylistDetailScreen(
                                     }
                                 } else {
                                     throw e
+                                }
+                            }
+                            // A long playlist's parts are the rest of it (issue #128): their tracks follow the head's,
+                            // in order, as SoundCloud holds them, and the whole chain is what this screen shows.
+                            val playlistObj = headPlaylistObj?.let { head ->
+                                val partIds = com.alananasss.kittytune.data.PlaylistPartsStore.partsOf(head.id)
+                                if (partIds.isEmpty() || stableId != currentIdLong) head else {
+                                    val parts = kotlinx.coroutines.coroutineScope {
+                                        partIds.map { id ->
+                                            async {
+                                                runCatching {
+                                                    com.alananasss.kittytune.data.network.SoundCloudPlaylistRepository.fetcher
+                                                        .fetchPlaylistResult(api, com.alananasss.kittytune.data.network.playlistUrnForId(id), null, true)
+                                                        .playlist
+                                                }.onFailure { e ->
+                                                    // Deleted on the website: it is no longer part of anything.
+                                                    if (e is retrofit2.HttpException && e.code() == 404) {
+                                                        com.alananasss.kittytune.data.PlaylistPartsStore.removePart(head.id, id)
+                                                    }
+                                                }.getOrNull()
+                                            }
+                                        }.awaitAll()
+                                    }
+                                    // A part gone for good (404) is unlinked above and does not hold the reconcile back.
+                                    val stillLinked = com.alananasss.kittytune.data.PlaylistPartsStore.partsOf(head.id).toSet()
+                                    val allRead = partIds.zip(parts).all { (id, p) ->
+                                        id !in stillLinked || (p != null && com.alananasss.kittytune.data.PlaylistTrackEdits.isComplete(p.trackCount, p.tracks))
+                                    }
+                                    val seen = HashSet<Long>()
+                                    val joined = (head.tracks.orEmpty() + parts.flatMap { it?.tracks.orEmpty() }).filter { seen.add(it.id) }
+                                    head.copy(
+                                        tracks = joined,
+                                        // Read in part only: the count stays short so nothing is reconciled from it.
+                                        trackCount = if (allRead) joined.size else (head.trackCount ?: 0) + parts.sumOf { it?.trackCount ?: 0 } + 1,
+                                    )
                                 }
                             }
                             if (playlistObj != null) {
@@ -2214,6 +2263,10 @@ fun PlaylistDetailScreen(
                                             }
                                             showOptionsMenu = false
                                         }) { Text(str("cover_copy_link")) }
+                                }
+                                // The account's own SoundCloud playlists: the playlists linked as their parts (issue #128).
+                                if (isUserCreated && currentIdLong > 0 && !isLocalPlaylist && !isSystemPlaylist) {
+                                    PlaylistMenuRow(onClick = { showOptionsMenu = false; showLinkedPlaylists = true }) { Text(str("linked_playlists_title")) }
                                 }
                                 if (canDelete) {
                                     HorizontalDivider(Modifier.padding(horizontal = 16.dp, vertical = 6.dp), color = MaterialTheme.colorScheme.outlineVariant)

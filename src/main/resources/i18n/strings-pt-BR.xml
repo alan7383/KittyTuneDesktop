@@ -4407,6 +4407,27 @@
     <string name="home_customize_card_title">Deixe o início do seu jeito</string>
     <string name="home_customize_card_desc">Escolha o estilo do cabeçalho, reordene as seções e escolha quais cartões aparecem</string>
     <string name="home_customize_card_action">Personalizar</string>
+    <string name="settings_experimental_title">Experimental</string>
+    <string name="pref_playlist_overflow_parts">Playlists com mais de 500 faixas</string>
+    <string name="pref_playlist_overflow_parts_sub">Passando de 500 faixas, o resto vai para uma playlist vinculada "Título (2)" que o KittyTune mostra como uma só</string>
+    <plurals name="playlist_full_enable_parts">
+        <item quantity="one">Esta playlist está cheia: o SoundCloud guarda 500 faixas, então %1$d faixa não foi adicionada. Ative as playlists com mais de 500 faixas para continuar.</item>
+        <item quantity="other">Esta playlist está cheia: o SoundCloud guarda 500 faixas, então %1$d faixas não foram adicionadas. Ative as playlists com mais de 500 faixas para continuar.</item>
+    </plurals>
+    <string name="playlist_full_enable_parts_action">Ativar</string>
+    <string name="playlist_spilled_to_part">Adicionado a "%1$s" no SoundCloud</string>
+    <string name="linked_playlists_title">Playlists vinculadas</string>
+    <string name="linked_playlists_desc">Playlists vinculadas aparecem como uma só aqui e no KittyTune Android. No SoundCloud elas continuam separadas, e um link de compartilhamento abre a primeira.</string>
+    <string name="linked_playlists_failed">O SoundCloud não aceitou a alteração. Tente de novo.</string>
+    <string name="linked_playlists_parts">Partes desta playlist</string>
+    <string name="linked_playlists_add">Vincular uma playlist como próxima parte</string>
+    <string name="linked_playlists_none">Nenhuma outra playlist sua pode ser vinculada.</string>
+    <string name="linked_playlists_unlink">Desvincular</string>
+    <string name="linked_playlists_link">Vincular</string>
+    <plurals name="linked_playlists_track_count">
+        <item quantity="one">%1$d faixa</item>
+        <item quantity="other">%1$d faixas</item>
+    </plurals>
     <string name="home_customizer_dynamic_note">As seções do SoundCloud vêm dinamicamente da sua conta (ou das paradas públicas no modo convidado). Sua ordem fica salva.</string>
     <string name="home_customizer_refresh">Atualizar</string>
     <string name="home_customizer_reset_title">Redefinir tela inicial?</string>

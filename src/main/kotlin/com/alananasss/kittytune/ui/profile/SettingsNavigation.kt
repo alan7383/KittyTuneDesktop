@@ -17,6 +17,20 @@ internal object SettingsNavigation {
     var current by mutableStateOf(SettingsPlace(SettingsCategory.INTERFACE))
         private set
 
+    /**
+     * A row to land on from outside settings, such as the "Turn on" button of a notice: the page scrolls to it
+     * and it glows, as for a settings search result. [SettingsScreen] takes it; [openRequests] asks the app to
+     * show settings.
+     */
+    var pendingHighlight by mutableStateOf<Pair<SettingsPlace, String>?>(null)
+    val openRequests = kotlinx.coroutines.flow.MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+
+    fun openAt(place: SettingsPlace, highlightKey: String) {
+        current = place
+        pendingHighlight = place to highlightKey
+        openRequests.tryEmit(Unit)
+    }
+
     fun go(place: SettingsPlace) {
         current = place
     }

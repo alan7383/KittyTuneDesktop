@@ -4397,6 +4397,27 @@
     <string name="home_customize_card_title">Szabd testre a kezdőlapot</string>
     <string name="home_customize_card_desc">Válassz fejlécstílust, rendezd át a szakaszokat, és döntsd el, mely kártyák jelenjenek meg</string>
     <string name="home_customize_card_action">Testreszabás</string>
+    <string name="settings_experimental_title">Kísérleti</string>
+    <string name="pref_playlist_overflow_parts">500-nál több számos lejátszási listák</string>
+    <string name="pref_playlist_overflow_parts_sub">500 szám felett a többi egy kapcsolt „Cím (2)” listába kerül, amit a KittyTune egy listaként mutat</string>
+    <plurals name="playlist_full_enable_parts">
+        <item quantity="one">Ez a lista megtelt: a SoundCloud 500 számot tart meg, ezért %1$d szám nem került hozzáadásra. Kapcsold be az 500-nál több számos listákat a folytatáshoz.</item>
+        <item quantity="other">Ez a lista megtelt: a SoundCloud 500 számot tart meg, ezért %1$d szám nem került hozzáadásra. Kapcsold be az 500-nál több számos listákat a folytatáshoz.</item>
+    </plurals>
+    <string name="playlist_full_enable_parts_action">Bekapcsolás</string>
+    <string name="playlist_spilled_to_part">Hozzáadva ehhez a SoundCloudon: „%1$s”</string>
+    <string name="linked_playlists_title">Kapcsolt listák</string>
+    <string name="linked_playlists_desc">A kapcsolt listák itt és a KittyTune Androidon egyként jelennek meg. A SoundCloudon külön maradnak, és a megosztási link az elsőt nyitja meg.</string>
+    <string name="linked_playlists_failed">A SoundCloud nem fogadta el a módosítást. Próbáld újra.</string>
+    <string name="linked_playlists_parts">A lista részei</string>
+    <string name="linked_playlists_add">Lista kapcsolása következő részként</string>
+    <string name="linked_playlists_none">Egyik másik listád sem kapcsolható.</string>
+    <string name="linked_playlists_unlink">Leválasztás</string>
+    <string name="linked_playlists_link">Kapcsolás</string>
+    <plurals name="linked_playlists_track_count">
+        <item quantity="one">%1$d szám</item>
+        <item quantity="other">%1$d szám</item>
+    </plurals>
     <string name="home_customizer_dynamic_note">A SoundCloud szekciók dinamikusan érkeznek a fiókodból (vendég módban a nyilvános listákból). A sorrended mentve marad.</string>
     <string name="home_customizer_refresh">Frissítés</string>
     <string name="home_customizer_reset_title">Kezdőlap visszaállítása?</string>

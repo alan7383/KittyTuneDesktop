@@ -662,6 +662,8 @@ class PlayerPreferences {
         private const val KEY_PRECISE_SPEED = "precise_speed_enabled"
         private const val KEY_AUTO_UPDATE = "auto_update_enabled"
         private const val KEY_VERIFIED_FILTER_ENABLED = "verified_filter_enabled"
+        /** Experimental (issue #128): past SoundCloud's 500, an add goes to a linked part playlist. */
+        private const val KEY_PLAYLIST_OVERFLOW_PARTS = "experimental_playlist_overflow_parts"
         private const val KEY_YOUTUBE_FALLBACK = "youtube_fallback_enabled"
         private const val KEY_SHOW_CODEC_ON_PLAYER = "show_codec_on_player"
         private const val KEY_LYRICS_LINE_ANIMATION = "lyrics_line_animation"
@@ -1182,6 +1184,8 @@ class PlayerPreferences {
 
     fun getVerifiedFilterEnabled(): Boolean = Prefs.getBoolean(KEY_VERIFIED_FILTER_ENABLED, false)
     fun setVerifiedFilterEnabled(enabled: Boolean) = Prefs.putBoolean(KEY_VERIFIED_FILTER_ENABLED, enabled)
+    fun getPlaylistOverflowPartsEnabled(): Boolean = Prefs.getBoolean(KEY_PLAYLIST_OVERFLOW_PARTS, false)
+    fun setPlaylistOverflowPartsEnabled(enabled: Boolean) = Prefs.putBoolean(KEY_PLAYLIST_OVERFLOW_PARTS, enabled)
     fun verifiedFilterEnabledFlow(): Flow<Boolean> = Prefs.booleanFlow(KEY_VERIFIED_FILTER_ENABLED, false)
 
     fun getSpeedSteps() = Prefs.getInt("speed_intervals", 0).takeIf { it in listOf(15, 30, 60) }

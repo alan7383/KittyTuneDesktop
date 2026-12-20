@@ -1,6 +1,7 @@
 package com.alananasss.kittytune.ui.profile
 
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import com.alananasss.kittytune.ui.common.Discord
 import androidx.compose.material.icons.rounded.GraphicEq
@@ -38,6 +39,7 @@ fun MiscGeneralPage() {
     var autoUpdate by remember { mutableStateOf(prefs.getAutoUpdateEnabled()) }
     var verifiedFilterEnabled by remember { mutableStateOf(prefs.getVerifiedFilterEnabled()) }
     var showCodecOnPlayer by remember { mutableStateOf(prefs.getShowCodecOnPlayer()) }
+    var playlistOverflowParts by remember { mutableStateOf(prefs.getPlaylistOverflowPartsEnabled()) }
     var showLanguageDialog by remember { mutableStateOf(false) }
     var showStartDialog by remember { mutableStateOf(false) }
 
@@ -163,7 +165,31 @@ fun MiscGeneralPage() {
             },
         ),
     )
+
+    SettingsGroup(
+        title = str("settings_experimental_title"),
+        items = listOf(
+            { shape ->
+                SettingsItem(
+                    shape = shape,
+                    title = str("pref_playlist_overflow_parts"),
+                    subtitle = str("pref_playlist_overflow_parts_sub"),
+                    icon = Icons.AutoMirrored.Rounded.PlaylistAdd,
+                    hasSwitch = true,
+                    switchState = playlistOverflowParts,
+                    onSwitchChange = {
+                        playlistOverflowParts = it
+                        prefs.setPlaylistOverflowPartsEnabled(it)
+                    },
+                    highlightKey = PLAYLIST_OVERFLOW_HIGHLIGHT_KEY,
+                )
+            },
+        ),
+    )
 }
+
+/** The settings row of the experimental 500+ playlists toggle, which the "playlist is full" notice opens. */
+const val PLAYLIST_OVERFLOW_HIGHLIGHT_KEY = "pref_playlist_overflow_parts"
 
 /**
  * Other → Discord: local Rich Presence settings.

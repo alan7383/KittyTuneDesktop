@@ -4407,6 +4407,27 @@
     <string name="home_customize_card_title">Make Home yours</string>
     <string name="home_customize_card_desc">Pick a header style, reorder shelves and choose which cards show up</string>
     <string name="home_customize_card_action">Customize</string>
+    <string name="settings_experimental_title">Experimental</string>
+    <string name="pref_playlist_overflow_parts">Playlists over 500 tracks</string>
+    <string name="pref_playlist_overflow_parts_sub">Past 500 tracks, the rest goes to a linked "Title (2)" that KittyTune shows as one playlist</string>
+    <plurals name="playlist_full_enable_parts">
+        <item quantity="one">This playlist is full: SoundCloud keeps 500 tracks, so %1$d track was not added. Turn on playlists over 500 tracks to keep adding.</item>
+        <item quantity="other">This playlist is full: SoundCloud keeps 500 tracks, so %1$d tracks were not added. Turn on playlists over 500 tracks to keep adding.</item>
+    </plurals>
+    <string name="playlist_full_enable_parts_action">Turn on</string>
+    <string name="playlist_spilled_to_part">Added to "%1$s" on SoundCloud</string>
+    <string name="linked_playlists_title">Linked playlists</string>
+    <string name="linked_playlists_desc">Linked playlists read as one here and on KittyTune Android. On SoundCloud they stay separate, and a share link opens the first one.</string>
+    <string name="linked_playlists_failed">SoundCloud did not take the change. Try again.</string>
+    <string name="linked_playlists_parts">Parts of this playlist</string>
+    <string name="linked_playlists_add">Link a playlist as the next part</string>
+    <string name="linked_playlists_none">None of your other playlists can be linked.</string>
+    <string name="linked_playlists_unlink">Unlink</string>
+    <string name="linked_playlists_link">Link</string>
+    <plurals name="linked_playlists_track_count">
+        <item quantity="one">%1$d track</item>
+        <item quantity="other">%1$d tracks</item>
+    </plurals>
     <string name="home_customizer_dynamic_note">SoundCloud sections are updated dynamically from your account (or public charts in guest mode). Your order and hidden choices stay saved.</string>
     <string name="home_customizer_refresh">Refresh</string>
     <string name="home_customizer_reset_title">Reset home screen?</string>
