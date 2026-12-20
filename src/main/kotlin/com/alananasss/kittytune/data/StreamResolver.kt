@@ -755,10 +755,18 @@ object StreamResolver {
         // straight on to its other sources.
         val preferences = PlayerPreferences()
         val protectedEnabled = preferences.getProtectedTracksEnabled()
-        // On Windows the in-process CDM is refused, so protected transcodings are offered only when a
-        // CDM that answers is registered — the licence and the samples have to come back here.
-        val allowDrm = protectedEnabled && SoundCloudDrm.canLicense
-        val candidates = buildTranscodingCandidates(transcodingsWithMobile, qualityPref, forDownload, allowDrm)
+        // The CDM is only loaded once a protected candidate is actually needed. Without the ktcdm daemon it
+        // runs inside this process (a browser's module: ~54 MB of private memory, never unloaded), and most
+        // tracks offer a clear stream that is tried first. Encrypted candidates come
+        // last in the list, so asking [canLicense] (which loads it) is deferred until the loop reaches
+        // one, or until every candidate is encrypted.
+        val offersProtected = transcodingsWithMobile.any { isEncrypted(it.format?.protocol) }
+        var candidates = buildTranscodingCandidates(
+            transcodingsWithMobile, qualityPref, forDownload, allowDrm = protectedEnabled && offersProtected
+        )
+        if (candidates.isNotEmpty() && candidates.all { isEncrypted(it.format?.protocol) } && !SoundCloudDrm.canLicense) {
+            candidates = emptyList()
+        }
 
         if (candidates.isEmpty()) {
             if (protectedEnabled) {
@@ -780,6 +788,8 @@ object StreamResolver {
 
         for (candidate in candidates) {
             val protocol = candidate.format?.protocol ?: continue
+            // Every clear candidate failed: only now is the CDM worth loading.
+            if (isEncrypted(protocol) && !SoundCloudDrm.canLicense) continue
             val apiUrl = toMobileMediaUrl(candidate.url ?: continue)
 
             val isMobileApi = apiUrl.contains("api-mobile.soundcloud.com")
@@ -924,6 +934,9 @@ object StreamResolver {
     }
 
     private fun tokenManagerShouldRefresh(): Boolean = TokenManager.shouldRefreshAccessToken()
+
+    /** `ctr-encrypted-hls`, `cbc-encrypted-hls`: the protocols that need the Widevine CDM. */
+    internal fun isEncrypted(protocol: String?): Boolean = protocol?.contains("encrypted", ignoreCase = true) == true
 
     internal fun buildTranscodingCandidates(
         transcodings: List<com.alananasss.kittytune.domain.Transcoding>,
