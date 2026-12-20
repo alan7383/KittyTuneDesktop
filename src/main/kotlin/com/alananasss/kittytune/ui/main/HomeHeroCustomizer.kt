@@ -68,6 +68,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -128,14 +129,10 @@ internal fun HomeHeroCustomizerBody(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(28.dp))
-                .background(scheme.surface)
-                .padding(bottom = 16.dp),
+                .background(scheme.surfaceContainerLowest)
+                .padding(vertical = 8.dp),
         ) {
-            HomeHeroBannerContent(
-                data = previewData,
-                config = previewConfig,
-                isPreview = true,
-            )
+            HeroPreviewStage(data = previewData, config = previewConfig)
         }
 
         // Style gallery
@@ -744,6 +741,39 @@ internal fun HeroStyleMiniature(
                 Box(Modifier.width(28.dp).height(11.dp).clip(CircleShape).background(tile))
                 Box(Modifier.width(30.dp).height(11.dp).clip(CircleShape).background(palette.container))
             }
+        }
+    }
+}
+
+/**
+ * The live preview, on a stage as tall as the tallest header style.
+ *
+ * Each style has its own height (Compact is a third of Shapes), and the preview sits above everything else
+ * on the tab. Sized to the style alone, picking a shorter one pulled the whole page up under the finger and
+ * a taller one pushed it down: the gallery you had just tapped jumped away. The stage measures every style
+ * with the current settings and keeps the tallest height, so a style change only animates inside it.
+ */
+@Composable
+internal fun HeroPreviewStage(
+    data: HomeHeroData,
+    config: HomeHeroConfig,
+    modifier: Modifier = Modifier,
+) {
+    SubcomposeLayout(modifier.fillMaxWidth()) { constraints ->
+        val loose = constraints.copy(minHeight = 0)
+        var tallest = 0
+        for (style in HomeHeroStyle.entries) {
+            val probe = config.copy(style = style)
+            subcompose("measure_${style.name}") {
+                HomeHeroBannerContent(data = data, config = probe, isPreview = true)
+            }.forEach { tallest = maxOf(tallest, it.measure(loose).height) }
+        }
+        val live = subcompose("live") {
+            HomeHeroBannerContent(data = data, config = config, isPreview = true)
+        }.map { it.measure(loose) }
+        val height = maxOf(tallest, live.maxOfOrNull { it.height } ?: 0)
+        layout(constraints.maxWidth, height) {
+            live.forEach { it.place(0, (height - it.height) / 2) }
         }
     }
 }
