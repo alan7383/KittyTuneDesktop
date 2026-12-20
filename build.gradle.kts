@@ -54,7 +54,7 @@ dependencies {
     // Compose internals, so its version has to match the Compose UI version exactly).
     // GraalVM's public image API, only for RuntimeOptions (NativeHeapTuning): present in the executable, never
     // called on the JVM, so it is not shipped as a dependency.
-    compileOnly("org.graalvm.sdk:nativeimage:25.0.1")
+    compileOnly("org.graalvm.sdk:nativeimage:25.6.5.1")
     // Substitutions (@TargetClass) that keep library code off AWT in the native image: see
     // src/main/java/com/alananasss/kittytune/nativeimage. Never on the runtime classpath.
     compileOnly("org.graalvm.nativeimage:svm:25.0.1")
