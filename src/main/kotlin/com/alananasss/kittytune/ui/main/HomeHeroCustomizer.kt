@@ -85,6 +85,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.graphics.shapes.RoundedPolygon
 import com.alananasss.kittytune.core.str
+import com.alananasss.kittytune.core.trackTextInput
 import com.alananasss.kittytune.data.local.HomeHeroAccent
 import com.alananasss.kittytune.data.local.HomeHeroConfig
 import com.alananasss.kittytune.data.local.HomeHeroShape
@@ -322,7 +323,7 @@ internal fun HomeHeroCustomizerBody(
                         singleLine = true,
                         textStyle = MaterialTheme.typography.bodyLarge.copy(color = scheme.onSurface, fontWeight = FontWeight.SemiBold),
                         cursorBrush = SolidColor(scheme.secondary),
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth().trackTextInput(),
                         decorationBox = { inner ->
                             if (greetingDraft.isEmpty()) {
                                 Text(
