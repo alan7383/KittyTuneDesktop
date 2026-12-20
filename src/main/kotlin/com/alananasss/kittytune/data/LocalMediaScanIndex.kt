@@ -18,7 +18,7 @@ internal class LocalMediaScanIndex(private val indexFile: File) {
         val path = file.absolutePath
         val existing = tracksById[localMediaTrackId(path)]
         val before = stamp(file)
-        if (before != null && previous[path] == before && existing?.localAudioPath == path &&
+        if (before != null && previous[path] == before && existing != null && existing.localAudioPath == path &&
             (existing.localArtworkPath.isEmpty() || File(existing.localArtworkPath).isFile)
         ) {
             scanned[path] = before

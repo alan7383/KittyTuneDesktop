@@ -127,20 +127,24 @@ object LikeRepository {
 
     private fun addToBlacklist(trackId: Long) = addToBlacklist(listOf(trackId))
 
-    private fun addToBlacklist(trackIds: Collection<Long>) = synchronized(blacklistLock) {
-        if (trackIds.isEmpty()) return
-        val ids = trackIds.toSet()
-        val kept = readUnlikeMarks().filterNot { it.trackId in ids }
-        val now = System.currentTimeMillis()
-        writeUnlikeMarks(kept + ids.map { UnlikeMark(it, now) })
+    private fun addToBlacklist(trackIds: Collection<Long>) {
+        synchronized(blacklistLock) {
+            if (trackIds.isEmpty()) return
+            val ids = trackIds.toSet()
+            val kept = readUnlikeMarks().filterNot { it.trackId in ids }
+            val now = System.currentTimeMillis()
+            writeUnlikeMarks(kept + ids.map { UnlikeMark(it, now) })
+        }
     }
 
     private fun removeFromBlacklist(trackId: Long) = removeFromBlacklist(listOf(trackId))
 
-    private fun removeFromBlacklist(trackIds: Collection<Long>) = synchronized(blacklistLock) {
-        if (trackIds.isEmpty()) return
-        val ids = trackIds.toSet()
-        writeUnlikeMarks(readUnlikeMarks().filterNot { it.trackId in ids })
+    private fun removeFromBlacklist(trackIds: Collection<Long>) {
+        synchronized(blacklistLock) {
+            if (trackIds.isEmpty()) return
+            val ids = trackIds.toSet()
+            writeUnlikeMarks(readUnlikeMarks().filterNot { it.trackId in ids })
+        }
     }
 
     private fun getBlacklist(): Set<Long> = synchronized(blacklistLock) {
@@ -152,17 +156,19 @@ object LikeRepository {
      * Drops the entries that no longer suppress anything — expired ones and the untimestamped
      * legacy ones — so the stored set cannot grow without bound and cannot keep hiding a like.
      */
-    private fun pruneBlacklist() = synchronized(blacklistLock) {
-        val stored = getStringSet(KEY_LOCALLY_UNLIKED_IDS)
-        if (stored.isEmpty()) return
-        val cutoff = System.currentTimeMillis() - UNLIKE_BLACKLIST_TTL_MS
-        val kept = readUnlikeMarks().filter { it.atMs >= cutoff }
-        if (kept.size != stored.size) {
-            com.alananasss.kittytune.utils.Logger.e(
-                "LikeRepository",
-                "Pruned ${stored.size - kept.size} stale locally-unliked ids (${kept.size} left)."
-            )
-            writeUnlikeMarks(kept)
+    private fun pruneBlacklist() {
+        synchronized(blacklistLock) {
+            val stored = getStringSet(KEY_LOCALLY_UNLIKED_IDS)
+            if (stored.isEmpty()) return
+            val cutoff = System.currentTimeMillis() - UNLIKE_BLACKLIST_TTL_MS
+            val kept = readUnlikeMarks().filter { it.atMs >= cutoff }
+            if (kept.size != stored.size) {
+                com.alananasss.kittytune.utils.Logger.e(
+                    "LikeRepository",
+                    "Pruned ${stored.size - kept.size} stale locally-unliked ids (${kept.size} left)."
+                )
+                writeUnlikeMarks(kept)
+            }
         }
     }
 
