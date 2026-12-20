@@ -8,11 +8,11 @@ import java.util.zip.ZipFile
 import java.util.zip.ZipOutputStream
 
 plugins {
-    kotlin("jvm") version "2.4.21"
-    kotlin("plugin.serialization") version "2.4.21"
+    kotlin("jvm") version "2.5.0"
+    kotlin("plugin.serialization") version "2.5.0"
     id("org.jetbrains.compose") version "1.13.0"
-    id("org.jetbrains.kotlin.plugin.compose") version "2.4.21"
-    id("dev.nucleusframework") version "3.0.6"
+    id("org.jetbrains.kotlin.plugin.compose") version "2.5.0"
+    id("dev.nucleusframework") version "3.0.8"
 }
 
 group = "com.alananasss"
@@ -54,11 +54,11 @@ dependencies {
     // Compose internals, so its version has to match the Compose UI version exactly).
     // GraalVM's public image API, only for RuntimeOptions (NativeHeapTuning): present in the executable, never
     // called on the JVM, so it is not shipped as a dependency.
-    compileOnly("org.graalvm.sdk:nativeimage:25.0.1")
+    compileOnly("org.graalvm.sdk:nativeimage:25.6.5.1")
     // Substitutions (@TargetClass) that keep library code off AWT in the native image: see
     // src/main/java/com/alananasss/kittytune/nativeimage. Never on the runtime classpath.
-    compileOnly("org.graalvm.nativeimage:svm:25.0.1")
-    val nucleusVersion = "3.0.6"
+    compileOnly("org.graalvm.nativeimage:svm:25.0.5.1")
+    val nucleusVersion = "3.0.8"
     implementation("dev.nucleusframework:nucleus.nucleus-application:$nucleusVersion")
     implementation("dev.nucleusframework:nucleus.window-runtime:$nucleusVersion")
     implementation("dev.nucleusframework:nucleus.tray:$nucleusVersion")
@@ -102,8 +102,8 @@ dependencies {
     implementation("org.jetbrains.androidx.navigation:navigation-compose:2.10.0")
     implementation("org.jetbrains.androidx.lifecycle:lifecycle-viewmodel-compose:2.11.0")
 
-    implementation("io.coil-kt.coil3:coil-compose:3.6.3")
-    implementation("io.coil-kt.coil3:coil-network-okhttp:3.6.3")
+    implementation("io.coil-kt.coil3:coil-compose:3.7.0")
+    implementation("io.coil-kt.coil3:coil-network-okhttp:3.7.0")
 
     implementation("com.squareup.retrofit2:retrofit:3.0.0")
     implementation("com.squareup.retrofit2:converter-gson:3.0.0")
@@ -111,7 +111,7 @@ dependencies {
     implementation("org.java-websocket:Java-WebSocket:1.6.0")
     implementation("com.squareup.okhttp3:logging-interceptor:5.5.1")
 
-    val ktorVersion = "3.6.1"
+    val ktorVersion = "3.6.2"
     implementation("io.ktor:ktor-client-core:$ktorVersion")
     implementation("io.ktor:ktor-client-okhttp:$ktorVersion")
     implementation("io.ktor:ktor-client-content-negotiation:$ktorVersion")
