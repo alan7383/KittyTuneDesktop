@@ -86,7 +86,7 @@ dependencies {
         }
     }
     implementation("com.mocharealm.accompanist:lyrics-core:0.5.1")
-    implementation("org.jetbrains.compose.material3:material3:1.13.0")
+    implementation("org.jetbrains.compose.material3:material3:1.14.0-alpha01")
     implementation(compose.materialIconsExtended)
     implementation(compose.components.resources)
 
