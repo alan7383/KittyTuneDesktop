@@ -891,6 +891,22 @@ class DownloadDao(private val db: AppDatabase) {
             conn.prepareStatement("DELETE FROM play_history WHERE id NOT IN (SELECT id FROM play_history ORDER BY timestamp DESC LIMIT 500)").use { it.executeUpdate() }
         }
         val statsInserted = if (stats.isEmpty()) 0 else {
+            // Legacy/unsynced rows have no portable event ID. Match exact contents as a multiset:
+            // two genuinely identical observations in one backup must remain two, not one or four.
+            val needed = stats.asSequence().filter { it.syncEventId == null }.map { it.copy(id = 0) }.toHashSet()
+            val found = HashMap<ListeningStatsEvent, Int>()
+            if (needed.isNotEmpty()) {
+                conn.prepareStatement("SELECT * FROM listening_stats WHERE syncEventId IS NULL AND timestamp BETWEEN ? AND ?").use { ps ->
+                    ps.setLong(1, needed.minOf { it.timestamp })
+                    ps.setLong(2, needed.maxOf { it.timestamp })
+                    ps.executeQuery().use { rs ->
+                        while (rs.next()) {
+                            val key = statsEvent(rs).copy(id = 0)
+                            if (key in needed) found[key] = (found[key] ?: 0) + 1
+                        }
+                    }
+                }
+            }
             conn.prepareStatement(
                 "INSERT OR IGNORE INTO listening_stats(trackId,trackTitle,artistName,artistId," +
                     "artistPermalink,artistAvatarUrl,artworkUrl,source,eventType,listenDurationMs," +
@@ -900,6 +916,11 @@ class DownloadDao(private val db: AppDatabase) {
             ).use { ps ->
                 for (e in stats) {
                     val clean = e.copy(id = 0)
+                    val matches = found[clean] ?: 0
+                    if (matches > 0) {
+                        found[clean] = matches - 1
+                        continue
+                    }
                     db.bind(
                         ps,
                         arrayOf<Any?>(
@@ -916,12 +937,34 @@ class DownloadDao(private val db: AppDatabase) {
         }
         val remapped = mutableMapOf<Long, Long>()
         val remaining = folders.toMutableList()
+        // Distinct siblings may share a name; pair equal snapshots one-to-one, under the mapped
+        // parent. Never overwrite an unrelated local folder just because a backup reuses its ID.
+        val existingFolders = HashMap<LibraryFolder, ArrayDeque<Long>>()
+        if (folders.isNotEmpty()) {
+            conn.prepareStatement("SELECT * FROM library_folders ORDER BY id").use { ps ->
+                ps.executeQuery().use { rs ->
+                    while (rs.next()) {
+                        val parent = rs.getLong("parentFolderId").let { if (rs.wasNull()) null else it }
+                        val key = LibraryFolder(0, rs.getString("name"), parent, rs.getInt("isPinned") != 0,
+                            rs.getLong("createdAt"), rs.getString("localCoverPath"))
+                        existingFolders.getOrPut(key) { ArrayDeque() }.addLast(rs.getLong("id"))
+                    }
+                }
+            }
+        }
         conn.prepareStatement("INSERT INTO library_folders(name, parentFolderId, isPinned, createdAt, localCoverPath) VALUES(?, ?, ?, ?, ?)").use { insertFolderPs ->
             while (remaining.isNotEmpty()) {
                 val ready = remaining.filter { it.parentFolderId == null || remapped.containsKey(it.parentFolderId) }
                 require(ready.isNotEmpty()) { "Invalid backup folder hierarchy" }
                 for (folder in ready) {
-                    db.bind(insertFolderPs, arrayOf<Any?>(folder.name, folder.parentFolderId?.let { remapped.getValue(it) }, folder.isPinned, folder.createdAt, folder.localCoverPath))
+                    val mappedParent = folder.parentFolderId?.let { remapped.getValue(it) }
+                    val prior = existingFolders[folder.copy(id = 0, parentFolderId = mappedParent)]?.removeFirstOrNull()
+                    if (prior != null) {
+                        remapped[folder.id] = prior
+                        remaining.remove(folder)
+                        continue
+                    }
+                    db.bind(insertFolderPs, arrayOf<Any?>(folder.name, mappedParent, folder.isPinned, folder.createdAt, folder.localCoverPath))
                     insertFolderPs.executeUpdate()
                     val newId = conn.prepareStatement("SELECT last_insert_rowid()").use { idPs ->
                         idPs.executeQuery().use { rs -> if (rs.next()) rs.getLong(1) else 0L }
