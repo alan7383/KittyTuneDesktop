@@ -275,11 +275,6 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
                         if (remoteLiked) LikeRepository.addLike(displayedTrack) else LikeRepository.removeLike(displayedTrack.id)
                     }
                 }
-                val remoteSpeed = peer?.snapshot?.playbackSpeed
-                if (remoteSpeed != null && isRemotePlayback && effectsState.speed != remoteSpeed) {
-                    effectsState = effectsState.copy(speed = remoteSpeed)
-                    clearModifiedAudioFxPreset()
-                }
                 val learnedFullDuration = isRemotePlayback && previousDuration <= 45_000L && uiDuration > 45_000L &&
                     (displayedTrack?.effectiveFullDurationMs ?: 0L) <= 45_000L
                 if (displayedTrack?.playbackKey() != previousTrack?.playbackKey() || learnedFullDuration) {
@@ -6767,11 +6762,15 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
 
     val supportsPitchControl: Boolean get() = !isRemotePlayback || remotePeer?.snapshot?.pitchEnabled != null
 
+    /** Display the selected renderer's speed without changing the saved Desktop effects. */
+    val uiPlaybackSpeed: Float
+        get() = if (isRemotePlayback) remotePeer?.snapshot?.playbackSpeed ?: 1f else effectsState.speed
+
     val playbackControls: AudioEffectsState get() {
         if (!isRemotePlayback) return effectsState
         val peer = remotePeer?.snapshot
         return effectsState.copy(
-            speed = peer?.playbackSpeed ?: effectsState.speed,
+            speed = uiPlaybackSpeed,
             isPitchEnabled = peer?.pitchEnabled == true,
             fixedPitch = peer?.fixedPitch?.takeIf { it in 0.5f..2f },
         )
@@ -6788,11 +6787,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
     }
 
     fun setCustomSpeed(speed: Float) {
-        if (sendSpeed(speed)) {
-            effectsState = effectsState.copy(speed = speed)
-            clearModifiedAudioFxPreset()
-            return
-        }
+        if (sendSpeed(speed)) return
         setExactSpeed(snapRatio(speed))
     }
 
@@ -7221,7 +7216,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         val activation = audioFxPresetActivation?.takeIf { audioFxPresets[it.name] == current.portable() }
         val target = if (isOn) activation?.previous ?: AudioFxPreset.neutral(current) else preset
         if (target.effects.isEarrapeEnabled && !hasSeenEarrapeWarning()) return false
-        if (effectsState.speed != target.effects.speed) {
+        if (uiPlaybackSpeed != target.effects.speed) {
             sendSpeed(target.effects.speed)
         }
 
