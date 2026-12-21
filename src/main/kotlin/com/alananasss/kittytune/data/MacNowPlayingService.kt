@@ -106,10 +106,17 @@ class MacNowPlayingService(
         track: Track?,
         playing: Boolean,
         position: Long,
-        duration: Long
+        duration: Long,
+        playbackRate: Float = 1f,
     ) {
         val out = writer ?: return
-        if (track == null) return
+        if (track == null) {
+            if (lastUpdate != "CLEAR") {
+                lastUpdate = "CLEAR"
+                out.println("CLEAR")
+            }
+            return
+        }
 
         val fields = listOf(
             "UPDATE",
@@ -120,7 +127,8 @@ class MacNowPlayingService(
             track.fullResArtwork.orEmpty(),
             if (playing) "1" else "0",
             position.coerceAtLeast(0).toString(),
-            duration.coerceAtLeast(0).toString()
+            duration.coerceAtLeast(0).toString(),
+            playbackRate.toString(),
         )
 
         val message = fields.joinToString("\t") {

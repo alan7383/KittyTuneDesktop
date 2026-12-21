@@ -12,6 +12,15 @@ var currentArtwork: MPMediaItemArtwork?
 DispatchQueue.global().async {
     while let line = readLine() {
         if line == "QUIT" { break }
+        if line == "CLEAR" {
+            DispatchQueue.main.async {
+                lastArtworkURL = ""
+                currentArtwork = nil
+                center.nowPlayingInfo = nil
+                center.playbackState = .stopped
+            }
+            continue
+        }
 
         let p = line.components(separatedBy: "\t")
         guard p.count >= 8, p[0] == "UPDATE" else {
@@ -24,6 +33,7 @@ DispatchQueue.global().async {
         let playing = p[5] == "1"
         let position = (Double(p[6]) ?? 0) / 1000
         let duration = (Double(p[7]) ?? 0) / 1000
+        let playbackRate = p.count >= 9 ? (Double(p[8]) ?? 1.0) : 1.0
         let artworkURL = p[4]
 
         DispatchQueue.main.async {
@@ -63,7 +73,7 @@ DispatchQueue.global().async {
                 MPMediaItemPropertyAlbumTitle: album,
                 MPMediaItemPropertyPlaybackDuration: duration,
                 MPNowPlayingInfoPropertyElapsedPlaybackTime: position,
-                MPNowPlayingInfoPropertyPlaybackRate: playing ? 1.0 : 0.0
+                MPNowPlayingInfoPropertyPlaybackRate: playing ? playbackRate : 0.0
             ]
             if let currentArtwork {
                 info[MPMediaItemPropertyArtwork] = currentArtwork

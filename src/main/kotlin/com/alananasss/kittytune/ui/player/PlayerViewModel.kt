@@ -1,5 +1,7 @@
 package com.alananasss.kittytune.ui.player
 
+import com.alananasss.kittytune.audio.ai.stems.StemMixer
+import com.alananasss.kittytune.audio.ai.stems.StemSeparator
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Timeline
@@ -280,7 +282,10 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
                 if (displayedTrack?.playbackKey() != previousTrack?.playbackKey() || learnedFullDuration) {
                     loadLyrics(displayedTrack)
                 }
-                if (outputChanged) updateMprisPlayback()
+                if (outputChanged) {
+                    updateMprisPlayback()
+                    updateNativeMedia()
+                }
                 remoteTicker?.cancel()
                 if (visible && peer?.connected == true && peer.snapshot?.isPlaying == true) {
                     remoteTicker = viewModelScope.launch {
@@ -2675,6 +2680,11 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
 
         ConnectManager.configure(::connectSnapshot, ::handleConnectCommand)
         observeConnectPlayer()
+        viewModelScope.launch {
+            StemSeparator.model.collect { state ->
+                if (state is StemSeparator.ModelState.Ready) ensureStemsFor()
+            }
+        }
         restoreSession()
         syncWithCurrentPlayback()
 
@@ -2736,9 +2746,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
                         saveStateAsync(saveQueue = false)
                     }
                 },
-                onRate = { speed ->
-                    setCustomSpeed(speed.toFloat())
-                },
+                onRate = { speed -> setExactSpeed(speed.toFloat()) },
             )
         }.onFailure { e -> println("MPRIS service init failed: ${e.message}") }.getOrNull()
     }
@@ -2802,17 +2810,23 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
     fun updateMprisMedia(windowsPositionMs: Long = currentPosition) {
         updateMprisPlayback()
 
-        initWindowsSmtcService()
-        updateWindowsMedia(windowsPositionMs)
-
-        initMacNowPlayingService()
-        macNowPlayingService?.updateMedia(currentTrack, isPlaying, currentPosition, duration)
-
+        updateNativeMedia(windowsPositionMs)
         updateDiscordPresence()
     }
 
+    private fun updateNativeMedia(windowsPositionMs: Long = currentPosition) {
+        initWindowsSmtcService()
+        updateWindowsMedia(windowsPositionMs)
+        initMacNowPlayingService()
+        val peer = remotePeer
+        macNowPlayingService?.updateMedia(uiCurrentTrack, if (isRemotePlayback) peer?.isPlaying == true else isPlaying,
+            if (isRemotePlayback) peer?.position() ?: 0L else currentPosition, uiDuration, playbackControls.speed)
+    }
+
     private fun updateWindowsMedia(positionMs: Long = currentPosition, periodic: Boolean = false) {
-        windowsSmtcService?.updateMedia(currentTrack, isPlaying, positionMs, duration, effectsState.speed, periodic)
+        val peer = remotePeer
+        windowsSmtcService?.updateMedia(uiCurrentTrack, if (isRemotePlayback) peer?.isPlaying == true else isPlaying,
+            if (isRemotePlayback) peer?.position() ?: 0L else positionMs, uiDuration, playbackControls.speed, periodic)
     }
 
     fun startLiveListenAlong(lockControls: Boolean? = null): String {
@@ -6926,14 +6940,35 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
      * The stem mixer (tester's list, 95): separates [track] into its four parts when the mixer is on, from where the
      * listener is, so the mixer has something to play within seconds. Same sources as the karaoke separation.
      */
+    private fun wantsStemSeparation(): Boolean =
+        StemMixer.enabled || (StemMixer.transitionsEnabled && playerPrefs.getAutomixEnabled())
+
+    fun setStemMixerEnabled(enabled: Boolean) {
+        StemMixer.enabled = enabled
+        if (enabled) ensureStemsFor()
+        else if (!wantsStemSeparation()) StemSeparator.cancel()
+    }
+
+    fun setStemTransitionsEnabled(enabled: Boolean) {
+        StemMixer.setTransitions(enabled)
+        if (enabled) {
+            if (!StemSeparator.isModelReady()) StemSeparator.downloadModel()
+            ensureStemsFor()
+        } else if (!wantsStemSeparation()) StemSeparator.cancel()
+    }
+
     fun ensureStemsFor(track: Track? = currentTrack) {
         val t = track ?: return
-        // The mixer needs the parts, and so do automix transitions made with them (tester's list, 76).
-        val stems = com.alananasss.kittytune.audio.ai.stems.StemMixer
-        if (!stems.enabled && !(stems.transitionsEnabled && playerPrefs.getAutomixEnabled())) return
-        if (!com.alananasss.kittytune.audio.ai.stems.StemSeparator.isModelReady()) return
+        if (!wantsStemSeparation() || !StemSeparator.isModelReady()) return
         val isCurrent = t.id == currentTrack?.id
         val startMs = if (isCurrent) currentPosition else 0L
+        val item = MusicManager.player.currentMediaItem
+        val rendererUrl = if (isCurrent && item?.track?.playbackKey() == t.playbackKey()) {
+            val engineUrl = MusicManager.player.activeEngine.currentUrl
+            listOfNotNull(item?.uri, engineUrl).firstOrNull {
+                it.startsWith("http") || it.startsWith("file:") || java.io.File(it).exists()
+            }
+        } else null
         // Once the playing song is separated, the next one of the queue follows, so it plays mixed from its start.
         com.alananasss.kittytune.audio.ai.stems.StemSeparator.onReady = { doneId ->
             if (doneId == currentTrack?.id) {
@@ -6946,12 +6981,17 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
             // The player's own source only stands for the song it is playing.
             val url = com.alananasss.kittytune.data.cache.AudioCache.lookup(t)?.absolutePath
                 ?: com.alananasss.kittytune.data.DownloadManager.getLocalTrack(t.id)?.takeIf { it.matchesPlayback(t) }?.localAudioPath?.takeIf { java.io.File(it).exists() }
-                ?: MusicManager.player.currentMediaItem?.uri?.takeIf { isCurrent && (it.startsWith("http") || it.startsWith("file:") || java.io.File(it).exists()) }
-                ?: MusicManager.player.activeEngine.currentUrl?.takeIf { isCurrent && (it.startsWith("http") || it.startsWith("file:") || java.io.File(it).exists()) }
+                ?: rendererUrl
                 ?: com.alananasss.kittytune.data.StreamResolver.cachedStreamUrl(t)
                 ?: com.alananasss.kittytune.data.StreamResolver.resolveStream(t)
             if (url.isNullOrEmpty()) return@launch
-            com.alananasss.kittytune.audio.ai.stems.StemSeparator.ensure(t, url, MusicManager.player.buildHeaders(t), startMs)
+            withContext(Dispatchers.Main) {
+                val relevant = t.playbackKey() == currentTrack?.playbackKey() ||
+                    t.playbackKey() == _queue.getOrNull(currentQueueIndex + 1)?.playbackKey()
+                if (relevant && wantsStemSeparation()) {
+                    StemSeparator.ensure(t, url, MusicManager.player.buildHeaders(t), startMs)
+                }
+            }
         }
     }
 
@@ -7347,7 +7387,10 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
     private fun applyEffectsAndSave() {
         clearModifiedAudioFxPreset()
         MusicManager.applyEffects(effectsState)
-        mprisService?.updateRate(effectsState.speed.toDouble())
+        if (!isRemotePlayback) {
+            mprisService?.updateRate(effectsState.speed.toDouble())
+            updateNativeMedia()
+        }
         updateDiscordPresence()
         val snapshot = effectsState
         effectSaveJob?.cancel()
@@ -8043,6 +8086,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
                             currAlbum != null && currAlbum == nextAlbum
                         }
 
+                        val canSchedule = canScheduleEarlyTransition(nextTrack != null, sleepTimerEndOfTrack, playerPrefs.getContinuousPlaybackEnabled())
                         val shouldRunBeatAnalysis = (automixEnabled || debugOverlayEnabled) && currTrack != null
                         if (shouldRunBeatAnalysis) {
                             if (now - lastAutomixCheckTime > 2000L && !MusicManager.isCrossfadingOut) {
@@ -8071,7 +8115,10 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
                                 }
                             }
 
-                            val plan = if (isGaplessAlbum) null else com.alananasss.kittytune.audio.automix.AutomixManager.currentAutomixPlan
+                            val plan = if (isGaplessAlbum || !canSchedule) null else
+                                com.alananasss.kittytune.audio.automix.AutomixManager.currentAutomixPlan?.takeIf {
+                                    it.matchesTracks(currTrack?.id, nextTrack?.id)
+                                }
                             if (plan != null && dur > 0L) {
                                 val triggerTime = holdMixForLyrics(plan.triggerTimeMs, dur, plan.overlapMs)
                                 val remainingToTrigger = triggerTime - currentPosition
@@ -8099,7 +8146,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
                                         com.alananasss.kittytune.audio.automix.AutomixManager.setMixBeatsLeft(null)
                                         playNext(manual = false, isCrossfade = true)
                                     }
-                                } else if (!isGaplessAlbum && crossfadeEnabled) {
+                                } else if (canSchedule && !isGaplessAlbum && crossfadeEnabled) {
                                     val remainingToCrossfade = (dur - crossfadeMs) - currentPosition
                                     if (nextTrack != null && remainingToCrossfade in 1000L..12000L && !MusicManager.player.isCrossfadingOut && !MusicManager.isPrebuffered(nextTrack)) {
                                         triggerPrebuffer(nextTrack, null)
@@ -8110,7 +8157,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
                                         playNext(manual = false, isCrossfade = true)
                                     }
                                 }
-                            } else if (!isGaplessAlbum && crossfadeEnabled && dur > 0L) {
+                            } else if (canSchedule && !isGaplessAlbum && crossfadeEnabled && dur > 0L) {
                                 val remainingToCrossfade = (dur - crossfadeMs) - currentPosition
                                 if (nextTrack != null && remainingToCrossfade in 1000L..12000L && !MusicManager.player.isCrossfadingOut && !MusicManager.isPrebuffered(nextTrack)) {
                                     triggerPrebuffer(nextTrack, null)
@@ -8123,7 +8170,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
                             } else {
                                 com.alananasss.kittytune.audio.automix.AutomixManager.setMixBeatsLeft(null)
                             }
-                        } else if (!isGaplessAlbum && crossfadeEnabled && dur > 0L) {
+                        } else if (canSchedule && !isGaplessAlbum && crossfadeEnabled && dur > 0L) {
                             val remainingToCrossfade = (dur - crossfadeMs) - currentPosition
                             if (nextTrack != null && remainingToCrossfade in 1000L..12000L && !MusicManager.player.isCrossfadingOut && !MusicManager.isPrebuffered(nextTrack)) {
                                 triggerPrebuffer(nextTrack, null)

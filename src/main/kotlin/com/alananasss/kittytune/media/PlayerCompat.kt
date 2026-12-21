@@ -572,6 +572,7 @@ class Player {
                 activeEngine.setVolume(volumeAmplitude)
                 activeEngine.resetDuckMix()
                 activeEngine.resetMixSweep()
+                activeEngine.setStemTransition(null)
                 activeEngine.setStretcherRatio(1f, 1f)
             }
             fadingEngine = null
@@ -957,6 +958,7 @@ class Player {
                 activeEngine.setVolume(volumeAmplitude)
                 activeEngine.resetDuckMix()
                 activeEngine.resetMixSweep()
+                activeEngine.setStemTransition(null)
                 activeEngine.setStretcherRatio(1f, 1f)
             }
             fadingEngine?.let {

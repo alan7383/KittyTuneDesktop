@@ -17,6 +17,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import org.bytedeco.javacv.FFmpegFrameGrabber
 import org.bytedeco.javacv.FrameGrabber
 import java.io.File
@@ -97,6 +99,9 @@ object StemSeparator {
     private var job: Job? = null
     @Volatile private var jobTrackId: Long? = null
     private var downloadJob: Job? = null
+    // Native inference may still be returning after cancellation; do not start a second writer in parallel.
+    private val separationLock = Mutex()
+    private var cacheClearJob: Job? = null
 
     private fun modelFile() = File(AppDirs.dataDir, "models/htdemucs_4stems_fp16.onnx")
     private fun dirFor(trackId: Long) = File(AppDirs.dataDir, "stems4/$trackId")
@@ -205,11 +210,13 @@ object StemSeparator {
     /** The tracks open for reading: two decks read two songs at once during an automix transition. */
     private val openSets = LinkedHashMap<Long, OpenSet>()
     private val readLock = Any()
+    private var cacheClearing = false // guarded by readLock
     private var scratch = ByteArray(16 * 1024)
 
     private fun unitCount(totalFrames: Long): Int = ((totalFrames + UNIT - 1) / UNIT).toInt()
 
     private fun openSet(trackId: Long): OpenSet? {
+        if (cacheClearing) return null
         openSets.remove(trackId)?.let { openSets[trackId] = it; return it }
         val files = Stem.entries.map { stemFile(trackId, it) }
         if (!files.all { it.isFile }) return null
@@ -274,9 +281,11 @@ object StemSeparator {
      * Separates [track] if it is not already, starting from [startMs] (where the listener is). Does nothing when the
      * same track is under way or done.
      */
+    @Synchronized
     fun ensure(track: Track, sourceUrl: String, headers: Map<String, String>, startMs: Long) {
         val trackId = track.id
-        if (isComplete(trackId)) {
+        val clearing = cacheClearJob?.takeIf { it.isActive }
+        if (clearing == null && isComplete(trackId)) {
             _state.value = State.Ready(trackId)
             runCatching { onReady?.invoke(trackId) }
             return
@@ -287,13 +296,19 @@ object StemSeparator {
         jobTrackId = trackId
         job = scope.launch {
             try {
-                _state.value = State.Preparing(trackId)
-                val t0 = System.currentTimeMillis()
-                val pcm = decode(track, sourceUrl, headers)
-                separate(trackId, pcm, startMs)
-                Logger.i(TAG, "Separated $trackId in ${System.currentTimeMillis() - t0} ms")
-                _state.value = State.Ready(trackId)
-                runCatching { onReady?.invoke(trackId) }
+                clearing?.join()
+                separationLock.withLock {
+                    // Coroutine cancellation cannot stop the native inference call mid-flight.
+                    coroutineContext.ensureActive()
+                    _state.value = State.Preparing(trackId)
+                    val t0 = System.currentTimeMillis()
+                    val pcm = decode(track, sourceUrl, headers)
+                    separate(trackId, pcm, startMs)
+                    coroutineContext.ensureActive()
+                    Logger.i(TAG, "Separated $trackId in ${System.currentTimeMillis() - t0} ms")
+                    _state.value = State.Ready(trackId)
+                    runCatching { onReady?.invoke(trackId) }
+                }
             } catch (e: kotlinx.coroutines.CancellationException) {
                 if (_state.value.let { it is State.Preparing && it.trackId == trackId || it is State.Separating && it.trackId == trackId }) {
                     _state.value = State.Idle
@@ -308,6 +323,7 @@ object StemSeparator {
         }
     }
 
+    @Synchronized
     fun cancel() {
         job?.cancel()
         job = null
@@ -364,8 +380,14 @@ object StemSeparator {
     private suspend fun separate(trackId: Long, pcm: ShortArray, startMs: Long) {
         val totalFrames = (pcm.size / 2).toLong()
         val count = unitCount(totalFrames)
+        val trackDir = dirFor(trackId)
+        val currentBytes = trackDir.walkBottomUp().filter { it.isFile }.sumOf { it.length() }
+        val newBytes = totalFrames * BYTES_PER_FRAME * Stem.entries.size
+        check(canAllocateStemCache(cacheBytes() - currentBytes, newBytes, AppDirs.dataDir.usableSpace)) {
+            "Not enough stem-cache space. Clear the stem cache or free disk space."
+        }
         closeIfOpen(trackId)
-        dirFor(trackId).apply { deleteRecursively(); mkdirs() }
+        trackDir.apply { deleteRecursively(); mkdirs() }
         // The four parts, full length from the start, filled in window by window.
         val writers = Stem.entries.map { RandomAccessFile(stemFile(trackId, it), "rw").apply { setLength(totalFrames * BYTES_PER_FRAME) } }
         _state.value = State.Separating(trackId, 0, count)
@@ -424,10 +446,24 @@ object StemSeparator {
     /** What the separated parts of every track take on disk. */
     fun cacheBytes(): Long = File(AppDirs.dataDir, "stems4").walkBottomUp().filter { it.isFile }.sumOf { it.length() }
 
+    @Synchronized
     fun clearCache() {
         cancel()
-        synchronized(readLock) { openSets.values.forEach { it.close() }; openSets.clear() }
-        File(AppDirs.dataDir, "stems4").deleteRecursively()
-        _state.value = State.Idle
+        if (cacheClearJob?.isActive == true) return
+        cacheClearJob = scope.launch {
+            separationLock.withLock {
+                synchronized(readLock) {
+                    cacheClearing = true
+                    openSets.values.forEach { it.close() }
+                    openSets.clear()
+                }
+                try {
+                    File(AppDirs.dataDir, "stems4").deleteRecursively()
+                    _state.value = State.Idle
+                } finally {
+                    synchronized(readLock) { cacheClearing = false }
+                }
+            }
+        }
     }
 }

@@ -47,6 +47,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -77,7 +78,12 @@ fun StemMixerDialog(viewModel: PlayerViewModel, onDismiss: () -> Unit) {
     val modelReady = download is StemSeparator.ModelState.Ready
     val available = remember { StemSeparator.hasEnoughMemory() }
     var cacheBytes by remember { mutableLongStateOf(0L) }
-    LaunchedEffect(state) { cacheBytes = withContext(Dispatchers.IO) { StemSeparator.cacheBytes() } }
+    // State progresses once per inference chunk; remeasure only when its stage changes.
+    LaunchedEffect(state::class, trackId) { cacheBytes = withContext(Dispatchers.IO) { StemSeparator.cacheBytes() } }
+    val completedTrackId by produceState<Long?>(null, trackId, state::class) {
+        value = trackId?.takeIf { id -> withContext(Dispatchers.IO) { StemSeparator.isComplete(id) } }
+    }
+    val complete = trackId != null && completedTrackId == trackId
 
     Dialog(onDismissRequest = onDismiss) {
         Surface(shape = RoundedCornerShape(32.dp), color = scheme.surfaceContainer, modifier = Modifier.width(520.dp)) {
@@ -90,14 +96,11 @@ fun StemMixerDialog(viewModel: PlayerViewModel, onDismiss: () -> Unit) {
                     Spacer(Modifier.width(14.dp))
                     Column(Modifier.weight(1f)) {
                         Text(str("stems_title"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                        Text(statusText(state, trackId, modelReady, available), style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+                        Text(statusText(state, trackId, modelReady, available, complete), style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
                     }
                     SettingsSwitch(
                         checked = StemMixer.enabled,
-                        onCheckedChange = {
-                            StemMixer.enabled = it
-                            if (it) viewModel.ensureStemsFor() else StemSeparator.cancel()
-                        },
+                        onCheckedChange = viewModel::setStemMixerEnabled,
                         enabled = available && modelReady,
                     )
                     IconButton(onClick = onDismiss, shapes = IconButtonDefaults.shapes()) { Icon(Icons.Rounded.Close, str("btn_close")) }
@@ -147,8 +150,7 @@ fun StemMixerDialog(viewModel: PlayerViewModel, onDismiss: () -> Unit) {
                             onClick = {
                                 StemMixer.setAll(preset.values)
                                 if (!StemMixer.enabled && available && modelReady) {
-                                    StemMixer.enabled = true
-                                    viewModel.ensureStemsFor()
+                                    viewModel.setStemMixerEnabled(true)
                                 }
                             },
                             label = { Text(str("stems_preset_" + preset.name.lowercase())) },
@@ -176,10 +178,11 @@ fun StemMixerDialog(viewModel: PlayerViewModel, onDismiss: () -> Unit) {
     }
 }
 
-private fun statusText(state: StemSeparator.State, trackId: Long?, modelReady: Boolean, available: Boolean): String = when {
+private fun statusText(state: StemSeparator.State, trackId: Long?, modelReady: Boolean, available: Boolean, complete: Boolean): String = when {
     !available -> str("stems_unavailable_short")
     !modelReady -> str("stems_model_needed_short")
     !StemMixer.enabled -> str("stems_off")
+    complete -> str("stems_ready")
     state is StemSeparator.State.Preparing && state.trackId == trackId -> str("stems_preparing")
     state is StemSeparator.State.Separating && state.trackId == trackId -> str("stems_separating", state.done, state.total)
     state is StemSeparator.State.Ready && state.trackId == trackId -> str("stems_ready")

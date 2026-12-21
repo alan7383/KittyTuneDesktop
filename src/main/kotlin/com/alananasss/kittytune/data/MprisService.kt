@@ -508,11 +508,9 @@ class MprisService(
                             dispatchAction(onPause)
                         } else if (r > 0.0) {
                             val clamped = r.coerceIn(0.5, 2.0)
+                            // The renderer publishes its applied value (for a remote output, after its next snapshot).
+                            // Do not announce a rate before the renderer accepts it.
                             if (kotlin.math.abs(clamped - currentRate) >= 1e-4) {
-                                positionAtUpdateMs = currentPositionUs() / 1000L
-                                lastUpdateTimeMs = System.currentTimeMillis()
-                                currentRate = clamped
-                                broadcastPlayerProperty("Rate", Variant(currentRate, "d"))
                                 onRate?.let { cb -> dispatchAction { cb(clamped) } }
                             }
                         }

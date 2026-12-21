@@ -476,8 +476,7 @@ fun EffectsPanel(viewModel: PlayerViewModel, modifier: Modifier = Modifier) {
                 isActive = { com.alananasss.kittytune.audio.ai.stems.StemMixer.enabled },
                 onToggle = { vm, _ ->
                     if (com.alananasss.kittytune.audio.ai.stems.StemMixer.enabled) {
-                        com.alananasss.kittytune.audio.ai.stems.StemMixer.enabled = false
-                        com.alananasss.kittytune.audio.ai.stems.StemSeparator.cancel()
+                        vm.setStemMixerEnabled(false)
                     } else showStemMixer = true
                 },
                 onOpenDialog = { showStemMixer = true },
