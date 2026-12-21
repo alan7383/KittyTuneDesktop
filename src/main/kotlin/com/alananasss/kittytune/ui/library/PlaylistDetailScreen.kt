@@ -390,7 +390,7 @@ fun PlaylistDetailScreen(
     // How many like and repost it, and when it last changed (or was made): the header's facts.
     var playlistLikes by remember(playlistId) { mutableStateOf(cachedSnapshot?.playlistLikes) }
     var playlistReposts by remember(playlistId) { mutableStateOf(cachedSnapshot?.playlistReposts) }
-    var playlistUpdated by remember(playlistId) { mutableStateOf(cachedSnapshot?.playlistUpdated) }
+    var playlistUpdated by remember(playlistId) { mutableStateOf(com.alananasss.kittytune.data.network.normalizeSoundCloudTimestampOrNull(cachedSnapshot?.playlistUpdated)) }
     var playlistUrn by remember(playlistId) { mutableStateOf(cachedSnapshot?.playlistUrn) }
     var playlistPermalinkUrl by remember(playlistId) { mutableStateOf(cachedSnapshot?.playlistPermalinkUrl) }
 
@@ -1365,7 +1365,7 @@ fun PlaylistDetailScreen(
                                     playlistDescription = diskCached.description
                                     playlistLikes = diskCached.likesCount
                                     playlistReposts = diskCached.repostsCount
-                                    playlistUpdated = diskCached.lastModified ?: diskCached.createdAt
+                                    playlistUpdated = com.alananasss.kittytune.data.network.resolvePlaylistUpdatedTimestamp(diskCached.lastModified, diskCached.createdAt)
                                     playlistUrn = diskCached.urn
                                     playlistGenre = diskCached.genre
                                     playlistTagList = diskCached.tagList
@@ -1519,7 +1519,7 @@ fun PlaylistDetailScreen(
                                 playlistDescription = playlistObj.description
                                 playlistLikes = playlistObj.likesCount
                                 playlistReposts = playlistObj.repostsCount
-                                playlistUpdated = playlistObj.lastModified ?: playlistObj.createdAt
+                                playlistUpdated = com.alananasss.kittytune.data.network.resolvePlaylistUpdatedTimestamp(playlistObj.lastModified, playlistObj.createdAt)
                                 playlistUrn = playlistObj.urn
                                 playlistGenre = playlistObj.genre
                                 playlistTagList = playlistObj.tagList

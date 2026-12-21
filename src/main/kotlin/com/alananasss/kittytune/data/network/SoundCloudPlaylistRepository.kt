@@ -435,15 +435,32 @@ private val LEGACY_SC_TIMESTAMP_FORMATTER: DateTimeFormatter = DateTimeFormatter
 private val ISO_NO_OFFSET_SC_TIMESTAMP_FORMATTER: DateTimeFormatter =
     DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss", Locale.US).withZone(ZoneOffset.UTC)
 
+private val ISO_SPACE_NO_OFFSET_SC_TIMESTAMP_FORMATTER: DateTimeFormatter =
+    DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss", Locale.US).withZone(ZoneOffset.UTC)
+
 fun parseSoundCloudTimestampMs(raw: String?): Long {
     val text = raw?.trim()?.takeIf { it.isNotEmpty() } ?: return 0L
     try { return Instant.parse(text).toEpochMilli() } catch (_: Exception) {}
     try { return OffsetDateTime.parse(text).toInstant().toEpochMilli() } catch (_: Exception) {}
     try { return OffsetDateTime.parse(text, LEGACY_SC_TIMESTAMP_FORMATTER).toInstant().toEpochMilli() } catch (_: Exception) {}
     try { return ISO_NO_OFFSET_SC_TIMESTAMP_FORMATTER.parse(text, Instant::from).toEpochMilli() } catch (_: Exception) {}
+    try { return ISO_SPACE_NO_OFFSET_SC_TIMESTAMP_FORMATTER.parse(text, Instant::from).toEpochMilli() } catch (_: Exception) {}
     try { return LocalDate.parse(text.take(10)).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli() } catch (_: Exception) {}
     return 0L
 }
+
+/**
+ * Returns [raw] trimmed when it represents a valid SoundCloud timestamp after Unix epoch 0, or
+ * `null` when missing, unparseable, or the 1970-01-01 sentinel used on system playlists.
+ */
+fun normalizeSoundCloudTimestampOrNull(raw: String?): String? {
+    val trimmed = raw?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+    return trimmed.takeIf { parseSoundCloudTimestampMs(it) > 0L }
+}
+
+/** Picks the first valid, non-epoch playlist timestamp from [lastModified] then [createdAt]. */
+fun resolvePlaylistUpdatedTimestamp(lastModified: String?, createdAt: String?): String? =
+    normalizeSoundCloudTimestampOrNull(lastModified) ?: normalizeSoundCloudTimestampOrNull(createdAt)
 
 class SoundCloudPlaylistFetcher(
     val cache: SoundCloudPlaylistCache,

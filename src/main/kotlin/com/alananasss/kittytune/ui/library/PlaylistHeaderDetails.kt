@@ -53,11 +53,11 @@ internal fun parseTagList(raw: String?): List<String> =
     Regex("\"([^\"]+)\"|(\\S+)").findAll(raw.orEmpty()).map { (it.groupValues[1].ifBlank { it.groupValues[2] }).trim() }
         .filter { it.isNotBlank() && !it.contains('=') }.distinct().toList()
 
-private fun parseTime(raw: String?): Long? = raw?.let {
+private fun parseReleaseTime(raw: String?): Long? = raw?.let {
     runCatching { java.time.Instant.parse(it).toEpochMilli() }.getOrNull()
         ?: runCatching { java.text.SimpleDateFormat("yyyy/MM/dd HH:mm:ss Z", java.util.Locale.US).parse(it)?.time }.getOrNull()
         ?: runCatching { java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).parse(it)?.time }.getOrNull()
-}
+}?.takeIf { it != 0L }
 
 private fun compact(n: Int): String = when {
     n >= 1_000_000 -> String.format(java.util.Locale.ROOT, "%.1fM", n / 1_000_000.0).replace(".0M", "M")
@@ -127,8 +127,8 @@ internal fun PlaylistHeaderDetails(
     onRepostsClick: (() -> Unit)? = null,
 ) {
     val locale = com.alananasss.kittytune.core.Strings.locale()
-    val updatedMs = remember(updated) { parseTime(updated) }
-    val releaseMs = remember(releaseDate) { parseTime(releaseDate) }
+    val updatedMs = remember(updated) { com.alananasss.kittytune.data.network.parseSoundCloudTimestampMs(updated).takeIf { it > 0L } }
+    val releaseMs = remember(releaseDate) { parseReleaseTime(releaseDate) }
     val tags = remember(genre, tagList) { (listOfNotNull(genre?.takeIf { it.isNotBlank() }) + parseTagList(tagList)).distinctBy { it.lowercase() }.take(6) }
     val hasFacts = (likes ?: 0) > 0 || (reposts ?: 0) > 0 || updatedMs != null || releaseMs != null
     val about = description?.trim()?.takeIf { it.isNotEmpty() }?.let { com.alananasss.kittytune.ui.profile.decodeHtmlEntities(it) }
@@ -150,7 +150,9 @@ internal fun PlaylistHeaderDetails(
                 if (releaseMs != null) {
                     Fact(Icons.Rounded.CalendarMonth, java.text.SimpleDateFormat("d MMM yyyy", locale).format(java.util.Date(releaseMs)))
                 } else if (updatedMs != null) {
-                    Fact(Icons.Rounded.Update, str("playlist_updated", com.alananasss.kittytune.ui.profile.agoLabel(updatedMs).orEmpty()))
+                    com.alananasss.kittytune.ui.profile.agoLabel(updatedMs)?.let { ago ->
+                        Fact(Icons.Rounded.Update, str("playlist_updated", ago))
+                    }
                 }
             }
         }

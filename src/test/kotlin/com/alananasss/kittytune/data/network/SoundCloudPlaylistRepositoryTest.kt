@@ -934,4 +934,41 @@ class SoundCloudPlaylistRepositoryTest {
         assertEquals("Jane Composer", pm.composer)
         assertEquals(true, pm.explicit)
     }
+
+    @Test
+    fun systemPlaylistEpochTimestampsNormalizeToNullAndFallbackPreservesValidCreatedAt() {
+        val systemMeta = sampleMobilePlaylist(
+            urn = "soundcloud:system-playlists:deep-cuts:1204669792",
+            title = "Deep Cuts",
+            updatedAt = "1970/01/01 00:00:00 +0000",
+            isSystem = true,
+            permalinkUrl = "https://soundcloud.com/discover/sets/deep-cuts:1204669792",
+        ).copy(createdAt = "1970-01-01T00:00:00Z")
+        val systemDomain = systemMeta.toDomainPlaylist()!!
+        assertNull(systemDomain.lastModified)
+        assertNull(systemDomain.createdAt)
+        assertNull(resolvePlaylistUpdatedTimestamp(systemDomain.lastModified, systemDomain.createdAt))
+
+        val partialMeta = sampleMobilePlaylist(
+            updatedAt = "1970/01/01 00:00:00 +0000",
+        ).copy(createdAt = "2026-06-15T12:00:00Z")
+        val partialDomain = partialMeta.toDomainPlaylist()!!
+        assertNull(partialDomain.lastModified)
+        assertEquals("2026-06-15T12:00:00Z", partialDomain.createdAt)
+        assertEquals(
+            "2026-06-15T12:00:00Z",
+            resolvePlaylistUpdatedTimestamp(partialDomain.lastModified, partialDomain.createdAt),
+        )
+        assertEquals(
+            "2026-06-15T12:00:00Z",
+            resolvePlaylistUpdatedTimestamp("1970/01/01 00:00:00 +0000", "2026-06-15T12:00:00Z"),
+        )
+
+        assertNull(normalizeSoundCloudTimestampOrNull(null))
+        assertNull(normalizeSoundCloudTimestampOrNull("   "))
+        assertNull(normalizeSoundCloudTimestampOrNull("1970-01-01T00:00:00Z"))
+        assertNull(normalizeSoundCloudTimestampOrNull("1970/01/01 00:00:00 +0000"))
+        assertNull(normalizeSoundCloudTimestampOrNull("1970-01-01"))
+        assertEquals("2026/10/25 18:20:44 +0000", normalizeSoundCloudTimestampOrNull(" 2026/10/25 18:20:44 +0000 "))
+    }
 }

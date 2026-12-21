@@ -177,7 +177,7 @@ fun PlaylistDetailsSheet(
                         val totalMs = playlist.tracks.orEmpty().mapNotNull { it.durationMs }.sum()
                         val duration = formatPlaylistTotalDuration(totalMs)
                         if (duration.isNotEmpty()) add(duration)
-                        (playlist.lastModified ?: playlist.createdAt)?.let {
+                        com.alananasss.kittytune.data.network.resolvePlaylistUpdatedTimestamp(playlist.lastModified, playlist.createdAt)?.let {
                             val relative = getRelativeTime(it)
                             if (relative.isNotEmpty()) add(str("detail_updated", relative))
                         }

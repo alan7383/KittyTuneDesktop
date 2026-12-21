@@ -133,7 +133,7 @@ internal fun trackDayLabel(track: Track): String? {
 
 /** "3 d" for SoundCloud's "2026/12/11 22:49:40 +0000" or an ISO time; null when it cannot be read. */
 internal fun agoLabel(millis: Long?): String? {
-    millis ?: return null
+    if (millis == null || millis <= 0L) return null
     val minutes = ((System.currentTimeMillis() - millis).coerceAtLeast(0)) / 60_000
     val hours = minutes / 60
     val days = hours / 24

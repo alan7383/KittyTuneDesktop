@@ -41,6 +41,7 @@ import org.jetbrains.skia.EncodedImageFormat
 import org.jetbrains.skia.Paint
 import org.jetbrains.skia.Rect
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -271,6 +272,60 @@ class PlaylistHeaderRenderTest {
             scene.render(500_000_000L).use { it.save(outName) }
         } finally {
             scene.close()
+        }
+    }
+
+    @Test
+    fun epochUpdatedTimestampIsOmittedFromHeaderDetailsAndRelativeTime() {
+        assertNull(com.alananasss.kittytune.ui.profile.agoLabel(null))
+        assertNull(com.alananasss.kittytune.ui.profile.agoLabel(0L))
+        assertNull(com.alananasss.kittytune.ui.profile.agoLabel(-60_000L))
+        assertEquals("", com.alananasss.kittytune.ui.profile.getRelativeTime(null))
+        assertEquals("", com.alananasss.kittytune.ui.profile.getRelativeTime("1970-01-01T00:00:00Z"))
+        assertEquals("", com.alananasss.kittytune.ui.profile.getRelativeTime("1970/01/01 00:00:00 +0000"))
+        assertEquals("", com.alananasss.kittytune.ui.profile.getRelativeTime("1970-01-01"))
+        assertFalse(com.alananasss.kittytune.ui.profile.getRelativeTime("2026-10-25T18:20:44Z").isEmpty())
+
+        for (epochUpdated in listOf("1970/01/01 00:00:00 +0000", "1970-01-01T00:00:00Z", "1970-01-01")) {
+            val scene = ImageComposeScene(width = 640, height = 220) {
+                SoundTuneTheme(
+                    themeMode = AppThemeMode.DARK,
+                    dynamicColor = false,
+                    keyColor = 0xFF6382FF.toInt(),
+                    colorStyle = "Expressive",
+                ) {
+                    Surface(Modifier.fillMaxSize()) {
+                        PlaylistHeaderDetails(
+                            likes = 42,
+                            reposts = null,
+                            updated = epochUpdated,
+                            releaseDate = null,
+                            description = null,
+                            genre = null,
+                            tagList = null,
+                            onTag = {},
+                        )
+                    }
+                }
+            }
+            try {
+                repeat(10) { scene.render(it * 16_000_000L).close() }
+                val sentinel = "__EPOCH_SENTINEL__"
+                val updatedTemplateParts = str("playlist_updated", sentinel)
+                    .split(sentinel)
+                    .map { it.trim() }
+                    .filter { it.isNotEmpty() }
+                val badNode = scene.findNode { node ->
+                    val texts = node.config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text }
+                    texts.any { text ->
+                        text.contains("57") ||
+                            (updatedTemplateParts.isNotEmpty() && updatedTemplateParts.all { part -> text.contains(part, ignoreCase = true) })
+                    }
+                }
+                assertNull("Epoch timestamp '$epochUpdated' must not render an updated fact", badNode)
+            } finally {
+                scene.close()
+            }
         }
     }
 

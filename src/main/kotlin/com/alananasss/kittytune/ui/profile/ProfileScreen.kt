@@ -2064,41 +2064,27 @@ fun FullCommentListScreen(
 }
 
 fun getRelativeTime(dateStr: String?): String {
-    if (dateStr.isNullOrBlank()) return ""
-    try {
-        val formats = listOf(
-            SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US),
-            SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US),
-            SimpleDateFormat("yyyy/MM/dd HH:mm:ss Z", Locale.US),
-            SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US),
-            SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssXXX", Locale.US)
-        )
-        val date = formats.firstNotNullOfOrNull { fmt ->
-            try { fmt.parse(dateStr) } catch (_: Exception) { null }
-        } ?: return ""
+    val epochMs = com.alananasss.kittytune.data.network.parseSoundCloudTimestampMs(dateStr)
+    if (epochMs <= 0L) return ""
 
-        val diff = System.currentTimeMillis() - date.time
+    val diff = (System.currentTimeMillis() - epochMs).coerceAtLeast(0L)
+    val seconds = diff / 1000
+    val minutes = seconds / 60
+    val hours = minutes / 60
+    val days = hours / 24
+    val weeks = days / 7
+    val months = days / 30
+    val years = days / 365
 
-        val seconds = diff / 1000
-        val minutes = seconds / 60
-        val hours = minutes / 60
-        val days = hours / 24
-        val weeks = days / 7
-        val months = days / 30
-        val years = days / 365
-
-        return when {
-            seconds < 60 -> str("time_now")
-            minutes < 60 -> str("time_minutes_ago", minutes)
-            hours < 24 -> str("time_hours_ago", hours)
-            days < 7 -> str("time_days_ago", days)
-            weeks < 5 -> str("time_weeks_ago", weeks)
-            months < 12 -> str("time_months_ago", months)
-            years == 1L -> str("time_one_year_ago")
-            else -> str("time_years_ago", years)
-        }
-    } catch (_: Exception) {
-        return ""
+    return when {
+        seconds < 60 -> str("time_now")
+        minutes < 60 -> str("time_minutes_ago", minutes)
+        hours < 24 -> str("time_hours_ago", hours)
+        days < 7 -> str("time_days_ago", days)
+        weeks < 5 -> str("time_weeks_ago", weeks)
+        months < 12 -> str("time_months_ago", months)
+        years == 1L -> str("time_one_year_ago")
+        else -> str("time_years_ago", years)
     }
 }
 

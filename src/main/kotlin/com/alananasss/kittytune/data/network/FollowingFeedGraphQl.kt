@@ -316,7 +316,7 @@ data class FollowingFeedEntity(
             tracks = paginatedTracks?.tracks?.mapNotNull { it.toTrack() },
             isAlbum = isAlbum,
             permalinkUrl = permalinkUrl,
-            createdAt = createdAt,
+            createdAt = normalizeSoundCloudTimestampOrNull(createdAt),
             urn = urn,
             setType = if (isAlbum) "album" else null,
             releaseDate = releaseDate,
