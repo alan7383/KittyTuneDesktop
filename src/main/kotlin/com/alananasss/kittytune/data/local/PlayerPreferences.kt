@@ -2560,6 +2560,7 @@ class PlayerPreferences {
     fun savePlaybackState(
         track: Track?, position: Long, queue: List<Track>, context: PlaybackContext?,
         shuffleEnabled: Boolean, repeatMode: RepeatMode, saveQueue: Boolean = true, queueIndex: Int = -1,
+        playbackOrder: List<Int>? = null,
     ) {
         if (!getPersistentQueueEnabled()) {
             Prefs.putBoolean(KEY_SHUFFLE_MODE, shuffleEnabled)
@@ -2580,7 +2581,7 @@ class PlayerPreferences {
                 } else {
                     try {
                         val tempFile = File(queueFile.parentFile, "queue_cache.tmp")
-                        val bytes = gson.toJson(queue).toByteArray()
+                        val bytes = QueueOrderSnapshot(queue, playbackOrder).encode(gson).toByteArray()
                         if (queueFile.length() == bytes.size.toLong() &&
                             runCatching {
                                 queueFile.inputStream().use { input ->
@@ -2700,21 +2701,18 @@ class PlayerPreferences {
     fun getLastTrack(): Track? { if (!getPersistentQueueEnabled()) return null; val json = Prefs.getString(KEY_TRACK_JSON, null) ?: return null; return try { gson.fromJson(json, Track::class.java) } catch (_: Exception) { null } }
     fun getLastQueueIndex(): Int = if (getPersistentQueueEnabled()) Prefs.getInt("last_queue_index", -1) else -1
     fun getLastPosition(): Long = if (getSavePositionEnabled()) positionPrefs.getLong(KEY_POSITION, 0L) else 0L
-    fun getLastQueue(): List<Track> {
-        if (!getPersistentQueueEnabled()) return emptyList()
-        if (queueFile.exists()) {
-            return synchronized(queueLock) {
-                try {
-                    val type = object : TypeToken<List<Track>>() {}.type
-                    FileReader(queueFile).use { reader -> gson.fromJson(reader, type) ?: emptyList() }
-                } catch (_: Exception) {
-                    emptyList()
-                }
-            }
+    fun getLastQueue(): List<Track> = getQueueOrderSnapshot().canonical
+
+    internal fun getQueueOrderSnapshot(): QueueOrderSnapshot {
+        val empty = QueueOrderSnapshot(emptyList())
+        if (!getPersistentQueueEnabled()) return empty
+        return synchronized(queueLock) {
+            runCatching {
+                val reader = if (queueFile.exists()) queueFile.bufferedReader()
+                    else Prefs.getString("last_queue_full_json", null)?.reader() ?: return@synchronized empty
+                reader.use { QueueOrderSnapshot.decode(it, gson) }
+            }.getOrDefault(empty)
         }
-        val json = Prefs.getString("last_queue_full_json", null) ?: return emptyList()
-        val type = object : TypeToken<List<Track>>() {}.type
-        return try { gson.fromJson(json, type) ?: emptyList() } catch (_: Exception) { emptyList() }
     }
     fun getLastContext(): PlaybackContext? { if (!getPersistentQueueEnabled()) return null; val json = Prefs.getString(KEY_CONTEXT_JSON, null) ?: return null; return try { gson.fromJson(json, PlaybackContext::class.java) } catch (_: Exception) { null } }
     fun getLastShuffleEnabled(): Boolean = Prefs.getBoolean(KEY_SHUFFLE_MODE, false)

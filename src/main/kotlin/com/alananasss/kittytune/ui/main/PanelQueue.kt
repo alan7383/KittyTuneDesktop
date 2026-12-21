@@ -261,10 +261,10 @@ private fun QueueToolbar(vm: PlayerViewModel, upNextCount: Int) {
         PanelToolButton(
             icon = Icons.Rounded.Shuffle,
             label = str("btn_shuffle"),
-            isActive = vm.shuffleEnabled,
+            isActive = vm.uiShuffleEnabled,
             onClick = { vm.toggleShuffle() },
         )
-        if (upNextCount > 0) {
+        if (upNextCount > 0 && !vm.isRemotePlayback) {
             Spacer(Modifier.width(6.dp))
             PanelToolButton(
                 icon = Icons.Rounded.ClearAll,

@@ -620,7 +620,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
 
     var repeatMode by mutableStateOf(playerPrefs.getLastRepeatMode())
     var shuffleEnabled by mutableStateOf(playerPrefs.getLastShuffleEnabled())
-    private var isAutoplayRadioLoading by mutableStateOf(false)
+    private val radioOwner = QueueRadioOwner()
 
     var repostedTrackIds by mutableStateOf<Set<Long>>(emptySet())
         private set
@@ -2671,7 +2671,8 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
                 val q = _originalQueue.toList()
                 if (t != null && p > 0) {
                     val index = matchingQueueIndex(_queue, currentQueueIndex, q)
-                    playerPrefs.savePlaybackState(t, p, q, c, s, r, queueIndex = index)
+                    val order = if (s) com.alananasss.kittytune.data.local.QueueOrderSnapshot.permutation(q, _queue.toList()) else null
+                    playerPrefs.savePlaybackState(t, p, q, c, s, r, queueIndex = index, playbackOrder = order)
                     com.alananasss.kittytune.core.Prefs.flush(force = true)
                 }
             })
@@ -2973,13 +2974,14 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
     private fun syncStateFromPreferences() {
         viewModelScope.launch {
             val lastTrack = playerPrefs.getLastTrack()
-            val lastQueue = playerPrefs.getLastQueue()
+            val snapshot = playerPrefs.getQueueOrderSnapshot()
+            val lastQueue = snapshot.canonical
             val lastContext = playerPrefs.getLastContext()
             val lastShuffle = playerPrefs.getLastShuffleEnabled()
             val lastRepeat = playerPrefs.getLastRepeatMode()
 
             _queue.clear()
-            _queue.addAll(lastQueue)
+            _queue.addAll(snapshot.playback(lastShuffle))
             _originalQueue.clear()
             _originalQueue.addAll(lastQueue)
             updateQueueState()
@@ -2992,9 +2994,9 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
 
             if (lastTrack != null) {
                 isLiked = LikeRepository.isTrackLiked(lastTrack.id)
-                currentQueueIndex = resolveQueueIndex(_queue, lastTrack.id, playerPrefs.getLastQueueIndex()).coerceAtLeast(0)
+                currentQueueIndex = resolveQueueIndex(_queue, lastTrack.id, snapshot.playbackIndex(playerPrefs.getLastQueueIndex(), lastShuffle)).coerceAtLeast(0)
             }
-            if (shuffleEnabled && _queue.size > 1) {
+            if (shuffleEnabled && snapshot.order == null && _queue.size > 1) {
                 applyShuffle(currentQueueIndex)
                 updateQueueState()
             }
@@ -5151,6 +5153,17 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
      */
     fun playPlaylistShuffled(tracks: List<Track>, context: PlaybackContext? = null) {
         if (tracks.isEmpty()) return
+        val selected = ConnectManager.selectedDevice.value
+        if (!applyingConnectCommand && !applyingTogether && selected != null) {
+            val playable = BlockManager.filterBlocked(tracks).filterNot { it.source == "local" }
+            if (playable.isEmpty()) return
+            val seed = kotlin.random.Random.nextLong()
+            val remoteOrder = remoteShuffleIndices(playable.size, seed).map(playable::get)
+            ConnectManager.command(selected, "transfer", value = seed, value2 = playable.size.toLong(), state = PlaybackSnapshot(
+                SyncLog.deviceId, System.currentTimeMillis(), remoteOrder, 0, 0L, true, true, uiRepeatMode.name,
+            ))
+            return
+        }
         if (!shuffleEnabled) {
             shuffleEnabled = true
             mprisService?.updateShuffle(true)
@@ -5190,9 +5203,9 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
             val cleanTracks = com.alananasss.kittytune.data.BlockManager.filterBlocked(tracks)
             if (cleanTracks.isEmpty()) return@launch
             val context = com.alananasss.kittytune.data.QueueHistoryRepository.deserializeContext(entry.contextJson)
-            val targetIndex = filteredQueueIndex(tracks, entry.currentIndex) { !BlockManager.isBlocked(it) }
-                .takeIf { it >= 0 } ?: entry.currentIndex.coerceIn(0, cleanTracks.lastIndex)
-            val targetPosition = entry.currentPositionMs
+            val (targetIndex, targetPosition) = historyPlaybackTarget(tracks, entry.currentIndex, entry.currentPositionMs) {
+                !BlockManager.isBlocked(it)
+            } ?: return@launch
 
             withContext(Dispatchers.Main) {
                 val currentTracks = if (_queue.isNotEmpty()) _queue.toList() else _originalQueue.toList()
@@ -5216,11 +5229,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
                 currentContext = context
                 MusicManager.updateContext(context)
 
-                playTrackAtIndex(targetIndex, addToHistory = false, autoPlay = true)
-                if (targetPosition > 0L) {
-                    pendingSeekPosition = targetPosition
-                    seekTo(targetPosition)
-                }
+                playTrackAtIndex(targetIndex, addToHistory = false, autoPlay = true, startAtPositionMs = targetPosition)
                 updateQueueState()
                 saveStateAsync(saveQueue = true)
                 showQueueHistoryDialog = false
@@ -5282,6 +5291,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
             MusicManager.cancelCrossfade()
             currentContext = null; return
         }
+        radioOwner.invalidate()
         val candidate = _queue[index]
         if (com.alananasss.kittytune.data.BlockManager.isBlocked(candidate)) {
             _queue.removeAt(index)
@@ -5416,7 +5426,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
             return
         }
         if (manual && routeRemote("next")) return
-        if (isAutoplayRadioLoading) return
+        if (radioOwner.busy) return
         if (manual) {
             SyncPlayback.claimLocal()
             sessionSuperseded = true
@@ -5471,38 +5481,46 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
             } else {
                 val autoPlayEnabled = playerPrefs.getAutoplayEnabled()
                 val radioKind = RadioEligibility.radioKind(currentTrack)
-                val isYoutube = radioKind == RadioEligibility.Kind.YOUTUBE
-
-                if ((autoPlayEnabled || isYoutube) && radioKind != RadioEligibility.Kind.NONE) {
+                if (RadioEligibility.mayAutoplay(autoPlayEnabled, radioKind)) {
+                    val ticket = radioOwner.begin()
+                    val seed = currentTrack
+                    fun stillCurrent() = radioOwner.owns(ticket) && currentTrack === seed &&
+                        ConnectManager.selectedDevice.value == null
                     viewModelScope.launch {
-                        val youtubeFallback = playerPrefs.getYouTubeFallbackEnabled()
+                        try {
+                            if (!stillCurrent()) return@launch
+                            val youtubeFallback = playerPrefs.getYouTubeFallbackEnabled()
 
-                        when (radioKind) {
-                            RadioEligibility.Kind.SPOTIFY -> fetchAndQueueSpotifyRadio()
-                            RadioEligibility.Kind.TIDAL -> fetchAndQueueTidalRadio()
-                            RadioEligibility.Kind.DEEZER -> fetchAndQueueDeezerRadio()
-                            RadioEligibility.Kind.QOBUZ -> fetchAndQueueQobuzRadio()
-                            RadioEligibility.Kind.YOUTUBE -> fetchAndPlayYoutubeRadio()
-                            RadioEligibility.Kind.SOUND_CLOUD -> {
-                                if (currentTrack?.source == "soundcloud" && youtubeFallback) {
-                                    fetchAndPlayYoutubeRadio()
-                                } else {
-                                    fetchAndQueueRadio()
-                                }
+                            when (radioKind) {
+                                RadioEligibility.Kind.SPOTIFY -> fetchAndQueueSpotifyRadio(::stillCurrent)
+                                RadioEligibility.Kind.TIDAL -> fetchAndQueueTidalRadio(::stillCurrent)
+                                RadioEligibility.Kind.DEEZER -> fetchAndQueueDeezerRadio(::stillCurrent)
+                                RadioEligibility.Kind.QOBUZ -> fetchAndQueueQobuzRadio(::stillCurrent)
+                                RadioEligibility.Kind.YOUTUBE -> fetchAndPlayYoutubeRadio(::stillCurrent)
+                                RadioEligibility.Kind.SOUND_CLOUD -> {
+                                    if (currentTrack?.source == "soundcloud" && youtubeFallback) {
+                                        fetchAndPlayYoutubeRadio(::stillCurrent)
+                                    } else {
+                                        fetchAndQueueRadio(::stillCurrent)
+                                  }
+                              }
+                                RadioEligibility.Kind.NONE -> Unit
                             }
-                            RadioEligibility.Kind.NONE -> Unit
-                        }
 
-                        val newNextIndex = currentQueueIndex + 1
-                        if (newNextIndex < _queue.size) {
-                            playTrackAtIndex(newNextIndex, addToHistory = false, isCrossfade = blend, autoPlay = autoPlay)
-                        } else {
-                            MusicManager.cancelCrossfade()
-                            MusicManager.player.pause()
-                            MusicManager.player.seekTo(0)
-                            currentPosition = 0L
-                            updateMprisMedia()
-                            saveStateAsync()
+                            if (!stillCurrent()) return@launch
+                            val newNextIndex = currentQueueIndex + 1
+                            if (newNextIndex < _queue.size) {
+                                playTrackAtIndex(newNextIndex, addToHistory = false, isCrossfade = blend, autoPlay = autoPlay)
+                            } else {
+                                MusicManager.cancelCrossfade()
+                                MusicManager.player.pause()
+                                MusicManager.player.seekTo(0)
+                                currentPosition = 0L
+                                updateMprisMedia()
+                                saveStateAsync()
+                            }
+                        } finally {
+                            radioOwner.finish(ticket)
                         }
                     }
                 } else {
@@ -5518,14 +5536,14 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
 
     private fun isMixPendingOrPlaying() = MusicManager.isCrossfadingOut || mixBeatsLeft.value != null
 
-    private suspend fun fetchAndPlayYoutubeRadio() {
+    private suspend fun fetchAndPlayYoutubeRadio(stillCurrent: () -> Boolean) {
         val lastTrack = currentTrack ?: return
-        isAutoplayRadioLoading = true
         try {
             val videoId = lastTrack.permalinkUrl?.substringAfter("v=")?.substringBefore("&") ?: return
             val radioUrl = "https://www.youtube.com/watch?v=$videoId&list=RD$videoId"
 
             withContext(Dispatchers.Main) {
+                if (!stillCurrent()) return@withContext
                 val encodedUrl = if (lastTrack.permalinkUrl != null) URLEncoder.encode(lastTrack.permalinkUrl, "UTF-8") else ""
                 val ctx = PlaybackContext(
                     displayText = "YouTube Mix • ${lastTrack.title}",
@@ -5575,6 +5593,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
                 )
             }
 
+            if (!stillCurrent()) return
             if (radioTracks.isNotEmpty()) {
                 val newTracks = com.alananasss.kittytune.data.BlockManager.filterBlocked(
                     radioTracks.filter { track -> _queue.none { it.id == track.id } },
@@ -5586,22 +5605,19 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
             }
         } catch (e: Exception) {
             e.printStackTrace()
-        } finally {
-            isAutoplayRadioLoading = false
         }
     }
 
-    private suspend fun fetchAndQueueRadio() {
+    private suspend fun fetchAndQueueRadio(stillCurrent: () -> Boolean) {
         val lastTrack = currentTrack ?: return
         if (!RadioEligibility.canStartRadio(lastTrack)) return
-        isAutoplayRadioLoading = true
         try {
             val station = com.alananasss.kittytune.data.network.SoundCloudPlaylistRepository.fetcher
                 .fetchPlaylistResult(api, com.alananasss.kittytune.data.network.trackStationUrn(lastTrack.id))
                 .playlist
             val partialTracks = station.tracks
             if (!partialTracks.isNullOrEmpty()) {
-                if (currentTrack !== lastTrack) return
+                if (!stillCurrent() || currentTrack !== lastTrack) return
                 val seen = _queue.mapTo(HashSet()) { it.id }
                 val newTracks = partialTracks.filter { seen.add(it.id) }
                 if (newTracks.isNotEmpty()) {
@@ -5612,7 +5628,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
                                 .fetchTracksByIds(api, ids.split(",").map(String::toLong))
                         }
                     } else emptyMap()
-                    if (currentTrack !== lastTrack) return
+                    if (!stillCurrent() || currentTrack !== lastTrack) return
                     val queued = _queue.mapTo(HashSet()) { it.id }
                     val orderedFullTracks = com.alananasss.kittytune.data.BlockManager.filterBlocked(
                         newTracks
@@ -5645,8 +5661,6 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
                 }
             }
         } catch (_: Exception) {
-        } finally {
-            isAutoplayRadioLoading = false
         }
     }
 
@@ -5655,9 +5669,8 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
      * radio playlist for the seed, append its tracks (skipping the seed) and
      * register the station context so it lands in history like other radios.
      */
-    private suspend fun fetchAndQueueSpotifyRadio() {
+    private suspend fun fetchAndQueueSpotifyRadio(stillCurrent: () -> Boolean) {
         val lastTrack = currentTrack ?: return
-        isAutoplayRadioLoading = true
         try {
             val spotifyId = getSpotifyTrackId(lastTrack) ?: return
 
@@ -5666,6 +5679,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
             val rawTracks = radioPlaylist?.tracks
                 ?: com.alananasss.kittytune.data.spotify.SpotifyRepository.getRadioTracks(spotifyId)
 
+            if (!stillCurrent()) return
             val tracksToAdd = com.alananasss.kittytune.data.BlockManager.filterBlocked(
                 rawTracks.drop(1).map { it.toTrack() },
             ).filter { track -> _queue.none { it.id == track.id } }
@@ -5688,8 +5702,6 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
             }
         } catch (e: Exception) {
             e.printStackTrace()
-        } finally {
-            isAutoplayRadioLoading = false
         }
     }
 
@@ -5698,13 +5710,13 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
      * around the seed, append its tracks (skipping the seed itself) and register
      * the station context so it lands in history like the other radios.
      */
-    private suspend fun fetchAndQueueTidalRadio() {
+    private suspend fun fetchAndQueueTidalRadio(stillCurrent: () -> Boolean) {
         val lastTrack = currentTrack ?: return
         val tidalId = com.alananasss.kittytune.data.tidal.TidalSearchRepository.extractTrackId(lastTrack) ?: return
-        isAutoplayRadioLoading = true
         try {
             val radioTracks = com.alananasss.kittytune.data.tidal.TidalSearchRepository.getRadio(tidalId)
 
+            if (!stillCurrent()) return
             val tracksToAdd = radioTracks
                 .filter { it.id != lastTrack.id }
                 .distinctBy { it.id }
@@ -5729,8 +5741,6 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
             }
         } catch (e: Exception) {
             e.printStackTrace()
-        } finally {
-            isAutoplayRadioLoading = false
         }
     }
 
@@ -5739,13 +5749,13 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
      * artist radio around the seed and append its tracks, so the queue keeps
      * playing music of the same kind instead of stopping dead.
      */
-    private suspend fun fetchAndQueueDeezerRadio() {
+    private suspend fun fetchAndQueueDeezerRadio(stillCurrent: () -> Boolean) {
         val lastTrack = currentTrack ?: return
         val artistId = deezerArtistId(lastTrack) ?: return
-        isAutoplayRadioLoading = true
         try {
             val radioTracks = com.alananasss.kittytune.data.deezer.DeezerSearchRepository.getRadio(artistId)
 
+            if (!stillCurrent()) return
             val tracksToAdd = radioTracks
                 .filter { it.id != lastTrack.id }
                 .distinctBy { it.id }
@@ -5770,8 +5780,6 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
             }
         } catch (e: Exception) {
             e.printStackTrace()
-        } finally {
-            isAutoplayRadioLoading = false
         }
     }
 
@@ -5780,13 +5788,13 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
      * the seed from Qobuz's own catalogue (the album it belongs to, the artist,
      * and the artists Qobuz lists as similar) and append it to the queue.
      */
-    private suspend fun fetchAndQueueQobuzRadio() {
+    private suspend fun fetchAndQueueQobuzRadio(stillCurrent: () -> Boolean) {
         val lastTrack = currentTrack ?: return
         val trackId = qobuzTrackId(lastTrack) ?: return
-        isAutoplayRadioLoading = true
         try {
             val radioTracks = com.alananasss.kittytune.data.qobuz.QobuzSearchRepository.getRadio(trackId)
 
+            if (!stillCurrent()) return
             val tracksToAdd = radioTracks
                 .filter { it.id != lastTrack.id }
                 .distinctBy { it.id }
@@ -5811,8 +5819,6 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
             }
         } catch (e: Exception) {
             e.printStackTrace()
-        } finally {
-            isAutoplayRadioLoading = false
         }
     }
 
@@ -6029,6 +6035,8 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
 
     /** Drops every track after the one playing, from the shuffled order and the original one alike. */
     fun clearUpcoming() {
+        // Connect v2.2 has no atomic clear-upcoming command. Never mutate the hidden PC queue.
+        if (ConnectManager.selectedDevice.value != null || isRemotePlayback) return
         if (currentQueueIndex !in _queue.indices || currentQueueIndex == _queue.lastIndex) return
         val upcoming = _queue.subList(currentQueueIndex + 1, _queue.size)
         val droppedByIdentity = java.util.Collections.newSetFromMap(java.util.IdentityHashMap<Track, Boolean>())
@@ -6163,7 +6171,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
 
         // If seeking to the very end of the track (within 500ms of duration or at duration),
         // cleanly advance to the next track in the queue or loop instead of freezing (issue #33).
-        if (!fromTogetherSync && known != null && target >= known - 500L) {
+        if (!fromTogetherSync && player.isPlaying && known != null && target >= known - 500L) {
             listenSession?.onSeek(target)
             SoundCloudTelemetryTracker.onTrackSeeked(target)
             saveStateAsync(savePositionOnly = true)
@@ -7882,6 +7890,17 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
                 pendingSeekPosition = remote.positionMs
                 sessionSuperseded = true
                 playPlaylist(portable, index, maintainPlayerState = true, autoPlay = remote.isPlaying)
+                // Optional shuffle handoff: the same seed rebuilds canonical order without a second queue
+                // on the wire. A size mismatch is a legacy truncated window, not a full permutation.
+                if (remote.shuffleEnabled && command.value2 == remote.queue.size.toLong()) {
+                    val ranks = remoteShuffleIndices(remote.queue.size, command.value)
+                        .filterIndexed { i, _ -> remote.queue[i].source != "local" && !BlockManager.isBlocked(remote.queue[i]) }
+                    if (ranks.size == _queue.size) {
+                        val canonical = _queue.indices.sortedBy { ranks[it] }.map(_queue::get)
+                        _originalQueue.clear()
+                        _originalQueue.addAll(canonical)
+                    }
+                }
                 currentPosition = remote.positionMs
                 shuffleEnabled = remote.shuffleEnabled
                 repeatMode = RepeatMode.valueOf(remote.repeatMode)
@@ -7958,8 +7977,9 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
                 val freshR = repeatMode
                 val freshIndex = matchingQueueIndex(_queue, currentQueueIndex, _originalQueue)
                 val qSnapshot = _originalQueue.toList()
+                val order = if (freshS) com.alananasss.kittytune.data.local.QueueOrderSnapshot.permutation(qSnapshot, _queue) else null
                 withContext(Dispatchers.IO) {
-                    playerPrefs.savePlaybackState(freshT, freshP, qSnapshot, freshC, freshS, freshR, queueIndex = freshIndex)
+                    playerPrefs.savePlaybackState(freshT, freshP, qSnapshot, freshC, freshS, freshR, queueIndex = freshIndex, playbackOrder = order)
                 }
             }
         } else {
@@ -8369,9 +8389,12 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
     private fun restoreSession() {
         viewModelScope.launch(Dispatchers.IO) {
             try {
-                val savedQueue = playerPrefs.getLastQueue()
+                val snapshot = playerPrefs.getQueueOrderSnapshot()
+                val lastShuffle = playerPrefs.getLastShuffleEnabled()
+                val savedQueue = snapshot.playback(lastShuffle)
                 val lastQueue = BlockManager.filterBlocked(savedQueue)
-                val savedIndex = filteredQueueIndex(savedQueue, playerPrefs.getLastQueueIndex()) { !BlockManager.isBlocked(it) }
+                val canonical = BlockManager.filterBlocked(snapshot.canonical)
+                val savedIndex = filteredQueueIndex(savedQueue, snapshot.playbackIndex(playerPrefs.getLastQueueIndex(), lastShuffle)) { !BlockManager.isBlocked(it) }
                 val lastTrack = playerPrefs.getLastTrack()?.takeUnless {
                     com.alananasss.kittytune.data.BlockManager.isBlocked(it)
                 }?.let { saved ->
@@ -8380,13 +8403,12 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
                 }
                 val lastPosition = playerPrefs.getLastPosition()
                 val lastContext = playerPrefs.getLastContext()
-                val lastShuffle = playerPrefs.getLastShuffleEnabled()
                 val lastRepeat = playerPrefs.getLastRepeatMode()
                 withContext(Dispatchers.Main) {
                     if (!sessionSuperseded) {
                         if (lastQueue.isNotEmpty()) {
                             _queue.clear(); _queue.addAll(lastQueue); _originalQueue.clear(); _originalQueue.addAll(
-                                lastQueue
+                                canonical
                             ); updateQueueState()
                         }
                         if (lastTrack != null) {
@@ -8403,7 +8425,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
                                     lastTrack
                                 ); updateQueueState(); currentQueueIndex = 0
                             }
-                            if (shuffleEnabled && _queue.size > 1) {
+                            if (shuffleEnabled && snapshot.order == null && _queue.size > 1) {
                                 applyShuffle(currentQueueIndex)
                                 updateQueueState()
                             }
@@ -8504,9 +8526,12 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
             }
 
             withContext(Dispatchers.IO) {
-                val storedQueue = playerPrefs.getLastQueue()
+                val snapshot = playerPrefs.getQueueOrderSnapshot()
+                val shuffled = playerPrefs.getLastShuffleEnabled()
+                val storedQueue = snapshot.playback(shuffled)
                 val savedQueue = BlockManager.filterBlocked(storedQueue)
-                val savedIndex = filteredQueueIndex(storedQueue, playerPrefs.getLastQueueIndex()) { !BlockManager.isBlocked(it) }
+                val canonical = BlockManager.filterBlocked(snapshot.canonical)
+                val savedIndex = filteredQueueIndex(storedQueue, snapshot.playbackIndex(playerPrefs.getLastQueueIndex(), shuffled)) { !BlockManager.isBlocked(it) }
                 val savedContext = playerPrefs.getLastContext()
 
                 withContext(Dispatchers.Main) {
@@ -8515,13 +8540,13 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
                         _queue.clear()
                         _queue.addAll(savedQueue)
                         _originalQueue.clear()
-                        _originalQueue.addAll(savedQueue)
+                        _originalQueue.addAll(canonical)
                         updateQueueState()
 
                         if (currentTrack != null) {
                             currentQueueIndex = resolveQueueIndex(_queue, currentTrack?.id, savedIndex).coerceAtLeast(0)
                         }
-                        if (shuffleEnabled && _queue.size > 1) {
+                        if (shuffleEnabled && snapshot.order == null && _queue.size > 1) {
                             applyShuffle(currentQueueIndex)
                             updateQueueState()
                         }
