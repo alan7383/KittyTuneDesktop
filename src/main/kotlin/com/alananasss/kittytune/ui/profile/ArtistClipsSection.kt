@@ -118,14 +118,31 @@ import com.alananasss.kittytune.ui.player.PlayerViewModel
 import com.alananasss.kittytune.core.str
 import com.alananasss.kittytune.ui.common.pressScale
 
-/** The artist's music videos, watched right here (tester's list, 5.5). Nothing is shown when there are none. */
+/**
+ * The artist's music videos, watched right here (tester's list, 5.5). Nothing is shown when there are none.
+ *
+ * The videos are found by name. On the page of a SoundCloud [owner] that may only share its name with the artist
+ * (not verified, and no streaming profile confirmed by its songs, see ArtistReach.profileFor), only videos of its
+ * own songs are kept, and there is no list of all of them.
+ */
 @Composable
 internal fun ArtistClipsSection(
     artistName: String,
     playerViewModel: PlayerViewModel,
     onSeeAll: (() -> Unit)? = null,
+    owner: com.alananasss.kittytune.domain.User? = null,
+    profileViewModel: ProfileViewModel? = null,
 ) {
-    val clips by produceState(emptyList<Clip>(), artistName) { value = ArtistClips.clipsFor(artistName) }
+    val found by produceState(emptyList<Clip>(), artistName) { value = ArtistClips.clipsFor(artistName) }
+    val ownTitles = remember(profileViewModel?.popularTracks?.size, profileViewModel?.allTracks?.size, owner?.id) {
+        profileViewModel?.ownTrackTitles.orEmpty()
+    }
+    val trusted = owner == null || profileViewModel == null || profileViewModel.isExternalProfile || owner.verified
+    val confirmed = owner != null && !trusted &&
+        com.alananasss.kittytune.ui.common.rememberArtistProfileFor(owner, ownTitles, trusted = false) != null
+    val open = trusted || confirmed
+    val clips = remember(found, ownTitles, open) { if (open) found else ArtistClips.ofOwnSongs(found, ownTitles) }
+    val seeAll = onSeeAll?.takeIf { open }
     var watching by remember { mutableStateOf<Clip?>(null) }
     LaunchedEffect(clips) {
         if (clips.isNotEmpty()) ArtistClips.prefetchShelf(clips)
@@ -133,7 +150,7 @@ internal fun ArtistClipsSection(
     if (clips.isEmpty()) return
 
     Column {
-        ArtistSectionTitle(str("artist_clips_title"), onOpen = onSeeAll, icon = androidx.compose.material.icons.Icons.Rounded.SlowMotionVideo, accentIndex = 9)
+        ArtistSectionTitle(str("artist_clips_title"), onOpen = seeAll, icon = androidx.compose.material.icons.Icons.Rounded.SlowMotionVideo, accentIndex = 9)
         // Arrows at the ends, and a held left button drags it: the row is longer than the page.
         com.alananasss.kittytune.ui.common.ScrollableLazyRow(
             contentPadding = PaddingValues(horizontal = 16.dp),

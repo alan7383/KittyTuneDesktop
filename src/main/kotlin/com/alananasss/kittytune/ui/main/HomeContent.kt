@@ -2533,6 +2533,7 @@ internal fun SearchArtistCard(
     // Verified on SoundCloud, or the artist's own streaming profile by that exact name is: the real
     // artist among the copies that share their name (issue #66).
     val profile = com.alananasss.kittytune.ui.common.rememberArtistProfile(user.username)
+        ?.takeIf { com.alananasss.kittytune.data.artist.ArtistReach.plausibleFor(user) }
     val isVerified = user.verified || profile?.isVerified == true
     val followersCount = user.followersCount
     val subtitleText = listOfNotNull(

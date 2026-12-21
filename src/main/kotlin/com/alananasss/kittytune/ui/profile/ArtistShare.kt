@@ -390,7 +390,8 @@ private fun loadImage(url: String): org.jetbrains.skia.Image? = runCatching {
 /** The card for [user]: who they are, without a list of songs, and the link to their page. */
 @Composable
 internal fun rememberArtistShareCard(user: com.alananasss.kittytune.domain.User, profileViewModel: ProfileViewModel): ArtistShareCard {
-    val profile = com.alananasss.kittytune.ui.common.rememberArtistProfile(user.username)
+    val ownTitles = androidx.compose.runtime.remember(profileViewModel.popularTracks.size, profileViewModel.allTracks.size, user.id) { profileViewModel.ownTrackTitles }
+    val profile = com.alananasss.kittytune.ui.common.rememberArtistProfileFor(user, ownTitles, profileViewModel.isExternalProfile)
     val locale = com.alananasss.kittytune.core.Strings.locale()
     val listeners = profileViewModel.spotifyArtist?.monthlyListeners?.takeIf { it > 0 } ?: profile?.monthlyListeners
     val facts = listOfNotNull(

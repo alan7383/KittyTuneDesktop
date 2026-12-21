@@ -220,6 +220,8 @@ internal fun LazyListScope.artistPageBody(
             artistName = name,
             playerViewModel = playerViewModel,
             onSeeAll = { onNavigate("artist_clips:$name") },
+            owner = user,
+            profileViewModel = profileViewModel,
         )
     }
 

@@ -201,8 +201,9 @@ internal fun ArtistHero(
     onNavigate: (String) -> Unit,
     onAbout: () -> Unit,
 ) {
-    val profile = rememberArtistProfile(user.username)
-    val streamingBanner = com.alananasss.kittytune.ui.common.rememberArtistBanner(user.username)
+    val ownTitles = remember(profileViewModel.popularTracks.size, profileViewModel.allTracks.size, user.id) { profileViewModel.ownTrackTitles }
+    val profile = com.alananasss.kittytune.ui.common.rememberArtistProfileFor(user, ownTitles, profileViewModel.isExternalProfile)
+    val streamingBanner = com.alananasss.kittytune.ui.common.rememberArtistBannerFor(user, ownTitles, profileViewModel.isExternalProfile)
     val banner = user.bannerUrl ?: profileViewModel.spotifyArtist?.headerImageUrl ?: streamingBanner
     val portrait = user.avatarUrl.takeIf { !it.isDefaultAvatar() }?.getHighResAvatarUrl() ?: profile?.avatarUrl
     val heroCovers = remember(profileViewModel.popularTracks.size) {

@@ -83,6 +83,10 @@
     
         // Content lists
         val popularTracks = mutableStateListOf<Track>()
+
+        /** Titles of the account's own tracks, to tell its streaming profile from a homonym's (see ArtistReach.profileFor). */
+        val ownTrackTitles: List<String>
+            get() = (popularTracks + allTracks).mapNotNull { it.title?.takeIf(String::isNotBlank) }.distinct().take(80)
         val allTracks = mutableStateListOf<Track>()
         val repostedTracks = mutableStateListOf<Track>()
         /** What the artist wrote when reposting a song, by the song's id: SoundCloud's repost caption. */

@@ -16,6 +16,12 @@ import java.net.URI
 
 object ImageLoaderFactory {
 
+    private const val MISSING_ARTWORK_PREFIX = "https://picsum.photos"
+
+    private val missingArtwork: ByteArray? by lazy {
+        ImageLoaderFactory::class.java.getResourceAsStream("/drawable/missing_artwork.webp")?.use { it.readBytes() }
+    }
+
     @Volatile
     var diskCache: DiskCache? = null
         private set
@@ -42,6 +48,20 @@ object ImageLoaderFactory {
                 add(Interceptor { chain ->
                     val request = chain.request
                     val url = request.data as? String ?: return@Interceptor chain.proceed()
+                    // A track with no cover is given a picsum address by the models, which drew a random photo
+                    // from the web. It shows the app's own picture for a missing cover instead, decoded once per
+                    // size and kept in memory under one key.
+                    if (url.startsWith(MISSING_ARTWORK_PREFIX)) {
+                        val bytes = missingArtwork ?: return@Interceptor chain.proceed()
+                        val px = maxOf(chain.size.width.pxOrElse { 0 }, chain.size.height.pxOrElse { 0 })
+                        return@Interceptor chain.withRequest(
+                            request.newBuilder()
+                                .data(bytes)
+                                .memoryCacheKey("kittytune:missing-artwork:$px")
+                                .diskCachePolicy(coil3.request.CachePolicy.DISABLED)
+                                .build()
+                        ).proceed()
+                    }
                     val displayPixels = minOf(
                         chain.size.width.pxOrElse { 0 },
                         chain.size.height.pxOrElse { 0 }

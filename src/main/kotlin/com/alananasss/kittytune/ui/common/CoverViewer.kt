@@ -39,7 +39,7 @@ object CoverViewerState {
     var currentUrl by mutableStateOf<String?>(null)
 
     fun show(url: String?) {
-        if (!url.isNullOrBlank()) {
+        if (!url.isNullOrBlank() && !isMissingArtwork(url)) {
             currentUrl = url
             visible = true
         }
@@ -74,7 +74,13 @@ private fun loadImageFromUrl(urlStr: String): org.jetbrains.skia.Image? {
     }
 }
 
-fun Modifier.viewableCover(url: String?): Modifier = this.clickable(
+/**
+ * The address the models give a track or playlist with no cover, drawn as the app's own "no cover" picture (see
+ * ImageLoaderFactory). It is not a picture of theirs: it does not open in the viewer, with its copy and save.
+ */
+fun isMissingArtwork(url: String?): Boolean = url != null && url.startsWith("https://picsum.photos")
+
+fun Modifier.viewableCover(url: String?): Modifier = if (url.isNullOrBlank() || isMissingArtwork(url)) this else this.clickable(
     interactionSource = MutableInteractionSource(),
     indication = null
 ) {

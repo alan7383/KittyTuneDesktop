@@ -581,6 +581,8 @@ fun ProfileScreen(
                             artistName = artistName,
                             playerViewModel = playerViewModel,
                             onSeeAll = { onNavigate("artist_clips:$artistName") },
+                            owner = user,
+                            profileViewModel = profileViewModel,
                         )
                     }
                 }
@@ -758,6 +760,8 @@ fun ProfileScreen(
                     playerViewModel = playerViewModel,
                     socialLinks = profileViewModel.socialMediaLinks.toList(),
                     supportLink = profileViewModel.supportLink,
+                    ownTrackTitles = profileViewModel.ownTrackTitles,
+                    trustedProfile = profileViewModel.isExternalProfile,
                 )
             }
 
@@ -2464,8 +2468,10 @@ internal fun ArtistAboutDialog(
     playerViewModel: PlayerViewModel,
     socialLinks: List<ProfileSocialLink> = emptyList(),
     supportLink: ProfileSocialLink? = null,
+    ownTrackTitles: List<String> = emptyList(),
+    trustedProfile: Boolean = false,
 ) {
-    val profile = com.alananasss.kittytune.ui.common.rememberArtistProfile(user.username)
+    val profile = com.alananasss.kittytune.ui.common.rememberArtistProfileFor(user, ownTrackTitles, trustedProfile)
     val text = user.description?.takeIf { it.isNotBlank() } ?: profile?.biography.orEmpty()
     val uriHandler = LocalUriHandler.current
     val scheme = MaterialTheme.colorScheme
