@@ -342,7 +342,19 @@ internal fun ClipPlayerDialog(clip: Clip, playerViewModel: PlayerViewModel, onDi
     var fullscreen by remember { mutableStateOf(false) }
     // Full screen is the main window's (the dialog draws inside it), put back as it was afterwards;
     // Escape and the back button leave full screen first and close the clip only from the window.
-    val windowWasFullScreen = remember { booleanArrayOf(false) }
+    val ownsFullscreen = remember { booleanArrayOf(false) }
+
+    fun setClipFullscreen(enabled: Boolean) {
+        val window = com.alananasss.kittytune.core.AppWindowState
+        if (enabled && !window.fullScreen) {
+            ownsFullscreen[0] = true
+            window.fullScreen = true
+        } else if (!enabled && ownsFullscreen[0]) {
+            ownsFullscreen[0] = false
+            window.fullScreen = false
+        }
+        fullscreen = enabled
+    }
 
     DisposableEffect(clip) {
         // Watching something else leaves a shared playlist, the way playing your own music does; otherwise the
@@ -352,7 +364,7 @@ internal fun ClipPlayerDialog(clip: Clip, playerViewModel: PlayerViewModel, onDi
         val pausedTrack = playerViewModel.currentTrack?.playbackKey()
         playerViewModel.pause()
         onDispose {
-            if (fullscreen && !windowWasFullScreen[0]) com.alananasss.kittytune.core.AppWindowState.fullScreen = false
+            if (ownsFullscreen[0]) com.alananasss.kittytune.core.AppWindowState.fullScreen = false
             playback.stop()
             if (wasPlaying && playerViewModel.currentTrack?.playbackKey() == pausedTrack) playerViewModel.play()
         }
@@ -365,15 +377,6 @@ internal fun ClipPlayerDialog(clip: Clip, playerViewModel: PlayerViewModel, onDi
         if (choices.isNotEmpty()) playback.play(choices, playback.positionMs, playback.isPaused) else playback.stop()
     }
 
-    LaunchedEffect(fullscreen) {
-        val state = com.alananasss.kittytune.core.AppWindowState
-        if (fullscreen) {
-            windowWasFullScreen[0] = state.fullScreen
-            state.fullScreen = true
-        } else if (!windowWasFullScreen[0]) {
-            state.fullScreen = false
-        }
-    }
     val focus = remember { androidx.compose.ui.focus.FocusRequester() }
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
 
@@ -394,8 +397,8 @@ internal fun ClipPlayerDialog(clip: Clip, playerViewModel: PlayerViewModel, onDi
         label = "clipControls",
     )
 
-    BackHandler(onBack = { if (fullscreen) fullscreen = false else onDismiss() })
-    Dialog(onDismissRequest = { if (fullscreen) fullscreen = false else onDismiss() }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    BackHandler(onBack = { if (fullscreen) setClipFullscreen(false) else onDismiss() })
+    Dialog(onDismissRequest = { if (fullscreen) setClipFullscreen(false) else onDismiss() }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(
             shape = if (fullscreen) RectangleShape else RoundedCornerShape(28.dp),
             color = if (fullscreen) Color.Black else MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -478,7 +481,7 @@ internal fun ClipPlayerDialog(clip: Clip, playerViewModel: PlayerViewModel, onDi
                 }
                 // Faded rather than removed, so the picture keeps its size as they come and go.
                 Box((if (fullscreen) Modifier.padding(16.dp) else Modifier).graphicsLayer { alpha = controlsAlpha }) {
-                    ClipControls(playback, fullscreen, onToggleFullscreen = { fullscreen = !fullscreen })
+                    ClipControls(playback, fullscreen, onToggleFullscreen = { setClipFullscreen(!fullscreen) })
                 }
             }
         }

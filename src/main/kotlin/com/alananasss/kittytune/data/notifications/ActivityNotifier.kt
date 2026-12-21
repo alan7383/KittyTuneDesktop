@@ -92,9 +92,12 @@ object ActivityNotifier {
         }
         val fresh = newest.filter { it.createdAtMs > newestNotified }.sortedBy { it.createdAtMs }
         newestNotified = maxOf(newestNotified, top)
-        if (fresh.isEmpty() || feedOpen.value || !prefs.getActivityNotificationsEnabled()) return
+        if (fresh.isEmpty() || !prefs.getActivityNotificationsEnabled()) return
         val kinds = prefs.getActivityNotificationKinds()
-        fresh.filter { it.kind.filter().name in kinds }.takeLast(5).forEach { a ->
+        fresh.filter { a ->
+            // The screen can be open but still showing an old snapshot or a filter.
+            a.kind.filter().name in kinds && !alreadyDisplayed(a)
+        }.takeLast(5).forEach { a ->
             val body = buildString {
                 append(a.sentence())
                 a.comment?.body?.takeIf { it.isNotBlank() }?.let { append(" : « ").append(it.take(120)).append(" »") }
@@ -107,6 +110,9 @@ object ActivityNotifier {
             )
         }
     }
+
+    private fun alreadyDisplayed(a: Activity): Boolean =
+        feedOpen.value && a.createdAtMs <= prefs.getActivitiesSeenAt()
 
     private suspend fun avatarFile(url: String?): java.io.File? = withContext(Dispatchers.IO) {
         val source = url?.takeIf { it.startsWith("http") } ?: return@withContext null

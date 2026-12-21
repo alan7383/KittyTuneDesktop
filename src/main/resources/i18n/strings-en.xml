@@ -4233,6 +4233,7 @@
     <string name="notifications_empty_sub">Likes, reposts, follows and comments on your tracks will show up here.</string>
     <string name="notifications_follow_back">Follow back</string>
     <string name="notifications_settings_computer">On this computer</string>
+    <string name="notifications_settings_save_failed">Couldn\'t save your SoundCloud notification settings.</string>
     <string name="notifications_setting_system">System notifications</string>
     <string name="notifications_setting_system_sub">A notification on your desktop for new activity</string>
     <string name="notifications_setting_sidebar_sub">Notifications has its own row on the left</string>
