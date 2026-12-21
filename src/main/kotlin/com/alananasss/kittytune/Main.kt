@@ -799,6 +799,13 @@ private fun handleMainWindowKey(event: androidx.compose.ui.input.key.KeyEvent, s
         val isAlt = event.isAltPressed
         val isMeta = event.isMetaPressed
         val noModifiers = !isShift && !isCtrl && !isAlt && !isMeta
+        if (noModifiers && event.key == Key.F11) {
+            if (shortcutKeysHeld.add(event.key)) {
+                val windowState = com.alananasss.kittytune.core.AppWindowState
+                windowState.fullScreen = !windowState.fullScreen
+            }
+            return true
+        }
         val char = event.utf16CodePoint.toChar()
         // Ignore OS key-repeat while M is held so deliberate rapid taps toggle freely without strobing.
         if (noModifiers && event.key == Key.M && event.key in shortcutKeysHeld) return true
