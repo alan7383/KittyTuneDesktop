@@ -80,10 +80,11 @@ fun StemMixerDialog(viewModel: PlayerViewModel, onDismiss: () -> Unit) {
     var cacheBytes by remember { mutableLongStateOf(0L) }
     // State progresses once per inference chunk; remeasure only when its stage changes.
     LaunchedEffect(state::class, trackId) { cacheBytes = withContext(Dispatchers.IO) { StemSeparator.cacheBytes() } }
-    val completedTrackId by produceState<Long?>(null, trackId, state::class) {
-        value = trackId?.takeIf { id -> withContext(Dispatchers.IO) { StemSeparator.isComplete(id) } }
+    val key = com.alananasss.kittytune.data.MusicManager.player.activeEngine.stemTrackKey()?.takeIf { it.trackId == trackId }
+    val completedKey by produceState<com.alananasss.kittytune.audio.ai.stems.StemCacheKey?>(null, key, state::class) {
+        value = key?.takeIf { withContext(Dispatchers.IO) { StemSeparator.isComplete(it) } }
     }
-    val complete = trackId != null && completedTrackId == trackId
+    val complete = key != null && completedKey == key
 
     Dialog(onDismissRequest = onDismiss) {
         Surface(shape = RoundedCornerShape(32.dp), color = scheme.surfaceContainer, modifier = Modifier.width(520.dp)) {
@@ -185,7 +186,6 @@ private fun statusText(state: StemSeparator.State, trackId: Long?, modelReady: B
     complete -> str("stems_ready")
     state is StemSeparator.State.Preparing && state.trackId == trackId -> str("stems_preparing")
     state is StemSeparator.State.Separating && state.trackId == trackId -> str("stems_separating", state.done, state.total)
-    state is StemSeparator.State.Ready && state.trackId == trackId -> str("stems_ready")
     state is StemSeparator.State.Failed && state.trackId == trackId -> str("stems_failed", state.message)
     else -> str("stems_waiting")
 }

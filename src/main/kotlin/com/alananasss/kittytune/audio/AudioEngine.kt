@@ -1,5 +1,6 @@
 package com.alananasss.kittytune.audio
 
+import com.alananasss.kittytune.audio.ai.stems.StemCacheKey
 import com.alananasss.kittytune.data.local.PlayerPreferences
 import com.alananasss.kittytune.ui.player.AudioEffectsState
 import com.alananasss.kittytune.ui.player.EqualizerState
@@ -134,13 +135,14 @@ class AudioEngine(private val isolated: Boolean = false) {
     // Share the lazy initializer lock with track metadata writers so the first block sees their latest values.
     private val effectStateLock = Any()
     private var vocalTrackId: Long? = null
+    private var stemCacheKey: StemCacheKey? = null
     private var vocalPositionMs = 0L
     private var trackLoudness: Pair<Float, Float>? = null
     private val effectNodes = lazy(effectStateLock) {
         EffectNodes().apply {
             vocalRemover.setTrack(vocalTrackId)
             vocalBoost.setTrack(vocalTrackId)
-            stemMixer.setTrack(vocalTrackId)
+            stemMixer.setStemKey(stemCacheKey)
             stemMixer.seekToPositionMs(vocalPositionMs)
             vocalRemover.seekToPositionMs(vocalPositionMs)
             vocalBoost.seekToPositionMs(vocalPositionMs)
@@ -353,6 +355,7 @@ class AudioEngine(private val isolated: Boolean = false) {
         headers: Map<String, String> = emptyMap(),
         startPositionMs: Long = 0L,
         trackId: Long? = null,
+        localStemSource: Boolean = false,
     ) {
         if (released) return
         stopInternal()
@@ -362,9 +365,10 @@ class AudioEngine(private val isolated: Boolean = false) {
         if (!isolated) com.alananasss.kittytune.audio.ai.AiDetectionManager.resetResult()
         synchronized(effectStateLock) {
             vocalTrackId = trackId
+            stemCacheKey = StemCacheKey.forSource(trackId, url, localStemSource)
             if (effectNodes.isInitialized()) {
                 vocalRemover.setTrack(trackId)
-                stemMixer.setTrack(trackId)
+                stemMixer.setStemKey(stemCacheKey)
                 vocalBoost.setTrack(trackId)
             }
             seekVocalProcessors(startPositionMs.coerceAtLeast(0L))
@@ -704,7 +708,6 @@ class AudioEngine(private val isolated: Boolean = false) {
             vocalTrackId = trackId
             if (effectNodes.isInitialized()) {
                 vocalRemover.setTrack(trackId)
-                stemMixer.setTrack(trackId)
                 vocalBoost.setTrack(trackId)
                 val prefs = com.alananasss.kittytune.data.local.PlayerPreferences()
                 val isAiMode = prefs.karaokeEngineMode == com.alananasss.kittytune.data.local.KaraokeEngineMode.MEL_BAND_ROFORMER
@@ -888,7 +891,7 @@ class AudioEngine(private val isolated: Boolean = false) {
     }
 
     /** The track the stem mixer of this deck plays, for an automix transition to check it is separated. */
-    fun stemTrackId(): Long? = synchronized(effectStateLock) { vocalTrackId }
+    internal fun stemTrackKey(): StemCacheKey? = synchronized(effectStateLock) { stemCacheKey }
 
     /** Levels of the separated parts for a transition on this deck (tester's list, 76); null hands back. */
     fun setStemTransition(gains: FloatArray?) {
@@ -1646,13 +1649,15 @@ class AudioEngine(private val isolated: Boolean = false) {
         sink: (samples: ShortArray, count: Int) -> Unit,
         onProgress: (Float) -> Unit = {},
         isCancelled: () -> Boolean = { false },
+        localStemSource: Boolean = false,
     ) {
         check(isolated) { "render on an isolated engine, never on the one that plays" }
         synchronized(effectStateLock) {
             vocalTrackId = trackId
+            stemCacheKey = StemCacheKey.forSource(trackId, url, localStemSource)
             if (effectNodes.isInitialized()) {
                 vocalRemover.setTrack(trackId)
-                stemMixer.setTrack(trackId)
+                stemMixer.setStemKey(stemCacheKey)
                 vocalBoost.setTrack(trackId)
             }
             seekVocalProcessors(0L)

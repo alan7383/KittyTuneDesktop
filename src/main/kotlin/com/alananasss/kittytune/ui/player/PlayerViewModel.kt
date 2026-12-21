@@ -6970,20 +6970,24 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
             }
         } else null
         // Once the playing song is separated, the next one of the queue follows, so it plays mixed from its start.
-        com.alananasss.kittytune.audio.ai.stems.StemSeparator.onReady = { doneId ->
-            if (doneId == currentTrack?.id) {
-                _queue.getOrNull(currentQueueIndex + 1)?.takeIf { it.id != doneId }?.let { next ->
-                    viewModelScope.launch(Dispatchers.Main) { ensureStemsFor(next) }
+        StemSeparator.onReady = { doneKey ->
+            viewModelScope.launch(Dispatchers.Main) {
+                if (doneKey != MusicManager.player.activeEngine.stemTrackKey()) return@launch
+                _queue.getOrNull(currentQueueIndex + 1)?.takeIf { it.id != doneKey.trackId }?.let { next ->
+                    ensureStemsFor(next)
                 }
             }
         }
         viewModelScope.launch(Dispatchers.IO) {
             // The player's own source only stands for the song it is playing.
-            val url = com.alananasss.kittytune.data.cache.AudioCache.lookup(t)?.absolutePath
-                ?: com.alananasss.kittytune.data.DownloadManager.getLocalTrack(t.id)?.takeIf { it.matchesPlayback(t) }?.localAudioPath?.takeIf { java.io.File(it).exists() }
-                ?: rendererUrl
-                ?: com.alananasss.kittytune.data.StreamResolver.cachedStreamUrl(t)
-                ?: com.alananasss.kittytune.data.StreamResolver.resolveStream(t)
+            val localFile = com.alananasss.kittytune.data.DownloadManager.getLocalTrack(t.id)
+                ?.takeIf { it.matchesPlayback(t) }?.localAudioPath?.takeIf { java.io.File(it).exists() }
+            val url = if (t.source == "local") rendererUrl ?: localFile else
+                com.alananasss.kittytune.data.cache.AudioCache.lookup(t)?.absolutePath
+                    ?: localFile
+                    ?: rendererUrl
+                    ?: com.alananasss.kittytune.data.StreamResolver.cachedStreamUrl(t)
+                    ?: com.alananasss.kittytune.data.StreamResolver.resolveStream(t)
             if (url.isNullOrEmpty()) return@launch
             withContext(Dispatchers.Main) {
                 val relevant = t.playbackKey() == currentTrack?.playbackKey() ||

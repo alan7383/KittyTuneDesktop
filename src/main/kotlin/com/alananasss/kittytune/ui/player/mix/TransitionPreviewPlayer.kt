@@ -375,7 +375,7 @@ class TransitionPreviewPlayer(
             runCatching { engine.pause() }
         }
         engine.setVolume(0f)
-        engine.setMediaItem(url, if (local != null) emptyMap() else MusicManager.player.buildHeaders(track), 0L, track.id)
+        engine.setMediaItem(url, if (local != null) emptyMap() else MusicManager.player.buildHeaders(track), 0L, track.id, localStemSource = track.source == "local")
         engine.prepare()
         engine.pause()
         return deck

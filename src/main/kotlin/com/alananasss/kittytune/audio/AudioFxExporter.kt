@@ -224,6 +224,7 @@ object AudioFxExporter {
                     sink = { samples, count -> recorder.recordSamples(engine.outputRateHz, 2, ShortBuffer.wrap(samples, 0, count)) },
                     onProgress = onProgress,
                     isCancelled = { cancelled },
+                    localStemSource = track.source == "local",
                 )
             } finally {
                 runCatching { recorder.stop() }
