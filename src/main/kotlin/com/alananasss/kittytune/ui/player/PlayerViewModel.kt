@@ -3994,6 +3994,11 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
     /** Keeps the lyrics for the track and shows them; they win over every provider from now on. */
     fun saveLyricsEditor() {
         val editor = lyricsEditor ?: return
+        if (!editor.prepareOutput(requireComplete = false)) {
+            lyricsEditorPreview = false
+            com.alananasss.kittytune.core.Toaster.show(str("lyrics_editor_retime_before_save"))
+            return
+        }
         val lines = editor.build(duration)
         if (lines.isEmpty()) return
         val yaml = com.alananasss.kittytune.ui.player.lyrics.editor.LyricsEditorExport.toYaml(lines)

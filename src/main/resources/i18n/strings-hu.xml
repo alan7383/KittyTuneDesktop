@@ -4062,6 +4062,7 @@
     <string name="lyrics_editor_preview_banner">A dalszöveged előnézete</string>
     <string name="lyrics_editor_back">Vissza a szerkesztőbe</string>
     <string name="lyrics_editor_save">Mentés</string>
+    <string name="lyrics_editor_retime_before_save">Mentés előtt időzítsd a módosított dalszöveget.</string>
     <string name="lyrics_editor_saved">Dalszöveg elmentve ehhez a számhoz</string>
     <string name="lyrics_editor_delete_custom">Saját dalszövegem törlése ehhez a számhoz</string>
     <string name="lyrics_editor_publish">Közzététel</string>

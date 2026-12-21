@@ -4096,6 +4096,7 @@
     <string name="lyrics_editor_preview_banner">Предпросмотр вашего текста</string>
     <string name="lyrics_editor_back">Вернуться в редактор</string>
     <string name="lyrics_editor_save">Сохранить</string>
+    <string name="lyrics_editor_retime_before_save">Перед сохранением синхронизируйте изменённый текст.</string>
     <string name="lyrics_editor_saved">Текст сохранён для этого трека</string>
     <string name="lyrics_editor_delete_custom">Удалить мой текст для этого трека</string>
     <string name="lyrics_editor_publish">Опубликовать</string>

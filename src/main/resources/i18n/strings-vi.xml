@@ -4144,6 +4144,7 @@
     <string name="lyrics_editor_preview_banner">Đang xem trước lời của bạn</string>
     <string name="lyrics_editor_back">Quay lại trình chỉnh</string>
     <string name="lyrics_editor_save">Lưu</string>
+    <string name="lyrics_editor_retime_before_save">Hãy căn thời gian cho lời bài hát đã sửa trước khi lưu.</string>
     <string name="lyrics_editor_saved">Đã lưu lời cho bài này</string>
     <string name="lyrics_editor_delete_custom">Xóa lời của tôi cho bài này</string>
     <string name="lyrics_editor_publish">Đăng</string>

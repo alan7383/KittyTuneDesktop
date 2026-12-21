@@ -4072,6 +4072,7 @@
     <string name="lyrics_editor_preview_banner">Previewing your lyrics</string>
     <string name="lyrics_editor_back">Back to the editor</string>
     <string name="lyrics_editor_save">Save</string>
+    <string name="lyrics_editor_retime_before_save">Time the edited lyrics before saving.</string>
     <string name="lyrics_editor_saved">Lyrics saved for this track</string>
     <string name="lyrics_editor_delete_custom">Delete my lyrics for this track</string>
     <string name="lyrics_editor_publish">Publish</string>

@@ -4072,6 +4072,7 @@
     <string name="lyrics_editor_preview_banner">Prévia da sua letra</string>
     <string name="lyrics_editor_back">Voltar ao editor</string>
     <string name="lyrics_editor_save">Salvar</string>
+    <string name="lyrics_editor_retime_before_save">Sincronize a letra editada antes de salvar.</string>
     <string name="lyrics_editor_saved">Letra salva para esta faixa</string>
     <string name="lyrics_editor_delete_custom">Excluir minha letra desta faixa</string>
     <string name="lyrics_editor_publish">Publicar</string>
