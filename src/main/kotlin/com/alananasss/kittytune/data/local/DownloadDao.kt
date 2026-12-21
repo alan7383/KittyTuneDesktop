@@ -1,6 +1,10 @@
 package com.alananasss.kittytune.data.local
 
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.flow
+import com.alananasss.kittytune.data.downloadFileUsable
 import java.sql.ResultSet
 
 /**
@@ -212,9 +216,37 @@ class DownloadDao(private val db: AppDatabase) {
         db.query("SELECT * FROM downloaded_tracks WHERE localAudioPath != '' ORDER BY downloadedAt DESC", mapper = ::track)
     }
 
-    // ID membership only: same predicate as getAllTracks, with no full-row hydration/sort.
-    fun getDownloadedTrackIds(): Flow<List<Long>> = db.observe {
-        db.query("SELECT id FROM downloaded_tracks WHERE localAudioPath != ''") { rs -> rs.getLong("id") }
+    // Do not stat the whole library on unrelated DB invalidations. downloadedAt changes when a
+    // missing file is downloaded again under the same name.
+    fun getDownloadedTrackIds(): Flow<List<Long>> = flow {
+        var previous: Map<Triple<Long, String, Long>, Boolean> = emptyMap()
+        db.observe {
+            db.query("SELECT id,localAudioPath,downloadedAt FROM downloaded_tracks WHERE localAudioPath != '' ORDER BY id") {
+                Triple(it.getLong(1), it.getString(2), it.getLong(3))
+            }
+        }.distinctUntilChanged().collect { rows ->
+            val next = HashMap<Triple<Long, String, Long>, Boolean>(rows.size)
+            val available = ArrayList<Long>()
+            for (row in rows) {
+                val present = previous[row] ?: downloadFileUsable(row.second)
+                next[row] = present
+                if (present) available += row.first
+            }
+            previous = next
+            emit(available)
+        }
+    }
+
+    suspend fun availableDownloadIds(ids: Set<Long>): Set<Long> {
+        val present = HashSet<Long>()
+        for (chunk in ids.chunked(400)) {
+            val marks = chunk.joinToString(",") { "?" }
+            val rows = db.query("SELECT id,localAudioPath FROM downloaded_tracks WHERE id IN ($marks)", *chunk.toTypedArray()) {
+                it.getLong(1) to it.getString(2)
+            }
+            rows.forEach { (id, path) -> if (downloadFileUsable(path)) present.add(id) }
+        }
+        return present
     }
 
     suspend fun getAllTracksList(): List<LocalTrack> =
