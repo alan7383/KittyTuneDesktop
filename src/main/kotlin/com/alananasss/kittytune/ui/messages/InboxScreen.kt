@@ -85,6 +85,7 @@ import com.alananasss.kittytune.ui.profile.ARTIST_GUTTER
 import com.alananasss.kittytune.ui.profile.GROUP_GAP
 import com.alananasss.kittytune.ui.profile.agoLabel
 import com.alananasss.kittytune.ui.profile.artistGroupShape
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -112,6 +113,8 @@ fun InboxScreen(
     var loading by remember { mutableStateOf(true) }
     var loadingMore by remember { mutableStateOf(false) }
     var reloadGeneration by remember { mutableStateOf(0) }
+    var paginationGeneration by remember { mutableStateOf(0) }
+    var hasOlderPage by remember(myId) { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
     var filter by remember { mutableStateOf(InboxFilter.ALL) }
@@ -120,17 +123,29 @@ fun InboxScreen(
     val scope = rememberCoroutineScope()
 
     suspend fun reload(quiet: Boolean) {
-        if (!quiet) loading = true
+        if (!quiet) {
+            loading = true
+            paginationGeneration++
+        }
         val gen = ++reloadGeneration
         runCatching { MessagesRepository.conversations(myId) }
             .onSuccess { page ->
                 if (gen != reloadGeneration) return@onSuccess
                 val clean = MessagesRepository.deduplicateConversations(page.items)
-                conversations.clear(); conversations.addAll(clean); next = page.next; failed = false
-                MessagesRepository.setUnread(clean.count { !it.read })
+                val preserveOlder = quiet && (hasOlderPage || loadingMore)
+                val merged = if (preserveOlder) mergeInboxRefresh(clean, conversations) else clean
+                conversations.clear(); conversations.addAll(merged); failed = false
+                if (!preserveOlder) {
+                    next = page.next
+                    hasOlderPage = false
+                }
             }
-            .onFailure { if (!quiet && gen == reloadGeneration) failed = true }
+            .onFailure {
+                if (it is CancellationException) throw it
+                if (!quiet && gen == reloadGeneration) failed = true
+            }
         if (gen == reloadGeneration) loading = false
+        if (!quiet) MessagesRepository.refreshUnread()
     }
 
     LaunchedEffect(myId) {
@@ -153,12 +168,13 @@ fun InboxScreen(
         val more = next
         if (nearEnd && more != null && !loadingMore) {
             loadingMore = true
-            val gen = reloadGeneration
+            val gen = paginationGeneration
             runCatching { MessagesRepository.conversations(myId, more) }.onSuccess { page ->
-                if (gen == reloadGeneration) {
+                if (gen == paginationGeneration) {
                     val known = conversations.mapTo(HashSet()) { it.id }
                     conversations.addAll(MessagesRepository.deduplicateConversations(page.items).filter { it.id !in known })
-                    next = page.next
+                    next = page.next?.takeIf { it != more }
+                    hasOlderPage = true
                 }
             }
             loadingMore = false
@@ -317,6 +333,10 @@ fun InboxScreen(
         }
     }
 }
+
+/** Fresh rows replace their old versions, but the quietly refreshed prefix does not discard loaded history. */
+internal fun mergeInboxRefresh(fresh: List<Conversation>, loaded: List<Conversation>): List<Conversation> =
+    (fresh + loaded).distinctBy { it.id }
 
 internal fun visibleInboxConversations(
     conversations: List<Conversation>,

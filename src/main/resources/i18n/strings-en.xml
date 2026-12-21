@@ -4203,6 +4203,8 @@
     <string name="messages_send_to_new">New conversation</string>
     <string name="messages_send_to_note">Add a few words (optional)</string>
     <string name="messages_sent_to">Sent to %1$s</string>
+    <string name="messages_send_failed_to">Couldn\'t send to %1$s.</string>
+    <string name="messages_more_conversations">Load older conversations</string>
     <string name="messages_send_failed">Couldn\'t send it</string>
     <string name="messages_send_to_count">Send to %1$d</string>
     <string name="profile_your_profile">Your profile</string>
