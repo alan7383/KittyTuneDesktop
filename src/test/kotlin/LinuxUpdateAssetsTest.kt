@@ -9,6 +9,12 @@ class LinuxUpdateAssetsTest {
     private fun choose(arch: String, family: LinuxPackageFamily, vararg names: String) =
         selectLinuxUpdateAsset(names.map(::asset), arch, family)?.name
 
+    @Test fun portableInstallNeverSelectsANativePackage() {
+        val assets = listOf(asset("KittyTune-x86_64.AppImage"), asset("KittyTune-amd64.deb"))
+        assertEquals(assets.first(), selectLinuxUpdateAsset(assets, "amd64", LinuxPackageFamily.DEBIAN, portable = true))
+        assertNull(selectLinuxUpdateAsset(assets.drop(1), "amd64", LinuxPackageFamily.DEBIAN, portable = true))
+    }
+
     @Test fun unknownDistroChoosesTheMatchingAppImageArchitecture() {
         assertEquals("KittyTune-x86_64.AppImage", choose("amd64", LinuxPackageFamily.OTHER, "KittyTune-aarch64.AppImage", "KittyTune-x86_64.AppImage"))
         assertEquals("KittyTune-aarch64.AppImage", choose("arm64", LinuxPackageFamily.OTHER, "KittyTune-x86_64.AppImage", "KittyTune-aarch64.AppImage"))
