@@ -132,6 +132,42 @@ class BufferedAudioOutputTest {
     }
 
     @Test
+    fun brokenOutputUnblocksProducerAndReportsOriginalFailure() {
+        val attemptedWrite = CountDownLatch(1)
+        val mayFail = CountDownLatch(1)
+        val finished = CountDownLatch(1)
+        val cause = IllegalStateException("Output device disconnected")
+        val caught = AtomicReference<Throwable?>()
+        val line = FakeSourceDataLine(capacityBytes = 32) { _, _ ->
+            attemptedWrite.countDown()
+            check(mayFail.await(2, TimeUnit.SECONDS))
+            throw cause
+        }
+        val output = BufferedAudioOutput(line, 2, OutputGainStage(44100, 2), { 1f }, ringFrames = 16, chunkFrames = 8)
+        val block = ShortArray(1024) { 1234 }
+        val producer = Thread {
+            try {
+                output.write(block, block.size)
+            } catch (t: Throwable) {
+                caught.set(t)
+            } finally {
+                finished.countDown()
+            }
+        }.apply { isDaemon = true; start() }
+        try {
+            assertTrue("Fake line must receive audio", attemptedWrite.await(2, TimeUnit.SECONDS))
+            mayFail.countDown()
+            assertTrue("Producer must not wait on a ring with no writer", finished.await(1, TimeUnit.SECONDS))
+            assertEquals(cause, caught.get()?.cause)
+            org.junit.Assert.assertThrows(java.io.IOException::class.java) { output.write(block, block.size) }
+        } finally {
+            mayFail.countDown()
+            output.close(drain = false)
+            producer.join(500)
+        }
+    }
+
+    @Test
     fun flushClearsQueuedAudioAndUnblocksFullWriter() {
         val started = CountDownLatch(1)
         val line = FakeSourceDataLine(capacityBytes = 4096)

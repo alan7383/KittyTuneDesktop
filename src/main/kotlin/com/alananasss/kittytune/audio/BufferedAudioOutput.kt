@@ -1,5 +1,6 @@
 package com.alananasss.kittytune.audio
 
+import java.io.IOException
 import javax.sound.sampled.SourceDataLine
 
 /**
@@ -45,6 +46,7 @@ internal class BufferedAudioOutput(
     private var aborted = false
     private var closed = false
     private var lineClosed = false
+    private var terminalWriteFailure: Exception? = null // guarded by lock
 
     private val writerThread = Thread(::runWriter, "KittyTune-AudioWriter").apply {
         isDaemon = true
@@ -82,7 +84,8 @@ internal class BufferedAudioOutput(
 
     /**
      * Appends [count] interleaved pre-gain PCM samples from [samples], blocking only while the
-     * ring buffer is full. Returns early if closed/aborted or [shouldCancel] turns true.
+     * ring buffer is full. Returns early on intentional close/abort or [shouldCancel].
+     * A failed hardware writer wakes producers and reports the failure to the decoder.
      */
     fun write(samples: ShortArray, count: Int, shouldCancel: () -> Boolean = { false }) {
         val alignedCount = (count / channels) * channels
@@ -90,7 +93,9 @@ internal class BufferedAudioOutput(
         while (offset < alignedCount) {
             if (shouldCancel()) return
             synchronized(lock) {
-                if (aborted || draining || closed || shouldCancel()) return
+                if (shouldCancel()) return
+                terminalWriteFailure?.let { throw IOException("Audio output stopped accepting samples", it) }
+                if (aborted || draining || closed) return
                 val free = ring.size - bufferedSamples
                 if (free < channels) {
                     try {
@@ -235,7 +240,15 @@ internal class BufferedAudioOutput(
                 if (aborted || gen != flushGeneration) continue
                 try {
                     line.write(scratchBytes, 0, bytes)
-                } catch (_: Exception) {
+                } catch (failure: Exception) {
+                    synchronized(lock) {
+                        if (!aborted && !closed) {
+                            terminalWriteFailure = failure
+                            aborted = true
+                            bufferedSamples = 0
+                            lock.notifyAll()
+                        }
+                    }
                     return
                 }
             }
