@@ -1242,6 +1242,8 @@ class AudioEngine(private val isolated: Boolean = false) {
 
             val outBuf = ShortArray(8192)
             var decodedAudio = false
+            // A JavaCV Frame is reusable. Keep the seek landing only until the next grab.
+            val landing = SeekLandingFrame<Frame>()
 
             while (!stopFlag && activeWorkerId == workerId) {
                 if (pendingDeviceSwap) {
@@ -1253,6 +1255,8 @@ class AudioEngine(private val isolated: Boolean = false) {
 
                 val request = seekRequest.get()
                 if (request != null) {
+                    landing.clear()
+                    var accepted: Frame? = null
                     val seek = request.positionMs
                     val targetTimestamp = seek * 1000L
                     fun isCurrentSeek() = !stopFlag && activeWorkerId == workerId && seekRequest.get() === request
@@ -1358,11 +1362,7 @@ class AudioEngine(private val isolated: Boolean = false) {
                             // Accept frame if timestamp is within ~1 audio frame (25ms) of target or past it,
                             // or if timestamps stop advancing (e.g. malformed stream without PTS)
                             if (ts >= targetTimestamp - 25_000L || (lastTs != Long.MIN_VALUE && ts <= lastTs)) {
-                                val samples = f.samples
-                                if (samples != null) {
-                                    decodedAudio = true
-                                    pushFrame(samples, f.audioChannels)
-                                }
+                                accepted = f
                                 break
                             }
                             lastTs = ts
@@ -1375,11 +1375,7 @@ class AudioEngine(private val isolated: Boolean = false) {
                             // 1500 frames corresponds to ~35-40s of audio, ensuring we safely prune
                             // even large HLS segments while preventing infinite loop on broken streams
                             if (droppedCount > 1500) {
-                                val samples = f?.samples
-                                if (samples != null) {
-                                    decodedAudio = true
-                                    pushFrame(samples, f.audioChannels)
-                                }
+                                accepted = f
                                 break
                             }
                         }
@@ -1397,7 +1393,7 @@ class AudioEngine(private val isolated: Boolean = false) {
                     liveBeat.onFlush(seek.toDouble())
                     localOutput?.flush()
                     outputGain.reset()
-                    if (!seekRequest.compareAndSet(request, null)) continue
+                    if (!landing.commit(accepted) { seekRequest.compareAndSet(request, null) }) continue
 
                     if (request.warmUp && paused) {
                         // The pause clock measures how long it has been since the stream was known
@@ -1422,7 +1418,7 @@ class AudioEngine(private val isolated: Boolean = false) {
                 var frame: Frame? = null
                 var readError = false
                 try {
-                    frame = grabber?.grabSamples()
+                    frame = landing.next { grabber?.grabSamples() }
                 } catch (e: Exception) {
                     Logger.e("AudioEngine", "Read error from grabber: ${e.message}")
                     readError = true
