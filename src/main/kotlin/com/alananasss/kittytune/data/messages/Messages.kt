@@ -185,18 +185,59 @@ object MessagesRepository {
     )
 
     private fun ApiConversation.toConversation(myId: Long): Conversation? {
-        val id = id ?: return null
+        val id = id?.trim()?.takeIf { it.isNotEmpty() } ?: return null
         val people = between.orEmpty().mapNotNull { it.toUser() }
         val other = people.firstOrNull { it.id != myId }
             ?: lastMessage?.sender?.toUser()?.takeIf { it.id != myId }
         return Conversation(id, other, lastMessage?.toMessage(), read)
     }
 
+    /**
+     * Collapses duplicate conversations sharing the same [Conversation.id] (SoundCloud's
+     * `/conversations` endpoint can return duplicate entries in a collection for some accounts),
+     * keeping the freshest message and preserving unread state.
+     */
+    internal fun deduplicateConversations(items: List<Conversation>): List<Conversation> {
+        if (items.size <= 1) return items
+        val byId = LinkedHashMap<String, Conversation>(items.size)
+        for (item in items) {
+            val existing = byId[item.id]
+            if (existing == null) {
+                byId[item.id] = item
+            } else {
+                val existingTs = existing.lastMessage?.sentAtMs ?: 0L
+                val incomingTs = item.lastMessage?.sentAtMs ?: 0L
+                val keep = when {
+                    incomingTs > existingTs -> item
+                    incomingTs < existingTs -> existing
+                    !item.read && existing.read -> item
+                    else -> existing
+                }
+                byId[item.id] = if (keep.read && (!existing.read || !item.read)) keep.copy(read = false) else keep
+            }
+        }
+        return byId.values.toList()
+    }
+
+    /** Collapses duplicate messages sharing the same [ChatMessage.urn], preserving list order. */
+    internal fun deduplicateMessages(items: List<ChatMessage>): List<ChatMessage> {
+        if (items.size <= 1) return items
+        return items.distinctBy { it.urn }
+    }
+
     // ── Inbox ──
+
+    internal fun mapConversationsPage(page: ApiConversationPage, myId: Long): Page<Conversation> {
+        val items = deduplicateConversations(page.collection.orEmpty().mapNotNull { it.toConversation(myId) })
+        return Page(items, page.links?.next?.href)
+    }
+
+    internal fun mapMessagesPage(page: ApiMessagePage): Page<ChatMessage> =
+        Page(deduplicateMessages(page.collection.orEmpty().map { it.toMessage() }), page.links?.next?.href)
 
     suspend fun conversations(myId: Long, next: String? = null): Page<Conversation> = withContext(Dispatchers.IO) {
         val page = if (next != null) api.getConversationsPage(next) else api.getConversations(limit = 30)
-        Page(page.collection.orEmpty().mapNotNull { it.toConversation(myId) }, page.links?.next?.href)
+        mapConversationsPage(page, myId)
     }
 
     internal fun setUnread(count: Int) { _unread.value = count }
@@ -204,7 +245,11 @@ object MessagesRepository {
     /** Asks how many conversations are unread, for the badge on the profile's Messages button. */
     suspend fun refreshUnread(): Int {
         val count = withContext(Dispatchers.IO) {
-            runCatching { api.getUnreadConversations().collection.orEmpty().size }.getOrNull()
+            runCatching {
+                api.getUnreadConversations().collection.orEmpty()
+                    .distinctBy { it.id?.trim()?.takeIf(String::isNotEmpty) ?: System.identityHashCode(it).toString() }
+                    .size
+            }.getOrNull()
         } ?: return _unread.value
         _unread.value = count
         return count
@@ -215,7 +260,7 @@ object MessagesRepository {
     /** [conversation] is a conversation id or the other person's user id. Newest first. */
     suspend fun messages(conversation: String, next: String? = null): Page<ChatMessage> = withContext(Dispatchers.IO) {
         val page = if (next != null) api.getMessagesPage(next) else api.getConversationMessages(conversation, limit = 30)
-        Page(page.collection.orEmpty().map { it.toMessage() }, page.links?.next?.href)
+        mapMessagesPage(page)
     }
 
     suspend fun send(conversation: String, text: String): SendResult = withContext(Dispatchers.IO) {

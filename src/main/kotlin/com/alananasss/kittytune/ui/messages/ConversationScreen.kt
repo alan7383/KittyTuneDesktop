@@ -104,7 +104,7 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
 /** One line of the conversation as drawn: a message with its place in its group, or the day it was sent. */
-private sealed interface ChatEntry {
+internal sealed interface ChatEntry {
     val key: String
     data class Bubble(val message: ChatMessage, val mine: Boolean, val joinedAbove: Boolean, val joinedBelow: Boolean) : ChatEntry {
         override val key get() = message.urn
@@ -158,7 +158,7 @@ fun ConversationScreen(
 
     fun merge(newest: List<ChatMessage>) {
         val known = messages.mapTo(HashSet()) { it.urn }
-        val fresh = newest.filter { it.urn !in known }
+        val fresh = MessagesRepository.deduplicateMessages(newest).filter { it.urn !in known }
         if (fresh.isEmpty()) return
         // Ours, sent from here, come back from the server with their real urn: drop the stand-in of the same words.
         fresh.forEach { f -> messages.removeAll { it.pending && it.text == f.text && f.senderId == myId } }
@@ -172,7 +172,7 @@ fun ConversationScreen(
             launch { canSend = MessagesRepository.canSend(id) }
         }
         runCatching { MessagesRepository.messages(target) }.onSuccess { page ->
-            messages.clear(); messages.addAll(page.items); next = page.next
+            messages.clear(); messages.addAll(MessagesRepository.deduplicateMessages(page.items)); next = page.next
         }
         loading = false
         conversationId?.let { MessagesRepository.markRead(it) }
@@ -195,7 +195,7 @@ fun ConversationScreen(
             loadingOlder = true
             runCatching { MessagesRepository.messages(target, more) }.onSuccess { page ->
                 val known = messages.mapTo(HashSet()) { it.urn }
-                messages.addAll(page.items.filter { it.urn !in known }); next = page.next
+                messages.addAll(MessagesRepository.deduplicateMessages(page.items).filter { it.urn !in known }); next = page.next
             }
             loadingOlder = false
         }
@@ -211,9 +211,13 @@ fun ConversationScreen(
             listState.animateScrollToItem(0)
             when (val result = MessagesRepository.send(otherId?.toString() ?: target, words)) {
                 is SendResult.Sent -> {
+                    val sentUrn = result.urn
+                    if (sentUrn != null) {
+                        messages.removeAll { it.urn == sentUrn && it.urn != standIn.urn }
+                    }
                     val i = messages.indexOfFirst { it.urn == standIn.urn }
-                    if (i >= 0) messages[i] = standIn.copy(urn = result.urn ?: standIn.urn, pending = result.urn == null)
-                    if (result.urn == null) {
+                    if (i >= 0) messages[i] = standIn.copy(urn = sentUrn ?: standIn.urn, pending = sentUrn == null)
+                    if (sentUrn == null) {
                         // Sent, but the answer had no urn: the next refresh brings the real one.
                         messages.removeAll { it.urn == standIn.urn }
                         runCatching { MessagesRepository.messages(target) }.onSuccess { merge(it.items) }
@@ -292,16 +296,19 @@ private fun dayLabel(day: LocalDate): String {
 }
 
 /** Newest first, as the reversed list wants it: each message knows whether its neighbours belong to its group. */
-private fun buildEntries(messages: List<ChatMessage>, myId: Long): List<ChatEntry> {
-    val out = ArrayList<ChatEntry>(messages.size + 8)
-    messages.forEachIndexed { i, m ->
-        val newer = messages.getOrNull(i - 1)
-        val older = messages.getOrNull(i + 1)
+internal fun buildEntries(messages: List<ChatMessage>, myId: Long): List<ChatEntry> {
+    val deduped = MessagesRepository.deduplicateMessages(messages)
+    val out = ArrayList<ChatEntry>(deduped.size + 8)
+    val seenDays = HashSet<LocalDate>()
+    deduped.forEachIndexed { i, m ->
+        val newer = deduped.getOrNull(i - 1)
+        val older = deduped.getOrNull(i + 1)
         fun together(a: ChatMessage?, b: ChatMessage) = a != null && a.senderId == b.senderId &&
             kotlin.math.abs(a.sentAtMs - b.sentAtMs) < GROUP_WINDOW_MS && dayOf(a.sentAtMs) == dayOf(b.sentAtMs)
         out += ChatEntry.Bubble(m, m.senderId == myId, joinedAbove = together(older, m), joinedBelow = together(newer, m))
-        if (older == null || dayOf(older.sentAtMs) != dayOf(m.sentAtMs)) {
-            if (m.sentAtMs > 0) out += ChatEntry.Day(dayLabel(dayOf(m.sentAtMs)), "day:${dayOf(m.sentAtMs)}")
+        if (m.sentAtMs > 0 && (older == null || dayOf(older.sentAtMs) != dayOf(m.sentAtMs))) {
+            val day = dayOf(m.sentAtMs)
+            if (seenDays.add(day)) out += ChatEntry.Day(dayLabel(day), "day:$day")
         }
     }
     return out

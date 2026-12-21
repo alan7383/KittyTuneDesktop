@@ -54,7 +54,7 @@ object MessagesNotifier {
             myId = withContext(Dispatchers.IO) { runCatching { api.getMePreferMobile().id }.getOrNull() } ?: return
         }
         val unread = withContext(Dispatchers.IO) { api.getUnreadConversations() }.collection.orEmpty()
-        MessagesRepository.setUnread(unread.size)
+        MessagesRepository.setUnread(unread.distinctBy { it.id?.trim()?.takeIf(String::isNotEmpty) ?: System.identityHashCode(it).toString() }.size)
         val fresh = unread.mapNotNull { c ->
             val id = c.id ?: return@mapNotNull null
             val last = c.lastMessage ?: return@mapNotNull null

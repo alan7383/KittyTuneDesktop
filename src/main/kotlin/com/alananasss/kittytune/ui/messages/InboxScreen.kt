@@ -111,6 +111,7 @@ fun InboxScreen(
     var next by remember { mutableStateOf<String?>(null) }
     var loading by remember { mutableStateOf(true) }
     var loadingMore by remember { mutableStateOf(false) }
+    var reloadGeneration by remember { mutableStateOf(0) }
     var failed by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
     var filter by remember { mutableStateOf(InboxFilter.ALL) }
@@ -120,13 +121,16 @@ fun InboxScreen(
 
     suspend fun reload(quiet: Boolean) {
         if (!quiet) loading = true
+        val gen = ++reloadGeneration
         runCatching { MessagesRepository.conversations(myId) }
             .onSuccess { page ->
-                conversations.clear(); conversations.addAll(page.items); next = page.next; failed = false
-                MessagesRepository.setUnread(page.items.count { !it.read })
+                if (gen != reloadGeneration) return@onSuccess
+                val clean = MessagesRepository.deduplicateConversations(page.items)
+                conversations.clear(); conversations.addAll(clean); next = page.next; failed = false
+                MessagesRepository.setUnread(clean.count { !it.read })
             }
-            .onFailure { if (!quiet) failed = true }
-        loading = false
+            .onFailure { if (!quiet && gen == reloadGeneration) failed = true }
+        if (gen == reloadGeneration) loading = false
     }
 
     LaunchedEffect(myId) {
@@ -140,11 +144,7 @@ fun InboxScreen(
 
     val shown by remember {
         derivedStateOf {
-            conversations.filter { c ->
-                (filter == InboxFilter.ALL || !c.read) &&
-                    (query.isBlank() || c.other?.username?.contains(query, ignoreCase = true) == true ||
-                        c.lastMessage?.text?.contains(query, ignoreCase = true) == true)
-            }
+            visibleInboxConversations(conversations, filter == InboxFilter.UNREAD, query)
         }
     }
     val listState = rememberLazyListState()
@@ -153,9 +153,13 @@ fun InboxScreen(
         val more = next
         if (nearEnd && more != null && !loadingMore) {
             loadingMore = true
+            val gen = reloadGeneration
             runCatching { MessagesRepository.conversations(myId, more) }.onSuccess { page ->
-                val known = conversations.mapTo(HashSet()) { it.id }
-                conversations.addAll(page.items.filter { it.id !in known }); next = page.next
+                if (gen == reloadGeneration) {
+                    val known = conversations.mapTo(HashSet()) { it.id }
+                    conversations.addAll(MessagesRepository.deduplicateConversations(page.items).filter { it.id !in known })
+                    next = page.next
+                }
             }
             loadingMore = false
         }
@@ -297,7 +301,7 @@ fun InboxScreen(
                     if (query.isNotBlank() || filter == InboxFilter.UNREAD) InboxEmpty(str("messages_nothing_found"), null)
                     else InboxEmpty(str("messages_empty"), str("messages_empty_sub"))
                 }
-                else -> itemsIndexed(shown, key = { _, c -> c.id }) { index, conversation ->
+                else -> itemsIndexed(shown, key = { _, c -> "conv:${c.id}" }) { index, conversation ->
                     ConversationRow(
                         conversation = conversation,
                         myId = myId,
@@ -314,8 +318,21 @@ fun InboxScreen(
     }
 }
 
+internal fun visibleInboxConversations(
+    conversations: List<Conversation>,
+    unreadOnly: Boolean,
+    query: String,
+): List<Conversation> = conversations.asSequence()
+    .filter { c ->
+        (!unreadOnly || !c.read) &&
+            (query.isBlank() || c.other?.username?.contains(query, ignoreCase = true) == true ||
+                c.lastMessage?.text?.contains(query, ignoreCase = true) == true)
+    }
+    .distinctBy { it.id }
+    .toList()
+
 @Composable
-private fun ConversationRow(conversation: Conversation, myId: Long, shape: androidx.compose.ui.graphics.Shape, onClick: () -> Unit, modifier: Modifier) {
+internal fun ConversationRow(conversation: Conversation, myId: Long, shape: androidx.compose.ui.graphics.Shape, onClick: () -> Unit, modifier: Modifier) {
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
     val scheme = MaterialTheme.colorScheme

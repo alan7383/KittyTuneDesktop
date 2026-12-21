@@ -112,7 +112,7 @@ private fun SendToDialog(item: ShareInMessage, myId: Long, onDismiss: () -> Unit
 
     LaunchedEffect(myId) {
         runCatching { MessagesRepository.conversations(myId) }.onSuccess { page ->
-            conversations.addAll(page.items.mapNotNull { c -> c.other?.let { Recipient(it, c.id, true) } })
+            conversations.addAll(MessagesRepository.deduplicateConversations(page.items).mapNotNull { c -> c.other?.let { Recipient(it, c.id, true) } })
         }
         loading = false
     }
@@ -126,15 +126,18 @@ private fun SendToDialog(item: ShareInMessage, myId: Long, onDismiss: () -> Unit
         val users = runCatching { RetrofitClient.create().searchUsers(name, limit = 12).collection }.getOrDefault(emptyList())
         val known = conversations.mapTo(HashSet()) { it.user.id }
         found.addAll(
-            users.filter { it.id != myId && it.id !in known }.map {
-                Recipient(MessageUser(it.id, it.username.orEmpty(), it.avatarUrl, it.permalink, it.verified, it.followersCount), it.id.toString(), false)
-            }
+            users.filter { it.id != myId && it.id !in known }
+                .distinctBy { it.id }
+                .map {
+                    Recipient(MessageUser(it.id, it.username.orEmpty(), it.avatarUrl, it.permalink, it.verified, it.followersCount), it.id.toString(), false)
+                }
         )
         searching = false
     }
 
     val filter = query.trim().removePrefix("@").trim()
-    val shown = conversations.filter { filter.isEmpty() || it.user.username.contains(filter, ignoreCase = true) } + found
+    val shown = (conversations.filter { filter.isEmpty() || it.user.username.contains(filter, ignoreCase = true) } + found)
+        .distinctBy { it.target }
 
     EscapableAlertDialog(
         onDismissRequest = { if (!sending) onDismiss() },
@@ -178,7 +181,7 @@ private fun SendToDialog(item: ShareInMessage, myId: Long, onDismiss: () -> Unit
                             modifier = Modifier.padding(16.dp),
                         )
                         else -> LazyColumn(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            itemsIndexed(shown, key = { _, r -> r.target }) { index, r ->
+                            itemsIndexed(shown, key = { _, r -> "recipient:${if (r.conversation) "c" else "u"}:${r.target}" }) { index, r ->
                                 val selected = picked.any { it.target == r.target }
                                 val firstNew = !r.conversation && (index == 0 || shown[index - 1].conversation)
                                 if (firstNew) {
