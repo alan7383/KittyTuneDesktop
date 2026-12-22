@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -179,12 +180,14 @@ fun PlayerBar(
             floatLook.isTranslucent -> MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.88f)
             else -> MaterialTheme.colorScheme.surfaceContainerHigh
         },
+        // A see-through container matches no colour role, so Material cannot work this one out.
+        contentColor = MaterialTheme.colorScheme.onSurface,
         border = if (isFloating) {
             androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.22f))
         } else null,
         shadowElevation = if (isFloating) 18.dp else 0.dp,
     ) {
-        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+        BoxWithConstraints(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             val barWidth = maxWidth
             val isCompact = barWidth < 900.dp
             val isVeryCompact = barWidth < 740.dp
@@ -399,7 +402,8 @@ fun PlayerBar(
 
                 // --- center: transport + progress ------------------------------------------
                 Column(
-                    modifier = Modifier.widthIn(min = centerMin, max = maxOf(centerMin, if (isVeryCompact) centerMin else centerMax)),
+                    // The seek bar is thinner than its row, so the pair looks centred a little below its middle.
+                    modifier = Modifier.widthIn(min = centerMin, max = maxOf(centerMin, if (isVeryCompact) centerMin else centerMax)).padding(top = 4.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Row(
@@ -876,6 +880,9 @@ private fun PlaybackProgressRow(vm: PlayerViewModel) {
             showRemaining = showRemaining,
             onToggleRemaining = { PlayerPreferences().setShowRemainingTime(it) },
             slider = slider,
+            // A slider asks for 48 dp. With the 42 dp buttons above, that was taller than the bar itself, and the
+            // buttons ended up against its top edge.
+            modifier = Modifier.height(28.dp),
         )
     }
 }
