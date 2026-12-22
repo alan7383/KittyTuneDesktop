@@ -1724,6 +1724,7 @@ object DownloadManager {
     }
 
     internal suspend fun downloadFileToStream(url: String, outputStream: OutputStream, onProgress: (Int) -> Unit) {
+        if (YoutubeAudioResolver.download(url, client, outputStream, onProgress)) return
         val request = Request.Builder()
             .url(url)
             .header("User-Agent", com.alananasss.kittytune.utils.Config.USER_AGENT)

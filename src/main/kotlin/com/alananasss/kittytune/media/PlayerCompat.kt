@@ -472,7 +472,8 @@ class Player {
 
     private fun expectedDuration(track: com.alananasss.kittytune.domain.Track?): Long? = when {
         track == null -> null
-        track.source == "local" || track.id < 0L -> -1L
+        // A YouTube song can have a negative id too: only without another source does it mean the user's own file.
+        track.source == "local" || (track.id < 0L && (track.source.isNullOrBlank() || track.source == "soundcloud")) -> -1L
         else -> track.effectiveFullDurationMs
     }
 
