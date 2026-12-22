@@ -103,8 +103,6 @@ class FxAudioProcessor : BaseAudioProcessor() {
     }
 
     private var history = Array(2) { History() }
-    private var frame = FloatArray(2)
-    private var gain = 1f
     private var primed = false
     @Volatile private var muffled = false
     @Volatile private var boost = false
@@ -118,7 +116,7 @@ class FxAudioProcessor : BaseAudioProcessor() {
 
     fun setBassBoostGain(normalizedIntensity: Float) {
         val v = normalizedIntensity.coerceIn(0f, 5f)
-        targetGain = if (v < 1f) 16f * v else 4f + v * 12f
+        targetGain = if (v == 0f) 0f else 4f + v * 12f
     }
 
     fun setMuffledCutoff(normalizedIntensity: Float) {
@@ -137,8 +135,6 @@ class FxAudioProcessor : BaseAudioProcessor() {
 
     private fun resetStates() {
         history = Array(inputAudioFormat.channelCount.coerceAtLeast(1)) { History() }
-        frame = FloatArray(history.size)
-        gain = 1f
         primed = false
     }
 
@@ -161,7 +157,9 @@ class FxAudioProcessor : BaseAudioProcessor() {
         }
 
         if (isBassBoost) {
-            val f0 = 100f
+            // 200 Hz, not 100: the filter used to run over interleaved stereo, which doubled its corner. That fuller
+            // bass is the sound of this effect, so it is kept now that each channel has its own filter.
+            val f0 = 200f
             val gain = bassBoostGain
             val S = 1f
             val A = Math.pow(10.0, gain / 40.0).toFloat()
@@ -184,7 +182,7 @@ class FxAudioProcessor : BaseAudioProcessor() {
         val remaining = inputBuffer.remaining()
         if (remaining == 0) return
 
-        val mix = if (primed) (remaining / (frame.size * 2f) / (inputAudioFormat.sampleRate * 0.005f)).coerceAtMost(1f) else 1f
+        val mix = if (primed) (remaining / (history.size * 2f) / (inputAudioFormat.sampleRate * 0.005f)).coerceAtMost(1f) else 1f
         val db = if (mix == 1f || targetGain == 0f) targetGain else bassBoostGain + (targetGain - bassBoostGain) * mix
         val cutoff = if (mix == 1f) targetCutoff else muffledCutoff + (targetCutoff - muffledCutoff) * mix
         val low = muffled
@@ -207,17 +205,12 @@ class FxAudioProcessor : BaseAudioProcessor() {
         val buffer = replaceOutputBuffer(remaining)
 
         primed = true
-        val release = 1f / (0.05f * inputAudioFormat.sampleRate)
+        // Clipped on purpose: a limiter here turned the whole song down on every bass hit, and the punch went with it.
         while (inputBuffer.remaining() >= 2) {
-            val count = minOf(frame.size, inputBuffer.remaining() / 2)
-            var peak = 0f
-            for (channel in 0 until count) {
+            for (channel in 0 until minOf(history.size, inputBuffer.remaining() / 2)) {
                 val value = history[channel].filter(inputBuffer.getShort().toFloat())
-                frame[channel] = value
-                peak = maxOf(peak, kotlin.math.abs(value))
+                buffer.putShort(value.coerceIn(Short.MIN_VALUE.toFloat(), Short.MAX_VALUE.toFloat()).toInt().toShort())
             }
-            gain = minOf(gain + release, 1f, 32767f / peak.coerceAtLeast(1f))
-            for (channel in 0 until count) buffer.putShort((frame[channel] * gain).toInt().toShort())
         }
         buffer.flip()
     }

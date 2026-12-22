@@ -16,6 +16,45 @@ import kotlin.math.*
 class StereoRackTest {
     private fun song(id: Long) = Track(id, "song$id", null, 1000L, null)
 
+    /** The bass boost as it sounded up to 2.1: one filter run over interleaved stereo, hard clipped. */
+    private fun classicBassBoost(input: ShortArray, intensity: Float, rate: Int): ShortArray {
+        val a = 10.0.pow((4 + intensity * 12) / 40.0)
+        val w = 2 * PI * 100 / rate
+        val c = cos(w)
+        val beta = 2 * sqrt(a) * (sin(w) / 2 * sqrt(2.0))
+        val a0 = (a + 1) + (a - 1) * c + beta
+        val b0 = a * ((a + 1) - (a - 1) * c + beta) / a0
+        val b1 = 2 * a * ((a - 1) - (a + 1) * c) / a0
+        val b2 = a * ((a + 1) - (a - 1) * c - beta) / a0
+        val a1 = -2 * ((a - 1) + (a + 1) * c) / a0
+        val a2 = ((a + 1) + (a - 1) * c - beta) / a0
+        var x1 = 0.0; var x2 = 0.0; var y1 = 0.0; var y2 = 0.0
+        return ShortArray(input.size) { i ->
+            val x = input[i].toDouble()
+            val y = b0 * x + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2
+            x2 = x1; x1 = x; y2 = y1; y1 = y
+            y.coerceIn(-32768.0, 32767.0).toInt().toShort()
+        }
+    }
+
+    @Test fun `bass boost keeps its classic sound`() {
+        fun level(pcm: ShortArray) = 20 * log10(sqrt(pcm.drop(pcm.size / 2).sumOf { it.toDouble() * it } / (pcm.size / 2)))
+        for (rate in listOf(44100, 48000)) for (intensity in listOf(0.25f, 0.5f, 1f, 2f, 5f)) for (hz in listOf(40, 60, 100, 150, 200, 300, 1000)) {
+            val input = ShortArray(rate) { i -> (6000 * sin(2 * PI * hz * (i / 2) / rate)).toInt().toShort() }
+            val fx = FxAudioProcessor()
+            fx.setEffects(false, true)
+            fx.setBassBoostGain(intensity)
+            fx.configure(AudioFormat(rate, 2))
+            fx.flush()
+            val bytes = ByteBuffer.allocate(input.size * 2).order(ByteOrder.nativeOrder())
+            bytes.asShortBuffer().put(input)
+            fx.queueInput(bytes)
+            val pcm = fx.getOutput().order(ByteOrder.nativeOrder()).asShortBuffer()
+            val out = ShortArray(pcm.remaining()).also { pcm.get(it) }
+            assertEquals("$rate Hz, $intensity, $hz Hz", level(classicBassBoost(input, intensity, rate)), level(out), 0.3)
+        }
+    }
+
     @Test fun stereo() {
         val fx = FxAudioProcessor()
         val distortion = EarrapeAudioProcessor()
