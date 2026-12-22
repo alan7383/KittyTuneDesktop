@@ -72,6 +72,10 @@ class AudioEngine(private val isolated: Boolean = false) {
     var onCompletion: (() -> Unit)? = null
     var onError: ((Throwable) -> Unit)? = null
 
+    /** The length the track's service gives, see [com.alananasss.kittytune.data.AudioFileCheck.endedTooEarly]. */
+    @Volatile
+    private var expectedDurationMs: Long? = null
+
     @Volatile
     var isPlaying: Boolean = false
         private set
@@ -353,9 +357,11 @@ class AudioEngine(private val isolated: Boolean = false) {
         headers: Map<String, String> = emptyMap(),
         startPositionMs: Long = 0L,
         trackId: Long? = null,
+        expectedDurationMs: Long? = null,
     ) {
         if (released) return
         stopInternal()
+        this.expectedDurationMs = expectedDurationMs
         // New track: restart AI collection from zero and drop the previous verdict,
         // mirroring the Android MusicManager resetForNewTrack + resetResult pair.
         aiDetection.resetForNewTrack()
@@ -1197,6 +1203,11 @@ class AudioEngine(private val isolated: Boolean = false) {
                 opening.startUnlocked()
                 grabber = opening
             } catch (e: Exception) {
+                // A file that does not open will not open a second later: only a stream is worth asking again.
+                if (!SignedUrl.isNetworkUrl(activeUrl) && !activeUrl.contains(".m3u8")) {
+                    opening?.releaseUnlockedQuietly()
+                    throw e
+                }
                 // A dead URL that slipped past the check above (unsigned, or the CDN disagrees
                 // about the deadline). Re-resolve and retry a couple of times before handing the
                 // failure up: the owner's own error path is a full teardown and reload.
@@ -1239,6 +1250,7 @@ class AudioEngine(private val isolated: Boolean = false) {
 
             val outBuf = ShortArray(8192)
             var decodedAudio = false
+            var localReadErrorMs = -1L
 
             while (!stopFlag && activeWorkerId == workerId) {
                 if (pendingDeviceSwap) {
@@ -1433,7 +1445,24 @@ class AudioEngine(private val isolated: Boolean = false) {
                             (durationMs > 0L && positionMs >= durationMs - 3000L) ||
                                 (!readError && durationMs <= 0L)
                             )
-                        if (isNearEnd) {
+                        val isLocalFile = !SignedUrl.isNetworkUrl(activeUrl) && !activeUrl.contains(".m3u8")
+                        // Opening a file again does not make it longer: what it holds is all there is, unlike a stream.
+                        val fileEnded = isLocalFile && decodedAudio && !readError
+                        if (fileEnded && !isNearEnd && com.alananasss.kittytune.data.AudioFileCheck
+                                .endedTooEarly(positionMs, durationMs, expectedDurationMs)
+                        ) {
+                            throw java.io.IOException("The audio file stops at $positionMs ms of $durationMs ms")
+                        }
+                        if (isLocalFile && !decodedAudio && (durationMs <= 0L || positionMs < durationMs - 3000L)) {
+                            throw java.io.IOException("The audio file holds nothing that can be played")
+                        }
+                        if (isLocalFile && readError) {
+                            if (localReadErrorMs >= 0L && positionMs <= localReadErrorMs + 1_000L) {
+                                throw java.io.IOException("The audio file cannot be read past $positionMs ms")
+                            }
+                            localReadErrorMs = positionMs
+                        }
+                        if (isNearEnd || fileEnded) {
                             drainStretcher(outBuf, localOutput)
                             setStateAsync(State.ENDED, workerId)
                             break

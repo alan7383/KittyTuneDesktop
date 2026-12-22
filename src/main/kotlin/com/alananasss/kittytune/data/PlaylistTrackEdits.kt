@@ -50,6 +50,46 @@ object PlaylistTrackEdits {
     fun isSoundCloudTrack(id: Long, source: String?): Boolean =
         id > 0 && (source.isNullOrBlank() || source.equals("soundcloud", ignoreCase = true))
 
+    /**
+     * [remote], the songs SoundCloud holds, with the songs of other services this device keeps in the playlist
+     * (issue #208). SoundCloud never sends those back, so a YouTube song added here counted but never showed.
+     *
+     * [localOrder] is every song this device knows in the playlist, in order. A song goes after the closest one
+     * before it that SoundCloud holds, else before the closest one after it, else at the end.
+     */
+    fun <T, L> mergeLocalTracks(
+        remote: List<T>,
+        remoteId: (T) -> Long,
+        localOrder: List<L>,
+        localId: (L) -> Long,
+        isLocalOnly: (L) -> Boolean,
+        convert: (L) -> T,
+    ): List<T> {
+        val held = remote.mapTo(HashSet(), remoteId)
+        if (localOrder.none { isLocalOnly(it) && localId(it) !in held }) return remote
+        val before = HashMap<Long, MutableList<T>>()
+        val after = HashMap<Long, MutableList<T>>()
+        val atEnd = mutableListOf<T>()
+        localOrder.forEachIndexed { i, local ->
+            if (!isLocalOnly(local) || localId(local) in held) return@forEachIndexed
+            val previous = (i - 1 downTo 0).firstOrNull { localId(localOrder[it]) in held }
+            val next = (i + 1..localOrder.lastIndex).firstOrNull { localId(localOrder[it]) in held }
+            when {
+                previous != null -> after.getOrPut(localId(localOrder[previous])) { mutableListOf() }
+                next != null -> before.getOrPut(localId(localOrder[next])) { mutableListOf() }
+                else -> atEnd
+            }.add(convert(local))
+        }
+        return buildList {
+            remote.forEach { track ->
+                before.remove(remoteId(track))?.let(::addAll)
+                add(track)
+                after.remove(remoteId(track))?.let(::addAll)
+            }
+            addAll(atEnd)
+        }
+    }
+
     /** Appends [newIds] that [remoteIds] does not already hold, up to [limit] tracks in all. */
     fun planAppend(remoteIds: List<Long>, newIds: List<Long>, limit: Int = MAX_TRACKS): AppendPlan {
         val merged = remoteIds.filter { it > 0 }.toMutableList()

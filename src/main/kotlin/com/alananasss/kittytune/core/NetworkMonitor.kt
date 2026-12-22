@@ -41,6 +41,9 @@ object NetworkMonitor {
         }
     }
 
+    /** Asks now instead of trusting the last probe, which can be old: none runs while the window is hidden. */
+    suspend fun check(): Boolean = kotlinx.coroutines.withContext(Dispatchers.IO) { probe() }.also { _isOnline.value = it }
+
     /** Cancels the probe loop. Currently unused in production, but available for testing. */
     fun stop() {
         probeJob?.cancel()

@@ -291,7 +291,7 @@ class Player {
 
                     val startPos = automixPlan?.incomingStartMs ?: 0L
                     engine.setVolume(0f)
-                    engine.setMediaItem(url, headers, startPos, nextTrack.id)
+                    engine.setMediaItem(url, headers, startPos, nextTrack.id, expectedDuration(nextTrack))
                     engine.prepare()
 
                     synchronized(this@Player) {
@@ -470,6 +470,12 @@ class Player {
         }
     }
 
+    private fun expectedDuration(track: com.alananasss.kittytune.domain.Track?): Long? = when {
+        track == null -> null
+        track.source == "local" || track.id < 0L -> -1L
+        else -> track.effectiveFullDurationMs
+    }
+
     private fun createEngine() = AudioEngine().also { engine ->
         lastEffectsState?.let(engine::applyEffects)
         lastEqualizerState?.let(engine::applyEqualizer)
@@ -523,7 +529,7 @@ class Player {
             }
             activeEngine.setVolume(volumeAmplitude)
             activeEngine.setTrackGainDb(trackGainDb)
-            activeEngine.setMediaItem(url, headers, startPositionMs, track?.id)
+            activeEngine.setMediaItem(url, headers, startPositionMs, track?.id, expectedDuration(track))
         } else {
             activeEngine.stop()
         }
@@ -702,7 +708,7 @@ class Player {
                                 newEngine.clearTrackLoudness()
                             }
 
-                            newEngine.setMediaItem(url, headers, startPositionMs, track?.id)
+                            newEngine.setMediaItem(url, headers, startPositionMs, track?.id, expectedDuration(track))
                             newEngine.prepare()
                         }
                     }
@@ -1053,7 +1059,7 @@ class Player {
                 engine.setVolume(volumeAmplitude)
                 engine.setTrackGainDb(trackGainDb)
                 if (engine.currentUrl != url) {
-                    engine.setMediaItem(url, headers, startPositionMs, currentMediaItem?.track?.id)
+                    engine.setMediaItem(url, headers, startPositionMs, currentMediaItem?.track?.id, expectedDuration(track))
                     engine.prepare()
                     if (playWhenReady) engine.play()
                 } else {

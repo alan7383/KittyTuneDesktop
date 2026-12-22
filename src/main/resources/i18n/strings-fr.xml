@@ -3219,6 +3219,8 @@
     <string name="drm_unavailable_toast_windows">🔒 Piste protégée : indisponible ici. Voir Réglages, Divers, Titres protégés</string>
     <string name="drm_download_failed">Piste protégée : le téléchargement a échoué. Vérifie le CDM dans Réglages, Divers</string>
     <string name="track_playback_unavailable">Impossible de lire ce morceau. Appuyez sur Lecture pour réessayer.</string>
+    <string name="track_playback_skipped">Impossible de lire « %1$s ». Passage au morceau suivant.</string>
+    <string name="playlist_already_added">Déjà dans cette playlist</string>
     <string name="download_offline_source_unavailable">Aucune source disponible pour télécharger cette piste hors ligne.</string>
     <!-- DRM: removing the WSL method -->
     <!-- DRM: protected tracks announcement and notices -->

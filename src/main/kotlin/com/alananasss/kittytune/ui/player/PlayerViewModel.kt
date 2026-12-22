@@ -2104,6 +2104,11 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
     /** Consecutive engine failures on the current track, bounding the retry in onPlayerError. */
     private var consecutivePlayerErrors = 0
     private var failedPlaybackKey: PlaybackTrackKey? = null
+
+    /** Songs passed over in a row because they could not be played, see [PlaybackFailureSkip]. */
+    private var skippedFailuresInARow = 0
+    private var playbackErrorPositionMs = 0L
+    private var playbackFailureJob: Job? = null
     private var mprisService: com.alananasss.kittytune.data.MprisService? = null
     private var windowsSmtcService: com.alananasss.kittytune.data.WindowsSmtcService? = null
     private var macNowPlayingService: MacNowPlayingService? = null
@@ -2151,6 +2156,12 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
          * Retries for one selection after an engine error, before leaving the track paused.
          */
         private const val MAX_CONSECUTIVE_PLAYER_RETRIES = 3
+
+        /** Played this far, a song ends the run of failures before it. */
+        private const val PLAYBACK_HEALTHY_MS = 3_000L
+
+        /** Played this far past an error, a song gets its retries back: a long mix can meet several. */
+        private const val RETRIES_RESTORED_MS = 30_000L
 
         /**
          * How often the queue's prefetched stream URLs are topped up. Well under the few
@@ -2318,18 +2329,28 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
             telemetryPauseJob?.cancel()
             SoundCloudTelemetryTracker.onPlaybackError(currentPosition)
             StreamResolver.evictStream(track)
+            playbackErrorPositionMs = currentPosition
 
             val message = error.message.orEmpty().lowercase()
             val retryable = error is java.io.IOException || listOf(
                 "403", "401", "network", "timeout", "connection", "format"
             ).any(message::contains)
-            if (retryable && MusicManager.playWhenReadyRequested &&
-                ++consecutivePlayerErrors <= MAX_CONSECUTIVE_PLAYER_RETRIES &&
-                _queue.getOrNull(index)?.playbackKey() == track.playbackKey()
-            ) {
-                playRobustly(index, startPosition = currentPosition)
-            } else {
-                reportPlaybackFailure(track)
+            val file = player.currentMediaItem?.uri?.let(::localAudioFile)
+            val position = currentPosition
+            playbackFailureJob?.cancel()
+            playbackFailureJob = viewModelScope.launch {
+                // The same file would fail the same way: leave it aside, so that the retry streams the song. One's own
+                // file has no other source, so there is nothing to retry.
+                val setAside = file != null && setAsideDamagedFile(track, file)
+                if (currentQueueIndex != index || currentTrack?.playbackKey() != track.playbackKey()) return@launch
+                if ((if (file == null) retryable else setAside) && MusicManager.playWhenReadyRequested &&
+                    ++consecutivePlayerErrors <= MAX_CONSECUTIVE_PLAYER_RETRIES &&
+                    _queue.getOrNull(index)?.playbackKey() == track.playbackKey()
+                ) {
+                    playRobustly(index, startPosition = position)
+                } else {
+                    reportPlaybackFailure(track)
+                }
             }
         }
 
@@ -2641,23 +2662,27 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
 
         viewModelScope.launch {
             MusicManager.trackDeletedFlow.collect { deletedTrackId: Long ->
-                val wasCurrentTrack = currentTrack?.id == deletedTrackId
-                val idx = _queue.indexOfFirst { it.id == deletedTrackId }
-                if (idx != -1) {
-                    removeTrackFromQueue(idx)
-                } else {
-                    _originalQueue.removeAll { it.id == deletedTrackId }
-                }
+                val removal = QueueRemoval.of(_queue.map { it.id }, currentQueueIndex, deletedTrackId)
+                _originalQueue.removeAll { it.id == deletedTrackId }
+                if (removal.removed.isEmpty()) return@collect
+                removal.removed.forEach { _queue.removeAt(it) }
+                currentQueueIndex = removal.currentIndex.coerceAtLeast(0)
+                updateQueueState()
 
                 if (_queue.isEmpty()) {
-                    MusicManager.player.stop()
+                    MusicManager.stop()
                     currentTrack = null
+                    MusicManager.currentTrack = null
                     currentStreamSource = null
+                    currentPosition = 0L
+                    duration = 0L
                     isPlaying = false
-                } else if (wasCurrentTrack) {
-                    val targetIdx = currentQueueIndex.coerceIn(0, _queue.size - 1)
-                    playTrackAtIndex(targetIdx, addToHistory = false)
+                    updateMprisMedia()
+                } else if (removal.currentRemoved) {
+                    playTrackAtIndex(currentQueueIndex, addToHistory = false, autoPlay = playWhenReady)
                 }
+                refreshPreloadedNext()
+                saveStateAsync(saveQueue = true)
             }
         }
         try {
@@ -5281,10 +5306,12 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         preloadJob?.cancel()
         prebufferJob?.cancel()
         playJob?.cancel()
+        playbackFailureJob?.cancel()
         progressUpdateJob?.cancel()
         currentQueueIndex = index
         val trackToPlay = _queue[index]
         consecutivePlayerErrors = 0
+        skippedFailuresInARow = 0
         failedPlaybackKey = null
 
         val canCrossfade = isCrossfade && autoPlay && startPosition == 0L && player.isPlaying && player.isReadyForPlayback &&
@@ -7590,6 +7617,12 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         noticeToMove = notice
     }
 
+    /** From the add-to-playlist window, for a song that is already in [playlistId] (issue #208). */
+    fun removeFromPlaylist(playlistId: Long, track: Track) {
+        if (playlistAddNotice?.let { it.playlistId == playlistId && it.track.id == track.id } == true) playlistAddNotice = null
+        DownloadManager.removeTrackFromPlaylist(playlistId, track.id)
+    }
+
     fun hidePlaylistAddNotice(notice: PlaylistAddNotice) {
         if (playlistAddNotice?.number == notice.number) playlistAddNotice = null
     }
@@ -7933,9 +7966,10 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
                 var offlineKeySetId: ByteArray? = null
 
                 val localTrack = findLocalTrack(nextTrack)
-                if (localTrack != null && localTrack.localAudioPath.isNotEmpty()) {
-                    if (localTrack.localAudioPath.startsWith("exo_cache://")) {
-                        val parts = localTrack.localAudioPath.removePrefix("exo_cache://").split("::", limit = 3)
+                val savedAudio = localTrack?.let(DownloadHealth::playablePath)
+                if (savedAudio != null) {
+                    if (savedAudio.startsWith("exo_cache://")) {
+                        val parts = savedAudio.removePrefix("exo_cache://").split("::", limit = 3)
                         val cachedStreamUrl = parts.getOrNull(1)
                         val tokenStr = parts.getOrNull(2)
 
@@ -7947,8 +7981,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
                             }
                         }
                     } else {
-                        val fileExists = File(localTrack.localAudioPath).exists()
-                        if (fileExists) resolvedUrl = localTrack.localAudioPath
+                        resolvedUrl = savedAudio
                     }
                 }
 
@@ -8003,6 +8036,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
                         if (!isRemotePlayback) mprisService?.syncPosition(enginePos)
                         ensureListenSession()
                         listenSession?.onPosition(currentPosition)
+                        notePlaybackHealthy(currentPosition)
 
                         // Dispatch progress to SoundCloud Telemetry Tracker (handles 5s threshold and 30s checkpoints)
                         SoundCloudTelemetryTracker.onProgressUpdate(currentPosition)
@@ -8765,9 +8799,10 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
             val localTrack = findLocalTrack(trackToPlay)
 
             try {
-                if (localTrack != null && localTrack.localAudioPath.isNotEmpty()) {
-                    if (localTrack.localAudioPath.startsWith("exo_cache://")) {
-                        val parts = localTrack.localAudioPath.removePrefix("exo_cache://").split("::", limit = 3)
+                val savedAudio = localTrack?.let(DownloadHealth::playablePath)
+                if (savedAudio != null) {
+                    if (savedAudio.startsWith("exo_cache://")) {
+                        val parts = savedAudio.removePrefix("exo_cache://").split("::", limit = 3)
                         val cachedStreamUrl = parts.getOrNull(1)
                         val tokenStr = parts.getOrNull(2)
 
@@ -8778,11 +8813,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
                             }
                         }
                     } else {
-                        val isContentUri = localTrack.localAudioPath.startsWith("content://")
-                        val fileExists = if (isContentUri) true else File(localTrack.localAudioPath).exists()
-                        if (fileExists) {
-                            resolvedUrl = localTrack.localAudioPath
-                        }
+                        resolvedUrl = savedAudio
                     }
                 }
             } catch (e: Exception) {
@@ -8873,10 +8904,81 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         }
     }
 
+    private fun localAudioFile(uri: String): File? = when {
+        uri.startsWith("file:") -> runCatching { File(java.net.URI(uri)) }.getOrNull()
+        uri.contains("://") || com.alananasss.kittytune.utils.SignedUrl.isNetworkUrl(uri) -> null
+        else -> File(uri)
+    }
+
+    /**
+     * Stops using [file], which [track] just failed to play from. True when the song has another source.
+     *
+     * A damaged download is fetched again in the background; a damaged cache file is dropped. A file of the user's
+     * own is all there is of that song.
+     */
+    private suspend fun setAsideDamagedFile(track: Track, file: File): Boolean = withContext(Dispatchers.IO) {
+        val local = findLocalTrack(track)
+        when {
+            local?.isUserLocalMedia == true || track.source == "local" -> false
+            local != null && local.localAudioPath.isNotEmpty() && File(local.localAudioPath) == file -> {
+                // Gone rather than damaged: it is streamed anyway, and the drive it is on may come back.
+                if (file.exists()) {
+                    DownloadHealth.markBroken(track.id)
+                    DownloadManager.repairDownload(track)
+                }
+                true
+            }
+            else -> {
+                com.alananasss.kittytune.data.cache.AudioCache.evict(track)
+                true
+            }
+        }
+    }
+
+    /** Real playback again: earlier failures no longer count against the queue or this song. */
+    private fun notePlaybackHealthy(positionMs: Long) {
+        if (skippedFailuresInARow > 0 && positionMs >= PLAYBACK_HEALTHY_MS) skippedFailuresInARow = 0
+        if (consecutivePlayerErrors > 0 && positionMs - playbackErrorPositionMs >= RETRIES_RESTORED_MS) consecutivePlayerErrors = 0
+    }
+
+    /** [track] cannot be played: goes on to the next song that can, or stops here and says so. */
     private fun reportPlaybackFailure(track: Track) {
         if (currentTrack?.playbackKey() != track.playbackKey() ||
             com.alananasss.kittytune.core.AppInstance.isShuttingDown
         ) return
+        val index = currentQueueIndex
+        val together = com.alananasss.kittytune.data.together.Together
+        val followsAnother = together.active.value?.let { !together.isHostOf(it) } == true
+        val wanted = playWhenReady && MusicManager.playWhenReadyRequested
+        if (!wanted || followsAnother || lyricsEditorHold || !playerPrefs.getContinuousPlaybackEnabled()) {
+            stopOnPlaybackFailure(track)
+            return
+        }
+        playbackFailureJob?.cancel()
+        playbackFailureJob = viewModelScope.launch {
+            val online = com.alananasss.kittytune.core.NetworkMonitor.check()
+            val queue = _queue.toList()
+            val next = PlaybackFailureSkip.next(queue.size, index, repeatMode, skippedFailuresInARow) { candidate ->
+                val song = queue[candidate]
+                !com.alananasss.kittytune.data.BlockManager.isBlocked(song) &&
+                    (online || withContext(Dispatchers.IO) { findLocalTrack(song)?.let(DownloadHealth::playablePath) } != null)
+            }
+            if (currentQueueIndex != index || currentTrack?.playbackKey() != track.playbackKey()) return@launch
+            val target = next?.takeIf { _queue.getOrNull(it) === queue[it] }
+            if (target == null || !playWhenReady || !MusicManager.playWhenReadyRequested) {
+                stopOnPlaybackFailure(track)
+                return@launch
+            }
+            val inARow = skippedFailuresInARow + 1
+            emitUiEvent(str("track_playback_skipped", track.title?.takeIf { it.isNotBlank() } ?: str("untitled_track")))
+            // This job is cancelled by the selection below; nothing suspends after it.
+            playTrackAtIndex(target, addToHistory = false)
+            skippedFailuresInARow = inARow
+        }
+    }
+
+    private fun stopOnPlaybackFailure(track: Track) {
+        skippedFailuresInARow = 0
         failedPlaybackKey = track.playbackKey()
         playWhenReady = false
         MusicManager.playWhenReadyRequested = false
@@ -8934,14 +9036,15 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
 
                 val db = com.alananasss.kittytune.data.local.AppDatabase.downloadDao
                 val localTrack = db.getTrack(nextTrack.id)?.takeIf { it.matchesPlayback(nextTrack) }
-                if (localTrack != null && localTrack.localAudioPath.isNotEmpty()) {
-                    if (localTrack.localAudioPath.startsWith("exo_cache://")) {
-                        val parts = localTrack.localAudioPath.removePrefix("exo_cache://").split("::", limit = 3)
+                val savedAudio = localTrack?.let(DownloadHealth::playablePath)
+                if (savedAudio != null) {
+                    if (savedAudio.startsWith("exo_cache://")) {
+                        val parts = savedAudio.removePrefix("exo_cache://").split("::", limit = 3)
                         resolvedUrl = parts.getOrNull(1)
                         val tokenStr = parts.getOrNull(2)
                         if (!tokenStr.isNullOrEmpty()) offlineKeySetId = java.util.Base64.getDecoder().decode(tokenStr)
                     } else {
-                        resolvedUrl = localTrack.localAudioPath
+                        resolvedUrl = savedAudio
                     }
                 }
 

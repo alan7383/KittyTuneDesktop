@@ -53,10 +53,10 @@ object MusicManager {
     val contextFlow = _contextFlow.asStateFlow()
     fun updateContext(context: PlaybackContext?) { _contextFlow.value = context }
 
-    private val _trackDeletedFlow = MutableSharedFlow<Long>(extraBufferCapacity = 1)
+    private val _trackDeletedFlow = MutableSharedFlow<Long>(extraBufferCapacity = 64)
     val trackDeletedFlow: SharedFlow<Long> = _trackDeletedFlow.asSharedFlow()
 
-    private val _playlistDeletedFlow = MutableSharedFlow<Long>(extraBufferCapacity = 1)
+    private val _playlistDeletedFlow = MutableSharedFlow<Long>(extraBufferCapacity = 64)
     val playlistDeletedFlow: SharedFlow<Long> = _playlistDeletedFlow.asSharedFlow()
 
     private val _trackUpdatedFlow = MutableSharedFlow<Track>(extraBufferCapacity = 1)

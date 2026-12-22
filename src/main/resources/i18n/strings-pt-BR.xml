@@ -3218,6 +3218,8 @@
     <string name="drm_unavailable_toast_windows">🔒 Faixa protegida indisponível aqui. Veja Configurações → Outros → Faixas protegidas</string>
     <string name="drm_download_failed">Falha ao baixar a faixa protegida. Verifique o CDM em Configurações → Outros</string>
     <string name="track_playback_unavailable">Não foi possível reproduzir esta faixa. Toque em Reproduzir para tentar novamente.</string>
+    <string name="track_playback_skipped">Não foi possível reproduzir “%1$s”. Pulando para a próxima faixa.</string>
+    <string name="playlist_already_added">Já está nesta playlist</string>
     <string name="download_offline_source_unavailable">Nenhuma fonte disponível para baixar esta faixa para reprodução offline.</string>
     <!-- DRM: removing the WSL method -->
     <!-- DRM: protected tracks announcement and notices -->

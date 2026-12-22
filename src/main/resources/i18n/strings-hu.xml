@@ -3193,6 +3193,8 @@
     <string name="drm_unavailable_toast_windows">🔒 Védett szám: itt nem érhető el. Lásd: Beállítások, Egyéb, Védett számok</string>
     <string name="drm_download_failed">Védett szám: a letöltés nem sikerült. Ellenőrizd a CDM-et a Beállítások, Egyéb alatt</string>
     <string name="track_playback_unavailable">Ez a szám nem játszható le. Az újrapróbálkozáshoz koppints a Lejátszás gombra.</string>
+    <string name="track_playback_skipped">A(z) „%1$s” nem játszható le. Ugrás a következő számra.</string>
+    <string name="playlist_already_added">Már benne van ebben a lejátszási listában</string>
     <string name="download_offline_source_unavailable">Ehhez a számhoz nem érhető el forrás az offline lejátszáshoz való letöltéshez.</string>
     <!-- Desktop compatibility and declarative updates -->
     <string name="floating_compat_title">Kompatibilitási mód</string>

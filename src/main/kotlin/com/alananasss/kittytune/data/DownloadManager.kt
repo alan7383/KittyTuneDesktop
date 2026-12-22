@@ -64,6 +64,11 @@ object DownloadManager {
     private val client: OkHttpClient
         get() = com.alananasss.kittytune.data.network.ProxyManager.getOkHttpClient()
 
+    private val pendingDeletes = PendingFileDeletes(
+        scope,
+        isUsed = { path -> dao.getAllTracksList().any { it.localAudioPath == path || it.localArtworkPath == path } },
+    )
+
     private fun trackUrns(trackIds: List<Long>): List<String> =
         trackIds.filter { it > 0 }.map { "soundcloud:tracks:$it" }
 
@@ -193,6 +198,7 @@ object DownloadManager {
                 .stateIn(scope = scope, started = SharingStarted.Eagerly, initialValue = emptySet())
         }
         refreshStoredLibrary()
+        pendingDeletes.start()
     }
 
     private fun refreshStoredLibrary() {
@@ -257,13 +263,8 @@ object DownloadManager {
 
     private fun deleteFileByPath(path: String) {
         if (path.isEmpty()) return
-        try {
-            if (path.startsWith("exo_cache://")) return // legacy Android DRM path, N/A on desktop
-            val file = File(path)
-            if (file.exists()) file.delete()
-        } catch (e: Exception) {
-            e.printStackTrace()
-        }
+        if (path.startsWith("exo_cache://")) return // legacy Android DRM path, N/A on desktop
+        pendingDeletes.delete(File(path))
     }
 
     suspend fun removeAllContent(includeAudio: Boolean, includeImages: Boolean) {
@@ -387,17 +388,63 @@ object DownloadManager {
      */
     suspend fun joinPlaylistParts(playlist: Playlist): Playlist {
         val partIds = PlaylistPartsStore.partsOf(playlist.id)
-        if (partIds.isEmpty()) return playlist
+        if (partIds.isEmpty()) return playlist.withLocalTracks()
         val parts = coroutineScope {
             partIds.map { id -> async { runCatching { api.getPlaylistMobile(id) }.getOrNull() } }.awaitAll()
         }.filterNotNull()
-        if (parts.isEmpty()) return playlist
+        if (parts.isEmpty()) return playlist.withLocalTracks()
         val seen = HashSet<Long>()
         val joined = (playlist.tracks.orEmpty() + parts.flatMap { it.tracks.orEmpty() }).filter { seen.add(it.id) }
         return playlist.copy(
             tracks = joined,
             trackCount = (playlist.trackCount ?: 0) + parts.sumOf { it.trackCount ?: 0 },
+        ).withLocalTracks()
+    }
+
+    private suspend fun Playlist.withLocalTracks(): Playlist {
+        val held = tracks.orEmpty()
+        val all = withLocalTracks(id, held)
+        return if (all === held) this else copy(tracks = all, trackCount = trackCount?.plus(all.size - held.size))
+    }
+
+    /** [remote] with the songs of other services this device keeps in [playlistId], where they were put (issue #208). */
+    suspend fun withLocalTracks(playlistId: Long, remote: List<Track>): List<Track> {
+        if (playlistId <= 0) return remote
+        val addedAt = dao.getAddedAtForPlaylist(playlistId)
+        return PlaylistTrackEdits.mergeLocalTracks(
+            remote = remote,
+            remoteId = { it.id },
+            localOrder = dao.getTracksForPlaylistSync(playlistId),
+            localId = { it.id },
+            isLocalOnly = { !PlaylistTrackEdits.isSoundCloudTrack(it.id, it.source) },
+            convert = { local ->
+                Track(
+                    id = local.id,
+                    title = local.title,
+                    artworkUrl = local.localArtworkPath.ifEmpty { local.artworkUrl },
+                    durationMs = local.duration,
+                    user = User(0, local.artist, null),
+                    likedAt = addedAt[local.id]?.takeIf { it > 0 },
+                    source = local.playbackSource,
+                    permalinkUrl = local.permalinkUrl,
+                )
+            },
         )
+    }
+
+    /**
+     * Which of [playlistIds] hold [trackId]: from this device's rows, and for the ones on SoundCloud from the
+     * last list read there, since those rows only cover what was added or downloaded here.
+     */
+    suspend fun playlistsHolding(trackId: Long, playlistIds: List<Long>): Set<Long> = withContext(Dispatchers.IO) {
+        val here = dao.playlistsWithTrack(trackId).toSet()
+        playlistIds.filterTo(HashSet()) { id ->
+            id in here || (id > 0 && (listOf(id) + PlaylistPartsStore.partsOf(id)).any { part ->
+                SoundCloudPlaylistRepository.fetcher
+                    .peekCached(com.alananasss.kittytune.data.network.playlistUrnForId(part))
+                    ?.tracks.orEmpty().any { it.id == trackId }
+            })
+        }
     }
 
     /**
@@ -995,7 +1042,6 @@ object DownloadManager {
                     deleteFileByPath(track.localAudioPath)
                     deleteFileByPath(track.localArtworkPath)
                     dao.deleteTrack(track.id)
-                    MusicManager.notifyTrackDeleted(track.id)
                 } else if (remainingDownloadedRefCount == 0 && track.id != 0L) {
                     val local = dao.getTrack(track.id)
                     if (local != null) {
@@ -1041,7 +1087,6 @@ object DownloadManager {
                                 deleteFileByPath(local.localArtworkPath)
                                 dao.deleteTrack(trackId)
                             }
-                            MusicManager.notifyTrackDeleted(trackId)
                         }
                     }
                 }
@@ -1076,7 +1121,6 @@ object DownloadManager {
                                 deleteFileByPath(local.localArtworkPath)
                                 dao.deleteTrack(track.id)
                             }
-                            MusicManager.notifyTrackDeleted(track.id)
                         }
                     }
                 }
@@ -1401,11 +1445,28 @@ object DownloadManager {
         }
     }
 
-    private fun startDownloadJob(track: Track, subFolderName: String? = null): Job {
+    /**
+     * Downloads [track] again because its file cannot be played, once per session and without saying anything: the
+     * song is being streamed meanwhile. The damaged file stays until the new one is there.
+     */
+    internal fun repairDownload(track: Track) {
+        if (!com.alananasss.kittytune.core.NetworkMonitor.isOnline.value || isTrackDownloading(track.id)) return
+        scope.launch {
+            val saved = dao.getTrack(track.id) ?: return@launch
+            if (saved.localAudioPath.isEmpty() || saved.isUserLocalMedia || !DownloadHealth.claimRepair(track.id)) return@launch
+            Logger.w("DownloadManager", "Download of ${track.id} cannot be played; fetching it again")
+            val folder = File(saved.localAudioPath).parentFile
+            val subFolder = folder?.takeIf { it.parentFile == outputDirFor(null) }?.name
+            startDownloadJob(track, subFolder, replace = true)
+        }
+    }
+
+    /** [replace] downloads a track that is already saved, and keeps quiet about failures. */
+    private fun startDownloadJob(track: Track, subFolderName: String? = null, replace: Boolean = false): Job {
         val job = activeJobs.launch(track.id) {
             if (!hasEnoughFreeStorage()) {
                 Logger.e("DownloadManager", "Not enough storage space to download track: ${track.title}")
-                withContext(Dispatchers.Main) {
+                if (!replace) withContext(Dispatchers.Main) {
                     com.alananasss.kittytune.core.Toaster.show(str("error_not_enough_space"))
                 }
                 return@launch
@@ -1417,13 +1478,13 @@ object DownloadManager {
 
                 try {
                     val doubleCheck = dao.getTrack(track.id)
-                    if (doubleCheck != null && doubleCheck.localAudioPath.isNotEmpty()) return@withLock
+                    if (doubleCheck != null && doubleCheck.localAudioPath.isNotEmpty() && !replace) return@withLock
 
                     _downloadProgress.update { it + (track.id to 0) }
 
                 val resolvedStream = StreamResolver.resolveStreamWithDrm(track, forDownload = true)
                 if (resolvedStream == null) {
-                    withContext(Dispatchers.Main) {
+                    if (!replace) withContext(Dispatchers.Main) {
                         com.alananasss.kittytune.core.Toaster.show(str("download_offline_source_unavailable"))
                     }
                     throw java.io.IOException("No source available for offline download")
@@ -1466,7 +1527,7 @@ object DownloadManager {
                         // A protected download can fail on the licence rather than on the network, and
                         // that would otherwise look like a click that did nothing at all.
                         Logger.e("DownloadManager", "Protected download failed for ${track.id}: ${e.message}")
-                        withContext(Dispatchers.Main) {
+                        if (!replace) withContext(Dispatchers.Main) {
                             com.alananasss.kittytune.core.Toaster.show(str("drm_download_failed"))
                         }
                         throw e
@@ -1484,6 +1545,9 @@ object DownloadManager {
                             if (isActive) _downloadProgress.update { c -> c + (track.id to p) }
                         }
                     }
+                }
+                if (!AudioFileCheck.canPlay(tempAudioFile)) {
+                    throw java.io.IOException("The downloaded audio of ${track.id} cannot be played")
                 }
                 // The artwork is metadata, not the download: a dead artwork URL (or a placeholder the
                 // API filled in — picsum/avatars, the same heuristic the playlist cover uses) used to
@@ -1523,9 +1587,11 @@ object DownloadManager {
                     tempAudioFile.copyTo(taggedAudioFile, overwrite = true)
                 }
 
-                val audioPath = DownloadFiles.store(taggedAudioFile, outputDirFor(subFolderName), track.id,
+                val audioFile = DownloadFiles.store(taggedAudioFile, outputDirFor(subFolderName), track.id,
                     track.displayArtist.ifBlank { track.user?.username ?: str("generic_artist") },
-                    track.title ?: str("generic_title"), ext).absolutePath
+                    track.title ?: str("generic_title"), ext)
+                pendingDeletes.keep(audioFile)
+                val audioPath = audioFile.absolutePath
 
                 val existingTrack = dao.getTrack(track.id)
                 val creationTimestamp = existingTrack?.downloadedAt ?: System.currentTimeMillis()
@@ -1543,6 +1609,8 @@ object DownloadManager {
                     permalinkUrl = track.permalinkUrl
                 )
                 if (existingTrack == null) dao.insertTrack(localTrack) else dao.updateTrack(localTrack)
+                DownloadHealth.onDownloaded(track.id)
+                existingTrack?.localAudioPath?.takeIf { it != audioPath && !existingTrack.isUserLocalMedia }?.let(::deleteFileByPath)
 
                 _storageTrigger.update { it + 1 }
                 _libraryUpdated.tryEmit(Unit)
@@ -1598,16 +1666,26 @@ object DownloadManager {
                     recorder.start(grabber.formatContext)
                     val total = grabber.lengthInTime.coerceAtLeast(1)
                     var copiedPackets = 0
+                    var firstUs = Long.MIN_VALUE
+                    var copiedUs = 0L
                     var pkt = grabber.grabPacket()
                     while (pkt != null) {
                         if (pkt.size() > 0) {
+                            // Read before recording, which rescales the packet to the output's clock.
+                            if (pkt.pts() != org.bytedeco.ffmpeg.global.avutil.AV_NOPTS_VALUE) {
+                                val base = grabber.formatContext.streams(pkt.stream_index()).time_base()
+                                val atUs = pkt.pts() * 1_000_000L * base.num() / base.den().coerceAtLeast(1)
+                                if (firstUs == Long.MIN_VALUE) firstUs = atUs
+                                copiedUs = maxOf(copiedUs, atUs - firstUs)
+                            }
                             recorder.recordPacket(pkt)
                             copiedPackets++
-                            onProgress(((grabber.timestamp * 100) / total).toInt().coerceIn(0, 100))
+                            onProgress(((copiedUs * 100) / total).toInt().coerceIn(0, 100))
                         }
                         pkt = grabber.grabPacket()
                     }
-                    copiedPackets > 0
+                    // A connection lost for good reads like the end of the stream: not a whole copy.
+                    copiedPackets > 0 && !AudioFileCheck.isCutShort(copiedUs / 1000L, grabber.lengthInTime / 1000L)
                 }
             }
         }.getOrDefault(false)
@@ -1628,10 +1706,16 @@ object DownloadManager {
                     recorder.start()
                     val total = grabber.lengthInTime.coerceAtLeast(1)
                     var frame = grabber.grabSamples()
+                    val startUs = grabber.timestamp
+                    var lastUs = startUs
                     while (frame != null) {
+                        lastUs = grabber.timestamp
                         recorder.recordSamples(frame.sampleRate, frame.audioChannels, *frame.samples)
                         onProgress(((grabber.timestamp * 100) / total).toInt().coerceIn(0, 100))
                         frame = grabber.grabSamples()
+                    }
+                    if (AudioFileCheck.isCutShort((lastUs - startUs) / 1000L, grabber.lengthInTime / 1000L)) {
+                        throw java.io.IOException("The stream stopped before its end")
                     }
                 }
             }
@@ -1671,7 +1755,13 @@ object DownloadManager {
         }
     }
 
+    /**
+     * Deletes the download of [trackId]. The song itself is still there, so the queue keeps it and streams it from
+     * now on; only a file of the user's own, which plays from nowhere else, leaves the queue with its row.
+     */
     fun deleteTrack(trackId: Long) {
+        // A download still running, a repair for one, would bring back what is being deleted.
+        if (isTrackDownloading(trackId)) cancelDownload(trackId)
         _trackRemovedFromPlaylist.tryEmit(-2L to trackId)
         scope.launch {
             if (trackId == 0L) return@launch
@@ -1688,7 +1778,7 @@ object DownloadManager {
                 } else {
                     dao.deleteTrack(trackId)
                 }
-                MusicManager.notifyTrackDeleted(trackId)
+                if (track.isUserLocalMedia) MusicManager.notifyTrackDeleted(trackId)
             }
             dao.cleanUnreferencedEmptyTracks()
             _storageTrigger.update { it + 1 }
@@ -1729,6 +1819,8 @@ object DownloadManager {
         // Only SoundCloud tracks go to SoundCloud, and only they count against its 500.
         val soundCloudIds = unique.filter { PlaylistTrackEdits.isSoundCloudTrack(it.id, it.source) }.map { it.id }
         val remote = playlistId > 0 && !tokenManager.isGuestMode() && soundCloudIds.isNotEmpty()
+        // Nothing is written to SoundCloud for these, so nothing else would drop the page kept in memory.
+        if (!remote) com.alananasss.kittytune.ui.library.PlaylistDetailCache.invalidate(playlistId.toString())
         if (remote) PlaylistTrackEdits.startAdding(playlistId, soundCloudIds)
         return scope.async {
             var added = emptySet<Long>()

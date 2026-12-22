@@ -1375,7 +1375,7 @@ fun PlaylistDetailScreen(
                                     playlistPermalinkUrl = diskCached.permalinkUrl
                                     diskCached.tracks?.let { cachedList ->
                                         if (cachedList.isNotEmpty()) {
-                                            tracks.addAll(cachedList)
+                                            tracks.addAll(DownloadManager.withLocalTracks(currentIdLong, cachedList))
                                             isLoading = false
                                         }
                                     }
@@ -1548,6 +1548,12 @@ fun PlaylistDetailScreen(
                                     })
                                 } else {
                                     newTracks.addAll(rawPlaylistTracks)
+                                }
+                                // A YouTube song in a SoundCloud playlist is only known here (issue #208).
+                                if (!isTrackStation && !isArtistStation && !isSystemPlaylistRoute) {
+                                    val withLocal = DownloadManager.withLocalTracks(currentIdLong, newTracks.toList())
+                                    newTracks.clear()
+                                    newTracks.addAll(withLocal)
                                 }
                             }
                         }

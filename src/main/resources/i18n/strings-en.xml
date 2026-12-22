@@ -3218,6 +3218,8 @@
     <string name="drm_unavailable_toast_windows">🔒 Protected track: unavailable here. See Settings, Misc, Protected tracks</string>
     <string name="drm_download_failed">Protected track: the download failed. Check the CDM in Settings, Misc</string>
     <string name="track_playback_unavailable">This track could not be played. Press Play to try again.</string>
+    <string name="track_playback_skipped">“%1$s” could not be played. Skipping to the next track.</string>
+    <string name="playlist_already_added">Already in this playlist</string>
     <string name="download_offline_source_unavailable">No source is available to download this track for offline playback.</string>
     <!-- DRM: removing the WSL method -->
     <!-- DRM: protected tracks announcement and notices -->

@@ -3424,6 +3424,8 @@
     <string name="drm_unavailable_toast_windows">🔒 Geschützter Titel: hier nicht verfügbar. Siehe Einstellungen, Sonstiges, Geschützte Titel</string>
     <string name="drm_download_failed">Geschützter Titel: der Download ist fehlgeschlagen. Prüfe das CDM unter Einstellungen, Sonstiges</string>
     <string name="track_playback_unavailable">Dieser Titel konnte nicht abgespielt werden. Tippe auf Wiedergabe, um es erneut zu versuchen.</string>
+    <string name="track_playback_skipped">„%1$s“ konnte nicht abgespielt werden. Weiter mit dem nächsten Titel.</string>
+    <string name="playlist_already_added">Bereits in dieser Playlist</string>
     <string name="download_offline_source_unavailable">Für diesen Titel ist keine Quelle zum Offline-Download verfügbar.</string>
     <!-- Desktop compatibility and declarative updates -->
     <string name="floating_compat_title">Kompatibilitätsmodus</string>

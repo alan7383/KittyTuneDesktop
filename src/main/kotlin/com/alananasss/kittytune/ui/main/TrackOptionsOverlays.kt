@@ -737,6 +737,12 @@ private fun AddToPlaylistContent(viewModel: PlayerViewModel) {
     if (singleTrack == null && bulkTracks == null) return
     var showCreateInput by remember { mutableStateOf(false) }
     var newName by remember { mutableStateOf("") }
+    var holding by remember(singleTrack?.id) { mutableStateOf(emptySet<Long>()) }
+    LaunchedEffect(singleTrack?.id, viewModel.userPlaylists) {
+        if (singleTrack != null && bulkTracks == null) {
+            holding = DownloadManager.playlistsHolding(singleTrack.id, viewModel.userPlaylists.map { it.id })
+        }
+    }
     Column(modifier = Modifier.fillMaxWidth().padding(24.dp)) {
         Text(
             if (bulkTracks != null) pluralStr("add_to_playlist_title_multi", bulkTracks.size) else str("add_to_playlist_title_single"),
@@ -797,13 +803,24 @@ private fun AddToPlaylistContent(viewModel: PlayerViewModel) {
                         contentScale = ContentScale.Crop
                     )
                     Spacer(Modifier.width(16.dp))
-                    Column {
+                    Column(Modifier.weight(1f)) {
                         Text(playlist.title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold)
                         Text(
                             pluralStr("playlist_num_tracks", playlist.trackCount),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
+                    }
+                    if (bulkTracks == null && singleTrack != null && playlist.id in holding) {
+                        Icon(
+                            Icons.Rounded.Check,
+                            contentDescription = str("playlist_already_added"),
+                            tint = MaterialTheme.colorScheme.primary,
+                        )
+                        TextButton(shapes = ButtonDefaults.shapes(), onClick = {
+                            viewModel.removeFromPlaylist(playlist.id, singleTrack)
+                            holding = holding - playlist.id
+                        }) { Text(str("menu_remove")) }
                     }
                 }
             }

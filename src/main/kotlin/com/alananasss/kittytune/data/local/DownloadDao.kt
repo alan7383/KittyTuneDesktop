@@ -353,6 +353,9 @@ class DownloadDao(private val db: AppDatabase) {
     suspend fun getRef(playlistId: Long, trackId: Long): PlaylistTrackCrossRef? =
         db.queryOne("SELECT * FROM playlist_track_cross_ref WHERE playlistId = ? AND trackId = ?", playlistId, trackId, mapper = ::ref)
 
+    suspend fun playlistsWithTrack(trackId: Long): List<Long> =
+        db.query("SELECT playlistId FROM playlist_track_cross_ref WHERE trackId = ?", trackId) { it.getLong(1) }
+
     suspend fun deletePlaylist(playlistId: Long) =
         db.exec("DELETE FROM downloaded_playlists WHERE id = ?", playlistId)
 

@@ -3224,6 +3224,8 @@
     <string name="drm_unavailable_toast_windows">🔒 Защищённый трек: здесь недоступен. См. Настройки, Разное, Защищённые треки</string>
     <string name="drm_download_failed">Защищённый трек: не удалось скачать. Проверьте CDM в Настройки, Разное</string>
     <string name="track_playback_unavailable">Не удалось воспроизвести трек. Нажмите «Воспроизвести», чтобы повторить попытку.</string>
+    <string name="track_playback_skipped">Не удалось воспроизвести «%1$s». Переход к следующему треку.</string>
+    <string name="playlist_already_added">Уже в этом плейлисте</string>
     <string name="download_offline_source_unavailable">Нет доступного источника, чтобы скачать этот трек для офлайн-прослушивания.</string>
     <!-- Desktop compatibility and declarative updates -->
     <string name="floating_compat_title">Режим совместимости</string>

@@ -256,12 +256,9 @@ object StreamResolver {
         val result = withContext(Dispatchers.IO) {
             try {
                 val localTrack = DownloadManager.getLocalTrack(track.id)?.takeIf { it.matchesPlayback(track) }
-                if (localTrack != null && localTrack.localAudioPath.isNotEmpty()) {
-                    val fileExists = java.io.File(localTrack.localAudioPath).exists()
-                    if (fileExists) {
-                        return@withContext ResolvedStream(localTrack.localAudioPath, source = "local")
-                    }
-                }
+                // For a download, the saved file would be copied onto itself: a repair needs the stream.
+                val savedAudio = localTrack?.takeIf { !forDownload || it.isUserLocalMedia }?.let(DownloadHealth::playablePath)
+                if (savedAudio != null) return@withContext ResolvedStream(savedAudio, source = "local")
             } catch (e: Exception) {
                 e.printStackTrace()
             }
