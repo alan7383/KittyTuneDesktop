@@ -4504,4 +4504,7 @@
     <string name="home_customizer_refresh">Làm mới</string>
     <string name="home_customizer_reset_title">Đặt lại trang chủ?</string>
     <string name="home_customizer_reset_desc">Khôi phục kiểu tiêu đề, thứ tự mục, thẻ hiển thị và tùy chọn bảng tin mặc định.</string>
+    <string name="messages_send_failed_to">Không thể gửi đến %1$s.</string>
+    <string name="messages_more_conversations">Tải các cuộc trò chuyện cũ hơn</string>
+    <string name="notifications_settings_save_failed">Không thể lưu cài đặt thông báo SoundCloud của bạn.</string>
 </resources>

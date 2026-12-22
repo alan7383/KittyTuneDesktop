@@ -4473,4 +4473,7 @@
     <string name="home_customizer_refresh">Обновить</string>
     <string name="home_customizer_reset_title">Сбросить главную?</string>
     <string name="home_customizer_reset_desc">Восстановит стандартный стиль шапки, порядок разделов, карточки и настройки ленты.</string>
+    <string name="messages_send_failed_to">Не удалось отправить сообщение для %1$s.</string>
+    <string name="messages_more_conversations">Загрузить более ранние переписки</string>
+    <string name="notifications_settings_save_failed">Не удалось сохранить настройки уведомлений SoundCloud.</string>
 </resources>

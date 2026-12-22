@@ -4423,4 +4423,7 @@
     <string name="home_customizer_refresh">Frissítés</string>
     <string name="home_customizer_reset_title">Kezdőlap visszaállítása?</string>
     <string name="home_customizer_reset_desc">Visszaállítja az alapértelmezett fejlécet, sorrendet, kártyákat és feed beállításokat.</string>
+    <string name="messages_send_failed_to">Sikertelen küldés a következőnek: %1$s.</string>
+    <string name="messages_more_conversations">Régebbi beszélgetések betöltése</string>
+    <string name="notifications_settings_save_failed">Nem sikerült menteni a SoundCloud értesítési beállításait.</string>
 </resources>

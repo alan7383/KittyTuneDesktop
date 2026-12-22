@@ -4433,4 +4433,7 @@
     <string name="home_customizer_refresh">Atualizar</string>
     <string name="home_customizer_reset_title">Redefinir tela inicial?</string>
     <string name="home_customizer_reset_desc">Isso restaura o cabeçalho, a ordem das seções, os cartões visíveis e as opções padrão do feed.</string>
+    <string name="messages_send_failed_to">Não foi possível enviar para %1$s.</string>
+    <string name="messages_more_conversations">Carregar conversas anteriores</string>
+    <string name="notifications_settings_save_failed">Não foi possível salvar suas configurações de notificações do SoundCloud.</string>
 </resources>
