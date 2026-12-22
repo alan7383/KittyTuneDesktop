@@ -373,7 +373,7 @@ class MprisServiceTest {
     }
 
     @Test
-    fun `playback rate updates extrapolate position and notify clients`() {
+    fun `rate requests are clamped and published only after renderer confirmation`() {
         reset()
         assertEquals(0.5, props.Get(PLAYER, "MinimumRate") as Double, 1e-9)
         assertEquals(2.0, props.Get(PLAYER, "MaximumRate") as Double, 1e-9)
@@ -381,11 +381,15 @@ class MprisServiceTest {
         // Set rate from MPRIS client (e.g. playerctl or Quickshell)
         props.Set(PLAYER, "Rate", Variant(1.5, "d"))
         assertEquals("rate:1.5", nextEvent())
+        assertEquals(1.0, props.Get(PLAYER, "Rate") as Double, 1e-9)
+        service.updateRate(1.5) // Renderer confirms the requested rate.
         assertEquals(1.5, props.Get(PLAYER, "Rate") as Double, 1e-9)
 
         // Values outside min/max are clamped
         props.Set(PLAYER, "Rate", Variant(3.0, "d"))
         assertEquals("rate:2.0", nextEvent())
+        assertEquals(1.5, props.Get(PLAYER, "Rate") as Double, 1e-9)
+        service.updateRate(2.0) // Renderer confirms the requested rate.
         assertEquals(2.0, props.Get(PLAYER, "Rate") as Double, 1e-9)
 
         // Rate update from the app (e.g. speed effect slider)
