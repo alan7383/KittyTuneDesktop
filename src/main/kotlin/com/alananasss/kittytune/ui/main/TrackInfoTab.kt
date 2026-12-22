@@ -62,6 +62,7 @@ import com.alananasss.kittytune.core.trackTextInput
 import com.alananasss.kittytune.domain.Track
 import com.alananasss.kittytune.ui.player.PlayerViewModel
 import com.alananasss.kittytune.ui.player.CommentSort
+import com.alananasss.kittytune.ui.player.CommentFeed
 import com.alananasss.kittytune.core.str
 import kotlinx.coroutines.launch
 import java.text.NumberFormat
@@ -86,6 +87,8 @@ fun TrackInfoTab(vm: PlayerViewModel) {
     val isSpotifyTrack = vm.isSpotifyTrack(currentTrack)
     val spotifyId = vm.getSpotifyTrackId(currentTrack)
     val trackKey = currentTrack.playbackKey()
+    val feed = remember(trackKey) { CommentFeed(currentTrack, vm.commentSort) }
+    val supportsComments = feed.supported && !isSpotifyTrack
     var fullTrack by remember(trackKey) { mutableStateOf<Track?>(null) }
     var isLoading by remember(trackKey) { mutableStateOf(trackKey.source == "soundcloud") }
     var spotifyCredits by remember(spotifyId) {
@@ -105,7 +108,7 @@ fun TrackInfoTab(vm: PlayerViewModel) {
             }
             return@LaunchedEffect
         }
-        if (trackKey.source != "soundcloud") return@LaunchedEffect
+        if (!supportsComments) return@LaunchedEffect
         isLoading = true
         scope.launch {
             try {
@@ -116,7 +119,7 @@ fun TrackInfoTab(vm: PlayerViewModel) {
                 isLoading = false
             }
         }
-        vm.loadComments(refresh = true, specificTrack = currentTrack)
+        vm.loadComments(feed, true)
         vm.loadSocialProof(currentTrack)
     }
 
@@ -125,21 +128,7 @@ fun TrackInfoTab(vm: PlayerViewModel) {
     val listState = rememberLazyListState()
     var commentsScrollRequest by remember { mutableStateOf(0) }
 
-    val organizedComments = remember(vm.commentsList.toList()) {
-        val list = mutableListOf<Comment>()
-        for (comment in vm.commentsList) {
-            if (comment.body.trim().startsWith("@") && list.isNotEmpty()) {
-                val parentIndex = list.indexOfLast { it.trackTimestamp == comment.trackTimestamp }
-                if (parentIndex != -1) {
-                    val parent = list[parentIndex]
-                    list[parentIndex] = parent.copy(replies = (parent.replies ?: emptyList()) + comment)
-                    continue
-                }
-            }
-            list.add(comment)
-        }
-        list
-    }
+    val organizedComments = feed.rows.toList()
 
     /**
      * Which half the panel shows below the track details (issue #33).
@@ -158,7 +147,7 @@ fun TrackInfoTab(vm: PlayerViewModel) {
      */
     val playerPrefs = remember { com.alananasss.kittytune.data.local.PlayerPreferences() }
     var showLyricsHalf by remember { mutableStateOf(PanelHistory.present.lyricsHalf ?: playerPrefs.infoPanelOpensOnLyrics()) }
-    val lyricsHalf = isSpotifyTrack || showLyricsHalf
+    val lyricsHalf = !supportsComments || showLyricsHalf
     // Comments or lyrics is part of where the panel is, for the mouse's back and forward buttons.
     LaunchedEffect(showLyricsHalf) { PanelHistory.noteHalf(showLyricsHalf) }
     LaunchedEffect(PanelHistory.movedTick) {
@@ -241,7 +230,7 @@ fun TrackInfoTab(vm: PlayerViewModel) {
 
         // Social Liked Proof Banner (e.g. "Mandra and 1,400 others liked this track")
         val socialLiker = vm.socialLikerUser
-        if (!isSpotifyTrack && socialLiker != null) {
+        if (supportsComments && socialLiker != null) {
             item {
                 Surface(
                     onClick = { vm.navigateToArtist(socialLiker.id) },
@@ -310,7 +299,7 @@ fun TrackInfoTab(vm: PlayerViewModel) {
 
         // The switch between the two halves. Only for SoundCloud tracks: a catalog track has no
         // comments, so there would be only one side to switch to (issue #33).
-        if (!isSpotifyTrack) item {
+        if (supportsComments) item {
             InfoHalfToggle(
                 lyricsSelected = lyricsHalf,
                 commentCount = displayTrack.commentCount ?: organizedComments.size,
@@ -323,11 +312,10 @@ fun TrackInfoTab(vm: PlayerViewModel) {
 
         // Sorting and writing, in one row: a round sort button, then one long field with the send button
         // inside it (SoundCloud only).
-        if (!isSpotifyTrack && !lyricsHalf) item {
-            var newCommentText by remember { mutableStateOf("") }
+        if (supportsComments && !lyricsHalf) item {
+            var newCommentText by remember(feed) { mutableStateOf("") }
             val send = {
-                if (newCommentText.isNotBlank()) {
-                    vm.postComment(newCommentText, null)
+                if (vm.postComment(feed, newCommentText)) {
                     newCommentText = ""
                 }
             }
@@ -338,8 +326,8 @@ fun TrackInfoTab(vm: PlayerViewModel) {
             ) {
                 com.alananasss.kittytune.ui.common.IconChoiceButton(
                     options = CommentSort.entries,
-                    selected = vm.commentSort,
-                    onSelect = vm::onCommentSortChanged,
+                    selected = feed.sort,
+                    onSelect = { vm.onCommentSortChanged(feed, it) },
                     icon = { it.icon },
                     label = { str(it.labelResId) },
                     tooltip = { str("sorted_by", str(it.labelResId)) },
@@ -359,7 +347,7 @@ fun TrackInfoTab(vm: PlayerViewModel) {
                     trailingIcon = {
                         IconButton(shapes = IconButtonDefaults.shapes(),
                             onClick = send,
-                            enabled = newCommentText.isNotBlank(),
+                            enabled = !feed.posting && newCommentText.isNotBlank(),
                             colors = IconButtonDefaults.iconButtonColors(
                                 containerColor = MaterialTheme.colorScheme.primaryContainer,
                                 contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -373,7 +361,7 @@ fun TrackInfoTab(vm: PlayerViewModel) {
             }
         }
 
-        if (!isSpotifyTrack && !lyricsHalf && vm.isCommentsLoading && vm.commentsList.isEmpty()) {
+        if (supportsComments && !lyricsHalf && feed.loading && feed.rows.isEmpty()) {
             item {
                 Box(
                     modifier = Modifier.fillMaxWidth().height(120.dp),
@@ -384,10 +372,10 @@ fun TrackInfoTab(vm: PlayerViewModel) {
             }
         }
 
-        if (!isSpotifyTrack && !lyricsHalf) itemsIndexed(organizedComments, key = { _, comment -> comment.id }) { index, comment ->
-            if (index >= organizedComments.size - 3 && !vm.isCommentsLoading && vm.commentNextHref != null) {
-                LaunchedEffect(index) {
-                    vm.loadComments(refresh = false)
+        if (supportsComments && !lyricsHalf) itemsIndexed(organizedComments, key = { _, comment -> comment.id }) { index, comment ->
+            if (index >= organizedComments.size - 3 && !feed.loading && !feed.failed && feed.next != null) {
+                LaunchedEffect(feed, feed.next, index) {
+                    vm.loadComments(feed, false)
                 }
             }
             // Faded in and out with the switch to the lyrics and back, not only when they first appear.
@@ -400,10 +388,10 @@ fun TrackInfoTab(vm: PlayerViewModel) {
                     val trim = pullUp.roundToPx().coerceAtMost(placeable.height)
                     layout(placeable.width, placeable.height - trim) { placeable.place(0, 0) }
                 },
-            ) { CommentItemUI(comment, vm) }
+            ) { CommentItemUI(comment, vm, feed) }
         }
 
-        if (!isSpotifyTrack && !lyricsHalf && vm.isCommentsLoading && vm.commentsList.isNotEmpty()) {
+        if (supportsComments && !lyricsHalf && feed.loading && feed.rows.isNotEmpty()) {
             item {
                 Box(
                     modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp),
@@ -414,7 +402,9 @@ fun TrackInfoTab(vm: PlayerViewModel) {
             }
         }
 
-        if (!isSpotifyTrack && !lyricsHalf && !vm.isCommentsLoading && vm.commentsList.isEmpty()) {
+        if (supportsComments && !lyricsHalf && feed.failed) {
+            item { CommentRetry { vm.loadComments(feed, feed.rows.isEmpty()) } }
+        } else if (supportsComments && !lyricsHalf && !feed.loading && feed.rows.isEmpty()) {
             item {
                 Box(
                     modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp),
@@ -636,22 +626,22 @@ private val LYRICS_HALF_HEIGHT = 440.dp
  * card's full width, beside a thin line that says whose they are; only a top-level comment has the card.
  */
 @Composable
-fun CommentItemUI(comment: Comment, vm: PlayerViewModel, isReply: Boolean = false) {
+internal fun CommentItemUI(comment: Comment, vm: PlayerViewModel, feed: CommentFeed, isReply: Boolean = false) {
     if (isReply) {
-        CommentThread(comment, vm, isReply = true)
+        CommentThread(comment, vm, feed, isReply = true)
     } else {
         Surface(
             shape = RoundedCornerShape(18.dp),
             color = MaterialTheme.colorScheme.surfaceContainerLow,
             modifier = Modifier.fillMaxWidth(),
         ) {
-            Box(Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) { CommentThread(comment, vm, isReply = false) }
+            Box(Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) { CommentThread(comment, vm, feed, isReply = false) }
         }
     }
 }
 
 @Composable
-private fun CommentThread(comment: Comment, vm: PlayerViewModel, isReply: Boolean) {
+private fun CommentThread(comment: Comment, vm: PlayerViewModel, feed: CommentFeed, isReply: Boolean) {
     val avatar = if (isReply) 26.dp else 38.dp
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -660,9 +650,9 @@ private fun CommentThread(comment: Comment, vm: PlayerViewModel, isReply: Boolea
                 modifier = Modifier.size(avatar).clip(androidx.compose.foundation.shape.CircleShape).clickable { comment.user?.id?.let { vm.navigateToArtist(it) } },
             )
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                CommentHeader(comment, vm)
+                CommentHeader(comment, vm, feed)
                 CommentContent(comment, vm)
-                CommentActions(comment, vm)
+                CommentActions(comment, vm, feed)
             }
         }
 
@@ -678,18 +668,18 @@ private fun CommentThread(comment: Comment, vm: PlayerViewModel, isReply: Boolea
                 }
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    comment.replies.forEach { reply -> CommentItemUI(reply, vm, isReply = true) }
+                    comment.replies.forEach { reply -> CommentItemUI(reply, vm, feed, isReply = true) }
                 }
             }
         }
 
-        if (vm.replyingToComment == comment) ReplyField(comment, vm)
+        if (!feed.sheet && feed.reply?.id == comment.id) ReplyField(comment, vm, feed)
     }
 }
 
 /** Name, verified mark, the moment of the track it was left at, and how long ago, on one line that never wraps. */
 @Composable
-private fun CommentHeader(comment: Comment, vm: PlayerViewModel) {
+private fun CommentHeader(comment: Comment, vm: PlayerViewModel, feed: CommentFeed) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(
             text = comment.user?.username ?: str("comment_anonymous"),
@@ -707,7 +697,7 @@ private fun CommentHeader(comment: Comment, vm: PlayerViewModel) {
             Surface(
                 shape = RoundedCornerShape(6.dp),
                 color = MaterialTheme.colorScheme.primaryContainer,
-                modifier = Modifier.clip(RoundedCornerShape(6.dp)).clickable { vm.seekTo(at) },
+                modifier = Modifier.clip(RoundedCornerShape(6.dp)).clickable(enabled = feed.matches(vm.uiCurrentTrack)) { if (feed.matches(vm.uiCurrentTrack)) vm.seekTo(at) },
             ) {
                 Text(
                     String.format(Locale.getDefault(), "%d:%02d", at / 60000, (at % 60000) / 1000),
@@ -817,11 +807,11 @@ private fun CommentContent(comment: Comment, vm: PlayerViewModel) {
 
 /** Like and reply, as quiet pills under the words. */
 @Composable
-private fun CommentActions(comment: Comment, vm: PlayerViewModel) {
+private fun CommentActions(comment: Comment, vm: PlayerViewModel, feed: CommentFeed) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         val liked = comment.isLiked
         CommentActionPill(
-            onClick = { vm.toggleCommentLike(comment) },
+            onClick = { vm.toggleCommentLike(feed, comment) },
             tint = if (liked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
             container = if (liked) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f) else Color.Transparent,
         ) {
@@ -832,7 +822,7 @@ private fun CommentActions(comment: Comment, vm: PlayerViewModel) {
             }
         }
         CommentActionPill(
-            onClick = { vm.startReplying(comment) },
+            onClick = { feed.reply = comment },
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
             container = Color.Transparent,
         ) {
@@ -857,15 +847,15 @@ private fun CommentActionPill(onClick: () -> Unit, tint: Color, container: Color
 }
 
 @Composable
-private fun ReplyField(comment: Comment, vm: PlayerViewModel) {
-    var replyText by remember { mutableStateOf("") }
+private fun ReplyField(comment: Comment, vm: PlayerViewModel, feed: CommentFeed) {
+    var replyText by remember(feed, comment.id) { mutableStateOf("") }
     val focusRequester = remember { androidx.compose.ui.focus.FocusRequester() }
 
     Column {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             val targetUser = comment.user?.username ?: str("comment_anonymous")
             Text(str("comment_replying_to", targetUser), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
-            Icon(Icons.Rounded.Close, null, modifier = Modifier.size(16.dp).clickable { vm.cancelReplying() }, tint = MaterialTheme.colorScheme.primary)
+            Icon(Icons.Rounded.Close, null, modifier = Modifier.size(16.dp).clickable { feed.reply = null }, tint = MaterialTheme.colorScheme.primary)
         }
         Row(modifier = Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             OutlinedTextField(
@@ -878,7 +868,8 @@ private fun ReplyField(comment: Comment, vm: PlayerViewModel) {
             )
             IconButton(
                 shapes = IconButtonDefaults.shapes(),
-                onClick = { if (replyText.isNotBlank()) vm.postComment(replyText, null) },
+                enabled = !feed.posting && replyText.isNotBlank(),
+                onClick = { vm.postComment(feed, replyText, comment) },
                 colors = IconButtonDefaults.iconButtonColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
             ) {
                 Icon(Icons.Rounded.Send, null, tint = MaterialTheme.colorScheme.onPrimaryContainer)
@@ -1120,5 +1111,11 @@ private fun LazyListScope.trackTagsAndDetails(
                     }
                 }
             }
+    }
+}
+@Composable
+internal fun CommentRetry(retry: () -> Unit) {
+    androidx.compose.material3.TextButton(onClick = retry) {
+        Text(str("error_generic") + " · " + str("btn_retry"))
     }
 }

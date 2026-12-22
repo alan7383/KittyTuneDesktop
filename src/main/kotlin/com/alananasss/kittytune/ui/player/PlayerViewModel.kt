@@ -821,19 +821,14 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
     var showTrackActionOfflineDialog by mutableStateOf(false)
 
     var showCommentsSheet by mutableStateOf(false)
-    val commentsList = mutableStateListOf<Comment>()
-    var isCommentsLoading by mutableStateOf(false)
-    var commentNextHref: String? = null
-    var isPostingComment by mutableStateOf(false)
+    internal var sheetComments by mutableStateOf<CommentFeed?>(null)
+        private set
+    private var pendingComment: CommentPost? = null
     var captchaUrl by mutableStateOf<String?>(null)
 
     var socialLikerUser by mutableStateOf<User?>(null)
     var isSocialLikerLoading by mutableStateOf(false)
     private var socialProofTrackId: Long? = null
-
-    var replyingToComment by mutableStateOf<Comment?>(null)
-    private var pendingCommentBody: String? = null
-    private var pendingCommentTimestamp: Long? = null
 
     private var _showAddToPlaylistSheet by mutableStateOf(false)
     var showAddToPlaylistSheet: Boolean
@@ -4408,18 +4403,22 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
 
     fun openComments(targetTrack: Track? = null) {
         val target = targetTrack ?: selectedTrackForSheet ?: trackForMenu ?: currentTrack ?: return
+        val feed = CommentFeed(target, commentSort, sheet = true)
+        if (!feed.supported || isSpotifyTrack(target)) return
+        sheetComments = feed
         selectedTrackForSheet = target
         showMenuSheet = false
         showDetailsSheet = false
         showCommentsSheet = true
         if (currentUserId == 0L || currentUser == null) fetchUserProfile()
-        loadComments(true, target)
+        loadComments(feed, true)
     }
 
-    fun onCommentSortChanged(sort: CommentSort) {
-        if (commentSort == sort) return
+    internal fun onCommentSortChanged(feed: CommentFeed, sort: CommentSort) {
+        if (feed.sort == sort) return
+        feed.sort = sort
         commentSort = sort
-        loadComments(refresh = true)
+        loadComments(feed, true)
     }
 
     fun navigateToExpandedQueue() {
@@ -4724,34 +4723,27 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         }
     }
 
-    fun loadComments(refresh: Boolean = false, specificTrack: Track? = null) {
-        val t = specificTrack ?: selectedTrackForSheet ?: trackForMenu ?: currentTrack ?: return
-        if (refresh) {
-            commentsList.clear(); commentNextHref = null
-        }
-        if (!refresh && commentNextHref == null && commentsList.isNotEmpty()) return
-
+    internal fun loadComments(feed: CommentFeed, refresh: Boolean) {
+        val request = feed.begin(refresh) ?: return
+        val cursor = feed.next
+        val sort = feed.sort.value
         viewModelScope.launch {
-            if (refresh) isCommentsLoading = true
             try {
-                val response = if (refresh) {
-                    api.getTrackComments(trackId = t.id, limit = 20, threaded = 1, filterReplies = 1, sort = commentSort.value)
-                } else {
-                    api.getCommentsNextPage(commentNextHref!!)
-                }
-                commentNextHref = response.next_href
-                val newComments = response.collection.filter { c -> commentsList.none { it.id == c.id } }
-                commentsList.addAll(newComments)
-                checkCommentLikesStatus(t.id, newComments)
+                val response = if (cursor == null) {
+                    api.getTrackComments(trackId = feed.track.id, limit = 20, threaded = 1, filterReplies = 1, sort = sort)
+                } else api.getCommentsNextPage(cursor)
+                val added = feed.accept(request, response.collection, response.next_href)
+                checkCommentLikesStatus(feed, request, added)
+                feed.finish(request, false)
             } catch (e: Exception) {
-                e.printStackTrace()
-            } finally {
-                isCommentsLoading = false
+                feed.finish(request, true)
+                if (e is kotlinx.coroutines.CancellationException) throw e
             }
         }
     }
 
-    private suspend fun checkCommentLikesStatus(trackId: Long, comments: List<Comment>) {
+    private suspend fun checkCommentLikesStatus(feed: CommentFeed, requestId: Long, comments: List<Comment>) {
+        val trackId = feed.track.id
         if (comments.isEmpty()) return
         val targetUrns = mutableListOf<String>()
         comments.forEach { c ->
@@ -4774,7 +4766,9 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
                     val isLikedByMe = interaction.userInteraction != null
                     val totalLikes =
                         interaction.interactionCounts?.find { it.type == "sc:interactiontypevalue:like" }?.count
-                    updateCommentInList(commentId, isLikedByMe, totalLikes)
+                    if (!feed.current(requestId)) return
+                    if (commentId !in feed.changed && commentId !in feed.reactions)
+                        feed.updateReaction(commentId, isLikedByMe, totalLikes)
                 }
             } catch (e: Exception) {
                 e.printStackTrace()
@@ -4782,105 +4776,56 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         }
     }
 
-    private fun updateCommentInList(commentId: Long, isLiked: Boolean, count: Int?) {
-        val index = commentsList.indexOfFirst { it.id == commentId }
-        if (index != -1) {
-            val c = commentsList[index]
-            commentsList[index] = c.copy(isLiked = isLiked, likesCount = count ?: c.likesCount)
-            return
-        }
-        for (i in commentsList.indices) {
-            val parent = commentsList[i]
-            val replyIndex = parent.replies?.indexOfFirst { it.id == commentId } ?: -1
-            if (replyIndex != -1) {
-                val replies = parent.replies!!.toMutableList()
-                val r = replies[replyIndex]
-                replies[replyIndex] = r.copy(isLiked = isLiked, likesCount = count ?: r.likesCount)
-                commentsList[i] = parent.copy(replies = replies)
-                return
-            }
-        }
+    internal fun postComment(feed: CommentFeed, body: String, parent: Comment? = null): Boolean {
+        val post = feed.submission(body, parent, uiCurrentTrack, uiCurrentPosition) ?: return false
+        return submitComment(post)
     }
 
-    fun startReplying(comment: Comment) {
-        replyingToComment = comment
-    }
-
-    fun cancelReplying() {
-        replyingToComment = null
-    }
-
-    fun postComment(body: String, timestamp: Long?) {
-        val t = selectedTrackForSheet ?: trackForMenu ?: currentTrack ?: return
-        if (body.isBlank()) return
-        pendingCommentBody = body
-        pendingCommentTimestamp = timestamp
+    private fun submitComment(post: CommentPost): Boolean {
+        val (feed, body, finalTimestamp, parentId) = post
+        if (!feed.beginPost()) return false
+        pendingComment = null
+        val t = feed.track
         viewModelScope.launch {
-            isPostingComment = true
             try {
-                val finalTimestamp = replyingToComment?.trackTimestamp ?: timestamp ?: currentPosition
-                val parentId = replyingToComment?.id
                 var newComment = api.postComment(t.id, body, finalTimestamp, parentId)
                 if (newComment.user == null || newComment.user.username.isNullOrEmpty()) {
                     if (currentUser != null) newComment = newComment.copy(user = currentUser)
                 }
-                if (parentId != null) {
-                    val parentIndex = commentsList.indexOfFirst { it.id == parentId }
-                    if (parentIndex != -1) {
-                        val parent = commentsList[parentIndex]
-                        val updatedReplies = (parent.replies ?: emptyList()) + newComment
-                        commentsList[parentIndex] = parent.copy(replies = updatedReplies)
-                    } else commentsList.add(0, newComment)
-                } else commentsList.add(0, newComment)
+                feed.insertPosted(parentId, newComment)
                 emitUiEvent(str("success_generic"))
-                pendingCommentBody = null; pendingCommentTimestamp = null; replyingToComment = null
+                if (parentId != null && feed.reply?.id == parentId) feed.reply = null
             } catch (e: Exception) {
                 e.printStackTrace()
                 if (e.toString().contains("403") || e.toString().contains("401")) {
+                    pendingComment = post
                     captchaUrl = t.permalinkUrl ?: "https://soundcloud.com/tracks/${t.id}"
                     emitUiEvent(str("error_security_check"))
                 } else emitUiEvent(str("error_generic"))
             } finally {
-                isPostingComment = false
+                feed.posting = false
             }
         }
+        return true
     }
 
     fun onCaptchaSolved() {
         captchaUrl = null; SessionManager.requestSessionRefresh(force = true)
-        if (pendingCommentBody != null) {
-            emitUiEvent(str("msg_retrying")); postComment(pendingCommentBody!!, pendingCommentTimestamp)
-        }
+        val post = pendingComment ?: return
+        pendingComment = null
+        emitUiEvent(str("msg_retrying"))
+        submitComment(post)
     }
 
-    fun toggleCommentLike(comment: Comment) {
-        val foundIndex = commentsList.indexOfFirst { it.id == comment.id }
-        var parentIndex = -1
-        if (foundIndex == -1) {
-            for (i in commentsList.indices) {
-                if (commentsList[i].replies?.any { it.id == comment.id } == true) {
-                    parentIndex = i; break
-                }
-            }
-        }
-        if (foundIndex == -1 && parentIndex == -1) return
-        val isCurrentlyLiked = comment.isLiked
-        val newLikedState = !isCurrentlyLiked
-        val newCount = if (newLikedState) comment.likesCount + 1 else (comment.likesCount - 1).coerceAtLeast(0)
-        if (foundIndex != -1) commentsList[foundIndex] = comment.copy(isLiked = newLikedState, likesCount = newCount)
-        else {
-            val parent = commentsList[parentIndex]
-            val replies = parent.replies!!.toMutableList()
-            val rIndex = replies.indexOfFirst { it.id == comment.id }
-            replies[rIndex] = replies[rIndex].copy(isLiked = newLikedState, likesCount = newCount)
-            commentsList[parentIndex] = parent.copy(replies = replies)
-        }
+    internal fun toggleCommentLike(feed: CommentFeed, comment: Comment) {
+        if (!feed.supported || !feed.reactions.add(comment.id)) return
+        val newLikedState = !comment.isLiked
         viewModelScope.launch {
             try {
-                val parentUrn = "soundcloud:tracks:${selectedTrackForSheet?.id ?: currentTrack?.id}"
+                val parentUrn = "soundcloud:tracks:${feed.track.id}"
                 val targetUrn = "soundcloud:comments:${comment.id}"
                 val input = InteractionInput(parentUrn, targetUrn)
-                if (newLikedState) {
+                val result = if (newLikedState) {
                     val query =
                         "mutation UpsertInteraction(" + '$' + "input: InteractionInput!) { upsertInteraction(input: " + '$' + "input) { interactionTypeUrn } }"
                     val request = GraphQlRequest("UpsertInteraction", query, GraphQlVariablesInteraction(input))
@@ -4891,13 +4836,18 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
                     val request = GraphQlRequest("RemoveInteraction", query, GraphQlVariablesInteraction(input))
                     api.postGraphQl("https://graph.soundcloud.com/graphql", request)
                 }
+                check(feed.confirmReaction(comment, result))
             } catch (e: Exception) {
-                e.printStackTrace(); emitUiEvent(str("error_generic"))
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                emitUiEvent(str("error_generic"))
+            } finally {
+                feed.reactions.remove(comment.id)
             }
         }
     }
 
-    fun deleteComment(comment: Comment) {
+    internal fun deleteComment(feed: CommentFeed, comment: Comment) {
+        val commentsList = feed.rows
         val index = commentsList.indexOfFirst { it.id == comment.id }
         if (index != -1) commentsList.removeAt(index)
         else {

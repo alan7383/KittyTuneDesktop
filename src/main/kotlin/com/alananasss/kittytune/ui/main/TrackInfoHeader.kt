@@ -1,5 +1,6 @@
 package com.alananasss.kittytune.ui.main
 
+import com.alananasss.kittytune.data.playbackKey
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -181,7 +182,7 @@ private fun SoundCloudStats(vm: PlayerViewModel, track: Track, onCommentsClick: 
     val showPlays = PlayerPreferences.PANEL_STAT_PLAYS !in hiddenStats
     val showLikes = PlayerPreferences.PANEL_STAT_LIKES !in hiddenStats
     val showReposts = PlayerPreferences.PANEL_STAT_REPOSTS !in hiddenStats
-    val showComments = PlayerPreferences.PANEL_STAT_COMMENTS !in hiddenStats
+    val showComments = track.id > 0 && track.playbackKey().source == "soundcloud" && PlayerPreferences.PANEL_STAT_COMMENTS !in hiddenStats
     val showInfo = PlayerPreferences.PANEL_STAT_INFO !in hiddenStats
 
     if (!showPlays && !showLikes && !showReposts && !showComments && !showInfo) return
