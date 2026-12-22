@@ -121,7 +121,7 @@ fun NowPlayingPanel(
     Surface(
         modifier = modifier,
         shape = PanelShape,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        color = com.alananasss.kittytune.ui.theme.panelColor(),
     ) {
         Column(Modifier.fillMaxSize()) {
 

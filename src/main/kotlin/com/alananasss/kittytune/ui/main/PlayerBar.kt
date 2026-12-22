@@ -176,7 +176,7 @@ fun PlayerBar(
         // Floating, it lies over the content: a little see-through, so what scrolls beneath shows, and lifted
         // by a deep soft shadow and a light edge so it reads as an object above the page.
         color = when {
-            !isFloating -> MaterialTheme.colorScheme.surfaceContainerLow
+            !isFloating -> com.alananasss.kittytune.ui.theme.panelColor()
             floatLook.isTranslucent -> MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.88f)
             else -> MaterialTheme.colorScheme.surfaceContainerHigh
         },

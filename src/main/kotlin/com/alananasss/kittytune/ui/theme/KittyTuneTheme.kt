@@ -60,6 +60,9 @@ fun KittyTuneTheme(content: @Composable () -> Unit) {
         keyColor = keyColor,
         colorStyle = themePrefs.colorStyle,
         colorSpec = themePrefs.colorSpec,
+        palette = themePrefs.palette,
+        darkSlots = remember(themePrefs.colorsDark) { com.alananasss.kittytune.data.theme.ThemeColors.decode(themePrefs.colorsDark) },
+        lightSlots = remember(themePrefs.colorsLight) { com.alananasss.kittytune.data.theme.ThemeColors.decode(themePrefs.colorsLight) },
         typography = typography,
     ) {
         // Slim and quiet until it is used: an 8 dp grey slab drew more attention than the content it scrolls,
@@ -91,6 +94,9 @@ private data class ThemePrefs(
     val keyColor: Int,
     val colorStyle: String,
     val colorSpec: String,
+    val palette: String?,
+    val colorsDark: String,
+    val colorsLight: String,
     /** Null when the custom variable font is off. */
     val font: FontAxes?,
     val appFont: String,
@@ -114,6 +120,9 @@ private fun PlayerPreferences.readThemePrefs() = ThemePrefs(
     keyColor = getKeyColor(),
     colorStyle = getColorStyle(),
     colorSpec = getColorSpec(),
+    palette = getThemePalette(),
+    colorsDark = getThemeColors(isDark = true),
+    colorsLight = getThemeColors(isDark = false),
     appFont = getAppFont(),
     font = if (getAppFont() == "flex") {
         FontAxes(getFontWght(), getFontWdth(), getFontSlnt(), getFontRond(), getFontGrad(), getFontOpsz())

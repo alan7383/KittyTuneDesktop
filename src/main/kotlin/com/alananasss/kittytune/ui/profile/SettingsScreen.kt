@@ -1,5 +1,8 @@
 package com.alananasss.kittytune.ui.profile
 
+import com.alananasss.kittytune.ui.customize.MyThemesPage
+import com.alananasss.kittytune.ui.customize.ThemeColorsPage
+import com.alananasss.kittytune.ui.customize.WallpaperPage
 import com.alananasss.kittytune.core.trackTextInput
 import com.alananasss.kittytune.ui.common.escapeDismisses
 import androidx.compose.animation.AnimatedContent
@@ -223,13 +226,15 @@ internal enum class SettingsSubPage(
 ) {
     // Interface
     THEMES(SettingsCategory.INTERFACE, "settings_page_themes", "settings_page_themes_sub", Icons.Rounded.ColorLens),
+    WALLPAPER(SettingsCategory.INTERFACE, "settings_page_wallpaper", "settings_page_wallpaper_sub", Icons.Rounded.Wallpaper),
+    MY_THEMES(SettingsCategory.INTERFACE, "my_themes_title", "my_themes_sub", Icons.Rounded.Collections),
+    DISPLAY(SettingsCategory.INTERFACE, "settings_page_display", "settings_page_display_sub", Icons.Rounded.DesktopWindows),
     PLAYER(SettingsCategory.INTERFACE, "settings_page_player", "settings_page_player_sub", Icons.Rounded.PlayCircle),
     LEFT_PANEL(SettingsCategory.INTERFACE, "settings_page_left_panel", "settings_page_left_panel_sub", Icons.Rounded.ViewSidebar),
     RIGHT_PANEL(SettingsCategory.INTERFACE, "settings_page_right_panel", "settings_page_right_panel_sub", Icons.Rounded.ViewQuilt),
     LYRICS(SettingsCategory.INTERFACE, "pref_lyrics_title", "settings_page_lyrics_sub", Icons.Rounded.Lyrics),
     MINI_PLAYER(SettingsCategory.INTERFACE, "mini_player_settings_title", "settings_page_mini_player_sub", Icons.Rounded.PictureInPicture),
     PET(SettingsCategory.INTERFACE, "pet_settings_title", "pet_desk_settings_sub", Icons.Rounded.Pets),
-    CUSTOM_THEME(SettingsCategory.INTERFACE, "pref_custom_theme", parent = THEMES),
     LYRICS_FULLSCREEN(SettingsCategory.INTERFACE, "lyrics_mode_fullscreen", "lyrics_mode_fullscreen_sub", parent = LYRICS),
     LYRICS_CENTRAL(SettingsCategory.INTERFACE, "lyrics_mode_central", "lyrics_mode_central_sub", parent = LYRICS),
     LYRICS_SIDEBAR(SettingsCategory.INTERFACE, "lyrics_mode_sidebar", "lyrics_mode_sidebar_sub", parent = LYRICS),
@@ -316,14 +321,12 @@ private fun SettingsPageContent(
             }
         }
         // Interface subpages
-        SettingsSubPage.THEMES -> androidx.compose.runtime.CompositionLocalProvider(
+        SettingsSubPage.THEMES -> ThemeColorsPage()
+        SettingsSubPage.DISPLAY -> androidx.compose.runtime.CompositionLocalProvider(
             LocalOpenHomeCustomizer provides { navController.navigate("home_design") },
-        ) {
-            ThemesSettingsPage(
-                onOpenCustomTheme = { onOpen(SettingsSubPage.CUSTOM_THEME) },
-            )
-        }
-        SettingsSubPage.CUSTOM_THEME -> ColorPaletteContent()
+        ) { DisplaySettingsPage() }
+        SettingsSubPage.WALLPAPER -> WallpaperPage()
+        SettingsSubPage.MY_THEMES -> MyThemesPage()
         SettingsSubPage.PLAYER -> PlayerDesignSettingsPage(playerViewModel)
         SettingsSubPage.LEFT_PANEL -> LeftPanelSettingsPage()
         SettingsSubPage.RIGHT_PANEL -> RightPanelSettingsPage()

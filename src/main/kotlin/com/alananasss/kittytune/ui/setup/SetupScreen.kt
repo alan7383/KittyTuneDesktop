@@ -42,7 +42,7 @@ import com.alananasss.kittytune.ui.common.Discord
 import com.alananasss.kittytune.ui.common.SettingsGroup
 import com.alananasss.kittytune.ui.common.SettingsItem
 import com.alananasss.kittytune.ui.common.getSettingsShape
-import com.alananasss.kittytune.ui.profile.ColorPaletteContent
+import com.alananasss.kittytune.ui.customize.MaterialThemeEditor
 import com.alananasss.kittytune.ui.profile.LocalMediaSettingsScreen
 import com.materialkolor.rememberDynamicColorScheme
 import com.materialkolor.PaletteStyle
@@ -610,7 +610,7 @@ internal fun SetupThemeEditor(onClose: () -> Unit) {
             }
             val scroll = rememberScrollState()
             Box(Modifier.weight(1f)) {
-                Column(Modifier.fillMaxSize().padding(end = 14.dp).verticalScroll(scroll)) { ColorPaletteContent() }
+                Column(Modifier.fillMaxSize().padding(end = 14.dp).verticalScroll(scroll)) { MaterialThemeEditor() }
                 VerticalScrollbar(rememberScrollbarAdapter(scroll), Modifier.align(Alignment.CenterEnd).fillMaxHeight())
             }
             Button(onClick = onClose, shapes = ButtonDefaults.shapes(), modifier = Modifier.align(Alignment.End)) {

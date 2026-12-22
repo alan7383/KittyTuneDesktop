@@ -135,7 +135,7 @@ fun UploadScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.surface)
+            .background(com.alananasss.kittytune.ui.theme.pageColor(MaterialTheme.colorScheme.surface))
             .dragAndDropTarget(shouldStartDragAndDrop = { true }, target = dropTarget)
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
@@ -4133,7 +4133,7 @@ private fun LoginRequiredScreen(
     onLoginClick: () -> Unit
 ) {
     Box(
-        modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface),
+        modifier = Modifier.fillMaxSize().background(com.alananasss.kittytune.ui.theme.pageColor(MaterialTheme.colorScheme.surface)),
         contentAlignment = Alignment.Center
     ) {
         Card(

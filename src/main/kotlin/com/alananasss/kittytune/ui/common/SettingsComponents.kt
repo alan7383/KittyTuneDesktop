@@ -313,7 +313,12 @@ fun SettingsScaffold(
             actions = actions,
             scrollBehavior = scrollBehavior,
             colors = TopAppBarDefaults.topAppBarColors(
-                containerColor = MaterialTheme.colorScheme.background,
+                // The content scrolls under the bar here, so over a wallpaper it needs a colour of its own.
+                containerColor = if (scrollState != null && com.alananasss.kittytune.ui.theme.LocalWallpaper.current != null) {
+                    MaterialTheme.colorScheme.surfaceContainerLow
+                } else {
+                    MaterialTheme.colorScheme.background
+                },
                 scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer
             )
         )

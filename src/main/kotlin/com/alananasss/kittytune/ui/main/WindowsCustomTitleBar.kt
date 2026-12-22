@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import com.alananasss.kittytune.ui.theme.wallpaperBackdrop
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -322,7 +323,11 @@ internal fun WindowsTitleBarStrip(
         modifier = modifier
             .fillMaxWidth()
             .height(barHeight)
-            .background(barBackground),
+            .then(
+                // The system look keeps the system's own colour; the others carry the wallpaper on up.
+                if (style == WindowsTitleBarStyle.NATIVE_SYSTEM) Modifier.background(barBackground)
+                else Modifier.wallpaperBackdrop(barBackground)
+            ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         // Dedicated drag + double-click strip covering the entire left & center area.

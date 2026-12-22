@@ -22,13 +22,22 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.dp
 import com.alananasss.kittytune.data.local.AppThemeMode
+import com.alananasss.kittytune.data.theme.SlotColors
+import com.alananasss.kittytune.data.theme.ThemePalette
+import com.alananasss.kittytune.data.theme.ThemePalettes
+import com.alananasss.kittytune.data.theme.madeReadable
+import com.alananasss.kittytune.data.theme.withSlots
 import com.materialkolor.PaletteStyle
+import com.materialkolor.dynamicColorScheme
 import com.materialkolor.dynamiccolor.ColorSpec
 import com.materialkolor.rememberDynamicColorScheme
 import com.materialkolor.scheme.DynamicScheme
 
 object ThemeState {
     var previewKeyColor by mutableStateOf<Int?>(null)
+
+    /** The hand-set colours while one of them is being dragged, shown before they are saved. */
+    var previewSlots by mutableStateOf<SlotColors?>(null)
 
     /** Dominant color extracted from the current track artwork (null = none). */
     var coverSeedColor by mutableStateOf<Int?>(null)
@@ -77,9 +86,14 @@ internal fun blendedContentColorOn(background: Color): Color {
 
 internal val MaterialKolorColorSpecOptions = listOf("SPEC_2025", "SPEC_2021")
 
-internal fun parseMaterialKolorPaletteStyle(colorStyle: String): PaletteStyle =
-    PaletteStyle.entries.firstOrNull { it.name.equals(colorStyle.trim(), ignoreCase = true) }
-        ?: PaletteStyle.Expressive
+/** The colour style that follows Windows' accent. A palette style can come after it: "Windows Accent Vibrant". */
+internal const val WINDOWS_ACCENT = "Windows Accent"
+
+internal fun parseMaterialKolorPaletteStyle(colorStyle: String): PaletteStyle {
+    val name = colorStyle.trim().removePrefix(WINDOWS_ACCENT).trim()
+    return PaletteStyle.entries.firstOrNull { it.name.equals(name, ignoreCase = true) }
+        ?: if (colorStyle.startsWith(WINDOWS_ACCENT)) PaletteStyle.Fidelity else PaletteStyle.Expressive
+}
 
 internal fun parseMaterialKolorColorSpec(colorSpec: String): ColorSpec.SpecVersion =
     when (colorSpec.trim().uppercase()) {
@@ -103,6 +117,8 @@ internal fun rememberSoundTuneColorScheme(
     keyColor: Int,
     colorStyle: String,
     colorSpec: String,
+    palette: String? = null,
+    slots: SlotColors = emptyMap(),
 ): ColorScheme {
     // Artwork seed is only used when track-based dynamic color is enabled.
     val coverSeed = if (trackDynamicColor) ThemeState.coverSeedColor else null
@@ -113,7 +129,14 @@ internal fun rememberSoundTuneColorScheme(
     }
     val isWindowsHost = remember { System.getProperty("os.name").lowercase().contains("win") }
 
-    val target = when {
+    // The cover and the key colour being dragged both win over a ready-made palette and the hand-set colours.
+    val ownColors = coverSeed == null && ThemeState.previewKeyColor == null
+    val chosenPalette = if (ownColors) ThemePalettes.byId(palette) else null
+
+    val base = when {
+        chosenPalette != null -> remember(chosenPalette, useDarkTheme, pureBlack) {
+            paletteScheme(chosenPalette, useDarkTheme, pureBlack)
+        }
         coverSeed == null && colorStyle.contains("end4", ignoreCase = true) -> {
             val end4Colors by com.alananasss.kittytune.data.theme.End4ThemeManager.colorsMap.collectAsState()
             @Suppress("UNUSED_VARIABLE")
@@ -138,7 +161,7 @@ internal fun rememberSoundTuneColorScheme(
                 seedColor = effectiveWinColor,
                 isDark = useDarkTheme,
                 isAmoled = pureBlack,
-                style = PaletteStyle.Fidelity,
+                style = parseMaterialKolorPaletteStyle(colorStyle),
                 specVersion = specVersion,
                 platform = DynamicScheme.Platform.PHONE,
                 modifyColorScheme = { scheme ->
@@ -175,9 +198,46 @@ internal fun rememberSoundTuneColorScheme(
         }
     }
 
-    // Snapped rather than eased while the colour picker is being dragged: there the whole point is
-    // that the app follows your finger, and a tween would only lag behind it.
-    return target.easedInto(instant = ThemeState.previewKeyColor != null)
+    val shownSlots = ThemeState.previewSlots ?: slots
+    val target = if (ownColors && shownSlots.isNotEmpty()) remember(base, shownSlots) { base.withSlots(shownSlots) } else base
+
+    // Only a new cover eases in. Every step of that composes the whole app again, 40 ms each, which is far too slow
+    // to follow a pointer in the colour picker and made every click on a colour or a style stutter.
+    return target.easedInto(instant = coverSeed == null || ThemeState.previewKeyColor != null)
+}
+
+/** [palette] on the asked side; a palette without one gets a scheme generated from its main colour. */
+internal fun paletteScheme(palette: ThemePalette, isDark: Boolean, pureBlack: Boolean): ColorScheme {
+    val generated = dynamicColorScheme(
+        seedColor = palette.seed(),
+        isDark = isDark,
+        isAmoled = pureBlack,
+        style = PaletteStyle.TonalSpot,
+    )
+    val scheme = palette.applyTo(generated, isDark).madeReadable()
+    return if (pureBlack && isDark) scheme.withAmoledSurfaces() else scheme
+}
+
+/** The scheme these settings give, worked out in one go: for thumbnails, which show looks that are not in use. */
+internal fun previewScheme(
+    isDark: Boolean,
+    pureBlack: Boolean,
+    keyColor: Int,
+    colorStyle: String,
+    palette: String?,
+    slots: SlotColors,
+    colorSpec: String = "SPEC_2025",
+): ColorScheme {
+    val base = ThemePalettes.byId(palette)?.let { paletteScheme(it, isDark, pureBlack) } ?: dynamicColorScheme(
+        seedColor = com.alananasss.kittytune.data.theme.WindowsThemeManager.accentColor.value?.takeIf { colorStyle.startsWith(WINDOWS_ACCENT) }
+            ?: if (keyColor != 0) Color(keyColor) else KittyTuneDefaultSeedColor,
+        isDark = isDark,
+        isAmoled = pureBlack,
+        style = parseMaterialKolorPaletteStyle(colorStyle),
+        specVersion = parseMaterialKolorColorSpec(colorSpec),
+        platform = DynamicScheme.Platform.PHONE,
+    ).let { if (pureBlack && isDark) it.withAmoledSurfaces() else it }
+    return base.withSlots(slots)
 }
 
 /**
@@ -295,6 +355,9 @@ fun SoundTuneTheme(
     keyColor: Int = 0,
     colorStyle: String = "System",
     colorSpec: String = "SPEC_2025",
+    palette: String? = null,
+    darkSlots: SlotColors = emptyMap(),
+    lightSlots: SlotColors = emptyMap(),
     typography: androidx.compose.material3.Typography = Typography,
     content: @Composable () -> Unit,
 ) {
@@ -314,6 +377,8 @@ fun SoundTuneTheme(
         keyColor = keyColor,
         colorStyle = colorStyle,
         colorSpec = colorSpec,
+        palette = palette,
+        slots = if (useDarkTheme) darkSlots else lightSlots,
     )
 
     MaterialExpressiveTheme(

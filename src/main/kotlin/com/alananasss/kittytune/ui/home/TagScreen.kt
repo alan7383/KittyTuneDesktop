@@ -77,14 +77,14 @@ fun TagScreen(
                         )
                     },
                     colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = MaterialTheme.colorScheme.surface
+                        containerColor = com.alananasss.kittytune.ui.theme.pageColor(MaterialTheme.colorScheme.surface)
                     )
                 )
 
                 // Desktop: pill segmented tabs instead of a full-width mobile TabRow.
                 SecondaryTabRow(
                     selectedTabIndex = tagViewModel.selectedTabIndex,
-                    containerColor = MaterialTheme.colorScheme.surface,
+                    containerColor = com.alananasss.kittytune.ui.theme.pageColor(MaterialTheme.colorScheme.surface),
                     contentColor = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.widthIn(max = 420.dp)
                 ) {
@@ -101,7 +101,7 @@ fun TagScreen(
                 }
             }
         },
-        containerColor = MaterialTheme.colorScheme.surface
+        containerColor = com.alananasss.kittytune.ui.theme.pageColor(MaterialTheme.colorScheme.surface)
     ) { innerPadding ->
         Box(modifier = Modifier.padding(innerPadding).fillMaxSize()) {
             AnimatedContent(

@@ -15,6 +15,9 @@ import com.alananasss.kittytune.data.local.MiniPlayerTextAlign
 import com.alananasss.kittytune.data.local.PlayerBarStyle
 import com.alananasss.kittytune.data.local.PlayerPreferences
 import com.alananasss.kittytune.data.sync.SyncPeers
+import com.alananasss.kittytune.data.theme.ThemePalettes
+import com.alananasss.kittytune.ui.customize.seedPresets
+import com.materialkolor.PaletteStyle
 import com.alananasss.kittytune.ui.main.MenuTiles
 import com.alananasss.kittytune.ui.main.SidebarDestinations
 import com.alananasss.kittytune.ui.player.PlayerViewModel
@@ -29,7 +32,7 @@ internal fun buildSettingsSearchIndex(
     val fontChoices = fonts.map { font ->
         SettingsSearchEntry(
             titleKey = if (font == AppFont.Default) "font_default" else fontSearchKey(font),
-            place = THEMES.place,
+            place = DISPLAY.place,
             highlightKey = fontSearchKey(font),
             icon = Icons.Rounded.TextFields,
             groupKey = "pref_font",
@@ -58,7 +61,7 @@ internal fun buildSettingsSearchCatalog(os: String): List<SettingsSearchEntry> =
         add(SettingsSearchEntry(page.titleKey, page.place, page.subtitleKey, highlightKey = null, aliases = when (page) {
             MINI_PLAYER -> listOf("mini player", "pip", "picture in picture")
             PET -> listOf("pet", "cat", "kitty", "tamagotchi", "chat", "chaton", "katze", "кот", "kedi", "mèo", "ivy")
-            CUSTOM_THEME -> listOf("custom theme", "accent", "custom colours")
+            THEMES -> listOf("custom theme", "accent", "custom colours", "Material You", "Material 3")
             SOURCES_SERVICES -> listOf("streaming services", "providers")
             PRIVACY_TELEMETRY -> listOf("soundcloud", "wrapped", "telemetry", "télémétrie", "privacy", "confidentialité", "stats", "plays", "écoutes")
             AUDIO_KARAOKE -> listOf("karaoke", "vocal remover", "stems", "instrumental")
@@ -67,14 +70,7 @@ internal fun buildSettingsSearchCatalog(os: String): List<SettingsSearchEntry> =
         }))
     }
 
-    controls(THEMES.place) {
-        control(
-            "pref_dynamic_theme_merged",
-            "pref_dynamic_theme_merged_sub",
-            highlightKey = "pref_dynamic_theme",
-            icon = Icons.Rounded.AutoAwesome,
-            aliases = listOf("dynamic theme", "thème dynamique", "couleurs dynamiques", "palette", "cover color", "динамическая тема"),
-        )
+    controls(DISPLAY.place) {
         control("pref_zoom_level", "pref_zoom_level_sub", aliases = listOf("scale", "font size", "text size", "interface scaling"))
         control(
             "pref_font",
@@ -150,29 +146,38 @@ internal fun buildSettingsSearchCatalog(os: String): List<SettingsSearchEntry> =
             "pref_title_bar_style_sub",
             aliases = listOf("title bar", "barre de titre", "window", "fenêtre", "material", "macos", "traffic lights", "pastilles", "chrome"),
         )
-        control("theme_presets_title")
-        control("theme_system", groupKey = "theme_presets_title")
-        control("theme_light", groupKey = "theme_presets_title", aliases = listOf("light mode", "mode clair"))
-        control("theme_dark", groupKey = "theme_presets_title", aliases = listOf("dark mode", "mode sombre"))
-        control("theme_amoled", groupKey = "theme_presets_title", aliases = listOf("pure black", "noir pur", "OLED"))
-        for (key in listOf("ocean", "forest", "sunset", "rose", "lavender", "mint")) {
-            control("theme_preset_$key", groupKey = "theme_presets_title")
-        }
         control("font_add", groupKey = "pref_font", aliases = listOf("import font", "custom font", "ttf", "otf"))
         control("dialog_font_settings_title", groupKey = "pref_font", aliases = listOf("variable font", "font axes"))
         for (axis in listOf("weight", "width", "slant", "roundness")) {
             control("dialog_font_$axis", groupKey = "dialog_font_settings_title")
         }
     }
-    controls(CUSTOM_THEME.place) {
-        control("theme_preset_accents_title", "theme_preset_accents_subtitle")
-        control("pref_custom_seed_title")
-        control("color_hex_label", aliases = listOf("hex", "hexadecimal", "RGB"))
-        control("color_hue_label")
-        control("color_saturation_label")
-        control("color_brightness_label")
-        control("pref_color_style_title")
-        control("pref_color_spec_title", aliasKeys = listOf("color_spec_2021_label", "color_spec_2025_label"))
+    controls(THEMES.place) {
+        control(
+            "pref_dynamic_theme_merged",
+            "pref_dynamic_theme_merged_sub",
+            highlightKey = "theme_source_title",
+            icon = Icons.Rounded.AutoAwesome,
+            aliases = listOf("dynamic theme", "thème dynamique", "couleurs dynamiques", "palette", "cover color", "динамическая тема"),
+        )
+        control("theme_mode_title")
+        control("theme_system", groupKey = "theme_mode_title")
+        control("theme_light", groupKey = "theme_mode_title", aliases = listOf("light mode", "mode clair"))
+        control("theme_dark", groupKey = "theme_mode_title", aliases = listOf("dark mode", "mode sombre"))
+        control("theme_amoled", groupKey = "theme_mode_title", aliases = listOf("pure black", "noir pur", "OLED"))
+        control("theme_pick_color", highlightKey = "theme_source_title", aliasKeys = listOf("color_hue_label", "color_saturation_label", "color_brightness_label"), aliases = listOf("hex", "hexadecimal", "RGB", "seed"))
+        control("theme_style_title", "theme_style_sub", highlightKey = "pref_color_style_title", aliases = PaletteStyle.entries.map { it.name } + listOf("Fruit Salad", "Tonal Spot"))
+        control("theme_spec_title", "theme_spec_sub", highlightKey = "pref_color_spec_title", aliases = listOf("spec 2021", "spec 2025"))
+        control("theme_slots_title", "theme_slots_sub", aliases = listOf("custom colors", "couleurs"))
+        control("theme_source_palette", "theme_source_palette_sub", highlightKey = "theme_source_title", aliases = ThemePalettes.all.map { it.name })
+        for ((key, _) in seedPresets) control(key, groupKey = "theme_source_title")
+    }
+    controls(WALLPAPER.place) {
+        control("wallpaper_title", "wallpaper_sub", icon = Icons.Rounded.Wallpaper, aliases = listOf("wallpaper", "background image", "fond d'écran", "arrière-plan"))
+        control("panels_title", "panels_sub", aliases = listOf("rounded corners", "coins arrondis", "gap"))
+    }
+    controls(MY_THEMES.place) {
+        control("my_themes_save_title", "my_themes_save_sub", aliases = listOf("preset", "export theme", "import theme"))
     }
     controls(PLAYER.place) {
         control(

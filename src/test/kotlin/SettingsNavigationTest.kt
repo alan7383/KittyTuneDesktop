@@ -11,9 +11,9 @@ class SettingsNavigationTest {
         val nav = SettingsNavigation
         val start = nav.current
         try {
-            nav.go(SettingsPlace(SettingsCategory.INTERFACE, listOf(SettingsSubPage.THEMES, SettingsSubPage.CUSTOM_THEME)))
+            nav.go(SettingsPlace(SettingsCategory.INTERFACE, listOf(SettingsSubPage.LYRICS, SettingsSubPage.LYRICS_CENTRAL)))
             nav.up()
-            assertEquals(SettingsSubPage.THEMES, nav.current.subPage)
+            assertEquals(SettingsSubPage.LYRICS, nav.current.subPage)
             nav.up()
             assertEquals(SettingsPlace(SettingsCategory.INTERFACE), nav.current)
         } finally {

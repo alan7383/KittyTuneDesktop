@@ -738,6 +738,7 @@ private fun MainWindowBody(
                 }
             }
 
+            com.alananasss.kittytune.ui.theme.ProvideWallpaper {
             if (decoratedScope != null) {
                 with(decoratedScope) {
                     WindowScaffold(
@@ -759,6 +760,7 @@ private fun MainWindowBody(
                 }
             } else {
                 windowContent()
+            }
             }
         }
     }

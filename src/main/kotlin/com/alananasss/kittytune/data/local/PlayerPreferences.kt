@@ -560,6 +560,15 @@ class PlayerPreferences {
             listOf(LIBRARY_TILE_LIKES, LIBRARY_TILE_DOWNLOADS, LIBRARY_TILE_TOGETHER, LIBRARY_TILE_LOCAL)
 
         private const val KEY_SIDEBAR_NAV_HIDDEN = "sidebar_nav_hidden"
+        private const val KEY_THEME_PALETTE = "theme_palette"
+        private const val KEY_THEME_COLORS_DARK = "theme_colors_dark"
+        private const val KEY_THEME_COLORS_LIGHT = "theme_colors_light"
+        private const val KEY_PANEL_CORNERS = "panel_corners"
+        private const val KEY_PANEL_GAP = "panel_gap"
+        private const val KEY_WALLPAPER_FILE = "wallpaper_file"
+        private const val KEY_WALLPAPER_BLUR = "wallpaper_blur"
+        private const val KEY_WALLPAPER_DIM = "wallpaper_dim"
+        private const val KEY_WALLPAPER_PANELS = "wallpaper_panels"
         private const val KEY_WINDOWS_TITLE_BAR_STYLE = "windows_title_bar_style"
 
         const val SIDEBAR_NAV_FEED = "feed"
@@ -1837,7 +1846,52 @@ class PlayerPreferences {
     fun setRightPanelOpen(open: Boolean) = Prefs.putBoolean(KEY_RIGHT_PANEL_OPEN, open)
 
     fun getKeyColor(): Int = Prefs.getInt(KEY_KEY_COLOR, 0xFF1565C0.toInt())
-    fun setKeyColor(color: Int) = Prefs.putInt(KEY_KEY_COLOR, color)
+    /** A key colour replaces whatever ready-made palette or hand-set colours were on. */
+    fun setKeyColor(color: Int) {
+        clearPalette()
+        Prefs.putInt(KEY_KEY_COLOR, color)
+    }
+
+    private fun clearPalette() {
+        for (key in listOf(KEY_THEME_PALETTE, KEY_THEME_COLORS_DARK, KEY_THEME_COLORS_LIGHT)) {
+            if (Prefs.contains(key)) Prefs.remove(key)
+        }
+    }
+
+    /** The id of the ready-made palette in use, or null when the colours come from the key colour. */
+    fun getThemePalette(): String? = Prefs.getString(KEY_THEME_PALETTE, null)?.takeIf { it.isNotBlank() }
+
+    /** Also stores [seed], so a version or an app that does not know the palette still lands close to it. */
+    fun setThemePalette(id: String, seed: Int) {
+        setKeyColor(seed)
+        setColorStyle("TonalSpot")
+        Prefs.putString(KEY_THEME_PALETTE, id)
+    }
+
+    /** The colours set one by one, as `ThemeColors.encode` writes them; each brightness has its own. */
+    fun getThemeColors(isDark: Boolean): String =
+        Prefs.getString(if (isDark) KEY_THEME_COLORS_DARK else KEY_THEME_COLORS_LIGHT, null).orEmpty()
+    fun setThemeColors(isDark: Boolean, encoded: String) =
+        Prefs.putString(if (isDark) KEY_THEME_COLORS_DARK else KEY_THEME_COLORS_LIGHT, encoded.ifBlank { null })
+
+    /** Roundness of the main window's panels and the gap between them, in dp. */
+    fun getPanelCorners(): Int = Prefs.getInt(KEY_PANEL_CORNERS, 12).coerceIn(0, 32)
+    fun setPanelCorners(value: Int) = Prefs.putInt(KEY_PANEL_CORNERS, value)
+    /** Never zero: the gap is also what is dragged to resize the panels. */
+    fun getPanelGap(): Int = Prefs.getInt(KEY_PANEL_GAP, 8).coerceIn(4, 20)
+    fun setPanelGap(value: Int) = Prefs.putInt(KEY_PANEL_GAP, value)
+
+    /** The wallpaper's file name inside the app's wallpapers folder, or null for none. */
+    fun getWallpaperFile(): String? = Prefs.getString(KEY_WALLPAPER_FILE, null)?.takeIf { it.isNotBlank() }
+    fun setWallpaperFile(name: String?) = Prefs.putString(KEY_WALLPAPER_FILE, name)
+
+    /** All three in percent. */
+    fun getWallpaperBlur(): Int = Prefs.getInt(KEY_WALLPAPER_BLUR, 15).coerceIn(0, 100)
+    fun setWallpaperBlur(value: Int) = Prefs.putInt(KEY_WALLPAPER_BLUR, value)
+    fun getWallpaperDim(): Int = Prefs.getInt(KEY_WALLPAPER_DIM, 25).coerceIn(0, 90)
+    fun setWallpaperDim(value: Int) = Prefs.putInt(KEY_WALLPAPER_DIM, value)
+    fun getWallpaperPanels(): Int = Prefs.getInt(KEY_WALLPAPER_PANELS, 70).coerceIn(20, 100)
+    fun setWallpaperPanels(value: Int) = Prefs.putInt(KEY_WALLPAPER_PANELS, value)
 
     fun getColorStyle(): String {
         val style = Prefs.getString(KEY_COLOR_STYLE, "TonalSpot") ?: "TonalSpot"
@@ -1847,7 +1901,11 @@ class PlayerPreferences {
         }
         return style
     }
-    fun setColorStyle(style: String) = Prefs.putString(KEY_COLOR_STYLE, style)
+    /** Only means something for generated colours, so it lets go of a ready-made palette. */
+    fun setColorStyle(style: String) {
+        if (Prefs.contains(KEY_THEME_PALETTE)) Prefs.remove(KEY_THEME_PALETTE)
+        Prefs.putString(KEY_COLOR_STYLE, style)
+    }
 
     fun getColorSpec(): String = Prefs.getString(KEY_COLOR_SPEC, "SPEC_2025") ?: "SPEC_2025"
     fun setColorSpec(spec: String) = Prefs.putString(KEY_COLOR_SPEC, spec)

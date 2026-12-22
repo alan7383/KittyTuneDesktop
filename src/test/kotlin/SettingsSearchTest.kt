@@ -106,7 +106,7 @@ class SettingsSearchTest {
             val index = buildSettingsSearchIndex("Windows", emptyList())
             val entry = searchSettings(index, "animated artist profiles").first().entry
             assertEquals("pref_animated_artist_profiles", entry.highlightKey)
-            assertEquals(SettingsSubPage.THEMES.place, entry.place)
+            assertEquals(SettingsSubPage.DISPLAY.place, entry.place)
         }
     }
 
@@ -119,8 +119,8 @@ class SettingsSearchTest {
             val fonts = searchSettings(index, "  FONT ")
             assertEquals("Font", fonts.first().title)
             assertEquals("pref_font", fonts.first().entry.highlightKey)
-            assertEquals(SettingsSubPage.THEMES.place, fonts.first().entry.place)
-            assertEquals("Interface › Themes", fonts.first().breadcrumb)
+            assertEquals(SettingsSubPage.DISPLAY.place, fonts.first().entry.place)
+            assertEquals("Interface › Display", fonts.first().breadcrumb)
             assertEquals("pref_lyrics_font_title", searchSettings(index, "font lyrics").first().entry.highlightKey)
             assertEquals(fontSearchKey(AppFont.Flex), searchSettings(index, "kittytune-flex").first().entry.highlightKey)
             assertEquals(fontSearchKey(installed), searchSettings(index, "installed example").first().entry.highlightKey)

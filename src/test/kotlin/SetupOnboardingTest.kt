@@ -1,6 +1,7 @@
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.semantics.getOrNull
 import com.alananasss.kittytune.core.Prefs
 import com.alananasss.kittytune.core.Strings
 import com.alananasss.kittytune.data.local.*
@@ -158,40 +159,34 @@ class SetupOnboardingTest {
         } finally { scene.close(); Prefs.restore(saved); Strings.appLanguage = previousLanguage }
     }
 
-    @Test fun `color engine choices fit narrow and wide editors`() = runBlocking(Dispatchers.Main) {
-        val previousLanguage = Strings.appLanguage
-        Strings.appLanguage = "fr"
+    @Test fun `every material style can be picked in narrow and wide editors`() = runBlocking(Dispatchers.Main) {
+        val saved = Prefs.flow.value
+        fun find(node: androidx.compose.ui.semantics.SemanticsNode, text: String): androidx.compose.ui.semantics.SemanticsNode? =
+            node.takeIf { n -> n.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.Text).orEmpty().any { it.text == text } }
+                ?: node.children.firstNotNullOfOrNull { find(it, text) }
         try {
+            val prefs = PlayerPreferences()
             for (width in listOf(320, 720)) {
-                val selected = androidx.compose.runtime.mutableStateOf("System")
-                val scene = ImageComposeScene(width = width, height = 1400, coroutineContext = Dispatchers.Main.immediate) {
-                    KittyTuneTheme {
-                        androidx.compose.foundation.layout.Column {
-                            com.alananasss.kittytune.ui.profile.ColorEngineCard(
-                                colorStyle = selected.value, colorSpec = "SPEC_2025",
-                                onStyleSelected = { selected.value = it }, onSpecSelected = {})
-                        }
-                    }
+                prefs.setThemeMode(AppThemeMode.DARK)
+                prefs.setKeyColor(0xFF7E57C2.toInt())
+                prefs.setColorStyle("TonalSpot")
+                val scene = ImageComposeScene(width = width, height = 2200, coroutineContext = Dispatchers.Main.immediate) {
+                    KittyTuneTheme { androidx.compose.foundation.layout.Column { com.alananasss.kittytune.ui.customize.MaterialThemeEditor() } }
                 }
                 try {
-                    repeat(24) { scene.render(it * 16_000_000L).close() }
-                    scene.render(400_000_000L).use { image ->
-                        image.encodeToData(EncodedImageFormat.PNG)!!.use { data ->
-                            File("build/previews/color-engine-$width.png").apply { parentFile.mkdirs() }.writeBytes(data.bytes)
-                        }
+                    var frame = 0L
+                    repeat(24) { scene.render(frame++ * 16_000_000L).close() }
+                    for ((name, style) in listOf("Fruit Salad" to "FruitSalad", "Content" to "Content")) {
+                        val card = checkNotNull(scene.semanticsOwners.firstNotNullOfOrNull { find(it.rootSemanticsNode, name) }) { "$name is missing at width $width" }
+                        assertTrue(card.boundsInRoot.right <= width, "$name must fit at width $width")
+                        scene.sendPointerEvent(PointerEventType.Press, card.boundsInRoot.center)
+                        scene.sendPointerEvent(PointerEventType.Release, card.boundsInRoot.center)
+                        repeat(24) { scene.render(frame++ * 16_000_000L).close() }
+                        assertEquals(style, prefs.getColorStyle(), "$name must be clickable at width $width")
                     }
-                    val count = com.materialkolor.PaletteStyle.entries.size + 1 + if (System.getProperty("os.name").startsWith("Windows")) 1 else 0
-                    val columns = if (width == 720) 3 else 1
-                    val lastRowCount = (count - 1) % columns + 1
-                    val x = 34f + (width - 68f) * (lastRowCount - .5f) / lastRowCount
-                    val y = 112f + ((count - 1) / columns) * 60f
-                    scene.sendPointerEvent(PointerEventType.Press, Offset(x, y))
-                    scene.sendPointerEvent(PointerEventType.Release, Offset(x, y))
-                    repeat(24) { scene.render((it + 30) * 16_000_000L).close() }
-                    assertEquals(com.materialkolor.PaletteStyle.entries.last().name, selected.value, "Final style must be clickable at width $width")
                 } finally { scene.close() }
             }
-        } finally { Strings.appLanguage = previousLanguage }
+        } finally { Prefs.restore(saved) }
     }
 
     @Test fun `theme popup dismisses outside clicks and keeps inside clicks in the editor`() = runBlocking(Dispatchers.Main) {

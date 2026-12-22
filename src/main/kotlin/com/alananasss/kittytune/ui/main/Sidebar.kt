@@ -163,7 +163,7 @@ fun Sidebar(
         // --- top card: Home / Explore ------------------------------------------------
         Surface(
             shape = PanelShape,
-            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            color = com.alananasss.kittytune.ui.theme.panelColor(),
             modifier = Modifier.fillMaxWidth(),
         ) {
             // Laid out at the panel's real width now, not pinned to one of the two end states. The
@@ -331,7 +331,7 @@ private fun SidebarProfileRow(
 
     Surface(
         shape = PanelShape,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        color = com.alananasss.kittytune.ui.theme.panelColor(),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Box {
@@ -579,7 +579,7 @@ fun LibraryPanel(
 
     val entries = buildLibraryEntries(libraryViewModel)
 
-    Surface(shape = PanelShape, color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = modifier) {
+    Surface(shape = PanelShape, color = com.alananasss.kittytune.ui.theme.panelColor(), modifier = modifier) {
         // One layout, at every width between open and a rail (issue #33).
         //
         // "The collapsed icon and the expanded one are at different heights, because of this, the

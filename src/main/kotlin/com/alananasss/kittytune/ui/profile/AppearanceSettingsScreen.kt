@@ -1,60 +1,39 @@
 package com.alananasss.kittytune.ui.profile
 
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.BrightnessAuto
-import androidx.compose.material.icons.filled.DarkMode
-import androidx.compose.material.icons.filled.LightMode
-import androidx.compose.material.icons.outlined.BrightnessAuto
-import androidx.compose.material.icons.outlined.DarkMode
-import androidx.compose.material.icons.outlined.LightMode
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import com.alananasss.kittytune.domain.getHighResAvatarUrl
-import com.alananasss.kittytune.domain.isDefaultAvatar
-import com.alananasss.kittytune.ui.main.HomeHeroData
-import com.alananasss.kittytune.ui.main.sampleHeroShortcuts
 import com.alananasss.kittytune.ui.main.titleKey
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.alananasss.kittytune.core.str
 import com.alananasss.kittytune.data.local.*
 import com.alananasss.kittytune.ui.common.SettingsGroup
-import com.alananasss.kittytune.ui.common.SettingsGroupTitle
 import com.alananasss.kittytune.ui.common.SettingsItem
 import com.alananasss.kittytune.ui.common.LocalSettingsHighlight
 import com.alananasss.kittytune.ui.common.settingHighlight
 import com.alananasss.kittytune.ui.player.PlayerViewModel
 import com.alananasss.kittytune.ui.common.Slider
 import com.alananasss.kittytune.ui.common.pressScale
-import com.materialkolor.PaletteStyle
-import com.materialkolor.rememberDynamicColorScheme
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.ButtonDefaults
 
@@ -70,24 +49,11 @@ import dev.nucleusframework.window.WindowControlType
 
 private val isWindows = System.getProperty("os.name").lowercase().contains("win")
 
-/**
- * Interface → Themes: whether the colours follow the cover, the light/dark mode, a row of ready-made
- * palettes, the way to build one's own, and the window-level look (title bar, scale, font, icon).
- *
- * "Dynamic theme" and "Dynamic theme from the track" used to be two switches that nobody could tell apart;
- * they are one switch now, and picking a ready-made palette turns it off, since the two cannot both win.
- */
+/** Interface → Display: the window-level look (title bar, scale, font, icon), covers and the home screen's cards. */
 @Composable
-fun ThemesSettingsPage(
-    onOpenCustomTheme: () -> Unit,
-) {
+fun DisplaySettingsPage() {
     val prefs = remember { PlayerPreferences() }
     val systemDark = androidx.compose.foundation.isSystemInDarkTheme()
-
-    var followsCover by remember { mutableStateOf(prefs.getTrackDynamicTheme()) }
-    var keyColor by remember { mutableIntStateOf(prefs.getKeyColor()) }
-    var themeMode by remember { mutableStateOf(prefs.getThemeMode()) }
-    var pureBlack by remember { mutableStateOf(prefs.getPureBlack()) }
     val titleBarStyle by prefs.windowsTitleBarStyleFlow().collectAsState(initial = prefs.getWindowsTitleBarStyle())
     var appFont by remember { mutableStateOf(com.alananasss.kittytune.ui.theme.AppFont.parse(prefs.getAppFont())) }
     val appIconVariant by prefs.appIconVariantFlow().collectAsState(initial = prefs.getAppIconVariant())
@@ -128,71 +94,6 @@ fun ThemesSettingsPage(
             onTuneFlex = { showFontAxesDialog = true },
             onDismiss = { showFontDialog = false },
         )
-    }
-
-    val isDark = themeMode == AppThemeMode.DARK || (themeMode == AppThemeMode.SYSTEM && systemDark)
-    val look = when {
-        themeMode == AppThemeMode.DARK && pureBlack -> ThemeLook.AMOLED
-        themeMode == AppThemeMode.DARK -> ThemeLook.DARK
-        themeMode == AppThemeMode.LIGHT -> ThemeLook.LIGHT
-        else -> ThemeLook.SYSTEM
-    }
-
-    SettingsGroup(
-        items = listOf { shape ->
-            SettingsItem(
-                shape = shape,
-                title = str("pref_dynamic_theme_merged"),
-                subtitle = str("pref_dynamic_theme_merged_sub"),
-                icon = Icons.Rounded.AutoAwesome,
-                hasSwitch = true,
-                switchState = followsCover,
-                onSwitchChange = {
-                    followsCover = it
-                    prefs.setTrackDynamicTheme(it)
-                    prefs.setDynamicTheme(it)
-                },
-                highlightKey = "pref_dynamic_theme",
-            )
-        },
-    )
-
-    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
-        SettingsGroupTitle(str("theme_presets_title"), Modifier.settingHighlight("theme_presets_title"))
-        Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
-            Column(Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 4.dp)) {
-                // One compact row: the mode, with AMOLED as a theme of its own rather than a switch under Dark.
-                com.alananasss.kittytune.ui.common.ExpressiveConnectedButtonGroup(
-                    options = ThemeLook.entries,
-                    selectedOption = look,
-                    onOptionSelected = { chosen ->
-                        themeMode = chosen.mode
-                        pureBlack = chosen == ThemeLook.AMOLED
-                        prefs.setThemeMode(chosen.mode)
-                        prefs.setPureBlack(pureBlack)
-                    },
-                    modifier = Modifier.padding(horizontal = 16.dp),
-                    fillMaxWidth = true,
-                    iconProvider = { Icon(it.icon, contentDescription = null, modifier = Modifier.size(18.dp)) },
-                    labelProvider = {
-                        Text(str(it.labelKey), Modifier.settingHighlight(it.labelKey), maxLines = 1, softWrap = false)
-                    },
-                )
-                ThemePresetRow(
-                    selectedSeed = if (followsCover) null else keyColor,
-                    isDark = isDark,
-                    pureBlack = pureBlack && isDark,
-                    onSelect = { preset ->
-                        keyColor = preset.seed
-                        prefs.setKeyColor(preset.seed)
-                        prefs.setColorStyle(preset.styleName)
-                        followsCover = false
-                        prefs.setTrackDynamicTheme(false)
-                    },
-                    onCustom = onOpenCustomTheme,
-                )
-            }
-        }
     }
 
     SettingsGroup(
@@ -243,14 +144,6 @@ fun ThemesSettingsPage(
 
     CoversSettingsGroup()
     HomeScreenCardsSettingsGroup()
-}
-
-/** The theme choices of the mode row: the three modes plus AMOLED, which is Dark with true black. */
-private enum class ThemeLook(val mode: AppThemeMode, val labelKey: String, val icon: androidx.compose.ui.graphics.vector.ImageVector) {
-    SYSTEM(AppThemeMode.SYSTEM, "theme_system", Icons.Rounded.BrightnessAuto),
-    LIGHT(AppThemeMode.LIGHT, "theme_light", Icons.Rounded.LightMode),
-    DARK(AppThemeMode.DARK, "theme_dark", Icons.Rounded.DarkMode),
-    AMOLED(AppThemeMode.DARK, "theme_amoled", Icons.Rounded.Contrast),
 }
 
 @Composable
@@ -515,166 +408,6 @@ internal fun HomeScreenCardsSettingsGroup() {
     )
 }
 
-
-/**
- * A ready-made palette: a key colour and the style it is generated with. Zero is the app's own seed with its
- * default (expressive) style — the look KittyTune ships with. The named ones use the tonal-spot style, which
- * keeps the key colour's hue; the expressive style rotates it, and a "Forest" that comes out red is no preset.
- */
-private class ThemePreset(val labelKey: String, val seed: Int, val style: PaletteStyle) {
-    /** What the colour-style preference stores for this preset; "System" is the default expressive style. */
-    val styleName: String get() = if (seed == 0) "System" else style.name
-}
-
-private val themePresets = listOf(
-    ThemePreset("theme_preset_ocean", 0xFF1565C0.toInt(), PaletteStyle.TonalSpot),
-    ThemePreset("theme_preset_forest", 0xFF2E7D32.toInt(), PaletteStyle.TonalSpot),
-    ThemePreset("theme_preset_sunset", 0xFFE64A19.toInt(), PaletteStyle.TonalSpot),
-    ThemePreset("theme_preset_rose", 0xFFD81B60.toInt(), PaletteStyle.TonalSpot),
-    ThemePreset("theme_preset_lavender", 0xFF7E57C2.toInt(), PaletteStyle.TonalSpot),
-    ThemePreset("theme_preset_mint", 0xFF00A884.toInt(), PaletteStyle.TonalSpot),
-)
-
-@Composable
-private fun ThemePresetRow(
-    selectedSeed: Int?,
-    isDark: Boolean,
-    pureBlack: Boolean,
-    onSelect: (ThemePreset) -> Unit,
-    onCustom: () -> Unit,
-) {
-    val state = rememberLazyListState()
-    val highlight = LocalSettingsHighlight.current
-    LaunchedEffect(highlight) {
-        val index = themePresets.indexOfFirst { it.labelKey == highlight?.key }
-        if (index >= 0) state.scrollToItem(index)
-    }
-    com.alananasss.kittytune.ui.common.ScrollableLazyRow(
-        state = state,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-        fadeColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-    ) {
-        items(themePresets.size) { index ->
-            val preset = themePresets[index]
-            ThemePresetCard(
-                label = str(preset.labelKey),
-                highlightKey = preset.labelKey,
-                seed = preset.seed,
-                style = preset.style,
-                isSelected = selectedSeed == preset.seed,
-                isDark = isDark,
-                pureBlack = pureBlack,
-                onClick = { onSelect(preset) },
-            )
-        }
-        item { CustomThemeCard(onCustom) }
-    }
-}
-
-/** The last card of the row: build a theme of one's own. */
-@Composable
-private fun CustomThemeCard(onClick: () -> Unit) {
-    val interaction = remember { MutableInteractionSource() }
-    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Surface(
-            onClick = onClick,
-            interactionSource = interaction,
-            shape = RoundedCornerShape(18.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerHighest,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
-            modifier = Modifier.size(width = 96.dp, height = 72.dp).pressScale(interaction),
-        ) {
-            Box(contentAlignment = Alignment.Center) {
-                Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primaryContainer, modifier = Modifier.size(36.dp)) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(Icons.Rounded.Palette, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(20.dp))
-                    }
-                }
-            }
-        }
-        Text(str("theme_custom_short"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-}
-
-/** A thumbnail of the palette a key colour produces: a surface with its primary, secondary and tertiary. */
-@Composable
-private fun ThemePresetCard(
-    label: String,
-    highlightKey: String,
-    seed: Int,
-    style: PaletteStyle,
-    isSelected: Boolean,
-    isDark: Boolean,
-    pureBlack: Boolean,
-    onClick: () -> Unit,
-) {
-    val scheme = rememberDynamicColorScheme(
-        seedColor = if (seed == 0) com.alananasss.kittytune.ui.theme.KittyTuneDefaultSeedColor else Color(seed),
-        isDark = isDark,
-        isAmoled = pureBlack,
-        style = style,
-    )
-    val interaction = remember { MutableInteractionSource() }
-    val ring = com.alananasss.kittytune.ui.theme.animatePaletteColor(
-        selected = isSelected,
-        selectedColor = MaterialTheme.colorScheme.primary,
-        unselectedColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
-        label = "presetRing",
-    )
-    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Surface(
-            onClick = onClick,
-            interactionSource = interaction,
-            shape = RoundedCornerShape(18.dp),
-            color = scheme.surfaceContainer,
-            border = BorderStroke(if (isSelected) 2.dp else 1.dp, ring),
-            modifier = Modifier.size(width = 96.dp, height = 72.dp).pressScale(interaction)
-                .settingHighlight(highlightKey, RoundedCornerShape(18.dp)),
-        ) {
-            Box(Modifier.fillMaxSize().padding(10.dp)) {
-                Canvas(Modifier.fillMaxSize()) {
-                    val radius = size.height * 0.28f
-                    drawCircle(scheme.primary, radius, Offset(radius, radius))
-                    val barHeight = size.height * 0.16f
-                    val barLeft = radius * 2 + 8.dp.toPx()
-                    drawRoundRect(
-                        scheme.secondaryContainer,
-                        topLeft = Offset(barLeft, radius - barHeight),
-                        size = Size(size.width - barLeft, barHeight),
-                        cornerRadius = CornerRadius(barHeight / 2),
-                    )
-                    drawRoundRect(
-                        scheme.tertiary,
-                        topLeft = Offset(barLeft, radius + 2.dp.toPx()),
-                        size = Size((size.width - barLeft) * 0.6f, barHeight),
-                        cornerRadius = CornerRadius(barHeight / 2),
-                    )
-                    drawRoundRect(
-                        scheme.primaryContainer,
-                        topLeft = Offset(0f, size.height - barHeight * 1.4f),
-                        size = Size(size.width, barHeight * 1.4f),
-                        cornerRadius = CornerRadius(barHeight),
-                    )
-                }
-                if (isSelected) {
-                    Icon(
-                        Icons.Rounded.CheckCircle,
-                        contentDescription = null,
-                        tint = scheme.primary,
-                        modifier = Modifier.align(Alignment.TopEnd).size(18.dp),
-                    )
-                }
-            }
-        }
-        Text(
-            label,
-            style = MaterialTheme.typography.labelMedium,
-            color = if (isSelected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
-            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
-        )
-    }
-}
 
 /** A radio row whose whole width is the target, used by the settings' single-choice dialogs. */
 @Composable

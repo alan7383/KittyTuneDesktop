@@ -120,7 +120,7 @@ class HomeScreenCardsSettingsTest {
 
         assertTrue(
             appearanceSource.contains("HomeScreenCardsSettingsGroup()"),
-            "ThemesSettingsPage must call HomeScreenCardsSettingsGroup()",
+            "DisplaySettingsPage must call HomeScreenCardsSettingsGroup()",
         )
         assertTrue(
             appearanceSource.contains("pref_home_cards_group_title"),
@@ -146,7 +146,7 @@ class HomeScreenCardsSettingsTest {
 
     @Test
     fun `settings search catalog includes home screen cards items`() {
-        val themeTargets = buildSettingsSearchCatalog("Windows").filter { it.place == SettingsSubPage.THEMES.place }
+        val themeTargets = buildSettingsSearchCatalog("Windows").filter { it.place == SettingsSubPage.DISPLAY.place }
             .map { it.highlightKey }.toSet()
         assertTrue(themeTargets.containsAll(listOf("pref_home_listening_stats", "pref_home_your_mix",
             "pref_home_my_wave", "pref_home_charts")))

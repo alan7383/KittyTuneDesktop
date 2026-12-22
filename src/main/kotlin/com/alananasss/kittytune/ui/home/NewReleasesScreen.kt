@@ -83,12 +83,12 @@ fun NewReleasesScreen(
                 },
                 scrollBehavior = scrollBehavior,
                 colors = TopAppBarDefaults.largeTopAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                    containerColor = com.alananasss.kittytune.ui.theme.pageColor(MaterialTheme.colorScheme.surfaceContainerLow),
                     scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer
                 )
             )
         },
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+        containerColor = com.alananasss.kittytune.ui.theme.pageColor(MaterialTheme.colorScheme.surfaceContainerLow)
     ) { innerPadding ->
         if (viewModel.isLoading) {
             ShimmerHost(Modifier.fillMaxSize().padding(innerPadding)) {

@@ -87,7 +87,10 @@ import com.alananasss.kittytune.ui.library.LibraryViewModel
 import com.alananasss.kittytune.ui.player.PlayerViewModel
 import com.alananasss.kittytune.ui.player.fullPlayerBackgroundTransitionColor
 import com.alananasss.kittytune.ui.player.rememberFullPlayerPalette
+import com.alananasss.kittytune.ui.theme.SeeThroughPages
 import com.alananasss.kittytune.ui.theme.ThemeState
+import com.alananasss.kittytune.ui.theme.panelColor
+import com.alananasss.kittytune.ui.theme.wallpaperBackdrop
 import com.alananasss.kittytune.ui.common.CoverViewerOverlay
 
 /**
@@ -104,8 +107,8 @@ import com.alananasss.kittytune.ui.common.CoverViewerOverlay
  * small gutters — same structure as the reference, themed with KittyTune colors.
  */
 
-val PanelShape get() = androidx.compose.foundation.shape.RoundedCornerShape(12.dp)
-const val PANEL_GUTTER = 8
+val PanelShape get() = androidx.compose.foundation.shape.RoundedCornerShape(com.alananasss.kittytune.ui.theme.PanelLook.corners.dp)
+val PANEL_GUTTER: Int get() = com.alananasss.kittytune.ui.theme.PanelLook.gap
 
 /**
  * How long the centre panel takes to hand over between the lyrics and everything else.
@@ -707,7 +710,7 @@ private fun MainAccountScreen(playerViewModel: PlayerViewModel) {
                     homeViewModel.isSearching = false
                 }
             }
-            .background(MaterialTheme.colorScheme.surfaceContainerLowest)
+            .wallpaperBackdrop(MaterialTheme.colorScheme.surfaceContainerLowest)
             .padding(PANEL_GUTTER.dp)
     ) {
         Row(
@@ -928,8 +931,9 @@ private fun MainAccountScreen(playerViewModel: PlayerViewModel) {
             Surface(
                 modifier = Modifier.weight(1f),
                 shape = PanelShape,
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                color = panelColor(),
             ) {
+                SeeThroughPages {
                 // The words arrive rather than replace (issue #33).
                 //
                 // "I think it would be nice to do this for the entire interface, for opening text, etc."
@@ -1722,6 +1726,7 @@ private fun MainAccountScreen(playerViewModel: PlayerViewModel) {
                 if (!playerViewModel.isLyricsFullScreen) {
                     com.alananasss.kittytune.ui.together.WindowedTogetherReactionOverlay(Modifier.fillMaxSize())
                 }
+                } // end SeeThroughPages
             }
             } // end if (!isLibraryFullScreen)
 
