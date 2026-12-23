@@ -4492,4 +4492,5 @@
     <string name="theme_spec_title">Version de Material</string>
     <string name="theme_spec_sub">2025 est plus contrastée, 2021 est le rendu d\'origine</string>
     <string name="theme_slots_reset">Réinitialiser ces couleurs</string>
+    <string name="search_youtube_refused">YouTube refuse les recherches pour le moment. Réessaie un peu plus tard.</string>
 </resources>

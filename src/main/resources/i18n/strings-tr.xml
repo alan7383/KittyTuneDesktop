@@ -4483,4 +4483,5 @@
     <string name="theme_spec_title">Material sürümü</string>
     <string name="theme_spec_sub">2025 daha kontrastlı, 2021 özgün görünüm</string>
     <string name="theme_slots_reset">Bu renkleri sıfırla</string>
+    <string name="search_youtube_refused">YouTube şu anda aramalara yanıt vermiyor. Biraz sonra tekrar dene.</string>
 </resources>

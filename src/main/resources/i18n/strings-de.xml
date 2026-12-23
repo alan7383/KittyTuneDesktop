@@ -4713,4 +4713,5 @@
     <string name="theme_spec_title">Material-Version</string>
     <string name="theme_spec_sub">2025 ist kontrastreicher, 2021 ist das Original</string>
     <string name="theme_slots_reset">Diese Farben zurücksetzen</string>
+    <string name="search_youtube_refused">YouTube beantwortet gerade keine Suchanfragen. Versuche es etwas später erneut.</string>
 </resources>

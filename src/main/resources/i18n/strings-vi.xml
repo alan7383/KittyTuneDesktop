@@ -4562,4 +4562,5 @@
     <string name="theme_spec_title">Phiên bản Material</string>
     <string name="theme_spec_sub">2025 tương phản hơn, 2021 là giao diện gốc</string>
     <string name="theme_slots_reset">Đặt lại các màu này</string>
+    <string name="search_youtube_refused">YouTube hiện không phản hồi tìm kiếm. Hãy thử lại sau ít phút.</string>
 </resources>

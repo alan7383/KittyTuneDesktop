@@ -4531,4 +4531,5 @@
     <string name="theme_spec_title">Версия Material</string>
     <string name="theme_spec_sub">2025 контрастнее, 2021 выглядит как в оригинале</string>
     <string name="theme_slots_reset">Сбросить эти цвета</string>
+    <string name="search_youtube_refused">YouTube сейчас не отвечает на поисковые запросы. Попробуй чуть позже.</string>
 </resources>

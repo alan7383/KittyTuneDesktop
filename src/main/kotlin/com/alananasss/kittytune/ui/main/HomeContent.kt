@@ -1470,7 +1470,7 @@ private fun YoutubeResults(
     if (tracks.isEmpty() && !vm.isSearchLoading) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Text(
-                text = str("search_no_results"),
+                text = str(if (vm.youtubeSearchFailed) "search_youtube_refused" else "search_no_results"),
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -1501,7 +1501,7 @@ private fun YoutubeMusicResults(
     if (tracks.isEmpty() && !vm.isSearchLoading) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Text(
-                text = str("search_no_results"),
+                text = str(if (vm.youtubeSearchFailed) "search_youtube_refused" else "search_no_results"),
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

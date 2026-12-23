@@ -4481,4 +4481,5 @@
     <string name="theme_spec_title">Material verzió</string>
     <string name="theme_spec_sub">A 2025 kontrasztosabb, a 2021 az eredeti</string>
     <string name="theme_slots_reset">Színek visszaállítása</string>
+    <string name="search_youtube_refused">A YouTube most nem válaszol a keresésekre. Próbáld újra kicsit később.</string>
 </resources>

@@ -288,6 +288,9 @@ import com.alananasss.kittytune.utils.Logger
             private set
 
         /** The spelling a SoundCloud search was retried with when what was typed found nothing; see [SearchQueryRepair]. */
+        /** The last YouTube search failed (refused, offline...): not the same thing as finding nothing. */
+        var youtubeSearchFailed by mutableStateOf(false)
+            private set
         var searchCorrectedQuery by mutableStateOf<String?>(null)
             private set
 
@@ -1099,6 +1102,7 @@ import com.alananasss.kittytune.utils.Logger
             trackVerificationStatus = TrackVerification.Status.IDLE
             yandexNotice = null
             searchCorrectedQuery = null
+            youtubeSearchFailed = false
             tracksNextUrl = null; artistsNextUrl = null; albumsNextUrl = null; playlistsNextUrl = null
         }
     
@@ -1548,7 +1552,7 @@ import com.alananasss.kittytune.utils.Logger
                         val songs = com.zionhuang.innertube.YouTube.search(
                             query,
                             com.zionhuang.innertube.YouTube.SearchFilter.FILTER_SONG
-                        ).getOrNull()?.items?.filterIsInstance<com.zionhuang.innertube.models.SongItem>().orEmpty()
+                        ).getOrThrow().items.filterIsInstance<com.zionhuang.innertube.models.SongItem>()
                         val mappedSongs = songs.map { song ->
                             val videoUrl = "https://www.youtube.com/watch?v=${song.id}"
                             Track(
@@ -1593,8 +1597,11 @@ import com.alananasss.kittytune.utils.Logger
                         searchResultsYoutube.clear()
                         searchResultsYoutube.addAll(mappedTracks)
                     }
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     e.printStackTrace()
+                    youtubeSearchFailed = true
                 }
             }
         }
@@ -1605,9 +1612,9 @@ import com.alananasss.kittytune.utils.Logger
                     val result = com.zionhuang.innertube.YouTube.search(
                         query,
                         com.zionhuang.innertube.YouTube.SearchFilter.FILTER_SONG
-                    ).getOrNull()
-                    youtubeMusicContinuation = result?.continuation
-                    val songs = result?.items?.filterIsInstance<com.zionhuang.innertube.models.SongItem>().orEmpty()
+                    ).getOrThrow()
+                    youtubeMusicContinuation = result.continuation
+                    val songs = result.items.filterIsInstance<com.zionhuang.innertube.models.SongItem>()
                     val mappedTracks = songs.map { song ->
                         val videoUrl = "https://www.youtube.com/watch?v=${song.id}"
                         Track(
@@ -1625,8 +1632,11 @@ import com.alananasss.kittytune.utils.Logger
                         searchResultsYoutubeMusic.clear()
                         searchResultsYoutubeMusic.addAll(mappedTracks)
                     }
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     e.printStackTrace()
+                    youtubeSearchFailed = true
                 }
             }
         }
