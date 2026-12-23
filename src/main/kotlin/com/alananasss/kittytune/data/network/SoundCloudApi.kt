@@ -19,6 +19,9 @@
     
         @GET("me")
         suspend fun getMe(): User
+
+        @POST("https://api-mobile.soundcloud.com/me/emails/confirmation")
+        suspend fun resendEmailConfirmation(): retrofit2.Response<Unit>
         
         @GET("https://api-mobile.soundcloud.com/me")
         suspend fun getMeMobile(): MeResponse
@@ -463,9 +466,6 @@
     
         @GET
         suspend fun getUserTracksNextPage(@Url url: String): BasicTrackCollection
-
-        @GET
-        suspend fun getCommentsNextPage(@Url url: String): CommentCollection
     
         // --- Playlists ---
     
@@ -565,17 +565,6 @@
     
         // --- Comments ---
     
-        @GET("tracks/{trackId}/comments")
-        suspend fun getTrackComments(
-            @Path("trackId") trackId: Long,
-            @Query("limit") limit: Int = 50,
-            @Query("linked_partitioning") linkedPartitioning: Int = 1,
-            @Query("threaded") threaded: Int = 0,
-            @Query("filter_replies") filterReplies: Int = 0,
-            @Query("representation") representation: String = "full",
-            @Query("sort") sort: String? = "newest"
-        ): CommentCollection
-    
         @GET("users/{userId}/comments")
         suspend fun getUserComments(
             @Path("userId") userId: Long,
@@ -587,23 +576,15 @@
         @GET
         suspend fun getUserCommentsNextPage(@Url url: String): CommentCollection
     
-        @FormUrlEncoded
-        @POST("tracks/{trackId}/comments")
+        @POST("https://api-mobile.soundcloud.com/tracks/soundcloud:tracks:{trackId}/comments")
         suspend fun postComment(
             @Path("trackId") trackId: Long,
-            @Field("body") body: String,
-            @Field("timestamp") timestamp: Long,
-            @Field("parent_id") parentId: Long? = null
-        ): Comment
+            @Body body: MobileCreateCommentRequest,
+            @Query("secret_token") secretToken: String? = null
+        ): MobileApiComment
     
         @DELETE("https://api-mobile.soundcloud.com/comments/soundcloud:comments:{commentId}")
         suspend fun deleteComment(@Path("commentId") commentId: Long): retrofit2.Response<Unit>
-    
-        @POST("comments/{commentId}/likes")
-        suspend fun likeComment(@Path("commentId") commentId: Long): retrofit2.Response<Unit>
-    
-        @DELETE("comments/{commentId}/likes")
-        suspend fun unlikeComment(@Path("commentId") commentId: Long): retrofit2.Response<Unit>
     
         // --- GraphQL / Misc ---
     

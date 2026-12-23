@@ -44,7 +44,10 @@
         @SerializedName("user_favorite") val isLiked: Boolean = false,
     
         // nested replies (threaded=1)
-        @SerializedName("replies") val replies: List<Comment>? = null
+        @SerializedName("replies") val replies: List<Comment>? = null,
+        val isLikedByCreator: Boolean = false,
+        val creatorArtworkUrl: String? = null,
+        val creatorUsername: String? = null
     ) {
         val likesCount: Int
             get() {
@@ -56,7 +59,10 @@
         fun copy(
             isLiked: Boolean = this.isLiked,
             likesCount: Int = this.likesCount,
-            replies: List<Comment>? = this.replies
+            replies: List<Comment>? = this.replies,
+            isLikedByCreator: Boolean = this.isLikedByCreator,
+            creatorArtworkUrl: String? = this.creatorArtworkUrl,
+            creatorUsername: String? = this.creatorUsername
         ): Comment {
             return Comment(
                 id = this.id,
@@ -68,7 +74,10 @@
                 _likesCount = likesCount,
                 reactionStats = null,
                 isLiked = isLiked,
-                replies = replies
+                replies = replies,
+                isLikedByCreator = isLikedByCreator,
+                creatorArtworkUrl = creatorArtworkUrl,
+                creatorUsername = creatorUsername
             )
         }
     }
@@ -174,7 +183,8 @@
     )
 
     data class GraphQlPageInfo(
-        @SerializedName("endCursor") val endCursor: String?
+        @SerializedName("endCursor") val endCursor: String?,
+        @SerializedName("hasNextPage") val hasNextPage: Boolean? = null
     )
 
     data class GraphQlFollowsItem(
@@ -760,3 +770,131 @@ internal fun usablePlaylistCover(url: String?): Boolean =
         !url.contains("picsum") &&
         !url.contains("avatars") &&
         !url.contains("default_avatar")
+
+data class GraphQlCommentsVariables(
+    @SerializedName("trackUrn") val trackUrn: String,
+    @SerializedName("creatorUrn") val creatorUrn: String?,
+    @SerializedName("options") val options: GraphQlCommentsOptionsInput
+)
+
+data class GraphQlCommentsOptionsInput(
+    @SerializedName("sort") val sort: String,
+    @SerializedName("first") val first: Int = 20,
+    @SerializedName("repliesSort") val repliesSort: String = "DESCENDING",
+    @SerializedName("repliesFirst") val repliesFirst: Int = 5,
+    @SerializedName("after") val after: String? = null,
+    @SerializedName("token") val token: String? = null
+)
+
+data class GraphQlErrorExtensions(
+    @SerializedName("code") val code: String? = null
+)
+
+data class GraphQlError(
+    @SerializedName("message") val message: String? = null,
+    @SerializedName("extensions") val extensions: GraphQlErrorExtensions? = null
+)
+
+data class GraphQlCommentsResponse(
+    @SerializedName("data") val data: GraphQlCommentsData? = null,
+    @SerializedName("errors") val errors: List<GraphQlError>? = null
+)
+
+data class GraphQlCommentsData(
+    @SerializedName("trackComments") val trackComments: GraphQlTrackComments? = null
+)
+
+data class GraphQlTrackComments(
+    @SerializedName("comments") val comments: List<GraphQlApiComment>? = null,
+    @SerializedName("pageInfo") val pageInfo: GraphQlPageInfo? = null
+)
+
+data class GraphQlCommentUser(
+    @SerializedName("urn") val urn: String? = null,
+    @SerializedName("username") val username: String? = null,
+    @SerializedName("permalink") val permalink: String? = null,
+    @SerializedName("userAvatarUrlTemplate") val userAvatarUrlTemplate: String? = null,
+    @SerializedName("verified") val verified: Boolean = false
+) {
+    fun toDomainUser(): User? {
+        val resolvedId = com.alananasss.kittytune.data.network.parseSoundCloudUrnId(urn)
+        if (resolvedId <= 0L && username.isNullOrBlank()) return null
+        val avatar = com.alananasss.kittytune.data.network.resolveSoundCloudImageTemplate(userAvatarUrlTemplate, "t500x500")
+            ?: userAvatarUrlTemplate
+        return User(
+            id = resolvedId,
+            username = username,
+            avatarUrl = avatar,
+            permalink = permalink,
+            verified = verified,
+            userAvatarUrlTemplate = userAvatarUrlTemplate,
+            urn = urn
+        )
+    }
+}
+
+data class GraphQlReactionCount(
+    @SerializedName("reactionTypeValueUrn") val reactionTypeValueUrn: String? = null,
+    @SerializedName("count") val count: Int = 0
+)
+
+data class GraphQlCommentReactions(
+    @SerializedName("creatorReaction") val creatorReaction: String? = null,
+    @SerializedName("reactionCounts") val reactionCounts: List<GraphQlReactionCount>? = null,
+    @SerializedName("userReaction") val userReaction: String? = null
+)
+
+data class GraphQlCommentReplies(
+    @SerializedName("comments") val comments: List<GraphQlApiComment>? = null,
+    @SerializedName("total") val total: Int? = null,
+    @SerializedName("pageInfo") val pageInfo: GraphQlPageInfo? = null
+)
+
+data class GraphQlApiComment(
+    @SerializedName("body") val body: String? = null,
+    @SerializedName("trackTime") val trackTime: Long? = null,
+    @SerializedName("createdAtTimestamp") val createdAtTimestamp: String? = null,
+    @SerializedName("urn") val urn: String? = null,
+    @SerializedName("user") val user: GraphQlCommentUser? = null,
+    @SerializedName("reactions") val reactions: GraphQlCommentReactions? = null,
+    @SerializedName("replies") val replies: GraphQlCommentReplies? = null
+) {
+    fun toComment(creatorArtworkUrl: String? = null, creatorUsername: String? = null): Comment {
+        val id = com.alananasss.kittytune.data.network.parseSoundCloudUrnId(urn)
+        val createdAt = parseGraphQlCreatedAt(createdAtTimestamp)
+        val isCreatorLiked = !reactions?.creatorReaction.isNullOrBlank()
+        val isLikedByMe = !reactions?.userReaction.isNullOrBlank()
+        val likesCount = reactions?.reactionCounts
+            ?.firstOrNull { it.reactionTypeValueUrn == "sc:interactiontypevalue:like" }
+            ?.count
+            ?: reactions?.reactionCounts?.sumOf { it.count }
+            ?: 0
+        val mappedReplies = replies?.comments.orEmpty().map {
+            it.toComment(creatorArtworkUrl, creatorUsername)
+        }
+        return Comment(
+            id = id,
+            body = body.orEmpty(),
+            createdAt = createdAt,
+            trackTimestamp = trackTime,
+            user = user?.toDomainUser(),
+            _likesCount = likesCount,
+            isLiked = isLikedByMe,
+            replies = mappedReplies,
+            isLikedByCreator = isCreatorLiked,
+            creatorArtworkUrl = if (isCreatorLiked) creatorArtworkUrl else null,
+            creatorUsername = if (isCreatorLiked) creatorUsername else null
+        )
+    }
+
+    private fun parseGraphQlCreatedAt(raw: String?): String {
+        val text = raw?.trim()?.takeIf { it.isNotEmpty() } ?: return ""
+        val numeric = text.toLongOrNull()
+        if (numeric != null && numeric > 0L) {
+            val epochMs = if (numeric < 100_000_000_000L) numeric * 1000L else numeric
+            return java.time.Instant.ofEpochMilli(epochMs).toString()
+        }
+        val parsedMs = com.alananasss.kittytune.data.network.parseSoundCloudTimestampMs(text)
+        return if (parsedMs > 0L) java.time.Instant.ofEpochMilli(parsedMs).toString() else text
+    }
+}
