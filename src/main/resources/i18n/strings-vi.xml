@@ -2022,6 +2022,8 @@
     <string name="panel_expand">Mở rộng bảng điều khiển</string>
     <string name="panel_tabs_title">Các tab hiển thị</string>
     <string name="panel_track_stats_title">Thống kê hiển thị</string>
+    <string name="panel_reactions_title">Cảm xúc về bài hát</string>
+    <string name="panel_reactions_sub">Các biểu tượng cảm xúc dưới ô bình luận</string>
     <string name="player_button_like">Thích</string>
     <string name="player_button_panel">Bảng cài đặt</string>
     <string name="player_button_queue">Hàng đợi</string>

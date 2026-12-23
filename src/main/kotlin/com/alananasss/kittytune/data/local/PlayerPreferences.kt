@@ -511,6 +511,7 @@ class PlayerPreferences {
         }
 
         private const val KEY_PANEL_TRACK_STATS_HIDDEN = "now_playing_track_stats_hidden"
+        private const val KEY_PANEL_REACTIONS = "now_playing_reactions_shown"
 
         const val PANEL_STAT_PLAYS = "plays"
         const val PANEL_STAT_LIKES = "likes"
@@ -2402,6 +2403,11 @@ class PlayerPreferences {
 
     fun setHiddenPanelTrackStats(stats: Set<String>) =
         Prefs.putString(KEY_PANEL_TRACK_STATS_HIDDEN, stats.joinToString(","))
+
+    /** The emoji reactions under the comment field of the right panel. */
+    fun getPanelReactionsShown(): Boolean = Prefs.getBoolean(KEY_PANEL_REACTIONS, true)
+    fun setPanelReactionsShown(shown: Boolean) = Prefs.putBoolean(KEY_PANEL_REACTIONS, shown)
+    fun panelReactionsShownFlow(): Flow<Boolean> = Prefs.booleanFlow(KEY_PANEL_REACTIONS, true)
 
     fun hiddenPanelTrackStatsFlow(): Flow<Set<String>> =
         Prefs.stringFlow(KEY_PANEL_TRACK_STATS_HIDDEN, null).map { raw ->

@@ -1296,6 +1296,8 @@
     <string name="menu_tiles_playlist">Menu de la playlist</string>
     <string name="panel_tabs_title">Onglets affichés</string>
     <string name="panel_track_stats_title">Statistiques affichées</string>
+    <string name="panel_reactions_title">Réactions au titre</string>
+    <string name="panel_reactions_sub">Les émojis sous la barre de commentaire</string>
     <string name="queue_up_next">À suivre</string>
     <string name="queue_remove">Retirer de la file</string>
     <string name="queue_played">Déjà joué</string>

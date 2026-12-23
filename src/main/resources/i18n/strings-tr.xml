@@ -1281,6 +1281,8 @@
     <string name="menu_tiles_playlist">Çalma listesi menüsü</string>
     <string name="panel_tabs_title">Gösterilen sekmeler</string>
     <string name="panel_track_stats_title">Gösterilen parça istatistikleri</string>
+    <string name="panel_reactions_title">Parça tepkileri</string>
+    <string name="panel_reactions_sub">Yorum alanının altındaki emojiler</string>
     <string name="queue_up_next">Sıradaki</string>
     <string name="queue_remove">Sıradan kaldır</string>
     <string name="queue_played">Önceden çalınanlar</string>

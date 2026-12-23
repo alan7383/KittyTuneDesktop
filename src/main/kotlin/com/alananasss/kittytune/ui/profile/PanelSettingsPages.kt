@@ -301,6 +301,7 @@ fun RightPanelSettingsPage() {
     var hiddenTabs by remember { mutableStateOf(prefs.getHiddenPanelTabs()) }
     var hiddenTrackStats by remember { mutableStateOf(prefs.getHiddenPanelTrackStats()) }
     var infoPanelHalf by remember { mutableStateOf(prefs.getInfoPanelHalf()) }
+    var reactionsShown by remember { mutableStateOf(prefs.getPanelReactionsShown()) }
     var showInfoHalfDialog by remember { mutableStateOf(false) }
 
     val halves = listOf(
@@ -382,15 +383,31 @@ fun RightPanelSettingsPage() {
     )
 
     SettingsGroup(
-        items = listOf { shape ->
-            SettingsItem(
-                shape = shape,
-                title = str("pref_info_half"),
-                highlightKey = "pref_info_half",
-                subtitle = halves.first { it.first == infoPanelHalf }.second,
-                onClick = { showInfoHalfDialog = true },
-            )
-        },
+        items = listOf(
+            { shape ->
+                SettingsItem(
+                    shape = shape,
+                    title = str("panel_reactions_title"),
+                    highlightKey = "panel_reactions_title",
+                    subtitle = str("panel_reactions_sub"),
+                    hasSwitch = true,
+                    switchState = reactionsShown,
+                    onSwitchChange = { value ->
+                        reactionsShown = value
+                        prefs.setPanelReactionsShown(value)
+                    },
+                )
+            },
+            { shape ->
+                SettingsItem(
+                    shape = shape,
+                    title = str("pref_info_half"),
+                    highlightKey = "pref_info_half",
+                    subtitle = halves.first { it.first == infoPanelHalf }.second,
+                    onClick = { showInfoHalfDialog = true },
+                )
+            },
+        ),
     )
 }
 

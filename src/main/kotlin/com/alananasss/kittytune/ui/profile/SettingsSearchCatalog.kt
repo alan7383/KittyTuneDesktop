@@ -299,6 +299,7 @@ internal fun buildSettingsSearchCatalog(os: String): List<SettingsSearchEntry> =
         }
     }
     controls(RIGHT_PANEL.place) {
+        control("panel_reactions_title", "panel_reactions_sub")
         control("pref_info_half")
         control("panel_tabs_title")
         for (key in listOf("detail_track_title", "player_queue", "player_lyrics", "player_effects", "connect_devices")) {

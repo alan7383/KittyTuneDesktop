@@ -1308,6 +1308,8 @@
     <string name="menu_tiles_playlist">Меню плейлиста</string>
     <string name="panel_tabs_title">Показываемые вкладки</string>
     <string name="panel_track_stats_title">Показываемая статистика</string>
+    <string name="panel_reactions_title">Реакции на трек</string>
+    <string name="panel_reactions_sub">Эмодзи под полем комментария</string>
     <string name="queue_up_next">Далее</string>
     <string name="queue_remove">Убрать из очереди</string>
     <string name="queue_played">Уже прослушано</string>

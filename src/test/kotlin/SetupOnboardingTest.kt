@@ -18,6 +18,9 @@ import java.io.File
 import kotlin.test.*
 
 class SetupOnboardingTest {
+    /** The saved settings, without the counter that telemetry moves on its own in the background. */
+    private fun choices() = Prefs.flow.value - "sc_telemetry_sent"
+
     @Before fun preparePreviewDirectory() {
         File("build/previews").mkdirs()
     }
@@ -38,7 +41,7 @@ class SetupOnboardingTest {
             prefs.setThemeMode(AppThemeMode.DARK)
             prefs.setKeyColor(0xFF1565C0.toInt())
             prefs.setColorStyle("TonalSpot")
-            val before = Prefs.flow.value
+            val before = choices()
             for ((width, height) in listOf(1920 to 1080, 1280 to 900, 1280 to 720, 760 to 600)) {
                 for (step in SetupStep.entries.indices) {
                     val scene = ImageComposeScene(width = width, height = height, coroutineContext = Dispatchers.Main.immediate) {
@@ -54,7 +57,7 @@ class SetupOnboardingTest {
                     } finally { scene.close() }
                 }
             }
-            assertEquals(before, Prefs.flow.value, "Visiting any step must not write defaults or install extras")
+            assertEquals(before, choices(), "Visiting any step must not write defaults or install extras")
         } finally { Prefs.restore(saved); Strings.appLanguage = language }
     }
 
@@ -67,7 +70,7 @@ class SetupOnboardingTest {
             prefs.setThemeMode(AppThemeMode.DARK)
             prefs.setKeyColor(0xFF7E57C2.toInt())
             prefs.setColorStyle("TonalSpot")
-            val before = Prefs.flow.value
+            val before = choices()
             var closed = 0
             val scene = ImageComposeScene(width = 780, height = 740, coroutineContext = Dispatchers.Main.immediate) {
                 KittyTuneTheme { com.alananasss.kittytune.ui.setup.SetupThemeEditor { closed++ } }
@@ -79,7 +82,7 @@ class SetupOnboardingTest {
                         File("build/previews/setup-custom-theme.png").writeBytes(data.bytes)
                     }
                 }
-                assertEquals(before, Prefs.flow.value, "Opening the editor must preserve the current theme")
+                assertEquals(before, choices(), "Opening the editor must preserve the current theme")
                 scene.sendPointerEvent(PointerEventType.Press, Offset(700f, 696f))
                 scene.sendPointerEvent(PointerEventType.Release, Offset(700f, 696f))
                 repeat(24) { scene.render((it + 24) * 16_000_000L).close() }
@@ -87,7 +90,7 @@ class SetupOnboardingTest {
                 com.alananasss.kittytune.ui.theme.ThemeState.previewKeyColor = 0xFF1565C0.toInt()
             } finally { scene.close() }
             assertNull(com.alananasss.kittytune.ui.theme.ThemeState.previewKeyColor)
-            assertEquals(before, Prefs.flow.value)
+            assertEquals(before, choices())
         } finally { Prefs.restore(saved); Strings.appLanguage = language }
     }
 
@@ -98,7 +101,7 @@ class SetupOnboardingTest {
         try {
             com.alananasss.kittytune.data.TokenManager.setGuestMode(false)
             PlayerPreferences().setHasCompletedSetup(true)
-            val before = Prefs.flow.value
+            val before = choices()
             var completed = 0
             val scene = ImageComposeScene(width = 1280, height = 900, coroutineContext = Dispatchers.Main.immediate) {
                 KittyTuneTheme { SetupScreen(onSetupComplete = { completed++ }) }
@@ -124,7 +127,7 @@ class SetupOnboardingTest {
                 repeat(24) { scene.render((it + 80) * 16_000_000L).close() }
                 assertEquals(0, completed, "Selecting an account must not skip the rest of setup")
                 assertTrue(com.alananasss.kittytune.data.TokenManager.isGuestMode())
-                assertEquals(before, Prefs.flow.value)
+                assertEquals(before, choices())
             } finally { scene.close() }
         } finally {
             Prefs.restore(saved)
@@ -345,7 +348,7 @@ class SetupOnboardingTest {
         val saved = Prefs.flow.value
         try {
             PlayerPreferences().setHasCompletedSetup(true)
-            val before = Prefs.flow.value
+            val before = choices()
             var cancelled = 0
             val scene = ImageComposeScene(width = 1280, height = 900, coroutineContext = Dispatchers.Main.immediate) {
                 KittyTuneTheme { SetupScreen(onSetupComplete = { error("Must not finish") }, onCancel = { cancelled++ }) }
@@ -356,7 +359,7 @@ class SetupOnboardingTest {
                 scene.sendPointerEvent(PointerEventType.Release, Offset(1132f, 108f))
                 repeat(24) { scene.render((it + 24) * 16_000_000L).close() }
                 assertEquals(1, cancelled)
-                assertEquals(before, Prefs.flow.value)
+                assertEquals(before, choices())
             } finally { scene.close() }
         } finally { Prefs.restore(saved) }
     }
@@ -377,7 +380,7 @@ class SetupOnboardingTest {
             prefs.setHasCompletedSetup(false)
             playerBarSeedKeys.forEach(Prefs::remove)
             var completed = 0
-            val before = Prefs.flow.value
+            val before = choices()
             val scene = ImageComposeScene(width = 1280, height = 900, coroutineContext = Dispatchers.Main.immediate) {
                 KittyTuneTheme { SetupScreen(onSetupComplete = { completed++ }) }
             }
@@ -396,7 +399,7 @@ class SetupOnboardingTest {
                 assertTrue(prefs.getHasCompletedSetup())
                 assertEquals(PlayerPreferences.PLAYER_BAR_BUTTONS_DEFAULT, prefs.getPlayerBarButtons())
                 val allowedKeys = playerBarSeedKeys + "has_completed_setup"
-                assertEquals(before - allowedKeys, Prefs.flow.value - allowedKeys)
+                assertEquals(before - allowedKeys, choices() - allowedKeys)
             } finally { scene.close() }
         } finally {
             Prefs.restore(saved)

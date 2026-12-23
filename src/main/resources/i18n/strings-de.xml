@@ -2170,6 +2170,8 @@
     <string name="panel_expand">Seitenpanel ausklappen</string>
     <string name="panel_tabs_title">Angezeigte Tabs</string>
     <string name="panel_track_stats_title">Angezeigte Statistiken</string>
+    <string name="panel_reactions_title">Track-Reaktionen</string>
+    <string name="panel_reactions_sub">Die Emojis unter dem Kommentarfeld</string>
     <string name="player_button_like">Gefällt mir</string>
     <string name="player_button_panel">Einstellungsleiste</string>
     <string name="player_button_queue">Warteschlange</string>

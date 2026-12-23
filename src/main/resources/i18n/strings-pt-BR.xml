@@ -1296,6 +1296,8 @@
     <string name="menu_tiles_playlist">Menu da playlist</string>
     <string name="panel_tabs_title">Abas exibidas</string>
     <string name="panel_track_stats_title">Estatísticas da faixa exibidas</string>
+    <string name="panel_reactions_title">Reações à faixa</string>
+    <string name="panel_reactions_sub">Os emojis abaixo do campo de comentário</string>
     <string name="queue_up_next">A seguir</string>
     <string name="queue_remove">Remover da fila</string>
     <string name="queue_played">Já reproduzidas</string>

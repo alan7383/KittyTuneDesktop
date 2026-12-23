@@ -124,6 +124,8 @@ fun TrackInfoTab(vm: PlayerViewModel) {
 
     val listState = rememberLazyListState()
     var commentsScrollRequest by remember { mutableStateOf(0) }
+    val panelPrefs = remember { com.alananasss.kittytune.data.local.PlayerPreferences() }
+    val reactionsShown by remember { panelPrefs.panelReactionsShownFlow() }.collectAsState(panelPrefs.getPanelReactionsShown())
 
     val organizedComments = remember(vm.commentsList.toList()) {
         com.alananasss.kittytune.ui.player.commentRoots(vm.commentsList)
@@ -384,7 +386,7 @@ fun TrackInfoTab(vm: PlayerViewModel) {
                 if (!isGuest && !commentsDisabled) {
                     CommentLengthIndicator(length = newCommentText.length, modifier = Modifier.padding(top = 4.dp))
                 }
-                TrackReactionsRow(vm, Modifier.padding(top = 8.dp))
+                if (reactionsShown) TrackReactionsRow(vm, Modifier.padding(top = 8.dp))
                 if (vm.replyingToComment == null) {
                     CommentActionErrorBanner(
                         errorMessage = vm.commentsActionError,

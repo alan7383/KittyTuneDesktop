@@ -1281,6 +1281,8 @@
     <string name="menu_tiles_playlist">Lejátszási lista menüje</string>
     <string name="panel_tabs_title">Megjelenő fülek</string>
     <string name="panel_track_stats_title">Megjelenő statisztikák</string>
+    <string name="panel_reactions_title">Reakciók a számra</string>
+    <string name="panel_reactions_sub">Az emojik a hozzászólásmező alatt</string>
     <string name="queue_up_next">Következik</string>
     <string name="queue_remove">Eltávolítás a várólistáról</string>
     <string name="queue_played">Már lejátszva</string>

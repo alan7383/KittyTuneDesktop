@@ -1296,6 +1296,8 @@
     <string name="menu_tiles_playlist">Playlist menu</string>
     <string name="panel_tabs_title">Tabs shown</string>
     <string name="panel_track_stats_title">Track stats shown</string>
+    <string name="panel_reactions_title">Track reactions</string>
+    <string name="panel_reactions_sub">The emojis under the comment field</string>
     <string name="queue_up_next">Up next</string>
     <string name="queue_remove">Remove from queue</string>
     <string name="queue_played">Already played</string>

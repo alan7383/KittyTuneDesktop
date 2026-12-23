@@ -46,6 +46,20 @@ class TrackStatsSettingsTest {
     }
 
     @Test
+    fun testReactionsCanBeHiddenFromThePanel() {
+        val prefs = PlayerPreferences()
+        val initial = prefs.getPanelReactionsShown()
+        try {
+            prefs.setPanelReactionsShown(false)
+            assertFalse(prefs.getPanelReactionsShown())
+            prefs.setPanelReactionsShown(true)
+            assertTrue(prefs.getPanelReactionsShown())
+        } finally {
+            prefs.setPanelReactionsShown(initial)
+        }
+    }
+
+    @Test
     fun testFormatReleaseDatePatterns() {
         // ISO 8601 date-time with millis
         val formatted1 = formatReleaseDate("2024-03-27T14:48:35.331Z")
