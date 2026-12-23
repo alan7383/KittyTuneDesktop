@@ -126,20 +126,9 @@ fun TrackInfoTab(vm: PlayerViewModel) {
     var commentsScrollRequest by remember { mutableStateOf(0) }
 
     val organizedComments = remember(vm.commentsList.toList()) {
-        val list = mutableListOf<Comment>()
-        for (comment in vm.commentsList) {
-            if (comment.body.trim().startsWith("@") && list.isNotEmpty()) {
-                val parentIndex = list.indexOfLast { it.trackTimestamp == comment.trackTimestamp }
-                if (parentIndex != -1) {
-                    val parent = list[parentIndex]
-                    list[parentIndex] = parent.copy(replies = (parent.replies ?: emptyList()) + comment)
-                    continue
-                }
-            }
-            list.add(comment)
-        }
-        list
+        com.alananasss.kittytune.ui.player.commentRoots(vm.commentsList)
     }
+    val isGuest = vm.currentUserId == 0L || com.alananasss.kittytune.data.TokenManager.isGuestMode()
 
     /**
      * Which half the panel shows below the track details (issue #33).
@@ -322,54 +311,88 @@ fun TrackInfoTab(vm: PlayerViewModel) {
         }
 
         // Sorting and writing, in one row: a round sort button, then one long field with the send button
+        // Sorting and writing, in one row: a round sort button, then one long field with the send button
         // inside it (SoundCloud only).
         if (!isSpotifyTrack && !lyricsHalf) item {
             var newCommentText by remember { mutableStateOf("") }
             val send = {
                 if (newCommentText.isNotBlank()) {
-                    vm.postComment(newCommentText, null)
-                    newCommentText = ""
+                    vm.postComment(newCommentText, null, displayTrack) {
+                        newCommentText = ""
+                    }
                 }
             }
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                com.alananasss.kittytune.ui.common.IconChoiceButton(
-                    options = CommentSort.entries,
-                    selected = vm.commentSort,
-                    onSelect = vm::onCommentSortChanged,
-                    icon = { it.icon },
-                    label = { str(it.labelResId) },
-                    tooltip = { str("sorted_by", str(it.labelResId)) },
-                    size = 44.dp,
-                    iconSize = 20.dp,
-                )
-                OutlinedTextField(
-                    value = newCommentText,
-                    onValueChange = { newCommentText = it },
-                    modifier = Modifier.weight(1f).trackTextInput(),
-                    placeholder = { Text(str("add_comment_hint"), maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                    textStyle = MaterialTheme.typography.bodyMedium,
-                    singleLine = true,
-                    shape = RoundedCornerShape(28.dp),
-                    keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSend = { send() }),
-                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Send),
-                    trailingIcon = {
-                        IconButton(shapes = IconButtonDefaults.shapes(),
-                            onClick = send,
-                            enabled = newCommentText.isNotBlank(),
-                            colors = IconButtonDefaults.iconButtonColors(
-                                containerColor = MaterialTheme.colorScheme.primaryContainer,
-                                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                            ),
-                            modifier = Modifier.padding(end = 4.dp).size(40.dp),
-                        ) {
-                            Icon(Icons.Rounded.Send, contentDescription = null, modifier = Modifier.size(20.dp))
-                        }
-                    },
-                )
+            val commentsDisabled = displayTrack.commentable == false
+            Column(modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    com.alananasss.kittytune.ui.common.IconChoiceButton(
+                        options = CommentSort.entries,
+                        selected = vm.commentSort,
+                        onSelect = vm::onCommentSortChanged,
+                        icon = { it.icon },
+                        label = { str(it.labelResId) },
+                        tooltip = { str("sorted_by", str(it.labelResId)) },
+                        size = 44.dp,
+                        iconSize = 20.dp,
+                    )
+                    if (isGuest) {
+                        CommentGuestLoginPill(
+                            onLoginClick = { vm.requestLogin() },
+                            modifier = Modifier.weight(1f),
+                        )
+                    } else {
+                        OutlinedTextField(
+                            value = newCommentText,
+                            onValueChange = {
+                                vm.clearCommentsActionError()
+                                newCommentText = com.alananasss.kittytune.data.network.sanitizeCommentInput(it)
+                            },
+                            modifier = Modifier.weight(1f).trackTextInput(),
+                            placeholder = {
+                                Text(
+                                    if (commentsDisabled) str("comments_disabled") else str("add_comment_hint"),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            },
+                            textStyle = MaterialTheme.typography.bodyMedium,
+                            singleLine = true,
+                            enabled = !commentsDisabled && !vm.isPostingComment,
+                            shape = RoundedCornerShape(28.dp),
+                            keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSend = { send() }),
+                            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Send),
+                            trailingIcon = {
+                                IconButton(shapes = IconButtonDefaults.shapes(),
+                                    onClick = send,
+                                    enabled = !commentsDisabled && !vm.isPostingComment && newCommentText.isNotBlank(),
+                                    colors = IconButtonDefaults.iconButtonColors(
+                                        containerColor = MaterialTheme.colorScheme.primaryContainer,
+                                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    ),
+                                    modifier = Modifier.padding(end = 4.dp).size(40.dp),
+                                ) {
+                                    Icon(Icons.Rounded.Send, contentDescription = null, modifier = Modifier.size(20.dp))
+                                }
+                            },
+                        )
+                    }
+                }
+                if (!isGuest && !commentsDisabled) {
+                    CommentLengthIndicator(length = newCommentText.length, modifier = Modifier.padding(top = 4.dp))
+                }
+                if (vm.replyingToComment == null) {
+                    CommentActionErrorBanner(
+                        errorMessage = vm.commentsActionError,
+                        needsLogin = vm.commentsActionErrorNeedsLogin,
+                        onLoginClick = { vm.requestLogin() },
+                        onDismiss = { vm.clearCommentsActionError() },
+                        modifier = Modifier.padding(top = 8.dp),
+                    )
+                }
             }
         }
 
@@ -416,11 +439,38 @@ fun TrackInfoTab(vm: PlayerViewModel) {
 
         if (!isSpotifyTrack && !lyricsHalf && !vm.isCommentsLoading && vm.commentsList.isEmpty()) {
             item {
-                Box(
+                val emptyError = vm.commentsErrorMessage
+                val emptyText = when {
+                    displayTrack.commentable == false -> str("comments_disabled")
+                    emptyError != null -> emptyError
+                    displayTrack.revealComments == false -> str("comments_private")
+                    else -> str("comment_no_comments")
+                }
+                Column(
                     modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp),
-                    contentAlignment = Alignment.Center
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    Text(str("comment_no_comments"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(emptyText, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (displayTrack.commentable == false) {
+                        Text(
+                            str("comments_disabled_sub"),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                        )
+                    } else if (emptyError != null) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(onClick = { vm.loadComments(refresh = true, specificTrack = displayTrack) }) {
+                                Text(str("btn_retry"))
+                            }
+                            if (vm.commentsErrorNeedsLogin) {
+                                Button(onClick = { vm.requestLogin() }) {
+                                    Text(str("nav_login"))
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -747,10 +797,11 @@ private fun CommentContent(comment: Comment, vm: PlayerViewModel) {
 /** Like and reply, as quiet pills under the words. */
 @Composable
 private fun CommentActions(comment: Comment, vm: PlayerViewModel) {
+    val isGuest = vm.currentUserId == 0L || com.alananasss.kittytune.data.TokenManager.isGuestMode()
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         val liked = comment.isLiked
         CommentActionPill(
-            onClick = { vm.toggleCommentLike(comment) },
+            onClick = { if (isGuest) vm.promptLoginForComment() else vm.toggleCommentLike(comment) },
             tint = if (liked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
             container = if (liked) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f) else Color.Transparent,
         ) {
@@ -761,7 +812,7 @@ private fun CommentActions(comment: Comment, vm: PlayerViewModel) {
             }
         }
         CommentActionPill(
-            onClick = { vm.startReplying(comment) },
+            onClick = { if (isGuest) vm.promptLoginForComment() else vm.startReplying(comment) },
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
             container = Color.Transparent,
         ) {
@@ -799,20 +850,39 @@ private fun ReplyField(comment: Comment, vm: PlayerViewModel) {
         Row(modifier = Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             OutlinedTextField(
                 value = replyText,
-                onValueChange = { replyText = it },
+                onValueChange = {
+                    vm.clearCommentsActionError()
+                    replyText = com.alananasss.kittytune.data.network.sanitizeCommentInput(it)
+                },
                 modifier = Modifier.weight(1f).trackTextInput().focusRequester(focusRequester),
                 placeholder = { Text(str("comment_write_reply")) },
                 singleLine = true,
+                enabled = !vm.isPostingComment,
                 shape = RoundedCornerShape(24.dp),
             )
             IconButton(
                 shapes = IconButtonDefaults.shapes(),
-                onClick = { if (replyText.isNotBlank()) vm.postComment(replyText, null) },
+                enabled = !vm.isPostingComment && replyText.isNotBlank(),
+                onClick = {
+                    if (replyText.isNotBlank()) {
+                        vm.postComment(replyText, null) {
+                            replyText = ""
+                        }
+                    }
+                },
                 colors = IconButtonDefaults.iconButtonColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
             ) {
                 Icon(Icons.Rounded.Send, null, tint = MaterialTheme.colorScheme.onPrimaryContainer)
             }
         }
+        CommentLengthIndicator(length = replyText.length, modifier = Modifier.padding(top = 4.dp))
+        CommentActionErrorBanner(
+            errorMessage = vm.commentsActionError,
+            needsLogin = vm.commentsActionErrorNeedsLogin,
+            onLoginClick = { vm.requestLogin() },
+            onDismiss = { vm.clearCommentsActionError() },
+            modifier = Modifier.padding(top = 6.dp),
+        )
     }
     LaunchedEffect(Unit) { focusRequester.requestFocus() }
 }

@@ -85,6 +85,7 @@ import androidx.compose.material.icons.rounded.Verified
 import com.alananasss.kittytune.core.EscapableAlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.material3.ContainedLoadingIndicator
 import androidx.compose.material3.Icon
@@ -198,6 +199,44 @@ fun TrackOptionsOverlays(viewModel: PlayerViewModel) {
                 CommentsSheetContent(viewModel)
             }
         }
+    }
+    if (viewModel.showConfirmEmailDialog) {
+        EscapableAlertDialog(
+            onDismissRequest = { viewModel.dismissConfirmEmailDialog() },
+            title = { Text(str("confirm_primary_email_title")) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(str("confirm_primary_email_body"))
+                    viewModel.confirmEmailErrorMessage?.let { errorMsg ->
+                        Text(
+                            text = errorMsg,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = { viewModel.resendConfirmationEmail() },
+                    enabled = !viewModel.isResendingConfirmationEmail,
+                ) {
+                    if (viewModel.isResendingConfirmationEmail) {
+                        CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                    } else {
+                        Text(str("btn_resend_email_confirmation"))
+                    }
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { viewModel.dismissConfirmEmailDialog() },
+                    enabled = !viewModel.isResendingConfirmationEmail,
+                ) {
+                    Text(str("btn_cancel"))
+                }
+            },
+        )
     }
     if (viewModel.showDetailsSheet) {
         viewModel.selectedTrackForSheet?.let { track ->
@@ -1340,26 +1379,15 @@ private fun CommentsSheetContent(viewModel: PlayerViewModel) {
         if (viewModel.replyingToComment != null) {
             val username = viewModel.replyingToComment?.user?.username ?: ""
             if (username.isNotBlank() && !newCommentText.startsWith("@$username")) {
-                newCommentText = "@$username "
+                newCommentText = com.alananasss.kittytune.data.network.sanitizeCommentInput("@$username ")
             }
         }
     }
 
     val organizedComments = remember(viewModel.commentsList.toList()) {
-        val list = mutableListOf<Comment>()
-        for (comment in viewModel.commentsList) {
-            if (comment.body.trim().startsWith("@") && list.isNotEmpty()) {
-                val parentIndex = list.indexOfLast { it.trackTimestamp == comment.trackTimestamp }
-                if (parentIndex != -1) {
-                    val parent = list[parentIndex]
-                    list[parentIndex] = parent.copy(replies = (parent.replies ?: emptyList()) + comment)
-                    continue
-                }
-            }
-            list.add(comment)
-        }
-        list
+        com.alananasss.kittytune.ui.player.commentRoots(viewModel.commentsList)
     }
+    val isGuest = viewModel.currentUserId == 0L || com.alananasss.kittytune.data.TokenManager.isGuestMode()
 
     Column(modifier = Modifier.fillMaxSize().padding(20.dp)) {
         // Header
@@ -1438,12 +1466,42 @@ private fun CommentsSheetContent(viewModel: PlayerViewModel) {
                     ContainedLoadingIndicator()
                 }
             } else if (viewModel.commentsList.isEmpty()) {
+                val emptyError = viewModel.commentsErrorMessage
+                val emptyText = when {
+                    track?.commentable == false -> str("comments_disabled")
+                    emptyError != null -> emptyError
+                    track?.revealComments == false -> str("comments_private")
+                    else -> str("comment_no_comments")
+                }
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text(
-                        text = str("comment_no_comments"),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Text(
+                            text = emptyText,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        if (track?.commentable == false) {
+                            Text(
+                                text = str("comments_disabled_sub"),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        } else if (emptyError != null) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                OutlinedButton(onClick = { viewModel.loadComments(refresh = true, specificTrack = track) }) {
+                                    Text(str("btn_retry"))
+                                }
+                                if (viewModel.commentsErrorNeedsLogin) {
+                                    Button(onClick = { viewModel.requestLogin() }) {
+                                        Text(str("nav_login"))
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
             } else {
                 LazyColumn(
@@ -1498,42 +1556,68 @@ private fun CommentsSheetContent(viewModel: PlayerViewModel) {
             }
         }
 
+        CommentActionErrorBanner(
+            errorMessage = viewModel.commentsActionError,
+            needsLogin = viewModel.commentsActionErrorNeedsLogin,
+            onLoginClick = { viewModel.requestLogin() },
+            onDismiss = { viewModel.clearCommentsActionError() },
+            modifier = Modifier.padding(bottom = 8.dp),
+        )
+
         // Comment Input Row
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            OutlinedTextField(
-                value = newCommentText,
-                onValueChange = { newCommentText = it },
-                placeholder = { Text(if (viewModel.replyingToComment != null) str("comment_write_reply") else str("add_comment_hint")) },
-                modifier = Modifier.weight(1f).trackTextInput(),
-                singleLine = true,
-                shape = RoundedCornerShape(24.dp),
-                enabled = !isPosting
-            )
-            IconButton(shapes = IconButtonDefaults.shapes(),
-                onClick = {
-                    if (newCommentText.isNotBlank()) {
-                        viewModel.postComment(newCommentText, null)
-                        newCommentText = ""
-                    }
-                },
-                enabled = !isPosting && newCommentText.isNotBlank(),
-                colors = IconButtonDefaults.iconButtonColors(
-                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                    disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant
-                )
+        val commentsDisabled = track?.commentable == false
+        if (isGuest) {
+            CommentGuestLoginPill(onLoginClick = { viewModel.requestLogin() })
+        } else {
+            CommentLengthIndicator(length = newCommentText.length, modifier = Modifier.padding(bottom = 4.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                if (isPosting) {
-                    CircularWavyProgressIndicator(modifier = Modifier.size(20.dp))
-                } else {
-                    Icon(
-                        Icons.Rounded.Send,
-                        contentDescription = str("comment_send_action"),
-                        tint = if (newCommentText.isNotBlank()) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
+                OutlinedTextField(
+                    value = newCommentText,
+                    onValueChange = {
+                        viewModel.clearCommentsActionError()
+                        newCommentText = com.alananasss.kittytune.data.network.sanitizeCommentInput(it)
+                    },
+                    placeholder = {
+                        Text(
+                            when {
+                                commentsDisabled -> str("comments_disabled")
+                                viewModel.replyingToComment != null -> str("comment_write_reply")
+                                else -> str("add_comment_hint")
+                            }
+                        )
+                    },
+                    modifier = Modifier.weight(1f).trackTextInput(),
+                    singleLine = true,
+                    shape = RoundedCornerShape(24.dp),
+                    enabled = !commentsDisabled && !isPosting
+                )
+                IconButton(shapes = IconButtonDefaults.shapes(),
+                    onClick = {
+                        if (newCommentText.isNotBlank()) {
+                            viewModel.postComment(newCommentText, null, track) {
+                                newCommentText = ""
+                            }
+                        }
+                    },
+                    enabled = !commentsDisabled && !isPosting && newCommentText.isNotBlank(),
+                    colors = IconButtonDefaults.iconButtonColors(
+                        containerColor = MaterialTheme.colorScheme.primaryContainer,
+                        disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant
                     )
+                ) {
+                    if (isPosting) {
+                        CircularWavyProgressIndicator(modifier = Modifier.size(20.dp))
+                    } else {
+                        Icon(
+                            Icons.Rounded.Send,
+                            contentDescription = str("comment_send_action"),
+                            tint = if (newCommentText.isNotBlank()) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
             }
         }
