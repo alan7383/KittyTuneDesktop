@@ -173,7 +173,7 @@ class SetupOnboardingTest {
                 prefs.setThemeMode(AppThemeMode.DARK)
                 prefs.setKeyColor(0xFF7E57C2.toInt())
                 prefs.setColorStyle("TonalSpot")
-                val scene = ImageComposeScene(width = width, height = 2200, coroutineContext = Dispatchers.Main.immediate) {
+                val scene = ImageComposeScene(width = width, height = 2600, coroutineContext = Dispatchers.Main.immediate) {
                     KittyTuneTheme { androidx.compose.foundation.layout.Column { com.alananasss.kittytune.ui.customize.MaterialThemeEditor() } }
                 }
                 try {
