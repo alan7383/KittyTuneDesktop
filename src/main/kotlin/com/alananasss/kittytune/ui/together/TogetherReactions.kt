@@ -5,7 +5,6 @@ import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -39,7 +38,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -52,6 +50,7 @@ import com.alananasss.kittytune.core.str
 import com.alananasss.kittytune.data.together.Together
 import com.alananasss.kittytune.data.together.TogetherReaction
 import com.alananasss.kittytune.data.together.TogetherReactionEvent
+import com.alananasss.kittytune.ui.common.EmojiImage
 import com.alananasss.kittytune.ui.common.clearance
 import com.alananasss.kittytune.ui.common.rememberPlayerBarOverlap
 import kotlin.math.abs
@@ -72,14 +71,6 @@ private val reactionTrajectories = listOf(
     ReactionTrajectory(horizontal = -0.55f, durationScale = 1.18f, riseBias = -0.55f),
     ReactionTrajectory(horizontal = 0.55f, durationScale = 0.78f, riseBias = 0.8f),
 )
-
-private val reactionBitmaps by lazy {
-    TogetherReaction.entries.associateWith { reaction ->
-        val path = "/together/reactions/${reaction.wireId}.png"
-        val stream = checkNotNull(TogetherReaction::class.java.getResourceAsStream(path)) { "Missing $path" }
-        stream.use { checkNotNull(com.alananasss.kittytune.core.image.SkiaImages.decode(it.readBytes())) { "Bad $path" }.toComposeImageBitmap() }
-    }
-}
 
 @Composable
 internal fun TogetherReactionButton(
@@ -110,7 +101,7 @@ internal fun TogetherReactionButton(
                     Row {
                         reactions.forEach { reaction ->
                             IconButton(onClick = { Together.sendReaction(code, reaction) }) {
-                                ReactionImage(reaction, Modifier.size(28.dp), contentDescription = reaction.emoji)
+                                EmojiImage(reaction.emoji, Modifier.size(28.dp))
                             }
                         }
                     }
@@ -202,7 +193,7 @@ internal fun TogetherReactionOverlay(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
-                    ReactionImage(reaction.event.reaction, Modifier.size(iconSize))
+                    EmojiImage(reaction.event.reaction.emoji, Modifier.size(iconSize), contentDescription = null)
                     Text(
                         text = reaction.event.senderName ?: str("together_invite_default_nickname"),
                         style = nicknameStyle,
@@ -217,15 +208,6 @@ internal fun TogetherReactionOverlay(
             }
         }
     }
-}
-
-@Composable
-private fun ReactionImage(reaction: TogetherReaction, modifier: Modifier, contentDescription: String? = null) {
-    Image(
-        bitmap = reactionBitmaps.getValue(reaction),
-        contentDescription = contentDescription,
-        modifier = modifier,
-    )
 }
 
 private data class ReactionTrajectory(val horizontal: Float, val durationScale: Float, val riseBias: Float)

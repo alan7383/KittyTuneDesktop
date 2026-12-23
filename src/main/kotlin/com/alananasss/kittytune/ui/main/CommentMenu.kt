@@ -33,6 +33,8 @@ import com.alananasss.kittytune.core.Toaster
 import com.alananasss.kittytune.core.openUrl
 import com.alananasss.kittytune.core.str
 import com.alananasss.kittytune.domain.Comment
+import com.alananasss.kittytune.ui.common.EmojiImage
+import com.alananasss.kittytune.ui.common.EmojiText
 import com.alananasss.kittytune.ui.common.ExpressiveConnectedButtonGroup
 import com.alananasss.kittytune.ui.common.Tip
 import com.alananasss.kittytune.ui.common.UserAvatar
@@ -261,7 +263,7 @@ internal fun TrackReactionsRow(vm: PlayerViewModel, modifier: Modifier = Modifie
                     contentPadding = PaddingValues(horizontal = 14.dp),
                     modifier = Modifier.height(36.dp),
                 ) {
-                    Text(emoji, style = MaterialTheme.typography.titleMedium)
+                    EmojiImage(emoji, Modifier.size(20.dp))
                     if (count > 0) {
                         Spacer(Modifier.width(6.dp))
                         Text(count.toString(), style = MaterialTheme.typography.labelLarge)
@@ -330,9 +332,9 @@ internal fun ReactionPeople(
                     fillMaxWidth = true,
                     contentPadding = PaddingValues(horizontal = 8.dp),
                     uncheckedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                    labelProvider = { option ->
-                        Text(listOfNotNull(option, counts[option]?.toString()).joinToString("  "), maxLines = 1)
-                    },
+                    iconSpacing = 0.dp,
+                    iconProvider = { option -> EmojiImage(option, Modifier.size(20.dp)) },
+                    labelProvider = { option -> counts[option]?.let { Text(it.toString(), maxLines = 1, modifier = Modifier.padding(start = 6.dp)) } },
                 )
                 when {
                     people == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { ContainedLoadingIndicator() }
@@ -344,9 +346,10 @@ internal fun ReactionPeople(
                         Box(
                             Modifier.size(96.dp).background(MaterialTheme.colorScheme.secondaryContainer, MaterialShapes.Cookie9Sided.toShape()),
                             contentAlignment = Alignment.Center,
-                        ) { Text(emoji, style = MaterialTheme.typography.displaySmall) }
-                        Text(
+                        ) { EmojiImage(emoji, Modifier.size(48.dp)) }
+                        EmojiText(
                             str("player_no_reactions_for_emoji", emoji),
+                            emoji,
                             style = MaterialTheme.typography.bodyLarge,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             textAlign = TextAlign.Center,
