@@ -18,6 +18,12 @@ import java.util.concurrent.TimeUnit
  * The 3 interceptors (auth, session-recovery, logging) keep the same behavior.
  */
 object RetrofitClient {
+    internal const val SOUNDCLOUD_APP_VERSION = "2026.12.04-beta"
+    internal const val SOUNDCLOUD_APP_BUILD = "384071"
+
+    internal fun soundCloudUserAgent(): String =
+        "SoundCloud/$SOUNDCLOUD_APP_VERSION (Android 14; Pixel 8)"
+
     private var okHttpClient: OkHttpClient? = null
     private val tokenManager = TokenManager
 
@@ -52,17 +58,16 @@ object RetrofitClient {
                 .build()
 
             val deviceId = Config.getOrCreateSoundCloudDeviceId()
-            val buildVersion = "2026.12.04-beta"
             // Android Build.VERSION.RELEASE / MODEL are unavailable on desktop —
             // use stable values matching a generic device (the API only reads the UA loosely).
-            val customUserAgent = "SoundCloud/$buildVersion (Android 14; Pixel 8)"
+            val customUserAgent = soundCloudUserAgent()
 
             val requestBuilder = originalRequest.newBuilder()
                 .url(newUrl)
                 .header("User-Agent", customUserAgent)
                 .header("Accept", "application/json")
                 .header("Accept-Language", com.alananasss.kittytune.core.Strings.getAcceptLanguage())
-                .header("App-Version", "384071")
+                .header("App-Version", SOUNDCLOUD_APP_BUILD)
                 .header("UDID", deviceId)
 
             if (!token.isNullOrEmpty()) {
@@ -155,28 +160,53 @@ object RetrofitClient {
     private fun isAuthFailure(code: Int): Boolean = code == 401
 
     /**
-     * DataDome answers a request it distrusts with a 403 whose body is a captcha link. The official app has
-     * DataDome's SDK show that captcha; what trips it here is a `datadome` cookie the host no longer accepts
-     * from this client, so the cookie is forgotten and the request sent once more without it (the server did
-     * nothing with the blocked one, so a write is safe to repeat). The cookie jar runs after this interceptor,
-     * so the second attempt carries whatever cookie is left, which is none.
+     * DataDome refuses a write it does not recognise with a 403 whose body is a captcha link. The official
+     * app's DataDome SDK answers that by getting a fresh `datadome` cookie from DataDome's SDK endpoint and
+     * repeating the request; [DataDomeCookie] is the same flow for this client. The request never reached
+     * SoundCloud's handler, so repeating a write after the 403 is safe.
+     *
+     * Before a write the cookie is made ready when the host has none (or it is close to expiry), so a
+     * fresh install does not eat the refusal at all. A response that still comes back blocked gets one
+     * retry with a newly issued cookie; a second refusal is returned as-is (and classified as a security
+     * check, not as "verify your e-mail").
      */
     private val dataDomeRecoveryInterceptor = Interceptor { chain ->
         val request = chain.request()
-        val response = chain.proceed(request)
-        if (!isDataDomeBlock(response)) {
-            response
-        } else {
-            response.close()
-            CookieStore.dropDataDome(request.url.host)
-            chain.proceed(request)
+        val host = request.url.host.lowercase(java.util.Locale.US)
+        if (!host.endsWith("soundcloud.com")) return@Interceptor chain.proceed(request)
+
+        val isWrite = request.method != "GET" && request.method != "HEAD"
+        if (isWrite) {
+            try {
+                DataDomeCookie.ensureCookie(host)
+            } catch (_: Exception) {
+            }
         }
+
+        var response = chain.proceed(request)
+        if (isDataDomeBlock(response)) {
+            val refusedCookie = CookieStore.dataDomeCookie(host)?.value
+            val refreshed = runCatching {
+                DataDomeCookie.ensureCookie(host, force = true, staleValue = refusedCookie)
+            }.getOrDefault(false)
+            if (!refreshed) return@Interceptor response
+            response.close()
+            response = chain.proceed(request)
+        }
+        response
     }
 
     internal fun isDataDomeBlock(response: okhttp3.Response): Boolean =
         response.code == 403 &&
             response.request.url.host.endsWith("soundcloud.com", ignoreCase = true) &&
-            runCatching { response.peekBody(8_192).string() }.getOrDefault("").let(::isDataDomeBody)
+            runCatching {
+                DataDomeCookie.isChallenge(
+                    code = response.code,
+                    xDdB = response.header("X-DD-B") ?: response.header("X-SF-CC-X-dd-b"),
+                    xDatadomeCid = response.header("X-DataDome-Cid"),
+                    body = response.peekBody(8_192).string(),
+                )
+            }.getOrDefault(false)
 
     internal fun isDataDomeBody(body: String): Boolean = body.contains("captcha-delivery.com")
 
@@ -218,4 +248,3 @@ object RetrofitClient {
             !encodedPath.contains("/conversations")
     }
 }
-

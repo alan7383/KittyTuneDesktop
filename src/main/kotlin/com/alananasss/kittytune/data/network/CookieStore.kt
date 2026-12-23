@@ -134,6 +134,29 @@ object CookieStore : CookieJar {
         if (store.remove(key) != null) persist()
     }
 
+    /** The unexpired `datadome` cookie [host] currently has, if any. */
+    fun dataDomeCookie(host: String): Cookie? =
+        store["@${host.lowercase(java.util.Locale.US)}|$DATADOME"]?.cookie
+            ?.takeIf { it.expiresAt > System.currentTimeMillis() }
+
+    /**
+     * Stores a cookie issued for [host] by DataDome (the SDK endpoint's reply), scoped the same
+     * way as one earned from a response from that host.
+     */
+    fun putDataDome(host: String, value: String, expiresAt: Long) {
+        val normalizedHost = host.lowercase(java.util.Locale.US)
+        val cookie = Cookie.Builder()
+            .name(DATADOME)
+            .value(value)
+            .domain("soundcloud.com")
+            .path("/")
+            .expiresAt(expiresAt)
+            .secure()
+            .build()
+        store[keyOf(cookie, normalizedHost)] = Entry(cookie, normalizedHost)
+        persist()
+    }
+
     /** Raw cookie string for a URL, like WebView CookieManager.getCookie(url). */
     fun cookieHeader(url: String): String? {
         val httpUrl = url.toHttpUrlOrNull() ?: return null

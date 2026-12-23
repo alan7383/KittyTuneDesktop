@@ -5075,6 +5075,7 @@ query CommentsWithReactions(
         SoundCloudCommentError.Network -> str("error_comment_network")
         SoundCloudCommentError.Disabled -> str("error_comments_disabled")
         SoundCloudCommentError.NotAllowed -> str("error_comment_not_allowed")
+        SoundCloudCommentError.SecurityCheck -> str("error_comment_security_check")
         SoundCloudCommentError.RateLimited -> str("error_comment_rate_limited")
         SoundCloudCommentError.TooLong -> str("error_comment_too_long")
         SoundCloudCommentError.Unauthorized -> str("error_comment_auth")

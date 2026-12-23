@@ -537,6 +537,8 @@ sealed interface SoundCloudCommentError {
     data object Network : SoundCloudCommentError
     data object Disabled : SoundCloudCommentError
     data object NotAllowed : SoundCloudCommentError
+    /** DataDome refused the write even after a fresh cookie could be obtained. */
+    data object SecurityCheck : SoundCloudCommentError
     data object RateLimited : SoundCloudCommentError
     data object TooLong : SoundCloudCommentError
     data object Unauthorized : SoundCloudCommentError
@@ -552,6 +554,16 @@ fun classifySoundCloudCommentError(
         val code = throwable.code()
         val bodyText = runCatching { throwable.response()?.errorBody()?.string() }.getOrNull().orEmpty()
         val normalizedBody = bodyText.lowercase(java.util.Locale.US)
+        // DataDome answers 403 too; its refusal must never be read as SoundCloud asking the user to
+        // verify an e-mail address that is already verified. See DataDomeCookie.isChallenge.
+        if (DataDomeCookie.isChallenge(
+                code = code,
+                xDdB = throwable.response()?.headers()?.get("X-DD-B")
+                    ?: throwable.response()?.headers()?.get("X-SF-CC-X-dd-b"),
+                xDatadomeCid = throwable.response()?.headers()?.get("X-DataDome-Cid"),
+                body = bodyText,
+            )
+        ) return SoundCloudCommentError.SecurityCheck
         return when (code) {
             401 -> SoundCloudCommentError.Unauthorized
             429 -> SoundCloudCommentError.RateLimited
