@@ -24,6 +24,9 @@
           "name": "lines"
         },
         {
+          "name": "mxmTrackId"
+        },
+        {
           "name": "plain"
         },
         {

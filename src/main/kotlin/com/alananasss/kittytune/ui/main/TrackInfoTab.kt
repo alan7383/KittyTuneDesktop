@@ -735,84 +735,13 @@ private fun CommentHeader(comment: Comment, vm: PlayerViewModel) {
 /** The words, the foreign words glossed under them, and the translate link when the comment is in another language. */
 @Composable
 private fun CommentContent(comment: Comment, vm: PlayerViewModel) {
-    var translatedText by remember { mutableStateOf<String?>(null) }
-    var showTranslation by remember { mutableStateOf(false) }
-    var isTranslating by remember { mutableStateOf(false) }
-    val scope = rememberCoroutineScope()
-
-    if (showTranslation && !translatedText.isNullOrEmpty()) {
-        CommentBodyText(body = translatedText!!, onMentionClick = { vm.resolveAndNavigateToArtist(it) })
-    } else {
-        CommentBodyText(body = comment.body, onMentionClick = { vm.resolveAndNavigateToArtist(it) })
-    }
-
-    val appLang = com.alananasss.kittytune.core.Strings.appLanguage
-    val langCode = if (appLang == "system" || appLang.isBlank()) java.util.Locale.getDefault().language else appLang
-    val langName = remember(langCode) {
-        val loc = Locale.forLanguageTag(langCode)
-        loc.getDisplayLanguage(loc).replaceFirstChar { if (it.isLowerCase()) it.titlecase(loc) else it.toString() }
-    }
-
+    val translation = com.alananasss.kittytune.ui.common.rememberCommentTranslation(comment.body)
+    CommentBodyText(body = translation.text, onMentionClick = { vm.resolveAndNavigateToArtist(it) })
     // A comment that mixes the reader's language with another one: the foreign words, each with its meaning, under it.
-    val glosses by androidx.compose.runtime.produceState(emptyList<Pair<String, String>>(), comment.body, langCode) {
-        value = if (!com.alananasss.kittytune.util.WordGloss.isMixed(comment.body, langCode)) emptyList()
-        else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-            com.alananasss.kittytune.util.WordGloss.glossFor(comment.body, langCode)
-        }
+    translation.gloss?.let {
+        Text(text = it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
-    if (glosses.isNotEmpty()) {
-        Text(
-            text = com.alananasss.kittytune.util.WordGloss.line(glosses),
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
-
-    // Hidden until the detector has answered, so it never flashes up on a comment already in the reader's language.
-    val needsTranslation by androidx.compose.runtime.produceState(false, comment.body, langCode) {
-        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-            com.alananasss.kittytune.util.LanguageDetection.needsTranslation(comment.body, langCode)
-        }
-    }
-
-    val linkStyle = MaterialTheme.typography.labelMedium
-    if (translatedText == null && !isTranslating && needsTranslation) {
-        Text(
-            text = str("comment_translate", langName),
-            style = linkStyle,
-            color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.clip(RoundedCornerShape(4.dp)).clickable {
-                isTranslating = true
-                scope.launch(kotlinx.coroutines.Dispatchers.IO) {
-                    val res = com.alananasss.kittytune.data.network.FreeTranslator.translateMissing(listOf(comment.body), langCode)
-                    val t = res[comment.body.trim()]
-                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
-                        if (t != null && t.lowercase() != comment.body.trim().lowercase()) {
-                            translatedText = t
-                            showTranslation = true
-                        } else {
-                            translatedText = ""
-                        }
-                        isTranslating = false
-                    }
-                }
-            },
-        )
-    } else if (isTranslating) {
-        Text(
-            text = str("comment_translating"),
-            style = linkStyle,
-            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-        )
-    } else if (!translatedText.isNullOrEmpty()) {
-        Text(
-            text = if (showTranslation) str("comment_see_original") else str("comment_translate", langName),
-            style = linkStyle,
-            fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.clip(RoundedCornerShape(4.dp)).clickable { showTranslation = !showTranslation },
-        )
-    }
+    com.alananasss.kittytune.ui.common.CommentTranslationLink(translation)
 }
 
 /** Like and reply, as quiet pills under the words. */

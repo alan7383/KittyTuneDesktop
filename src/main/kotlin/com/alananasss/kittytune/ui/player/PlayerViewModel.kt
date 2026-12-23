@@ -1,5 +1,14 @@
 package com.alananasss.kittytune.ui.player
 
+import com.alananasss.kittytune.data.translation.LyricsToTranslate
+import com.alananasss.kittytune.data.translation.LyricsTranslation
+import com.alananasss.kittytune.data.translation.LyricsTranslationStatus
+import com.alananasss.kittytune.data.translation.TranslationAsk
+import com.alananasss.kittytune.data.translation.TranslationConfig
+import com.alananasss.kittytune.data.translation.TranslationFailure
+import com.alananasss.kittytune.data.translation.TranslationLanguages
+import com.alananasss.kittytune.data.translation.TranslationSettings
+import com.alananasss.kittytune.data.translation.Translator
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Timeline
@@ -391,17 +400,26 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
     val hasLyrics by derivedStateOf { lyricsLines.isNotEmpty() || !rawPlainLyrics.isNullOrBlank() }
     var commentSort by mutableStateOf(CommentSort.NEWEST)
 
+    /** The lyrics as their source sent them. The app's own translation is laid over them on the way to [lyricsLines]. */
     private val rawLyricsLines = mutableListOf<LyricLine>()
 
     private fun setAndFilterLyricsLines(lines: List<LyricLine>) {
         rawLyricsLines.clear()
         rawLyricsLines.addAll(lines)
+        val words = LyricWords(
+            texts = lines.map { it.text.trim() }.filter { it.isNotEmpty() }.distinct(),
+            translations = lines.filter { !it.translation.isNullOrBlank() }.associate { it.text.trim() to it.translation!!.trim() },
+        )
+        if (words != lyricWords) {
+            lyricWords = words
+            lyricTranslations = emptyMap()
+            lyricRomanizations = emptyMap()
+        }
         applyTrimToLyricsLines()
     }
 
     private fun clearLyricsLinesAll() {
-        rawLyricsLines.clear()
-        lyricsLines.clear()
+        setAndFilterLyricsLines(emptyList())
     }
 
     private fun applyTrimToLyricsLines() {
@@ -409,9 +427,20 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
             ?: uiCurrentTrack?.effectiveFullDurationMs
             ?: uiCurrentTrack?.durationMs
             ?: 0L)
-        val filtered = LyricsUtils.filterLyricsForTrim(rawLyricsLines, currentTrim, duration)
-        lyricsLines.clear()
-        lyricsLines.addAll(filtered)
+        val filtered = LyricsUtils.filterLyricsForTrim(rawLyricsLines, currentTrim, duration).map { line ->
+            val text = line.text.trim()
+            line.copy(
+                translation = lyricTranslations[text],
+                romanization = if (anyRomanizationEnabled) line.romanization ?: lyricRomanizations[text] else null,
+            )
+        }
+        if (filtered.size == lyricsLines.size) {
+            // Translations arriving: the lines stay the same ones, so nothing on screen jumps.
+            filtered.forEachIndexed { i, line -> if (lyricsLines[i] != line) lyricsLines[i] = line }
+        } else {
+            lyricsLines.clear()
+            lyricsLines.addAll(filtered)
+        }
     }
 
     private fun reapplyTrimToLyricsLines(trackId: Long?) {
@@ -1544,54 +1573,19 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         playerPrefs.setLyricsWheelLines(lyricsWheelLines)
     }
 
-    private var romanizationJob: Job? = null
-
-    private fun refreshRomanizationState() {
-        if (anyRomanizationEnabled && lyricsLines.isNotEmpty()) {
-            fetchRomanizationForCurrentLines()
-        } else if (!anyRomanizationEnabled) {
-            romanizationJob?.cancel()
-            for (i in lyricsLines.indices) {
-                val old = lyricsLines[i]
-                if (old.romanization != null) {
-                    lyricsLines[i] = old.copy(romanization = null)
-                }
-            }
-        }
-    }
-
     fun toggleRomanization(enabled: Boolean) {
         isRomanizationEnabled = enabled
         playerPrefs.setLyricsRomanizationEnabled(com.alananasss.kittytune.data.local.LyricsSurfaceMode.CENTRAL, enabled)
-        refreshRomanizationState()
     }
 
     fun toggleFullScreenRomanization(enabled: Boolean) {
         lyricsFullScreenRomanizationEnabled = enabled
         playerPrefs.setLyricsRomanizationEnabled(com.alananasss.kittytune.data.local.LyricsSurfaceMode.FULLSCREEN, enabled)
-        refreshRomanizationState()
     }
 
     fun toggleSidebarRomanization(enabled: Boolean) {
         lyricsSidebarRomanizationEnabled = enabled
         playerPrefs.setLyricsRomanizationEnabled(com.alananasss.kittytune.data.local.LyricsSurfaceMode.SIDEBAR, enabled)
-        refreshRomanizationState()
-    }
-
-    fun fetchRomanizationForCurrentLines() {
-        romanizationJob?.cancel()
-        if (lyricsLines.isEmpty()) return
-        romanizationJob = viewModelScope.launch(Dispatchers.IO) {
-            val originalLines = lyricsLines.map { it.text }.filter { it.isNotBlank() }.distinct()
-            val romMap = com.alananasss.kittytune.data.network.FreeTranslator.getRomanization(originalLines)
-            withContext(Dispatchers.Main) {
-                for (i in lyricsLines.indices) {
-                    val oldLine = lyricsLines[i]
-                    val rom = romMap[oldLine.text.trim()]
-                    lyricsLines[i] = oldLine.copy(romanization = rom)
-                }
-            }
-        }
     }
 
     var lyricsProvider by mutableStateOf(playerPrefs.getLyricsProvider())
@@ -1612,95 +1606,147 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         get() = isLyricsTranslationEnabled || lyricsFullScreenTranslationEnabled || lyricsSidebarTranslationEnabled
 
     var lyricsTranslationLang by mutableStateOf(playerPrefs.getLyricsTranslationLang())
-    var isTranslatingLyrics by mutableStateOf(false)
-    var lastFetchedMxmTrackId: Long? = null
+    /** The words on screen, and the translations that came with them. What the translation follows. */
+    private data class LyricWords(val texts: List<String> = emptyList(), val translations: Map<String, String> = emptyMap())
+
+    private var lyricWords by mutableStateOf(LyricWords())
+
+    /** The song's Musixmatch id when its lyrics are from there, to look its community translations up. */
+    private var lyricsMxmTrackId by mutableStateOf<Long?>(null)
+
+    /** What is shown under each line, by its trimmed text. The views of untimed lyrics read it from here. */
+    var lyricTranslations by mutableStateOf<Map<String, String>>(emptyMap())
+        private set
+    private var lyricRomanizations = emptyMap<String, String>()
+
+    var lyricsTranslationStatus by mutableStateOf(LyricsTranslationStatus())
+        private set
+
     private var translationJob: Job? = null
 
-    private fun refreshTranslationState() {
-        if (anyTranslationEnabled && lyricsLines.isNotEmpty()) {
-            fetchTranslationsForCurrentLines(lyricsTranslationLang)
-        } else if (!anyTranslationEnabled) {
-            translationJob?.cancel()
-            isTranslatingLyrics = false
-            for (i in lyricsLines.indices) {
-                val old = lyricsLines[i]
-                if (old.translation != null) {
-                    lyricsLines[i] = old.copy(translation = null)
+    /** Everything the translation of the lyrics depends on. When any of it changes, they are translated again. */
+    private data class TranslationInput(
+        val words: LyricWords,
+        val plain: String?,
+        val target: String?,
+        val own: Boolean,
+        val mxmTrackId: Long?,
+        val config: TranslationConfig,
+    ) {
+        val texts: List<String>
+            get() = words.texts.ifEmpty {
+                plain?.let { LyricsUtils.formatPlainLyricsForDisplay(it, hideSectionTags = true).lines().map(String::trim).filter(String::isNotEmpty).distinct() }.orEmpty()
+            }
+    }
+
+    private fun translationInput() = TranslationInput(
+        words = lyricWords,
+        plain = rawPlainLyrics.takeIf { lyricWords.texts.isEmpty() },
+        target = lyricsTranslationLang.takeIf { anyTranslationEnabled },
+        own = currentLyricsSource == "custom",
+        mxmTrackId = lyricsMxmTrackId,
+        config = translationConfig,
+    )
+
+    private var translationConfig by mutableStateOf(TranslationSettings.config.value)
+
+    /**
+     * Follows the lyrics, wherever they come from (a search, the cache, the file, a pick by hand, the listener's own), and
+     * the settings. One place for all of them: lyrics picked by hand or tagged in the file used to never be translated,
+     * and a change of settings only reached some of the others (issue #215).
+     */
+    private fun followLyricsForTranslation() {
+        viewModelScope.launch { TranslationSettings.config.collect { translationConfig = it } }
+        viewModelScope.launch {
+            snapshotFlow { translationInput() }.distinctUntilChanged().collect { translateLyrics(it, ask = null) }
+        }
+        viewModelScope.launch {
+            snapshotFlow { Triple(translationInput().texts, anyRomanizationEnabled, translationConfig) }
+                .distinctUntilChanged()
+                .collectLatest { (texts, enabled, _) ->
+                    lyricRomanizations = emptyMap()
+                    applyTrimToLyricsLines()
+                    if (!enabled || texts.isEmpty()) return@collectLatest
+                    val show: suspend (Map<String, String>) -> Unit = { lines ->
+                        withContext(Dispatchers.Main) {
+                            lyricRomanizations = lines.filter { (line, reading) -> !LyricsUtils.isDuplicateTranslation(line, reading) }
+                            applyTrimToLyricsLines()
+                        }
+                    }
+                    show(Translator.engine.romanize(texts, onPartial = show).lines)
+                }
+        }
+    }
+
+    private fun translateLyrics(input: TranslationInput, ask: TranslationAsk?) {
+        translationJob?.cancel()
+        val texts = input.texts
+        if (input.target == null || texts.isEmpty()) {
+            showTranslations(emptyMap(), LyricsTranslationStatus(providerId = input.config.providerId))
+            return
+        }
+        translationJob = viewModelScope.launch {
+            LyricsTranslation.run(lyricsToTranslate(texts, input.words.translations, input.own, input.mxmTrackId, input.target), input.target, ask) { lines, status ->
+                withContext(Dispatchers.Main) {
+                    // Asked for again: what is there stays until something better arrives, also when nothing does.
+                    val keepsOld = ask != null && lines.isEmpty() && status.stage != LyricsTranslationStatus.Stage.NOTHING
+                    showTranslations(if (keepsOld) lyricTranslations else lines, status)
+                    noticeTranslationFailure(status, asked = ask != null)
                 }
             }
         }
+    }
+
+    private fun lyricsToTranslate(texts: List<String>, source: Map<String, String>, own: Boolean, mxmTrackId: Long?, target: String) =
+        LyricsToTranslate(texts, source, own) {
+            mxmTrackId?.let { MusixmatchClient.communityTranslations(it, TranslationLanguages.base(target)) }.orEmpty()
+        }
+
+    private fun showTranslations(lines: Map<String, String>, status: LyricsTranslationStatus) {
+        lyricsTranslationStatus = status
+        if (lyricTranslations == lines) return
+        lyricTranslations = lines
+        applyTrimToLyricsLines()
+    }
+
+    private var noticedFailure: Pair<String, TranslationFailure>? = null
+
+    /** Says why once, not on every song: a service that is out stays out for a while. */
+    private fun noticeTranslationFailure(status: LyricsTranslationStatus, asked: Boolean) {
+        val failure = status.failure
+        if (failure == null) {
+            if (status.stage == LyricsTranslationStatus.Stage.DONE && !status.allFromSource) noticedFailure = null
+            return
+        }
+        val notice = status.providerId to failure
+        if (!asked && noticedFailure == notice) return
+        noticedFailure = notice
+        com.alananasss.kittytune.core.Toaster.show(str(failure.messageKey, status.provider.label))
+    }
+
+    /** The button next to the status: finish what is missing, or, when all is there, translate every line afresh. */
+    fun translateLyricsNow() {
+        translateLyrics(translationInput(), lyricsTranslationStatus.nextAsk)
     }
 
     fun toggleLyricsTranslation(enabled: Boolean) {
         isLyricsTranslationEnabled = enabled
         playerPrefs.setLyricsTranslationEnabled(com.alananasss.kittytune.data.local.LyricsSurfaceMode.CENTRAL, enabled)
-        refreshTranslationState()
     }
 
     fun toggleFullScreenLyricsTranslation(enabled: Boolean) {
         lyricsFullScreenTranslationEnabled = enabled
         playerPrefs.setLyricsTranslationEnabled(com.alananasss.kittytune.data.local.LyricsSurfaceMode.FULLSCREEN, enabled)
-        refreshTranslationState()
     }
 
     fun toggleSidebarLyricsTranslation(enabled: Boolean) {
         lyricsSidebarTranslationEnabled = enabled
         playerPrefs.setLyricsTranslationEnabled(com.alananasss.kittytune.data.local.LyricsSurfaceMode.SIDEBAR, enabled)
-        refreshTranslationState()
     }
 
     fun setLyricsTranslationLanguage(lang: String) {
         lyricsTranslationLang = lang
         playerPrefs.setLyricsTranslationLang(lang)
-        if (anyTranslationEnabled && lyricsLines.isNotEmpty()) {
-            fetchTranslationsForCurrentLines(lang)
-        }
-    }
-
-    fun fetchTranslationsForCurrentLines(targetLang: String = lyricsTranslationLang) {
-        translationJob?.cancel()
-        if (lyricsLines.isEmpty()) return
-        isTranslatingLyrics = true
-        val trackId = lastFetchedMxmTrackId
-        val originalLines = lyricsLines.map { it.text }.filter { it.isNotBlank() }.distinct()
-
-        translationJob = viewModelScope.launch(Dispatchers.IO) {
-            val translationMap = mutableMapOf<String, String>()
-
-            if (trackId != null) {
-                try {
-                    val token = com.alananasss.kittytune.data.network.MusixmatchClient.getValidToken()
-                    val translationsRes = com.alananasss.kittytune.data.network.MusixmatchClient.api.getTranslations(
-                        trackId = trackId,
-                        lang = targetLang,
-                        token = token
-                    )
-                    translationsRes.message.body?.translationsList?.forEach { wrapper ->
-                        wrapper.translation?.let { t ->
-                            val matched = t.matchedLine.trim()
-                            val desc = t.description.trim()
-                            if (desc.isNotBlank() && !desc.equals(matched, ignoreCase = true)) {
-                                translationMap[matched] = desc
-                            }
-                        }
-                    }
-                } catch (_: Exception) {
-                }
-            }
-
-            // Only what the reader cannot read already: foreign sentences whole, foreign words in their own language's
-            // lines word by word, and nothing at all under lines in their own language.
-            val smart = com.alananasss.kittytune.util.SmartTranslation.forLines(originalLines, targetLang, known = translationMap)
-
-            withContext(Dispatchers.Main) {
-                for (i in lyricsLines.indices) {
-                    val oldLine = lyricsLines[i]
-                    val newTranslation = smart[oldLine.text.trim()]
-                    lyricsLines[i] = oldLine.copy(translation = newTranslation)
-                }
-                isTranslatingLyrics = false
-            }
-        }
     }
 
     var showLyricsSheet by mutableStateOf(false)
@@ -2481,6 +2527,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         MusicManager.applyEqualizer(equalizerState)
         com.alananasss.kittytune.utils.StartupTimeline.markOnce("player vm: audio engine")
         HeadphoneDetector.start()
+        followLyricsForTranslation()
         viewModelScope.launch {
             MusicManager.playWhenReadyRequestedFlow.collect { req ->
                 playWhenReady = req
@@ -3161,16 +3208,6 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         return queries.filter { it.length > 2 }.toList()
     }
 
-    /**
-     * The settings a resolved lookup depends on. Two of them change the words themselves rather
-     * than how they are shown, so a cache entry is only reusable while all three still hold.
-     */
-    private data class LyricsVariant(
-        val providerPreference: String,
-        val translationLang: String?,
-        val romanized: Boolean,
-    )
-
     private fun lyricsOrderSignature(): String {
         val ordered = playerPrefs.getLyricsProviderOrder()
             .filter { playerPrefs.getLyricsProviderEnabled(it) }
@@ -3178,18 +3215,12 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         return "${lyricsProvider.name}:" + ordered.joinToString(",") { it.name }
     }
 
-    private fun currentLyricsVariant() = LyricsVariant(
-        providerPreference = lyricsOrderSignature(),
-        translationLang =
-            if (anyTranslationEnabled) playerPrefs.getLyricsTranslationLang() else null,
-        romanized = anyRomanizationEnabled,
-    )
-
     /** A resolved lookup, ready either to be shown or to be parked in the cache. */
     private data class LyricsPayload(
         val lines: List<LyricLine>,
         val plain: String?,
         val provider: String?,
+        val mxmTrackId: Long? = null,
     ) {
         val isEmpty: Boolean get() = lines.isEmpty() && plain.isNullOrBlank()
     }
@@ -3214,6 +3245,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
          * preferred provider win with lyrics that fit the track less well.
          */
         val providerBonus: Float = 0f,
+        val mxmTrackId: Long? = null,
     ) {
         /**
          * Identity first, then sync, then match quality — see [LyricsMatcher.rank] for why that order
@@ -3288,20 +3320,15 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
                 return@launch
             }
 
-            val variant = currentLyricsVariant()
+            val preference = lyricsOrderSignature()
 
             // Cache first: a hit puts the lyrics on screen in this frame instead of after a
             // dozen HTTP round trips, which is what made them arrive ten seconds into the song
             // and flash "unavailable" until then (issue #33).
-            val cached = LyricsCache.get(
-                track.id,
-                variant.providerPreference,
-                variant.translationLang,
-                variant.romanized,
-            )
+            val cached = LyricsCache.get(track.id, preference)
             if (cached != null && cached.found) {
                 withContext(Dispatchers.Main) {
-                    applyLyricsPayload(LyricsPayload(cached.lines, cached.plain, cached.provider))
+                    applyLyricsPayload(LyricsPayload(cached.lines, cached.plain, cached.provider, cached.mxmTrackId))
                 }
                 prefetchQueueLyrics()
                 return@launch
@@ -3324,7 +3351,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
                 }
             }
 
-            val payload = resolveLyrics(track, queries, variant)
+            val payload = resolveLyrics(track, queries)
             if (!isActive) return@launch
 
             LyricsCache.put(
@@ -3334,9 +3361,8 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
                     lines = payload?.lines.orEmpty(),
                     plain = payload?.plain,
                     provider = payload?.provider,
-                    providerPreference = variant.providerPreference,
-                    translationLang = variant.translationLang,
-                    romanized = variant.romanized,
+                    providerPreference = preference,
+                    mxmTrackId = payload?.mxmTrackId,
                 ),
             )
 
@@ -3362,6 +3388,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         setAndFilterLyricsLines(payload.lines)
         rawPlainLyrics = sanitizedPlain
         currentLyricsSource = payload.provider.takeUnless { payload.isEmpty }
+        lyricsMxmTrackId = payload.mxmTrackId
         uiCurrentTrack?.let { refineLyricVoices(it) }
         lyricsMode = if (payload.lines.isNotEmpty()) LyricsMode.SYNCED else LyricsMode.PLAIN
         isLyricsLoading = false
@@ -3467,20 +3494,23 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
     private fun prefetchQueueLyrics() {
         val next = uiQueueState.getOrNull(uiCurrentQueueIndex + 1) ?: return
         if (next.id == uiCurrentTrack?.id) return
-        val variant = currentLyricsVariant()
+        val preference = lyricsOrderSignature()
         if (getLyricsOverride(next.id) != null) return
-        val cached = LyricsCache.get(next.id, variant.providerPreference, variant.translationLang, variant.romanized)
+        val cached = LyricsCache.get(next.id, preference)
         val wantsVoices = wantsLyricVoices(next)
-        if (cached != null && (!wantsVoices || cached.lines.isEmpty() || lyricVoicesCache[lyricVoicesKey(next.playbackKey(), cached.lines)] != null)) {
+        // Lyrics already known may still want translating, which is as good a reason to go on as the voices are.
+        val wantsWords = anyTranslationEnabled || anyRomanizationEnabled
+        if (cached != null && (!wantsWords || cached.lines.isEmpty()) && (!wantsVoices || cached.lines.isEmpty() || lyricVoicesCache[lyricVoicesKey(next.playbackKey(), cached.lines)] != null)) {
             return
         }
 
         lyricsPrefetchJob?.cancel()
         lyricsPrefetchJob = viewModelScope.launch(Dispatchers.IO) {
+            var nextMxmTrackId = cached?.mxmTrackId
             val lines = if (cached != null) cached.lines else {
                 val effectiveArtist = next.displayArtist.ifBlank { next.user?.username.orEmpty() }
                 val queries = generateSearchQueries(next.title ?: "", effectiveArtist, next.user?.username)
-                val payload = runCatching { resolveLyrics(next, queries, variant) }.getOrNull()
+                val payload = runCatching { resolveLyrics(next, queries) }.getOrNull()
                 if (!isActive) return@launch
                 LyricsCache.put(
                     next.id,
@@ -3489,12 +3519,20 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
                         lines = payload?.lines.orEmpty(),
                         plain = payload?.plain,
                         provider = payload?.provider,
-                        providerPreference = variant.providerPreference,
-                        translationLang = variant.translationLang,
-                        romanized = variant.romanized,
+                        providerPreference = preference,
+                        mxmTrackId = payload?.mxmTrackId,
                     ),
                 )
+                nextMxmTrackId = payload?.mxmTrackId
                 payload?.lines.orEmpty()
+            }
+            // Translated ahead as well, so it is there when the song starts. What is already known costs nothing.
+            val words = lines.map { it.text.trim() }.filter { it.isNotEmpty() }.distinct()
+            if (words.isNotEmpty()) launch {
+                val target = lyricsTranslationLang.takeIf { anyTranslationEnabled }
+                val source = lines.filter { !it.translation.isNullOrBlank() }.associate { it.text.trim() to it.translation!!.trim() }
+                if (target != null) LyricsTranslation.run(lyricsToTranslate(words, source, own = false, nextMxmTrackId, target), target) { _, _ -> }
+                if (anyRomanizationEnabled) Translator.engine.romanize(words)
             }
             // The duet sides too, so the next song opens already split between its singers.
             if (wantsVoices && lines.isNotEmpty()) {
@@ -3609,7 +3647,6 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
     private suspend fun resolveLyrics(
         track: Track,
         queries: List<String>,
-        variant: LyricsVariant,
     ): LyricsPayload? = coroutineScope {
         PaxsenixClient.setApiKey(playerPrefs.getPaxsenixApiKey())
         val effectiveArtist = track.displayArtist.ifBlank { track.user?.username.orEmpty() }
@@ -3643,11 +3680,11 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
                 val query = queries.firstOrNull() ?: "${target.title} ${target.artist}".trim()
                 var found: LyricsCandidate? = null
                 for (spelling in LyricsMatcher.queryVariants(query, track.title.orEmpty())) {
-                    found = searchMusixmatchCandidates(spelling, target, trackDurationMs, variant).firstOrNull()
+                    found = searchMusixmatchCandidates(spelling, target, trackDurationMs).firstOrNull()
                     if (found != null) break
                 }
                 found ?: com.alananasss.kittytune.data.lyrics.TitleSpellings.respelled(query)?.let { respelled ->
-                    searchMusixmatchCandidates(respelled, target, trackDurationMs, variant).firstOrNull()
+                    searchMusixmatchCandidates(respelled, target, trackDurationMs).firstOrNull()
                 }
             }
             PreferredLyricsProvider.LRCLIB -> {
@@ -3729,10 +3766,11 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         val syncedLines =
             if (candidate.syncTier >= LyricsMatcher.SYNC_TIER_LINE) candidate.lines else emptyList()
         LyricsPayload(
-            lines = decorateLyrics(syncedLines, variant),
+            lines = syncedLines,
             plain = candidate.plain
                 ?: candidate.lines.takeIf { it.isNotEmpty() }?.joinToString("\n") { it.text },
             provider = candidate.provider,
+            mxmTrackId = candidate.mxmTrackId,
         )
     }
 
@@ -3795,7 +3833,6 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         query: String,
         target: LyricsMatcher.Target,
         trackDurationMs: Long,
-        variant: LyricsVariant,
     ): List<LyricsCandidate> {
         val results = try {
             MusixmatchClient.search(query)
@@ -3827,12 +3864,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
             } ?: return emptyList()
 
         val data = try {
-            MusixmatchClient.getLyricsData(
-                pick.trackId,
-                trackDurationMs,
-                variant.translationLang,
-                variant.romanized,
-            )
+            MusixmatchClient.getLyricsData(pick.trackId, trackDurationMs)
         } catch (e: Exception) {
             return emptyList()
         }
@@ -3848,6 +3880,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
                     target,
                 ),
                 titleSimilarity = LyricsMatcher.titleSimilarity(pick.trackName, target),
+                mxmTrackId = pick.trackId,
             )
         )
     }
@@ -3876,38 +3909,6 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
             )
         }
         return null
-    }
-
-    /** Adds the translation and romanisation the user asked for, when the provider did not. */
-    private suspend fun decorateLyrics(
-        lines: List<LyricLine>,
-        variant: LyricsVariant,
-    ): List<LyricLine> {
-        if (lines.isEmpty()) return lines
-        val targetLang = variant.translationLang
-        val wantsTranslation = targetLang != null && lines.none { it.translation != null }
-        val wantsRomanization = variant.romanized && lines.none { it.romanization != null }
-        if (!wantsTranslation && !wantsRomanization) return lines
-
-        val texts = lines.map { it.text }.filter { it.isNotBlank() }.distinct()
-        val translations = if (wantsTranslation && targetLang != null) {
-            com.alananasss.kittytune.util.SmartTranslation.forLines(texts, targetLang)
-        } else {
-            emptyMap()
-        }
-        val romanizations = if (wantsRomanization) {
-            com.alananasss.kittytune.data.network.FreeTranslator.getRomanization(texts)
-        } else {
-            emptyMap()
-        }
-        return lines.map { line ->
-            val rawTrans = line.translation ?: translations[line.text.trim()]
-            val filteredTrans = rawTrans?.takeUnless { LyricsUtils.isDuplicateTranslation(line.text, it) }
-            line.copy(
-                translation = filteredTrans,
-                romanization = line.romanization ?: romanizations[line.text.trim()],
-            )
-        }
     }
 
     fun reloadLyrics() {
@@ -4230,6 +4231,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
             isLyricsLoading = true
             var finalLines = emptyList<LyricLine>()
             var finalPlain: String? = null
+            val mxmTrackId = result.id.toLongOrNull().takeIf { result.provider.equals("MUSIXMATCH", ignoreCase = true) }
 
             if (result.rawContent != null) {
                 val parsedLines = LyricsUtils.parseLyricsContent(result.rawContent, duration)
@@ -4263,11 +4265,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
                     }
 
                     "MUSIXMATCH" -> {
-                        val targetLang =
-                            if (anyTranslationEnabled) playerPrefs.getLyricsTranslationLang() else null
-                        lastFetchedMxmTrackId = result.id.toLongOrNull()
-                        val data =
-                            MusixmatchClient.getLyricsData(result.id.toLong(), duration, targetLang, anyRomanizationEnabled)
+                        val data = MusixmatchClient.getLyricsData(result.id.toLong(), duration)
                         finalLines = data.first
                         finalPlain = data.second
                     }
@@ -4316,6 +4314,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
                 isSearchingLyrics = false
                 lyricsRevision++
                 currentLyricsSource = result.provider.takeIf { finalLines.isNotEmpty() || !finalPlain.isNullOrBlank() }
+                lyricsMxmTrackId = mxmTrackId
                 currentLyricsResultKey = result.key.takeIf { finalLines.isNotEmpty() || !finalPlain.isNullOrBlank() }
             }
 
@@ -4329,7 +4328,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
             } else if (!isManualPick && finalLines.isNotEmpty() && pickedForTrackId != null) {
                 // Found for the track rather than chosen by the listener: cached like an automatic match, so the
                 // timed copy is there from the start next time.
-                val variant = currentLyricsVariant()
+                val preference = lyricsOrderSignature()
                 LyricsCache.put(
                     pickedForTrackId,
                     LyricsCache.Entry(
@@ -4337,9 +4336,8 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
                         lines = finalLines,
                         plain = finalPlain,
                         provider = result.provider,
-                        providerPreference = variant.providerPreference,
-                        translationLang = variant.translationLang,
-                        romanized = variant.romanized,
+                        providerPreference = preference,
+                        mxmTrackId = mxmTrackId,
                     ),
                 )
             }

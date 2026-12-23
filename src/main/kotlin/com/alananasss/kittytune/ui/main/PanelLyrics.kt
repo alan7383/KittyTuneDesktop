@@ -576,6 +576,10 @@ private fun PanelPlainLyrics(
                             .fillMaxWidth()
                             .padding(vertical = style.lineSpacing),
                     )
+                    com.alananasss.kittytune.ui.player.lyrics.PlainLineTranslation(
+                        vm, line, style.isFullScreen, !style.isFullScreen, panelSize.value, lyricsFontFamily, alignmentOf(vm, style),
+                        Modifier.fillMaxWidth().padding(bottom = style.lineSpacing),
+                    )
                 }
             }
         }

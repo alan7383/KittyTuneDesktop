@@ -6,6 +6,8 @@ import androidx.compose.material3.ButtonDefaults
     
     import androidx.compose.foundation.clickable
     import androidx.compose.foundation.layout.*
+    import com.alananasss.kittytune.data.translation.TranslationLanguages
+    import com.alananasss.kittytune.data.translation.TranslationSettings
     import com.alananasss.kittytune.ui.common.ScrollableLazyColumn as LazyColumn
     import androidx.compose.foundation.lazy.items
     import androidx.compose.foundation.shape.RoundedCornerShape
@@ -82,7 +84,6 @@ import com.alananasss.kittytune.ui.common.Slider
         var provider by remember { mutableStateOf(playerViewModel.lyricsProvider) }
         var showProviderDialog by remember { mutableStateOf(false) }
 
-        var targetLang by remember { mutableStateOf(prefs.getLyricsTranslationLang()) }
         var showLangDialog by remember { mutableStateOf(false) }
         var showPaxsenixKeyDialog by remember { mutableStateOf(false) }
         var paxsenixKeyInput by remember { mutableStateOf(prefs.getPaxsenixApiKey()) }
@@ -132,51 +133,7 @@ import com.alananasss.kittytune.ui.common.Slider
             )
         }
 
-        if (showLangDialog) {
-            val systemLangCode = java.util.Locale.getDefault().language
-            val allLanguages = remember {
-                val locales = java.util.Locale.getISOLanguages()
-                    .map { code ->
-                        val loc = java.util.Locale(code)
-                        code to loc.getDisplayLanguage(loc).replaceFirstChar { if (it.isLowerCase()) it.titlecase(loc) else it.toString() }
-                    }
-                    .filter { it.second.isNotBlank() && it.first.length == 2 }
-                    .distinctBy { it.first }
-                    .sortedBy { it.second }
-
-                val list = mutableListOf<Pair<String, String>>()
-                val systemLoc = locales.find { it.first == systemLangCode }
-                if (systemLoc != null) {
-                    list.add(systemLoc.first to "${systemLoc.second} (${str("theme_system")})")
-                }
-                list.addAll(locales.filter { it.first != systemLangCode })
-                list
-            }
-
-            EscapableAlertDialog(
-                onDismissRequest = { showLangDialog = false },
-                title = { Text(str("pref_lyrics_translation_lang")) },
-                text = {
-                    LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 400.dp)) {
-                        items(allLanguages) { (code, name) ->
-                            Row(
-                                Modifier.fillMaxWidth().clickable { 
-                                    targetLang = code
-                                    showLangDialog = false 
-                                    playerViewModel.setLyricsTranslationLanguage(code)
-                                }.padding(vertical = 12.dp), 
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                RadioButton(selected = (targetLang == code), onClick = null)
-                                Spacer(Modifier.width(8.dp))
-                                Text(name)
-                            }
-                        }
-                    }
-                },
-                confirmButton = { TextButton(shapes = ButtonDefaults.shapes(), onClick = { showLangDialog = false }) { Text(str("btn_cancel")) } }
-            )
-        }
+        if (showLangDialog) TranslationLanguagePicker(playerViewModel) { showLangDialog = false }
 
         if (showPaxsenixKeyDialog) {
             var tempKey by remember { mutableStateOf(paxsenixKeyInput) }
@@ -753,7 +710,7 @@ import com.alananasss.kittytune.ui.common.Slider
                                 title = str("pref_lyrics_translation_lang"),
                                 highlightKey = "pref_lyrics_translation_lang",
                                 icon = Icons.Rounded.Language,
-                                subtitle = targetLang.uppercase(),
+                                subtitle = TranslationLanguages.nameOf(playerViewModel.lyricsTranslationLang),
                                 onClick = { showLangDialog = true }
                             )
                         }
@@ -1267,8 +1224,17 @@ private fun LyricsModeGroup(
                     title = str("pref_lyrics_translation_lang"),
                     highlightKey = "pref_lyrics_translation_lang",
                     icon = Icons.Rounded.Language,
-                    subtitle = playerViewModel.lyricsTranslationLang.uppercase(),
+                    subtitle = TranslationLanguages.nameOf(playerViewModel.lyricsTranslationLang),
                     onClick = onOpenTranslationLangDialog,
+                )
+            }
+            if (translation) add { shape ->
+                SettingsItem(
+                    shape = shape,
+                    title = str("translation_provider"),
+                    icon = Icons.Rounded.SmartToy,
+                    subtitle = TranslationSettings.config.collectAsState().value.provider.label,
+                    onClick = { SettingsNavigation.go(SettingsSubPage.SOURCES_TRANSLATION.place) },
                 )
             }
         },

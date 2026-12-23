@@ -156,6 +156,7 @@ object BackupManager {
                 excludedKeys = setOf(savedKey),
             )
             Prefs.restore(prefEntries)
+            com.alananasss.kittytune.data.translation.TranslationSettings.reload()
             DownloadManager.notifyLibraryUpdated()
         }
     }

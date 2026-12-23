@@ -65,6 +65,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.alananasss.kittytune.data.translation.LyricsTranslationStatus
+import com.alananasss.kittytune.data.translation.TranslationSettings
+import androidx.compose.runtime.collectAsState
 import com.alananasss.kittytune.core.BackHandler
 import com.alananasss.kittytune.core.EscapableAlertDialog
 import com.alananasss.kittytune.core.str
@@ -118,10 +121,23 @@ fun QuickLyricsSettingsDialog(
     val knobs = remember(viewModel, isFullScreen, isSidebar) { ModeKnobs(viewModel, isFullScreen, isSidebar) }
     var tab by rememberSaveable { mutableStateOf(QuickTab.LOOK) }
     var showLanguagePicker by remember { mutableStateOf(false) }
+    var showTranslationSettings by remember { mutableStateOf(false) }
     var showSourceOrder by remember { mutableStateOf(false) }
 
     if (showLanguagePicker) {
-        TranslationLanguageDialog(viewModel, onDismiss = { showLanguagePicker = false })
+        com.alananasss.kittytune.ui.profile.TranslationLanguagePicker(viewModel, onDismiss = { showLanguagePicker = false })
+    }
+    if (showTranslationSettings) {
+        EscapableAlertDialog(
+            onDismissRequest = { showTranslationSettings = false },
+            title = { Text(str("translation_settings_title")) },
+            text = {
+                Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState())) {
+                    com.alananasss.kittytune.ui.profile.TranslationSettingsPage(viewModel)
+                }
+            },
+            confirmButton = { TextButton(shapes = ButtonDefaults.shapes(), onClick = { showTranslationSettings = false }) { Text(str("btn_close")) } },
+        )
     }
     if (showSourceOrder) {
         com.alananasss.kittytune.ui.profile.LyricsProviderOrderDialog(
@@ -190,6 +206,7 @@ fun QuickLyricsSettingsDialog(
                                     knobs,
                                     isFullScreen,
                                     onPickLanguage = { showLanguagePicker = true },
+                                    onPickService = { showTranslationSettings = true },
                                     onOpenSources = { showSourceOrder = true },
                                 )
                             }
@@ -666,6 +683,7 @@ private fun ColumnScope.FeaturesTab(
     knobs: ModeKnobs,
     isFullScreen: Boolean,
     onPickLanguage: () -> Unit,
+    onPickService: () -> Unit,
     onOpenSources: () -> Unit,
 ) {
     val prefs = remember { PlayerPreferences() }
@@ -776,12 +794,21 @@ private fun ColumnScope.FeaturesTab(
         onChange = { knobs.translation = it },
     )
     AnimatedVisibility(knobs.translation) {
-        ClickRow(
-            icon = Icons.Rounded.Language,
-            title = str("pref_lyrics_translation_lang"),
-            value = prefs.getLyricsTranslationLang().uppercase(),
-            onClick = onPickLanguage,
-        )
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            TranslationStatusCard(viewModel)
+            ClickRow(
+                icon = Icons.Rounded.Language,
+                title = str("pref_lyrics_translation_lang"),
+                value = viewModel.lyricsTranslationLang.uppercase(),
+                onClick = onPickLanguage,
+            )
+            ClickRow(
+                icon = Icons.Rounded.Translate,
+                title = str("translation_provider"),
+                value = TranslationSettings.config.collectAsState().value.provider.label,
+                onClick = onPickService,
+            )
+        }
     }
 
     SectionTitle(str("pref_lyrics_effects_category"))
@@ -1064,46 +1091,52 @@ private fun SliderRow(
     }
 }
 
+/** Where the translation of this song stands and the button to have it done, finished or done again (issue #215). */
 @Composable
-private fun TranslationLanguageDialog(viewModel: PlayerViewModel, onDismiss: () -> Unit) {
-    val prefs = remember { PlayerPreferences() }
-    var selected by remember { mutableStateOf(prefs.getLyricsTranslationLang()) }
-    val systemCode = java.util.Locale.getDefault().language
-    val languages = remember {
-        val all = java.util.Locale.getISOLanguages()
-            .map { code ->
-                val locale = java.util.Locale(code)
-                code to locale.getDisplayLanguage(locale).replaceFirstChar { if (it.isLowerCase()) it.titlecase(locale) else it.toString() }
-            }
-            .filter { it.second.isNotBlank() && it.first.length == 2 }
-            .distinctBy { it.first }
-            .sortedBy { it.second }
-        val system = all.find { it.first == systemCode }
-        listOfNotNull(system?.let { it.first to "${it.second} (${str("theme_system")})" }) + all.filter { it.first != systemCode }
-    }
-    EscapableAlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(str("pref_lyrics_translation_lang")) },
-        text = {
-            LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 400.dp)) {
-                items(languages) { (code, name) ->
-                    Row(
-                        Modifier.fillMaxWidth().clickable {
-                            selected = code
-                            viewModel.setLyricsTranslationLanguage(code)
-                            onDismiss()
-                        }.padding(vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        RadioButton(selected = selected == code, onClick = null)
-                        Spacer(Modifier.width(8.dp))
-                        Text(name)
-                    }
+private fun TranslationStatusCard(viewModel: PlayerViewModel) {
+    val status = viewModel.lyricsTranslationStatus
+    val service = status.provider.label
+    QuickCard {
+        RowTitle(
+            icon = Icons.Rounded.Lyrics,
+            title = str("translation_status_title"),
+            subtitle = when (status.stage) {
+                LyricsTranslationStatus.Stage.OFF -> str("translation_status_nolyrics")
+                LyricsTranslationStatus.Stage.WAITING -> str("translation_status_waiting")
+                LyricsTranslationStatus.Stage.WORKING ->
+                    if (status.done > 0) str("translation_status_working_count", service, status.done, status.wanted) else str("translation_status_working", service)
+                LyricsTranslationStatus.Stage.NOTHING -> str("translation_status_nothing")
+                LyricsTranslationStatus.Stage.DONE -> when {
+                    status.allFromSource -> str("translation_status_source")
+                    status.fromSource > 0 -> str("translation_status_mixed", service)
+                    else -> str("translation_status_done", service)
                 }
+                LyricsTranslationStatus.Stage.PARTIAL -> str("translation_status_partial", status.done, status.wanted)
+                LyricsTranslationStatus.Stage.FAILED -> str("translation_status_failed")
+            },
+        )
+        status.failure?.let {
+            Text(
+                str(it.messageKey, service),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.padding(start = 52.dp, top = 6.dp),
+            )
+        }
+        if (status.stage != LyricsTranslationStatus.Stage.OFF && status.stage != LyricsTranslationStatus.Stage.WORKING) {
+            TextButton(onClick = { viewModel.translateLyricsNow() }, modifier = Modifier.padding(start = 40.dp)) {
+                Text(
+                    str(
+                        when (status.stage) {
+                            LyricsTranslationStatus.Stage.PARTIAL, LyricsTranslationStatus.Stage.FAILED -> "btn_retry"
+                            LyricsTranslationStatus.Stage.DONE -> "translation_again"
+                            else -> "translation_now"
+                        },
+                    ),
+                )
             }
-        },
-        confirmButton = { TextButton(shapes = ButtonDefaults.shapes(), onClick = onDismiss) { Text(str("btn_cancel")) } },
-    )
+        }
+    }
 }
 
 // ─── The view being edited ───────────────────────────────────────

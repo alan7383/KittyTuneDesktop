@@ -130,7 +130,7 @@ class LrcLibLineSyncTest {
 
         try {
             LyricsCache.put(id, LyricsCache.Entry(found = true, lines = listOf(line), provider = "LRCLIB"))
-            val cached = assertNotNull(LyricsCache.get(id, providerPreference = null, translationLang = null, romanized = false))
+            val cached = assertNotNull(LyricsCache.get(id, providerPreference = null))
             assertEquals(words, cached.lines.single().words)
         } finally {
             LyricsCache.invalidate(id)

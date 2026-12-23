@@ -264,7 +264,7 @@ object MusixmatchClient {
         return token ?: "invalid_token"
     }
 
-    suspend fun getLyricsData(trackId: Long, durationMs: Long, targetLang: String? = null, wantsRomanization: Boolean = false): Pair<List<LyricLine>, String?> = withContext(Dispatchers.IO) {
+    suspend fun getLyricsData(trackId: Long, durationMs: Long): Pair<List<LyricLine>, String?> = withContext(Dispatchers.IO) {
         var token = getValidToken()
 
         var subtitleRes = try { api.getSubtitle(trackId = trackId, token = token) } catch (e: Exception) { null }
@@ -295,49 +295,6 @@ object MusixmatchClient {
                 gson.fromJson(richSyncJson, object : TypeToken<List<MxmRichSyncLine>>() {}.type) ?: emptyList()
             } else emptyList()
         } catch (e: Exception) { emptyList() }
-
-        val translationMap = mutableMapOf<String, String>()
-        val romanizationMap = mutableMapOf<String, String>()
-
-        val originalLines = mutableListOf<String>()
-        if (mxmRichLines.isNotEmpty()) {
-            originalLines.addAll(mxmRichLines.mapNotNull { it.x }.filter { it.isNotBlank() })
-        } else if (mxmLines.isNotEmpty()) {
-            originalLines.addAll(mxmLines.mapNotNull { it.text }.filter { it.isNotBlank() })
-        }
-        val uniqueOriginalLines = originalLines.distinct()
-
-        if (targetLang != null) {
-            try {
-                val translationsRes = api.getTranslations(trackId = trackId, lang = targetLang, token = token)
-                translationsRes.message.body?.translationsList?.forEach { wrapper ->
-                    wrapper.translation?.let { t ->
-                        val matched = t.matchedLine.trim()
-                        val desc = t.description.trim()
-                        if (desc.isNotBlank() && !com.alananasss.kittytune.ui.player.lyrics.LyricsUtils.isDuplicateTranslation(matched, desc)) {
-                            translationMap[matched] = desc
-                        }
-                    }
-                }
-            } catch (e: Exception) { }
-
-            val missingLines = uniqueOriginalLines.filter { !translationMap.containsKey(it.trim()) }
-            if (missingLines.isNotEmpty()) {
-                val machineTranslations = FreeTranslator.translateMissing(missingLines, targetLang)
-                machineTranslations.forEach { (orig, trans) ->
-                    val trimmedOrig = orig.trim()
-                    val trimmedTrans = trans.trim()
-                    if (trimmedTrans.isNotBlank() && !com.alananasss.kittytune.ui.player.lyrics.LyricsUtils.isDuplicateTranslation(trimmedOrig, trimmedTrans)) {
-                        translationMap[trimmedOrig] = trimmedTrans
-                    }
-                }
-            }
-        }
-
-        if (wantsRomanization && uniqueOriginalLines.isNotEmpty()) {
-            val rom = FreeTranslator.getRomanization(uniqueOriginalLines)
-            romanizationMap.putAll(rom)
-        }
 
         val trackRes = try { api.getTrack(trackId = trackId, part = "track_performer_tagging", token = token) } catch (e: Exception) { null }
         val trackDetail = trackRes?.message?.body?.track
@@ -379,10 +336,8 @@ object MusixmatchClient {
                     LyricWord(w.c ?: "", wordStartMs, wordEndMs)
                 } ?: emptyList()
 
-                val translationText = translationMap[lineText.trim()]
-                val romanizationText = romanizationMap[lineText.trim()]
                 val singer = findSingerForLine(lineText)
-                lines.add(LyricLine(lineText, startMs, endMs, words, translationText, romanizationText, singer))
+                lines.add(LyricLine(lineText, startMs, endMs, words, singer = singer))
             }
         } else if (mxmLines.isNotEmpty()) {
             for (i in mxmLines.indices) {
@@ -393,14 +348,35 @@ object MusixmatchClient {
                 val startMs = ((sub.time?.total ?: 0f) * 1000).toLong()
                 val endMs = if (i < mxmLines.size - 1) ((mxmLines[i + 1].time?.total ?: 0f) * 1000).toLong() else durationMs
 
-                val translationText = translationMap[lineText.trim()]
-                val romanizationText = romanizationMap[lineText.trim()]
                 val singer = findSingerForLine(lineText)
-                lines.add(LyricLine(lineText, startMs, endMs, emptyList(), translationText, romanizationText, singer))
+                lines.add(LyricLine(lineText, startMs, endMs, singer = singer))
             }
         }
 
         return@withContext Pair(lines, plainText)
+    }
+
+    private val translationsCache = java.util.concurrent.ConcurrentHashMap<String, Map<String, String>>()
+
+    /** What Musixmatch's community wrote under each line in [lang], or nothing. People's work, so preferred to a machine's. */
+    suspend fun communityTranslations(trackId: Long, lang: String): Map<String, String> = withContext(Dispatchers.IO) {
+        translationsCache["$trackId|$lang"]?.let { return@withContext it }
+        try {
+            val response = api.getTranslations(trackId = trackId, lang = lang, token = getValidToken())
+            val found = response.message.body?.translationsList.orEmpty().mapNotNull { it.translation }
+                .associate { it.matchedLine.trim() to it.description.trim() }
+                .filterValues { it.isNotBlank() }
+            // Kept only when it answered: a refused request says nothing about the song.
+            if (response.message.header.statusCode in listOf(200, 404)) {
+                if (translationsCache.size > 100) translationsCache.clear()
+                translationsCache["$trackId|$lang"] = found
+            }
+            found
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            emptyMap()
+        }
     }
 
     suspend fun search(query: String): List<MxmTrack> {
@@ -419,110 +395,6 @@ object MusixmatchClient {
         } catch (e: Exception) {
             emptyList()
         }
-    }
-}
-
-object FreeTranslator {
-    private val client: okhttp3.OkHttpClient
-        get() = ProxyManager.getOkHttpClient()
-
-    suspend fun translateMissing(
-        linesToTranslate: List<String>,
-        targetLang: String
-    ): Map<String, String> = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-        if (linesToTranslate.isEmpty()) return@withContext emptyMap()
-
-        val resultMap = mutableMapOf<String, String>()
-        
-        val combinedText = linesToTranslate.joinToString("\n")
-
-        val requestBody = okhttp3.FormBody.Builder()
-            .add("q", combinedText)
-            .build()
-
-        val request = okhttp3.Request.Builder()
-            .url("https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=$targetLang&dt=t")
-            .post(requestBody)
-            .header("User-Agent", "Mozilla/5.0")
-            .build()
-
-        try {
-            val body = client.newCall(request).execute().use { response ->
-                if (response.isSuccessful) response.body.string() else null
-            }
-            if (body != null) {
-                
-                val rootArray = com.google.gson.JsonParser.parseString(body).asJsonArray
-                val textBlocks = rootArray.get(0).asJsonArray
-
-                val translatedFull = java.lang.StringBuilder()
-                for (i in 0 until textBlocks.size()) {
-                    translatedFull.append(textBlocks.get(i).asJsonArray.get(0).asString)
-                }
-
-                val translatedLines = translatedFull.toString().split("\n")
-
-                for (i in 0 until minOf(linesToTranslate.size, translatedLines.size)) {
-                    val original = linesToTranslate[i].trim()
-                    val translated = translatedLines[i].trim()
-                    if (original.isNotEmpty() && translated.isNotEmpty()) {
-                        resultMap[original] = translated
-                    }
-                }
-            }
-        } catch (e: Exception) {
-            println("Google Translate Error: ${e.message}")
-        }
-        return@withContext resultMap
-    }
-
-    suspend fun getRomanization(
-        linesToTranslate: List<String>
-    ): Map<String, String> = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-        if (linesToTranslate.isEmpty()) return@withContext emptyMap()
-        val resultMap = java.util.concurrent.ConcurrentHashMap<String, String>()
-        
-        val deferreds = linesToTranslate.map { originalLine ->
-            async {
-                val trimmed = originalLine.trim()
-                if (trimmed.isBlank()) return@async
-                try {
-                    val url = "https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=en&dt=rm&q=" + 
-                        java.net.URLEncoder.encode(trimmed, "UTF-8")
-                    val request = okhttp3.Request.Builder()
-                        .url(url)
-                        .header("User-Agent", "Mozilla/5.0")
-                        .build()
-                    val body = client.newCall(request).execute().use { response ->
-                        if (response.isSuccessful) response.body?.string() else null
-                    }
-                    if (body != null) {
-                        val rootArray = com.google.gson.JsonParser.parseString(body).asJsonArray
-                        if (rootArray.size() > 0 && rootArray.get(0).isJsonArray) {
-                            val textBlocks = rootArray.get(0).asJsonArray
-                            var lineRomanized = ""
-                            for (i in 0 until textBlocks.size()) {
-                                if (!textBlocks.get(i).isJsonArray) continue
-                                val block = textBlocks.get(i).asJsonArray
-                                if (block.size() > 2 && !block.get(2).isJsonNull && block.get(2).isJsonPrimitive) {
-                                    lineRomanized += block.get(2).asString
-                                } else if (block.size() > 3 && !block.get(3).isJsonNull && block.get(3).isJsonPrimitive) {
-                                    lineRomanized += block.get(3).asString
-                                }
-                            }
-                            val rom = lineRomanized.trim()
-                            if (rom.isNotEmpty() && trimmed.lowercase() != rom.lowercase()) {
-                                resultMap[trimmed] = rom
-                            }
-                        }
-                    }
-                } catch (e: Exception) {
-                    println("Romanization line error: ${e.message}")
-                }
-            }
-        }
-        deferreds.awaitAll()
-        return@withContext resultMap
     }
 }
 

@@ -255,6 +255,7 @@ internal enum class SettingsSubPage(
     SOURCES_SERVICES(SettingsCategory.SOURCES, "sources_services_title", "sources_services_sub", Icons.Rounded.CloudQueue),
     SOURCES_ORDER(SettingsCategory.SOURCES, "sources_playback_title", "sources_order_sub", Icons.Rounded.SwapVert),
     SOURCES_LYRICS(SettingsCategory.SOURCES, "lyrics_sources_title", "lyrics_sources_sub", Icons.Rounded.Lyrics),
+    SOURCES_TRANSLATION(SettingsCategory.SOURCES, "translation_settings_title", "translation_settings_sub", Icons.Rounded.Translate),
 
     // Storage
     STORAGE_CACHE(SettingsCategory.STORAGE, "storage_group_cache", "storage_cache_sub", Icons.Rounded.OfflineBolt),
@@ -364,6 +365,7 @@ private fun SettingsPageContent(
         SettingsSubPage.SOURCES_SERVICES -> SourcesServicesPage(navController)
         SettingsSubPage.SOURCES_ORDER -> SourcesOrderPage(navController)
         SettingsSubPage.SOURCES_LYRICS -> LyricsSettingsScreen(playerViewModel = playerViewModel, page = LyricsSettingsPage.SOURCES)
+        SettingsSubPage.SOURCES_TRANSLATION -> TranslationSettingsPage(playerViewModel)
 
         // Storage subpages
         SettingsSubPage.STORAGE_CACHE -> StorageCachePage()

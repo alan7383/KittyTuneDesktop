@@ -126,7 +126,7 @@ object LanguageDetection {
     }
 
     /** The script most of the letters are in, with the Japanese and Chinese scripts counted as one. */
-    private fun dominantScript(text: String): Character.UnicodeScript? =
+    internal fun dominantScript(text: String): Character.UnicodeScript? =
         text.filter { it.isLetter() }
             .groupingBy { letter ->
                 when (val script = Character.UnicodeScript.of(letter.code)) {

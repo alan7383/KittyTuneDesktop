@@ -559,6 +559,29 @@ import kotlin.math.roundToInt
         }
     }
     
+    /** The translation under a line of untimed lyrics, when this view shows translations and the line has one. */
+    @Composable
+    internal fun PlainLineTranslation(
+        viewModel: PlayerViewModel,
+        line: String,
+        isFullScreen: Boolean,
+        isSidebar: Boolean,
+        fontSize: Float,
+        fontFamily: androidx.compose.ui.text.font.FontFamily?,
+        textAlign: TextAlign,
+        modifier: Modifier = Modifier,
+    ) {
+        if (!viewModel.translationEnabledFor(isFullScreen, isSidebar)) return
+        val translation = viewModel.lyricTranslations[line.trim()] ?: return
+        Text(
+            text = translation,
+            style = MaterialTheme.typography.bodyLarge.copy(fontFamily = fontFamily, fontSize = (fontSize * 0.62f).sp, lineHeight = (fontSize * 0.86f).sp),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = textAlign,
+            modifier = modifier,
+        )
+    }
+
     @Composable
     fun PlainLyricsView(
         viewModel: PlayerViewModel,
@@ -640,12 +663,13 @@ import kotlin.math.roundToInt
                 verticalArrangement = Arrangement.spacedBy(if (isSidebar) 12.dp else 24.dp)
             ) {
                 items(lines) { line ->
-                    val lineBoxAlign = when (contentPosition) {
-                        LyricsAlignment.CENTER -> Alignment.Center
-                        LyricsAlignment.RIGHT -> Alignment.CenterEnd
-                        LyricsAlignment.LEFT -> Alignment.CenterStart
+                    val lineAlign = when (contentPosition) {
+                        LyricsAlignment.CENTER -> Alignment.CenterHorizontally
+                        LyricsAlignment.RIGHT -> Alignment.End
+                        LyricsAlignment.LEFT -> Alignment.Start
                     }
-                    Box(modifier = Modifier.fillMaxWidth()) {
+                    val lineWidth = (if (contentPosition != LyricsAlignment.LEFT) Modifier.widthIn(max = 760.dp) else Modifier).fillMaxWidth()
+                    Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = lineAlign) {
                         Text(
                             text = line,
                             style = MaterialTheme.typography.headlineMedium.copy(
@@ -658,11 +682,9 @@ import kotlin.math.roundToInt
                             // tint; this was pure white, so the two modes did not match (issue #33).
                             color = MaterialTheme.colorScheme.onSurface,
                             textAlign = alignment,
-                            modifier = Modifier
-                                .align(lineBoxAlign)
-                                .then(if (contentPosition != LyricsAlignment.LEFT) Modifier.widthIn(max = 760.dp) else Modifier)
-                                .fillMaxWidth()
+                            modifier = lineWidth,
                         )
+                        PlainLineTranslation(viewModel, line, isFullScreen, isSidebar, fontSize, lyricsFontFamily, alignment, lineWidth)
                     }
                 }
             }
