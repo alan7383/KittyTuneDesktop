@@ -6,6 +6,7 @@ import com.alananasss.kittytune.core.Prefs
 import com.alananasss.kittytune.data.network.ProxyManager
 import okhttp3.OkHttpClient
 import java.io.File
+import java.util.UUID
 
 /** What the translation layer needs from the app around it. The only file of this package that differs on Android. */
 internal object TranslationPlatform {
@@ -26,4 +27,20 @@ internal object TranslationPlatform {
 
     fun readSecret(key: String): String? = secrets.getString(key, null)
     fun writeSecret(key: String, value: String?) = secrets.putString(key, value)
+
+    /**
+     * A stable install identity is what DeepL's app sends. The device values describe the Android profile taken from
+     * the 26.51(294) APK on platforms that have no Android Build to report.
+     */
+    fun deepLKeylessProfile(): DeepLKeylessProfile {
+        val key = "deepl_keyless_instance_id"
+        val instance = read(key) ?: UUID.randomUUID().toString().also { write(key, it) }
+        return DeepLKeylessProfile(
+            instanceId = instance,
+            sessionId = UUID.randomUUID().toString(),
+            osVersion = "16",
+            deviceModel = "Pixel 9 Pro",
+            cpuAbi = "aarch64",
+        )
+    }
 }
