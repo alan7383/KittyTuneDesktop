@@ -90,7 +90,7 @@ class HistoryNavigatorTest {
         navigator()
         visit("settings")
         val start = SettingsNavigation.current
-        val lastPane = SettingsPlace(SettingsCategory.INTERFACE)
+        val lastPane = SettingsPlace(SettingsCategory.APPEARANCE)
         try {
             SettingsNavigation.go(SettingsPlace(SettingsCategory.AUDIO))
             SettingsNavigation.go(SettingsPlace(SettingsCategory.SYNC))

@@ -106,7 +106,7 @@ class SettingsSearchTest {
             val index = buildSettingsSearchIndex("Windows", emptyList())
             val entry = searchSettings(index, "animated artist profiles").first().entry
             assertEquals("pref_animated_artist_profiles", entry.highlightKey)
-            assertEquals(SettingsSubPage.DISPLAY.place, entry.place)
+            assertEquals(SettingsSubPage.COVERS.place, entry.place)
         }
     }
 
@@ -120,7 +120,7 @@ class SettingsSearchTest {
             assertEquals("Font", fonts.first().title)
             assertEquals("pref_font", fonts.first().entry.highlightKey)
             assertEquals(SettingsSubPage.DISPLAY.place, fonts.first().entry.place)
-            assertEquals("Interface › Display", fonts.first().breadcrumb)
+            assertEquals("Appearance › Display", fonts.first().breadcrumb)
             assertEquals("pref_lyrics_font_title", searchSettings(index, "font lyrics").first().entry.highlightKey)
             assertEquals(fontSearchKey(AppFont.Flex), searchSettings(index, "kittytune-flex").first().entry.highlightKey)
             assertEquals(fontSearchKey(installed), searchSettings(index, "installed example").first().entry.highlightKey)
@@ -138,7 +138,7 @@ class SettingsSearchTest {
             assertEquals("pref_font", searchSettings(index, "font").first().entry.highlightKey)
             assertEquals("pref_lyrics_font_title", searchSettings(index, "paroles police").first().entry.highlightKey)
             val interfaceMatches = searchSettings(index, "interface")
-            assertEquals("settings_cat_interface", interfaceMatches.first().entry.titleKey)
+            assertEquals("settings_cat_appearance", interfaceMatches.first().entry.titleKey)
             assertTrue(interfaceMatches.none { it.entry.titleKey == "pref_font" })
             assertTrue(searchSettings(index, "  !!! ").isEmpty())
         }
@@ -215,6 +215,30 @@ class SettingsSearchTest {
                 }
             }
             assertEquals(os == "Windows", catalog.any { it.titleKey == "performance_windows_gpu" })
+        }
+    }
+
+    /** The point of the reorganised settings: an option is listed in one place, never in two. */
+    @Test
+    fun testEachOptionLivesOnASinglePage() {
+        val lyricsModes = listOf(SettingsSubPage.LYRICS_FULLSCREEN, SettingsSubPage.LYRICS_CENTRAL, SettingsSubPage.LYRICS_SIDEBAR)
+            .map { it.place }
+        for (os in listOf("Windows", "Linux", "Mac OS X")) {
+            val pagesByKey = buildSettingsSearchCatalog(os)
+                .filter { it.highlightKey != null && it.route == null && it.place !in lyricsModes }
+                .groupBy({ it.highlightKey }, { it.place })
+                .mapValues { it.value.distinct() }
+            // Both pages have their own diagnostics to copy.
+            assertEquals(setOf("sync_copy_diagnostics"), pagesByKey.filterValues { it.size > 1 }.keys, os)
+        }
+    }
+
+    @Test
+    fun testEveryCategoryHasPagesOrIsAPage() {
+        val single = setOf(SettingsCategory.GENERAL, SettingsCategory.CREDITS)
+        for (category in SettingsCategory.entries) {
+            val pages = SettingsSubPage.entries.filter { it.category == category && it.parent == null }
+            assertEquals(category in single, pages.isEmpty(), category.name)
         }
     }
 

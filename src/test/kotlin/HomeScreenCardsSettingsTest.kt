@@ -115,41 +115,24 @@ class HomeScreenCardsSettingsTest {
     }
 
     @Test
-    fun `appearance settings includes home screen cards group`() {
-        val appearanceSource = File("src/main/kotlin/com/alananasss/kittytune/ui/profile/AppearanceSettingsScreen.kt").readText()
-
-        assertTrue(
-            appearanceSource.contains("HomeScreenCardsSettingsGroup()"),
-            "DisplaySettingsPage must call HomeScreenCardsSettingsGroup()",
-        )
-        assertTrue(
-            appearanceSource.contains("pref_home_cards_group_title"),
-            "HomeScreenCardsSettingsGroup must use pref_home_cards_group_title",
-        )
-        assertTrue(
-            appearanceSource.contains("pref_home_listening_stats_desc"),
-            "HomeScreenCardsSettingsGroup must use pref_home_listening_stats_desc",
-        )
-        assertTrue(
-            appearanceSource.contains("pref_home_your_mix_desc"),
-            "HomeScreenCardsSettingsGroup must use pref_home_your_mix_desc",
-        )
-        assertTrue(
-            appearanceSource.contains("pref_home_my_wave_desc"),
-            "HomeScreenCardsSettingsGroup must use pref_home_my_wave_desc",
-        )
-        assertTrue(
-            appearanceSource.contains("pref_home_charts_desc"),
-            "HomeScreenCardsSettingsGroup must use pref_home_charts_desc",
-        )
+    fun `the cards are switched in the home customizer only`() {
+        val ui = File("src/main/kotlin/com/alananasss/kittytune/ui")
+        val setters = listOf("setShowHomeListeningStats(", "setShowHomeYourMix(", "setShowHomeMyWave(", "setShowHomeCharts(")
+        val customizer = File(ui, "main/HomeCustomizerScreen.kt").readText()
+        val settingsPages = File(ui, "profile").listFiles()!!.filter { it.extension == "kt" }
+        for (setter in setters) {
+            assertTrue(setter in customizer, "HomeCustomizerScreen must call $setter")
+            for (page in settingsPages) assertFalse(setter in page.readText(), "${page.name} duplicates $setter")
+        }
     }
 
     @Test
-    fun `settings search catalog includes home screen cards items`() {
-        val themeTargets = buildSettingsSearchCatalog("Windows").filter { it.place == SettingsSubPage.DISPLAY.place }
-            .map { it.highlightKey }.toSet()
-        assertTrue(themeTargets.containsAll(listOf("pref_home_listening_stats", "pref_home_your_mix",
-            "pref_home_my_wave", "pref_home_charts")))
+    fun `settings search opens the customizer for the home cards`() {
+        val cards = buildSettingsSearchCatalog("Windows").filter { it.place == SettingsSubPage.HOME_SCREEN.place }
+            .associateBy { it.highlightKey }
+        for (key in listOf("pref_home_listening_stats", "pref_home_your_mix", "pref_home_my_wave", "pref_home_charts")) {
+            assertEquals("home_design", cards.getValue(key).route)
+        }
     }
 
     @Test

@@ -46,9 +46,7 @@ import com.alananasss.kittytune.core.str
 import com.alananasss.kittytune.data.PlaylistAddNotice
 import com.alananasss.kittytune.ui.player.PlayerViewModel
 import com.alananasss.kittytune.ui.player.ai.AiDetectionDialog
-import com.alananasss.kittytune.ui.profile.SettingsCategory
 import com.alananasss.kittytune.ui.profile.SettingsNavigation
-import com.alananasss.kittytune.ui.profile.SettingsPlace
 import com.alananasss.kittytune.ui.profile.SettingsSubPage
 import kotlinx.coroutines.delay
 
@@ -98,12 +96,7 @@ fun AiDetectionOverlays(viewModel: PlayerViewModel, navController: NavController
             onDismissRequest = { viewModel.showAiDetectionSheet = false },
             onOpenSettings = {
                 viewModel.showAiDetectionSheet = false
-                SettingsNavigation.go(
-                    SettingsPlace(
-                        SettingsCategory.MISC,
-                        listOf(SettingsSubPage.MISC_CONTENT_FILTER),
-                    ),
-                )
+                SettingsNavigation.go(SettingsSubPage.CONTENT_FILTER.place)
                 navController.navigate("settings")
             },
         )

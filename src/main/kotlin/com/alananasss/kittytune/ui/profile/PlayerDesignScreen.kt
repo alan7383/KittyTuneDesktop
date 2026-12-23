@@ -87,7 +87,7 @@ fun PlayerDesignScreen(
     }
 }
 
-/** The player's shape, sliders, bar buttons and scroll step; shared by its own screen and the settings page. */
+/** The player's shape, sliders, bar buttons and badges; shared by its own screen and the settings page. */
 @Composable
 fun PlayerDesignContent(
     modifier: Modifier = Modifier,
@@ -101,7 +101,7 @@ fun PlayerDesignContent(
     var volumeStyle by remember { mutableStateOf(prefs.getVolumeSliderStyle()) }
     var playerBarButtons by remember { mutableStateOf(prefs.getPlayerBarButtons()) }
     var showLyricsButton by remember { mutableStateOf(prefs.getShowLyricsButtonEnabled()) }
-    var seekWheelSeconds by remember { mutableFloatStateOf(prefs.getSeekWheelSeconds()) }
+    var showCodec by remember { mutableStateOf(prefs.getShowCodecOnPlayer()) }
     var showRemainingTime by remember { mutableStateOf(prefs.getShowRemainingTime()) }
     var fullPlayerSourceEnabled by remember { mutableStateOf(prefs.getFullPlayerSourceIndicatorEnabled()) }
     var localScreensaverEnabled by remember { mutableStateOf(prefs.getFullPlayerScreensaverEnabled()) }
@@ -173,16 +173,7 @@ fun PlayerDesignContent(
             }
         )
 
-        // 4. Options avancées de contrôle
-        PlayerAdvancedSection(
-            seekWheelSeconds = seekWheelSeconds,
-            onSeekWheelChanged = {
-                seekWheelSeconds = it
-                prefs.setSeekWheelSeconds(it)
-            }
-        )
-
-        // 5. Options plein écran (Source audio & Écran de veille)
+        // 4. Badges, écran de veille et pochette
         Column(
             modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(2.dp)
@@ -199,6 +190,20 @@ fun PlayerDesignContent(
                     fullPlayerSourceEnabled = it
                     prefs.setFullPlayerSourceIndicatorEnabled(it)
                 }
+            )
+
+            SettingsItem(
+                shape = RoundedCornerShape(4.dp),
+                title = str("pref_show_codec_on_player"),
+                subtitle = str("pref_show_codec_on_player_sub"),
+                icon = Icons.Rounded.HighQuality,
+                hasSwitch = true,
+                switchState = showCodec,
+                onSwitchChange = {
+                    showCodec = it
+                    prefs.setShowCodecOnPlayer(it)
+                },
+                highlightKey = "pref_show_codec_on_player",
             )
 
             ScreensaverSection(
@@ -808,75 +813,6 @@ private fun groupRowShape(count: Int, index: Int): androidx.compose.ui.graphics.
     index == 0 -> RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp, bottomStart = 4.dp, bottomEnd = 4.dp)
     index == count - 1 -> RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp, bottomStart = 16.dp, bottomEnd = 16.dp)
     else -> RoundedCornerShape(4.dp)
-}
-
-/**
- * Advanced sensitivity & wheel settings.
- */
-@Composable
-private fun PlayerAdvancedSection(
-    seekWheelSeconds: Float,
-    onSeekWheelChanged: (Float) -> Unit
-) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)
-    ) {
-        Column(
-            modifier = Modifier.padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            Column {
-                Text(
-                    text = str("player_advanced_title"),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    text = str("player_advanced_desc"),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .settingHighlight("pref_seek_wheel", RoundedCornerShape(16.dp))
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.5f))
-                    .padding(16.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = str("pref_seek_wheel"),
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.Medium
-                    )
-                    Text(
-                        text = "${seekWheelSeconds.roundToInt()}s",
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                }
-                Spacer(Modifier.height(8.dp))
-                Slider(
-                    value = seekWheelSeconds,
-                    onValueChange = onSeekWheelChanged,
-                    valueRange = 1f..30f,
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
-        }
-    }
 }
 
 @Composable

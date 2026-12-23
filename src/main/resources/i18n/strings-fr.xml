@@ -1361,7 +1361,6 @@
     <string name="settings_cat_behavior">Comportement</string>
     <string name="settings_cat_playback">Lecture</string>
     <string name="settings_title">Paramètres</string>
-    <string name="settings_tab_sources">Sources</string>
     <string name="setup_discord_connected">Connecté</string>
     <string name="setup_discord_disconnect">Déconnecter</string>
     <string name="setup_discord_rpc">Rich Presence Discord</string>
@@ -2172,8 +2171,6 @@
     <string name="tidal_web_login">Connexion TIDAL Web</string>
     <string name="tidal_web_login_desc">Connectez-vous à TIDAL dans une WebView. KittyTune enregistre vos cookies TIDAL et vos jetons d\'authentification pour le streaming haute qualité.</string>
     <string name="volume_title">Volume</string>
-    <string name="settings_cat_interface">Interface</string>
-    <string name="settings_cat_misc">Divers</string>
     <string name="settings_page_themes">Thème et couleurs</string>
     <string name="settings_page_themes_sub">Clair ou sombre, styles Material 3, tes propres couleurs</string>
     <string name="settings_page_player">Design du lecteur</string>
@@ -2309,9 +2306,6 @@
     <string name="player_button_shuffle_desc">Activer ou désactiver le mélange des titres</string>
     <string name="player_button_repeat">Répétition</string>
     <string name="player_button_repeat_desc">Répéter un morceau ou la liste de lecture</string>
-    <string name="player_advanced_title">Contrôles avancés</string>
-    <string name="player_advanced_desc">Sensibilité du défilement avec la molette de la souris</string>
-    <string name="pref_seek_wheel">Saut par cran de molette</string>
     <string name="stats_style_overview">Aperçu</string>
     <string name="stats_style_compact">Compact</string>
     <string name="stats_style_story">Récap</string>
@@ -2397,7 +2391,7 @@
     <string name="settings_audio_sleep_sub">Durée du fondu et options de veille</string>
 
     <string name="sources_services_sub">SoundCloud, Qobuz, TIDAL, Deezer, Yandex</string>
-    <string name="sources_order_sub">Ordre des sources audio et import de musique</string>
+    <string name="sources_order_sub">Ordre des sources, titres restreints et import de musique</string>
     <string name="lyrics_sources_title">Fournisseurs de paroles</string>
     <string name="lyrics_sources_sub">Ordre et sources de paroles activées</string>
 
@@ -2418,7 +2412,6 @@
     <string name="network_zapret_sub">Contournement des restrictions et blocages DPI</string>
     <string name="zapret_title">Zapret</string>
 
-    <string name="misc_general_sub">Langue, écran de démarrage et mises à jour</string>
     <string name="misc_discord_sub">Afficher la musique en cours sur Discord</string>
     <string name="lyrics_search_now_showing">Affiché : %1$s</string>
     <string name="lyrics_search_progress">%1$d trouvés, %2$d sources cherchent encore</string>
@@ -4467,7 +4460,7 @@
     <string name="theme_palettes_less">Réduire</string>
     <string name="theme_active">Utilisée</string>
     <string name="settings_page_display">Affichage</string>
-    <string name="settings_page_display_sub">Fenêtre, taille du texte, police, icône, pochettes et accueil</string>
+    <string name="settings_page_display_sub">Fenêtre, taille du texte, police et icône</string>
     <string name="theme_mode_title">Luminosité</string>
     <string name="theme_source_title">D\'où viennent les couleurs</string>
     <string name="theme_source_own">Une couleur</string>
@@ -4581,4 +4574,21 @@
     <string name="translation_error_response">%1$s a envoyé une réponse illisible. Réessaie.</string>
     <string name="translation_error_incomplete">%1$s a laissé des lignes de côté. Réessaie pour avoir le reste.</string>
     <string name="translation_error_failed">%1$s n’a pas pu le faire. Réessaie.</string>
+    <string name="settings_cat_home">Accueil et navigation</string>
+    <string name="settings_cat_player">Lecteur et paroles</string>
+    <string name="settings_cat_sound">Lecture et son</string>
+    <string name="settings_cat_sources">Comptes et sources</string>
+    <string name="settings_cat_content">Contenu et vie privée</string>
+    <string name="settings_cat_network">Réseau</string>
+    <string name="settings_group_player">Lecteur</string>
+    <string name="settings_group_sound">Son</string>
+    <string name="settings_group_content">Contenu</string>
+    <string name="settings_page_covers">Pochettes et animations</string>
+    <string name="settings_page_covers_sub">Pochettes animées, vidéos d\'artistes et extraits du fil</string>
+    <string name="settings_page_home">Écran d\'accueil</string>
+    <string name="settings_page_home_sub">En-tête, sections, cartes et écran de démarrage</string>
+    <string name="settings_page_results">Résultats de recherche</string>
+    <string name="settings_page_results_sub">Masquer les réuploads, les vidéos et les Shorts</string>
+    <string name="settings_page_history">Historique</string>
+    <string name="settings_page_history_sub">Suspendre l\'historique d\'écoute et de recherche</string>
 </resources>

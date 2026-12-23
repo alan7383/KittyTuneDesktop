@@ -2268,7 +2268,6 @@
     <string name="search_top_result">Bester Treffer</string>
     <string name="search_tracks_hint">Titel filtern</string>
     <string name="search_yandex_notice">Yandex Music-Ergebnisse sind Katalogeinträge. Durch Klicken wird nach demselben Song auf einer abspielbaren Quelle gesucht.</string>
-    <string name="settings_tab_sources">Quellen</string>
     <string name="setup_discord_connected">Verbunden</string>
     <string name="setup_discord_disconnect">Trennen</string>
     <string name="setup_discord_rpc">Discord Rich Presence</string>
@@ -2378,8 +2377,6 @@
     <string name="yandex_failed">Yandex Music konnte nicht erreicht werden.</string>
     <string name="yandex_not_connected">Füge dein Yandex Music-Token in den Einstellungen hinzu, um den Katalog zu durchsuchen.</string>
     <string name="yandex_region_blocked">Yandex Music ist in deinem Land nicht verfügbar.</string>
-    <string name="settings_cat_interface">Oberfläche</string>
-    <string name="settings_cat_misc">Sonstiges</string>
     <string name="settings_page_themes">Design und Farben</string>
     <string name="settings_page_themes_sub">Hell oder dunkel, Material-3-Stile, eigene Farben</string>
     <string name="settings_page_player">Player-Design</string>
@@ -2507,9 +2504,6 @@
     <string name="player_button_shuffle_desc">Zufällige Wiedergabe aktivieren oder deaktivieren</string>
     <string name="player_button_repeat">Wiederholen</string>
     <string name="player_button_repeat_desc">Aktuellen Titel oder die gesamte Warteschlange wiederholen</string>
-    <string name="player_advanced_title">Erweiterte Steuerung</string>
-    <string name="player_advanced_desc">Empfindlichkeit des Scrollens mit dem Mausrad</string>
-    <string name="pref_seek_wheel">Sprungweite pro Mausrad-Rastung</string>
     <string name="stats_style_overview">Übersicht</string>
     <string name="stats_style_compact">Kompakt</string>
     <string name="stats_style_story">Rückblick</string>
@@ -2595,7 +2589,7 @@
     <string name="settings_audio_sleep_sub">Ausblenddauer und Sleep-Timer-Optionen</string>
 
     <string name="sources_services_sub">SoundCloud, Qobuz, TIDAL, Deezer, Yandex</string>
-    <string name="sources_order_sub">Prioritätsreihenfolge und Musikimport</string>
+    <string name="sources_order_sub">Prioritätsreihenfolge, gesperrte Titel und Musikimport</string>
     <string name="lyrics_sources_title">Songtext-Anbieter</string>
     <string name="lyrics_sources_sub">Reihenfolge und aktivierte Quellen für Songtexte</string>
 
@@ -2616,7 +2610,6 @@
     <string name="network_zapret_sub">Einschränkungen und DPI umgehen</string>
     <string name="zapret_title">Zapret</string>
 
-    <string name="misc_general_sub">Sprache, Startbildschirm und Aktualisierungen</string>
     <string name="misc_discord_sub">Zeigen, was du gerade auf Discord hörst</string>
     <string name="lyrics_search_now_showing">Gerade: %1$s</string>
     <string name="lyrics_search_progress">%1$d gefunden, %2$d Quellen suchen noch</string>
@@ -4688,7 +4681,7 @@
     <string name="theme_palettes_less">Weniger zeigen</string>
     <string name="theme_active">Aktiv</string>
     <string name="settings_page_display">Anzeige</string>
-    <string name="settings_page_display_sub">Fenster, Textgröße, Schrift, Symbol, Cover und Startseite</string>
+    <string name="settings_page_display_sub">Fenster, Textgröße, Schrift und Symbol</string>
     <string name="theme_mode_title">Helligkeit</string>
     <string name="theme_source_title">Woher die Farben kommen</string>
     <string name="theme_source_own">Eine Farbe</string>
@@ -4802,4 +4795,21 @@
     <string name="translation_error_response">%1$s hat eine unlesbare Antwort gesendet. Versuche es erneut.</string>
     <string name="translation_error_incomplete">%1$s hat Zeilen ausgelassen. Versuche es erneut für den Rest.</string>
     <string name="translation_error_failed">%1$s konnte das nicht ausführen. Versuche es erneut.</string>
+    <string name="settings_cat_home">Startseite und Navigation</string>
+    <string name="settings_cat_player">Player und Songtexte</string>
+    <string name="settings_cat_sound">Wiedergabe und Klang</string>
+    <string name="settings_cat_sources">Konten und Quellen</string>
+    <string name="settings_cat_content">Inhalte und Datenschutz</string>
+    <string name="settings_cat_network">Netzwerk</string>
+    <string name="settings_group_player">Player</string>
+    <string name="settings_group_sound">Klang</string>
+    <string name="settings_group_content">Inhalte</string>
+    <string name="settings_page_covers">Cover und Animationen</string>
+    <string name="settings_page_covers_sub">Animierte Cover, Künstlervideos und Feed-Clips</string>
+    <string name="settings_page_home">Startseite</string>
+    <string name="settings_page_home_sub">Kopfbereich, Abschnitte, Karten und Startbildschirm</string>
+    <string name="settings_page_results">Suchergebnisse</string>
+    <string name="settings_page_results_sub">Re-Uploads, Videos und Shorts ausblenden</string>
+    <string name="settings_page_history">Verlauf</string>
+    <string name="settings_page_history_sub">Hör- und Suchverlauf pausieren</string>
 </resources>

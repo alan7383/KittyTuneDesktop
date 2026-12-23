@@ -43,22 +43,6 @@ import androidx.compose.material3.ButtonDefaults
 private val cacheLimitsMb = listOf(256, 512, 1024, 2048, 5120, 10240)
 
 /**
- * Storage: the audio cache, cover cache, downloaded music, and backups.
- */
-@Composable
-fun StorageSettingsScreen() {
-    Column(modifier = Modifier.fillMaxWidth()) {
-        StorageCachePage()
-        Spacer(Modifier.height(16.dp))
-        StorageDownloadsPage()
-        Spacer(Modifier.height(16.dp))
-        StorageBackupPage()
-        Spacer(Modifier.height(16.dp))
-        LocalMediaSettingsScreen(onBackClick = null)
-    }
-}
-
-/**
  * Storage → Cache: audio cache toggle, limit, size and image cache cleanup.
  */
 @Composable

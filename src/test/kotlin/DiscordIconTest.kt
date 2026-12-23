@@ -42,8 +42,8 @@ class DiscordIconTest {
     fun testSettingsSubPageUsesDiscordIcon() {
         assertEquals(
             Icons.Rounded.Discord,
-            SettingsSubPage.MISC_DISCORD.icon,
-            "SettingsSubPage.MISC_DISCORD should use Icons.Rounded.Discord instead of forum icon"
+            SettingsSubPage.SOURCES_DISCORD.icon,
+            "SettingsSubPage.SOURCES_DISCORD should use Icons.Rounded.Discord instead of forum icon"
         )
     }
 }

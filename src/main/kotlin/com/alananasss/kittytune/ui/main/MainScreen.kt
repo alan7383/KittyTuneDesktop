@@ -347,21 +347,11 @@ private fun MainAccountScreen(playerViewModel: PlayerViewModel) {
                 ?.let { com.alananasss.kittytune.data.PlaylistPartsStore.headOf(it)?.toString() } ?: requested
             // the Kitty pet window's "settings": settings, opened on the pet's page
             if (destinationId == "pet_settings") {
-                com.alananasss.kittytune.ui.profile.SettingsNavigation.go(
-                    com.alananasss.kittytune.ui.profile.SettingsPlace(
-                        com.alananasss.kittytune.ui.profile.SettingsCategory.INTERFACE,
-                        listOf(com.alananasss.kittytune.ui.profile.SettingsSubPage.PET),
-                    )
-                )
+                com.alananasss.kittytune.ui.profile.SettingsNavigation.go(com.alananasss.kittytune.ui.profile.SettingsSubPage.PET.place)
             }
             // the "what's new" carousel's Discord slide: settings, opened on the Discord page
             if (destinationId == "discord_settings") {
-                com.alananasss.kittytune.ui.profile.SettingsNavigation.go(
-                    com.alananasss.kittytune.ui.profile.SettingsPlace(
-                        com.alananasss.kittytune.ui.profile.SettingsCategory.MISC,
-                        listOf(com.alananasss.kittytune.ui.profile.SettingsSubPage.MISC_DISCORD),
-                    )
-                )
+                com.alananasss.kittytune.ui.profile.SettingsNavigation.go(com.alananasss.kittytune.ui.profile.SettingsSubPage.SOURCES_DISCORD.place)
             }
             val targetRoute = when {
                 destinationId == "pet_settings" || destinationId == "discord_settings" || destinationId == "settings" -> "settings"

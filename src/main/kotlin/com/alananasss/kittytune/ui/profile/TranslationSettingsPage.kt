@@ -89,7 +89,7 @@ import java.util.Locale
 
 private enum class TranslationDialog { PROVIDER, KEY, SIGN_IN, ENDPOINT, MODEL, LANGUAGE, FORMALITY, PROMPT }
 
-/** Settings › Sources › Translation: who translates lyrics and comments, and how. One page for all of it. */
+/** Settings › Player and lyrics › Translation: who translates lyrics and comments, and how. One page for all of it. */
 @Composable
 fun TranslationSettingsPage(playerViewModel: PlayerViewModel) {
     val config by TranslationSettings.config.collectAsState()

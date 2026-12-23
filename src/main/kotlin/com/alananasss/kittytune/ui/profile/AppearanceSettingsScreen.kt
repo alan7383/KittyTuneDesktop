@@ -49,7 +49,7 @@ import dev.nucleusframework.window.WindowControlType
 
 private val isWindows = System.getProperty("os.name").lowercase().contains("win")
 
-/** Interface → Display: the window-level look (title bar, scale, font, icon), covers and the home screen's cards. */
+/** Appearance → Display: the window-level look (title bar, scale, font, icon), covers and the home screen's cards. */
 @Composable
 fun DisplaySettingsPage() {
     val prefs = remember { PlayerPreferences() }
@@ -141,9 +141,6 @@ fun DisplaySettingsPage() {
             }
         },
     )
-
-    CoversSettingsGroup()
-    HomeScreenCardsSettingsGroup()
 }
 
 @Composable
@@ -236,7 +233,7 @@ private suspend fun pickFontFile(title: String): java.io.File? =
     )
 
 /**
- * Interface → Player design: the sliders, which buttons the player bar carries, the covers, and the tiles
+ * Player and lyrics → Player design: the sliders, which buttons the player bar carries, the covers, and the tiles
  * of the track and playlist menus.
  */
 @Composable
@@ -252,16 +249,15 @@ fun PlayerDesignSettingsPage(playerViewModel: PlayerViewModel? = null) {
     }
 }
 
-/** Covers: moving artwork and profiles, on the Themes page with the rest of how the app looks. */
+/** Appearance → Covers and animations: moving artwork in the player, on profiles and in the feed. */
 @Composable
-internal fun CoversSettingsGroup() {
+internal fun CoversSettingsPage() {
     val prefs = remember { PlayerPreferences() }
     var animatedCovers by remember { mutableStateOf(prefs.getAnimatedCoversEnabled()) }
     var animatedCoversFadeUi by remember { mutableStateOf(prefs.getAnimatedCoversFadeUiEnabled()) }
     val feedVideoSamples by prefs.feedVideoSamplesFlow().collectAsState(initial = prefs.getFeedVideoSamplesEnabled())
     var animatedArtistProfiles by remember { mutableStateOf(prefs.getAnimatedArtistProfilesEnabled()) }
     SettingsGroup(
-        title = str("settings_group_covers"),
         items = buildList {
             add { shape ->
                 SettingsItem(
@@ -322,28 +318,32 @@ internal fun CoversSettingsGroup() {
     )
 }
 
-internal val LocalOpenHomeCustomizer = staticCompositionLocalOf<(() -> Unit)?> { null }
-
-/** Home screen cards: My Wave, the charts, Your mix and Listening statistics, matching KittyTune Android. */
+/** Home and navigation → Home screen: the customizer, which holds every section and card, and the start screen. */
 @Composable
-internal fun HomeScreenCardsSettingsGroup() {
+internal fun HomeScreenSettingsPage(onOpenCustomizer: () -> Unit) {
     val prefs = remember { PlayerPreferences() }
     val heroConfig by prefs.homeHeroConfigFlow().collectAsState(initial = prefs.getHomeHeroConfig())
-    val openFullCustomizer = LocalOpenHomeCustomizer.current
-    val showHomeListeningStats by prefs.showHomeListeningStatsFlow().collectAsState(initial = prefs.getShowHomeListeningStats())
-    val showHomeYourMix by prefs.showHomeYourMixFlow().collectAsState(initial = prefs.getShowHomeYourMix())
-    val showHomeMyWave by prefs.showHomeMyWaveFlow().collectAsState(initial = prefs.getShowHomeMyWave())
-    val showHomeCharts by prefs.showHomeChartsFlow().collectAsState(initial = prefs.getShowHomeCharts())
+    var startDestination by remember { mutableStateOf(prefs.getStartDestination()) }
+    var showStartDialog by remember { mutableStateOf(false) }
+    val startDestinations = listOf(
+        StartDestination.HOME to str("nav_home"),
+        StartDestination.LIBRARY to str("nav_library"),
+    )
 
-    val openCustomizer: () -> Unit = { openFullCustomizer?.invoke() }
-
-    val highlight = LocalSettingsHighlight.current
-    LaunchedEffect(highlight) {
-        if (highlight?.key == "pref_home_header") openCustomizer()
+    if (showStartDialog) {
+        ChoiceDialog(
+            title = str("pref_start_screen"),
+            options = startDestinations,
+            selected = startDestination,
+            onSelect = {
+                startDestination = it
+                prefs.setStartDestination(it)
+            },
+            onDismiss = { showStartDialog = false },
+        )
     }
 
     SettingsGroup(
-        title = str("pref_home_cards_group_title"),
         items = listOf(
             { shape ->
                 SettingsItem(
@@ -352,62 +352,23 @@ internal fun HomeScreenCardsSettingsGroup() {
                     subtitle = str("home_customizer_settings_desc"),
                     trailingText = str(heroConfig.style.titleKey()),
                     icon = Icons.Rounded.DashboardCustomize,
-                    onClick = openCustomizer,
+                    onClick = onOpenCustomizer,
                     highlightKey = "pref_home_header",
                 )
             },
             { shape ->
                 SettingsItem(
                     shape = shape,
-                    title = str("wave_title"),
-                    subtitle = str("pref_home_my_wave_desc"),
-                    icon = Icons.Rounded.Waves,
-                    hasSwitch = true,
-                    switchState = showHomeMyWave,
-                    onSwitchChange = { prefs.setShowHomeMyWave(it) },
-                    highlightKey = "pref_home_my_wave",
-                )
-            },
-            { shape ->
-                SettingsItem(
-                    shape = shape,
-                    title = str("pref_home_charts"),
-                    subtitle = str("pref_home_charts_desc"),
-                    icon = Icons.Rounded.Leaderboard,
-                    hasSwitch = true,
-                    switchState = showHomeCharts,
-                    onSwitchChange = { prefs.setShowHomeCharts(it) },
-                    highlightKey = "pref_home_charts",
-                )
-            },
-            { shape ->
-                SettingsItem(
-                    shape = shape,
-                    title = str("listening_stats_title"),
-                    subtitle = str("pref_home_listening_stats_desc"),
-                    icon = Icons.Rounded.BarChart,
-                    hasSwitch = true,
-                    switchState = showHomeListeningStats,
-                    onSwitchChange = { prefs.setShowHomeListeningStats(it) },
-                    highlightKey = "pref_home_listening_stats",
-                )
-            },
-            { shape ->
-                SettingsItem(
-                    shape = shape,
-                    title = str("mix_title"),
-                    subtitle = str("pref_home_your_mix_desc"),
-                    icon = Icons.Rounded.AutoAwesome,
-                    hasSwitch = true,
-                    switchState = showHomeYourMix,
-                    onSwitchChange = { prefs.setShowHomeYourMix(it) },
-                    highlightKey = "pref_home_your_mix",
+                    title = str("pref_start_screen"),
+                    highlightKey = "pref_start_screen",
+                    subtitle = startDestinations.first { it.first == startDestination }.second,
+                    icon = Icons.Rounded.Home,
+                    onClick = { showStartDialog = true },
                 )
             },
         ),
     )
 }
-
 
 /** A radio row whose whole width is the target, used by the settings' single-choice dialogs. */
 @Composable

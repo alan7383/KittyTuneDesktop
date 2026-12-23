@@ -1333,7 +1333,6 @@
     <string name="settings_cat_behavior">Működés</string>
     <string name="settings_cat_playback">Lejátszás</string>
     <string name="settings_title">Beállítások</string>
-    <string name="settings_tab_sources">Források</string>
     <string name="setup_discord_connected">Csatlakoztatva</string>
     <string name="setup_discord_disconnect">Leválasztás</string>
     <string name="setup_discord_rpc">Discord Rich Presence</string>
@@ -2134,8 +2133,6 @@
     <string name="tidal_web_login">TIDAL Webes bejelentkezés</string>
     <string name="tidal_web_login_desc">Jelentkezz be a TIDAL-ba a WebView-ban. A KittyTune elmenti a TIDAL sütiket és böngésző hitelesítési tokeneket a kiváló minőségű streameléshez.</string>
     <string name="volume_title">Hangerő</string>
-    <string name="settings_cat_interface">Felület</string>
-    <string name="settings_cat_misc">Egyéb</string>
     <string name="settings_page_themes">Téma és színek</string>
     <string name="settings_page_themes_sub">Világos vagy sötét, Material 3 stílusok, saját színek</string>
     <string name="settings_page_player">Lejátszó kinézete</string>
@@ -2264,9 +2261,6 @@
     <string name="player_button_shuffle_desc">A számok véletlenszerű keverésének be- vagy kikapcsolása</string>
     <string name="player_button_repeat">Ismétlés</string>
     <string name="player_button_repeat_desc">Egy szám vagy a teljes lejátszási lista ismétlése</string>
-    <string name="player_advanced_title">Speciális vezérlők</string>
-    <string name="player_advanced_desc">Egérgörgővel való görgetési érzékenység és vezérlők</string>
-    <string name="pref_seek_wheel">Ugrás mértéke görgőkattintásonként</string>
     <string name="stats_style_overview">Áttekintés</string>
     <string name="stats_style_compact">Tömör</string>
     <string name="stats_style_story">Összegzés</string>
@@ -2352,7 +2346,7 @@
     <string name="settings_audio_sleep_sub">Elhalkulás időtartama és alvás beállításai</string>
 
     <string name="sources_services_sub">SoundCloud, Qobuz, TIDAL, Deezer, Yandex</string>
-    <string name="sources_order_sub">Szolgáltatók sorrendje és zeneimport</string>
+    <string name="sources_order_sub">Szolgáltatók sorrendje, korlátozott számok és zeneimport</string>
     <string name="lyrics_sources_title">Dalszöveg szolgáltatók</string>
     <string name="lyrics_sources_sub">Sorrend és engedélyezett dalszövegforrások</string>
 
@@ -2373,7 +2367,6 @@
     <string name="network_zapret_sub">Hálózati korlátozások és DPI megkerülése</string>
     <string name="zapret_title">Zapret</string>
 
-    <string name="misc_general_sub">Nyelv, kezdőképernyő és frissítések</string>
     <string name="misc_discord_sub">A hallgatott zene megjelenítése a Discordon</string>
     <string name="lyrics_search_now_showing">Most: %1$s</string>
     <string name="lyrics_search_progress">%1$d találat, még %2$d forrás keres</string>
@@ -4456,7 +4449,7 @@
     <string name="theme_palettes_less">Kevesebb</string>
     <string name="theme_active">Használatban</string>
     <string name="settings_page_display">Megjelenítés</string>
-    <string name="settings_page_display_sub">Ablak, szövegméret, betűtípus, ikon, borítók és kezdőlap</string>
+    <string name="settings_page_display_sub">Ablak, szövegméret, betűtípus és ikon</string>
     <string name="theme_mode_title">Fényerő</string>
     <string name="theme_source_title">Honnan jönnek a színek</string>
     <string name="theme_source_own">Egy szín</string>
@@ -4570,4 +4563,21 @@
     <string name="translation_error_response">A(z) %1$s olvashatatlan választ küldött. Próbáld újra.</string>
     <string name="translation_error_incomplete">A(z) %1$s kihagyott néhány sort. Próbáld újra a többiért.</string>
     <string name="translation_error_failed">A(z) %1$s nem tudta végrehajtani. Próbáld újra.</string>
+    <string name="settings_cat_home">Kezdőlap és navigáció</string>
+    <string name="settings_cat_player">Lejátszó és dalszöveg</string>
+    <string name="settings_cat_sound">Lejátszás és hang</string>
+    <string name="settings_cat_sources">Fiókok és források</string>
+    <string name="settings_cat_content">Tartalom és adatvédelem</string>
+    <string name="settings_cat_network">Hálózat</string>
+    <string name="settings_group_player">Lejátszó</string>
+    <string name="settings_group_sound">Hang</string>
+    <string name="settings_group_content">Tartalom</string>
+    <string name="settings_page_covers">Borítók és animációk</string>
+    <string name="settings_page_covers_sub">Animált borítók, előadóvideók és hírfolyamklipek</string>
+    <string name="settings_page_home">Kezdőlap</string>
+    <string name="settings_page_home_sub">Fejléc, szakaszok, kártyák és kezdőképernyő</string>
+    <string name="settings_page_results">Keresési találatok</string>
+    <string name="settings_page_results_sub">Újrafeltöltések, videók és Shorts elrejtése</string>
+    <string name="settings_page_history">Előzmények</string>
+    <string name="settings_page_history_sub">Lejátszási és keresési előzmények szüneteltetése</string>
 </resources>

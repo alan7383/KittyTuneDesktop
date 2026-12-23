@@ -246,7 +246,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
                             str("playlist_full_enable_parts_action"),
                         ) {
                             com.alananasss.kittytune.ui.profile.SettingsNavigation.openAt(
-                                com.alananasss.kittytune.ui.profile.SettingsSubPage.MISC_GENERAL.place,
+                                com.alananasss.kittytune.ui.profile.SettingsPlace(com.alananasss.kittytune.ui.profile.SettingsCategory.GENERAL),
                                 com.alananasss.kittytune.ui.profile.PLAYLIST_OVERFLOW_HIGHLIGHT_KEY,
                             )
                         }

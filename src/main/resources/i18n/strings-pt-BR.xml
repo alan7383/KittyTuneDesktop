@@ -1361,7 +1361,6 @@
     <string name="settings_cat_behavior">Comportamento</string>
     <string name="settings_cat_playback">Reprodução</string>
     <string name="settings_title">Configurações</string>
-    <string name="settings_tab_sources">Fontes</string>
     <string name="setup_discord_connected">Conectado</string>
     <string name="setup_discord_disconnect">Desconectar</string>
     <string name="setup_discord_rpc">Rich Presence do Discord</string>
@@ -2173,8 +2172,6 @@
     <string name="tidal_web_login">Login pelo site do TIDAL</string>
     <string name="tidal_web_login_desc">Entre no TIDAL em uma janela integrada. O KittyTune salva os cookies e tokens de autenticação do navegador para reproduzir em alta qualidade.</string>
     <string name="volume_title">Volume</string>
-    <string name="settings_cat_interface">Interface</string>
-    <string name="settings_cat_misc">Outros</string>
     <string name="settings_page_themes">Tema e cores</string>
     <string name="settings_page_themes_sub">Claro ou escuro, estilos Material 3, suas próprias cores</string>
     <string name="settings_page_player">Visual do player</string>
@@ -2310,9 +2307,6 @@
     <string name="player_button_shuffle_desc">Ativa ou desativa a ordem aleatória</string>
     <string name="player_button_repeat">Repetir</string>
     <string name="player_button_repeat_desc">Repete a faixa atual ou toda a fila</string>
-    <string name="player_advanced_title">Controles avançados</string>
-    <string name="player_advanced_desc">Sensibilidade e controles de avanço com a roda do mouse</string>
-    <string name="pref_seek_wheel">Avanço por passo da roda do mouse</string>
     <string name="stats_style_overview">Visão geral</string>
     <string name="stats_style_compact">Compacto</string>
     <string name="stats_style_story">Retrospectiva</string>
@@ -2398,7 +2392,7 @@
     <string name="settings_audio_sleep_sub">Duração do fade e opções do temporizador de sono</string>
 
     <string name="sources_services_sub">SoundCloud, Qobuz, TIDAL, Deezer e Yandex</string>
-    <string name="sources_order_sub">Ordem de prioridade dos serviços e importação de músicas</string>
+    <string name="sources_order_sub">Ordem dos serviços, faixas restritas e importação de músicas</string>
     <string name="lyrics_sources_title">Fontes de letras</string>
     <string name="lyrics_sources_sub">Ordem e serviços de letras ativados</string>
 
@@ -2419,7 +2413,6 @@
     <string name="network_zapret_sub">Contorne restrições de tráfego e inspeção profunda de pacotes (DPI)</string>
     <string name="zapret_title">Zapret</string>
 
-    <string name="misc_general_sub">Idioma, tela inicial e atualizações</string>
     <string name="misc_discord_sub">Mostre o que você está ouvindo no Discord</string>
     <string name="lyrics_search_now_showing">Exibindo: %1$s</string>
     <string name="lyrics_search_progress">%1$d encontrados, %2$d fontes ainda pesquisando</string>
@@ -4466,7 +4459,7 @@
     <string name="theme_palettes_less">Ver menos</string>
     <string name="theme_active">Em uso</string>
     <string name="settings_page_display">Exibição</string>
-    <string name="settings_page_display_sub">Janela, tamanho do texto, fonte, ícone, capas e início</string>
+    <string name="settings_page_display_sub">Janela, tamanho do texto, fonte e ícone</string>
     <string name="theme_mode_title">Brilho</string>
     <string name="theme_source_title">De onde vêm as cores</string>
     <string name="theme_source_own">Uma cor</string>
@@ -4580,4 +4573,21 @@
     <string name="translation_error_response">%1$s enviou uma resposta ilegível. Tente de novo.</string>
     <string name="translation_error_incomplete">%1$s deixou linhas de fora. Tente de novo para obter o resto.</string>
     <string name="translation_error_failed">%1$s não conseguiu. Tente de novo.</string>
+    <string name="settings_cat_home">Início e navegação</string>
+    <string name="settings_cat_player">Player e letras</string>
+    <string name="settings_cat_sound">Reprodução e som</string>
+    <string name="settings_cat_sources">Contas e fontes</string>
+    <string name="settings_cat_content">Conteúdo e privacidade</string>
+    <string name="settings_cat_network">Rede</string>
+    <string name="settings_group_player">Player</string>
+    <string name="settings_group_sound">Som</string>
+    <string name="settings_group_content">Conteúdo</string>
+    <string name="settings_page_covers">Capas e animações</string>
+    <string name="settings_page_covers_sub">Capas animadas, vídeos de artistas e clipes do feed</string>
+    <string name="settings_page_home">Início</string>
+    <string name="settings_page_home_sub">Cabeçalho, seções, cartões e tela inicial</string>
+    <string name="settings_page_results">Resultados da busca</string>
+    <string name="settings_page_results_sub">Ocultar reenvios, vídeos e Shorts</string>
+    <string name="settings_page_history">Histórico</string>
+    <string name="settings_page_history_sub">Pausar histórico de reprodução e de busca</string>
 </resources>

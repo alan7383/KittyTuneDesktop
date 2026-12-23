@@ -1346,7 +1346,6 @@
     <string name="settings_cat_behavior">Davranış</string>
     <string name="settings_cat_playback">Çalma</string>
     <string name="settings_title">Ayarlar</string>
-    <string name="settings_tab_sources">Kaynaklar</string>
     <string name="setup_discord_connected">Bağlandı</string>
     <string name="setup_discord_disconnect">Bağlantıyı Kes</string>
     <string name="setup_discord_rpc">Discord Rich Presence</string>
@@ -2151,8 +2150,6 @@
     <string name="tidal_web_login">TIDAL Web girişi</string>
     <string name="tidal_web_login_desc">WebView üzerinden TIDAL ile giriş yap. KittyTune, yüksek kaliteli yayın için kullanılan TIDAL çerezlerini ve tarayıcı kimlik doğrulama jetonlarını kaydeder.</string>
     <string name="volume_title">Ses Düzeyi</string>
-    <string name="settings_cat_interface">Arayüz</string>
-    <string name="settings_cat_misc">Çeşitli</string>
     <string name="settings_page_themes">Tema ve renkler</string>
     <string name="settings_page_themes_sub">Açık veya koyu, Material 3 stilleri, kendi renklerin</string>
     <string name="settings_page_player">Oynatıcı</string>
@@ -2288,9 +2285,6 @@
     <string name="player_button_shuffle_desc">Parça karıştırmayı etkinleştir veya devre dışı bırak</string>
     <string name="player_button_repeat">Tekrarla</string>
     <string name="player_button_repeat_desc">Çalan şarkıyı veya tüm sırayı tekrarla</string>
-    <string name="player_advanced_title">Denetimler ve Duyarlılık</string>
-    <string name="player_advanced_desc">Fare tekerleği sarma hassasiyeti ve kontrolleri</string>
-    <string name="pref_seek_wheel">Tekerlek çentiği başına sarma adımı</string>
     <string name="stats_style_overview">Genel Bakış</string>
     <string name="stats_style_compact">Kompakt</string>
     <string name="stats_style_story">Özet</string>
@@ -2376,7 +2370,7 @@
     <string name="settings_audio_sleep_sub">Yavaşça kısılma süresi ve uyku seçenekleri</string>
 
     <string name="sources_services_sub">SoundCloud, Qobuz, TIDAL, Deezer, VK</string>
-    <string name="sources_order_sub">Sağlayıcı öncelik sırası ve müzik içe aktarma</string>
+    <string name="sources_order_sub">Sağlayıcı sırası, kısıtlı parçalar ve müzik içe aktarma</string>
     <string name="lyrics_sources_title">Şarkı Sözü Sağlayıcıları</string>
     <string name="lyrics_sources_sub">Sıralama ve etkin şarkı sözü kaynakları</string>
 
@@ -2397,7 +2391,6 @@
     <string name="network_zapret_sub">Uygulama içi DPI bypass, VPN veya proxy gerekmez</string>
     <string name="zapret_title">Zapret</string>
 
-    <string name="misc_general_sub">Dil, başlangıç ekranı ve güncellemeler</string>
     <string name="misc_discord_sub">Ne dinlediğini Discord\'da göster</string>
     <string name="lyrics_search_now_showing">Şu an gösterilen: %1$s</string>
     <string name="lyrics_search_progress">%1$d bulundu, %2$d kaynakta arama sürüyor</string>
@@ -4458,7 +4451,7 @@
     <string name="theme_palettes_less">Daha az göster</string>
     <string name="theme_active">Kullanımda</string>
     <string name="settings_page_display">Görünüm</string>
-    <string name="settings_page_display_sub">Pencere, metin boyutu, yazı tipi, simge, kapaklar ve ana sayfa</string>
+    <string name="settings_page_display_sub">Pencere, metin boyutu, yazı tipi ve simge</string>
     <string name="theme_mode_title">Parlaklık</string>
     <string name="theme_source_title">Renkler nereden geliyor</string>
     <string name="theme_source_own">Bir renk</string>
@@ -4572,4 +4565,21 @@
     <string name="translation_error_response">%1$s okunamayan bir yanıt gönderdi. Tekrar dene.</string>
     <string name="translation_error_incomplete">%1$s bazı satırları atladı. Kalanı için tekrar dene.</string>
     <string name="translation_error_failed">%1$s bunu yapamadı. Tekrar dene.</string>
+    <string name="settings_cat_home">Ana sayfa ve gezinme</string>
+    <string name="settings_cat_player">Oynatıcı ve sözler</string>
+    <string name="settings_cat_sound">Çalma ve ses</string>
+    <string name="settings_cat_sources">Hesaplar ve kaynaklar</string>
+    <string name="settings_cat_content">İçerik ve gizlilik</string>
+    <string name="settings_cat_network">Ağ</string>
+    <string name="settings_group_player">Oynatıcı</string>
+    <string name="settings_group_sound">Ses</string>
+    <string name="settings_group_content">İçerik</string>
+    <string name="settings_page_covers">Kapaklar ve animasyonlar</string>
+    <string name="settings_page_covers_sub">Hareketli kapaklar, sanatçı videoları ve akış klipleri</string>
+    <string name="settings_page_home">Ana sayfa</string>
+    <string name="settings_page_home_sub">Üst bölüm, bölümler, kartlar ve başlangıç ekranı</string>
+    <string name="settings_page_results">Arama sonuçları</string>
+    <string name="settings_page_results_sub">Yeniden yüklemeleri, videoları ve Shorts\'u gizle</string>
+    <string name="settings_page_history">Geçmiş</string>
+    <string name="settings_page_history_sub">Dinleme ve arama geçmişini duraklat</string>
 </resources>

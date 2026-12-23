@@ -47,7 +47,7 @@ import sh.calvin.reorderable.ReorderableColumn
 import androidx.compose.material3.IconButtonDefaults
 
 /**
- * Interface → Left panel: how it behaves, which destinations it lists and in what order, and the
+ * Home and navigation → Left panel: how it behaves, which destinations it lists and in what order, and the
  * library's own buttons and tiles.
  */
 @Composable
@@ -294,7 +294,7 @@ private suspend fun pickImageFile(title: String): java.io.File? =
         com.alananasss.kittytune.core.NativeFileDialog.FileType(title, listOf("png", "jpg", "jpeg", "webp", "gif", "bmp")),
     )
 
-/** Interface → Right panel: which tabs the now-playing panel has and which half it opens on. */
+/** Home and navigation → Right panel: which tabs the now-playing panel has and which half it opens on. */
 @Composable
 fun RightPanelSettingsPage() {
     val prefs = remember { PlayerPreferences() }
@@ -421,7 +421,7 @@ private fun miniPlayerControlsSideLabel(side: MiniPlayerControlsSide): String = 
     MiniPlayerControlsSide.END -> str("full_player_align_right")
 }
 
-/** Interface → Mini player: the same grouped cards as every other settings page. */
+/** Player and lyrics → Mini player: the same grouped cards as every other settings page. */
 @Composable
 fun MiniPlayerSettingsPage() {
     val prefs = remember { PlayerPreferences() }

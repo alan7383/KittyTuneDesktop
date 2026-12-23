@@ -219,12 +219,7 @@ fun Sidebar(
                             when {
                                 isSearchRow -> homeViewModel?.activateSearch()
                                 isHomeRow -> homeViewModel?.clearSearch()
-                                isPetRow -> com.alananasss.kittytune.ui.profile.SettingsNavigation.go(
-                                    com.alananasss.kittytune.ui.profile.SettingsPlace(
-                                        com.alananasss.kittytune.ui.profile.SettingsCategory.INTERFACE,
-                                        listOf(com.alananasss.kittytune.ui.profile.SettingsSubPage.PET),
-                                    )
-                                )
+                                isPetRow -> com.alananasss.kittytune.ui.profile.SettingsNavigation.go(com.alananasss.kittytune.ui.profile.SettingsSubPage.PET.place)
                             }
                             if (currentRoute != destination.route) {
                                 navController.navigate(destination.route) { launchSingleTop = true }

@@ -1361,7 +1361,6 @@
     <string name="settings_cat_behavior">Behavior</string>
     <string name="settings_cat_playback">Playback</string>
     <string name="settings_title">Settings</string>
-    <string name="settings_tab_sources">Sources</string>
     <string name="setup_discord_connected">Connected</string>
     <string name="setup_discord_disconnect">Disconnect</string>
     <string name="setup_discord_rpc">Discord Rich Presence</string>
@@ -2173,8 +2172,6 @@
     <string name="tidal_web_login">TIDAL Web Login</string>
     <string name="tidal_web_login_desc">Log in to TIDAL in a WebView. KittyTune saves your TIDAL cookies and browser auth tokens for high quality streaming.</string>
     <string name="volume_title">Volume</string>
-    <string name="settings_cat_interface">Interface</string>
-    <string name="settings_cat_misc">Other</string>
     <string name="settings_page_themes">Theme and colours</string>
     <string name="settings_page_themes_sub">Light or dark, Material 3 styles, your own colours</string>
     <string name="settings_page_player">Player design</string>
@@ -2310,9 +2307,6 @@
     <string name="player_button_shuffle_desc">Enable or disable track shuffle</string>
     <string name="player_button_repeat">Repeat</string>
     <string name="player_button_repeat_desc">Repeat current song or entire queue</string>
-    <string name="player_advanced_title">Advanced Controls</string>
-    <string name="player_advanced_desc">Mouse wheel scrubbing sensitivity and controls</string>
-    <string name="pref_seek_wheel">Seek step per wheel notch</string>
     <string name="stats_style_overview">Overview</string>
     <string name="stats_style_compact">Compact</string>
     <string name="stats_style_story">Recap</string>
@@ -2398,7 +2392,7 @@
     <string name="settings_audio_sleep_sub">Fade out duration and sleep options</string>
 
     <string name="sources_services_sub">SoundCloud, Qobuz, TIDAL, Deezer, Yandex</string>
-    <string name="sources_order_sub">Provider priority order and music import</string>
+    <string name="sources_order_sub">Provider priority, restricted tracks and music import</string>
     <string name="lyrics_sources_title">Lyrics Providers</string>
     <string name="lyrics_sources_sub">Order and enabled lyrics sources</string>
 
@@ -2419,7 +2413,6 @@
     <string name="network_zapret_sub">Circumvent traffic restrictions and DPI</string>
     <string name="zapret_title">Zapret</string>
 
-    <string name="misc_general_sub">Language, startup screen and updates</string>
     <string name="misc_discord_sub">Show what you are listening to on Discord</string>
     <string name="lyrics_search_now_showing">Now showing: %1$s</string>
     <string name="lyrics_search_progress">%1$d found, %2$d sources still searching</string>
@@ -4466,7 +4459,7 @@
     <string name="theme_palettes_less">Show fewer</string>
     <string name="theme_active">In use</string>
     <string name="settings_page_display">Display</string>
-    <string name="settings_page_display_sub">Window, text size, font, icon, covers and home screen</string>
+    <string name="settings_page_display_sub">Window, text size, font and icon</string>
     <string name="theme_mode_title">Brightness</string>
     <string name="theme_source_title">Where the colours come from</string>
     <string name="theme_source_own">A colour</string>
@@ -4580,4 +4573,21 @@
     <string name="translation_error_response">%1$s sent an answer that could not be read. Try again.</string>
     <string name="translation_error_incomplete">%1$s left some lines out. Try again to get the rest.</string>
     <string name="translation_error_failed">%1$s could not do it. Try again.</string>
+    <string name="settings_cat_home">Home and navigation</string>
+    <string name="settings_cat_player">Player and lyrics</string>
+    <string name="settings_cat_sound">Playback and sound</string>
+    <string name="settings_cat_sources">Accounts and sources</string>
+    <string name="settings_cat_content">Content and privacy</string>
+    <string name="settings_cat_network">Network</string>
+    <string name="settings_group_player">Player</string>
+    <string name="settings_group_sound">Sound</string>
+    <string name="settings_group_content">Content</string>
+    <string name="settings_page_covers">Covers and animations</string>
+    <string name="settings_page_covers_sub">Animated covers, artist videos and feed clips</string>
+    <string name="settings_page_home">Home screen</string>
+    <string name="settings_page_home_sub">Header, sections, cards and start screen</string>
+    <string name="settings_page_results">Search results</string>
+    <string name="settings_page_results_sub">Hide re-uploads, videos and Shorts</string>
+    <string name="settings_page_history">History</string>
+    <string name="settings_page_history_sub">Pause listening and search history</string>
 </resources>

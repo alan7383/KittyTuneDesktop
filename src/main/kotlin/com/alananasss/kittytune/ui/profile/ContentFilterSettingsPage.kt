@@ -117,7 +117,7 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * Settings → Misc → Filtered Content: Desktop port of Android's BlockedContentSettingsScreen.
+ * Settings → Content and privacy → Filtered Content: Desktop port of Android's BlockedContentSettingsScreen.
  *
  * Provides a desktop-tailored layout with:
  * - Segmented tabs for AI Music Detector, Hidden Tracks, and Blocked Artists with live counts.

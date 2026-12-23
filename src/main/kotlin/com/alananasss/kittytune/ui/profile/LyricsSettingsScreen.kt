@@ -84,7 +84,6 @@ import com.alananasss.kittytune.ui.common.Slider
         var provider by remember { mutableStateOf(playerViewModel.lyricsProvider) }
         var showProviderDialog by remember { mutableStateOf(false) }
 
-        var showLangDialog by remember { mutableStateOf(false) }
         var showPaxsenixKeyDialog by remember { mutableStateOf(false) }
         var paxsenixKeyInput by remember { mutableStateOf(prefs.getPaxsenixApiKey()) }
         var showProviderOrderDialog by remember { mutableStateOf(false) }
@@ -132,8 +131,6 @@ import com.alananasss.kittytune.ui.common.Slider
                 confirmButton = { TextButton(shapes = ButtonDefaults.shapes(), onClick = { showProviderDialog = false }) { Text(str("btn_cancel")) } }
             )
         }
-
-        if (showLangDialog) TranslationLanguagePicker(playerViewModel) { showLangDialog = false }
 
         if (showPaxsenixKeyDialog) {
             var tempKey by remember { mutableStateOf(paxsenixKeyInput) }
@@ -707,16 +704,6 @@ import com.alananasss.kittytune.ui.common.Slider
                         add { shape ->
                             SettingsItem(
                                 shape = shape,
-                                title = str("pref_lyrics_translation_lang"),
-                                highlightKey = "pref_lyrics_translation_lang",
-                                icon = Icons.Rounded.Language,
-                                subtitle = TranslationLanguages.nameOf(playerViewModel.lyricsTranslationLang),
-                                onClick = { showLangDialog = true }
-                            )
-                        }
-                        add { shape ->
-                            SettingsItem(
-                                shape = shape,
                                 title = str("pref_lyrics_reset_typography"),
                                 highlightKey = "pref_lyrics_reset_typography",
                                 icon = Icons.Rounded.RestartAlt,
@@ -732,8 +719,6 @@ import com.alananasss.kittytune.ui.common.Slider
                 LyricsModeGroup(
                     mode = LyricsSurfaceMode.FULLSCREEN,
                     playerViewModel = playerViewModel,
-                    screensaverEnabled = playerViewModel.fullPlayerScreensaverEnabled,
-                    onScreensaverChange = { playerViewModel.updateFullPlayerScreensaverEnabled(it) },
                     onOpenFontDialog = { dialogMode = LyricsSurfaceMode.FULLSCREEN; showLyricsFontDialog = true },
                     onOpenAlignmentDialog = { dialogMode = LyricsSurfaceMode.FULLSCREEN; showAlignmentDialog = true },
                     onOpenFontSizeDialog = { dialogMode = LyricsSurfaceMode.FULLSCREEN; showFontSizeDialog = true },
@@ -745,7 +730,6 @@ import com.alananasss.kittytune.ui.common.Slider
                     onOpenGlowFactorDialog = { dialogMode = LyricsSurfaceMode.FULLSCREEN; showGlowFactorDialog = true },
                     onOpenFillTransitionDialog = { dialogMode = LyricsSurfaceMode.FULLSCREEN; showFillTransitionDialog = true },
                     onOpenInstrumentalDialog = { dialogMode = LyricsSurfaceMode.FULLSCREEN; showInstrumentalDialog = true },
-                    onOpenTranslationLangDialog = { showLangDialog = true },
                 )
             }
 
@@ -753,8 +737,6 @@ import com.alananasss.kittytune.ui.common.Slider
                 LyricsModeGroup(
                     mode = LyricsSurfaceMode.CENTRAL,
                     playerViewModel = playerViewModel,
-                    screensaverEnabled = null,
-                    onScreensaverChange = {},
                     onOpenFontDialog = { dialogMode = LyricsSurfaceMode.CENTRAL; showLyricsFontDialog = true },
                     onOpenCentralPositionDialog = { showCentralPositionDialog = true },
                     onOpenAlignmentDialog = { dialogMode = LyricsSurfaceMode.CENTRAL; showAlignmentDialog = true },
@@ -767,7 +749,6 @@ import com.alananasss.kittytune.ui.common.Slider
                     onOpenGlowFactorDialog = { dialogMode = LyricsSurfaceMode.CENTRAL; showGlowFactorDialog = true },
                     onOpenFillTransitionDialog = { dialogMode = LyricsSurfaceMode.CENTRAL; showFillTransitionDialog = true },
                     onOpenInstrumentalDialog = { dialogMode = LyricsSurfaceMode.CENTRAL; showInstrumentalDialog = true },
-                    onOpenTranslationLangDialog = { showLangDialog = true },
                 )
             }
 
@@ -775,8 +756,6 @@ import com.alananasss.kittytune.ui.common.Slider
                 LyricsModeGroup(
                     mode = LyricsSurfaceMode.SIDEBAR,
                     playerViewModel = playerViewModel,
-                    screensaverEnabled = null,
-                    onScreensaverChange = {},
                     onOpenFontDialog = { dialogMode = LyricsSurfaceMode.SIDEBAR; showLyricsFontDialog = true },
                     onOpenAlignmentDialog = { dialogMode = LyricsSurfaceMode.SIDEBAR; showAlignmentDialog = true },
                     onOpenFontSizeDialog = { dialogMode = LyricsSurfaceMode.SIDEBAR; showFontSizeDialog = true },
@@ -788,7 +767,6 @@ import com.alananasss.kittytune.ui.common.Slider
                     onOpenGlowFactorDialog = { dialogMode = LyricsSurfaceMode.SIDEBAR; showGlowFactorDialog = true },
                     onOpenFillTransitionDialog = { dialogMode = LyricsSurfaceMode.SIDEBAR; showFillTransitionDialog = true },
                     onOpenInstrumentalDialog = { dialogMode = LyricsSurfaceMode.SIDEBAR; showInstrumentalDialog = true },
-                    onOpenTranslationLangDialog = { showLangDialog = true },
                 )
             }
 
@@ -884,8 +862,6 @@ enum class LyricsSettingsPage { OVERVIEW, FULLSCREEN, CENTRAL, SIDEBAR, SOURCES 
 private fun LyricsModeGroup(
     mode: LyricsSurfaceMode,
     playerViewModel: PlayerViewModel,
-    screensaverEnabled: Boolean?,
-    onScreensaverChange: (Boolean) -> Unit,
     onOpenFontDialog: () -> Unit,
     onOpenCentralPositionDialog: (() -> Unit)? = null,
     onOpenAlignmentDialog: () -> Unit,
@@ -898,7 +874,6 @@ private fun LyricsModeGroup(
     onOpenGlowFactorDialog: () -> Unit,
     onOpenFillTransitionDialog: () -> Unit,
     onOpenInstrumentalDialog: () -> Unit,
-    onOpenTranslationLangDialog: () -> Unit,
 ) {
     val isFS = mode == LyricsSurfaceMode.FULLSCREEN
     val isSB = mode == LyricsSurfaceMode.SIDEBAR
@@ -927,18 +902,6 @@ private fun LyricsModeGroup(
     SettingsGroup(
         title = str("settings_cat_appearance"),
         items = buildList {
-            if (screensaverEnabled != null) add { shape ->
-                SettingsItem(
-                    shape = shape,
-                    title = str("pref_screensaver_title"),
-                    icon = Icons.Rounded.DarkMode,
-                    subtitle = str("pref_screensaver_desc"),
-                    hasSwitch = true,
-                    switchState = screensaverEnabled,
-                    onSwitchChange = onScreensaverChange,
-                    highlightKey = "pref_screensaver",
-                )
-            }
             add { shape ->
                 SettingsItem(
                     shape = shape,
@@ -1221,20 +1184,11 @@ private fun LyricsModeGroup(
             if (translation) add { shape ->
                 SettingsItem(
                     shape = shape,
-                    title = str("pref_lyrics_translation_lang"),
-                    highlightKey = "pref_lyrics_translation_lang",
+                    title = str("translation_settings_title"),
                     icon = Icons.Rounded.Language,
-                    subtitle = TranslationLanguages.nameOf(playerViewModel.lyricsTranslationLang),
-                    onClick = onOpenTranslationLangDialog,
-                )
-            }
-            if (translation) add { shape ->
-                SettingsItem(
-                    shape = shape,
-                    title = str("translation_provider"),
-                    icon = Icons.Rounded.SmartToy,
-                    subtitle = TranslationSettings.config.collectAsState().value.provider.label,
-                    onClick = { SettingsNavigation.go(SettingsSubPage.SOURCES_TRANSLATION.place) },
+                    subtitle = TranslationLanguages.nameOf(playerViewModel.lyricsTranslationLang) + " · " +
+                        TranslationSettings.config.collectAsState().value.provider.label,
+                    onClick = { SettingsNavigation.go(SettingsSubPage.TRANSLATION.place) },
                 )
             }
         },

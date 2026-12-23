@@ -1373,7 +1373,6 @@
     <string name="settings_cat_behavior">Поведение</string>
     <string name="settings_cat_playback">Воспроизведение</string>
     <string name="settings_title">Настройки</string>
-    <string name="settings_tab_sources">Источники</string>
     <string name="setup_discord_connected">Подключено</string>
     <string name="setup_discord_disconnect">Отключить</string>
     <string name="setup_discord_rpc">Discord Rich Presence</string>
@@ -2177,8 +2176,6 @@
     <string name="tidal_web_login">Вход через TIDAL Web</string>
     <string name="tidal_web_login_desc">Войдите в TIDAL через WebView. KittyTune сохраняет cookie и токены аутентификации TIDAL для высококачественного стриминга.</string>
     <string name="volume_title">Громкость</string>
-    <string name="settings_cat_interface">Интерфейс</string>
-    <string name="settings_cat_misc">Разное</string>
     <string name="settings_page_themes">Тема и цвета</string>
     <string name="settings_page_themes_sub">Светлая или тёмная, стили Material 3, свои цвета</string>
     <string name="settings_page_player">Дизайн плеера</string>
@@ -2307,9 +2304,6 @@
     <string name="player_button_shuffle_desc">Включение или отключение перемешивания треков</string>
     <string name="player_button_repeat">Повтор</string>
     <string name="player_button_repeat_desc">Повторять один трек или весь список воспроизведения</string>
-    <string name="player_advanced_title">Расширенное управление</string>
-    <string name="player_advanced_desc">Чувствительность прокрутки колесиком мыши</string>
-    <string name="pref_seek_wheel">Шаг перемотки колёсиком</string>
     <string name="stats_style_overview">Обзор</string>
     <string name="stats_style_compact">Компактный</string>
     <string name="stats_style_story">Сводка</string>
@@ -2395,7 +2389,7 @@
     <string name="settings_audio_sleep_sub">Длительность затухания и параметры сна</string>
 
     <string name="sources_services_sub">SoundCloud, Qobuz, TIDAL, Deezer, Яндекс</string>
-    <string name="sources_order_sub">Порядок приоритета и импорт музыки</string>
+    <string name="sources_order_sub">Порядок приоритета, ограниченные треки и импорт музыки</string>
     <string name="lyrics_sources_title">Провайдеры текста</string>
     <string name="lyrics_sources_sub">Порядок и включенные источники текстов песен</string>
 
@@ -2416,7 +2410,6 @@
     <string name="network_zapret_sub">Обход ограничений трафика и DPI</string>
     <string name="zapret_title">Zapret</string>
 
-    <string name="misc_general_sub">Язык, начальный экран и обновления</string>
     <string name="misc_discord_sub">Отображение играющего трека в Discord</string>
     <string name="lyrics_search_now_showing">Сейчас: %1$s</string>
     <string name="lyrics_search_progress">Найдено %1$d, ещё ищут источников: %2$d</string>
@@ -4506,7 +4499,7 @@
     <string name="theme_palettes_less">Свернуть</string>
     <string name="theme_active">Используется</string>
     <string name="settings_page_display">Отображение</string>
-    <string name="settings_page_display_sub">Окно, размер текста, шрифт, иконка, обложки и главная</string>
+    <string name="settings_page_display_sub">Окно, размер текста, шрифт и иконка</string>
     <string name="theme_mode_title">Яркость</string>
     <string name="theme_source_title">Откуда берутся цвета</string>
     <string name="theme_source_own">Цвет</string>
@@ -4620,4 +4613,21 @@
     <string name="translation_error_response">%1$s прислал нечитаемый ответ. Попробуйте снова.</string>
     <string name="translation_error_incomplete">%1$s пропустил часть строк. Попробуйте снова, чтобы получить остальные.</string>
     <string name="translation_error_failed">%1$s не справился. Попробуйте снова.</string>
+    <string name="settings_cat_home">Главная и навигация</string>
+    <string name="settings_cat_player">Плеер и тексты</string>
+    <string name="settings_cat_sound">Воспроизведение и звук</string>
+    <string name="settings_cat_sources">Аккаунты и источники</string>
+    <string name="settings_cat_content">Контент и приватность</string>
+    <string name="settings_cat_network">Сеть</string>
+    <string name="settings_group_player">Плеер</string>
+    <string name="settings_group_sound">Звук</string>
+    <string name="settings_group_content">Контент</string>
+    <string name="settings_page_covers">Обложки и анимация</string>
+    <string name="settings_page_covers_sub">Анимированные обложки, видео артистов и клипы в ленте</string>
+    <string name="settings_page_home">Главный экран</string>
+    <string name="settings_page_home_sub">Шапка, разделы, карточки и начальный экран</string>
+    <string name="settings_page_results">Результаты поиска</string>
+    <string name="settings_page_results_sub">Скрывать перезаливы, видео и Shorts</string>
+    <string name="settings_page_history">История</string>
+    <string name="settings_page_history_sub">Приостановить историю прослушиваний и поиска</string>
 </resources>

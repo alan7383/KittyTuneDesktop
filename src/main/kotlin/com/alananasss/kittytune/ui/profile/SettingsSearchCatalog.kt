@@ -51,8 +51,9 @@ internal fun buildSettingsSearchCatalog(os: String): List<SettingsSearchEntry> =
     val windows = os.startsWith("Windows", ignoreCase = true)
     for (category in SettingsCategory.entries) {
         add(SettingsSearchEntry(category.titleKey, SettingsPlace(category), highlightKey = null, aliases = when (category) {
-            SettingsCategory.INTERFACE -> listOf("UI", "appearance", "apparence")
-            SettingsCategory.MISC -> listOf("general", "options")
+            SettingsCategory.APPEARANCE -> listOf("UI", "interface", "look")
+            SettingsCategory.GENERAL -> listOf("other", "misc", "options", "divers")
+            SettingsCategory.PRIVACY -> listOf("privacy", "confidentialité")
             SettingsCategory.CREDITS -> listOf("about", "authors", "team")
             else -> emptyList()
         }))
@@ -65,7 +66,7 @@ internal fun buildSettingsSearchCatalog(os: String): List<SettingsSearchEntry> =
             SOURCES_SERVICES -> listOf("streaming services", "providers")
             PRIVACY_TELEMETRY -> listOf("soundcloud", "wrapped", "telemetry", "télémétrie", "privacy", "confidentialité", "stats", "plays", "écoutes")
             AUDIO_KARAOKE -> listOf("karaoke", "vocal remover", "stems", "instrumental")
-            MISC_DRM -> listOf("drm", "protected tracks", "license", "CDM", if (windows) "PlayReady" else "Widevine")
+            SOURCES_DRM -> listOf("drm", "protected tracks", "license", "CDM", if (windows) "PlayReady" else "Widevine")
             else -> emptyList()
         }))
     }
@@ -77,6 +78,18 @@ internal fun buildSettingsSearchCatalog(os: String): List<SettingsSearchEntry> =
             icon = Icons.Rounded.TextFields, aliases = listOf("app font", "typeface", "typography", "police application", "typographie", "шрифт"),
         )
         control("pref_app_icon", icon = Icons.Rounded.Apps, aliases = listOf("application icon", "app logo", "icône application"))
+        if (windows) control(
+            "pref_themed_title_bar",
+            "pref_title_bar_style_sub",
+            aliases = listOf("title bar", "barre de titre", "window", "fenêtre", "material", "macos", "traffic lights", "pastilles", "chrome"),
+        )
+        control("font_add", groupKey = "pref_font", aliases = listOf("import font", "custom font", "ttf", "otf"))
+        control("dialog_font_settings_title", groupKey = "pref_font", aliases = listOf("variable font", "font axes"))
+        for (axis in listOf("weight", "width", "slant", "roundness")) {
+            control("dialog_font_$axis", groupKey = "dialog_font_settings_title")
+        }
+    }
+    controls(COVERS.place) {
         control(
             "pref_animated_covers",
             "pref_animated_covers_desc",
@@ -101,6 +114,8 @@ internal fun buildSettingsSearchCatalog(os: String): List<SettingsSearchEntry> =
             icon = Icons.Rounded.AccountCircle,
             aliases = listOf("artist", "artiste", "artistes", "profile", "profiles", "profil", "profils", "anime", "animé", "animés", "animated", "video", "анимированные профили"),
         )
+    }
+    controls(HOME_SCREEN.place) {
         control(
             "home_customizer_title",
             "home_customizer_settings_desc",
@@ -114,16 +129,22 @@ internal fun buildSettingsSearchCatalog(os: String): List<SettingsSearchEntry> =
                 "главная", "настроить", "порядок", "скрыть", "разделы",
             ),
         )
+        control("pref_start_screen", icon = Icons.Rounded.Home, aliases = listOf("start screen", "home", "library", "стартовый экран"))
+        // The cards are switched in the customizer itself.
         control(
             "wave_title",
             "pref_home_my_wave_desc",
             highlightKey = "pref_home_my_wave",
+            groupKey = "home_customizer_title",
+            route = "home_design",
             icon = Icons.Rounded.Waves,
             aliases = listOf("my wave", "wave", "mywave", "home", "cards", "vague", "accueil", "cartes", "волна", "главный экран"),
         )
         control(
             "pref_home_charts",
             "pref_home_charts_desc",
+            groupKey = "home_customizer_title",
+            route = "home_design",
             icon = Icons.Rounded.Leaderboard,
             aliases = listOf("charts", "chart", "top", "home", "cards", "classements", "accueil", "cartes", "чарты", "главный экран"),
         )
@@ -131,6 +152,8 @@ internal fun buildSettingsSearchCatalog(os: String): List<SettingsSearchEntry> =
             "listening_stats_title",
             "pref_home_listening_stats_desc",
             highlightKey = "pref_home_listening_stats",
+            groupKey = "home_customizer_title",
+            route = "home_design",
             icon = Icons.Rounded.BarChart,
             aliases = listOf("listening stats", "stats", "statistics", "home", "cards", "statistiques", "écoute", "accueil", "cartes", "статистика", "главный экран"),
         )
@@ -138,19 +161,11 @@ internal fun buildSettingsSearchCatalog(os: String): List<SettingsSearchEntry> =
             "mix_title",
             "pref_home_your_mix_desc",
             highlightKey = "pref_home_your_mix",
+            groupKey = "home_customizer_title",
+            route = "home_design",
             icon = Icons.Rounded.AutoAwesome,
             aliases = listOf("mix", "your mix", "personalized", "home", "cards", "ton mix", "personnalisé", "accueil", "cartes", "микс", "персональный микс"),
         )
-        if (windows) control(
-            "pref_themed_title_bar",
-            "pref_title_bar_style_sub",
-            aliases = listOf("title bar", "barre de titre", "window", "fenêtre", "material", "macos", "traffic lights", "pastilles", "chrome"),
-        )
-        control("font_add", groupKey = "pref_font", aliases = listOf("import font", "custom font", "ttf", "otf"))
-        control("dialog_font_settings_title", groupKey = "pref_font", aliases = listOf("variable font", "font axes"))
-        for (axis in listOf("weight", "width", "slant", "roundness")) {
-            control("dialog_font_$axis", groupKey = "dialog_font_settings_title")
-        }
     }
     controls(THEMES.place) {
         control(
@@ -180,6 +195,12 @@ internal fun buildSettingsSearchCatalog(os: String): List<SettingsSearchEntry> =
         control("my_themes_save_title", "my_themes_save_sub", aliases = listOf("preset", "export theme", "import theme"))
     }
     controls(PLAYER.place) {
+        control(
+            "pref_show_codec_on_player",
+            "pref_show_codec_on_player_sub",
+            icon = Icons.Rounded.GraphicEq,
+            aliases = listOf("codec", "badge", "bitrate", "FLAC", "Opus", "AAC"),
+        )
         control(
             "pref_full_player_source_title",
             "pref_full_player_source_desc",
@@ -219,7 +240,6 @@ internal fun buildSettingsSearchCatalog(os: String): List<SettingsSearchEntry> =
         control("volume_style_title", groupKey = "pref_volume_slider_title")
         control("pref_vertical_volume_slider", aliasKeys = listOf("pref_volume_slider_title", "volume_horizontal", "volume_vertical"))
         control("pref_show_remaining_time", "pref_show_remaining_time_desc")
-        control("pref_seek_wheel", groupKey = "player_advanced_title")
         control("screensaver_timeout_title", aliasKeys = listOf("pref_screensaver_title"))
         control("full_player_cover_feather_amount", aliasKeys = listOf("full_player_cover_feather"))
         control("player_buttons_title", "player_buttons_desc")
@@ -302,19 +322,9 @@ internal fun buildSettingsSearchCatalog(os: String): List<SettingsSearchEntry> =
         )
         control("pref_lyrics_one_line_idle_note", "pref_lyrics_one_line_idle_note_sub")
         control("pref_lyrics_hide_section_tags", "pref_lyrics_hide_section_tags_sub")
-        control("pref_lyrics_translation_lang")
     }
     listOf(LYRICS_FULLSCREEN.place, LYRICS_CENTRAL.place, LYRICS_SIDEBAR.place).forEach { modePlace ->
         controls(modePlace) {
-            if (modePlace == LYRICS_FULLSCREEN.place) {
-                control(
-                    "pref_screensaver_title",
-                    "pref_screensaver_desc",
-                    highlightKey = "pref_screensaver",
-                    icon = Icons.Rounded.DarkMode,
-                    aliases = listOf("screensaver", "écran de veille", "veille", "sleep", "dim", "fullscreen", "plein écran", "заставка", "экранная заставка"),
-                )
-            }
             control("pref_lyrics_font_title", icon = Icons.Rounded.TextFields, aliasKeys = listOf("pref_lyrics_font_apple", "pref_lyrics_font_app_default"))
             control("pref_lyrics_line_blur_title", "pref_lyrics_line_blur_desc")
             if (modePlace == LYRICS_CENTRAL.place) {
@@ -472,24 +482,14 @@ internal fun buildSettingsSearchCatalog(os: String): List<SettingsSearchEntry> =
             aliases = listOf("position", "save position", "reprendre", "sauvegarder la position", "сохранять позицию"),
         )
         control(
-            "pref_youtube_fallback",
-            "pref_youtube_fallback_sub",
-            icon = Icons.Rounded.SmartDisplay,
-            aliases = listOf("youtube", "fallback", "secours", "alternative", "ютуб"),
-        )
-        control(
             "pref_precise_speed",
             "pref_precise_speed_sub",
             icon = Icons.Rounded.Speed,
             aliases = listOf("speed", "vitesse", "précise", "tempo", "rate", "точная скорость"),
         )
-        control("pref_hide_video_songs", "pref_hide_video_songs_sub", icon = Icons.Rounded.VisibilityOff)
-        control("pref_hide_youtube_shorts", "pref_hide_youtube_shorts_sub", icon = Icons.Rounded.VisibilityOff)
         control("pref_seek_wheel_step", icon = Icons.Rounded.FastForward, aliases = listOf("seek", "wheel", "колесико", "перемотка"))
         control("pref_skip_silence", "pref_skip_silence_sub", icon = Icons.Rounded.FastForward)
         control("pref_instant_skip_silence", "pref_instant_skip_silence_sub", icon = Icons.Rounded.FastForward)
-        control("pref_pause_listen_history", "pref_pause_listen_history_sub", icon = Icons.Rounded.PlayArrow)
-        control("pref_pause_search_history", "pref_pause_search_history_sub", icon = Icons.Rounded.Search)
     }
     controls(AUDIO_QUALITY.place) {
         control("pref_audio_device_title", icon = Icons.Rounded.Speaker, aliases = listOf("device", "speaker", "output", "устройство", "вывод"))
@@ -626,6 +626,12 @@ internal fun buildSettingsSearchCatalog(os: String): List<SettingsSearchEntry> =
         }
     }
     controls(SOURCES_ORDER.place) {
+        control(
+            "pref_youtube_fallback",
+            "pref_youtube_fallback_sub",
+            icon = Icons.Rounded.SmartDisplay,
+            aliases = listOf("youtube", "fallback", "secours", "alternative", "ютуб"),
+        )
         control("provider_order", highlightKey = null, icon = Icons.Rounded.SwapVert,
             aliases = listOf("provider order", "priority", "ordre", "приоритет", "порядок"),
             route = "provider_order")
@@ -643,13 +649,13 @@ internal fun buildSettingsSearchCatalog(os: String): List<SettingsSearchEntry> =
             route = "music_import",
         )
     }
-    controls(SOURCES_LYRICS.place) {
+    controls(LYRICS_SOURCES.place) {
         control("pref_lyrics_local", "pref_lyrics_local_sub")
         control("pref_lyrics_provider_title")
         control("pref_lyrics_order", "pref_lyrics_order_sub")
         control("pref_lyrics_paxsenix_key", "pref_lyrics_paxsenix_key_sub")
     }
-    controls(SOURCES_TRANSLATION.place) {
+    controls(TRANSLATION.place) {
         control("translation_provider", aliasKeys = listOf("translation_key", "translation_model", "translation_signin"), aliases = listOf("google translate", "deepl", "openrouter", "openai", "chatgpt", "claude", "gemini", "ai"))
         control("translation_test", "translation_test_sub")
         control("translation_language")
@@ -736,7 +742,7 @@ internal fun buildSettingsSearchCatalog(os: String): List<SettingsSearchEntry> =
         control("zapret_add_blocked")
         control("zapret_remove_own")
     }
-    controls(MISC_GENERAL.place) {
+    controls(SettingsPlace(SettingsCategory.GENERAL)) {
         control(
             "pref_playlist_overflow_parts",
             "settings_experimental_title",
@@ -750,27 +756,14 @@ internal fun buildSettingsSearchCatalog(os: String): List<SettingsSearchEntry> =
             aliases = listOf("setup", "onboarding", "welcome", "configuration", "initiale", "bienvenue"),
         )
         control("pref_language", icon = Icons.Rounded.Translate, aliases = listOf("language", "lang", "locale", "langue", "язык", "локализация"))
-        control("pref_start_screen", icon = Icons.Rounded.Home, aliases = listOf("start screen", "home", "library", "стартовый экран"))
         control(
             "pref_auto_update",
             "pref_auto_update_subtitle",
             icon = Icons.Rounded.SystemUpdate,
             aliases = listOf("update", "version", "mise à jour", "обновление", "auto update"),
         )
-        control(
-            "pref_verified_filter",
-            "pref_verified_filter_sub",
-            icon = Icons.Rounded.Verified,
-            aliases = listOf("verified", "verification", "reupload", "official", "cover", "search", "vérifié", "officiel", "проверено", "официальный"),
-        )
-        control(
-            "pref_show_codec_on_player",
-            "pref_show_codec_on_player_sub",
-            icon = Icons.Rounded.GraphicEq,
-            aliases = listOf("codec", "badge", "bitrate", "FLAC", "Opus", "AAC"),
-        )
     }
-    controls(MISC_DISCORD.place) {
+    controls(SOURCES_DISCORD.place) {
         control("discord_enable_rpc", highlightKey = "pref_discord")
         control("discord_anonymous_mode_title", "discord_anonymous_mode_desc", aliases = listOf("discord", "anonymous", "private", "privacy", "anonyme", "аноним"))
         control("pref_discord_status_display")
@@ -798,7 +791,7 @@ internal fun buildSettingsSearchCatalog(os: String): List<SettingsSearchEntry> =
         control("together_reset_link", "together_reset_link_desc")
         control("sync_copy_diagnostics")
     }
-    controls(MISC_CONTENT_FILTER.place) {
+    controls(CONTENT_FILTER.place) {
         control(
             "block_ai_auto_skip",
             "block_ai_auto_skip_sub",
@@ -857,7 +850,21 @@ internal fun buildSettingsSearchCatalog(os: String): List<SettingsSearchEntry> =
         control("block_clear_all_title", highlightKey = "block_clear_all_tracks", groupKey = "block_tab_tracks")
         control("block_clear_all_title", highlightKey = "block_clear_all_artists", groupKey = "block_tab_artists")
     }
-    controls(MISC_DRM.place) {
+    controls(CONTENT_RESULTS.place) {
+        control(
+            "pref_verified_filter",
+            "pref_verified_filter_sub",
+            icon = Icons.Rounded.Verified,
+            aliases = listOf("verified", "verification", "reupload", "official", "cover", "search", "vérifié", "officiel", "проверено", "официальный"),
+        )
+        control("pref_hide_video_songs", "pref_hide_video_songs_sub", icon = Icons.Rounded.VisibilityOff)
+        control("pref_hide_youtube_shorts", "pref_hide_youtube_shorts_sub", icon = Icons.Rounded.VisibilityOff)
+    }
+    controls(PRIVACY_HISTORY.place) {
+        control("pref_pause_listen_history", "pref_pause_listen_history_sub", icon = Icons.Rounded.PlayArrow)
+        control("pref_pause_search_history", "pref_pause_search_history_sub", icon = Icons.Rounded.Search)
+    }
+    controls(SOURCES_DRM.place) {
         control("pref_drm_test", "pref_drm_test_desc")
         control("pref_drm_tour_title", "pref_drm_tour_desc")
         control("pref_drm_attempt_title")
@@ -892,8 +899,6 @@ internal fun SettingsSearchEntry.targetKey(prefs: PlayerPreferences, player: Pla
     "full_player_cover_feather_amount" -> if (player.fullPlayerCoverFeather) highlightKey else "full_player_cover_feather"
     "pref_lyrics_autoscroll_speed" ->
         if (player.isPlainAutoScrollEnabled) highlightKey else "pref_lyrics_autoscroll"
-    "pref_lyrics_translation_lang" ->
-        if (player.anyTranslationEnabled) highlightKey else "pref_lyrics_translation_title"
     "pref_lyrics_lrc_bounce_title", "pref_lyrics_bounce_factor_title", "pref_lyrics_glow_factor_title",
     "pref_lyrics_fill_transition_title", "pref_lyrics_active_scale_title", "pref_lyrics_reset_typography",
     "pref_lyrics_line_blur_title" -> highlightKey

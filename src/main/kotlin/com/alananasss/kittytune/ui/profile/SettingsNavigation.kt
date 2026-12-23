@@ -14,7 +14,7 @@ internal data class SettingsPlace(val category: SettingsCategory, val pages: Lis
 
 /** The last settings pane, remembered independently of the app's navigation stack. */
 internal object SettingsNavigation {
-    var current by mutableStateOf(SettingsPlace(SettingsCategory.INTERFACE))
+    var current by mutableStateOf(SettingsPlace(SettingsCategory.APPEARANCE))
         private set
 
     /**

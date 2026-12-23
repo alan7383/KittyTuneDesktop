@@ -34,25 +34,6 @@ import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.ButtonDefaults
 
 /**
- * Audio Settings: separated into clean sub-page folders (Playback, Sound & Output, Transitions, Sleep Timer).
- */
-@Composable
-fun AudioSettingsScreen(
-    onBackClick: (() -> Unit)? = null,
-    playerViewModel: PlayerViewModel
-) {
-    Column(modifier = Modifier.fillMaxWidth()) {
-        AudioPlaybackPage(playerViewModel)
-        Spacer(Modifier.height(16.dp))
-        AudioQualityPage(playerViewModel)
-        Spacer(Modifier.height(16.dp))
-        AudioTransitionsPage(playerViewModel)
-        Spacer(Modifier.height(16.dp))
-        AudioSleepTimerPage()
-    }
-}
-
-/**
  * Audio → Playback: autoplay, continuous playback, queue persistence, seek step, speed.
  */
 @Composable
@@ -65,11 +46,6 @@ fun AudioPlaybackPage(playerViewModel: PlayerViewModel) {
     val keepPlayedTracksVisible by remember(prefs) { prefs.keepPlayedTracksVisibleFlow() }
         .collectAsState(initial = prefs.getKeepPlayedTracksVisible())
     var savePositionEnabled by remember { mutableStateOf(prefs.getSavePositionEnabled()) }
-    var youtubeFallbackEnabled by remember { mutableStateOf(prefs.getYouTubeFallbackEnabled()) }
-    var hideVideoSongs by remember { mutableStateOf(prefs.getHideVideoSongs()) }
-    var hideYoutubeShorts by remember { mutableStateOf(prefs.getHideYoutubeShorts()) }
-    var pauseListenHistory by remember { mutableStateOf(prefs.getPauseListenHistory()) }
-    var pauseSearchHistory by remember { mutableStateOf(prefs.getPauseSearchHistory()) }
     var skipSilenceEnabled by remember { mutableStateOf(prefs.getSkipSilence()) }
     var instantSkipSilenceEnabled by remember { mutableStateOf(prefs.getInstantSkipSilence()) }
     var seekWheelSeconds by remember { mutableStateOf(prefs.getSeekWheelSeconds()) }
@@ -112,34 +88,13 @@ fun AudioPlaybackPage(playerViewModel: PlayerViewModel) {
     Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
         SettingsGroupTitle(str("settings_cat_playback"))
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            val isGuest = com.alananasss.kittytune.data.TokenManager.isGuestMode()
-            // The SoundCloud history switch moved to Privacy → SoundCloud telemetry.
-            val totalVisibleItems = 13
-
-            SettingsItem(shape = getSettingsShape(totalVisibleItems, 0), title = str("pref_autoplay"), subtitle = str("pref_autoplay_sub"), hasSwitch = true, switchState = autoplayEnabled, onSwitchChange = { autoplayEnabled = it; prefs.setAutoplayEnabled(it) }, highlightKey = "pref_autoplay")
-            SettingsItem(shape = getSettingsShape(totalVisibleItems, 1), title = str("pref_continuous_playback"), subtitle = str("pref_continuous_playback_sub"), hasSwitch = true, switchState = continuousPlaybackEnabled, onSwitchChange = { continuousPlaybackEnabled = it; prefs.setContinuousPlaybackEnabled(it) }, highlightKey = "pref_continuous_playback")
-            SettingsItem(shape = getSettingsShape(totalVisibleItems, 2), title = str("pref_stop_on_task_clear"), hasSwitch = true, switchState = stopOnTaskClear, onSwitchChange = { stopOnTaskClear = it; prefs.setStopOnTaskClear(it) }, highlightKey = "pref_stop_on_task_clear")
-            SettingsItem(shape = getSettingsShape(totalVisibleItems, 3), title = str("pref_persist_queue"), subtitle = str("pref_persist_queue_sub"), hasSwitch = true, switchState = persistentQueueEnabled, onSwitchChange = { persistentQueueEnabled = it; prefs.setPersistentQueueEnabled(it) }, highlightKey = "pref_persist_queue")
-            SettingsItem(shape = getSettingsShape(totalVisibleItems, 4), title = str("pref_queue_preserve_upcoming"), subtitle = str("pref_queue_preserve_upcoming_sub"), hasSwitch = true, switchState = playerViewModel.isQueuePreserveUpcomingEnabled, onSwitchChange = { playerViewModel.toggleQueuePreserveUpcoming(it) }, highlightKey = "pref_queue_preserve_upcoming")
-            SettingsItem(shape = getSettingsShape(totalVisibleItems, 5), title = str("pref_queue_auto_archive"), subtitle = str("pref_queue_auto_archive_sub"), hasSwitch = true, switchState = playerViewModel.isQueueAutoArchiveEnabled, onSwitchChange = { playerViewModel.toggleQueueAutoArchive(it) }, highlightKey = "pref_queue_auto_archive")
+            SettingsItem(shape = getSettingsShape(6, 0), title = str("pref_autoplay"), subtitle = str("pref_autoplay_sub"), hasSwitch = true, switchState = autoplayEnabled, onSwitchChange = { autoplayEnabled = it; prefs.setAutoplayEnabled(it) }, highlightKey = "pref_autoplay")
+            SettingsItem(shape = getSettingsShape(6, 1), title = str("pref_continuous_playback"), subtitle = str("pref_continuous_playback_sub"), hasSwitch = true, switchState = continuousPlaybackEnabled, onSwitchChange = { continuousPlaybackEnabled = it; prefs.setContinuousPlaybackEnabled(it) }, highlightKey = "pref_continuous_playback")
+            SettingsItem(shape = getSettingsShape(6, 2), title = str("pref_save_position"), subtitle = str("pref_save_position_sub"), hasSwitch = true, switchState = savePositionEnabled, onSwitchChange = { savePositionEnabled = it; prefs.setSavePositionEnabled(it) }, highlightKey = "pref_save_position")
+            SettingsItem(shape = getSettingsShape(6, 3), title = str("pref_stop_on_task_clear"), hasSwitch = true, switchState = stopOnTaskClear, onSwitchChange = { stopOnTaskClear = it; prefs.setStopOnTaskClear(it) }, highlightKey = "pref_stop_on_task_clear")
+            SettingsItem(shape = getSettingsShape(6, 4), title = str("pref_precise_speed"), subtitle = str("pref_precise_speed_sub"), hasSwitch = true, switchState = playerViewModel.isPreciseSpeedEnabled, onSwitchChange = { playerViewModel.togglePreciseSpeedEnabled(it) }, highlightKey = "pref_precise_speed")
             SettingsItem(
-                shape = getSettingsShape(totalVisibleItems, 6),
-                title = str("pref_keep_played_tracks_visible"),
-                subtitle = str("pref_keep_played_tracks_visible_sub"),
-                hasSwitch = true,
-                switchState = keepPlayedTracksVisible,
-                onSwitchChange = prefs::setKeepPlayedTracksVisible,
-                highlightKey = "pref_keep_played_tracks_visible",
-            )
-            SettingsItem(shape = getSettingsShape(totalVisibleItems, 7), title = str("pref_save_position"), subtitle = str("pref_save_position_sub"), hasSwitch = true, switchState = savePositionEnabled, onSwitchChange = { savePositionEnabled = it; prefs.setSavePositionEnabled(it) }, highlightKey = "pref_save_position")
-            SettingsItem(shape = getSettingsShape(totalVisibleItems, 8), title = str("pref_youtube_fallback"), subtitle = str("pref_youtube_fallback_sub"), hasSwitch = true, switchState = youtubeFallbackEnabled, onSwitchChange = { youtubeFallbackEnabled = it; prefs.setYouTubeFallbackEnabled(it) }, highlightKey = "pref_youtube_fallback")
-            SettingsItem(shape = getSettingsShape(totalVisibleItems, 9), title = str("pref_precise_speed"), subtitle = str("pref_precise_speed_sub"), hasSwitch = true, switchState = playerViewModel.isPreciseSpeedEnabled, onSwitchChange = { playerViewModel.togglePreciseSpeedEnabled(it) }, highlightKey = "pref_precise_speed")
-            SettingsItem(shape = getSettingsShape(totalVisibleItems, 10), title = str("pref_hide_video_songs"), subtitle = str("pref_hide_video_songs_sub"), hasSwitch = true, switchState = hideVideoSongs, onSwitchChange = { hideVideoSongs = it; prefs.setHideVideoSongs(it) }, highlightKey = "pref_hide_video_songs")
-            SettingsItem(shape = getSettingsShape(totalVisibleItems, 11), title = str("pref_hide_youtube_shorts"), subtitle = str("pref_hide_youtube_shorts_sub"), hasSwitch = true, switchState = hideYoutubeShorts, onSwitchChange = { hideYoutubeShorts = it; prefs.setHideYoutubeShorts(it) }, highlightKey = "pref_hide_youtube_shorts")
-
-
-            SettingsItem(
-                shape = getSettingsShape(totalVisibleItems, 12),
+                shape = getSettingsShape(6, 5),
                 title = str("pref_seek_wheel_step"),
                 highlightKey = "pref_seek_wheel_step",
                 subtitle = str(
@@ -151,6 +106,14 @@ fun AudioPlaybackPage(playerViewModel: PlayerViewModel) {
                 ),
                 onClick = { showSeekWheelDialog = true }
             )
+        }
+
+        SettingsGroupTitle(str("player_queue"))
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            SettingsItem(shape = getSettingsShape(4, 0), title = str("pref_persist_queue"), subtitle = str("pref_persist_queue_sub"), hasSwitch = true, switchState = persistentQueueEnabled, onSwitchChange = { persistentQueueEnabled = it; prefs.setPersistentQueueEnabled(it) }, highlightKey = "pref_persist_queue")
+            SettingsItem(shape = getSettingsShape(4, 1), title = str("pref_queue_preserve_upcoming"), subtitle = str("pref_queue_preserve_upcoming_sub"), hasSwitch = true, switchState = playerViewModel.isQueuePreserveUpcomingEnabled, onSwitchChange = { playerViewModel.toggleQueuePreserveUpcoming(it) }, highlightKey = "pref_queue_preserve_upcoming")
+            SettingsItem(shape = getSettingsShape(4, 2), title = str("pref_keep_played_tracks_visible"), subtitle = str("pref_keep_played_tracks_visible_sub"), hasSwitch = true, switchState = keepPlayedTracksVisible, onSwitchChange = prefs::setKeepPlayedTracksVisible, highlightKey = "pref_keep_played_tracks_visible")
+            SettingsItem(shape = getSettingsShape(4, 3), title = str("pref_queue_auto_archive"), subtitle = str("pref_queue_auto_archive_sub"), hasSwitch = true, switchState = playerViewModel.isQueueAutoArchiveEnabled, onSwitchChange = { playerViewModel.toggleQueueAutoArchive(it) }, highlightKey = "pref_queue_auto_archive")
         }
 
         SettingsGroupTitle(str("pref_skip_silence"))
@@ -168,12 +131,6 @@ fun AudioPlaybackPage(playerViewModel: PlayerViewModel) {
                     com.alananasss.kittytune.audio.silence.SkipSilence.applySettings(prefs)
                 }, highlightKey = "pref_instant_skip_silence")
             }
-        }
-
-        SettingsGroupTitle(str("pref_privacy_title"))
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            SettingsItem(shape = getSettingsShape(2, 0), title = str("pref_pause_listen_history"), subtitle = str("pref_pause_listen_history_sub"), hasSwitch = true, switchState = pauseListenHistory, onSwitchChange = { pauseListenHistory = it; prefs.setPauseListenHistory(it) }, highlightKey = "pref_pause_listen_history")
-            SettingsItem(shape = getSettingsShape(2, 1), title = str("pref_pause_search_history"), subtitle = str("pref_pause_search_history_sub"), hasSwitch = true, switchState = pauseSearchHistory, onSwitchChange = { pauseSearchHistory = it; prefs.setPauseSearchHistory(it) }, highlightKey = "pref_pause_search_history")
         }
     }
 }

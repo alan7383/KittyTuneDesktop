@@ -23,6 +23,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
@@ -70,7 +71,7 @@ private val WIDE_LAYOUT = 760.dp
 /**
  * Settings as two panes: the categories on the left, the chosen one on the right.
  *
- * Categories that hold more than one screenful — Interface above all — open sub-pages inside the right pane
+ * Categories that hold more than one screenful — Player and lyrics above all — open sub-pages inside the right pane
  * rather than new screens, so the list of categories stays where it is and a back arrow (or Escape, or the
  * mouse's back button) walks back out. Moving deeper slides the page along the horizontal axis; switching
  * category fades through, which is Material's split between "going into" and "going somewhere else".
@@ -156,7 +157,7 @@ fun SettingsScreen(
                     // The credits, content filter, and karaoke pages handle their own scrolling (pinned tabs/headers).
                     isScrollable = searchQuery.isBlank() && (
                         shown.category != SettingsCategory.CREDITS &&
-                        shown.subPage != SettingsSubPage.MISC_CONTENT_FILTER &&
+                        shown.subPage != SettingsSubPage.CONTENT_FILTER &&
                         shown.subPage != SettingsSubPage.AUDIO_KARAOKE &&
                         // the pet page scrolls its own list, and its setup / photo / editor fill the pane
                         shown.subPage != SettingsSubPage.PET
@@ -197,17 +198,26 @@ fun SettingsScreen(
     }
 }
 
-/** The categories, in the order they are worth opening. */
+/**
+ * The categories, in the order they are worth opening.
+ *
+ * Each one answers a single question, and every option lives in exactly one of them: another page that needs it
+ * links there instead of showing the same switch twice. KittyTune Android has the same categories.
+ */
 internal enum class SettingsCategory(val titleKey: String, val icon: ImageVector) {
-    INTERFACE("settings_cat_interface", Icons.Rounded.Palette),
-    AUDIO("settings_cat_audio", Icons.Rounded.GraphicEq),
-    PERFORMANCE("performance_title", Icons.Rounded.Speed),
-    SOURCES("settings_tab_sources", Icons.Rounded.ImportExport),
+    APPEARANCE("settings_cat_appearance", Icons.Rounded.Palette),
+    HOME("settings_cat_home", Icons.Rounded.Home),
+    PLAYER("settings_cat_player", Icons.Rounded.PlayCircle),
+    AUDIO("settings_cat_sound", Icons.Rounded.GraphicEq),
+    SOURCES("settings_cat_sources", Icons.Rounded.CloudQueue),
+    PRIVACY("settings_cat_content", Icons.Rounded.Shield),
     STORAGE("pref_storage_title", Icons.Rounded.Storage),
     SYNC("settings_cat_sync", Icons.Rounded.Devices),
-    NETWORK("pref_proxy_title", Icons.Rounded.Dns),
-    PRIVACY("settings_cat_privacy", Icons.Rounded.Shield),
-    MISC("settings_cat_misc", Icons.Rounded.Tune),
+    PERFORMANCE("performance_title", Icons.Rounded.Speed),
+    NETWORK("settings_cat_network", Icons.Rounded.Dns),
+
+    /** Few enough options to be its own page, with nothing to open. */
+    GENERAL("settings_cat_general", Icons.Rounded.Tune),
 
     /** Listed apart, at the foot of the column, but opened in the pane like any other (issue #66). */
     CREDITS("about_credits", Icons.Rounded.Groups),
@@ -216,51 +226,63 @@ internal enum class SettingsCategory(val titleKey: String, val icon: ImageVector
 /** The categories listed at the top of the column; [SettingsCategory.CREDITS] has its own place at the bottom. */
 private val listedCategories = SettingsCategory.entries - SettingsCategory.CREDITS
 
-/** Pages opened inside a category. */
+/** Pages opened inside a category, under the heading [groupKey] where the category has several. */
 internal enum class SettingsSubPage(
     val category: SettingsCategory,
     val titleKey: String,
     val subtitleKey: String? = null,
     val icon: ImageVector? = null,
     val parent: SettingsSubPage? = null,
+    val groupKey: String? = null,
 ) {
-    // Interface
-    THEMES(SettingsCategory.INTERFACE, "settings_page_themes", "settings_page_themes_sub", Icons.Rounded.ColorLens),
-    WALLPAPER(SettingsCategory.INTERFACE, "settings_page_wallpaper", "settings_page_wallpaper_sub", Icons.Rounded.Wallpaper),
-    MY_THEMES(SettingsCategory.INTERFACE, "my_themes_title", "my_themes_sub", Icons.Rounded.Collections),
-    DISPLAY(SettingsCategory.INTERFACE, "settings_page_display", "settings_page_display_sub", Icons.Rounded.DesktopWindows),
-    PLAYER(SettingsCategory.INTERFACE, "settings_page_player", "settings_page_player_sub", Icons.Rounded.PlayCircle),
-    LEFT_PANEL(SettingsCategory.INTERFACE, "settings_page_left_panel", "settings_page_left_panel_sub", Icons.Rounded.ViewSidebar),
-    RIGHT_PANEL(SettingsCategory.INTERFACE, "settings_page_right_panel", "settings_page_right_panel_sub", Icons.Rounded.ViewQuilt),
-    LYRICS(SettingsCategory.INTERFACE, "pref_lyrics_title", "settings_page_lyrics_sub", Icons.Rounded.Lyrics),
-    MINI_PLAYER(SettingsCategory.INTERFACE, "mini_player_settings_title", "settings_page_mini_player_sub", Icons.Rounded.PictureInPicture),
-    PET(SettingsCategory.INTERFACE, "pet_settings_title", "pet_desk_settings_sub", Icons.Rounded.Pets),
-    LYRICS_FULLSCREEN(SettingsCategory.INTERFACE, "lyrics_mode_fullscreen", "lyrics_mode_fullscreen_sub", parent = LYRICS),
-    LYRICS_CENTRAL(SettingsCategory.INTERFACE, "lyrics_mode_central", "lyrics_mode_central_sub", parent = LYRICS),
-    LYRICS_SIDEBAR(SettingsCategory.INTERFACE, "lyrics_mode_sidebar", "lyrics_mode_sidebar_sub", parent = LYRICS),
+    // Appearance
+    THEMES(SettingsCategory.APPEARANCE, "settings_page_themes", "settings_page_themes_sub", Icons.Rounded.ColorLens),
+    MY_THEMES(SettingsCategory.APPEARANCE, "my_themes_title", "my_themes_sub", Icons.Rounded.Collections),
+    WALLPAPER(SettingsCategory.APPEARANCE, "settings_page_wallpaper", "settings_page_wallpaper_sub", Icons.Rounded.Wallpaper),
+    DISPLAY(SettingsCategory.APPEARANCE, "settings_page_display", "settings_page_display_sub", Icons.Rounded.DesktopWindows),
+    COVERS(SettingsCategory.APPEARANCE, "settings_page_covers", "settings_page_covers_sub", Icons.Rounded.Album),
+    PET(SettingsCategory.APPEARANCE, "pet_settings_title", "pet_desk_settings_sub", Icons.Rounded.Pets),
 
-    // Audio
-    AUDIO_PLAYBACK(SettingsCategory.AUDIO, "settings_cat_playback", "settings_audio_playback_sub", Icons.Rounded.PlayArrow),
-    AUDIO_QUALITY(SettingsCategory.AUDIO, "settings_audio_quality_title", "settings_audio_quality_sub", Icons.Rounded.GraphicEq),
-    AUDIO_TRANSITIONS(SettingsCategory.AUDIO, "settings_audio_transitions_title", "settings_audio_transitions_sub", Icons.Rounded.AutoAwesome),
-    AUDIO_KARAOKE(SettingsCategory.AUDIO, "karaoke_settings_title", "karaoke_settings_sub", Icons.Rounded.Mic),
-    AUDIO_SLEEP_TIMER(SettingsCategory.AUDIO, "sleep_timer_title", "settings_audio_sleep_sub", Icons.Rounded.Timer),
+    // Home and navigation
+    HOME_SCREEN(SettingsCategory.HOME, "settings_page_home", "settings_page_home_sub", Icons.Rounded.DashboardCustomize),
+    LEFT_PANEL(SettingsCategory.HOME, "settings_page_left_panel", "settings_page_left_panel_sub", Icons.Rounded.ViewSidebar),
+    RIGHT_PANEL(SettingsCategory.HOME, "settings_page_right_panel", "settings_page_right_panel_sub", Icons.Rounded.ViewQuilt),
 
-    // Performance
-    PERFORMANCE_PRESETS(SettingsCategory.PERFORMANCE, "performance_presets", "performance_presets_sub", Icons.Rounded.Tune),
-    PERFORMANCE_GRAPHICS(SettingsCategory.PERFORMANCE, "performance_graphics", "performance_graphics_sub", Icons.Rounded.DesktopWindows),
-    PERFORMANCE_CACHES(SettingsCategory.PERFORMANCE, "performance_caches", "performance_caches_sub", Icons.Rounded.Memory),
+    // Player and lyrics
+    PLAYER(SettingsCategory.PLAYER, "settings_page_player", "settings_page_player_sub", Icons.Rounded.PlayCircle, groupKey = "settings_group_player"),
+    MINI_PLAYER(SettingsCategory.PLAYER, "mini_player_settings_title", "settings_page_mini_player_sub", Icons.Rounded.PictureInPicture, groupKey = "settings_group_player"),
+    LYRICS(SettingsCategory.PLAYER, "pref_lyrics_title", "settings_page_lyrics_sub", Icons.Rounded.Lyrics, groupKey = "pref_lyrics_title"),
+    LYRICS_FULLSCREEN(SettingsCategory.PLAYER, "lyrics_mode_fullscreen", "lyrics_mode_fullscreen_sub", parent = LYRICS),
+    LYRICS_CENTRAL(SettingsCategory.PLAYER, "lyrics_mode_central", "lyrics_mode_central_sub", parent = LYRICS),
+    LYRICS_SIDEBAR(SettingsCategory.PLAYER, "lyrics_mode_sidebar", "lyrics_mode_sidebar_sub", parent = LYRICS),
+    LYRICS_SOURCES(SettingsCategory.PLAYER, "lyrics_sources_title", "lyrics_sources_sub", Icons.Rounded.LibraryMusic, groupKey = "pref_lyrics_title"),
+    TRANSLATION(SettingsCategory.PLAYER, "translation_settings_title", "translation_settings_sub", Icons.Rounded.Translate, groupKey = "pref_lyrics_title"),
 
-    // Sources
+    // Playback and sound
+    AUDIO_PLAYBACK(SettingsCategory.AUDIO, "settings_cat_playback", "settings_audio_playback_sub", Icons.Rounded.PlayArrow, groupKey = "settings_cat_playback"),
+    AUDIO_SLEEP_TIMER(SettingsCategory.AUDIO, "sleep_timer_title", "settings_audio_sleep_sub", Icons.Rounded.Timer, groupKey = "settings_cat_playback"),
+    AUDIO_QUALITY(SettingsCategory.AUDIO, "settings_audio_quality_title", "settings_audio_quality_sub", Icons.Rounded.GraphicEq, groupKey = "settings_group_sound"),
+    AUDIO_TRANSITIONS(SettingsCategory.AUDIO, "settings_audio_transitions_title", "settings_audio_transitions_sub", Icons.Rounded.AutoAwesome, groupKey = "settings_group_sound"),
+    AUDIO_KARAOKE(SettingsCategory.AUDIO, "karaoke_settings_title", "karaoke_settings_sub", Icons.Rounded.Mic, groupKey = "settings_group_sound"),
+
+    // Accounts and sources
     SOURCES_SERVICES(SettingsCategory.SOURCES, "sources_services_title", "sources_services_sub", Icons.Rounded.CloudQueue),
+    SOURCES_DISCORD(SettingsCategory.SOURCES, "pref_discord_title", "misc_discord_sub", Icons.Rounded.Discord),
     SOURCES_ORDER(SettingsCategory.SOURCES, "sources_playback_title", "sources_order_sub", Icons.Rounded.SwapVert),
-    SOURCES_LYRICS(SettingsCategory.SOURCES, "lyrics_sources_title", "lyrics_sources_sub", Icons.Rounded.Lyrics),
-    SOURCES_TRANSLATION(SettingsCategory.SOURCES, "translation_settings_title", "translation_settings_sub", Icons.Rounded.Translate),
+    SOURCES_DRM(SettingsCategory.SOURCES, drmSettingsTitleKey, "misc_drm_sub", Icons.Rounded.Lock),
+
+    // Content and privacy
+    CONTENT_FILTER(SettingsCategory.PRIVACY, "pref_content_filter_title", "pref_content_filter_subtitle", Icons.Rounded.Block, groupKey = "settings_group_content"),
+    CONTENT_RESULTS(SettingsCategory.PRIVACY, "settings_page_results", "settings_page_results_sub", Icons.Rounded.Search, groupKey = "settings_group_content"),
+    PRIVACY_HISTORY(SettingsCategory.PRIVACY, "settings_page_history", "settings_page_history_sub", Icons.Rounded.History, groupKey = "settings_cat_privacy"),
+    PRIVACY_TELEMETRY(SettingsCategory.PRIVACY, "sc_telemetry_title", "sc_telemetry_entry_sub", Icons.Rounded.CloudUpload, groupKey = "settings_cat_privacy"),
+    // Next to telemetry: both decide what goes to SoundCloud under the user's name.
+    SHARING_LINKS(SettingsCategory.PRIVACY, "settings_sharing_links", "settings_sharing_links_sub", Icons.Rounded.Link, groupKey = "settings_cat_privacy"),
 
     // Storage
-    STORAGE_CACHE(SettingsCategory.STORAGE, "storage_group_cache", "storage_cache_sub", Icons.Rounded.OfflineBolt),
     STORAGE_DOWNLOADS(SettingsCategory.STORAGE, "pref_storage_downloads", "storage_downloads_sub", Icons.Rounded.DownloadDone),
     STORAGE_LOCAL_FILES(SettingsCategory.STORAGE, "local_media_title", "storage_local_files_sub", Icons.Rounded.FolderCopy),
+    STORAGE_CACHE(SettingsCategory.STORAGE, "storage_group_cache", "storage_cache_sub", Icons.Rounded.OfflineBolt),
     STORAGE_BACKUP(SettingsCategory.STORAGE, "storage_group_backup", "storage_backup_sub", Icons.Rounded.Backup),
 
     // Sync
@@ -268,20 +290,14 @@ internal enum class SettingsSubPage(
     SYNC_OPTIONS(SettingsCategory.SYNC, "sync_options_title", "sync_options_sub", Icons.Rounded.Sync),
     SYNC_ADVANCED(SettingsCategory.SYNC, "sync_advanced_title", "sync_advanced_sub", Icons.Rounded.SettingsEthernet),
 
+    // Performance
+    PERFORMANCE_PRESETS(SettingsCategory.PERFORMANCE, "performance_presets", "performance_presets_sub", Icons.Rounded.Tune),
+    PERFORMANCE_GRAPHICS(SettingsCategory.PERFORMANCE, "performance_graphics", "performance_graphics_sub", Icons.Rounded.DesktopWindows),
+    PERFORMANCE_CACHES(SettingsCategory.PERFORMANCE, "performance_caches", "performance_caches_sub", Icons.Rounded.Memory),
+
     // Network
     NETWORK_PROXY(SettingsCategory.NETWORK, "pref_proxy_title", "network_proxy_sub", Icons.Rounded.Dns),
-    NETWORK_ZAPRET(SettingsCategory.NETWORK, "zapret_title", "network_zapret_sub", Icons.Rounded.Security),
-
-    // Privacy
-    PRIVACY_TELEMETRY(SettingsCategory.PRIVACY, "sc_telemetry_title", "sc_telemetry_entry_sub", Icons.Rounded.CloudUpload),
-    // Next to telemetry: both decide what goes to SoundCloud under the user's name.
-    SHARING_LINKS(SettingsCategory.PRIVACY, "settings_sharing_links", "settings_sharing_links_sub", Icons.Rounded.Link),
-
-    // Misc
-    MISC_GENERAL(SettingsCategory.MISC, "settings_cat_general", "misc_general_sub", Icons.Rounded.Tune),
-    MISC_DISCORD(SettingsCategory.MISC, "pref_discord_title", "misc_discord_sub", Icons.Rounded.Discord),
-    MISC_CONTENT_FILTER(SettingsCategory.MISC, "pref_content_filter_title", "pref_content_filter_subtitle", Icons.Rounded.Block),
-    MISC_DRM(SettingsCategory.MISC, drmSettingsTitleKey, "misc_drm_sub", Icons.Rounded.Lock);
+    NETWORK_ZAPRET(SettingsCategory.NETWORK, "zapret_title", "network_zapret_sub", Icons.Rounded.Security);
 
     val place: SettingsPlace get() = SettingsPlace(category, listOfNotNull(parent, this))
 }
@@ -291,19 +307,23 @@ private fun CategoryFolderGroup(
     category: SettingsCategory,
     onOpen: (SettingsSubPage) -> Unit,
 ) {
-    SettingsGroup(
-        items = SettingsSubPage.entries.filter { it.category == category && it.parent == null }.map { page ->
-            { shape ->
-                SettingsItem(
-                    shape = shape,
-                    title = str(page.titleKey),
-                    subtitle = page.subtitleKey?.let { str(it) },
-                    icon = page.icon,
-                    onClick = { onOpen(page) },
-                )
-            }
-        },
-    )
+    val pages = SettingsSubPage.entries.filter { it.category == category && it.parent == null }
+    pages.groupBy { it.groupKey }.forEach { (groupKey, group) ->
+        SettingsGroup(
+            title = groupKey?.let { str(it) },
+            items = group.map { page ->
+                { shape ->
+                    SettingsItem(
+                        shape = shape,
+                        title = str(page.titleKey),
+                        subtitle = page.subtitleKey?.let { str(it) },
+                        icon = page.icon,
+                        onClick = { onOpen(page) },
+                    )
+                }
+            },
+        )
+    }
 }
 
 @Composable
@@ -315,24 +335,29 @@ private fun SettingsPageContent(
 ) {
     when (location.subPage) {
         null -> when (location.category) {
+            SettingsCategory.GENERAL -> GeneralSettingsPage()
             SettingsCategory.CREDITS -> CreditsContent(Modifier.fillMaxSize())
             else -> {
                 CategoryFolderGroup(location.category, onOpen)
                 if (location.category == SettingsCategory.PERFORMANCE) PerformanceRestartNotice(showHint = false)
             }
         }
-        // Interface subpages
+        // Appearance
         SettingsSubPage.THEMES -> ThemeColorsPage()
-        SettingsSubPage.DISPLAY -> androidx.compose.runtime.CompositionLocalProvider(
-            LocalOpenHomeCustomizer provides { navController.navigate("home_design") },
-        ) { DisplaySettingsPage() }
-        SettingsSubPage.WALLPAPER -> WallpaperPage()
         SettingsSubPage.MY_THEMES -> MyThemesPage()
-        SettingsSubPage.PLAYER -> PlayerDesignSettingsPage(playerViewModel)
+        SettingsSubPage.WALLPAPER -> WallpaperPage()
+        SettingsSubPage.DISPLAY -> DisplaySettingsPage()
+        SettingsSubPage.COVERS -> CoversSettingsPage()
+        SettingsSubPage.PET -> com.alananasss.kittytune.ui.pet.PetSettingsScreen(onBackClick = { SettingsNavigation.up() })
+
+        // Home and navigation
+        SettingsSubPage.HOME_SCREEN -> HomeScreenSettingsPage(onOpenCustomizer = { navController.navigate("home_design") })
         SettingsSubPage.LEFT_PANEL -> LeftPanelSettingsPage()
         SettingsSubPage.RIGHT_PANEL -> RightPanelSettingsPage()
+
+        // Player and lyrics
+        SettingsSubPage.PLAYER -> PlayerDesignSettingsPage(playerViewModel)
         SettingsSubPage.MINI_PLAYER -> MiniPlayerSettingsPage()
-        SettingsSubPage.PET -> com.alananasss.kittytune.ui.pet.PetSettingsScreen(onBackClick = { SettingsNavigation.up() })
         SettingsSubPage.LYRICS -> LyricsSettingsScreen(
             playerViewModel = playerViewModel,
             page = LyricsSettingsPage.OVERVIEW,
@@ -348,8 +373,10 @@ private fun SettingsPageContent(
         SettingsSubPage.LYRICS_FULLSCREEN -> LyricsSettingsScreen(playerViewModel = playerViewModel, page = LyricsSettingsPage.FULLSCREEN)
         SettingsSubPage.LYRICS_CENTRAL -> LyricsSettingsScreen(playerViewModel = playerViewModel, page = LyricsSettingsPage.CENTRAL)
         SettingsSubPage.LYRICS_SIDEBAR -> LyricsSettingsScreen(playerViewModel = playerViewModel, page = LyricsSettingsPage.SIDEBAR)
+        SettingsSubPage.LYRICS_SOURCES -> LyricsSettingsScreen(playerViewModel = playerViewModel, page = LyricsSettingsPage.SOURCES)
+        SettingsSubPage.TRANSLATION -> TranslationSettingsPage(playerViewModel)
 
-        // Audio subpages
+        // Playback and sound
         SettingsSubPage.AUDIO_PLAYBACK -> AudioPlaybackPage(playerViewModel)
         SettingsSubPage.AUDIO_QUALITY -> AudioQualityPage(playerViewModel)
         SettingsSubPage.AUDIO_TRANSITIONS -> AudioTransitionsPage(playerViewModel)
@@ -361,11 +388,18 @@ private fun SettingsPageContent(
         SettingsSubPage.PERFORMANCE_GRAPHICS -> PerformanceGraphicsPage()
         SettingsSubPage.PERFORMANCE_CACHES -> PerformanceCachesPage()
 
-        // Sources subpages
+        // Accounts and sources
         SettingsSubPage.SOURCES_SERVICES -> SourcesServicesPage(navController)
         SettingsSubPage.SOURCES_ORDER -> SourcesOrderPage(navController)
-        SettingsSubPage.SOURCES_LYRICS -> LyricsSettingsScreen(playerViewModel = playerViewModel, page = LyricsSettingsPage.SOURCES)
-        SettingsSubPage.SOURCES_TRANSLATION -> TranslationSettingsPage(playerViewModel)
+        SettingsSubPage.SOURCES_DISCORD -> DiscordSettingsScreen(playerViewModel)
+        SettingsSubPage.SOURCES_DRM -> DrmSettingsSection()
+
+        // Content and privacy
+        SettingsSubPage.CONTENT_FILTER -> ContentFilterSettingsPage()
+        SettingsSubPage.CONTENT_RESULTS -> SearchResultsSettingsPage()
+        SettingsSubPage.PRIVACY_HISTORY -> HistorySettingsPage()
+        SettingsSubPage.PRIVACY_TELEMETRY -> TelemetrySettingsPage()
+        SettingsSubPage.SHARING_LINKS -> SharingLinksPage()
 
         // Storage subpages
         SettingsSubPage.STORAGE_CACHE -> StorageCachePage()
@@ -379,18 +413,8 @@ private fun SettingsPageContent(
         SettingsSubPage.SYNC_ADVANCED -> SyncAdvancedPage()
 
         // Network subpages
-        SettingsSubPage.SHARING_LINKS -> SharingLinksPage()
         SettingsSubPage.NETWORK_PROXY -> ProxySettingsScreen(onBackClick = null)
         SettingsSubPage.NETWORK_ZAPRET -> ZapretSection()
-
-        // Privacy subpages
-        SettingsSubPage.PRIVACY_TELEMETRY -> TelemetrySettingsPage()
-
-        // Misc subpages
-        SettingsSubPage.MISC_GENERAL -> MiscGeneralPage()
-        SettingsSubPage.MISC_DISCORD -> MiscDiscordPage(playerViewModel)
-        SettingsSubPage.MISC_CONTENT_FILTER -> ContentFilterSettingsPage()
-        SettingsSubPage.MISC_DRM -> DrmSettingsSection()
     }
 }
 
@@ -508,16 +532,21 @@ private fun CategoryList(
         } else {
             Spacer(Modifier.height(12.dp))
         }
-        listedCategories.forEach { entry ->
-            CategoryItem(
-                label = str(entry.titleKey),
-                icon = entry.icon,
-                isSelected = entry == selected,
-                isWide = isWide,
-                onClick = { onSelect(entry) },
-            )
+        // Scrolls on a short window, so the last categories stay reachable above the credits.
+        Column(
+            Modifier.weight(1f).verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            listedCategories.forEach { entry ->
+                CategoryItem(
+                    label = str(entry.titleKey),
+                    icon = entry.icon,
+                    isSelected = entry == selected,
+                    isWide = isWide,
+                    onClick = { onSelect(entry) },
+                )
+            }
         }
-        Spacer(Modifier.weight(1f))
         CategoryItem(
             label = str(SettingsCategory.CREDITS.titleKey),
             icon = SettingsCategory.CREDITS.icon,
@@ -687,6 +716,7 @@ private fun SourcesServicesPage(navController: NavController) {
 @Composable
 private fun SourcesOrderPage(navController: NavController) {
     val prefs = remember { com.alananasss.kittytune.data.local.PlayerPreferences() }
+    var youtubeFallback by remember { mutableStateOf(prefs.getYouTubeFallbackEnabled()) }
     val order = prefs.getAudioProviderOrder()
     val disabledProviders = prefs.getDisabledAudioProviders()
     val disabledSuffix = str("provider_disabled_suffix")
@@ -717,6 +747,21 @@ private fun SourcesOrderPage(navController: NavController) {
             { shape ->
                 SettingsItem(
                     shape = shape,
+                    title = str("pref_youtube_fallback"),
+                    subtitle = str("pref_youtube_fallback_sub"),
+                    icon = Icons.Rounded.SmartDisplay,
+                    hasSwitch = true,
+                    switchState = youtubeFallback,
+                    onSwitchChange = {
+                        youtubeFallback = it
+                        prefs.setYouTubeFallbackEnabled(it)
+                    },
+                    highlightKey = "pref_youtube_fallback",
+                )
+            },
+            { shape ->
+                SettingsItem(
+                    shape = shape,
                     title = str("music_import_title"),
                     highlightKey = "music_import_title",
                     subtitle = str("music_import_settings_subtitle"),
@@ -726,39 +771,6 @@ private fun SourcesOrderPage(navController: NavController) {
             },
         ),
     )
-}
-
-@Composable
-fun MainCategoryTitle(title: String, icon: ImageVector) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 24.dp, vertical = 8.dp)
-            .padding(top = 16.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Surface(
-            color = MaterialTheme.colorScheme.primaryContainer,
-            shape = androidx.compose.foundation.shape.CircleShape,
-            modifier = Modifier.size(40.dp)
-        ) {
-            Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                    modifier = Modifier.size(22.dp)
-                )
-            }
-        }
-        Spacer(Modifier.width(16.dp))
-        Text(
-            text = title,
-            style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onSurface
-        )
-    }
 }
 
 /**
