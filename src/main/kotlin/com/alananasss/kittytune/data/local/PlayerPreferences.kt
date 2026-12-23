@@ -637,6 +637,7 @@ class PlayerPreferences {
         private const val KEY_LYRICS_APPLE_EFFECT = "lyrics_apple_effect"
         private const val KEY_LYRICS_DUET_VIEW = "lyrics_duet_view"
         private const val KEY_LYRICS_DUET_BLACKLIST = "lyrics_duet_blacklist"
+        private const val KEY_REPORTED_COMMENTS = "reported_comments"
 
         private const val KEY_LYRICS_WORD_SYNC = "lyrics_word_sync"
         private const val KEY_LYRICS_UI_STYLE = "lyrics_ui_style"
@@ -1281,6 +1282,10 @@ class PlayerPreferences {
 
     fun getLyricsDuetBlacklist(): Set<String> = Prefs.getStringSet(KEY_LYRICS_DUET_BLACKLIST, emptySet())
     fun setLyricsDuetBlacklist(blacklist: Set<String>) = Prefs.putStringSet(KEY_LYRICS_DUET_BLACKLIST, blacklist)
+
+    /** Comments the user reported: SoundCloud keeps serving them, so the app remembers to fold them away. */
+    fun getReportedComments(): Set<String> = Prefs.getStringSet(KEY_REPORTED_COMMENTS, emptySet())
+    fun setReportedComments(ids: Set<String>) = Prefs.putStringSet(KEY_REPORTED_COMMENTS, ids)
     fun isTrackDuetBlacklisted(trackId: Long): Boolean = getLyricsDuetBlacklist().contains(trackId.toString())
     fun setTrackDuetBlacklisted(trackId: Long, blacklisted: Boolean) {
         val current = getLyricsDuetBlacklist().toMutableSet()

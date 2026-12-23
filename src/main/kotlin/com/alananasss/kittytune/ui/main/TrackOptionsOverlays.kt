@@ -1455,6 +1455,7 @@ private fun CommentsSheetContent(viewModel: PlayerViewModel) {
                 label = { str(it.labelResId) },
                 tooltip = { str("sorted_by", str(it.labelResId)) },
             )
+            TrackReactionsRow(viewModel)
         }
 
         Spacer(Modifier.height(8.dp))

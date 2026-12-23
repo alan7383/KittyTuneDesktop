@@ -384,6 +384,7 @@ fun TrackInfoTab(vm: PlayerViewModel) {
                 if (!isGuest && !commentsDisabled) {
                     CommentLengthIndicator(length = newCommentText.length, modifier = Modifier.padding(top = 4.dp))
                 }
+                TrackReactionsRow(vm, Modifier.padding(top = 8.dp))
                 if (vm.replyingToComment == null) {
                     CommentActionErrorBanner(
                         errorMessage = vm.commentsActionError,
@@ -703,6 +704,7 @@ fun CommentItemUI(comment: Comment, vm: PlayerViewModel, isReply: Boolean = fals
 @Composable
 private fun CommentThread(comment: Comment, vm: PlayerViewModel, isReply: Boolean) {
     val avatar = if (isReply) 26.dp else 38.dp
+    val folded = foldedComment(comment, vm)
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             com.alananasss.kittytune.ui.common.UserAvatar(
@@ -710,13 +712,16 @@ private fun CommentThread(comment: Comment, vm: PlayerViewModel, isReply: Boolea
                 modifier = Modifier.size(avatar).clip(androidx.compose.foundation.shape.CircleShape).clickable { comment.user?.id?.let { vm.navigateToArtist(it) } },
             )
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                CommentHeader(comment, vm)
-                CommentContent(comment, vm)
-                CommentActions(comment, vm)
+                if (folded != null) FoldedComment(folded, comment, vm)
+                else {
+                    CommentHeader(comment, vm)
+                    CommentContent(comment, vm)
+                    CommentActions(comment, vm)
+                }
             }
         }
 
-        if (!comment.replies.isNullOrEmpty()) {
+        if (!comment.replies.isNullOrEmpty() || comment.repliesCursor != null) {
             // The thread line runs under the comment's avatar, so the replies read as hanging off it.
             Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
                 Box(Modifier.width(avatar).fillMaxHeight(), contentAlignment = Alignment.TopCenter) {
@@ -728,7 +733,8 @@ private fun CommentThread(comment: Comment, vm: PlayerViewModel, isReply: Boolea
                 }
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    comment.replies.forEach { reply -> CommentItemUI(reply, vm, isReply = true) }
+                    comment.replies.orEmpty().forEach { reply -> CommentItemUI(reply, vm, isReply = true) }
+                    MoreReplies(comment, vm)
                 }
             }
         }
@@ -757,7 +763,7 @@ private fun CommentHeader(comment: Comment, vm: PlayerViewModel) {
             Surface(
                 shape = RoundedCornerShape(6.dp),
                 color = MaterialTheme.colorScheme.primaryContainer,
-                modifier = Modifier.clip(RoundedCornerShape(6.dp)).clickable { vm.seekTo(at) },
+                modifier = Modifier.clip(RoundedCornerShape(6.dp)).clickable { vm.playFromComment(at) },
             ) {
                 Text(
                     String.format(Locale.getDefault(), "%d:%02d", at / 60000, (at % 60000) / 1000),
@@ -818,6 +824,8 @@ private fun CommentActions(comment: Comment, vm: PlayerViewModel) {
         ) {
             Text(str("comment_reply"), style = MaterialTheme.typography.labelMedium, maxLines = 1)
         }
+        if (comment.isLikedByCreator) CreatorLikedBadge(comment)
+        CommentMenu(comment, vm)
     }
 }
 

@@ -1,0 +1,115 @@
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
+import androidx.compose.material.icons.rounded.Block
+import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Flag
+import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.Report
+import androidx.compose.material3.DropdownMenuPopup
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.ImageComposeScene
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
+import com.alananasss.kittytune.core.Strings
+import com.alananasss.kittytune.core.str
+import com.alananasss.kittytune.data.local.AppThemeMode
+import com.alananasss.kittytune.ui.main.CommentAction
+import com.alananasss.kittytune.ui.main.CommentActionGroups
+import com.alananasss.kittytune.ui.main.ConfirmCommentAction
+import com.alananasss.kittytune.ui.main.ReactionPeople
+import com.alananasss.kittytune.ui.player.TrackReaction
+import com.alananasss.kittytune.ui.theme.SoundTuneTheme
+import java.io.File
+import javax.swing.SwingUtilities
+import org.jetbrains.skia.EncodedImageFormat
+import org.junit.Test
+import kotlin.test.assertEquals
+
+/** The pop-ups of a comment, drawn with made-up data: pressing them for real would act on somebody's account. */
+class CommentPopupsRenderTest {
+    private val output = File("build/previews").apply { mkdirs() }
+
+    private fun draw(name: String, language: String, click: Offset? = null, content: @Composable () -> Unit) = SwingUtilities.invokeAndWait {
+        val previous = Strings.appLanguage
+        Strings.appLanguage = language
+        val scene = ImageComposeScene(width = 640, height = 680, density = Density(1f)) {
+            SoundTuneTheme(themeMode = AppThemeMode.DARK) { Surface(Modifier.fillMaxSize()) { content() } }
+        }
+        try {
+            repeat(60) { scene.render(it * 16_000_000L).close() }
+            scene.render(1_000_000_000L).use { image ->
+                File(output, "comment-$name.png").writeBytes(image.encodeToData(EncodedImageFormat.PNG)!!.bytes)
+            }
+            if (click != null) {
+                scene.sendPointerEvent(PointerEventType.Press, click)
+                scene.sendPointerEvent(PointerEventType.Release, click)
+                scene.render(1_100_000_000L).close()
+            }
+        } finally {
+            scene.close()
+            Strings.appLanguage = previous
+        }
+    }
+
+    @Test
+    fun `the menu groups what goes together`() = draw("menu", "fr") {
+        Box(Modifier.padding(40.dp)) {
+            DropdownMenuPopup(expanded = true, onDismissRequest = {}) {
+                CommentActionGroups(
+                    listOf(
+                        listOf(
+                            CommentAction(str("comment_play_from", "0:26"), Icons.AutoMirrored.Rounded.PlaylistPlay) {},
+                            CommentAction(str("messages_view_profile"), Icons.Rounded.Person) {},
+                            CommentAction(str("comment_copy"), Icons.Rounded.ContentCopy) {},
+                        ),
+                        listOf(
+                            CommentAction(str("comment_report"), Icons.Rounded.Flag) {},
+                            CommentAction(str("comment_report_delete"), Icons.Rounded.Report) {},
+                            CommentAction(str("comment_block_user"), Icons.Rounded.Block) {},
+                        ),
+                        listOf(CommentAction(str("btn_delete"), Icons.Rounded.DeleteOutline, danger = true) {}),
+                    ),
+                ) {}
+            }
+        }
+    }
+
+    @Test
+    fun `cancelling a deletion deletes nothing, confirming it does`() {
+        val calls = mutableListOf<String>()
+        @Composable
+        fun Ask() = ConfirmCommentAction(
+            Icons.Rounded.DeleteOutline, str("dialog_delete_comment_title"), str("dialog_delete_comment_msg"), str("btn_delete"),
+            onConfirm = { calls += "confirm" }, onClose = { calls += "close" },
+        )
+        draw("delete", "fr", CANCEL) { Ask() }
+        assertEquals(listOf("close"), calls)
+        calls.clear()
+        draw("delete", "fr", CONFIRM) { Ask() }
+        assertEquals(listOf("close", "confirm"), calls)
+        draw("report-de", "de") {
+            ConfirmCommentAction(Icons.Rounded.Report, str("comment_report_delete"), str("comment_report_delete_msg"), str("comment_report_delete"), {}, {})
+        }
+    }
+
+    @Test
+    fun `reactions tell who and when`() {
+        val people = listOf("smokeditall" to 54L, "1cartman23" to 30L, "zooblades" to 54L, "moi" to 19L)
+            .mapIndexed { i, (name, second) -> TrackReaction(i + 1L, name, null, second) }
+        draw("reactions", "fr") { ReactionPeople("🥹", {}, mapOf("🔥" to 5, "🥹" to 4), people, 4L, {}, {}, {}) }
+        draw("reactions-none", "fr") { ReactionPeople("👏", {}, mapOf("🔥" to 5), emptyList(), 4L, {}, {}, {}) }
+    }
+
+    private companion object {
+        val CONFIRM = Offset(320f, 415f)
+        val CANCEL = Offset(320f, 475f)
+    }
+}

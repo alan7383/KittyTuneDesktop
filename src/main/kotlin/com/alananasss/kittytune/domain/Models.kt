@@ -47,7 +47,13 @@
         @SerializedName("replies") val replies: List<Comment>? = null,
         val isLikedByCreator: Boolean = false,
         val creatorArtworkUrl: String? = null,
-        val creatorUsername: String? = null
+        val creatorUsername: String? = null,
+
+        /** Removed by the signed-in person, but kept in the list because others answered it. */
+        val isDeleted: Boolean = false,
+        val repliesTotal: Int = 0,
+        /** Where the next page of replies starts: null when there is none, empty for the first page. */
+        val repliesCursor: String? = null
     ) {
         val likesCount: Int
             get() {
@@ -62,7 +68,10 @@
             replies: List<Comment>? = this.replies,
             isLikedByCreator: Boolean = this.isLikedByCreator,
             creatorArtworkUrl: String? = this.creatorArtworkUrl,
-            creatorUsername: String? = this.creatorUsername
+            creatorUsername: String? = this.creatorUsername,
+            isDeleted: Boolean = this.isDeleted,
+            repliesTotal: Int = this.repliesTotal,
+            repliesCursor: String? = this.repliesCursor,
         ): Comment {
             return Comment(
                 id = this.id,
@@ -77,7 +86,10 @@
                 replies = replies,
                 isLikedByCreator = isLikedByCreator,
                 creatorArtworkUrl = creatorArtworkUrl,
-                creatorUsername = creatorUsername
+                creatorUsername = creatorUsername,
+                isDeleted = isDeleted,
+                repliesTotal = repliesTotal,
+                repliesCursor = repliesCursor,
             )
         }
     }
@@ -185,7 +197,9 @@
     data class GraphQlPageInfo(
         @SerializedName("endCursor") val endCursor: String?,
         @SerializedName("hasNextPage") val hasNextPage: Boolean? = null
-    )
+    ) {
+        fun nextCursor(): String? = endCursor?.takeIf { hasNextPage == true && it.isNotBlank() }
+    }
 
     data class GraphQlFollowsItem(
         @SerializedName("user") val user: User?
@@ -777,6 +791,20 @@ data class GraphQlCommentsVariables(
     @SerializedName("options") val options: GraphQlCommentsOptionsInput
 )
 
+data class GraphQlRepliesVariables(
+    @SerializedName("trackUrn") val trackUrn: String,
+    @SerializedName("commentUrn") val commentUrn: String,
+    @SerializedName("creatorUrn") val creatorUrn: String?,
+    @SerializedName("options") val options: GraphQlRepliesOptionsInput
+)
+
+data class GraphQlRepliesOptionsInput(
+    @SerializedName("sort") val sort: String = "DESCENDING",
+    @SerializedName("first") val first: Int = 10,
+    @SerializedName("after") val after: String? = null,
+    @SerializedName("token") val token: String? = null
+)
+
 data class GraphQlCommentsOptionsInput(
     @SerializedName("sort") val sort: String,
     @SerializedName("first") val first: Int = 20,
@@ -801,7 +829,8 @@ data class GraphQlCommentsResponse(
 )
 
 data class GraphQlCommentsData(
-    @SerializedName("trackComments") val trackComments: GraphQlTrackComments? = null
+    @SerializedName("trackComments") val trackComments: GraphQlTrackComments? = null,
+    @SerializedName("trackCommentReplies") val trackCommentReplies: GraphQlTrackComments? = null
 )
 
 data class GraphQlTrackComments(
@@ -883,7 +912,9 @@ data class GraphQlApiComment(
             replies = mappedReplies,
             isLikedByCreator = isCreatorLiked,
             creatorArtworkUrl = if (isCreatorLiked) creatorArtworkUrl else null,
-            creatorUsername = if (isCreatorLiked) creatorUsername else null
+            creatorUsername = if (isCreatorLiked) creatorUsername else null,
+            repliesTotal = replies?.total?.toInt() ?: 0,
+            repliesCursor = replies?.pageInfo?.nextCursor()
         )
     }
 

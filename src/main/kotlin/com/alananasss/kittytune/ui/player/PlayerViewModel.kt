@@ -884,6 +884,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
     private var socialProofTrackId: Long? = null
 
     var replyingToComment by mutableStateOf<Comment?>(null)
+    val reactions = TrackReactions(viewModelScope, api)
 
     private var _showAddToPlaylistSheet by mutableStateOf(false)
     var showAddToPlaylistSheet: Boolean
@@ -4794,6 +4795,8 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         if (refresh || switchingTrack) {
             commentsErrorNeedsLogin = false
             clearCommentsActionError()
+            loadBlockedUsers()
+            reactions.load(t.id)
         }
 
         viewModelScope.launch {
@@ -4962,23 +4965,18 @@ query CommentsWithReactions(
     }
 
     private fun updateCommentInList(commentId: Long, isLiked: Boolean, count: Int?) {
-        val index = commentsList.indexOfFirst { it.id == commentId }
-        if (index != -1) {
-            val c = commentsList[index]
-            commentsList[index] = c.copy(isLiked = isLiked, likesCount = count ?: c.likesCount)
-            return
+        val artist = commentPageTrack?.user
+        val byArtist = currentUserId != 0L && artist?.id == currentUserId
+        val change = { c: Comment ->
+            c.copy(
+                isLiked = isLiked,
+                likesCount = count ?: c.likesCount,
+                isLikedByCreator = if (byArtist) isLiked else c.isLikedByCreator,
+                creatorArtworkUrl = if (byArtist) artist?.avatarUrl else c.creatorArtworkUrl,
+                creatorUsername = if (byArtist) artist?.username else c.creatorUsername,
+            )
         }
-        for (i in commentsList.indices) {
-            val parent = commentsList[i]
-            val replyIndex = parent.replies?.indexOfFirst { it.id == commentId } ?: -1
-            if (replyIndex != -1) {
-                val replies = parent.replies!!.toMutableList()
-                val r = replies[replyIndex]
-                replies[replyIndex] = r.copy(isLiked = isLiked, likesCount = count ?: r.likesCount)
-                commentsList[i] = parent.copy(replies = replies)
-                return
-            }
-        }
+        commentsList.updateComment(commentId, change)
     }
 
     fun startReplying(comment: Comment) {
@@ -5179,6 +5177,141 @@ query CommentsWithReactions(
         return true
     }
 
+    var loadingReplies by mutableStateOf<Set<Long>>(emptySet())
+        private set
+    var reportedComments by mutableStateOf(playerPrefs.getReportedComments())
+        private set
+    var blockedUsers by mutableStateOf<Set<Long>>(emptySet())
+        private set
+    private var blockedUsersOf = 0L
+
+    private fun creatorUrn(t: Track): String? =
+        (t.user?.id?.takeIf { it > 0L } ?: parseSoundCloudUrnId(t.user?.urn)).takeIf { it > 0L }?.let { "soundcloud:users:$it" }
+
+    private suspend fun commentsQuery(request: GraphQlRequest): GraphQlCommentsResponse =
+        gson.fromJson(api.postGraphQl("https://graph.soundcloud.com/graphql", request), GraphQlCommentsResponse::class.java)
+
+    private fun GraphQlApiComment.onTrack(t: Track): Comment =
+        toComment(t.user?.avatarUrl ?: t.artworkUrl, t.displayArtist.ifBlank { t.user?.username ?: "" })
+
+    internal fun rightsOver(comment: Comment): CommentRights =
+        commentRights(if (tokenManager.isGuestMode()) 0L else currentUserId, comment.user?.id, commentPageTrack?.user?.id)
+
+    fun playFromComment(positionMs: Long) {
+        val t = commentPageTrack
+        if (t != null && t.id != uiCurrentTrack?.id) playTrackAtPosition(t, positionMs) else seekTo(positionMs)
+    }
+
+    fun loadMoreReplies(comment: Comment) {
+        val t = commentPageTrack ?: return
+        val cursor = comment.repliesCursor ?: return
+        if (comment.id in loadingReplies) return
+        loadingReplies = loadingReplies + comment.id
+        viewModelScope.launch {
+            try {
+                val response = commentsQuery(
+                    commentRepliesRequest("soundcloud:tracks:${t.id}", comment.id, creatorUrn(t), cursor, t.secretToken),
+                )
+                if (commentPageTrack?.id != t.id) return@launch
+                val page = response.data?.trackCommentReplies
+                val rows = page?.comments
+                if (rows == null) {
+                    setCommentActionError(classifyGraphQlCommentError(response.errors))
+                    return@launch
+                }
+                commentsList.updateComment(comment.id) {
+                    it.withMoreReplies(rows.map { row -> row.onTrack(t) }, page.pageInfo?.nextCursor(), deletedComments)
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                setCommentActionError(classifySoundCloudCommentError(e, t))
+            } finally {
+                loadingReplies = loadingReplies - comment.id
+            }
+        }
+    }
+
+    private fun loadBlockedUsers() {
+        val me = if (tokenManager.isGuestMode()) 0L else currentUserId
+        if (blockedUsersOf == me) return
+        blockedUsersOf = me
+        blockedUsers = emptySet()
+        if (me == 0L) return
+        viewModelScope.launch {
+            try {
+                val ids = api.getBlockedUsers().mapNotNullTo(HashSet()) { urn -> parseSoundCloudUrnId(urn).takeIf { it > 0L } }
+                if (blockedUsersOf == me) blockedUsers = blockedUsers + ids
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                if (blockedUsersOf == me) blockedUsersOf = 0L  // asked again with the next comments
+            }
+        }
+    }
+
+    /** Runs one change to a comment on SoundCloud, then [onDone] once it is accepted. */
+    private fun changeComment(comment: Comment, send: suspend () -> retrofit2.Response<Unit>, onDone: () -> Unit) {
+        if (!requireSignedInForCommentAction()) return
+        if (!commentWrites.add(comment.id)) return
+        clearCommentsActionError()
+        viewModelScope.launch {
+            try {
+                val response = send()
+                if (!response.isSuccessful) throw retrofit2.HttpException(response)
+                onDone()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                setCommentActionError(classifySoundCloudCommentError(e, commentPageTrack))
+            } finally {
+                commentWrites.remove(comment.id)
+            }
+        }
+    }
+
+    private fun dropComment(comment: Comment) {
+        deletedComments.add(comment.id)
+        commentsList.removeComment(comment.id)
+        if (replyingToComment?.id == comment.id) cancelReplying()
+    }
+
+    fun deleteComment(comment: Comment) = changeComment(comment, { api.deleteComment(comment.id) }) {
+        dropComment(comment)
+        com.alananasss.kittytune.core.Toaster.confirm(str("comment_deleted"))
+    }
+
+    fun reportComment(comment: Comment) {
+        val delete = rightsOver(comment).reportDeletes
+        val request = com.alananasss.kittytune.data.network.ReportCommentRequest("soundcloud:comments:${comment.id}", delete)
+        changeComment(comment, { api.reportComment(request) }) {
+            reportedComments = reportedComments + comment.id.toString()
+            playerPrefs.setReportedComments(reportedComments)
+            if (delete) dropComment(comment)
+            com.alananasss.kittytune.core.Toaster.confirm(str("comment_reported"))
+        }
+    }
+
+    fun setCommentAuthorBlocked(comment: Comment, blocked: Boolean) {
+        val author = comment.user?.id?.takeIf { it > 0L } ?: return
+        changeComment(comment, { if (blocked) api.blockUser(author) else api.unblockUser(author) }) {
+            blockedUsers = if (blocked) blockedUsers + author else blockedUsers - author
+            if (blocked) com.alananasss.kittytune.core.Toaster.confirm(str("comment_user_blocked")) else com.alananasss.kittytune.core.Toaster.confirm(str("comment_user_unblocked"))
+        }
+    }
+
+    /** Leaves an emoji on the second being played, or at the start of a track that is not the one playing. */
+    fun reactToTrack(emoji: String) {
+        if (!requireSignedInForCommentAction()) return
+        val second = if (reactions.trackId == uiCurrentTrack?.id) currentPosition / 1000L else 0L
+        reactions.toggle(emoji, second.coerceAtLeast(0L)) { setCommentActionError(classifySoundCloudCommentError(it, commentPageTrack)) }
+    }
+
+    fun removeTrackReaction(emoji: String, reaction: TrackReaction) {
+        if (!requireSignedInForCommentAction()) return
+        reactions.remove(emoji, reaction) { setCommentActionError(classifySoundCloudCommentError(it, commentPageTrack)) }
+    }
+
     fun toggleCommentLike(comment: Comment) {
         if (!requireSignedInForCommentAction()) return
         val trackId = commentPageTrack?.id ?: selectedTrackForSheet?.id ?: currentTrack?.id ?: return
@@ -5215,38 +5348,6 @@ query CommentsWithReactions(
                 setCommentActionError(classifySoundCloudCommentError(e, commentPageTrack))
             } finally {
                 commentWrites.remove(comment.id)
-            }
-        }
-    }
-
-    fun deleteComment(comment: Comment) {
-        if (!requireSignedInForCommentAction()) return
-        deletedComments.add(comment.id)
-        clearCommentsActionError()
-        val index = commentsList.indexOfFirst { it.id == comment.id }
-        if (index != -1) commentsList.removeAt(index)
-        else {
-            for (i in commentsList.indices) {
-                if (commentsList[i].replies?.any { it.id == comment.id } == true) {
-                    val parent = commentsList[i]
-                    val newReplies = parent.replies!!.filter { it.id != comment.id }
-                    commentsList[i] = parent.copy(replies = newReplies)
-                    break
-                }
-            }
-        }
-        viewModelScope.launch {
-            try {
-                val response = api.deleteComment(comment.id)
-                if (!response.isSuccessful) throw retrofit2.HttpException(response)
-                val okMsg = str("success_generic")
-                com.alananasss.kittytune.core.Toaster.confirm(okMsg)
-                viewModelScope.launch { _uiEvent.emit(okMsg) }
-            } catch (e: kotlinx.coroutines.CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                e.printStackTrace()
-                setCommentActionError(classifySoundCloudCommentError(e, commentPageTrack))
             }
         }
     }
