@@ -61,6 +61,9 @@ class TimeStretcher(sampleRate: Int, private val channels: Int) {
     /** Q32.32 accumulator for stage 1's analysis hop, so a fractional hop averages out exactly. */
     private var hopPhase = 0L
 
+    // At a high speed/pitch ratio the hop can extend into the next decoder block.
+    private var pendingHopFrames = 0
+
     private val kernel by lazy { PolyphaseSinc(KERNEL_TAPS, KERNEL_PHASES) }
     private val coefficients = FloatArray(KERNEL_TAPS)
 
@@ -78,12 +81,16 @@ class TimeStretcher(sampleRate: Int, private val channels: Int) {
         tail = null
         phase = 0L
         hopPhase = 0L
+        pendingHopFrames = 0
     }
 
     /** Feed interleaved 16-bit PCM (as shorts). */
     fun queue(samples: ShortArray, count: Int) {
         val frames = count / channels
-        if (abs(speed / pitch - 1f) < 4e-4f && abs(pitch - 1f) < 4e-4f &&
+        val skipped = minOf(pendingHopFrames, frames)
+        pendingHopFrames -= skipped
+        if (skipped > 0 && skipped == frames) return
+        if (skipped == 0 && abs(speed / pitch - 1f) < 4e-4f && abs(pitch - 1f) < 4e-4f &&
             (!inputState.isInitialized() || input.size == 0)
         ) {
             if (midState.isInitialized() && mid.size > 0) {
@@ -94,9 +101,9 @@ class TimeStretcher(sampleRate: Int, private val channels: Int) {
             return
         }
         val input = input
-        input.ensure(frames)
-        var i = 0
-        for (f in 0 until frames) {
+        input.ensure(frames - skipped)
+        var i = skipped * channels
+        for (f in skipped until frames) {
             for (ch in 0 until channels) frame[ch] = samples[i + ch].toFloat()
             input.push(frame)
             i += channels
@@ -259,6 +266,7 @@ class TimeStretcher(sampleRate: Int, private val channels: Int) {
             if (hop < 1) hop = 1
             hopPhase -= hop.toLong() shl 32
             if (hopPhase < 0) hopPhase = 0
+            pendingHopFrames = (hop - input.size).coerceAtLeast(0)
             input.drop(hop)
         }
     }

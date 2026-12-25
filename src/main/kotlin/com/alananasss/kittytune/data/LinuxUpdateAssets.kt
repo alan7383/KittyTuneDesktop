@@ -39,13 +39,13 @@ private val architectureLabel = Regex(
     RegexOption.IGNORE_CASE,
 )
 
-internal fun selectLinuxUpdateAsset(assets: List<GithubAsset>, osArch: String, family: LinuxPackageFamily): GithubAsset? {
+internal fun selectLinuxUpdateAsset(assets: List<GithubAsset>, osArch: String, family: LinuxPackageFamily, portable: Boolean = false): GithubAsset? {
     val host = supportedArchitecture(osArch) ?: return null
     val candidates = assets.mapNotNull { asset ->
         val labels = architectureLabel.findAll(asset.name).map { supportedArchitecture(it.groupValues[1]) }.toList()
         if (labels.any { it != host }) null else asset to labels.isNotEmpty()
     }
-    val extensions = when (family) {
+    val extensions = if (portable) listOf(".AppImage") else when (family) {
         LinuxPackageFamily.ARCH -> listOf(".pkg.tar.zst", ".AppImage")
         LinuxPackageFamily.DEBIAN -> listOf(".deb", ".AppImage")
         LinuxPackageFamily.RPM -> listOf(".rpm", ".AppImage")

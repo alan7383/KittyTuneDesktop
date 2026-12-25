@@ -51,6 +51,15 @@ object UpdateManager {
     var releaseInfo: GithubRelease? = null
     var downloadedInstallerFile: File? = null
     private var currentInstallProcess: Process? = null
+
+    private val mountedPortable by lazy {
+        isMountedKittyTune(System.getenv("APPDIR"), com.alananasss.kittytune.core.AppLocation.executable)
+    }
+    private val portableImage: File? by lazy {
+        runningAppImage(System.getenv("APPIMAGE"), System.getenv("APPDIR"),
+            com.alananasss.kittytune.core.AppLocation.executable)
+    }
+    @Volatile private var updatedPortableImage: File? = null
     private var authFailedFile: File? = null
 
 
@@ -268,7 +277,7 @@ object UpdateManager {
                     File("/etc/debian_version").exists(),
                     File("/etc/redhat-release").exists() || File("/etc/fedora-release").exists(),
                 )
-                selectLinuxUpdateAsset(assets, osArch, family)
+                selectLinuxUpdateAsset(assets, osArch, family, portable = mountedPortable)
             }
             else -> assets.firstOrNull()
         }
@@ -288,6 +297,13 @@ object UpdateManager {
             return
         }
 
+        // A stand-alone download is not an in-place update for a native-package user.
+        if (asset.name.endsWith(".AppImage", ignoreCase = true) && portableImage == null) {
+            _status.value = UpdateStatus.AVAILABLE
+            com.alananasss.kittytune.core.openUrl(releaseInfo?.releaseUrl ?: "https://github.com/alan7383/KittyTuneDesktop/releases")
+            return
+        }
+
         val isResuming = _status.value == UpdateStatus.PAUSED
         _status.value = UpdateStatus.DOWNLOADING
 
@@ -297,6 +313,10 @@ object UpdateManager {
                 // Use the exact asset name. Windows Installer (MSI) validates the package name against
                 // its registered database during repair/upgrades; an 'update_' prefix causes Error 1316/1603.
                 var file = File(updateDir, asset.name)
+                // Never truncate the currently running bundle if it was previously launched from our cache.
+                if (portableImage != null && file.canonicalFile == portableImage) {
+                    file = File(updateDir, "portable-staged-" + asset.name)
+                }
 
                 var existingLength = 0L
                 if (isResuming && file.exists()) {
@@ -473,10 +493,12 @@ object UpdateManager {
                             arrayOf("pkexec", rpmManager, "install", "-y", file.absolutePath)
                         }
                         file.name.endsWith(".AppImage", ignoreCase = true) -> {
-                            file.setExecutable(true, false)
-                            ProcessBuilder(file.absolutePath).start()
+                            val original = checkNotNull(portableImage) { "Not running the packaged AppImage" }
+                            val size = checkNotNull(findMatchingAsset()).size
+                            replacePortableImage(original, file, size)
+                            updatedPortableImage = original
                             _status.value = UpdateStatus.READY_TO_INSTALL
-                            kotlin.system.exitProcess(0)
+                            return
                         }
                         else -> emptyArray()
                     }
@@ -685,6 +707,23 @@ object UpdateManager {
 
     /** Restart the application after in-app installation. */
     fun restartApp() {
+        updatedPortableImage?.let { image ->
+            // The first instance owns a process-lifetime lock. Wait for it to leave before
+            // starting the replacement, otherwise the new launch can simply signal this one.
+            try {
+                ProcessBuilder("/bin/sh", "-c",
+                    """while kill -0 "${'$'}1" 2>/dev/null; do sleep 0.2; done; exec "${'$'}2" """,
+                    "kittytune-restart", ProcessHandle.current().pid().toString(), image.absolutePath)
+                    .directory(File("/"))
+                    .redirectOutput(ProcessBuilder.Redirect.DISCARD)
+                    .redirectError(ProcessBuilder.Redirect.DISCARD)
+                    .start()
+            } catch (e: Exception) {
+                _status.value = UpdateStatus.ERROR
+                return
+            }
+            kotlin.system.exitProcess(0)
+        }
         var launched = false
         try {
             val osName = System.getProperty("os.name", "").lowercase()
@@ -881,7 +920,7 @@ object UpdateManager {
             val updateDir = File(System.getProperty("java.io.tmpdir"), "KittyTuneUpdates")
             if (updateDir.exists()) {
                 updateDir.listFiles()?.forEach { f ->
-                    if (f.isFile && (f.name.endsWith(".msi", ignoreCase = true) || f.name.endsWith(".exe", ignoreCase = true) || f.name.startsWith("update_"))) {
+                    if (f.canonicalFile != portableImage && f.isFile && (f.name.endsWith(".msi", ignoreCase = true) || f.name.endsWith(".exe", ignoreCase = true) || f.name.startsWith("update_"))) {
                         if (!f.name.endsWith(".log", ignoreCase = true) && !f.name.endsWith(".ps1", ignoreCase = true)) {
                             runCatching { f.delete() }
                         }
@@ -889,7 +928,7 @@ object UpdateManager {
                 }
             }
             AppDirs.cacheDir.listFiles()?.forEach { f ->
-                if (f.isFile && (f.name.endsWith(".msi", ignoreCase = true) || f.name.startsWith("update_"))) {
+                if (f.canonicalFile != portableImage && f.isFile && (f.name.endsWith(".msi", ignoreCase = true) || f.name.startsWith("update_"))) {
                     runCatching { f.delete() }
                 }
             }

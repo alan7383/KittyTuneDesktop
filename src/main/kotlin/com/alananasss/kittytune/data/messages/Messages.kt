@@ -6,6 +6,7 @@ import com.alananasss.kittytune.domain.Track
 import com.alananasss.kittytune.domain.User
 import com.google.gson.Gson
 import com.google.gson.annotations.SerializedName
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -153,7 +154,6 @@ object MessagesRepository {
     val unreadCount: StateFlow<Int> = _unread.asStateFlow()
 
     private val attachments = ConcurrentHashMap<String, MessageAttachment>()
-    private val unresolvable = ConcurrentHashMap.newKeySet<String>()
 
     // ── Mapping ──
 
@@ -271,12 +271,21 @@ object MessagesRepository {
                 response.errorBody()?.string()?.contains("privacy", ignoreCase = true) == true -> SendResult.NotAllowed
                 else -> SendResult.Failed
             }
-        }.getOrDefault(SendResult.Failed)
+        }.getOrElse { if (it is CancellationException) throw it else SendResult.Failed }
     }
 
-    suspend fun markRead(conversationId: String) {
-        withContext(Dispatchers.IO) { runCatching { api.markConversationRead(conversationId, ApiReadStatus(true)) } }
-        refreshUnread()
+    suspend fun markRead(conversationId: String): Boolean {
+        val marked = withContext(Dispatchers.IO) {
+            try {
+                api.markConversationRead(conversationId, ApiReadStatus(true)).isSuccessful
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                false
+            }
+        }
+        if (marked) refreshUnread()
+        return marked
     }
 
     /** Whether they take messages from this account; null when it could not be asked. */
@@ -323,7 +332,6 @@ object MessagesRepository {
     /** The song, playlist or profile a link points to; short on.soundcloud.com links are followed first. */
     suspend fun attachment(url: String): MessageAttachment? {
         attachments[url]?.let { return it }
-        if (url in unresolvable) return null
         val found = withContext(Dispatchers.IO) {
             runCatching {
                 var full = if (url.startsWith("http", ignoreCase = true)) url else "https://$url"
@@ -342,9 +350,9 @@ object MessagesRepository {
                     "user" -> MessageAttachment.Person(url, gson.fromJson(obj, User::class.java))
                     else -> null
                 }
-            }.getOrNull()
+            }.getOrElse { if (it is CancellationException) throw it else null }
         }
-        if (found != null) attachments[url] = found else unresolvable += url
+        if (found != null) attachments[url] = found
         return found
     }
 

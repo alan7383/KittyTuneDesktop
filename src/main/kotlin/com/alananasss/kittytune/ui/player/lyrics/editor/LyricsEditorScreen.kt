@@ -239,7 +239,7 @@ private fun LyricsEditorDialog(viewModel: PlayerViewModel, editor: LyricsEditorS
                     onClick = {
                         askPublish = false
                         val t = track
-                        if (!editor.isComplete || t == null) {
+                        if (!editor.prepareOutput(requireComplete = true) || t == null) {
                             Toaster.show(str("lyrics_editor_publish_incomplete"))
                         } else {
                             val lines = editor.build(viewModel.duration)
@@ -577,7 +577,7 @@ private fun TransportBar(viewModel: PlayerViewModel, position: Long, onTap: () -
                 Spacer(Modifier.width(8.dp))
                 ExpressiveConnectedButtonGroup(
                     options = speeds,
-                    selectedOption = viewModel.effectsState.speed.takeIf { it in speeds },
+                    selectedOption = viewModel.uiPlaybackSpeed.takeIf { it in speeds },
                     onOptionSelected = { viewModel.setCustomSpeed(it) },
                     uncheckedContainerColor = scheme.surfaceContainerHighest,
                     labelProvider = { Text(if (it == 1f) "1×" else "$it×") },

@@ -1,5 +1,6 @@
 package com.alananasss.kittytune.audio
 
+import com.alananasss.kittytune.audio.ai.stems.StemCacheKey
 import com.alananasss.kittytune.data.local.PlayerPreferences
 import com.alananasss.kittytune.ui.player.AudioEffectsState
 import com.alananasss.kittytune.ui.player.EqualizerState
@@ -138,13 +139,14 @@ class AudioEngine(private val isolated: Boolean = false) {
     // Share the lazy initializer lock with track metadata writers so the first block sees their latest values.
     private val effectStateLock = Any()
     private var vocalTrackId: Long? = null
+    private var stemCacheKey: StemCacheKey? = null
     private var vocalPositionMs = 0L
     private var trackLoudness: Pair<Float, Float>? = null
     private val effectNodes = lazy(effectStateLock) {
         EffectNodes().apply {
             vocalRemover.setTrack(vocalTrackId)
             vocalBoost.setTrack(vocalTrackId)
-            stemMixer.setTrack(vocalTrackId)
+            stemMixer.setStemKey(stemCacheKey)
             stemMixer.seekToPositionMs(vocalPositionMs)
             vocalRemover.seekToPositionMs(vocalPositionMs)
             vocalBoost.seekToPositionMs(vocalPositionMs)
@@ -358,6 +360,7 @@ class AudioEngine(private val isolated: Boolean = false) {
         startPositionMs: Long = 0L,
         trackId: Long? = null,
         expectedDurationMs: Long? = null,
+        localStemSource: Boolean = false,
     ) {
         if (released) return
         stopInternal()
@@ -368,9 +371,10 @@ class AudioEngine(private val isolated: Boolean = false) {
         if (!isolated) com.alananasss.kittytune.audio.ai.AiDetectionManager.resetResult()
         synchronized(effectStateLock) {
             vocalTrackId = trackId
+            stemCacheKey = StemCacheKey.forSource(trackId, url, localStemSource)
             if (effectNodes.isInitialized()) {
                 vocalRemover.setTrack(trackId)
-                stemMixer.setTrack(trackId)
+                stemMixer.setStemKey(stemCacheKey)
                 vocalBoost.setTrack(trackId)
             }
             seekVocalProcessors(startPositionMs.coerceAtLeast(0L))
@@ -710,7 +714,6 @@ class AudioEngine(private val isolated: Boolean = false) {
             vocalTrackId = trackId
             if (effectNodes.isInitialized()) {
                 vocalRemover.setTrack(trackId)
-                stemMixer.setTrack(trackId)
                 vocalBoost.setTrack(trackId)
                 val prefs = com.alananasss.kittytune.data.local.PlayerPreferences()
                 val isAiMode = prefs.karaokeEngineMode == com.alananasss.kittytune.data.local.KaraokeEngineMode.MEL_BAND_ROFORMER
@@ -894,7 +897,7 @@ class AudioEngine(private val isolated: Boolean = false) {
     }
 
     /** The track the stem mixer of this deck plays, for an automix transition to check it is separated. */
-    fun stemTrackId(): Long? = synchronized(effectStateLock) { vocalTrackId }
+    internal fun stemTrackKey(): StemCacheKey? = synchronized(effectStateLock) { stemCacheKey }
 
     /** Levels of the separated parts for a transition on this deck (tester's list, 76); null hands back. */
     fun setStemTransition(gains: FloatArray?) {
@@ -1251,6 +1254,8 @@ class AudioEngine(private val isolated: Boolean = false) {
             val outBuf = ShortArray(8192)
             var decodedAudio = false
             var localReadErrorMs = -1L
+            // A JavaCV Frame is reusable. Keep the seek landing only until the next grab.
+            val landing = SeekLandingFrame<Frame>()
 
             while (!stopFlag && activeWorkerId == workerId) {
                 if (pendingDeviceSwap) {
@@ -1262,6 +1267,8 @@ class AudioEngine(private val isolated: Boolean = false) {
 
                 val request = seekRequest.get()
                 if (request != null) {
+                    landing.clear()
+                    var accepted: Frame? = null
                     val seek = request.positionMs
                     val targetTimestamp = seek * 1000L
                     fun isCurrentSeek() = !stopFlag && activeWorkerId == workerId && seekRequest.get() === request
@@ -1367,11 +1374,7 @@ class AudioEngine(private val isolated: Boolean = false) {
                             // Accept frame if timestamp is within ~1 audio frame (25ms) of target or past it,
                             // or if timestamps stop advancing (e.g. malformed stream without PTS)
                             if (ts >= targetTimestamp - 25_000L || (lastTs != Long.MIN_VALUE && ts <= lastTs)) {
-                                val samples = f.samples
-                                if (samples != null) {
-                                    decodedAudio = true
-                                    pushFrame(samples, f.audioChannels)
-                                }
+                                accepted = f
                                 break
                             }
                             lastTs = ts
@@ -1384,11 +1387,7 @@ class AudioEngine(private val isolated: Boolean = false) {
                             // 1500 frames corresponds to ~35-40s of audio, ensuring we safely prune
                             // even large HLS segments while preventing infinite loop on broken streams
                             if (droppedCount > 1500) {
-                                val samples = f?.samples
-                                if (samples != null) {
-                                    decodedAudio = true
-                                    pushFrame(samples, f.audioChannels)
-                                }
+                                accepted = f
                                 break
                             }
                         }
@@ -1406,7 +1405,7 @@ class AudioEngine(private val isolated: Boolean = false) {
                     liveBeat.onFlush(seek.toDouble())
                     localOutput?.flush()
                     outputGain.reset()
-                    if (!seekRequest.compareAndSet(request, null)) continue
+                    if (!landing.commit(accepted) { seekRequest.compareAndSet(request, null) }) continue
 
                     if (request.warmUp && paused) {
                         // The pause clock measures how long it has been since the stream was known
@@ -1431,7 +1430,7 @@ class AudioEngine(private val isolated: Boolean = false) {
                 var frame: Frame? = null
                 var readError = false
                 try {
-                    frame = grabber?.grabSamples()
+                    frame = landing.next { grabber?.grabSamples() }
                 } catch (e: Exception) {
                     Logger.e("AudioEngine", "Read error from grabber: ${e.message}")
                     readError = true
@@ -1675,13 +1674,15 @@ class AudioEngine(private val isolated: Boolean = false) {
         sink: (samples: ShortArray, count: Int) -> Unit,
         onProgress: (Float) -> Unit = {},
         isCancelled: () -> Boolean = { false },
+        localStemSource: Boolean = false,
     ) {
         check(isolated) { "render on an isolated engine, never on the one that plays" }
         synchronized(effectStateLock) {
             vocalTrackId = trackId
+            stemCacheKey = StemCacheKey.forSource(trackId, url, localStemSource)
             if (effectNodes.isInitialized()) {
                 vocalRemover.setTrack(trackId)
-                stemMixer.setTrack(trackId)
+                stemMixer.setStemKey(stemCacheKey)
                 vocalBoost.setTrack(trackId)
             }
             seekVocalProcessors(0L)

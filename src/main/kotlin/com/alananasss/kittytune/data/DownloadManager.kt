@@ -873,66 +873,71 @@ object DownloadManager {
         isDownloaded: Boolean? = null,
         likePlaylist: Boolean = true
     ) {
-        scope.launch {
-            // A radio is saved under its seed route, not under a transient
-            // remote playlist id. This is what lets the library reopen the
-            // exact snapshot the detail page liked.
-            val libraryId = ExternalPlaylists.libraryIdFor(playlist.permalinkUrl, playlist.id)
-            val targetPlaylist = if (libraryId != playlist.id) playlist.copy(id = libraryId) else playlist
+        scope.launch { storePlaylist(playlist, tracks, syncToCloud, isDownloaded, likePlaylist) }
+    }
 
-            if (likePlaylist && targetPlaylist.id != 0L) {
-                LikeRepository.togglePlaylistLike(
-                    playlistId = targetPlaylist.id,
-                    isLiked = true,
-                    permalink = targetPlaylist.permalinkUrl,
-                    urn = targetPlaylist.urn
-                )
-            }
+    private suspend fun storePlaylist(
+        playlist: Playlist, tracks: List<Track>, syncToCloud: Boolean, isDownloaded: Boolean?,
+        likePlaylist: Boolean,
+    ) {
+        // A radio is saved under its seed route, not under a transient
+        // remote playlist id. This is what lets the library reopen the
+        // exact snapshot the detail page liked.
+        val libraryId = ExternalPlaylists.libraryIdFor(playlist.permalinkUrl, playlist.id)
+        val targetPlaylist = if (libraryId != playlist.id) playlist.copy(id = libraryId) else playlist
 
-            val existing = dao.getPlaylist(targetPlaylist.id)
-            // Another service's list says so through syncToCloud when its link and urn do not.
-            val isOnSoundCloud = (syncToCloud || targetPlaylist.urn?.startsWith("soundcloud:") == true) &&
-                LocalPlaylistCopy.isOnSoundCloud(targetPlaylist.id, targetPlaylist.permalinkUrl, targetPlaylist.urn)
-            if (isOnSoundCloud && LikeRepository.isPlaylistLiked(targetPlaylist.id)) {
-                LikeRepository.rememberPlaylistLike(targetPlaylist)
-            }
-            if (isOnSoundCloud && isDownloaded != true &&
-                LocalPlaylistCopy.isNeedlessForLike(targetPlaylist, existing, tokenManager.isGuestMode())
-            ) return@launch
-
-            val isUserCreatedFinal = targetPlaylist.id < 0 || (existing?.isUserCreated == true)
-            val localCover = existing?.localCoverPath ?: (if (targetPlaylist.id < 0) targetPlaylist.calculatedArtworkUrl ?: targetPlaylist.artworkUrl else null)
-            val isDownloadedFinal = isDownloaded ?: (existing?.isDownloaded ?: false)
-            val baseTime = System.currentTimeMillis()
-
-            val firstTrackArt = tracks.firstOrNull { it.fullResArtwork.isNotBlank() && !it.fullResArtwork.contains("picsum") && !it.fullResArtwork.contains("avatars") }?.fullResArtwork ?: ""
-            val rawArt = if (!targetPlaylist.artworkUrl.isNullOrEmpty() && !targetPlaylist.artworkUrl.contains("avatars")) {
-                targetPlaylist.artworkUrl.replace("large", "t500x500")
-            } else if (!targetPlaylist.calculatedArtworkUrl.isNullOrEmpty() && !targetPlaylist.calculatedArtworkUrl.contains("avatars")) {
-                targetPlaylist.calculatedArtworkUrl.replace("large", "t500x500")
-            } else {
-                firstTrackArt
-            }
-
-            val localPlaylist = LocalPlaylist(
-                id = targetPlaylist.id,
-                title = targetPlaylist.title ?: str("untitled_track"),
-                artist = targetPlaylist.user?.username ?: str("unknown_artist"),
-                artworkUrl = rawArt,
-                localCoverPath = localCover,
-                // The tracks may not be loaded yet.
-                trackCount = maxOf(tracks.size, targetPlaylist.trackCount ?: 0),
-                isUserCreated = isUserCreatedFinal,
-                permalinkUrl = targetPlaylist.permalinkUrl,
-                isAlbum = targetPlaylist.isRealAlbum,
-                addedAt = existing?.addedAt ?: baseTime,
-                isDownloaded = isDownloadedFinal
+        if (likePlaylist && targetPlaylist.id != 0L) {
+            LikeRepository.togglePlaylistLike(
+                playlistId = targetPlaylist.id,
+                isLiked = true,
+                permalink = targetPlaylist.permalinkUrl,
+                urn = targetPlaylist.urn
             )
-            dao.insertPlaylist(localPlaylist)
-
-            dao.addMembers(targetPlaylist.id, tracks.map(::trackStub), baseTime)
-            _libraryUpdated.tryEmit(Unit)
         }
+
+        val existing = dao.getPlaylist(targetPlaylist.id)
+        // Another service's list says so through syncToCloud when its link and urn do not.
+        val isOnSoundCloud = (syncToCloud || targetPlaylist.urn?.startsWith("soundcloud:") == true) &&
+            LocalPlaylistCopy.isOnSoundCloud(targetPlaylist.id, targetPlaylist.permalinkUrl, targetPlaylist.urn)
+        if (isOnSoundCloud && LikeRepository.isPlaylistLiked(targetPlaylist.id)) {
+            LikeRepository.rememberPlaylistLike(targetPlaylist)
+        }
+        if (isOnSoundCloud && isDownloaded != true &&
+            LocalPlaylistCopy.isNeedlessForLike(targetPlaylist, existing, tokenManager.isGuestMode())
+        ) return
+
+        val isUserCreatedFinal = targetPlaylist.id < 0 || (existing?.isUserCreated == true)
+        val localCover = existing?.localCoverPath ?: (if (targetPlaylist.id < 0) targetPlaylist.calculatedArtworkUrl ?: targetPlaylist.artworkUrl else null)
+        val isDownloadedFinal = isDownloaded ?: (existing?.isDownloaded ?: false)
+        val baseTime = System.currentTimeMillis()
+
+        val firstTrackArt = tracks.firstOrNull { it.fullResArtwork.isNotBlank() && !it.fullResArtwork.contains("picsum") && !it.fullResArtwork.contains("avatars") }?.fullResArtwork ?: ""
+        val rawArt = if (!targetPlaylist.artworkUrl.isNullOrEmpty() && !targetPlaylist.artworkUrl.contains("avatars")) {
+            targetPlaylist.artworkUrl.replace("large", "t500x500")
+        } else if (!targetPlaylist.calculatedArtworkUrl.isNullOrEmpty() && !targetPlaylist.calculatedArtworkUrl.contains("avatars")) {
+            targetPlaylist.calculatedArtworkUrl.replace("large", "t500x500")
+        } else {
+            firstTrackArt
+        }
+
+        val localPlaylist = LocalPlaylist(
+            id = targetPlaylist.id,
+            title = targetPlaylist.title ?: str("untitled_track"),
+            artist = targetPlaylist.user?.username ?: str("unknown_artist"),
+            artworkUrl = rawArt,
+            localCoverPath = localCover,
+            // The tracks may not be loaded yet.
+            trackCount = maxOf(tracks.size, targetPlaylist.trackCount ?: 0),
+            isUserCreated = isUserCreatedFinal,
+            permalinkUrl = targetPlaylist.permalinkUrl,
+            isAlbum = targetPlaylist.isRealAlbum,
+            addedAt = existing?.addedAt ?: baseTime,
+            isDownloaded = isDownloadedFinal
+        )
+        dao.insertPlaylist(localPlaylist)
+
+        dao.addMembers(targetPlaylist.id, tracks.map(::trackStub), baseTime)
+        _libraryUpdated.tryEmit(Unit)
     }
 
     /**
@@ -1034,8 +1039,9 @@ object DownloadManager {
                 _deletedPlaylistIds.update { it + playlistId }
             }
 
+            // Being on the list does not make a file the list's: a song downloaded on its own stays downloaded.
             playlistTracks.forEach { track ->
-                if (track.isUserLocalMedia) return@forEach
+                if (track.isUserLocalMedia || !isPlaylistDownloadFile(track.localAudioPath, playlistId)) return@forEach
                 val remainingRefCount = dao.getPlaylistRefCount(track.id)
                 val remainingDownloadedRefCount = dao.getDownloadedPlaylistRefCount(track.id, excludePlaylistId = playlistId)
                 if (remainingRefCount == 0 && track.id != 0L) {
@@ -1359,14 +1365,19 @@ object DownloadManager {
     }
 
     fun downloadPlaylist(playlist: Playlist, tracks: List<Track>) {
-        importPlaylistToLibrary(playlist, tracks, isDownloaded = true)
+        val batchId = ExternalPlaylists.libraryIdFor(playlist.permalinkUrl, playlist.id)
         val title = playlist.title ?: "Playlist"
         val folderName = sanitizeFilename("${title}_${playlist.id}")
-        downloadBatch(tracks, playlist.id, folderName)
+        startDownloadBatch(tracks, batchId, folderName) {
+            storePlaylist(playlist, tracks, syncToCloud = true, isDownloaded = true, likePlaylist = true)
+        }
     }
 
+    fun downloadBatch(tracks: List<Track>, batchId: Long, subFolderName: String? = null) =
+        startDownloadBatch(tracks, batchId, subFolderName) {}
+
     @OptIn(kotlinx.coroutines.FlowPreview::class)
-    fun downloadBatch(tracks: List<Track>, batchId: Long, subFolderName: String? = null) {
+    private fun startDownloadBatch(tracks: List<Track>, batchId: Long, subFolderName: String?, prepare: suspend () -> Unit) {
         val existingJob = activePlaylistJobs[batchId]
         if (existingJob != null && existingJob.isActive) return
 
@@ -1375,13 +1386,14 @@ object DownloadManager {
             batchTrackIds[batchId] = trackIdsToDownload
             try {
                 _playlistDownloadProgress.update { it + (batchId to 0f) }
+                prepare()
 
                 supervisorScope {
-                    val individualJobs = tracks.map { track ->
+                    val individualJobs = tracks.distinctBy { it.id }.map { track ->
                         launch {
                             downloadSemaphore.withPermit {
                                 val existing = dao.getTrack(track.id)
-                                if (existing == null || existing.localAudioPath.isEmpty()) {
+                                if (!downloadFileUsable(existing?.localAudioPath) && existing?.isUserLocalMedia != true) {
                                     startDownloadJob(track, subFolderName).join()
                                 }
                             }
@@ -1400,7 +1412,7 @@ object DownloadManager {
                                 }
                             }
                             val count = trackIdsToDownload.size.coerceAtLeast(1)
-                            (totalPercent.toFloat() / (count * 100f)).coerceIn(0f, 1f)
+                            (totalPercent.toFloat() / (count * 100f)).coerceIn(0f, 0.99f)
                         }
                         .debounce(300L)
                         .collect { overallPercentage ->
@@ -1412,11 +1424,17 @@ object DownloadManager {
                     progressJob.cancel()
                 }
 
-                if (batchId > 0 || (batchId < 0 && batchId != LIKES_BATCH_ID)) {
-                    dao.setPlaylistDownloaded(batchId, true)
+                // Children may end normally after an unavailable track or a failed disk write.
+                val present = dao.availableDownloadIds(trackIdsToDownload)
+                val expected = trackIdsToDownload.size
+                if (batchId != 0L && batchId != LIKES_BATCH_ID) {
+                    // One song that no source has does not make the rest any less downloaded: this flag is also what
+                    // keeps the list in the offline library, and its page counts the songs itself.
+                    dao.setPlaylistDownloaded(batchId, present.isNotEmpty())
                 }
-
-                _playlistDownloadProgress.update { it + (batchId to 1f) }
+                val ratio = present.size.toFloat() / expected.coerceAtLeast(1)
+                _playlistDownloadProgress.update { it + (batchId to ratio) }
+                if (present.size < expected) Logger.w("DownloadManager", "Playlist $batchId: ${present.size}/$expected tracks on disk")
                 delay(500)
                 _storageTrigger.update { it + 1 }
             } catch (e: kotlinx.coroutines.CancellationException) {
@@ -1440,7 +1458,7 @@ object DownloadManager {
         if (activeJobs.contains(track.id)) return
         scope.launch {
             val existing = dao.getTrack(track.id)
-            if (existing != null && existing.localAudioPath.isNotEmpty()) return@launch
+            if (downloadFileUsable(existing?.localAudioPath) || existing?.isUserLocalMedia == true) return@launch
             startDownloadJob(track, null)
         }
     }
@@ -1478,7 +1496,7 @@ object DownloadManager {
 
                 try {
                     val doubleCheck = dao.getTrack(track.id)
-                    if (doubleCheck != null && doubleCheck.localAudioPath.isNotEmpty() && !replace) return@withLock
+                    if (!replace && (downloadFileUsable(doubleCheck?.localAudioPath) || doubleCheck?.isUserLocalMedia == true)) return@withLock
 
                     _downloadProgress.update { it + (track.id to 0) }
 
@@ -1594,7 +1612,10 @@ object DownloadManager {
                 val audioPath = audioFile.absolutePath
 
                 val existingTrack = dao.getTrack(track.id)
-                val creationTimestamp = existingTrack?.downloadedAt ?: System.currentTimeMillis()
+                // Existing nonempty path reached this point only because the old file was missing.
+                // Publish a fresh timestamp even when its replacement uses the same path.
+                val creationTimestamp = existingTrack?.takeIf { it.localAudioPath.isEmpty() }?.downloadedAt
+                    ?: System.currentTimeMillis()
 
                 val localTrack = LocalTrack(
                     id = track.id,

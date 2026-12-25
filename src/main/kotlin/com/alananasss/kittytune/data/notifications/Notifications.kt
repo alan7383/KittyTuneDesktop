@@ -2,6 +2,7 @@ package com.alananasss.kittytune.data.notifications
 
 import com.alananasss.kittytune.data.network.RetrofitClient
 import com.google.gson.JsonObject
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -286,6 +287,7 @@ query myActivities(${'$'}input: MyActivitiesInput) {
                 p.mobile?.let { addProperty("mobile", it) }
             })
         }
-        runCatching { api.updateNotificationPreferences(body).isSuccessful }.getOrDefault(false)
+        runCatching { api.updateNotificationPreferences(body).isSuccessful }
+            .getOrElse { if (it is CancellationException) throw it else false }
     }
 }

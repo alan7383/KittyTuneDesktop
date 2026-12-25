@@ -4142,6 +4142,7 @@
     <string name="lyrics_editor_preview_banner">Đang xem trước lời của bạn</string>
     <string name="lyrics_editor_back">Quay lại trình chỉnh</string>
     <string name="lyrics_editor_save">Lưu</string>
+    <string name="lyrics_editor_retime_before_save">Hãy căn thời gian cho lời bài hát đã sửa trước khi lưu.</string>
     <string name="lyrics_editor_saved">Đã lưu lời cho bài này</string>
     <string name="lyrics_editor_delete_custom">Xóa lời của tôi cho bài này</string>
     <string name="lyrics_editor_publish">Đăng</string>
@@ -4704,4 +4705,7 @@
     <string name="player_delete_my_reaction">Xóa cảm xúc của tôi</string>
     <string name="comment_react_with">Thả %1$s tại thời điểm này</string>
     <string name="comment_reactions_who">Xem ai đã thả cảm xúc</string>
+    <string name="messages_send_failed_to">Không thể gửi đến %1$s.</string>
+    <string name="messages_more_conversations">Tải các cuộc trò chuyện cũ hơn</string>
+    <string name="notifications_settings_save_failed">Không thể lưu cài đặt thông báo SoundCloud của bạn.</string>
 </resources>

@@ -97,14 +97,20 @@ object ArtworkPalette {
             }
         }
 
-        val bundle = TrackArtworkColors(
-            dominantDark = dominantColor(bitmap, preferLight = true),
-            dominantLight = dominantColor(bitmap, preferLight = false),
-            seedColor = dominantSeed(bitmap).toArgb(),
-            meshColors = meshPalette(bitmap).map { it.toArgb() },
-        )
+        val bundle = trackColors(bitmap)
         trackColorsCache[url] = bundle
         return bundle
+    }
+
+    /** All four roles are derived from exactly the same sampled pixels. */
+    internal fun trackColors(bitmap: ArgbImage): TrackArtworkColors {
+        val buckets = histogram(bitmap)
+        return TrackArtworkColors(
+            dominantDark = dominant(buckets, clampValueTo = 0.65f, clampDown = false),
+            dominantLight = dominant(buckets, clampValueTo = null, clampDown = true),
+            seedColor = dominant(buckets, clampValueTo = null, clampDown = false).toArgb(),
+            meshColors = meshPalette(buckets, 5).map { it.toArgb() },
+        )
     }
 
     /**
@@ -124,7 +130,7 @@ object ArtworkPalette {
      * For a backdrop, where contrast is the whole point.
      */
     fun dominantColor(image: ArgbImage, preferLight: Boolean): Color =
-        dominant(image, clampValueTo = if (preferLight) 0.65f else null, clampDown = !preferLight)
+        dominant(histogram(image), clampValueTo = if (preferLight) 0.65f else null, clampDown = !preferLight)
 
     /**
      * The artwork's dominant colour exactly as it appears, with no brightness clamp.
@@ -134,7 +140,7 @@ object ArtworkPalette {
      * pre-lightened colour meant the style was working from something that was no longer the
      * cover's colour, and the styles that stay faithful to the seed suffered most (issue #33).
      */
-    fun dominantSeed(image: ArgbImage): Color = dominant(image, clampValueTo = null, clampDown = false)
+    fun dominantSeed(image: ArgbImage): Color = dominant(histogram(image), clampValueTo = null, clampDown = false)
 
     /**
      * Several of the artwork's colours rather than one, for the full player's moving background (issue #33).
@@ -166,8 +172,9 @@ object ArtworkPalette {
      *
      * Ordered brightest first, because the caller draws them in that order and the last one is the ground.
      */
-    fun meshPalette(image: ArgbImage, count: Int = 5): List<Color> {
-        val buckets = histogram(image)
+    fun meshPalette(image: ArgbImage, count: Int = 5): List<Color> = meshPalette(histogram(image), count)
+
+    private fun meshPalette(buckets: Map<Int, IntArray>, count: Int): List<Color> {
         if (buckets.isEmpty()) return emptyList()
 
         // Weighted the way `dominant` weighs them — how much of the sleeve is this colour, biased towards
@@ -269,13 +276,13 @@ object ArtworkPalette {
         else SkiaImages.toArgb(SkiaImages.scaled(SkiaImages.fromArgb(image), w, h, background = 0xFF000000.toInt()))
 
         val buckets = HashMap<Int, IntArray>()
+        val hsv = FloatArray(3)
         for (y in 0 until h) {
             for (x in 0 until w) {
                 val rgb = scaled.getRGB(x, y)
                 val r = (rgb shr 16) and 0xFF
                 val gg = (rgb shr 8) and 0xFF
                 val b = rgb and 0xFF
-                val hsv = FloatArray(3)
                 com.alananasss.kittytune.core.Hsb.fromRgb(r, gg, b, hsv)
                 if (hsv[2] < 0.15f || (hsv[1] < 0.15f && hsv[2] > 0.9f)) continue
                 val key = ((hsv[0] * 12).toInt() shl 8) or ((hsv[1] * 4).toInt() shl 4) or (hsv[2] * 4).toInt()
@@ -286,8 +293,7 @@ object ArtworkPalette {
         return buckets
     }
 
-    private fun dominant(image: ArgbImage, clampValueTo: Float?, clampDown: Boolean): Color {
-        val buckets = histogram(image)
+    private fun dominant(buckets: Map<Int, IntArray>, clampValueTo: Float?, clampDown: Boolean): Color {
         if (buckets.isEmpty()) return Color(0xFF1E1E1E)
 
         val best = buckets.values.maxByOrNull { arr ->

@@ -291,7 +291,7 @@ class Player {
 
                     val startPos = automixPlan?.incomingStartMs ?: 0L
                     engine.setVolume(0f)
-                    engine.setMediaItem(url, headers, startPos, nextTrack.id, expectedDuration(nextTrack))
+                    engine.setMediaItem(url, headers, startPos, nextTrack.id, expectedDuration(nextTrack), localStemSource = nextTrack.source == "local")
                     engine.prepare()
 
                     synchronized(this@Player) {
@@ -489,7 +489,8 @@ class Player {
 
     fun setMediaItemUrl(url: String, headers: Map<String, String>, startPositionMs: Long = 0L) {
         interruptCrossfade(replaceActive = true)
-        activeEngine.setMediaItem(url, headers, startPositionMs, currentMediaItem?.track?.id)
+        val track = currentMediaItem?.track
+        activeEngine.setMediaItem(url, headers, startPositionMs, track?.id, localStemSource = track?.source == "local")
     }
 
     fun setMediaItem(item: MediaItem, startPositionMs: Long = 0L) {
@@ -530,7 +531,7 @@ class Player {
             }
             activeEngine.setVolume(volumeAmplitude)
             activeEngine.setTrackGainDb(trackGainDb)
-            activeEngine.setMediaItem(url, headers, startPositionMs, track?.id, expectedDuration(track))
+            activeEngine.setMediaItem(url, headers, startPositionMs, track?.id, expectedDuration(track), localStemSource = track?.source == "local")
         } else {
             activeEngine.stop()
         }
@@ -579,6 +580,7 @@ class Player {
                 activeEngine.setVolume(volumeAmplitude)
                 activeEngine.resetDuckMix()
                 activeEngine.resetMixSweep()
+                activeEngine.setStemTransition(null)
                 activeEngine.setStretcherRatio(1f, 1f)
             }
             fadingEngine = null
@@ -709,7 +711,7 @@ class Player {
                                 newEngine.clearTrackLoudness()
                             }
 
-                            newEngine.setMediaItem(url, headers, startPositionMs, track?.id, expectedDuration(track))
+                            newEngine.setMediaItem(url, headers, startPositionMs, track?.id, expectedDuration(track), localStemSource = track?.source == "local")
                             newEngine.prepare()
                         }
                     }
@@ -763,8 +765,8 @@ class Player {
                     // Both songs separated: the transition swaps their parts instead of fading whole songs
                     // (tester's list, 76). Without that, an ordinary transition.
                     val stemSwap = effectivePlan != null && com.alananasss.kittytune.audio.ai.stems.StemMixer.transitionsEnabled &&
-                        listOf(oldEngine.stemTrackId(), newEngine.stemTrackId()).all { id ->
-                            id != null && com.alananasss.kittytune.audio.ai.stems.StemSeparator.isComplete(id)
+                        listOf(oldEngine.stemTrackKey(), newEngine.stemTrackKey()).all { key ->
+                            key != null && com.alananasss.kittytune.audio.ai.stems.StemSeparator.isComplete(key)
                         }
 
                     if (actualCrossfadeMs > 0L) {
@@ -964,6 +966,7 @@ class Player {
                 activeEngine.setVolume(volumeAmplitude)
                 activeEngine.resetDuckMix()
                 activeEngine.resetMixSweep()
+                activeEngine.setStemTransition(null)
                 activeEngine.setStretcherRatio(1f, 1f)
             }
             fadingEngine?.let {
@@ -1060,7 +1063,7 @@ class Player {
                 engine.setVolume(volumeAmplitude)
                 engine.setTrackGainDb(trackGainDb)
                 if (engine.currentUrl != url) {
-                    engine.setMediaItem(url, headers, startPositionMs, currentMediaItem?.track?.id, expectedDuration(track))
+                    engine.setMediaItem(url, headers, startPositionMs, track?.id, expectedDuration(track), localStemSource = track?.source == "local")
                     engine.prepare()
                     if (playWhenReady) engine.play()
                 } else {

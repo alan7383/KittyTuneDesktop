@@ -4094,6 +4094,7 @@
     <string name="lyrics_editor_preview_banner">Предпросмотр вашего текста</string>
     <string name="lyrics_editor_back">Вернуться в редактор</string>
     <string name="lyrics_editor_save">Сохранить</string>
+    <string name="lyrics_editor_retime_before_save">Перед сохранением синхронизируйте изменённый текст.</string>
     <string name="lyrics_editor_saved">Текст сохранён для этого трека</string>
     <string name="lyrics_editor_delete_custom">Удалить мой текст для этого трека</string>
     <string name="lyrics_editor_publish">Опубликовать</string>
@@ -4673,4 +4674,7 @@
     <string name="player_delete_my_reaction">Удалить мою реакцию</string>
     <string name="comment_react_with">Реакция %1$s на этот момент</string>
     <string name="comment_reactions_who">Кто отреагировал</string>
+    <string name="messages_send_failed_to">Не удалось отправить сообщение для %1$s.</string>
+    <string name="messages_more_conversations">Загрузить более ранние переписки</string>
+    <string name="notifications_settings_save_failed">Не удалось сохранить настройки уведомлений SoundCloud.</string>
 </resources>

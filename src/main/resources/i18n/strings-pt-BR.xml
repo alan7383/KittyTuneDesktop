@@ -4070,6 +4070,7 @@
     <string name="lyrics_editor_preview_banner">Prévia da sua letra</string>
     <string name="lyrics_editor_back">Voltar ao editor</string>
     <string name="lyrics_editor_save">Salvar</string>
+    <string name="lyrics_editor_retime_before_save">Sincronize a letra editada antes de salvar.</string>
     <string name="lyrics_editor_saved">Letra salva para esta faixa</string>
     <string name="lyrics_editor_delete_custom">Excluir minha letra desta faixa</string>
     <string name="lyrics_editor_publish">Publicar</string>
@@ -4633,4 +4634,7 @@
     <string name="player_delete_my_reaction">Excluir minha reação</string>
     <string name="comment_react_with">Reagir com %1$s neste momento</string>
     <string name="comment_reactions_who">Ver quem reagiu</string>
+    <string name="messages_send_failed_to">Não foi possível enviar para %1$s.</string>
+    <string name="messages_more_conversations">Carregar conversas anteriores</string>
+    <string name="notifications_settings_save_failed">Não foi possível salvar suas configurações de notificações do SoundCloud.</string>
 </resources>

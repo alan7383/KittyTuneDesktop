@@ -111,7 +111,7 @@ object StemTransition {
  */
 class StemMixerAudioProcessor : BaseAudioProcessor() {
 
-    @Volatile private var trackId: Long? = null
+    @Volatile private var cacheKey: StemCacheKey? = null
 
     /** Levels an automix transition sets for this deck, on top of the listener's own ([StemTransition]). */
     @Volatile var transitionGains: FloatArray? = null
@@ -120,8 +120,10 @@ class StemMixerAudioProcessor : BaseAudioProcessor() {
     private var bufL = FloatArray(4096)
     private var bufR = FloatArray(4096)
 
-    fun setTrack(id: Long?) {
-        trackId = id
+    fun setTrack(id: Long?) = setStemKey(id?.let { StemCacheKey(it) })
+
+    internal fun setStemKey(key: StemCacheKey?) {
+        cacheKey = key
         position = 0L
     }
 
@@ -135,12 +137,12 @@ class StemMixerAudioProcessor : BaseAudioProcessor() {
         val remaining = inputBuffer.remaining()
         if (remaining == 0) return
         val frames = remaining / 4
-        val id = trackId
+        val key = cacheKey
         val user = StemMixer.gainsSnapshot
         val transition = transitionGains
         // The listener's levels (when the mixer is on) times the transition's (while one runs).
         val goals = FloatArray(4) { i -> (if (StemMixer.enabled) user[i] else 1f) * (transition?.get(i) ?: 1f) }
-        if (id == null || inputAudioFormat.channelCount != 2 || (goals.all { it == 1f } && current.all { it == 1f })) {
+        if (key == null || inputAudioFormat.channelCount != 2 || (goals.all { it == 1f } && current.all { it == 1f })) {
             passThrough(inputBuffer, remaining, frames)
             return
         }
@@ -154,7 +156,7 @@ class StemMixerAudioProcessor : BaseAudioProcessor() {
             bufL = FloatArray(frames)
             bufR = FloatArray(frames)
         }
-        val ok = StemSeparator.mix(id, position, frames, current, bufL, bufR)
+        val ok = StemSeparator.mix(key, position, frames, current, bufL, bufR)
         if (!ok) {
             passThrough(inputBuffer, remaining, frames)
             return

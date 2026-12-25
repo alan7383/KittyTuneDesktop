@@ -516,7 +516,7 @@ fun MiniLyricsPlayerWindow(
                             val smoothPosition = com.alananasss.kittytune.ui.player.lyrics.rememberSmoothPosition(
                                 positionMs = { viewModel.uiCurrentPosition },
                                 isPlaying = viewModel.uiIsPlaying,
-                                speed = viewModel.effectsState.speed,
+                                speed = viewModel.uiPlaybackSpeed,
                             )
                             MiniPlayerAppearance(
                                 artwork = viewModel.uiCurrentTrack?.fullResArtwork,

@@ -4060,6 +4060,7 @@
     <string name="lyrics_editor_preview_banner">A dalszöveged előnézete</string>
     <string name="lyrics_editor_back">Vissza a szerkesztőbe</string>
     <string name="lyrics_editor_save">Mentés</string>
+    <string name="lyrics_editor_retime_before_save">Mentés előtt időzítsd a módosított dalszöveget.</string>
     <string name="lyrics_editor_saved">Dalszöveg elmentve ehhez a számhoz</string>
     <string name="lyrics_editor_delete_custom">Saját dalszövegem törlése ehhez a számhoz</string>
     <string name="lyrics_editor_publish">Közzététel</string>
@@ -4623,4 +4624,7 @@
     <string name="player_delete_my_reaction">Saját reakció törlése</string>
     <string name="comment_react_with">Reagálás ezzel: %1$s ennél a résznél</string>
     <string name="comment_reactions_who">Ki reagált?</string>
+    <string name="messages_send_failed_to">Sikertelen küldés a következőnek: %1$s.</string>
+    <string name="messages_more_conversations">Régebbi beszélgetések betöltése</string>
+    <string name="notifications_settings_save_failed">Nem sikerült menteni a SoundCloud értesítési beállításait.</string>
 </resources>

@@ -321,6 +321,7 @@ fun SyncOptionsPage() {
                     if (enabled) {
                         scope.launch {
                             com.alananasss.kittytune.data.sync.SyncLikes.seedAllMissing()
+                            com.alananasss.kittytune.data.sync.SyncApply.replayFavorites()
                             SyncScheduler.triggerImmediateSync("sync likes enabled")
                         }
                     }

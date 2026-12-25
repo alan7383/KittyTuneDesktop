@@ -4071,6 +4071,7 @@
     <string name="lyrics_editor_preview_banner">Aperçu de tes paroles</string>
     <string name="lyrics_editor_back">Retour à l\'éditeur</string>
     <string name="lyrics_editor_save">Enregistrer</string>
+    <string name="lyrics_editor_retime_before_save">Synchronise les paroles modifiées avant d’enregistrer.</string>
     <string name="lyrics_editor_saved">Paroles enregistrées pour ce morceau</string>
     <string name="lyrics_editor_delete_custom">Supprimer mes paroles pour ce morceau</string>
     <string name="lyrics_editor_publish">Publier</string>
@@ -4634,4 +4635,7 @@
     <string name="player_delete_my_reaction">Supprimer ma réaction</string>
     <string name="comment_react_with">Réagir avec %1$s à ce moment</string>
     <string name="comment_reactions_who">Voir qui a réagi</string>
+    <string name="messages_send_failed_to">Envoi impossible à %1$s.</string>
+    <string name="messages_more_conversations">Charger les conversations plus anciennes</string>
+    <string name="notifications_settings_save_failed">Impossible d’enregistrer vos paramètres de notification SoundCloud.</string>
 </resources>

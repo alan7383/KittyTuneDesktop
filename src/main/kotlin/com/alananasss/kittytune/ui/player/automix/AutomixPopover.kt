@@ -437,13 +437,7 @@ private fun AutomixWindow(viewModel: PlayerViewModel, onClose: () -> Unit) {
                 Spacer(Modifier.width(12.dp))
                 com.alananasss.kittytune.ui.common.SettingsSwitch(
                     checked = com.alananasss.kittytune.audio.ai.stems.StemMixer.transitionsEnabled,
-                    onCheckedChange = {
-                        com.alananasss.kittytune.audio.ai.stems.StemMixer.setTransitions(it)
-                        if (it) {
-                            if (!com.alananasss.kittytune.audio.ai.stems.StemSeparator.isModelReady()) com.alananasss.kittytune.audio.ai.stems.StemSeparator.downloadModel()
-                            viewModel.ensureStemsFor()
-                        }
-                    },
+                    onCheckedChange = viewModel::setStemTransitionsEnabled,
                 )
             }
         }

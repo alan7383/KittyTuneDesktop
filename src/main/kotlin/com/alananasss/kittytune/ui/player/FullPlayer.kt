@@ -722,7 +722,7 @@ private fun CurrentLyricLine(viewModel: PlayerViewModel, palette: FullPlayerPale
     val position = com.alananasss.kittytune.ui.player.lyrics.rememberSmoothPosition(
         positionMs = { viewModel.uiCurrentPosition },
         isPlaying = viewModel.uiIsPlaying,
-        speed = viewModel.effectsState.speed,
+        speed = viewModel.uiPlaybackSpeed,
     )
     val index by remember {
         androidx.compose.runtime.derivedStateOf {

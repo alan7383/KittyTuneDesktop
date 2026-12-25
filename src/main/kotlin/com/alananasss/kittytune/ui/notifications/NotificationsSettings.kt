@@ -37,6 +37,7 @@ import com.alananasss.kittytune.data.notifications.NotificationsRepository
 import com.alananasss.kittytune.ui.common.SettingsGroup
 import com.alananasss.kittytune.ui.common.SettingsItem
 import com.alananasss.kittytune.ui.messages.setSidebarRowVisible
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 private fun prefIcon(key: String): ImageVector = when (key) {
@@ -68,13 +69,28 @@ internal fun NotificationsSettings(modifier: Modifier = Modifier) {
     val layout by prefs.sidebarNavLayoutFlow().collectAsState(initial = prefs.getSidebarNavLayout())
     val inSidebar = layout.firstOrNull { it.key == PlayerPreferences.SIDEBAR_NAV_NOTIFICATIONS }?.isVisible == true
     var remote by remember { mutableStateOf<List<NotificationPreference>?>(null) }
+    var remoteSaving by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { remote = NotificationsRepository.preferences() }
 
     fun setRemote(key: String, mail: Boolean? = null, mobile: Boolean? = null) {
+        if (remoteSaving) return
         val before = remote ?: return
         val after = before.map { if (it.key == key) it.copy(mail = mail ?: it.mail, mobile = mobile ?: it.mobile) else it }
+        if (after == before) return
         remote = after
-        scope.launch { if (!NotificationsRepository.savePreferences(after)) remote = before }
+        remoteSaving = true
+        scope.launch {
+            try {
+                if (!NotificationsRepository.savePreferences(after)) {
+                    remote = before
+                    com.alananasss.kittytune.core.Toaster.show(str("notifications_settings_save_failed"))
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } finally {
+                remoteSaving = false
+            }
+        }
     }
 
     val kindRows = listOf(
@@ -118,7 +134,7 @@ internal fun NotificationsSettings(modifier: Modifier = Modifier) {
                 items = mail.map { p ->
                     { shape: Shape ->
                         SettingsItem(shape, str("notifications_pref_${p.key}"), null, icon = prefIcon(p.key),
-                            hasSwitch = true, switchState = p.mail == true, onSwitchChange = { setRemote(p.key, mail = it) })
+                            hasSwitch = true, enabled = !remoteSaving, switchState = p.mail == true, onSwitchChange = { setRemote(p.key, mail = it) })
                     }
                 },
             )
@@ -129,7 +145,7 @@ internal fun NotificationsSettings(modifier: Modifier = Modifier) {
                 items = mobile.map { p ->
                     { shape: Shape ->
                         SettingsItem(shape, str("notifications_pref_${p.key}"), null, icon = prefIcon(p.key),
-                            hasSwitch = true, switchState = p.mobile == true, onSwitchChange = { setRemote(p.key, mobile = it) })
+                            hasSwitch = true, enabled = !remoteSaving, switchState = p.mobile == true, onSwitchChange = { setRemote(p.key, mobile = it) })
                     }
                 },
             )

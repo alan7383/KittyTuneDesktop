@@ -96,6 +96,7 @@ import com.alananasss.kittytune.data.messages.SendResult
 import com.alananasss.kittytune.ui.common.PlayingBars
 import com.alananasss.kittytune.ui.player.PlayerViewModel
 import com.alananasss.kittytune.ui.profile.ARTIST_GUTTER
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.time.Instant
@@ -142,6 +143,8 @@ fun ConversationScreen(
     var next by remember(target) { mutableStateOf<String?>(null) }
     var loading by remember(target) { mutableStateOf(true) }
     var loadingOlder by remember(target) { mutableStateOf(false) }
+    var hasFirstPage by remember(target) { mutableStateOf(false) }
+    var lastMarkedRead by remember(target) { mutableStateOf<String?>(null) }
     var other by remember(target) { mutableStateOf<MessageUser?>(null) }
     var canSend by remember(target) { mutableStateOf<Boolean?>(null) }
     var draft by remember(target) { mutableStateOf("") }
@@ -160,30 +163,43 @@ fun ConversationScreen(
         val known = messages.mapTo(HashSet()) { it.urn }
         val fresh = MessagesRepository.deduplicateMessages(newest).filter { it.urn !in known }
         if (fresh.isEmpty()) return
-        // Ours, sent from here, come back from the server with their real urn: drop the stand-in of the same words.
-        fresh.forEach { f -> messages.removeAll { it.pending && it.text == f.text && f.senderId == myId } }
+        // The send response, not matching prose, owns removal of its specific pending bubble.
         messages.addAll(0, fresh)
         messages.sortByDescending { it.sentAtMs }
     }
 
-    LaunchedEffect(target) {
+    suspend fun markLatestRead(page: com.alananasss.kittytune.data.messages.Page<ChatMessage>) {
+        val latest = page.items.firstOrNull() ?: return
+        val id = latest.conversationId ?: conversationId ?: return
+        if (latest.urn != lastMarkedRead) {
+            if (MessagesRepository.markRead(id)) lastMarkedRead = latest.urn
+        }
+    }
+
+    LaunchedEffect(target, myId) {
         otherId?.let { id ->
             launch { other = MessagesRepository.user(id) }
             launch { canSend = MessagesRepository.canSend(id) }
         }
-        runCatching { MessagesRepository.messages(target) }.onSuccess { page ->
-            messages.clear(); messages.addAll(MessagesRepository.deduplicateMessages(page.items)); next = page.next
-        }
-        loading = false
-        conversationId?.let { MessagesRepository.markRead(it) }
-        // SoundCloud's app is told of new messages by push; here the open conversation is asked every few seconds.
+        // Every successful first snapshot, including recovery after a failed open, seeds the older cursor.
         while (true) {
-            delay(8_000)
-            runCatching { MessagesRepository.messages(target) }.onSuccess { page ->
-                val before = messages.firstOrNull()?.urn
-                merge(page.items)
-                if (messages.firstOrNull()?.urn != before) conversationId?.let { MessagesRepository.markRead(it) }
+            val page = try {
+                MessagesRepository.messages(target)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                null
             }
+            loading = false
+            if (page != null) {
+                merge(page.items)
+                if (!hasFirstPage) {
+                    next = page.next
+                    hasFirstPage = true
+                }
+                markLatestRead(page)
+            }
+            delay(8_000)
         }
     }
 
@@ -195,7 +211,7 @@ fun ConversationScreen(
             loadingOlder = true
             runCatching { MessagesRepository.messages(target, more) }.onSuccess { page ->
                 val known = messages.mapTo(HashSet()) { it.urn }
-                messages.addAll(MessagesRepository.deduplicateMessages(page.items).filter { it.urn !in known }); next = page.next
+                messages.addAll(MessagesRepository.deduplicateMessages(page.items).filter { it.urn !in known }); next = page.next?.takeIf { it != more }
             }
             loadingOlder = false
         }
@@ -207,8 +223,8 @@ fun ConversationScreen(
         replacing?.let { r -> messages.removeAll { it.urn == r.urn } }
         val standIn = ChatMessage("pending:${System.nanoTime()}", words, conversationId, myId, System.currentTimeMillis(), pending = true)
         messages.add(0, standIn)
+        scope.launch { listState.animateScrollToItem(0) }
         scope.launch {
-            listState.animateScrollToItem(0)
             when (val result = MessagesRepository.send(otherId?.toString() ?: target, words)) {
                 is SendResult.Sent -> {
                     val sentUrn = result.urn

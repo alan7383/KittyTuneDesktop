@@ -97,10 +97,9 @@ internal fun HomeFeed(
     val blockedTrackIds by BlockManager.blockedTrackIdsFlow.collectAsState()
     val blockedArtistIds by BlockManager.blockedArtistIdsFlow.collectAsState()
 
-    LaunchedEffect(likes) {
-        if (likes.isNotEmpty() && com.alananasss.kittytune.data.artist.ArtistClips.homeClips.value.isEmpty()) {
-            com.alananasss.kittytune.data.artist.ArtistClips.loadHomeClips(likes)
-        }
+    val clipArtists = remember(likes) { com.alananasss.kittytune.data.artist.ArtistClips.homeClipArtists(likes) }
+    LaunchedEffect(clipArtists) {
+        com.alananasss.kittytune.data.artist.ArtistClips.loadHomeClips(likes)
     }
 
     val contextHistory = remember(history) {

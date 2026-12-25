@@ -301,7 +301,7 @@ import kotlin.math.roundToInt
         val smoothDrawPosition = rememberSmoothPosition(
             positionMs = { viewModel.uiCurrentPosition },
             isPlaying = viewModel.uiIsPlaying,
-            speed = viewModel.effectsState.speed,
+            speed = viewModel.uiPlaybackSpeed,
         )
 
         val fadeBrush = remember {
@@ -637,7 +637,7 @@ import kotlin.math.roundToInt
             lineCount = lines.size,
             positionMs = { viewModel.uiCurrentPosition },
             isPlaying = { viewModel.uiIsPlaying },
-            playbackSpeed = { viewModel.effectsState.speed },
+            playbackSpeed = { viewModel.uiPlaybackSpeed },
             lastManualScrollMs = { lastUserScrollMs },
         )
 

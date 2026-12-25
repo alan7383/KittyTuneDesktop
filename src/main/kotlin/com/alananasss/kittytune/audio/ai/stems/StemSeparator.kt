@@ -17,6 +17,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import org.bytedeco.javacv.FFmpegFrameGrabber
 import org.bytedeco.javacv.FrameGrabber
 import java.io.File
@@ -91,17 +93,21 @@ object StemSeparator {
     val model: StateFlow<ModelState> = _model.asStateFlow()
 
     /** Told each time a track is fully separated; the player uses it to start on the next song of the queue. */
-    @Volatile var onReady: ((Long) -> Unit)? = null
+    @Volatile internal var onReady: ((StemCacheKey) -> Unit)? = null
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var job: Job? = null
-    @Volatile private var jobTrackId: Long? = null
+    private var jobKey: StemCacheKey? = null
+    private var generation = 0L
     private var downloadJob: Job? = null
+    // Native inference may still be returning after cancellation; do not start a second writer in parallel.
+    private val separationLock = Mutex()
+    private var cacheClearJob: Job? = null
 
     private fun modelFile() = File(AppDirs.dataDir, "models/htdemucs_4stems_fp16.onnx")
-    private fun dirFor(trackId: Long) = File(AppDirs.dataDir, "stems4/$trackId")
-    private fun stemFile(trackId: Long, stem: Stem) = File(dirFor(trackId), "${stem.fileName}.pcm")
-    private fun doneFile(trackId: Long) = File(dirFor(trackId), "complete")
+    private fun dirFor(key: StemCacheKey) = File(AppDirs.dataDir, "stems4/${key.directoryName}")
+    private fun stemFile(key: StemCacheKey, stem: Stem) = File(dirFor(key), "${stem.fileName}.pcm")
+    private fun doneFile(key: StemCacheKey) = File(dirFor(key), "complete")
 
     fun isModelReady(): Boolean = _model.value is ModelState.Ready
 
@@ -111,7 +117,7 @@ object StemSeparator {
         os.totalMemorySize >= 11L * 1024 * 1024 * 1024
     }.getOrDefault(true)
 
-    fun isComplete(trackId: Long): Boolean = doneFile(trackId).isFile
+    internal fun isComplete(key: StemCacheKey): Boolean = doneFile(key).isFile
 
     // ─── Model ─────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -198,33 +204,35 @@ object StemSeparator {
 
     // ─── Reading ───────────────────────────────────────────────────────────────────────────────────────────
 
-    private class OpenSet(val trackId: Long, val totalFrames: Long, val files: List<RandomAccessFile>, val ready: BitSet) {
+    private class OpenSet(val totalFrames: Long, val files: List<RandomAccessFile>, val ready: BitSet) {
         fun close() = files.forEach { runCatching { it.close() } }
     }
 
     /** The tracks open for reading: two decks read two songs at once during an automix transition. */
-    private val openSets = LinkedHashMap<Long, OpenSet>()
+    private val openSets = LinkedHashMap<StemCacheKey, OpenSet>()
     private val readLock = Any()
+    private var cacheClearing = false // guarded by readLock
     private var scratch = ByteArray(16 * 1024)
 
     private fun unitCount(totalFrames: Long): Int = ((totalFrames + UNIT - 1) / UNIT).toInt()
 
-    private fun openSet(trackId: Long): OpenSet? {
-        openSets.remove(trackId)?.let { openSets[trackId] = it; return it }
-        val files = Stem.entries.map { stemFile(trackId, it) }
+    private fun openSet(key: StemCacheKey): OpenSet? {
+        if (cacheClearing) return null
+        openSets.remove(key)?.let { openSets[key] = it; return it }
+        val files = Stem.entries.map { stemFile(key, it) }
         if (!files.all { it.isFile }) return null
         val total = files[0].length() / BYTES_PER_FRAME
         val ready = BitSet()
-        if (isComplete(trackId)) ready.set(0, unitCount(total))
-        val set = OpenSet(trackId, total, files.map { RandomAccessFile(it, "r") }, ready)
-        openSets[trackId] = set
+        if (isComplete(key)) ready.set(0, unitCount(total))
+        val set = OpenSet(total, files.map { RandomAccessFile(it, "r") }, ready)
+        openSets[key] = set
         while (openSets.size > 3) openSets.remove(openSets.keys.first())?.close()
         return set
     }
 
-    /** Whether every frame of [frame, frame + count) of [trackId] has been separated. */
-    fun isReady(trackId: Long, frame: Long, count: Int): Boolean = synchronized(readLock) {
-        val set = openSet(trackId) ?: return false
+    /** Whether every frame of [frame, frame + count) of [key] has been separated. */
+    internal fun isReady(key: StemCacheKey, frame: Long, count: Int): Boolean = synchronized(readLock) {
+        val set = openSet(key) ?: return false
         if (frame < 0 || frame + count > set.totalFrames) return false
         val first = (frame / UNIT).toInt()
         val last = ((frame + count - 1) / UNIT).toInt()
@@ -232,12 +240,12 @@ object StemSeparator {
     }
 
     /**
-     * Mixes the four parts of [trackId] at [frame] into [outLeft]/[outRight], -1..1, each part times its gain in
+     * Mixes the four parts of [key] at [frame] into [outLeft]/[outRight], -1..1, each part times its gain in
      * [gains] (Stem order). False, and nothing written, when that stretch is not separated yet.
      */
-    fun mix(trackId: Long, frame: Long, count: Int, gains: FloatArray, outLeft: FloatArray, outRight: FloatArray): Boolean = synchronized(readLock) {
-        if (!isReady(trackId, frame, count)) return false
-        val set = openSets[trackId] ?: return false
+    internal fun mix(key: StemCacheKey, frame: Long, count: Int, gains: FloatArray, outLeft: FloatArray, outRight: FloatArray): Boolean = synchronized(readLock) {
+        if (!isReady(key, frame, count)) return false
+        val set = openSets[key] ?: return false
         val bytes = count * BYTES_PER_FRAME
         if (scratch.size < bytes) scratch = ByteArray(bytes)
         java.util.Arrays.fill(outLeft, 0, count, 0f)
@@ -260,12 +268,12 @@ object StemSeparator {
         true
     }
 
-    private fun markReady(trackId: Long, unit: Int) = synchronized(readLock) {
-        openSet(trackId)?.ready?.set(unit)
+    private fun markReady(key: StemCacheKey, unit: Int) = synchronized(readLock) {
+        openSet(key)?.ready?.set(unit)
     }
 
-    private fun closeIfOpen(trackId: Long) = synchronized(readLock) {
-        openSets.remove(trackId)?.close()
+    private fun closeIfOpen(key: StemCacheKey) = synchronized(readLock) {
+        openSets.remove(key)?.close()
     }
 
     // ─── Separating ────────────────────────────────────────────────────────────────────────────────────────
@@ -274,49 +282,73 @@ object StemSeparator {
      * Separates [track] if it is not already, starting from [startMs] (where the listener is). Does nothing when the
      * same track is under way or done.
      */
+    @Synchronized
     fun ensure(track: Track, sourceUrl: String, headers: Map<String, String>, startMs: Long) {
         val trackId = track.id
-        if (isComplete(trackId)) {
+        val key = StemCacheKey.forSource(trackId, sourceUrl, track.source == "local") ?: return
+        val clearing = cacheClearJob?.takeIf { it.isActive }
+        if (clearing == null && isComplete(key)) {
             _state.value = State.Ready(trackId)
-            runCatching { onReady?.invoke(trackId) }
+            runCatching { onReady?.invoke(key) }
             return
         }
-        if (jobTrackId == trackId && job?.isActive == true) return
+        if (jobKey == key && job?.isActive == true) return
         if (!isModelReady() || !hasEnoughMemory()) return
+        val owner = ++generation
         job?.cancel()
-        jobTrackId = trackId
+        jobKey = key
         job = scope.launch {
             try {
-                _state.value = State.Preparing(trackId)
-                val t0 = System.currentTimeMillis()
-                val pcm = decode(track, sourceUrl, headers)
-                separate(trackId, pcm, startMs)
-                Logger.i(TAG, "Separated $trackId in ${System.currentTimeMillis() - t0} ms")
-                _state.value = State.Ready(trackId)
-                runCatching { onReady?.invoke(trackId) }
-            } catch (e: kotlinx.coroutines.CancellationException) {
-                if (_state.value.let { it is State.Preparing && it.trackId == trackId || it is State.Separating && it.trackId == trackId }) {
-                    _state.value = State.Idle
+                clearing?.join()
+                separationLock.withLock {
+                    // Coroutine cancellation cannot stop the native inference call mid-flight.
+                    coroutineContext.ensureActive()
+                    updateWorkState(owner, State.Preparing(trackId))
+                    val t0 = System.currentTimeMillis()
+                    val pcm = decode(track, sourceUrl, headers)
+                    if (track.source == "local" && StemCacheKey.forSource(trackId, sourceUrl, true) != key) {
+                        updateWorkState(owner, State.Failed(trackId, "Local source changed during stem separation"))
+                        return@withLock
+                    }
+                    separate(key, pcm, startMs, owner)
+                    coroutineContext.ensureActive()
+                    Logger.i(TAG, "Separated $trackId in ${System.currentTimeMillis() - t0} ms")
+                    if (updateWorkState(owner, State.Ready(trackId))) runCatching { onReady?.invoke(key) }
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                updateWorkState(owner, State.Idle)
                 throw e
             } catch (e: Throwable) {
                 Logger.e(TAG, "Separation failed for $trackId: ${e.message}", e)
-                _state.value = State.Failed(trackId, e.message ?: e.javaClass.simpleName)
+                updateWorkState(owner, State.Failed(trackId, e.message ?: e.javaClass.simpleName))
             } finally {
                 releaseSessionLater()
             }
         }
     }
 
+    @Synchronized
+    private fun updateWorkState(owner: Long, next: State): Boolean {
+        if (generation != owner) return false
+        _state.value = next
+        return true
+    }
+
+    @Synchronized
     fun cancel() {
+        generation++
         job?.cancel()
         job = null
-        jobTrackId = null
+        jobKey = null
+        _state.value = State.Idle
     }
 
     /** The song as 16-bit stereo at [SAMPLE_RATE], from the local copy when there is one. */
     private suspend fun decode(track: Track, sourceUrl: String, headers: Map<String, String>): ShortArray {
-        val local = com.alananasss.kittytune.data.cache.AudioCache.lookup(track)
+        // The local revision is tied to this exact URI; never decode some other cached stream under it.
+        val local = if (track.source == "local") {
+            (if (sourceUrl.startsWith("file:", ignoreCase = true)) File(URI(sourceUrl)) else File(sourceUrl))
+        } else com.alananasss.kittytune.data.cache.AudioCache.lookup(track)
             ?: com.alananasss.kittytune.data.DownloadManager.getLocalTrack(track.id)?.takeIf { it.matchesPlayback(track) }
                 ?.localAudioPath?.let { File(it) }?.takeIf { it.exists() }
             ?: sourceUrl.removePrefix("file://").let { File(it) }.takeIf { it.exists() }
@@ -361,14 +393,20 @@ object StemSeparator {
         return (s until count).toList() + (0 until s).reversed()
     }
 
-    private suspend fun separate(trackId: Long, pcm: ShortArray, startMs: Long) {
+    private suspend fun separate(key: StemCacheKey, pcm: ShortArray, startMs: Long, owner: Long) {
         val totalFrames = (pcm.size / 2).toLong()
         val count = unitCount(totalFrames)
-        closeIfOpen(trackId)
-        dirFor(trackId).apply { deleteRecursively(); mkdirs() }
+        val trackDir = dirFor(key)
+        val currentBytes = trackDir.walkBottomUp().filter { it.isFile }.sumOf { it.length() }
+        val newBytes = totalFrames * BYTES_PER_FRAME * Stem.entries.size
+        check(canAllocateStemCache(cacheBytes() - currentBytes, newBytes, AppDirs.dataDir.usableSpace)) {
+            "Not enough stem-cache space. Clear the stem cache or free disk space."
+        }
+        closeIfOpen(key)
+        trackDir.apply { deleteRecursively(); mkdirs() }
         // The four parts, full length from the start, filled in window by window.
-        val writers = Stem.entries.map { RandomAccessFile(stemFile(trackId, it), "rw").apply { setLength(totalFrames * BYTES_PER_FRAME) } }
-        _state.value = State.Separating(trackId, 0, count)
+        val writers = Stem.entries.map { RandomAccessFile(stemFile(key, it), "rw").apply { setLength(totalFrames * BYTES_PER_FRAME) } }
+        updateWorkState(owner, State.Separating(key.trackId, 0, count))
         val sess = session()
         val env = OrtEnvironment.getEnvironment()
         val input = FloatBuffer.allocate(2 * WINDOW)
@@ -410,24 +448,39 @@ object StemSeparator {
                         }
                     }
                 }
-                markReady(trackId, unit)
+                markReady(key, unit)
                 done++
-                _state.value = State.Separating(trackId, done, count)
+                updateWorkState(owner, State.Separating(key.trackId, done, count))
             }
         } finally {
             writers.forEach { runCatching { it.close() } }
         }
-        doneFile(trackId).writeText("1")
-        closeIfOpen(trackId)
+        coroutineContext.ensureActive()
+        doneFile(key).writeText("1")
+        closeIfOpen(key)
     }
 
     /** What the separated parts of every track take on disk. */
     fun cacheBytes(): Long = File(AppDirs.dataDir, "stems4").walkBottomUp().filter { it.isFile }.sumOf { it.length() }
 
+    @Synchronized
     fun clearCache() {
         cancel()
-        synchronized(readLock) { openSets.values.forEach { it.close() }; openSets.clear() }
-        File(AppDirs.dataDir, "stems4").deleteRecursively()
-        _state.value = State.Idle
+        if (cacheClearJob?.isActive == true) return
+        cacheClearJob = scope.launch {
+            separationLock.withLock {
+                synchronized(readLock) {
+                    cacheClearing = true
+                    openSets.values.forEach { it.close() }
+                    openSets.clear()
+                }
+                try {
+                    File(AppDirs.dataDir, "stems4").deleteRecursively()
+                    _state.value = State.Idle
+                } finally {
+                    synchronized(readLock) { cacheClearing = false }
+                }
+            }
+        }
     }
 }
