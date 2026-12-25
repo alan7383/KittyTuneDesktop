@@ -179,6 +179,6 @@ KittyTune Desktop grew out of KittyTune for Android, and I (alananasss) look aft
 - **Library and online services.** SQLite stores the local library, Coil loads artwork, Retrofit, OkHttp, and Ktor handle networking, and Eclipse Paho MQTT connects Together rooms. [Gradle dependencies](build.gradle.kts)
 - **Animation and type.** Rive for animated recaps and KittyTune Flex, a Cyrillic extension of Google Sans Flex, for typography. [Rive runtime](https://github.com/rive-app/rive-runtime) · [Font license](src/main/resources/fonts/OFL-KittyTuneFlex.txt)
 
-Together and comment reactions, in the app and in the picture above, use Twemoji artwork by Twitter, Inc. and the Twemoji contributors. [Twemoji](https://github.com/jdecked/twemoji) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+Together and comment reactions, the country flag badges in the profile, and the picture above use Twemoji artwork by Twitter, Inc. and the Twemoji contributors. [Twemoji](https://github.com/jdecked/twemoji) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
 
 KittyTune Desktop is licensed under the [GNU General Public License v3.0](LICENSE).

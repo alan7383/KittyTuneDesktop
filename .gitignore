@@ -19,6 +19,8 @@ kotlin-js-store/
 # made from a fresh clone (issue #33).
 !src/main/resources/icons/variants/*.png
 !src/main/resources/together/reactions/*.png
+# The offline flag sprite is a product asset, not scratch output.
+!src/main/resources/flags/flags_atlas.png
 *.wav
 *.py
 !nix/tests/test_audio_env.py
