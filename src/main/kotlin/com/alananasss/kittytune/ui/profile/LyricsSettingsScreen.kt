@@ -1187,7 +1187,7 @@ private fun LyricsModeGroup(
                     title = str("translation_settings_title"),
                     icon = Icons.Rounded.Language,
                     subtitle = TranslationLanguages.nameOf(playerViewModel.lyricsTranslationLang) + " · " +
-                        TranslationSettings.config.collectAsState().value.provider.label,
+                        translationServiceLabel(TranslationSettings.config.collectAsState().value),
                     onClick = { SettingsNavigation.go(SettingsSubPage.TRANSLATION.place) },
                 )
             }

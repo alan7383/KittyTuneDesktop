@@ -657,6 +657,7 @@ internal fun buildSettingsSearchCatalog(os: String): List<SettingsSearchEntry> =
         control("pref_lyrics_paxsenix_key", "pref_lyrics_paxsenix_key_sub")
     }
     controls(TRANSLATION.place) {
+        control("translation_smart", "translation_smart_sub", aliasKeys = listOf("translation_smart_short", "translation_smart_single"), aliases = listOf("fallback", "auto"))
         control("translation_provider", aliasKeys = listOf("translation_key", "translation_model", "translation_signin"), aliases = listOf("google translate", "deepl", "openrouter", "openai", "chatgpt", "claude", "gemini", "ai"))
         control("translation_test", "translation_test_sub")
         control("translation_language")

@@ -1743,7 +1743,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         val notice = status.providerId to failure
         if (!asked && noticedFailure == notice) return
         noticedFailure = notice
-        com.alananasss.kittytune.core.Toaster.show(str(failure.messageKey, status.provider.label))
+        com.alananasss.kittytune.core.Toaster.show(str(failure.messageKey, status.serviceLabel))
     }
 
     /** The button next to the status: finish what is missing, or, when all is there, translate every line afresh. */
