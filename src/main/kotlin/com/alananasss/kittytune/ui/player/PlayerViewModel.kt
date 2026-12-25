@@ -8763,6 +8763,28 @@ query CommentsWithReactions(
         }
     }
 
+    /** Whether the current song was given up on, after every source and retry. */
+    internal val playbackFailed: Boolean get() = failedPlaybackKey != null
+
+    /**
+     * An alarm drives the engine's volume from here to [endAlarmPlayback], as a sleep timer's fade does: the
+     * volume the listener chose is neither changed nor used, and comes back afterwards.
+     */
+    internal fun beginAlarmPlayback() {
+        cancelSleepTimer()
+        preFadeVolume = volume
+    }
+
+    internal fun setAlarmLevel(level: Float) {
+        if (preFadeVolume != null) player.volume = level.coerceIn(0f, 1f)
+    }
+
+    internal fun endAlarmPlayback() {
+        if (preFadeVolume == null) return
+        preFadeVolume = null
+        player.volume = volume
+    }
+
     private fun formatRemaining(durationMs: Long): String {
         val totalSeconds = (durationMs + 999) / 1000
         val hours = totalSeconds / 3600

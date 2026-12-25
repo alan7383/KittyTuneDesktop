@@ -53,6 +53,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.rounded.VisibilityOff
+import androidx.compose.material.icons.rounded.Alarm
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
@@ -702,6 +703,12 @@ private fun MenuSheetContent(viewModel: PlayerViewModel, onRequestClose: () -> U
                 if (viewModel.menuContextPlaylistId != null) {
                     add(MenuOptionItem("remove_from_playlist", Icons.Outlined.Delete, str("menu_remove")) { viewModel.removeFromContextPlaylist(viewModel.menuContextPlaylistId!!, track) })
                 }
+                add(MenuOptionItem("alarm", Icons.Rounded.Alarm, str("alarm_wake_up_with")) {
+                    viewModel.showMenuSheet = false
+                    com.alananasss.kittytune.data.alarm.AlarmCenter.draftSource.value =
+                        com.alananasss.kittytune.ui.alarm.AlarmLibrary.source(track)
+                    viewModel.navigateToPlaylistId = "alarms"
+                })
                 if (viewModel.isMenuContextFromPlayer) {
                     add(
                         MenuOptionItem(

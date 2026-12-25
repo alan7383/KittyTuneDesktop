@@ -1,6 +1,7 @@
 package com.alananasss.kittytune.ui.main
 
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Alarm
 import androidx.compose.material.icons.filled.Devices
 import androidx.compose.material.icons.filled.DynamicFeed
 import androidx.compose.material.icons.filled.Equalizer
@@ -15,6 +16,7 @@ import androidx.compose.material.icons.filled.Pets
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.WatchLater
+import androidx.compose.material.icons.outlined.Alarm
 import androidx.compose.material.icons.outlined.Devices
 import androidx.compose.material.icons.outlined.DynamicFeed
 import androidx.compose.material.icons.outlined.Equalizer
@@ -54,6 +56,7 @@ internal object SidebarDestinations {
         Destination(PlayerPreferences.SIDEBAR_NAV_MESSAGES, "messages", "messages_title", Icons.Filled.Forum, Icons.Outlined.Forum),
         Destination(PlayerPreferences.SIDEBAR_NAV_NOTIFICATIONS, "notifications", "notifications_title", Icons.Filled.Notifications, Icons.Outlined.Notifications),
         Destination(PlayerPreferences.SIDEBAR_NAV_RECOGNITION, "recognition", "pref_bottom_menu_fab_recognition", Icons.Filled.Mic, Icons.Outlined.Mic),
+        Destination(PlayerPreferences.SIDEBAR_NAV_ALARMS, "alarms", "alarms_title", Icons.Filled.Alarm, Icons.Outlined.Alarm),
         Destination(PlayerPreferences.SIDEBAR_NAV_SYNC, "sync_settings", "sync_title", Icons.Filled.Devices, Icons.Outlined.Devices),
         // opens the settings on the pet's own page (see Sidebar)
         Destination(PlayerPreferences.SIDEBAR_NAV_PET, "settings", "pet_settings_title", Icons.Filled.Pets, Icons.Outlined.Pets),

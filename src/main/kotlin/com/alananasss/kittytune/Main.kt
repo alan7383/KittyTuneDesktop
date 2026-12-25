@@ -172,7 +172,10 @@ fun main(args: Array<String>) {
     com.alananasss.kittytune.utils.StartupTimeline.mark("main() entered")
     // Before anything heavy loads: a second launch only has to wake the first one up.
     // Arguments are files the OS asked us to open ("Open with", a double-click on an associated file).
-    if (!com.alananasss.kittytune.core.SingleInstance.acquire(args.toList())) return
+    // The alarm timer's argument is not one of them: it starts the app in the tray, a minute before it rings.
+    val startedForAlarm = com.alananasss.kittytune.data.alarm.AlarmWakeTimer.ARGUMENT in args
+    val filesToOpen = args.filterNot { it == com.alananasss.kittytune.data.alarm.AlarmWakeTimer.ARGUMENT }
+    if (!com.alananasss.kittytune.core.SingleInstance.acquire(filesToOpen, quiet = startedForAlarm)) return
     com.alananasss.kittytune.core.StateTrace.installIfRequested()
     com.alananasss.kittytune.core.PerformanceSettings.applyAtStartup()
     if (!trainStartupCache && System.getProperty("os.name").startsWith("Windows", ignoreCase = true)) {
@@ -246,7 +249,7 @@ fun main(args: Array<String>) {
             com.alananasss.kittytune.core.AppIconRuntime.loadAppPainter(appIconVariant)
         }
         var mainWindowDrawn by remember { mutableStateOf(false) }
-        var isWindowVisible by remember { mutableStateOf(true) }
+        var isWindowVisible by remember { mutableStateOf(!startedForAlarm) }
 
         // Whether the main window exists at all. Closed to the tray it used to be merely hidden, keeping its
         // whole interface, its GPU surfaces and every screen's state alive: measured, the app held the same
@@ -254,6 +257,7 @@ fun main(args: Array<String>) {
         // tray menu live outside the window, so once it has been away for a while it is dropped and built
         // again when it is opened. Its size and position are hoisted below and survive that.
         var isWindowComposed by remember { mutableStateOf(true) }
+        var windowGeneration by remember { mutableStateOf(0) }
         LaunchedEffect(isWindowVisible) {
             if (isWindowVisible) {
                 com.alananasss.kittytune.core.restoreMemorySizing()
@@ -275,6 +279,10 @@ fun main(args: Array<String>) {
         LaunchedEffect(Unit) { com.alananasss.kittytune.data.messages.MessagesNotifier.run() }
         // And new likes, reposts, follows, comments and reactions, the same way.
         LaunchedEffect(Unit) { com.alananasss.kittytune.data.notifications.ActivityNotifier.run() }
+        // The music alarms: they ring with the window shown or in the tray.
+        LaunchedEffect(playerViewModel) {
+            if (!trainStartupCache) com.alananasss.kittytune.data.alarm.AlarmCenter.run(playerViewModel)
+        }
 
         LaunchedEffect(Unit) {
             Together.listenerJoined.collect { name ->
@@ -283,6 +291,9 @@ fun main(args: Array<String>) {
         }
 
         fun showMainWindow() {
+            // On Linux a window that was hidden and is shown again stays black: under Wayland its drawing waits for
+            // a frame the compositor never asks for. It is made anew instead, as it is after a while in the tray.
+            if (!isWindowVisible && !isWindowsHost && !isMacHost) windowGeneration++
             isWindowVisible = true
             isWindowComposed = true
             MainWindowHandle.window?.raise()
@@ -466,7 +477,12 @@ fun main(args: Array<String>) {
         // played again on the release — the pause that "only works every other time".
         val shortcutKeysHeld = remember { mutableSetOf<Key>() }
         val mainWindowClose: () -> Unit = {
-            if (stopOnTaskClear) {
+            if (stopOnTaskClear && com.alananasss.kittytune.data.alarm.AlarmCenter.hasUpcoming()) {
+                // Quitting here would silence the alarm. The music stops as it would have, the app waits in the tray.
+                playerViewModel.pause()
+                isWindowVisible = false
+                com.alananasss.kittytune.data.alarm.AlarmCenter.explainTray()
+            } else if (stopOnTaskClear) {
                 exitApp()
             } else {
                 isWindowVisible = false
@@ -494,7 +510,7 @@ fun main(args: Array<String>) {
             DpSize(minOf(960, usable.width).dp, minOf(600, usable.height).dp)
         }
 
-        if (isWindowComposed) {
+        if (isWindowComposed) androidx.compose.runtime.key(windowGeneration) {
             // On Windows, always host the app in a single DecoratedWindow so switching between all
             // 4 title bar styles (Windows Themed, Windows System, KittyTune Material 3, Colored dots)
             // updates in-place with zero window recreation and zero UI reset (#56).
@@ -740,6 +756,7 @@ private fun MainWindowBody(
                             AppRouter(playerViewModel = playerViewModel)
                         }
                     }
+                    com.alananasss.kittytune.ui.alarm.AlarmRingingOverlay(playerViewModel)
                     // Closing dialogs fade out over the app, drawn above it.
                     com.alananasss.kittytune.core.DialogExitHost()
                 }

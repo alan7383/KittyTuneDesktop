@@ -40,6 +40,7 @@ internal object MenuTiles {
         Tile("block_track", "menu_block_track"),
         Tile("block_artist", "menu_block_artist"),
         Tile("remove_from_playlist", "menu_remove"),
+        Tile("alarm", "alarm_wake_up_with"),
         Tile("sleep_timer", "sleep_timer_title"),
         Tile("trim", "trim_title"),
         Tile("download", "btn_download"),

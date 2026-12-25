@@ -359,6 +359,7 @@ private fun MainAccountScreen(playerViewModel: PlayerViewModel) {
             val targetRoute = when {
                 destinationId == "pet_settings" || destinationId == "discord_settings" || destinationId == "download_settings" || destinationId == "settings" -> "settings"
                 destinationId == "history" -> "history"
+                    destinationId == "alarms" -> "alarms"
                 destinationId == "home" || destinationId == "search" -> "home"
                 destinationId == "charts" -> "charts"
                 destinationId == "upload" -> "upload"
@@ -1611,6 +1612,7 @@ private fun MainAccountScreen(playerViewModel: PlayerViewModel) {
                                 historyViewModel = historyViewModel
                             )
                         }
+                        composable("alarms") { com.alananasss.kittytune.ui.alarm.DesktopAlarmsScreen() }
                         composable("music_import") {
                             com.alananasss.kittytune.ui.musicimport.MusicImportScreen(
                                 onBackClick = null,

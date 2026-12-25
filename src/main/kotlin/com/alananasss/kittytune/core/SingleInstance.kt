@@ -51,13 +51,15 @@ object SingleInstance {
     /**
      * Returns true when this process is the one that should run, in which case [filesToOpen] are
      * queued on [OpenFileRequests]. When another instance already owns the lock, it is asked to show
-     * itself and open [filesToOpen], and false is returned.
+     * itself and open [filesToOpen], and false is returned. [quiet] leaves that instance alone: the
+     * alarm timer only makes sure the app runs.
      */
-    fun acquire(filesToOpen: List<String> = emptyList()): Boolean {
+    fun acquire(filesToOpen: List<String> = emptyList(), quiet: Boolean = false): Boolean {
         val handle = runCatching { RandomAccessFile(lockFile, "rw") }.getOrNull() ?: return true
         val acquired = runCatching { handle.channel.tryLock() }.getOrNull()
         if (acquired == null) {
             handle.close()
+            if (quiet) return false
             // If the running instance cannot be reached, starting anyway beats refusing to start.
             if (signalRunningInstance(filesToOpen)) return false
             TogetherUriRequests.dispatchIncomingArgs(filesToOpen)

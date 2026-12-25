@@ -233,3 +233,34 @@ object ExpressiveFlexFonts {
         )
     }
 }
+
+/**
+ * The digits of an alarm, from thin (off) to heavy (on) in even steps, so that a time swells into its bold cut
+ * as its alarm is switched on. One cached cut per step: a new variation for every frame would be a new typeface.
+ */
+@OptIn(ExperimentalTextApi::class)
+object AlarmDigitFonts {
+    const val LAST = 8
+
+    /** Not a weight any other cut of this font declares: the font cache tells cuts apart by their weight. */
+    fun weight(step: Int) = androidx.compose.ui.text.font.FontWeight(241 + step * 76)
+
+    private val families = List(LAST + 1) { step ->
+        lazy {
+            FontFamily(
+                flexFont(
+                    identity = "KittyTuneFlex-AlarmDigits-$step",
+                    weight = weight(step),
+                    variationSettings = FontVariation.Settings(
+                        FontVariation.weight(240 + step * 76),
+                        FontVariation.width(58f + step),
+                        FontVariation.Setting("ROND", 100f),
+                        FontVariation.Setting("opsz", 144f),
+                    ),
+                )
+            )
+        }
+    }
+
+    fun family(step: Int): FontFamily = families[step].value
+}
