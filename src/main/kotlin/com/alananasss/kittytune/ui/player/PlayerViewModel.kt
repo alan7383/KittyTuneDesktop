@@ -3747,7 +3747,12 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
                     }
             }
             PreferredLyricsProvider.SIMPMUSIC -> {
-                val results = ManualLyricsSearch.searchSimpMusic("${target.title} ${target.artist}", trackDurationMs, target)
+                val results = ManualLyricsSearch.searchSimpMusic(
+                    query = "${target.title} ${target.artist}",
+                    durationMs = trackDurationMs,
+                    target = target,
+                    videoId = track.id.toString(),
+                )
                 ManualLyricsSearch.merge(emptyList(), results, target).firstOrNull()?.let { result ->
                     val raw = requireNotNull(result.rawContent)
                     val lines = LyricsUtils.parseLyricsContent(raw, trackDurationMs)

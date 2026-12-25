@@ -6,6 +6,7 @@ import com.alananasss.kittytune.data.lyrics.clients.KuGouClient
 import com.alananasss.kittytune.data.lyrics.clients.SimpMusicClient
 import com.alananasss.kittytune.data.lyrics.providers.LyricsProviders
 import com.alananasss.kittytune.data.lyrics.providers.PreferredLyricsProvider
+import com.alananasss.kittytune.data.lyrics.providers.resolveYouTubeVideoId
 import com.alananasss.kittytune.data.network.GeniusClient
 import com.alananasss.kittytune.data.network.LrcLibClient
 import com.alananasss.kittytune.data.network.LrcLibResponse
@@ -349,7 +350,45 @@ internal object ManualLyricsSearch {
         query: String,
         durationMs: Long,
         target: LyricsMatcher.Target? = null,
+        videoId: String? = null,
     ): List<UnifiedLyricResult> = coroutineScope {
+        val preferredId = videoId?.trim().orEmpty()
+        val resolvedVideoId = when {
+            preferredId.length == 11 && preferredId.matches(Regex("^[a-zA-Z0-9_-]{11}$")) -> preferredId
+            videoId != null && target != null -> resolveYouTubeVideoId(
+                fallbackId = preferredId,
+                title = target.title,
+                artist = target.artist,
+                durationSec = (durationMs / 1000L).toInt(),
+            )
+            else -> null
+        }
+        if (resolvedVideoId != null) {
+            val raw = SimpMusicClient.getLyrics(
+                videoId = resolvedVideoId,
+                duration = (durationMs / 1000L).toInt(),
+            ).getOrNull()
+            if (!raw.isNullOrBlank()) {
+                val lines = LyricsUtils.parseLyricsContent(raw, durationMs)
+                if (lines.isNotEmpty() || !LyricsUtils.looksLikeTtml(raw)) {
+                    return@coroutineScope listOf(
+                        UnifiedLyricResult(
+                            id = resolvedVideoId,
+                            name = target?.title?.ifBlank { query } ?: query,
+                            artistName = target?.artist.orEmpty(),
+                            albumName = null,
+                            durationSec = durationMs / 1000.0,
+                            hasLineSync = lines.isNotEmpty(),
+                            hasWordSync = lines.any { it.words.size > 1 },
+                            provider = "SIMPMUSIC",
+                            rawContent = raw,
+                            previewText = cleanPreview(raw),
+                        ),
+                    )
+                }
+            }
+        }
+
         val candidateQueries = LyricsMatcher.queryVariants(query, target?.title.orEmpty())
         val recordings = candidateQueries.firstNotNullOfOrNull { q ->
             SimpMusicClient.search(q)
@@ -361,7 +400,7 @@ internal object ManualLyricsSearch {
                 .distinctBy { it.videoId }
                 .takeIf { it.isNotEmpty() }
         } ?: emptyList()
-        recordings.take(10).map { hit ->
+        recordings.take(if (videoId != null) 1 else 3).map { hit ->
             async {
                 val videoId = requireNotNull(hit.videoId)
                 val raw = SimpMusicClient.lyricsText(hit)
