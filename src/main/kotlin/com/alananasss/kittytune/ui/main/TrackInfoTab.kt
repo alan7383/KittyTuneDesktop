@@ -62,6 +62,7 @@ import com.alananasss.kittytune.core.trackTextInput
 import com.alananasss.kittytune.domain.Track
 import com.alananasss.kittytune.ui.player.PlayerViewModel
 import com.alananasss.kittytune.ui.player.CommentSort
+import com.alananasss.kittytune.ui.player.hasSoundCloudComments
 import com.alananasss.kittytune.core.str
 import kotlinx.coroutines.launch
 import java.text.NumberFormat
@@ -86,6 +87,7 @@ fun TrackInfoTab(vm: PlayerViewModel) {
     val isSpotifyTrack = vm.isSpotifyTrack(currentTrack)
     val spotifyId = vm.getSpotifyTrackId(currentTrack)
     val trackKey = currentTrack.playbackKey()
+    val supportsComments = currentTrack.hasSoundCloudComments()
     var fullTrack by remember(trackKey) { mutableStateOf<Track?>(null) }
     var isLoading by remember(trackKey) { mutableStateOf(trackKey.source == "soundcloud") }
     var spotifyCredits by remember(spotifyId) {
@@ -116,8 +118,17 @@ fun TrackInfoTab(vm: PlayerViewModel) {
                 isLoading = false
             }
         }
-        vm.loadComments(refresh = true, specificTrack = currentTrack)
         vm.loadSocialProof(currentTrack)
+    }
+
+    // The comments sheet and this panel share one list, and the sheet can be open on another song: it keeps the list
+    // while it is open, and the panel takes it back for its own song afterwards.
+    val commentsAsked = remember(trackKey) { booleanArrayOf(false) }
+    LaunchedEffect(trackKey, supportsComments, vm.showCommentsSheet) {
+        if (!supportsComments || vm.showCommentsSheet) return@LaunchedEffect
+        if (commentsAsked[0] && vm.commentPageTrack?.id == trackId) return@LaunchedEffect
+        commentsAsked[0] = true
+        vm.loadComments(refresh = true, specificTrack = currentTrack)
     }
 
     val displayTrack = fullTrack ?: currentTrack
@@ -127,9 +138,11 @@ fun TrackInfoTab(vm: PlayerViewModel) {
     val panelPrefs = remember { com.alananasss.kittytune.data.local.PlayerPreferences() }
     val reactionsShown by remember { panelPrefs.panelReactionsShownFlow() }.collectAsState(panelPrefs.getPanelReactionsShown())
 
-    val organizedComments = remember(vm.commentsList.toList()) {
-        com.alananasss.kittytune.ui.player.commentRoots(vm.commentsList)
+    val ownsComments = vm.commentPageTrack?.id == trackId
+    val organizedComments = remember(vm.commentsList.toList(), ownsComments) {
+        if (ownsComments) com.alananasss.kittytune.ui.player.commentRoots(vm.commentsList) else emptyList()
     }
+    val commentsLoading = !ownsComments || vm.isCommentsLoading
     val isGuest = vm.currentUserId == 0L || com.alananasss.kittytune.data.TokenManager.isGuestMode()
 
     /**
@@ -144,12 +157,12 @@ fun TrackInfoTab(vm: PlayerViewModel) {
      * whichever was last picked. Never keyed on the track — someone who opened the panel for the
      * lyrics wants the lyrics on the next track too.
      *
-     * Spotify catalog tracks have no comments at all, so there is nothing to toggle between: the
+     * Tracks of other services and local files have no comments at all, so there is nothing to toggle between: the
      * lyrics are the only half they have.
      */
     val playerPrefs = remember { com.alananasss.kittytune.data.local.PlayerPreferences() }
     var showLyricsHalf by remember { mutableStateOf(PanelHistory.present.lyricsHalf ?: playerPrefs.infoPanelOpensOnLyrics()) }
-    val lyricsHalf = isSpotifyTrack || showLyricsHalf
+    val lyricsHalf = !supportsComments || showLyricsHalf
     // Comments or lyrics is part of where the panel is, for the mouse's back and forward buttons.
     LaunchedEffect(showLyricsHalf) { PanelHistory.noteHalf(showLyricsHalf) }
     LaunchedEffect(PanelHistory.movedTick) {
@@ -232,7 +245,7 @@ fun TrackInfoTab(vm: PlayerViewModel) {
 
         // Social Liked Proof Banner (e.g. "Mandra and 1,400 others liked this track")
         val socialLiker = vm.socialLikerUser
-        if (!isSpotifyTrack && socialLiker != null) {
+        if (supportsComments && socialLiker != null) {
             item {
                 Surface(
                     onClick = { vm.navigateToArtist(socialLiker.id) },
@@ -299,9 +312,9 @@ fun TrackInfoTab(vm: PlayerViewModel) {
             }
         }
 
-        // The switch between the two halves. Only for SoundCloud tracks: a catalog track has no
+        // The switch between the two halves. Only for SoundCloud tracks: the others have no
         // comments, so there would be only one side to switch to (issue #33).
-        if (!isSpotifyTrack) item {
+        if (supportsComments) item {
             InfoHalfToggle(
                 lyricsSelected = lyricsHalf,
                 commentCount = displayTrack.commentCount ?: organizedComments.size,
@@ -313,10 +326,9 @@ fun TrackInfoTab(vm: PlayerViewModel) {
         }
 
         // Sorting and writing, in one row: a round sort button, then one long field with the send button
-        // Sorting and writing, in one row: a round sort button, then one long field with the send button
         // inside it (SoundCloud only).
-        if (!isSpotifyTrack && !lyricsHalf) item {
-            var newCommentText by remember { mutableStateOf("") }
+        if (supportsComments && !lyricsHalf) item {
+            var newCommentText by remember(trackKey) { mutableStateOf("") }
             val send = {
                 if (newCommentText.isNotBlank()) {
                     vm.postComment(newCommentText, null, displayTrack) {
@@ -399,7 +411,7 @@ fun TrackInfoTab(vm: PlayerViewModel) {
             }
         }
 
-        if (!isSpotifyTrack && !lyricsHalf && vm.isCommentsLoading && vm.commentsList.isEmpty()) {
+        if (!lyricsHalf && commentsLoading && organizedComments.isEmpty()) {
             item {
                 Box(
                     modifier = Modifier.fillMaxWidth().height(120.dp),
@@ -410,7 +422,7 @@ fun TrackInfoTab(vm: PlayerViewModel) {
             }
         }
 
-        if (!isSpotifyTrack && !lyricsHalf) itemsIndexed(organizedComments, key = { _, comment -> comment.id }) { index, comment ->
+        if (!lyricsHalf) itemsIndexed(organizedComments, key = { _, comment -> comment.id }) { index, comment ->
             if (index >= organizedComments.size - 3 && !vm.isCommentsLoading && vm.commentNextHref != null) {
                 LaunchedEffect(index) {
                     vm.loadComments(refresh = false)
@@ -429,7 +441,7 @@ fun TrackInfoTab(vm: PlayerViewModel) {
             ) { CommentItemUI(comment, vm) }
         }
 
-        if (!isSpotifyTrack && !lyricsHalf && vm.isCommentsLoading && vm.commentsList.isNotEmpty()) {
+        if (!lyricsHalf && commentsLoading && organizedComments.isNotEmpty()) {
             item {
                 Box(
                     modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp),
@@ -440,7 +452,7 @@ fun TrackInfoTab(vm: PlayerViewModel) {
             }
         }
 
-        if (!isSpotifyTrack && !lyricsHalf && !vm.isCommentsLoading && vm.commentsList.isEmpty()) {
+        if (!lyricsHalf && !commentsLoading && organizedComments.isEmpty()) {
             item {
                 val emptyError = vm.commentsErrorMessage
                 val emptyText = when {
@@ -478,7 +490,7 @@ fun TrackInfoTab(vm: PlayerViewModel) {
             }
         }
 
-        if (lyricsHalf) trackLyricsHalf(vm, showHeader = isSpotifyTrack, lyricsHeight = dynamicLyricsHeight)
+        if (lyricsHalf) trackLyricsHalf(vm, showHeader = !supportsComments, lyricsHeight = dynamicLyricsHeight)
     }
     }
 }
@@ -599,7 +611,7 @@ private fun InfoHalfChip(
  * that pushed them off the top would have replaced the tab rather than shared it.
  *
  * @param showHeader whether to name the section. Only needed where no toggle names it, which is
- *   Spotify catalog tracks: they have no comments to switch between.
+ *   tracks of other services and local files: they have no comments to switch between.
  */
 private fun LazyListScope.trackLyricsHalf(
     vm: PlayerViewModel,

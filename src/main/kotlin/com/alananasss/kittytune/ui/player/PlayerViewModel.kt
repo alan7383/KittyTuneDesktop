@@ -4469,6 +4469,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
 
     fun openComments(targetTrack: Track? = null) {
         val target = targetTrack ?: selectedTrackForSheet ?: trackForMenu ?: currentTrack ?: return
+        if (!target.hasSoundCloudComments()) return
         selectedTrackForSheet = target
         showMenuSheet = false
         showDetailsSheet = false
@@ -5132,8 +5133,8 @@ query CommentsWithReactions(
             secretToken = t.secretToken,
             body = body,
             explicitTimestamp = timestamp,
-            playingTrackId = currentTrack?.id,
-            playingPosition = currentPosition,
+            playingTrackId = uiCurrentTrack?.id,
+            playingPosition = uiCurrentPosition,
             parentId = parentId,
             parentTimestamp = reply?.trackTimestamp,
         )

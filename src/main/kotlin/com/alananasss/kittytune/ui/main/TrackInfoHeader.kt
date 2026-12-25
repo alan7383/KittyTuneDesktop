@@ -49,6 +49,7 @@ import com.alananasss.kittytune.ui.common.ArtistLinkText
 import com.alananasss.kittytune.ui.common.viewableCover
 import com.alananasss.kittytune.ui.player.PlayerViewModel
 import com.alananasss.kittytune.ui.player.cover.AnimatedArtwork
+import com.alananasss.kittytune.ui.player.hasSoundCloudComments
 import java.text.NumberFormat
 
 /** Spotify's own green, for the catalog badge and the streams count. */
@@ -181,7 +182,7 @@ private fun SoundCloudStats(vm: PlayerViewModel, track: Track, onCommentsClick: 
     val showPlays = PlayerPreferences.PANEL_STAT_PLAYS !in hiddenStats
     val showLikes = PlayerPreferences.PANEL_STAT_LIKES !in hiddenStats
     val showReposts = PlayerPreferences.PANEL_STAT_REPOSTS !in hiddenStats
-    val showComments = PlayerPreferences.PANEL_STAT_COMMENTS !in hiddenStats
+    val showComments = track.hasSoundCloudComments() && PlayerPreferences.PANEL_STAT_COMMENTS !in hiddenStats
     val showInfo = PlayerPreferences.PANEL_STAT_INFO !in hiddenStats
 
     if (!showPlays && !showLikes && !showReposts && !showComments && !showInfo) return
