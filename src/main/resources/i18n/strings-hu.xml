@@ -429,7 +429,6 @@
     <string name="dialog_delete_playlist_msg">Ez a művelet nem vonható vissza</string>
     <string name="menu_delete_playlist">Playlist törlése</string>
     <string name="playlist_menu_change_cover">Borító módosítása</string>
-    <string name="playlist_menu_download">Összes letöltése</string>
     <string name="playlist_menu_cancel_download">Letöltés leállítása</string>
     <string name="playlist_menu_remove_download">Letöltés törlése</string>
     <string name="dialog_delete_playlist_title">Playlist törlése?</string>
@@ -1037,7 +1036,6 @@
     <string name="player_queue">Várólista</string>
     <string name="player_special_effects">Hangeffektek</string>
     <string name="playlist_by_user">Készítő: %1$s</string>
-    <string name="playlist_downloading_progress">Letöltés&#8230; %1$d%%</string>
     <plurals name="playlist_num_tracks">
         <item quantity="other">%1$d szám</item>
     </plurals>
@@ -4644,4 +4642,23 @@
     <string name="messages_send_failed_to">Sikertelen küldés a következőnek: %1$s.</string>
     <string name="messages_more_conversations">Régebbi beszélgetések betöltése</string>
     <string name="notifications_settings_save_failed">Nem sikerült menteni a SoundCloud értesítési beállításait.</string>
+    <string name="download_pick_title">Mely dalok?</string>
+    <string name="download_pick_all">Mind</string>
+    <string name="download_pick_first">Első %1$d</string>
+    <string name="download_pick_none">Egyik sem</string>
+    <string name="download_pick_search">Dal keresése a listában</string>
+    <string name="download_pick_action">Letöltés (%1$d)</string>
+    <string name="download_in_progress">Folyamatban</string>
+    <string name="download_progress_count">%1$d / %2$d</string>
+    <string name="download_progress_paused">Szüneteltetve • %1$d / %2$d</string>
+    <string name="download_progress_library">Letöltés • %1$d / %2$d</string>
+    <string name="download_progress_failed">nem elérhető: %1$d</string>
+    <string name="download_failed_count">Nem letölthető dalok: %1$d</string>
+    <string name="download_pause">Letöltés szüneteltetése</string>
+    <string name="download_resume">Letöltés folytatása</string>
+    <string name="download_menu_options">Letöltési lehetőségek</string>
+    <string name="download_menu_choose">Dalok kiválasztása…</string>
+    <string name="download_menu_count">Egy kattintás letölti</string>
+    <string name="download_menu_all">Összes dal</string>
+    <string name="download_menu_settings">Letöltési beállítások</string>
 </resources>

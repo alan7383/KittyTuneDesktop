@@ -429,7 +429,6 @@
     <string name="dialog_delete_playlist_msg">Bu işlem geri alınamaz</string>
     <string name="menu_delete_playlist">Çalma listesini sil</string>
     <string name="playlist_menu_change_cover">Kapağı değiştir</string>
-    <string name="playlist_menu_download">Tümünü indir</string>
     <string name="playlist_menu_cancel_download">İndirmeyi durdur</string>
     <string name="playlist_menu_remove_download">İndirmeyi kaldır</string>
     <string name="dialog_delete_playlist_title">Çalma listesi silinsin mi?</string>
@@ -1037,7 +1036,6 @@
     <string name="player_queue">Sıra</string>
     <string name="player_special_effects">Ses Efektleri</string>
     <string name="playlist_by_user">%1$s tarafından</string>
-    <string name="playlist_downloading_progress">İndiriliyor… %1$d%%</string>
     <plurals name="playlist_num_tracks">
         <item quantity="other">%1$d parça</item>
     </plurals>
@@ -4646,4 +4644,23 @@
     <string name="messages_send_failed_to">Şu kişilere gönderilemedi: %1$s.</string>
     <string name="messages_more_conversations">Eski konuşmaları yükle</string>
     <string name="notifications_settings_save_failed">SoundCloud bildirim ayarların kaydedilemedi.</string>
+    <string name="download_pick_title">Hangi şarkılar?</string>
+    <string name="download_pick_all">Tümü</string>
+    <string name="download_pick_first">İlk %1$d</string>
+    <string name="download_pick_none">Hiçbiri</string>
+    <string name="download_pick_search">Bu listede şarkı ara</string>
+    <string name="download_pick_action">İndir (%1$d)</string>
+    <string name="download_in_progress">Devam ediyor</string>
+    <string name="download_progress_count">%1$d / %2$d</string>
+    <string name="download_progress_paused">Duraklatıldı • %1$d / %2$d</string>
+    <string name="download_progress_library">İndiriliyor • %1$d / %2$d</string>
+    <string name="download_progress_failed">kullanılamıyor: %1$d</string>
+    <string name="download_failed_count">İndirilemeyen şarkılar: %1$d</string>
+    <string name="download_pause">İndirmeyi duraklat</string>
+    <string name="download_resume">İndirmeyi sürdür</string>
+    <string name="download_menu_options">İndirme seçenekleri</string>
+    <string name="download_menu_choose">Şarkıları seç…</string>
+    <string name="download_menu_count">Tek tıkla indirilen</string>
+    <string name="download_menu_all">Tüm şarkılar</string>
+    <string name="download_menu_settings">İndirme ayarları</string>
 </resources>

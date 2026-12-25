@@ -380,7 +380,6 @@
         <item quantity="other">%1$d bài hát</item>
     </plurals>
     <string name="playlist_by_user">Bởi %1$s</string>
-    <string name="playlist_downloading_progress">Đang tải xuống&#8230; %1$d%%</string>
     <string name="add_to_playlist_new">Danh sách phát mới</string>
     <string name="add_to_playlist_title_single">Thêm vào&#8230;</string>
     <plurals name="add_to_playlist_title_multi">
@@ -391,7 +390,6 @@
     <string name="dialog_delete_playlist_from_lib_title">Xóa khỏi thư viện?</string>
     <string name="menu_delete_playlist">Xóa danh sách phát</string>
     <string name="playlist_menu_change_cover">Đổi ảnh bìa</string>
-    <string name="playlist_menu_download">Tải xuống tất cả</string>
     <string name="playlist_menu_cancel_download">Dừng tải xuống</string>
     <string name="playlist_menu_remove_download">Xóa bản tải xuống</string>
     <string name="lib_create_folder_title">Thư mục mới</string>
@@ -4725,4 +4723,23 @@
     <string name="messages_send_failed_to">Không thể gửi đến %1$s.</string>
     <string name="messages_more_conversations">Tải các cuộc trò chuyện cũ hơn</string>
     <string name="notifications_settings_save_failed">Không thể lưu cài đặt thông báo SoundCloud của bạn.</string>
+    <string name="download_pick_title">Tải bài nào?</string>
+    <string name="download_pick_all">Tất cả</string>
+    <string name="download_pick_first">%1$d bài đầu</string>
+    <string name="download_pick_none">Không chọn</string>
+    <string name="download_pick_search">Tìm bài trong danh sách này</string>
+    <string name="download_pick_action">Tải xuống (%1$d)</string>
+    <string name="download_in_progress">Đang tải</string>
+    <string name="download_progress_count">%1$d / %2$d</string>
+    <string name="download_progress_paused">Tạm dừng • %1$d / %2$d</string>
+    <string name="download_progress_library">Đang tải • %1$d / %2$d</string>
+    <string name="download_progress_failed">không có sẵn: %1$d</string>
+    <string name="download_failed_count">Số bài không tải được: %1$d</string>
+    <string name="download_pause">Tạm dừng tải xuống</string>
+    <string name="download_resume">Tiếp tục tải xuống</string>
+    <string name="download_menu_options">Tùy chọn tải xuống</string>
+    <string name="download_menu_choose">Chọn bài hát…</string>
+    <string name="download_menu_count">Một lần nhấn sẽ tải</string>
+    <string name="download_menu_all">Tất cả bài hát</string>
+    <string name="download_menu_settings">Cài đặt tải xuống</string>
 </resources>

@@ -921,19 +921,22 @@ fun LibraryPlaylistOptionsDialog(
                 })
             }
             if (!isLocal && offerTrackActions && !isStation) {
-                val icon = if (isFullyDownloaded) Icons.Default.Delete else Icons.Rounded.Download
+                val icon = if (isFullyDownloaded) Icons.Default.Delete else if (isPlaylistDownloading) Icons.Rounded.Close else Icons.Rounded.Download
                 val tint = if (isFullyDownloaded) errorColor else null
                 val label = when {
                     isFullyDownloaded -> str("btn_delete")
-                    isPlaylistDownloading -> str("btn_cancel")
+                    isPlaylistDownloading -> str("playlist_menu_cancel_download")
                     else -> str("btn_download")
                 }
                 add(LibraryPlaylistActionItem(icon, label, tint) {
                     if (isFullyDownloaded) {
                         showRemoveDownloadDialog = true
-                    } else if (!isPlaylistDownloading) {
+                    } else if (isPlaylistDownloading) {
+                        com.alananasss.kittytune.data.DownloadManager.cancelBatch(playlist.id)
+                        onDismiss()
+                    } else {
                         withTracks {
-                            com.alananasss.kittytune.data.DownloadManager.downloadPlaylist(playlist, it)
+                            DownloadPrompt.ask(playlist, it)
                             onDismiss()
                         }
                     }

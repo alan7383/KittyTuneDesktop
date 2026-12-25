@@ -406,7 +406,6 @@
         <item quantity="other">%1$d Titel</item>
     </plurals>
     <string name="playlist_by_user">Von %1$s</string>
-    <string name="playlist_downloading_progress">Wird heruntergeladen&#8230; %1$d%%</string>
     <string name="add_to_playlist_new">Neue Playlist</string>
     <string name="add_to_playlist_title_single">Zu … hinzufügen</string>
     <plurals name="add_to_playlist_title_multi">
@@ -419,7 +418,6 @@
     <string name="dialog_delete_playlist_from_lib_title">Aus der Bibliothek entfernen?</string>
     <string name="menu_delete_playlist">Playlist löschen</string>
     <string name="playlist_menu_change_cover">Cover ändern</string>
-    <string name="playlist_menu_download">Alle herunterladen</string>
     <string name="playlist_menu_cancel_download">Download stoppen</string>
     <string name="playlist_menu_remove_download">Download entfernen</string>
 
@@ -4876,4 +4874,23 @@
     <string name="messages_send_failed_to">Senden an %1$s fehlgeschlagen.</string>
     <string name="messages_more_conversations">Ältere Unterhaltungen laden</string>
     <string name="notifications_settings_save_failed">Deine SoundCloud-Benachrichtigungseinstellungen konnten nicht gespeichert werden.</string>
+    <string name="download_pick_title">Welche Titel?</string>
+    <string name="download_pick_all">Alle</string>
+    <string name="download_pick_first">Erste %1$d</string>
+    <string name="download_pick_none">Keine</string>
+    <string name="download_pick_search">Titel in dieser Liste suchen</string>
+    <string name="download_pick_action">Herunterladen (%1$d)</string>
+    <string name="download_in_progress">Läuft gerade</string>
+    <string name="download_progress_count">%1$d von %2$d</string>
+    <string name="download_progress_paused">Pausiert • %1$d von %2$d</string>
+    <string name="download_progress_library">Download • %1$d von %2$d</string>
+    <string name="download_progress_failed">nicht verfügbar: %1$d</string>
+    <string name="download_failed_count">Nicht herunterladbare Titel: %1$d</string>
+    <string name="download_pause">Download pausieren</string>
+    <string name="download_resume">Download fortsetzen</string>
+    <string name="download_menu_options">Download-Optionen</string>
+    <string name="download_menu_choose">Titel auswählen…</string>
+    <string name="download_menu_count">Ein Klick lädt</string>
+    <string name="download_menu_all">Alle Titel</string>
+    <string name="download_menu_settings">Download-Einstellungen</string>
 </resources>

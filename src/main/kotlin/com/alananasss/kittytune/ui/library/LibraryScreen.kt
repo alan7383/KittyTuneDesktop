@@ -595,9 +595,11 @@ fun LibraryScreen(
     
                 item(span = { GridItemSpan(1) }, key = "downloads") {
                     Box(modifier = Modifier.animateItem()) {
+                        val batches by DownloadManager.batches.collectAsState()
                         StaticLibraryCard(
                             title = str("lib_downloads"),
-                            subtitle = str("lib_downloads_subtitle"),
+                            subtitle = if (batches.isEmpty()) str("lib_downloads_subtitle")
+                            else str("download_progress_library", batches.values.sumOf { it.done }, batches.values.sumOf { it.total }),
                             icon = Icons.Rounded.Folder,
                             isGrid = viewModel.isGridLayout,
                             onClick = { onPlaylistClick("downloads") },

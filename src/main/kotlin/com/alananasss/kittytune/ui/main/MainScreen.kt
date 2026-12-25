@@ -353,8 +353,11 @@ private fun MainAccountScreen(playerViewModel: PlayerViewModel) {
             if (destinationId == "discord_settings") {
                 com.alananasss.kittytune.ui.profile.SettingsNavigation.go(com.alananasss.kittytune.ui.profile.SettingsSubPage.SOURCES_DISCORD.place)
             }
+            if (destinationId == "download_settings") {
+                com.alananasss.kittytune.ui.profile.SettingsNavigation.go(com.alananasss.kittytune.ui.profile.SettingsSubPage.STORAGE_DOWNLOADS.place)
+            }
             val targetRoute = when {
-                destinationId == "pet_settings" || destinationId == "discord_settings" || destinationId == "settings" -> "settings"
+                destinationId == "pet_settings" || destinationId == "discord_settings" || destinationId == "download_settings" || destinationId == "settings" -> "settings"
                 destinationId == "history" -> "history"
                 destinationId == "home" || destinationId == "search" -> "home"
                 destinationId == "charts" -> "charts"
@@ -1873,6 +1876,7 @@ private fun MainAccountScreen(playerViewModel: PlayerViewModel) {
 
     TrackOptionsOverlays(playerViewModel)
     com.alananasss.kittytune.ui.library.LikeAllPromptHost()
+    com.alananasss.kittytune.ui.library.DownloadPromptHost()
     com.alananasss.kittytune.ui.game.SnakeGameHost(playerViewModel)
     com.alananasss.kittytune.ui.game.ArcadeHost(playerViewModel)
 

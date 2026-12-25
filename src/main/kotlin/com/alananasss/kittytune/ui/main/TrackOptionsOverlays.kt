@@ -1268,19 +1268,22 @@ private fun PlaylistMenuSheetContent(viewModel: PlayerViewModel) {
                 add(
                     MenuOptionItem(
                         id = "download",
-                        icon = if (isFullyDownloaded) Icons.Rounded.Delete else Icons.Rounded.Download,
+                        icon = if (isFullyDownloaded) Icons.Rounded.Delete else if (isPlaylistDownloading) Icons.Rounded.Close else Icons.Rounded.Download,
                         text = when {
                             isFullyDownloaded -> str("btn_delete")
-                            isPlaylistDownloading -> str("btn_cancel")
+                            isPlaylistDownloading -> str("playlist_menu_cancel_download")
                             else -> str("btn_download")
                         },
                         tint = MaterialTheme.colorScheme.error.takeIf { isFullyDownloaded },
                     ) {
                         if (isFullyDownloaded) {
                             showRemoveDownloadDialog = true
-                        } else if (!isPlaylistDownloading) {
+                        } else if (isPlaylistDownloading) {
+                            DownloadManager.cancelBatch(playlist.id)
+                            viewModel.showPlaylistMenuSheet = false
+                        } else {
                             withTracks {
-                                DownloadManager.downloadPlaylist(playlist, it)
+                                com.alananasss.kittytune.ui.library.DownloadPrompt.ask(playlist, it)
                                 viewModel.showPlaylistMenuSheet = false
                             }
                         }

@@ -358,7 +358,6 @@ object R {
         const val lib_create_playlist_title = "lib_create_playlist_title"
         const val lib_create_playlist_hint = "lib_create_playlist_hint"
         const val playlist_by_user = "playlist_by_user"
-        const val playlist_downloading_progress = "playlist_downloading_progress"
         const val add_to_playlist_new = "add_to_playlist_new"
         const val add_to_playlist_title_single = "add_to_playlist_title_single"
         const val dialog_delete_playlist_title = "dialog_delete_playlist_title"

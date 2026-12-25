@@ -431,7 +431,6 @@
     <string name="dialog_delete_playlist_msg">Cette action est irréversible</string>
     <string name="menu_delete_playlist">Supprimer la playlist</string>
     <string name="playlist_menu_change_cover">Changer la couverture</string>
-    <string name="playlist_menu_download">Tout télécharger</string>
     <string name="playlist_menu_cancel_download">Arrêter le téléchargement</string>
     <string name="playlist_menu_remove_download">Supprimer le téléchargement</string>
     <string name="dialog_delete_playlist_title">Supprimer la playlist ?</string>
@@ -1051,7 +1050,6 @@
     <string name="player_queue">File d\'attente</string>
     <string name="player_special_effects">Effets audio</string>
     <string name="playlist_by_user">Par %1$s</string>
-    <string name="playlist_downloading_progress">Téléchargement en cours&#8230; %1$d%%</string>
     <plurals name="playlist_num_tracks">
         <item quantity="one">%1$d titre</item>
         <item quantity="other">%1$d titres</item>
@@ -4655,4 +4653,23 @@
     <string name="messages_send_failed_to">Envoi impossible à %1$s.</string>
     <string name="messages_more_conversations">Charger les conversations plus anciennes</string>
     <string name="notifications_settings_save_failed">Impossible d’enregistrer vos paramètres de notification SoundCloud.</string>
+    <string name="download_pick_title">Quels titres ?</string>
+    <string name="download_pick_all">Tous</string>
+    <string name="download_pick_first">%1$d premiers</string>
+    <string name="download_pick_none">Aucun</string>
+    <string name="download_pick_search">Chercher un titre dans la liste</string>
+    <string name="download_pick_action">Télécharger (%1$d)</string>
+    <string name="download_in_progress">En cours</string>
+    <string name="download_progress_count">%1$d sur %2$d</string>
+    <string name="download_progress_paused">En pause • %1$d sur %2$d</string>
+    <string name="download_progress_library">Téléchargement • %1$d sur %2$d</string>
+    <string name="download_progress_failed">indisponibles : %1$d</string>
+    <string name="download_failed_count">Titres impossibles à télécharger : %1$d</string>
+    <string name="download_pause">Mettre le téléchargement en pause</string>
+    <string name="download_resume">Reprendre le téléchargement</string>
+    <string name="download_menu_options">Options de téléchargement</string>
+    <string name="download_menu_choose">Choisir les titres…</string>
+    <string name="download_menu_count">Un clic télécharge</string>
+    <string name="download_menu_all">Tous les titres</string>
+    <string name="download_menu_settings">Paramètres de téléchargement</string>
 </resources>

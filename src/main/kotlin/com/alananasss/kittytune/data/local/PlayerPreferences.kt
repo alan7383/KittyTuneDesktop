@@ -331,6 +331,7 @@ class PlayerPreferences {
         private const val KEY_SHUFFLE_MODE = "shuffle_mode_enabled"
         private const val KEY_REPEAT_MODE = "repeat_mode_state"
         private const val KEY_DOWNLOAD_DIR = "download_directory_uri"
+        private const val KEY_DOWNLOAD_COUNT = "download_songs_per_click"
         private const val KEY_AUTOPLAY_STATION = "autoplay_station_enabled"
         private const val KEY_CONTINUOUS_PLAYBACK = "continuous_playback_enabled"
         private const val KEY_AUDIO_QUALITY = "audio_quality_pref"
@@ -2767,6 +2768,9 @@ class PlayerPreferences {
     }
     fun saveDownloadLocation(uriString: String?) = if (uriString != null) Prefs.putString(KEY_DOWNLOAD_DIR, uriString) else Prefs.remove(KEY_DOWNLOAD_DIR)
     fun getDownloadLocation(): String? = Prefs.getString(KEY_DOWNLOAD_DIR, null)
+    /** How many songs of a list one click on Download fetches; 0 is all of them. */
+    fun getDownloadCount(): Int = Prefs.getInt(KEY_DOWNLOAD_COUNT, 0).coerceAtLeast(0)
+    fun setDownloadCount(count: Int) = Prefs.putInt(KEY_DOWNLOAD_COUNT, count)
     fun getLastTrack(): Track? { if (!getPersistentQueueEnabled()) return null; val json = Prefs.getString(KEY_TRACK_JSON, null) ?: return null; return try { gson.fromJson(json, Track::class.java) } catch (_: Exception) { null } }
     fun getLastQueueIndex(): Int = if (getPersistentQueueEnabled()) Prefs.getInt("last_queue_index", -1) else -1
     fun getLastPosition(): Long = if (getSavePositionEnabled()) positionPrefs.getLong(KEY_POSITION, 0L) else 0L

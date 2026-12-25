@@ -414,7 +414,7 @@ fun PlaylistDetailScreen(
     var defaultIcon by remember { mutableStateOf<ImageVector?>(null) }
 
     val downloadProgress by DownloadManager.downloadProgress.collectAsState()
-    val playlistDownloadProgress by DownloadManager.playlistDownloadProgress.collectAsState()
+    val downloadBatches by DownloadManager.batches.collectAsState()
     val downloadedIds by DownloadManager.downloadedIds.collectAsState()
 
     val isDownloadedView = playlistId.startsWith("downloaded_section:")
@@ -478,8 +478,8 @@ fun PlaylistDetailScreen(
     val playlistInDb by DownloadManager.isPlaylistInLibraryFlow(stableId).collectAsState(initial = null)
 
     val effectiveBatchId = if (playlistId == "likes") DownloadManager.LIKES_BATCH_ID else stableId
-    val isPlaylistDownloading = DownloadManager.isPlaylistDownloading(effectiveBatchId)
-    val currentPlaylistProgress = playlistDownloadProgress[effectiveBatchId]
+    val downloadBatch = downloadBatches[effectiveBatchId]
+    val isPlaylistDownloading = downloadBatch != null
 
     var isUserCreated by remember(playlistId) { mutableStateOf(cachedSnapshot?.isUserCreated ?: false) }
     var isLocalPlaylist by remember(playlistId) { mutableStateOf(cachedSnapshot?.isLocalPlaylist ?: false) }
@@ -2118,6 +2118,40 @@ fun PlaylistDetailScreen(
                             }
                         }
 
+                        if (canDownload && playlistId != "local_files") {
+                            DownloadSplitButton(
+                                title = playlistTitle.orEmpty(),
+                                shown = tracksToDisplay,
+                                savedIds = downloadedIds,
+                                batch = downloadBatch,
+                                isFullyDownloaded = isFullyDownloaded,
+                                // Whole or in part: fetching some songs or stopping early leaves a list half saved.
+                                canRemove = isFullyDownloaded || (tracksToDisplay.any { it.id in downloadedIds } &&
+                                    (playlistId == "likes" || playlistInDb?.isDownloaded == true)),
+                                start = { chosen ->
+                                    if (playlistId == "likes") {
+                                        DownloadManager.downloadBatch(chosen, DownloadManager.LIKES_BATCH_ID, playlistTitle.orEmpty(), chosen.first().artworkUrl)
+                                    } else if (stableId != 0L) {
+                                        val playlist = Playlist(
+                                            id = stableId,
+                                            title = playlistTitle,
+                                            artworkUrl = playlistCover,
+                                            calculatedArtworkUrl = null,
+                                            trackCount = tracks.size,
+                                            user = playlistUser,
+                                            tracks = null,
+                                            permalinkUrl = playlistPermalinkUrl,
+                                            urn = playlistUrn,
+                                            isAlbum = isAlbum
+                                        )
+                                        DownloadManager.downloadPlaylist(playlist, tracks.toList(), chosen)
+                                    }
+                                },
+                                onRemove = { showRemoveDownloadDialog = true },
+                                onOpenSettings = { playerViewModel.navigateToPlaylistId = "download_settings" },
+                            )
+                        }
+
                         Box {
                             FilledTonalIconButton(
                                 onClick = { showOptionsMenu = true },
@@ -2195,43 +2229,6 @@ fun PlaylistDetailScreen(
                                                 if (file != null && currentIdLong != 0L) DownloadManager.updatePlaylistCover(currentIdLong, file, title = playlistTitle, artist = playlistUser?.username)
                                             }
                                         }) { Text(str("playlist_menu_change_cover")) }
-                                }
-                                if (canDownload) {
-                                    PlaylistMenuRow(onClick = {
-                                            showOptionsMenu = false
-                                            val targetBatchId = if (playlistId == "likes") DownloadManager.LIKES_BATCH_ID else stableId
-                                            if (isPlaylistDownloading) {
-                                                DownloadManager.cancelBatch(targetBatchId)
-                                            } else if (isFullyDownloaded) {
-                                                showRemoveDownloadDialog = true
-                                            } else {
-                                                if (playlistId == "likes") {
-                                                    DownloadManager.downloadBatch(tracksToDisplay.toList(), DownloadManager.LIKES_BATCH_ID)
-                                                } else if (stableId != 0L) {
-                                                    val fakePlaylist = Playlist(
-                                                        id = stableId,
-                                                        title = playlistTitle,
-                                                        artworkUrl = playlistCover,
-                                                        calculatedArtworkUrl = null,
-                                                        trackCount = tracks.size,
-                                                        user = playlistUser,
-                                                        tracks = null,
-                                                        permalinkUrl = playlistPermalinkUrl,
-                                                        urn = playlistUrn,
-                                                        isAlbum = isAlbum
-                                                    )
-                                                    DownloadManager.downloadPlaylist(fakePlaylist, tracks.toList())
-                                                }
-                                            }
-                                        }) { Text(
-                                                str(
-                                                    when {
-                                                        isPlaylistDownloading -> "playlist_menu_cancel_download"
-                                                        isFullyDownloaded -> "playlist_menu_remove_download"
-                                                        else -> "playlist_menu_download"
-                                                    }
-                                                )
-                                            ) }
                                 }
                                 val isSystemPlaylist = playlistId.startsWith("system_playlist:")
                                 if (!isLocalPlaylist && (currentIdLong > 0 || isSystemPlaylist) && !isYoutubeRadio &&
@@ -2319,28 +2316,20 @@ fun PlaylistDetailScreen(
 
             // -------- playlist download progress
             item {
-                AnimatedVisibility(
-                    visible = isPlaylistDownloading && currentPlaylistProgress != null,
-                    enter = fadeIn() + expandVertically(),
-                    exit = fadeOut() + shrinkVertically()
-                ) {
-                    Column(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(top = 8.dp, bottom = 24.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
+                if (playlistId == "downloads") {
+                    DownloadsInProgress(Modifier.padding(horizontal = 24.dp).padding(bottom = 16.dp))
+                } else {
+                    // Kept while it folds away, when there is no batch to draw any more.
+                    var lastBatch by remember { mutableStateOf(downloadBatch) }
+                    if (downloadBatch != null) lastBatch = downloadBatch
+                    AnimatedVisibility(
+                        visible = isPlaylistDownloading,
+                        enter = fadeIn() + expandVertically(),
+                        exit = fadeOut() + shrinkVertically()
                     ) {
-                        val percentage = ((currentPlaylistProgress ?: 0f) * 100).toInt()
-                        Text(
-                            str("playlist_downloading_progress", percentage),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Spacer(Modifier.height(8.dp))
-                        LinearWavyProgressIndicator(
-                            progress = { currentPlaylistProgress ?: 0f },
-                            modifier = Modifier.fillMaxWidth(),
-                            color = MaterialTheme.colorScheme.primary,
-                            trackColor = MaterialTheme.colorScheme.surfaceVariant
-                        )
+                        lastBatch?.let {
+                            DownloadBatchCard(it, downloadProgress, Modifier.padding(horizontal = 24.dp).padding(top = 8.dp, bottom = 16.dp))
+                        }
                     }
                 }
             }

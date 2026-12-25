@@ -145,6 +145,36 @@ class LiveDownloadsEndToEndTest {
     }
 
     @Test
+    fun pickedSongsOfAListCanBePausedResumedAndStopped() = live {
+        val list = soundCloud("indie rock original song", 12)
+        assertTrue("found ${list.size}", list.size >= 10)
+        val id = DownloadManager.LIKES_BATCH_ID
+        suspend fun saved() = list.map { it.id }.filter { DownloadManager.getLocalTrack(it)?.localAudioPath?.isNotEmpty() == true }.toSet()
+
+        val picked = list.take(6)
+        DownloadManager.downloadBatch(picked, id, "Liked tracks")
+        DownloadManager.pauseBatch(id)
+        until("the songs in flight finish and the pause holds", 120) { DownloadManager.batches.value[id]?.running?.isEmpty() == true }
+        val whilePaused = saved()
+        delay(2_000)
+        assertEquals(whilePaused, saved())
+        assertTrue("$whilePaused", whilePaused.size <= 4)
+        DownloadManager.resumeBatch(id)
+        until("the rest downloads after resuming", 180) { !DownloadManager.isPlaylistDownloading(id) }
+        assertEquals("only the picked ones", picked.map { it.id }.toSet(), saved())
+
+        DownloadManager.downloadBatch(list.drop(6), id, "Liked tracks")
+        until("the next ones start") { DownloadManager.batches.value[id]?.running?.isNotEmpty() == true }
+        DownloadManager.cancelBatch(id)
+        assertFalse(DownloadManager.isPlaylistDownloading(id))
+        until("nothing is left running", 20) { list.none { DownloadManager.isTrackDownloading(it.id) } && DownloadManager.downloadProgress.value.isEmpty() }
+        val stopped = saved()
+        delay(3_000)
+        assertEquals("nothing more after stopping", stopped, saved())
+        assertTrue("what was saved stays", stopped.containsAll(picked.map { it.id }))
+    }
+
+    @Test
     fun damagedDownloadsPlayAndDeletingOneKeepsTheQueue() = live {
         val (sc, scCut) = soundCloud("indie rock original song", 2)
         // The id comes from the address, so about half of them are negative, like those of the user's own files.
