@@ -91,24 +91,30 @@ object ArtistClips {
             .entries.sortedByDescending { it.value }
             .take(limit).map { it.key }
 
+    // Whose clips the two lists hold.
+    private var homeClipsFor: List<String>? = null
+    private var allHomeClipsFor: List<String>? = null
+
     suspend fun loadHomeClips(likes: List<Track>): List<Clip> {
         val artists = homeClipArtists(likes)
-        // Clear results from a previous artist selection, including when all likes are removed.
-        _homeClips.value = emptyList()
         val clips = withContext(Dispatchers.IO) {
             coroutineScope { artists.map { async { clipsFor(it).take(HOME_CLIPS_EACH) } }.awaitAll().flatten() }
         }.distinctBy { it.url }
             .let(::orderHomeClipsByDate)
             .take(HOME_CLIPS_MAX)
         currentCoroutineContext().ensureActive()
-        _homeClips.value = clips
+        // Clips of artists no longer liked must go, but the shelf stays up until its successor is ready,
+        // and a refresh of the same artists that finds nothing (offline) does not empty it.
+        if (clips.isNotEmpty() || artists != homeClipsFor) _homeClips.value = clips
+        homeClipsFor = artists
         return clips
     }
 
     /** Full list behind the Home Clips heading; only this selection can contribute results. */
     suspend fun loadAllHomeClips(likes: List<Track>): List<Clip> {
         val artists = homeClipArtists(likes, HOME_ALL_CLIP_ARTISTS)
-        _allHomeClips.value = emptyList()
+        if (artists != allHomeClipsFor) _allHomeClips.value = emptyList()
+        allHomeClipsFor = artists
         withContext(Dispatchers.IO) {
             coroutineScope {
                 artists.forEach { artist ->
