@@ -35,7 +35,6 @@ import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Style
-import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
@@ -102,11 +101,20 @@ private const val FEW_PALETTES = 12
 private val isWindows = System.getProperty("os.name").startsWith("Windows", ignoreCase = true)
 
 /** The three modes plus AMOLED, which is Dark with true black. */
-private enum class Brightness(val mode: AppThemeMode, val labelKey: String, val icon: ImageVector) {
+internal enum class Brightness(val mode: AppThemeMode, val labelKey: String, val icon: ImageVector) {
     SYSTEM(AppThemeMode.SYSTEM, "theme_system", Icons.Rounded.BrightnessAuto),
     LIGHT(AppThemeMode.LIGHT, "theme_light", Icons.Rounded.LightMode),
     DARK(AppThemeMode.DARK, "theme_dark", Icons.Rounded.DarkMode),
-    AMOLED(AppThemeMode.DARK, "theme_amoled", Icons.Rounded.Contrast),
+    AMOLED(AppThemeMode.DARK, "theme_amoled", Icons.Rounded.Contrast);
+
+    companion object {
+        fun of(theme: KittyTheme) = entries.first { it.mode == theme.mode && (it.mode != AppThemeMode.DARK || (it == AMOLED) == theme.pureBlack) }
+    }
+}
+
+internal fun PlayerPreferences.setBrightness(brightness: Brightness) {
+    setThemeMode(brightness.mode)
+    setPureBlack(brightness == Brightness.AMOLED)
 }
 
 /** What decides the app's colours. Exactly one at a time, so that nothing silently overrides anything else. */
@@ -115,6 +123,12 @@ private enum class ColorSource(val labelKey: String, val subtitleKey: String, va
     COVER("theme_source_cover", "pref_dynamic_theme_merged_sub", Icons.Rounded.Album),
     WINDOWS("theme_source_windows", "theme_source_windows_sub", Icons.Rounded.DesktopWindows),
     PALETTE("theme_source_palette", "theme_source_palette_sub", Icons.Rounded.Style),
+}
+
+internal fun PlayerPreferences.applyPalette(palette: ThemePalette, isDark: Boolean) {
+    setThemePalette(palette.id, palette.seed().toArgb())
+    // A palette with both sides follows the mode in use; the others bring their own.
+    if (!palette.has(isDark)) setThemeMode(if (isDark) AppThemeMode.LIGHT else AppThemeMode.DARK)
 }
 
 /** Starting colours by name, for whoever does not want to pick one. */
@@ -158,9 +172,7 @@ fun ThemeColorsPage() {
 
     fun applyPalette(palette: ThemePalette) {
         Remembered.palette = palette.id
-        prefs.setThemePalette(palette.id, palette.seed().toArgb())
-        // A palette with both sides follows the mode in use; the others bring their own.
-        if (!palette.has(isDark)) prefs.setThemeMode(if (isDark) AppThemeMode.LIGHT else AppThemeMode.DARK)
+        prefs.applyPalette(palette, isDark)
     }
 
     fun switchTo(target: ColorSource) {
@@ -184,12 +196,9 @@ fun ThemeColorsPage() {
     SettingsCard(str("theme_mode_title"), highlightKey = "theme_mode_title") {
         Choices(
             options = Brightness.entries,
-            selected = Brightness.entries.first { it.mode == theme.mode && (it.mode != AppThemeMode.DARK || (it == Brightness.AMOLED) == theme.pureBlack) },
-            icon = { it.icon }, labelKey = { it.labelKey },
-        ) {
-            prefs.setThemeMode(it.mode)
-            prefs.setPureBlack(it == Brightness.AMOLED)
-        }
+            selected = Brightness.of(theme),
+            icon = { it.icon }, labelKey = { it.labelKey }, onSelect = prefs::setBrightness,
+        )
     }
 
     SettingsCard(str("theme_source_title"), highlightKey = "theme_source_title") {
@@ -219,20 +228,9 @@ fun ThemeColorsPage() {
     if (source != ColorSource.COVER) SlotsCard(prefs, theme, isDark)
 }
 
-/** The colour and the Material 3 style alone, for the editor of the first launch. */
-@Composable
-fun MaterialThemeEditor() {
-    val prefs = remember { PlayerPreferences() }
-    val theme by currentTheme()
-    val isDark = theme.mode == AppThemeMode.DARK || (theme.mode == AppThemeMode.SYSTEM && isSystemInDarkTheme())
-    ForgetPreviews(theme)
-    SettingsCard(str("theme_source_own")) { SeedPicker(prefs, theme.seed) }
-    StyleCard(prefs, theme, theme.seed, isDark, prefix = "")
-}
-
 /** A colour being dragged is dropped once the settings have caught up with it, or when the page closes. */
 @Composable
-private fun ForgetPreviews(theme: KittyTheme) {
+internal fun ForgetPreviews(theme: KittyTheme) {
     fun forget() {
         ThemeState.previewKeyColor = null
         ThemeState.previewSlots = null
@@ -278,7 +276,7 @@ private fun Muted(text: String) =
 // ---------------------------------------------------------------- the starting colour
 
 @Composable
-private fun SeedPicker(prefs: PlayerPreferences, seed: Int) {
+internal fun SeedPicker(prefs: PlayerPreferences, seed: Int, onPick: () -> Unit = {}) {
     val s = MaterialTheme.colorScheme
     val isPreset = seedPresets.any { it.second == seed }
     var picking by remember { mutableStateOf(!isPreset) }
@@ -288,6 +286,7 @@ private fun SeedPicker(prefs: PlayerPreferences, seed: Int) {
             Tip(str(nameKey)) {
                 Swatch(Color(color), seed == color, Modifier.settingHighlight(nameKey, CircleShape)) {
                     prefs.setKeyColor(color)
+                    onPick()
                     restarts++
                 }
             }
@@ -301,7 +300,7 @@ private fun SeedPicker(prefs: PlayerPreferences, seed: Int) {
             ColorEditor(
                 initial = Color(seed),
                 onDraft = { ThemeState.previewKeyColor = it.toArgb() },
-                onDone = { prefs.setKeyColor(it.toArgb()) },
+                onDone = { prefs.setKeyColor(it.toArgb()); onPick() },
             )
         }
     }
@@ -324,28 +323,34 @@ private fun Swatch(color: Color, isSelected: Boolean, modifier: Modifier = Modif
 
 // ---------------------------------------------------------------- the Material 3 style
 
+internal val PaletteStyle.label: String get() = name.replace(Regex("(?<=[a-z])(?=[A-Z])"), " ")
+
+/**
+ * What each style really makes of [seed]. Nine whole schemes are worked out for that, so off the UI thread: the whole
+ * app is taking on the new colours at that very moment.
+ */
+@Composable
+internal fun styleSwatches(theme: KittyTheme, seed: Int, isDark: Boolean): Map<PaletteStyle, SwatchColors> =
+    produceState(emptyMap<PaletteStyle, SwatchColors>(), seed, isDark, theme.pureBlack, theme.spec) {
+        value = withContext(Dispatchers.Default) {
+            PaletteStyle.entries.associateWith { previewScheme(isDark, theme.pureBlack, seed, it.name, null, emptyMap(), theme.spec).swatch() }
+        }
+    }.value
+
 @Composable
 private fun StyleCard(prefs: PlayerPreferences, theme: KittyTheme, seed: Int, isDark: Boolean, prefix: String) {
     SettingsCard(str("theme_style_title"), highlightKey = "pref_color_style_title") {
         Muted(str("theme_style_sub"))
         val current = parseMaterialKolorPaletteStyle(theme.style)
-        // Each style painted with what it really makes of the current colour. Nine whole schemes are worked out for
-        // that, so off the UI thread: the whole app is taking on the new colours at that very moment.
-        val tiles by produceState(emptyMap<PaletteStyle, ColorScheme>(), seed, isDark, theme.pureBlack, theme.spec) {
-            value = withContext(Dispatchers.Default) {
-                PaletteStyle.entries.associateWith { previewScheme(isDark, theme.pureBlack, seed, it.name, null, emptyMap(), theme.spec) }
-            }
-        }
-        val waiting = MaterialTheme.colorScheme
-        AdaptiveGrid(PaletteStyle.entries, minWidth = 210.dp, spacing = 10.dp, maxColumns = 3, evenRows = true) { style ->
-            StyleTile(
-                name = style.name.replace(Regex("(?<=[a-z])(?=[A-Z])"), " "),
-                description = str("theme_style_" + style.name.lowercase()),
-                scheme = tiles[style] ?: waiting,
-                shapes = styleShapes.getValue(style),
-                isSelected = style == current,
-            ) { prefs.setColorStyle(prefix + style.name) }
-        }
+        val swatches = styleSwatches(theme, seed, isDark)
+        var pointed by remember { mutableStateOf<PaletteStyle?>(null) }
+        SwatchGrid(
+            PaletteStyle.entries, current, name = { it.label }, colors = { swatches[it] },
+            // Nine in one line or three by three, never a lonely one at the end.
+            columns = { if (it >= 720.dp) 9 else 3 },
+            onHover = { pointed = it },
+        ) { prefs.setColorStyle(prefix + it.name) }
+        (pointed ?: current).let { SwatchCaption(it.label, str("theme_style_" + it.name.lowercase())) }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             Column(Modifier.weight(1f).settingHighlight("pref_color_spec_title")) {
                 Text(str("theme_spec_title"), style = MaterialTheme.typography.titleSmall)

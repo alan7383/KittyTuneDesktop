@@ -16,7 +16,9 @@ data class MusicPlatformVisual(
     val icon: ImageVector,
     val logoRes: String,
     val likedArtworkRes: String,
-    val color: Color
+    val color: Color,
+    /** What the logo is drawn on. Most of them are made for white. */
+    val badge: Color = Color.White,
 )
 
 fun MusicApi.visual(): MusicPlatformVisual = when (this) {
@@ -48,7 +50,8 @@ fun MusicApi.visual(): MusicPlatformVisual = when (this) {
         icon = Icons.Rounded.GraphicEq,
         logoRes = "drawable/ic_logo_tidal.xml",
         likedArtworkRes = "drawable/ic_likes_tidal.xml",
-        color = Color(0xFF4E4E4E)
+        color = Color(0xFF4E4E4E),
+        badge = Color.Black,
     )
     MusicApi.AMAZON_MUSIC -> MusicPlatformVisual(
         icon = Icons.Rounded.Cloud,

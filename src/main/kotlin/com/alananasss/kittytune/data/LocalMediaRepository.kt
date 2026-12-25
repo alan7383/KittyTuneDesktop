@@ -10,11 +10,14 @@ import com.alananasss.kittytune.data.local.PlayerPreferences
 import com.alananasss.kittytune.domain.Track
 import com.alananasss.kittytune.domain.User
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jaudiotagger.audio.AudioFileIO
 import org.jaudiotagger.tag.FieldKey
@@ -47,6 +50,11 @@ object LocalMediaRepository {
 
     private val prefs = PlayerPreferences()
     private val dao get() = AppDatabase.downloadDao
+
+    private val scanScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    /** Scans on its own, for a screen that may close before a large folder has been read. */
+    fun startScan() { scanScope.launch { scanLocalMedia() } }
 
     suspend fun scanLocalMedia() {
         if (!_isScanning.compareAndSet(false, true)) return

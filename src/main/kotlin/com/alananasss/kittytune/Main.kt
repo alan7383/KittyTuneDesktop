@@ -58,6 +58,13 @@ internal fun initialAppState(hasCompletedSetup: Boolean, hasSession: Boolean): A
 
 @Composable
 fun AppRouter(playerViewModel: PlayerViewModel? = null) {
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val curtain = remember { com.alananasss.kittytune.ui.setup.SetupCurtain(scope) }
+    com.alananasss.kittytune.ui.setup.CurtainHost(curtain) { AppRoutes(playerViewModel, curtain) }
+}
+
+@Composable
+private fun AppRoutes(playerViewModel: PlayerViewModel?, curtain: com.alananasss.kittytune.ui.setup.SetupCurtain) {
     com.alananasss.kittytune.utils.StartupTimeline.mark("router: first composition")
     val tokenManager = remember { TokenManager }
     val isLoggedIn = !tokenManager.getAccessToken().isNullOrEmpty()
@@ -97,8 +104,8 @@ fun AppRouter(playerViewModel: PlayerViewModel? = null) {
 
     if (com.alananasss.kittytune.ui.setup.SetupLauncher.requested) {
         SetupScreen(
-            onSetupComplete = { com.alananasss.kittytune.ui.setup.SetupLauncher.requested = false },
-            onCancel = { com.alananasss.kittytune.ui.setup.SetupLauncher.requested = false }
+            onSetupComplete = { curtain.pass { playerViewModel?.adoptSetupChoices(); com.alananasss.kittytune.ui.setup.SetupLauncher.requested = false } },
+            onCancel = { playerViewModel?.adoptSetupChoices(); com.alananasss.kittytune.ui.setup.SetupLauncher.requested = false }
         )
         return
     }
@@ -107,7 +114,7 @@ fun AppRouter(playerViewModel: PlayerViewModel? = null) {
         // Setup is shown once. Signing out, or a guest asking to sign in, only asks for the account again.
         AppState.ACCOUNT -> com.alananasss.kittytune.ui.setup.AccountScreen(onDone = accountChosen)
         AppState.SETUP -> SetupScreen(
-            onSetupComplete = { appState = AppState.MAIN }
+            onSetupComplete = { curtain.pass { playerViewModel?.adoptSetupChoices(); appState = AppState.MAIN } }
         )
         AppState.MAIN -> {
             com.alananasss.kittytune.utils.StartupTimeline.mark("router: composing main screen")

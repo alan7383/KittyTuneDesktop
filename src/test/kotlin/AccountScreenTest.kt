@@ -1,16 +1,12 @@
 import androidx.compose.ui.ImageComposeScene
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.input.pointer.PointerEventType
 import com.alananasss.kittytune.core.Prefs
 import com.alananasss.kittytune.core.Strings
 import com.alananasss.kittytune.data.TokenManager
 import com.alananasss.kittytune.data.local.*
 import com.alananasss.kittytune.ui.setup.AccountScreen
 import com.alananasss.kittytune.ui.theme.KittyTuneTheme
-import org.jetbrains.skia.EncodedImageFormat
 import org.junit.Assume
 import org.junit.Test
-import java.io.File
 import kotlin.test.*
 
 /**
@@ -29,12 +25,6 @@ class AccountScreenTest {
         TokenManager.accounts.value.forEach { TokenManager.forgetAccount(it.id) }
         TokenManager.clearTokens()
         TokenManager.setGuestMode(wasGuest)
-    }
-
-    private fun ImageComposeScene.save(name: String, time: Long) = render(time).use { image ->
-        image.encodeToData(EncodedImageFormat.PNG)!!.use { data ->
-            File("build/previews/$name.png").apply { parentFile.mkdirs() }.writeBytes(data.bytes)
-        }
     }
 
     @Test fun `saved accounts follow their own token refreshes and can be brought back`() {
@@ -90,18 +80,16 @@ class AccountScreenTest {
             for ((width, height) in listOf(1280 to 720, 760 to 600)) {
                 val scene = ImageComposeScene(width = width, height = height) { KittyTuneTheme { AccountScreen(onDone = { done++ }) } }
                 try {
-                    repeat(30) { scene.render(it * 16_000_000L).close() }
-                    scene.save("account-$width-$height", 500_000_000L)
+                    val driver = SceneDriver(scene).apply { settle() }
+                    driver.save("account-$width-$height")
                 } finally { scene.close() }
             }
             val scene = ImageComposeScene(width = 1280, height = 900) { KittyTuneTheme { AccountScreen(onDone = { done++ }) } }
             try {
-                repeat(30) { scene.render(it * 16_000_000L).close() }
-                scene.save("account-1280-900", 500_000_000L)
+                val driver = SceneDriver(scene).apply { settle() }
+                driver.save("account-1280-900")
                 assertEquals(0, done)
-                scene.sendPointerEvent(PointerEventType.Press, GUEST_TILE)
-                scene.sendPointerEvent(PointerEventType.Release, GUEST_TILE)
-                repeat(24) { scene.render((it + 40) * 16_000_000L).close() }
+                driver.click("setupGuest")
                 assertEquals(1, done, "Guest must go straight into the app")
                 assertTrue(TokenManager.isGuestMode())
                 assertEquals(before, Prefs.flow.value, "Choosing an account must not touch the setup or its choices")
@@ -130,19 +118,15 @@ class AccountScreenTest {
                 KittyTuneTheme { AccountScreen(onDone = { done++ }, onCancel = { cancelled++ }) }
             }
             try {
-                repeat(30) { scene.render(it * 16_000_000L).close() }
-                scene.save("account-switch-1280-900", 500_000_000L)
+                val driver = SceneDriver(scene).apply { settle() }
+                driver.save("account-switch-1280-900")
                 // Alice is not the one in use: removing her is only a matter of forgetting her.
-                scene.sendPointerEvent(PointerEventType.Press, FORGET_FIRST)
-                scene.sendPointerEvent(PointerEventType.Release, FORGET_FIRST)
-                repeat(30) { scene.render((it + 40) * 16_000_000L).close() }
+                driver.click("forget-1")
                 assertEquals(listOf("Bob"), TokenManager.accounts.value.map { it.username })
                 assertEquals("access-2", TokenManager.getAccessToken(), "Removing another account must leave the session alone")
-                scene.save("account-switch-removed", 1_200_000_000L)
+                driver.save("account-switch-removed")
                 // Picking the account already in use is the same as closing the screen.
-                scene.sendPointerEvent(PointerEventType.Press, FIRST_ROW)
-                scene.sendPointerEvent(PointerEventType.Release, FIRST_ROW)
-                repeat(24) { scene.render((it + 80) * 16_000_000L).close() }
+                driver.click("account-2")
                 assertEquals(1, cancelled)
                 assertEquals(0, done)
             } finally { scene.close() }
@@ -151,11 +135,5 @@ class AccountScreenTest {
             Strings.appLanguage = language
             cleanUp(wasGuest)
         }
-    }
-
-    private companion object {
-        val GUEST_TILE = Offset(975f, 520f)
-        val FORGET_FIRST = Offset(1120f, 380f)
-        val FIRST_ROW = Offset(700f, 380f)
     }
 }

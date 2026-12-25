@@ -9,6 +9,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -33,7 +34,6 @@ import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.MusicNote
-import androidx.compose.material.icons.rounded.QueueMusic
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ContainedLoadingIndicator
@@ -41,12 +41,14 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearWavyProgressIndicator
+import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -86,21 +88,17 @@ fun VkImportCard(
     val clipboard = LocalClipboardManager.current
 
     Surface(
-        shape = RoundedCornerShape(28.dp),
+        shape = RoundedCornerShape(36.dp),
         color = containerColor,
         modifier = modifier.fillMaxWidth(),
     ) {
-        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Surface(shape = CircleShape, color = VkBlue, modifier = Modifier.size(44.dp)) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Text("VK", color = Color.White, fontWeight = FontWeight.Black)
-                    }
-                }
+                VkBadge(60.dp)
                 Spacer(Modifier.width(14.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(str("vk_import_title"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                    Text(str("vk_import_sub"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(str("vk_import_title"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    Text(str("vk_import_sub"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
 
@@ -145,11 +143,7 @@ fun VkImportCard(
                     is VkImportState.Problem -> ProblemLine(shown)
                     is VkImportState.Ready -> Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         PlaylistHeader(shown.playlist, pluralStr("vk_import_tracks", shown.playlist.tracks.size))
-                        Button(onClick = { VkImportSession.start() }, shapes = ButtonDefaults.shapes(), modifier = Modifier.fillMaxWidth().height(48.dp)) {
-                            Icon(Icons.Rounded.QueueMusic, null, modifier = Modifier.size(20.dp))
-                            Spacer(Modifier.width(8.dp))
-                            Text(str("vk_import_start"))
-                        }
+                        ImportButton(str("vk_import_start"), { VkImportSession.start() })
                     }
                     is VkImportState.Importing -> Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         val progress = shown.progress
@@ -259,4 +253,9 @@ fun VkImportDialog(onDismiss: () -> Unit, onOpenPlaylist: (Long) -> Unit) {
 }
 
 /** VK's own blue, for the badge that says where the playlist comes from. */
-private val VkBlue = Color(0xFF0077FF)
+internal val VkBlue = Color(0xFF0077FF)
+
+@Composable
+internal fun VkBadge(size: androidx.compose.ui.unit.Dp) = Box(Modifier.size(size).background(Color(0xFF005FCC), MaterialShapes.Cookie9Sided.toShape()), Alignment.Center) {
+    Text("VK", color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black)
+}

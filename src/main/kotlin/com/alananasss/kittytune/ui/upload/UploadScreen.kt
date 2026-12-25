@@ -4304,6 +4304,6 @@ private fun extractFilesFromTransferable(transferable: java.awt.datatransfer.Tra
 }
 
 @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
-private fun droppedFiles(event: androidx.compose.ui.draganddrop.DragAndDropEvent): List<File> {
+internal fun droppedFiles(event: androidx.compose.ui.draganddrop.DragAndDropEvent): List<File> {
     return event.droppedPayload?.files.orEmpty().map(::File)
 }

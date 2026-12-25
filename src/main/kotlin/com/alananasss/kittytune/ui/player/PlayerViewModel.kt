@@ -392,6 +392,13 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         playerPrefs.setMiniPlayerEnabled(enabled)
     }
 
+    /** Takes up what the setup wrote while this player was already there: it only reads these when it is created. */
+    fun adoptSetupChoices() {
+        isMiniPlayerVisible = playerPrefs.getMiniPlayerEnabled()
+        val normalized = playerPrefs.getLastEffects().isNormalizationEnabled
+        if (normalized != effectsState.isNormalizationEnabled) toggleNormalization(normalized)
+    }
+
     fun saveMiniPlayerBounds(x: Int, y: Int, width: Int, height: Int) {
         playerPrefs.setMiniPlayerBounds(x, y, width, height)
     }

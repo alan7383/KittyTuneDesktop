@@ -1,26 +1,40 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
 package com.alananasss.kittytune.ui.musicimport
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.ErrorOutline
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.PriorityHigh
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.alananasss.kittytune.R
 import com.alananasss.kittytune.core.AppInstance
 import com.alananasss.kittytune.core.BackHandler
 import com.alananasss.kittytune.core.Toaster
-import com.alananasss.kittytune.core.stringResource
+import com.alananasss.kittytune.core.str
 import com.alananasss.kittytune.data.musicimport.MusicApi
-import com.alananasss.kittytune.ui.common.SettingsScaffold
+import com.alananasss.kittytune.ui.common.rememberAmbientLoop
+import com.alananasss.kittytune.ui.setup.Accent
+import com.alananasss.kittytune.ui.setup.ScrollingPage
+import com.alananasss.kittytune.ui.setup.ShapeBurst
+import com.alananasss.kittytune.ui.setup.Wave
+import com.alananasss.kittytune.ui.setup.WrittenCheck
+import com.alananasss.kittytune.ui.setup.arrive
+import com.alananasss.kittytune.ui.setup.swapInPlace
+import com.alananasss.kittytune.ui.theme.ExpressiveFlexFonts
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun MusicImportTransferScreen(
     onBackClick: (() -> Unit)? = null,
@@ -37,7 +51,7 @@ fun MusicImportTransferScreen(
     }
 
     val isTransferring = viewModel.phase == TransferPhase.STARTING || viewModel.phase == TransferPhase.SYNCING
-    val transferInProgressToast = stringResource(R.string.music_import_transfer_in_progress_toast)
+    val transferInProgressToast = str("music_import_transfer_in_progress_toast")
 
     val handleBackClick: () -> Unit = {
         if (isTransferring) {
@@ -47,141 +61,88 @@ fun MusicImportTransferScreen(
         }
     }
 
-    BackHandler(enabled = true, onBack = handleBackClick)
+    // Without a way back of its own the screen only holds on to it while the transfer runs; then the window's works again.
+    BackHandler(enabled = isTransferring || onBackClick != null, onBack = handleBackClick)
 
-    SettingsScaffold(
-        title = stringResource(R.string.music_import_transfer_title),
-        onBackClick = if (onBackClick != null) handleBackClick else null
-    ) { innerPadding ->
-        Box(modifier = Modifier.padding(innerPadding).fillMaxSize()) {
-            when (viewModel.phase) {
-                TransferPhase.IDLE -> Unit
-                TransferPhase.ERROR -> ErrorState(error = viewModel.error)
-                TransferPhase.DONE -> DoneState(onDone = onDone)
-                else -> SyncingState(viewModel)
+    TransferStage(viewModel.phase, viewModel.platform, viewModel.overallProgress, viewModel.error, if (onBackClick != null) handleBackClick else null, onDone)
+}
+
+@Composable
+internal fun TransferStage(phase: TransferPhase, platform: MusicApi?, progress: Int, error: String?, onBack: (() -> Unit)?, onDone: () -> Unit) {
+    val over = phase == TransferPhase.DONE
+    ImportPage(
+        if (over) 8 else 7, if (over) 9 else 8, Accent.PRIMARY,
+        platform?.let { str(it.labelRes()) } ?: str("music_import_title"),
+        if (phase == TransferPhase.STARTING || phase == TransferPhase.SYNCING) str("music_import_transfer_title") else null, onBack,
+        mark = { if (platform != null) ServiceBadge(platform, 60.dp) },
+    ) {
+        AnimatedContent(phase.scene, Modifier.fillMaxSize(), transitionSpec = { swapInPlace() }, label = "transfer") { scene ->
+            when (scene) {
+                TransferPhase.DONE -> Arrived(onDone)
+                TransferPhase.ERROR -> Broken(error) { leaveImport(onBack) }
+                TransferPhase.SYNCING -> if (platform != null) UnderWay(platform, progress)
+                else -> Unit
             }
         }
     }
 }
 
-@Composable
-private fun SyncingState(viewModel: MusicImportTransferViewModel) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(horizontal = 24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Spacer(modifier = Modifier.height(48.dp))
+/** Starting and running look the same. */
+private val TransferPhase.scene get() = if (this == TransferPhase.STARTING) TransferPhase.SYNCING else this
 
-        val platform = viewModel.platform
-        if (platform != null) {
-            val visual = platform.visual()
-            Icon(
-                painter = com.alananasss.kittytune.ui.common.appPainterResource(visual.logoRes),
-                contentDescription = null,
-                tint = androidx.compose.ui.graphics.Color.Unspecified,
-                modifier = Modifier.size(72.dp)
-            )
-            Spacer(modifier = Modifier.height(16.dp))
+/** The songs cross over, and a song as SoundCloud draws it fills up with them. */
+@Composable
+private fun UnderWay(platform: MusicApi, progress: Int) {
+    val cs = MaterialTheme.colorScheme
+    val reached = animateFloatAsState(progress / 100f, spring(1f, 40f), label = "transferProgress")
+    val shown by remember { derivedStateOf { (reached.value * 100).toInt().coerceIn(0, 100) } }
+    ScrollingPage(centered = true, spacing = 14.dp) {
+        JourneyScene(platform, true, Modifier.fillMaxWidth().height(250.dp).arrive(0)) { reached.value }
+        Text(
+            str("music_import_transfer_percent", shown), Modifier.fillMaxWidth().arrive(1).testTag("importPercent"), textAlign = TextAlign.Center,
+            style = MaterialTheme.typography.displayMedium.copy(fontFamily = ExpressiveFlexFonts.roundedDisplay, fontWeight = ExpressiveFlexFonts.ROUNDED_WEIGHT),
+        )
+        Wave(Modifier.fillMaxWidth().height(96.dp).arrive(2), cs.primary, cs.surfaceContainerHighest, playedUntil = reached.value)
+        Text(str("music_import_transfer_in_progress"), Modifier.fillMaxWidth().arrive(3), cs.onSurfaceVariant, textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyLarge)
+    }
+}
+
+@Composable
+private fun Arrived(onDone: () -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    val turn = rememberAmbientLoop(24_000)
+    Box(Modifier.fillMaxSize()) {
+        ShapeBurst(Modifier.fillMaxSize(), listOf(cs.primary, cs.secondary, cs.tertiary, cs.primaryContainer))
+        ScrollingPage(centered = true, spacing = 12.dp) {
+            Box(Modifier.fillMaxWidth().arrive(0), Alignment.Center) {
+                Box(Modifier.size(190.dp).graphicsLayer { rotationZ = turn.value * 360f }.background(cs.primary, MaterialShapes.Cookie12Sided.toShape()))
+                WrittenCheck(cs.onPrimary, Modifier.size(104.dp))
+            }
             Text(
-                text = stringResource(platform.labelRes()),
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.SemiBold
+                str("music_import_transfer_done"), Modifier.fillMaxWidth().padding(top = 16.dp).arrive(1), textAlign = TextAlign.Center,
+                style = MaterialTheme.typography.displayMedium.copy(fontFamily = ExpressiveFlexFonts.roundedDisplay, fontWeight = ExpressiveFlexFonts.ROUNDED_WEIGHT),
             )
-        }
-
-        Spacer(modifier = Modifier.height(32.dp))
-
-        Text(
-            text = stringResource(R.string.music_import_transfer_in_progress),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center
-        )
-
-        Spacer(modifier = Modifier.height(24.dp))
-
-        LinearWavyProgressIndicator(
-            progress = { viewModel.overallProgress / 100f },
-            modifier = Modifier.fillMaxWidth()
-        )
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-        Text(
-            text = stringResource(R.string.music_import_transfer_percent, viewModel.overallProgress),
-            style = MaterialTheme.typography.titleMedium
-        )
-
-    }
-}
-
-@Composable
-private fun DoneState(onDone: () -> Unit) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(horizontal = 24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
-    ) {
-        Icon(
-            imageVector = Icons.Rounded.CheckCircle,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.size(72.dp)
-        )
-        Spacer(modifier = Modifier.height(20.dp))
-        Text(
-            text = stringResource(R.string.music_import_transfer_done),
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.SemiBold,
-            textAlign = TextAlign.Center
-        )
-        Spacer(modifier = Modifier.height(8.dp))
-        Text(
-            text = stringResource(R.string.music_import_transfer_done_subtitle),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center
-        )
-        Spacer(modifier = Modifier.height(32.dp))
-        Button(
-            onClick = onDone,
-            shapes = ButtonDefaults.shapes(),
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(52.dp)
-        ) {
-            Text(stringResource(R.string.music_import_done), style = MaterialTheme.typography.titleMedium)
+            Text(str("music_import_transfer_done_subtitle"), Modifier.fillMaxWidth().arrive(2), cs.onSurfaceVariant, textAlign = TextAlign.Center, style = MaterialTheme.typography.titleMedium)
+            Box(Modifier.fillMaxWidth().padding(top = 20.dp).arrive(3), Alignment.Center) { ImportButton(str("music_import_done"), onDone, Modifier.testTag("importDone")) }
         }
     }
 }
 
 @Composable
-private fun ErrorState(error: String?) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(horizontal = 24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
-    ) {
-        Icon(
-            imageVector = Icons.Rounded.ErrorOutline,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.error,
-            modifier = Modifier.size(72.dp)
-        )
-        Spacer(modifier = Modifier.height(20.dp))
+private fun Broken(error: String?, onLeave: () -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    val shake = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { shake.animateTo(0f, spring(0.16f, 320f), initialVelocity = 260f) }
+    ScrollingPage(centered = true, spacing = 24.dp) {
+        Box(Modifier.fillMaxWidth().arrive(0), Alignment.Center) {
+            Box(Modifier.size(150.dp).graphicsLayer { rotationZ = shake.value }.background(cs.errorContainer, MaterialShapes.SoftBurst.toShape()), Alignment.Center) {
+                Icon(Icons.Rounded.PriorityHigh, null, Modifier.size(66.dp), cs.onErrorContainer)
+            }
+        }
         Text(
-            text = stringResource(
-                if (error == "authentication_required") R.string.music_import_auth_required
-                else R.string.music_import_transfer_error
-            ),
-            style = MaterialTheme.typography.titleMedium,
-            textAlign = TextAlign.Center
+            str(if (error == "authentication_required") "music_import_auth_required" else "music_import_transfer_error"), Modifier.fillMaxWidth().arrive(1),
+            textAlign = TextAlign.Center, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold,
         )
+        Box(Modifier.fillMaxWidth().arrive(2), Alignment.Center) { ImportButton(str("onboard_back"), onLeave, Modifier.testTag("importLeave")) }
     }
 }
