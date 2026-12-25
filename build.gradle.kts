@@ -16,7 +16,7 @@ plugins {
 }
 
 group = "com.alananasss"
-version = "2.2.0"
+version = "2.3.0"
 
 val desktopIsWindows = System.getProperty("os.name").startsWith("Windows", ignoreCase = true)
 val desktopIsLinux = System.getProperty("os.name").startsWith("Linux", ignoreCase = true)
