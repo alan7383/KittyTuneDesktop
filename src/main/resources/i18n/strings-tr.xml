@@ -1116,6 +1116,10 @@
     <string name="pref_animated_covers_desc">Oynatıcıda Apple Music ve TIDAL hareketli kapak görsellerini göster</string>
     <string name="pref_animated_covers_fade_ui">Hareketli kapağı arayüz arka planına kaynaştır</string>
     <string name="pref_animated_covers_fade_ui_desc">Dikey hareketli kapak görselini dinamik bir arka plan olarak kullanır</string>
+    <string name="pref_music_video_background">Oynatıcının arkasında müzik videosu</string>
+    <string name="pref_music_video_background_desc">Şarkının YouTube videosunu sessiz gösterir. Süreler aynıysa şarkıyı takip eder, değilse bir kesit döngüye girer. Daha fazla veri kullanır</string>
+    <string name="pref_music_video_blur">Müzik videosunu bulanıklaştır</string>
+    <string name="pref_music_video_blur_desc">Daha yumuşak, veri ve performans açısından daha hafif</string>
     <string name="pref_animated_artist_profiles">Hareketli sanatçı profilleri</string>
     <string name="pref_animated_artist_profiles_desc">Sanatçı profili ekranlarında hareketli video görsellerini göster</string>
     <string name="pref_norm_info_body_1">Farklı şarkılar genellikle farklı ses yüksekliği seviyelerinde kaydedilir. Ses normalleştirme, her şarkının sürekli ayar yapmana gerek kalmadan tutarlı ve rahat bir ses seviyesinde çalması için parçalarını otomatik olarak dengeler.</string>

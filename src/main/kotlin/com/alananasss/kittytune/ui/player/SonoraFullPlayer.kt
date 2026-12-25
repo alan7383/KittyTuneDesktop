@@ -66,6 +66,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.alananasss.kittytune.core.str
 import com.alananasss.kittytune.ui.player.cover.AnimatedArtwork
+import com.alananasss.kittytune.ui.player.cover.MusicVideoBackground
+import com.alananasss.kittytune.ui.player.cover.MusicVideoState
 
 /**
  * The Sonora full player, after Sonora's own full screen (crates/views/src/shells/fullscreen.rs):
@@ -83,6 +85,7 @@ internal fun SonoraFullPlayer(
     viewModel: PlayerViewModel,
     palette: FullPlayerPalette,
     @Suppress("UNUSED_PARAMETER") drift: () -> Float,
+    musicVideo: MusicVideoState,
     showText: Boolean,
     onToggleText: () -> Unit,
     quickSettingsOpen: Boolean,
@@ -108,10 +111,11 @@ internal fun SonoraFullPlayer(
     val accent = com.alananasss.kittytune.ui.theme.ThemeState.coverSeedColor?.let { Color(it) } ?: palette.mesh.firstOrNull() ?: palette.base
     val second = palette.mesh.getOrNull(1)
     val fieldColors = remember(accent, second) { sonoraWaveColors(accent, second) }
-    val seconds = rememberPlaybackAngle(playing = { viewModel.uiIsPlaying }, degreesPerSecond = 1f, wrap = FIELD_TIME_WRAP)
+    val seconds = rememberPlaybackAngle(playing = { viewModel.uiIsPlaying && !musicVideo.isShowing }, degreesPerSecond = 1f, wrap = FIELD_TIME_WRAP)
 
     BoxWithConstraints(Modifier.fillMaxSize().wakesChrome(chrome)) {
         SonoraWavesBackground(fieldColors, SONORA_STAGE, seconds = { seconds.value }, modifier = Modifier.fillMaxSize())
+        MusicVideoBackground(musicVideo, viewModel.playerPrefs)
 
         val viewportHeight = maxHeight
         val viewportWidth = maxWidth

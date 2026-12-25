@@ -1116,6 +1116,10 @@
     <string name="pref_animated_covers_desc">Mozgó borítók megjelenítése az Apple Music és TIDAL forrásokból a lejátszóban</string>
     <string name="pref_animated_covers_fade_ui">Animált borító elhalványítása a háttérbe</string>
     <string name="pref_animated_covers_fade_ui_desc">Álló tájolású mozgó borítók használata dinamikus háttérként</string>
+    <string name="pref_music_video_background">Videóklip a lejátszó mögött</string>
+    <string name="pref_music_video_background_desc">Hang nélkül mutatja a dal YouTube-klipjét. Azonos hossz esetén követi a dalt, egyébként egy részlet ismétlődik. Több adatot használ</string>
+    <string name="pref_music_video_blur">Videóklip elmosása</string>
+    <string name="pref_music_video_blur_desc">Lágyabb, kevesebb adatot és teljesítményt igényel</string>
     <string name="pref_animated_artist_profiles">Animált előadói profilok</string>
     <string name="pref_animated_artist_profiles_desc">Mozgó videós borítók megjelenítése az előadói profiloldalakon</string>
     <string name="pref_norm_info_body_1">A különböző dalokat gyakran eltérő hangerővel rögzítik. A hangerő normalizálás automatikusan kiegyenlíti a számokat, így minden dal egyenletes, kényelmes hangerővel szólal meg anélkül, hogy folyamatosan állítanod kellene rajta.</string>

@@ -1323,6 +1323,15 @@ class PlayerPreferences {
     fun getFeedVideoSamplesEnabled(): Boolean = Prefs.getBoolean("feed_video_samples_enabled", false)
     fun feedVideoSamplesFlow(): Flow<Boolean> = Prefs.booleanFlow("feed_video_samples_enabled", false)
     fun setFeedVideoSamplesEnabled(enabled: Boolean) = Prefs.putBoolean("feed_video_samples_enabled", enabled)
+
+    /** The playing song's music video, without its sound, behind the full player. */
+    fun getMusicVideoBackgroundEnabled(): Boolean = Prefs.getBoolean("music_video_background_enabled", false)
+    fun musicVideoBackgroundFlow(): Flow<Boolean> = Prefs.booleanFlow("music_video_background_enabled", false)
+    fun setMusicVideoBackgroundEnabled(enabled: Boolean) = Prefs.putBoolean("music_video_background_enabled", enabled)
+    fun getMusicVideoBlurEnabled(): Boolean = Prefs.getBoolean("music_video_blur_enabled", false)
+    fun musicVideoBlurFlow(): Flow<Boolean> = Prefs.booleanFlow("music_video_blur_enabled", false)
+    fun setMusicVideoBlurEnabled(enabled: Boolean) = Prefs.putBoolean("music_video_blur_enabled", enabled)
+
     fun getClipMaxHeight(): Int = Prefs.getInt("clip_max_height", 720)
     fun setClipMaxHeight(height: Int) = Prefs.putInt("clip_max_height", height)
 

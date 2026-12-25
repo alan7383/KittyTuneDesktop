@@ -1131,6 +1131,10 @@
     <string name="pref_animated_covers_desc">Afficher les pochettes animées d\'Apple Music et TIDAL dans le lecteur</string>
     <string name="pref_animated_covers_fade_ui">Fondu de la pochette animée dans l\'arrière-plan</string>
     <string name="pref_animated_covers_fade_ui_desc">Utiliser les pochettes animées verticales comme arrière-plan dynamique</string>
+    <string name="pref_music_video_background">Clip vidéo derrière le lecteur</string>
+    <string name="pref_music_video_background_desc">Affiche le clip YouTube sans le son. Il suit la chanson quand les durées correspondent, sinon un extrait tourne en boucle. Consomme plus de données</string>
+    <string name="pref_music_video_blur">Flouter le clip vidéo</string>
+    <string name="pref_music_video_blur_desc">Plus doux, et plus léger en données et en performances</string>
     <string name="pref_animated_artist_profiles">Profils d\'artistes animés</string>
     <string name="pref_animated_artist_profiles_desc">Afficher les vidéos de couverture animées sur les profils d\'artistes</string>
     <string name="pref_norm_info_body_1">Certaines chansons sont enregistrées très fort et d\'autres beaucoup plus doucement. La normalisation ajuste automatiquement le volume de chaque morceau pour que toutes vos musiques s\'enchaînent au même niveau sonore, sans que vous n\'ayez besoin de régler le volume sans arrêt.</string>

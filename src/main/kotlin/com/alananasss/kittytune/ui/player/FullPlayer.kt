@@ -205,7 +205,9 @@ internal fun FullPlayerScreen(
         }
     })
 
-    val drift = rememberMeshDrift(playing = { viewModel.uiIsPlaying })
+    val musicVideo = com.alananasss.kittytune.ui.player.cover.rememberMusicVideo(viewModel)
+    // Nothing behind the video is worth animating while the video covers it.
+    val drift = rememberMeshDrift(playing = { viewModel.uiIsPlaying && !musicVideo.isShowing })
 
     // — Screensaver / Focus mode (Point 22) —
     // Auto standby after inactivity in fullscreen displaying large clock, cover, track info, and session stats.
@@ -264,11 +266,15 @@ internal fun FullPlayerScreen(
             style = viewModel.fullPlayerBgStyle,
             palette = palette,
             drift = { drift.value },
-            playing = { viewModel.uiIsPlaying },
+            playing = { viewModel.uiIsPlaying && !musicVideo.isShowing },
             artworkUrl = track.fullResArtwork,
-            animatedVideoUrl = viewModel.currentAnimatedCoverTallUrl ?: viewModel.uiCurrentAnimatedCoverUrl,
+            animatedVideoUrl = (viewModel.currentAnimatedCoverTallUrl ?: viewModel.uiCurrentAnimatedCoverUrl)
+                .takeUnless { musicVideo.isShowing },
             fadeUiEnabled = viewModel.playerPrefs.getAnimatedCoversFadeUiEnabled()
         )
+        if (theme == com.alananasss.kittytune.data.local.FullPlayerTheme.APPLE_MUSIC) {
+            com.alananasss.kittytune.ui.player.cover.MusicVideoBackground(musicVideo, viewModel.playerPrefs)
+        }
 
         val isPortrait = maxHeight > maxWidth
         val hasLyrics = viewModel.hasLyrics
@@ -298,6 +304,7 @@ internal fun FullPlayerScreen(
             viewModel = viewModel,
             palette = palette,
             drift = { drift.value },
+            musicVideo = musicVideo,
             showText = showText,
             onToggleText = toggleLyricsAction,
             quickSettingsOpen = showQuickSettings,
@@ -308,6 +315,7 @@ internal fun FullPlayerScreen(
         com.alananasss.kittytune.data.local.FullPlayerTheme.MATERIAL_3 -> MaterialFullPlayer(
             viewModel = viewModel,
             palette = palette,
+            musicVideo = musicVideo,
             showText = showText,
             onToggleText = toggleLyricsAction,
             onSearch = { viewModel.isSearchingLyrics = true },

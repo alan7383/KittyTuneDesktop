@@ -1131,6 +1131,10 @@
     <string name="pref_animated_covers_desc">Exibe capas animadas do Apple Music e do TIDAL no player</string>
     <string name="pref_animated_covers_fade_ui">Mesclar capa animada com o fundo</string>
     <string name="pref_animated_covers_fade_ui_desc">Usa capas animadas verticais como fundo dinâmico</string>
+    <string name="pref_music_video_background">Clipe atrás do player</string>
+    <string name="pref_music_video_background_desc">Mostra o clipe do YouTube sem som. Ele acompanha a música quando as durações coincidem; caso contrário, um trecho se repete. Usa mais dados</string>
+    <string name="pref_music_video_blur">Desfocar o clipe</string>
+    <string name="pref_music_video_blur_desc">Mais suave e mais leve em dados e desempenho</string>
     <string name="pref_animated_artist_profiles">Perfis de artista animados</string>
     <string name="pref_animated_artist_profiles_desc">Exibe capas de vídeo animadas nas páginas de perfil dos artistas</string>
     <string name="pref_norm_info_body_1">Músicas diferentes costumam ser gravadas em níveis de volume diferentes. A normalização equilibra o volume das faixas automaticamente para manter uma escuta confortável sem que você precise ajustar o volume toda hora.</string>

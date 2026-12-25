@@ -257,6 +257,8 @@ internal fun CoversSettingsPage() {
     var animatedCoversFadeUi by remember { mutableStateOf(prefs.getAnimatedCoversFadeUiEnabled()) }
     val feedVideoSamples by prefs.feedVideoSamplesFlow().collectAsState(initial = prefs.getFeedVideoSamplesEnabled())
     var animatedArtistProfiles by remember { mutableStateOf(prefs.getAnimatedArtistProfilesEnabled()) }
+    val musicVideo by prefs.musicVideoBackgroundFlow().collectAsState(initial = prefs.getMusicVideoBackgroundEnabled())
+    val musicVideoBlur by prefs.musicVideoBlurFlow().collectAsState(initial = prefs.getMusicVideoBlurEnabled())
     SettingsGroup(
         items = buildList {
             add { shape ->
@@ -285,6 +287,28 @@ internal fun CoversSettingsPage() {
                         prefs.setAnimatedCoversFadeUiEnabled(it)
                     },
                     highlightKey = "pref_animated_covers_fade_ui",
+                )
+            }
+            add { shape ->
+                SettingsItem(
+                    shape = shape,
+                    title = str("pref_music_video_background"),
+                    subtitle = str("pref_music_video_background_desc"),
+                    hasSwitch = true,
+                    switchState = musicVideo,
+                    onSwitchChange = prefs::setMusicVideoBackgroundEnabled,
+                    highlightKey = "pref_music_video_background",
+                )
+            }
+            if (musicVideo) add { shape ->
+                SettingsItem(
+                    shape = shape,
+                    title = str("pref_music_video_blur"),
+                    subtitle = str("pref_music_video_blur_desc"),
+                    hasSwitch = true,
+                    switchState = musicVideoBlur,
+                    onSwitchChange = prefs::setMusicVideoBlurEnabled,
+                    highlightKey = "pref_music_video_blur",
                 )
             }
             add { shape ->

@@ -75,6 +75,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.alananasss.kittytune.core.str
 import com.alananasss.kittytune.ui.player.cover.AnimatedArtwork
+import com.alananasss.kittytune.ui.player.cover.MusicVideoBackground
+import com.alananasss.kittytune.ui.player.cover.MusicVideoState
 
 /**
  * The Material 3 full player (tester's list, 2): the full screen made to look like the rest of KittyTune instead of
@@ -93,6 +95,7 @@ import com.alananasss.kittytune.ui.player.cover.AnimatedArtwork
 internal fun MaterialFullPlayer(
     viewModel: PlayerViewModel,
     palette: FullPlayerPalette,
+    musicVideo: MusicVideoState,
     showText: Boolean,
     onToggleText: () -> Unit,
     onSearch: () -> Unit,
@@ -103,13 +106,14 @@ internal fun MaterialFullPlayer(
     val coverScheme = rememberCoverColorScheme(fallbackSeed = palette.mesh.firstOrNull() ?: palette.base)
     val scheme = if (viewModel.fullPlayerMaterialAppColors) MaterialTheme.colorScheme else coverScheme
     MaterialTheme(colorScheme = scheme, typography = MaterialTheme.typography, shapes = MaterialTheme.shapes) {
-        MaterialFullPlayerContent(viewModel, showText, onToggleText, onSearch, onSettings, onExit)
+        MaterialFullPlayerContent(viewModel, musicVideo, showText, onToggleText, onSearch, onSettings, onExit)
     }
 }
 
 @Composable
 private fun MaterialFullPlayerContent(
     viewModel: PlayerViewModel,
+    musicVideo: MusicVideoState,
     showText: Boolean,
     onToggleText: () -> Unit,
     onSearch: () -> Unit,
@@ -127,7 +131,8 @@ private fun MaterialFullPlayerContent(
     )
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        ExpressiveBackdrop(playing = { viewModel.uiIsPlaying })
+        ExpressiveBackdrop(playing = { viewModel.uiIsPlaying && !musicVideo.isShowing })
+        MusicVideoBackground(musicVideo, viewModel.playerPrefs, scrim = scheme.surfaceContainerLowest)
         val portrait = maxHeight > maxWidth
         if (portrait) {
             Column(

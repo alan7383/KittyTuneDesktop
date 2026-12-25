@@ -1131,6 +1131,10 @@
     <string name="pref_animated_covers_desc">Display animated album covers from Apple Music and TIDAL in the player</string>
     <string name="pref_animated_covers_fade_ui">Fade Animated Cover into Background</string>
     <string name="pref_animated_covers_fade_ui_desc">Use vertical animated covers as dynamic background</string>
+    <string name="pref_music_video_background">Music video behind the player</string>
+    <string name="pref_music_video_background_desc">Shows the song\'s YouTube video without sound. It follows the song when both are the same length, otherwise an excerpt loops. Uses more data</string>
+    <string name="pref_music_video_blur">Blur the music video</string>
+    <string name="pref_music_video_blur_desc">Softer, and lighter on data and performance</string>
     <string name="pref_animated_artist_profiles">Animated Artist Profiles</string>
     <string name="pref_animated_artist_profiles_desc">Display animated video covers on artist profile pages</string>
     <string name="pref_norm_info_body_1">Different songs are often recorded at different loudness levels. Volume normalization automatically balances your tracks so that every song plays at a consistent, comfortable volume without you needing to adjust it constantly.</string>

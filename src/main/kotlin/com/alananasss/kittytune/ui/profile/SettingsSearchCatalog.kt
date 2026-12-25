@@ -103,6 +103,18 @@ internal fun buildSettingsSearchCatalog(os: String): List<SettingsSearchEntry> =
             aliases = listOf("fade", "fondu", "transparence", "ui", "fade ui"),
         )
         control(
+            "pref_music_video_background",
+            "pref_music_video_background_desc",
+            icon = Icons.Rounded.PlayCircle,
+            aliases = listOf("music video", "clip", "clip vidéo", "youtube", "background", "fond", "arrière-plan", "клип"),
+        )
+        control(
+            "pref_music_video_blur",
+            "pref_music_video_blur_desc",
+            icon = Icons.Rounded.Opacity,
+            aliases = listOf("blur", "flou", "clip"),
+        )
+        control(
             "pref_feed_video_samples",
             "pref_feed_video_samples_desc",
             icon = Icons.Rounded.PlayCircle,
@@ -887,6 +899,7 @@ internal fun buildSettingsSearchCatalog(os: String): List<SettingsSearchEntry> =
 /** When a row requires another setting, take the user to the prerequisite while it is hidden. */
 internal fun SettingsSearchEntry.targetKey(prefs: PlayerPreferences, player: PlayerViewModel): String? = when (highlightKey) {
     "pref_animated_covers_fade_ui" -> if (prefs.getAnimatedCoversEnabled()) highlightKey else "pref_animated_covers"
+    "pref_music_video_blur" -> if (prefs.getMusicVideoBackgroundEnabled()) highlightKey else "pref_music_video_background"
     "crossfade_duration" -> if (prefs.getCrossfadeEnabled()) highlightKey else "pref_crossfade"
     "sleep_fade_duration" -> if (prefs.getSleepTimerFadeEnabled()) highlightKey else "sleep_timer_fade_title"
     "automix_overlap_mode", "automix_start_offset", "automix_tempo_match", "automix_harmonic_mix",

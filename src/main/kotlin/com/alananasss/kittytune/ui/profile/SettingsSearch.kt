@@ -202,6 +202,10 @@ private fun settingsSearchSwitches(prefs: PlayerPreferences, player: PlayerViewM
     if (prefs.getAnimatedCoversEnabled()) {
         toggle("pref_animated_covers_fade_ui", prefs.getAnimatedCoversFadeUiEnabled(), prefs::setAnimatedCoversFadeUiEnabled)
     }
+    toggle("pref_music_video_background", prefs.getMusicVideoBackgroundEnabled(), prefs::setMusicVideoBackgroundEnabled)
+    if (prefs.getMusicVideoBackgroundEnabled()) {
+        toggle("pref_music_video_blur", prefs.getMusicVideoBlurEnabled(), prefs::setMusicVideoBlurEnabled)
+    }
     toggle("pref_feed_video_samples", prefs.getFeedVideoSamplesEnabled(), prefs::setFeedVideoSamplesEnabled)
     toggle("pref_dynamic_theme_merged", prefs.getTrackDynamicTheme()) {
         prefs.setTrackDynamicTheme(it)
