@@ -4,7 +4,6 @@ import com.alananasss.kittytune.core.NativeRuntime
 import com.alananasss.kittytune.ui.theme.BundledFontFile
 import com.alananasss.kittytune.utils.Logger
 import java.io.File
-import java.nio.file.Files
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
@@ -73,18 +72,8 @@ object NativeRiveBridge {
         for (name in candidates) {
             val stream = NativeRiveBridge::class.java.getResourceAsStream("/native/$name") ?: continue
             val loaded = runCatching {
-                val tempDir = File(System.getProperty("java.io.tmpdir"), "kittytune-rive-native").apply {
-                    mkdirs()
-                }
-                val outFile = File(tempDir, name)
-                val bytes = stream.use { it.readBytes() }
-                val needsWrite = !outFile.exists() ||
-                    outFile.length() != bytes.size.toLong() ||
-                    !runCatching { outFile.readBytes().contentEquals(bytes) }.getOrDefault(false)
-                if (needsWrite) {
-                    runCatching { Files.write(outFile.toPath(), bytes) }
-                }
-                System.load(outFile.absolutePath)
+                val library = com.alananasss.kittytune.core.BundledLibrary.unpack(name, stream.use { it.readBytes() })
+                System.load(library.absolutePath)
                 true
             }.getOrDefault(false)
             if (loaded) {

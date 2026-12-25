@@ -532,15 +532,8 @@ class NormalizationAudioProcessor : BaseAudioProcessor() {
                 }
 
                 if (inputStream != null && loadedLibName != null) {
-                    val tempDir = java.io.File(System.getProperty("java.io.tmpdir"), "kittytune_native")
-                    tempDir.mkdirs()
-                    val tempFile = java.io.File(tempDir, loadedLibName)
-                    try {
-                        tempFile.outputStream().use { out ->
-                            inputStream.copyTo(out)
-                        }
-                    } catch (_: Throwable) {}
-                    System.load(tempFile.absolutePath)
+                    val library = com.alananasss.kittytune.core.BundledLibrary.unpack(loadedLibName, inputStream.use { it.readBytes() })
+                    System.load(library.absolutePath)
                     isLibraryLoaded = true
                 }
             } catch (e: Throwable) {

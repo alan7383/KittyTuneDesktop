@@ -249,14 +249,12 @@ class NativeWidevineCdm private constructor(
             } else {
                 val stream = NativeWidevineCdm::class.java.getResourceAsStream("/native/$fileName")
                     ?: return null
-                val dir = File(System.getProperty("java.io.tmpdir"), "kittytune_native")
-                dir.mkdirs()
-                File(dir, fileName).also { extracted ->
-                    try {
-                        stream.use { input -> extracted.outputStream().use { out -> input.copyTo(out) } }
-                    } catch (_: Throwable) {
-                        // Already extracted by a previous run and possibly in use: fall through and load it.
-                    }
+                try {
+                    com.alananasss.kittytune.core.BundledLibrary.unpack(fileName, stream.use { it.readBytes() })
+                } catch (e: java.io.IOException) {
+                    bridgeFailure = e.message ?: e::class.simpleName
+                    Logger.e(TAG, "could not unpack the native bridge: ${e.message}")
+                    return null
                 }
             }
             bridgePath = file.absolutePath
