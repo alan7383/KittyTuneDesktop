@@ -182,8 +182,10 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
     val uiIsLiked: Boolean get() = if (isRemotePlayback) remotePeer?.snapshot?.isLiked ?: remoteTrackLiked else isLiked
     val uiCurrentTrack: Track?
         get() = if (isRemotePlayback) com.alananasss.kittytune.data.sync.RemoteQueueArtwork.withCover(remotePeer?.track) else currentTrack
+    /** Playing here, or about to: a skip stops the old track before the new one opens, so [isPlaying] alone reads as paused. */
+    private val isPlayingOrStarting: Boolean get() = isPlaying || (isLoading && playWhenReady)
     val uiIsPlaying: Boolean
-        get() = if (isRemotePlayback) remotePeer?.isPlaying == true else isPlaying || (isLoading && playWhenReady)
+        get() = if (isRemotePlayback) remotePeer?.isPlaying == true else isPlayingOrStarting
     val uiDuration: Long
         get() = if (isRemotePlayback) remotePeer?.snapshot?.playbackDurationMs ?: 0L else duration
     internal val uiPlaybackPosition: Long
@@ -6304,17 +6306,18 @@ query CommentsWithReactions(
     /**
      * MPRIS Next/Previous: a paused or stopped player stays that way, per spec —
      * unlike the on-screen buttons, which always start playback. Crossfading a paused
-     * source is meaningless, so it is only used when actually playing.
+     * source is meaningless, so it is only used when playing. A skip that is still loading
+     * counts as playing, or a second one sent right after it would leave the player paused.
      */
     fun mprisNext() {
         if (routeRemote("next")) return
-        if (isPlaying) playNext(manual = true)
+        if (isPlayingOrStarting) playNext(manual = true)
         else playNext(manual = true, isCrossfade = false, autoPlay = false)
     }
 
     fun mprisPrevious() {
         if (routeRemote("previous")) return
-        if (isPlaying) smartPrevious()
+        if (isPlayingOrStarting) smartPrevious()
         else smartPrevious(isCrossfade = false, autoPlay = false)
     }
 
@@ -6325,7 +6328,7 @@ query CommentsWithReactions(
 
     fun pause() {
         if (routeRemote("pause")) return
-        if (isPlaying || (isLoading && playWhenReady)) togglePlayPause()
+        if (isPlayingOrStarting) togglePlayPause()
     }
 
     /** Plays files handed over by the OS, adding them to the local library on the way. */
