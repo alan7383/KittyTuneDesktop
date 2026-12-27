@@ -2926,10 +2926,6 @@
     <string name="pet_ivy_later">Şimdi değil</string>
     <string name="pet_ivy_mode">Ivy modu</string>
     <string name="pet_ivy_replay">Açılışı tekrar izle</string>
-    <string name="pet_announce_badge">KittyTune\'da yeni</string>
-    <string name="pet_announce_title">Küçük bir kedi taşınmak istiyor!</string>
-    <string name="pet_announce_adopt">Kedimi sahiplen</string>
-    <string name="pet_announce_later">Belki sonra</string>
     <string name="pet_rare_cameo">O kara kedi de kimdi?!</string>
     <string name="pet_sad_window">Yağmuru izliyor…</string>
     <string name="pet_sad_phones">Kulaklığına sarılıyor…</string>
@@ -3126,7 +3122,6 @@
     <string name="pet_desk_how_boop">Boop\'lamak için tıkla. Biraz müzikle beslemek için baloncuğa tıkla</string>
     <string name="pet_desk_tap_hint">Boop\'lamak için tıkla ♡</string>
     <string name="pet_desk_tap">Kediye tıkladığında</string>
-    <string name="pet_desk_announce_body">Piksel dostunla tanış: masaüstünde yaşar, müziğinle dans eder, ortalık sessizken sıkılır ve bolca sürprizi vardır. Bir fotoğrafla onu kendi kedine bile benzetebilirsin.</string>
     <string name="pet_desk_exclusives_sub">Beğenilerini karıştırır, onları yargılar, en sevdiğin sanatçıyı alkışlar (bilgisayarında kalır)</string>
     <string name="pet_desk_photo_body">Kedinin bir fotoğrafını seç, bir algoritma onu piksel ikizine dönüştürsün: tüy renkleri, desen ve gözler.</string>
     <string name="pet_desk_photo_card_body">Gerçek kedinin bir fotoğrafını seç ve piksel ikizini al</string>
@@ -3139,7 +3134,7 @@
     <!-- /KITTY PET DESKTOP -->
 
     <!-- DRM -->
-    <string name="drm_unavailable_toast">🔒 Korumalı parça: Widevine CDM bulunamadı. Chrome, Firefox veya Brave kurup tekrar dene</string>
+    <string name="drm_unavailable_toast">Korumalı parça: Widevine CDM bulunamadı. Chrome, Firefox veya Brave kurup tekrar dene</string>
     <!-- DRM SETTINGS -->
     <string name="pref_drm_title">Widevine CDM</string>
     <string name="pref_drm_info_title">Korumalı parçaları çalmak</string>
@@ -3202,7 +3197,7 @@
     <string name="pref_drm_attempt_desc">Kapalıyken KittyTune doğrudan diğer kaynaklara geçer</string>
     <string name="pref_drm_windows_test_ok">Test başarılı, korumalı parçalar bu bilgisayarda çalıyor</string>
     <string name="pref_drm_windows_test_failed">Test başarısız, aşağıdaki günlüğe bak</string>
-    <string name="drm_unavailable_toast_windows">🔒 Korumalı parça: burada kullanılamıyor. Ayarlar, Diğer, Korumalı parçalar bölümüne bak</string>
+    <string name="drm_unavailable_toast_windows">Korumalı parça: burada kullanılamıyor. Ayarlar, Diğer, Korumalı parçalar bölümüne bak</string>
     <string name="drm_download_failed">Korumalı parça: indirme başarısız. CDM'i Ayarlar, Diğer bölümünden kontrol et</string>
     <string name="track_playback_unavailable">Bu parça çalınamadı. Yeniden denemek için Oynat düğmesine dokunun.</string>
     <string name="track_playback_skipped">“%1$s” çalınamadı. Sonraki parçaya geçiliyor.</string>
@@ -3219,16 +3214,6 @@
     <string name="btn_copy">Kopyala</string>
     <!-- DRM: removing the WSL method -->
     <!-- DRM: protected tracks announcement and notices -->
-    <string name="protected_ann_title">Korumalı parçalar</string>
-    <string name="protected_ann_body_windows">Korumalı parçalar artık KittyTune'da çalışıyor ve bu kez düzgün yapıldı: uygulama Chrome'un Widevine modülünü kendi sürecinde kendisi çalıştırıyor ve sesi zaten çözülmüş olarak alıyor. Tarayıcı penceresi yok, sanal makine yok, yönetici ve yeniden başlatma yok, yalnızca bir kez yaklaşık 60 MB. Ekolayzer, efektler, görselleştirici ve indirmeler bu parçalarda da diğerleri gibi çalışıyor.</string>
-    <string name="protected_ann_body_desktop">KittyTune, SoundCloud'un korumalı parçalarını tarayıcının Widevine modülüyle çalar. Bu zaten açık.</string>
-    <string name="protected_ann_enable">Aç</string>
-    <string name="protected_ann_learn">Daha fazla bilgi</string>
-    <string name="protected_ann_later">Sonra</string>
-    <string name="protected_ann_got_it">Anladım</string>
-    <string name="protected_ann_enabled">Açıldı. Bunu istediğin zaman Ayarlar, Diğer, Korumalı parçalar bölümünden değiştirebilirsin.</string>
-    <string name="protected_hint_title">Korumalı parça</string>
-    <string name="protected_hint_offer">Bu parça SoundCloud tarafından korunuyor, bu yüzden başka bir kaynaktan çalındı. Orijinali duymak için korumalı parçaları aç.</string>
     <string name="drm_method_native">Yerel</string>
     <string name="drm_method_native_tagline">Chrome'un Widevine modülü, KittyTune çalıştırır</string>
     <string name="drm_method_pro_noreboot">Yönetici yok, yeniden başlatma yok</string>
@@ -3265,7 +3250,6 @@
     <string name="pref_drm_wsl_cleanup_partial">Kısmen kaldırıldı: ayrıntılara bak</string>
     <string name="drm_method_pro_effects">Ekolayzer, efektler ve görselleştirici korumalı parçalarda çalışır</string>
     <string name="drm_method_pro_downloads">Korumalı parçalar indirilebilir ve sonrasında modül olmadan çalar</string>
-    <string name="protected_ann_install">Modülü kur</string>
     <string name="drm_method_native_claim">KittyTune, Chrome'un yalnızca Widevine modülünü kullanır. Chrome'un kendisi hiç çalışmaz: pencere yok, arka plan süreci yok.</string>
     <string name="drm_method_pro_chrome_module">Chrome'dan yalnızca bir modül, başka bir şey değil</string>
     <string name="connect_relay_url_hint">https://relay.ornek.com</string>
@@ -3584,21 +3568,6 @@
     <string name="feed_previous_preview">Önceki önizleme</string>
     <string name="feed_next_preview">Sonraki önizleme</string>
     <string name="feed_more">Daha fazla yükle</string>
-    <string name="whats_new_badge">Yenilikler</string>
-    <string name="whats_new_together_title">Birlikte Dinle</string>
-    <string name="whats_new_together_body">Canlı bir oturum başlat ve bir bağlantı ya da kod paylaş: arkadaşların seninle tam olarak aynı müziği gerçek zamanlı olarak, telefonda veya bilgisayarda dinlesin.</string>
-    <string name="whats_new_together_action">Birlikte Dinle\'yi aç</string>
-    <string name="whats_new_reactions_title">Tepkiler ve QR davetleri</string>
-    <string name="whats_new_reactions_body">Canlı emoji tepkileri gönder, birini QR koduyla davet et ve herkesin senkronize olup olmadığını bir bakışta gör.</string>
-    <string name="whats_new_playlists_title">Paylaşılan çalma listeleri</string>
-    <string name="whats_new_playlists_body">Birlikte bir çalma listesi oluşturun: herkes parça önerir, ev sahibi onaylar ve kimse dinlemiyorken bile liste senkronize kalır.</string>
-    <string name="whats_new_discord_title">Discord durumu</string>
-    <string name="whats_new_discord_body">Ne dinlediğini Discord profilinde göster. Canlı oturum sırasında Birlikte Dinle düğmesi, arkadaşlarının tek tıkla sana katılmasını sağlar.</string>
-    <string name="whats_new_discord_action">Discord\'u ayarla</string>
-    <string name="whats_new_next">İleri</string>
-    <string name="whats_new_back">Geri</string>
-    <string name="whats_new_skip">Atla</string>
-    <string name="whats_new_done">Anladım</string>
     <string name="audio_fx_rename">Yeniden adlandır</string>
     <string name="audio_fx_rename_preset">Ön ayarı yeniden adlandır</string>
     <string name="audio_fx_update_preset">Mevcut sesle değiştir</string>
@@ -3964,8 +3933,6 @@
     <string name="yearly_playback_save_image">PNG kaydet</string>
     <string name="yearly_playback_copy_link">Bağlantıyı kopyala</string>
     <string name="yearly_playback_link_copied">Bağlantı kopyalandı</string>
-    <string name="yearly_playback_home_dismiss">Gizle</string>
-    <string name="yearly_playback_home_cta">Wrapped\'ı Aç</string>
     <string name="yearly_playback_shortcuts_hint">Boşluk: duraklat · Oklar: gezin · M: sessiz</string>
     <string name="yearly_playback_step_of">%1$d / %2$d</string>
     <string name="yearly_playback_personal_playlist_title">%1$d Playback Listesi</string>

@@ -5,7 +5,7 @@ import com.alananasss.kittytune.core.Prefs
 import com.alananasss.kittytune.data.StreamResolver
 import com.alananasss.kittytune.data.TrackLoudnessRepository
 import com.alananasss.kittytune.data.YoutubeAudioResolver
-import com.alananasss.kittytune.data.drm.ProtectedTracksNotice
+import com.alananasss.kittytune.data.drm.onlyProtected
 import com.alananasss.kittytune.data.local.PlayerPreferences
 import com.alananasss.kittytune.domain.Track
 import com.alananasss.kittytune.ui.player.AudioEffectsState
@@ -169,7 +169,7 @@ object AudioFxExporter {
      * playback, not a copy, and the decrypted cache must not leave the app as a file.
      */
     private suspend fun resolveSource(track: Track): Source? {
-        val protectedOnly = ProtectedTracksNotice.onlyProtected(track.media?.transcodings.orEmpty())
+        val protectedOnly = onlyProtected(track.media?.transcodings.orEmpty())
         val resolved = StreamResolver.resolveStreamWithDrm(track) ?: return null
         var url = resolved.url
         if (url.startsWith("metrofuse-deezer://")) {

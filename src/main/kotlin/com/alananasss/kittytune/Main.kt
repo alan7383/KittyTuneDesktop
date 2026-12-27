@@ -70,8 +70,6 @@ private fun AppRoutes(playerViewModel: PlayerViewModel?, curtain: com.alananasss
     val isLoggedIn = !tokenManager.getAccessToken().isNullOrEmpty()
     val isGuestMode = tokenManager.isGuestMode()
 
-    // decided at launch: someone finishing the setup right now is a fresh install, not an updater
-    val setupCompletedAtLaunch = remember { PlayerPreferences().getHasCompletedSetup() && (isLoggedIn || isGuestMode) }
     var appState by remember {
         val hasCompletedSetup = PlayerPreferences().getHasCompletedSetup()
         val initialState = initialAppState(hasCompletedSetup, isLoggedIn || isGuestMode)
@@ -119,11 +117,6 @@ private fun AppRoutes(playerViewModel: PlayerViewModel?, curtain: com.alananasss
         AppState.MAIN -> {
             com.alananasss.kittytune.utils.StartupTimeline.mark("router: composing main screen")
             if (playerViewModel != null) MainScreen(playerViewModel = playerViewModel) else MainScreen()
-            // One-time "what's new" carousel for people who updated (not fresh installs). It goes
-            // first: the pet announcement, when someone is due both, waits until it is closed.
-            com.alananasss.kittytune.ui.common.WhatsNewHost(setupCompletedAtLaunch = setupCompletedAtLaunch, playerViewModel = playerViewModel)
-            // One-time "new: kitty pet" announcement for people who updated (not fresh installs).
-            com.alananasss.kittytune.ui.pet.PetAnnouncementHost(setupCompletedAtLaunch = setupCompletedAtLaunch, playerViewModel = playerViewModel)
         }
     }
 }
@@ -200,8 +193,6 @@ fun main(args: Array<String>) {
     com.alananasss.kittytune.utils.StartupTimeline.mark("platform init")
     AppBootstrap.init(trainStartupCache = trainStartupCache)
     com.alananasss.kittytune.utils.StartupTimeline.mark("AppBootstrap.init")
-    ProtectedTracksDemo.prepare()
-    com.alananasss.kittytune.utils.StartupTimeline.mark("ProtectedTracksDemo.prepare")
     // Opaque floating windows when RTSS is running or a floating window froze the app last time.
     com.alananasss.kittytune.core.FloatingWindowCompat.init()
     com.alananasss.kittytune.utils.StartupTimeline.mark("floating window compat")

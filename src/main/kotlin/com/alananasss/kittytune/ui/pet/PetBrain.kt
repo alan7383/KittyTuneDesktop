@@ -31,8 +31,6 @@ enum class PetActivity(
 
     IDLE(listOf("idle_open", "idle_look_l", "idle_blink", "idle_open", "idle_look_r", "idle_look_r", "idle_happy", "idle_happy"), 450, "(=^･ω･^=)", "pet_status_happy"),
     WAVE(x4("wave_1", "wave_2"), 350, "(｡･ω･)ﾉﾞ", "pet_act_wave"),
-    /** Only seen in the "new feature" announcement: waves hello with a speech bubble. */
-    HELLO(listOf("hello_1", "hello_2", "hello_1", "hello_2", "hello_3", "hello_3", "hello_1", "hello_2"), 420, "(｡･ω･)ﾉﾞ", "pet_act_wave"),
     YAWN(listOf("idle_open", "yawn_1", "yawn_2", "yawn_2", "yawn_3", "idle_blink", "idle_open", "idle_open"), 500, "(-o-)~", "pet_act_yawn"),
     GROOM(x4("groom_1", "groom_2"), 400, "(=^-ω-^=)", "pet_act_groom"),
     EAT(listOf("eat_1", "eat_2", "eat_1", "eat_2", "eat_1", "eat_2", "eat_3", "eat_3"), 400, "(˶ᵔ ᵕ ᵔ˶)", "pet_act_eat"),
@@ -340,20 +338,6 @@ object PetConfig {
     fun lastMusicAt() = prefs.getLong("last_music_at", 0L)
     fun setLastMusicAt(value: Long) = prefs.putLong("last_music_at", value)
 
-    /**
-     * Whether to announce the pet to someone who updated from a version without it. Eligibility is
-     * decided once, on the first launch of this version: only people who had already finished the
-     * app setup (i.e. updaters, not fresh installs) get the announcement, and only until they
-     * adopt the cat or say "later".
-     */
-    fun shouldAnnounce(setupCompleted: Boolean): Boolean {
-        val p = prefs
-        if (!p.contains("announce_eligible")) p.putBoolean("announce_eligible", setupCompleted)
-        return p.getBoolean("announce_eligible", false) && !p.getBoolean("announced", false) && !isOnboarded()
-    }
-
-    fun markAnnounced() = prefs.putBoolean("announced", true)
-
     fun isIvyUnlocked() = prefs.getBoolean("ivy_unlocked", false)
     fun setIvyUnlocked() { prefs.putBoolean("ivy_unlocked", true); changed() }
 
@@ -376,8 +360,6 @@ object PetConfig {
     fun reset() {
         val p = prefs
         val keep = isOnboarded()
-        val eligible = p.getBoolean("announce_eligible", false)
-        val announced = p.getBoolean("announced", false)
         val ivy = p.getBoolean("ivy_unlocked", false)
         // desktop-only: where the pet window sits survives a new kitten
         val window = DESKTOP_KEYS.associateWith { p.getString(it, null) }
@@ -386,8 +368,6 @@ object PetConfig {
         p.clear()
         p.putBoolean("onboarded", keep)
         p.putLong("adopted_at", System.currentTimeMillis())
-        p.putBoolean("announce_eligible", eligible)
-        p.putBoolean("announced", announced)
         p.putBoolean("ivy_unlocked", ivy)
         window.forEach { (k, v) -> if (v != null) p.putString(k, v) }
         p.putBoolean(KEY_WINDOW_VISIBLE, shown)

@@ -1896,17 +1896,13 @@ private fun MainAccountScreen(playerViewModel: PlayerViewModel) {
         com.alananasss.kittytune.ui.share.SharedByNoticeHost(onOpenProfile = { id -> playerViewModel.navigateToArtist(id) })
     }
 
-    // Notices about protected tracks, floating above the player bar.
+    // Short messages, floating above the player bar.
     Box(
         modifier = Modifier.fillMaxSize().padding(start = 16.dp, end = 16.dp, bottom = 112.dp),
         contentAlignment = Alignment.BottomCenter,
     ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
             com.alananasss.kittytune.ui.common.ToastNoticeHost()
-            com.alananasss.kittytune.ui.profile.ProtectedTracksNoticeHost()
-            if (com.alananasss.kittytune.ProtectedTracksDemo.enabled) {
-                com.alananasss.kittytune.ProtectedTracksDemo.Controls()
-            }
         }
     }
     com.alananasss.kittytune.utils.StartupTimeline.markOnce("main screen: overlays composed")

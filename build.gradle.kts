@@ -1564,20 +1564,6 @@ tasks.matching { it.name in graalvmInstallerTasks }.configureEach {
     if (System.getProperty("os.name").lowercase().contains("mac")) dependsOn(embedMacNowPlayingHelper)
 }
 
-tasks.register<JavaExec>("runProtectedTracksDemo") {
-    description = "Opens the real app with the protected tracks card and notice controls in an isolated guest profile."
-    group = "application"
-    dependsOn("classes")
-    classpath = sourceSets.main.get().runtimeClasspath
-    mainClass.set("com.alananasss.kittytune.MainKt")
-    javaLauncher.set(javaToolchains.launcherFor { languageVersion.set(JavaLanguageVersion.of(21)) })
-    systemProperty("kittytune.protectedTracksDemo", "true")
-    val profile = layout.buildDirectory.dir("protected-tracks-demo").get().asFile
-    environment("APPDATA", File(profile, "roaming").absolutePath)
-    environment("LOCALAPPDATA", File(profile, "local").absolutePath)
-    doFirst { listOf("roaming", "local").forEach { File(profile, it).mkdirs() } }
-}
-
 tasks.register<Test>("headlessTest") {
     description = "Runs deterministic desktop regressions without windows or audio output."
     group = "verification"
@@ -1601,7 +1587,7 @@ tasks.register<Test>("headlessTest") {
             "*SyncSessionArchiveTest", "*SyncSessionFileTest", "*SyncFavoriteProviderTest", "*SyncSequenceRangesTest", "*VkImportTest",
             "*DiscordPresenceTest", "TogetherDiscordPartyTest", "*TogetherReactionsTest", "*TogetherReactionPresentationTest",
             "*AudioFxPresetTest",
-            "PlayerButtonRowsTest", "PlayheadClockTest", "WheelSeekTest", "PlayingBarsTest", "*WslSidecarSetupTest", "*WslUninstallRenderTest", "*ProtectedTracksNoticeTest", "*ProtectedTracksCardsRenderTest", "WaveRankingTest", "*MixQueuePlannerTest", "*MixRenderTest", "*AudioPathRenderTest", "*LyricsSweepRenderTest", "*ShareCardTest",
+            "PlayerButtonRowsTest", "PlayheadClockTest", "WheelSeekTest", "PlayingBarsTest", "*WslSidecarSetupTest", "*WslUninstallRenderTest", "*ProtectedTracksTest", "WaveRankingTest", "*MixQueuePlannerTest", "*MixRenderTest", "*AudioPathRenderTest", "*LyricsSweepRenderTest", "*ShareCardTest",
             "OnnxNativeLoadTest", "FloatingComposeWindowTest", "*SoundCloudOAuthTest", "ClearStreamFilesTest", "ThemePersistenceTest", "KittyThemeTest", "SetupOnboardingTest",
             "*WindowsProtectedPlaybackTest", "*WindowsProtectedMediaTest",
             "Issue93BugfixesTest.testWindowsUpdaterScriptConstruction*", "InstallerProcessTest", "*ChromeCdmArchiveTest", "KittyTuneProcessesTest", "*SidecarLockOrderTest",

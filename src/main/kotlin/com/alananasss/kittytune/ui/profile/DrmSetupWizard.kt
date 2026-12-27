@@ -155,8 +155,6 @@ fun DrmSetupWizard(start: DrmWizardStart, onClose: () -> Unit) {
 
     val close = {
         prefs.setDrmOnboardingDone(true)
-        // Whoever went through the assistant needs no announcement of what it explains.
-        prefs.setProtectedTracksAnnounced(true)
         onClose()
     }
     val canGoOn = when (step) {

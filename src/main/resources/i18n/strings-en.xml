@@ -2949,10 +2949,6 @@
     <string name="pet_ivy_later">Not now</string>
     <string name="pet_ivy_mode">Ivy mode</string>
     <string name="pet_ivy_replay">See the reveal again</string>
-    <string name="pet_announce_badge">New in KittyTune</string>
-    <string name="pet_announce_title">A little cat wants to move in!</string>
-    <string name="pet_announce_adopt">Adopt my cat</string>
-    <string name="pet_announce_later">Maybe later</string>
     <string name="pet_rare_cameo">Who was that black cat?!</string>
     <string name="pet_sad_window">Watching the rain…</string>
     <string name="pet_sad_phones">Hugging its headphones…</string>
@@ -3149,7 +3145,6 @@
     <string name="pet_desk_how_boop">Click it to boop it. Click the bubble to feed it some music</string>
     <string name="pet_desk_tap_hint">Click it to boop it ♡</string>
     <string name="pet_desk_tap">When you click the cat</string>
-    <string name="pet_desk_announce_body">Meet your pixel pet: it lives on your desktop, dances to your music, gets bored when it is quiet and has plenty of surprises. You can even make it look like your own cat from a photo.</string>
     <string name="pet_desk_exclusives_sub">Digs through your likes, judges them, cheers for your top artist (stays on your computer)</string>
     <string name="pet_desk_photo_body">Pick a photo of your cat and an algorithm turns it into its pixel twin: coat colours, pattern and eyes.</string>
     <string name="pet_desk_photo_card_body">Pick a photo of your real cat and get its pixel twin</string>
@@ -3162,7 +3157,7 @@
     <!-- /KITTY PET DESKTOP -->
 
     <!-- DRM -->
-    <string name="drm_unavailable_toast">🔒 Protected track: no Widevine CDM found. Install Chrome, Firefox or Brave and try again</string>
+    <string name="drm_unavailable_toast">Protected track: no Widevine CDM found. Install Chrome, Firefox or Brave and try again</string>
     <!-- DRM SETTINGS -->
     <string name="pref_drm_title">Widevine CDM</string>
     <string name="pref_drm_info_title">Playing protected tracks</string>
@@ -3225,7 +3220,7 @@
     <string name="pref_drm_attempt_desc">When off, KittyTune goes straight to your other sources</string>
     <string name="pref_drm_windows_test_ok">Test passed, protected tracks play on this PC</string>
     <string name="pref_drm_windows_test_failed">Test failed, see the log below</string>
-    <string name="drm_unavailable_toast_windows">🔒 Protected track: unavailable here. See Settings, Misc, Protected tracks</string>
+    <string name="drm_unavailable_toast_windows">Protected track: unavailable here. See Settings, Misc, Protected tracks</string>
     <string name="drm_download_failed">Protected track: the download failed. Check the CDM in Settings, Misc</string>
     <string name="track_playback_unavailable">This track could not be played. Press Play to try again.</string>
     <string name="track_playback_skipped">“%1$s” could not be played. Skipping to the next track.</string>
@@ -3233,16 +3228,6 @@
     <string name="download_offline_source_unavailable">No source is available to download this track for offline playback.</string>
     <!-- DRM: removing the WSL method -->
     <!-- DRM: protected tracks announcement and notices -->
-    <string name="protected_ann_title">Protected tracks</string>
-    <string name="protected_ann_body_windows">Protected tracks work in KittyTune now, and this time it is done properly: the app runs Chrome's Widevine module itself, in its own process, and receives the audio already decrypted. No browser window, no virtual machine, no administrator and no restart, just about 60 MB once. The equalizer, the effects, the visualizer and downloads work on these tracks like on any other.</string>
-    <string name="protected_ann_body_desktop">KittyTune plays SoundCloud's protected tracks with your browser's Widevine module. It is already on.</string>
-    <string name="protected_ann_enable">Turn on</string>
-    <string name="protected_ann_learn">Learn more</string>
-    <string name="protected_ann_later">Later</string>
-    <string name="protected_ann_got_it">Got it</string>
-    <string name="protected_ann_enabled">Turned on. You can change it any time in Settings, Misc, Protected tracks.</string>
-    <string name="protected_hint_title">Protected track</string>
-    <string name="protected_hint_offer">This track is protected by SoundCloud, so it was played from another source. Turn on protected tracks to hear the original.</string>
     <string name="drm_method_native">Native</string>
     <string name="drm_method_native_tagline">Chrome's Widevine module, run by KittyTune</string>
     <string name="drm_method_pro_noreboot">No administrator, no restart</string>
@@ -3279,7 +3264,6 @@
     <string name="pref_drm_wsl_cleanup_partial">Partly removed: open the details to see why</string>
     <string name="drm_method_pro_effects">The equalizer, the effects and the visualizer work on protected tracks</string>
     <string name="drm_method_pro_downloads">Protected tracks can be downloaded, and play afterwards without the module</string>
-    <string name="protected_ann_install">Install the module</string>
     <string name="drm_method_native_claim">The only part of Chrome KittyTune uses is its Widevine module. Chrome itself never runs: no window, no background process.</string>
     <string name="drm_method_pro_chrome_module">One module taken from Chrome, nothing else from it</string>
     <string name="connect_relay_url_hint">https://relay.example.com</string>
@@ -3591,21 +3575,6 @@
     <string name="feed_previous_preview">Previous preview</string>
     <string name="feed_next_preview">Next preview</string>
     <string name="feed_more">Load more</string>
-    <string name="whats_new_badge">What\'s new</string>
-    <string name="whats_new_together_title">Listen Together</string>
-    <string name="whats_new_together_body">Start a live session and share a link or a code: your friends hear exactly the same music as you, in real time, on phone or desktop.</string>
-    <string name="whats_new_together_action">Open Together</string>
-    <string name="whats_new_reactions_title">Reactions &amp; QR invites</string>
-    <string name="whats_new_reactions_body">Send live emoji reactions, invite someone with a QR code, and see at a glance when everyone is in sync.</string>
-    <string name="whats_new_playlists_title">Shared playlists</string>
-    <string name="whats_new_playlists_body">Build a playlist together: everyone suggests tracks, the host accepts them, and it stays in sync even when nobody is playing.</string>
-    <string name="whats_new_discord_title">Discord presence</string>
-    <string name="whats_new_discord_body">Show what you\'re listening to on your Discord profile. During a live session, a Listen Along button lets your friends join you in one click.</string>
-    <string name="whats_new_discord_action">Set up Discord</string>
-    <string name="whats_new_next">Next</string>
-    <string name="whats_new_back">Back</string>
-    <string name="whats_new_skip">Skip</string>
-    <string name="whats_new_done">Got it</string>
     <string name="audio_fx_rename">Rename</string>
     <string name="audio_fx_rename_preset">Rename preset</string>
     <string name="audio_fx_update_preset">Replace with current sound</string>
@@ -3971,8 +3940,6 @@
     <string name="yearly_playback_save_image">Save PNG</string>
     <string name="yearly_playback_copy_link">Copy link</string>
     <string name="yearly_playback_link_copied">Link copied to clipboard</string>
-    <string name="yearly_playback_home_dismiss">Dismiss</string>
-    <string name="yearly_playback_home_cta">Open Wrapped</string>
     <string name="yearly_playback_shortcuts_hint">Space: pause · Arrows: navigate · M: mute</string>
     <string name="yearly_playback_step_of">%1$d / %2$d</string>
     <string name="yearly_playback_personal_playlist_title">Your %1$d Playback</string>

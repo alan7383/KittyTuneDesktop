@@ -428,30 +428,6 @@ class WrappedExpressiveRenderTest {
         }
     }
 
-    @Test
-    fun rendersHomeAnnouncementBannerResponsiveAtNarrowAndWideWidths() {
-        listOf(
-            Triple("wrapped-home-banner-narrow-410", 430, 260),
-            Triple("wrapped-home-banner-wide-760", 780, 160),
-        ).forEach { (name, w, h) ->
-            renderOffscreen(
-                name = name,
-                width = w,
-                height = h,
-                density = 1f,
-                mode = AppThemeMode.DARK,
-            ) {
-                Box(Modifier.fillMaxSize().padding(14.dp), contentAlignment = Alignment.Center) {
-                    WrappedAnnouncementBannerCard(
-                        year = 2026,
-                        onOpenWrapped = {},
-                        onDismiss = {},
-                    )
-                }
-            }
-        }
-    }
-
     private fun renderOffscreen(
         name: String,
         width: Int,

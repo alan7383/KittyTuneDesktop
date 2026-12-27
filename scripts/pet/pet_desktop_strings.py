@@ -204,15 +204,6 @@ S = {
         'tr': 'Kediye tıkladığında',
         'vi': 'Khi bạn nhấp vào chú mèo',
     },
-    'pet_desk_announce_body': {
-        'en': 'Meet your pixel pet: it lives on your desktop, dances to your music, gets bored when it is quiet and has plenty of surprises. You can even make it look like your own cat from a photo.',
-        'fr': 'Voici ton animal en pixels : il vit sur ton bureau, danse sur ta musique, s\\\'ennuie quand c\\\'est calme et réserve plein de surprises. Tu peux même lui donner l\\\'apparence de ton propre chat à partir d\\\'une photo.',
-        'de': 'Lerne dein Pixel-Haustier kennen: Es wohnt auf deinem Desktop, tanzt zu deiner Musik, langweilt sich, wenn es still ist, und steckt voller Überraschungen. Du kannst es sogar per Foto wie deine eigene Katze aussehen lassen.',
-        'hu': 'Ismerd meg a pixel kedvencedet: az asztalodon lakik, táncol a zenédre, unatkozik, ha csend van, és rengeteg meglepetést tartogat. Akár egy fotó alapján a saját cicádra is hasonlíthat.',
-        'ru': 'Знакомься с пиксельным питомцем: он живёт на рабочем столе, танцует под твою музыку, скучает в тишине и полон сюрпризов. Его даже можно сделать похожим на твоего кота по фотографии.',
-        'tr': 'Piksel dostunla tanış: masaüstünde yaşar, müziğinle dans eder, ortalık sessizken sıkılır ve bolca sürprizi vardır. Bir fotoğrafla onu kendi kedine bile benzetebilirsin.',
-        'vi': 'Làm quen với thú cưng pixel: nó sống trên màn hình máy tính, nhảy theo nhạc của bạn, buồn chán khi yên tĩnh và có vô số bất ngờ. Bạn còn có thể biến nó giống chú mèo của mình từ một bức ảnh.',
-    },
     'pet_desk_exclusives_sub': {
         'en': 'Digs through your likes, judges them, cheers for your top artist (stays on your computer)',
         'fr': 'Fouille dans tes j\\\'aime, les juge, encourage ton artiste préféré (reste sur ton ordinateur)',

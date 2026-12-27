@@ -7,7 +7,6 @@ Run repository commands from the repository root unless a guide says otherwise.
 - [Windows build and runtime guide](WINDOWS.md)
 - [Connect playback](CONNECT.md)
 - [Performance settings](performance-settings.md)
-- [Protected tracks demo](protected-tracks-demo.md)
 
 ## Desktop integration
 

@@ -156,12 +156,9 @@ object AppBootstrap {
 
         com.alananasss.kittytune.data.together.Together.soundCloudAvatarUrl =
             com.alananasss.kittytune.data.TokenManager.activeAccountAvatarUrl()
-        // A first launch gets protected tracks from the DRM settings and the assistant like everything else; the
-        // "they are here" card is for people updating from a version without them. Decided before the setup
-        // screens run, since finishing them is what marks the install as no longer new.
+        // Decided before the setup screens run, since finishing them is what marks the install as no longer new.
         PlayerPreferences().let { prefs ->
             if (!prefs.getHasCompletedSetup()) {
-                if (!prefs.getProtectedTracksAnnounced()) prefs.setProtectedTracksAnnounced(true)
                 if (!prefs.hasStoredPlayerBarButtons()) prefs.setPlayerBarButtons(PlayerPreferences.PLAYER_BAR_BUTTONS_DEFAULT)
             }
         }

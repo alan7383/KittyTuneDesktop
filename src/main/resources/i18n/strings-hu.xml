@@ -2924,10 +2924,6 @@
     <string name="pet_ivy_later">Most nem</string>
     <string name="pet_ivy_mode">Ivy mód</string>
     <string name="pet_ivy_replay">Felfedés újra</string>
-    <string name="pet_announce_badge">Új a KittyTune-ban</string>
-    <string name="pet_announce_title">Egy kis cica szeretne beköltözni!</string>
-    <string name="pet_announce_adopt">Örökbe fogadom</string>
-    <string name="pet_announce_later">Talán később</string>
     <string name="pet_rare_cameo">Ki volt ez a fekete cica?!</string>
     <string name="pet_sad_window">Nézi az esőt…</string>
     <string name="pet_sad_phones">Magához öleli a fejhallgatóját…</string>
@@ -3124,7 +3120,6 @@
     <string name="pet_desk_how_boop">Kattints rá egy pöckölésért. Kattints a buborékra, hogy zenét adj neki</string>
     <string name="pet_desk_tap_hint">Kattints rá egy pöckölésért ♡</string>
     <string name="pet_desk_tap">Ha a cicára kattintasz</string>
-    <string name="pet_desk_announce_body">Ismerd meg a pixel kedvencedet: az asztalodon lakik, táncol a zenédre, unatkozik, ha csend van, és rengeteg meglepetést tartogat. Akár egy fotó alapján a saját cicádra is hasonlíthat.</string>
     <string name="pet_desk_exclusives_sub">Átnézi a kedvelt dalaidat, véleményezi őket, szurkol a kedvenc előadódnak (a gépeden marad)</string>
     <string name="pet_desk_photo_body">Válassz egy fotót a cicádról, és egy algoritmus pixel ikertestvért készít belőle: bundaszínek, minta és szemek.</string>
     <string name="pet_desk_photo_card_body">Válassz egy fotót az igazi cicádról, és kapd meg pixel ikerét</string>
@@ -3137,7 +3132,7 @@
     <!-- /KITTY PET DESKTOP -->
 
     <!-- DRM -->
-    <string name="drm_unavailable_toast">🔒 Védett szám: nem található Widevine CDM. Telepíts Chrome-ot, Firefoxot vagy Brave-et, majd próbáld újra</string>
+    <string name="drm_unavailable_toast">Védett szám: nem található Widevine CDM. Telepíts Chrome-ot, Firefoxot vagy Brave-et, majd próbáld újra</string>
     <!-- DRM SETTINGS -->
     <string name="pref_drm_title">Widevine CDM</string>
     <string name="pref_drm_info_title">Védett számok lejátszása</string>
@@ -3200,7 +3195,7 @@
     <string name="pref_drm_attempt_desc">Kikapcsolva a KittyTune közvetlenül a többi forrást használja</string>
     <string name="pref_drm_windows_test_ok">A teszt sikeres, a védett számok lejátszhatók ezen a gépen</string>
     <string name="pref_drm_windows_test_failed">A teszt sikertelen, lásd a lenti naplót</string>
-    <string name="drm_unavailable_toast_windows">🔒 Védett szám: itt nem érhető el. Lásd: Beállítások, Egyéb, Védett számok</string>
+    <string name="drm_unavailable_toast_windows">Védett szám: itt nem érhető el. Lásd: Beállítások, Egyéb, Védett számok</string>
     <string name="drm_download_failed">Védett szám: a letöltés nem sikerült. Ellenőrizd a CDM-et a Beállítások, Egyéb alatt</string>
     <string name="track_playback_unavailable">Ez a szám nem játszható le. Az újrapróbálkozáshoz koppints a Lejátszás gombra.</string>
     <string name="track_playback_skipped">A(z) „%1$s” nem játszható le. Ugrás a következő számra.</string>
@@ -3217,16 +3212,6 @@
     <string name="btn_copy">Másolás</string>
     <!-- DRM: removing the WSL method -->
     <!-- DRM: protected tracks announcement and notices -->
-    <string name="protected_ann_title">Védett számok</string>
-    <string name="protected_ann_body_windows">A védett számok most már működnek a KittyTune-ban, és ezúttal rendesen: az alkalmazás maga futtatja a Chrome Widevine-modulját, a saját folyamatában, és már visszafejtett hangot kap. Nincs böngészőablak, nincs virtuális gép, nincs rendszergazda és nincs újraindítás, csak egyszeri körülbelül 60 MB. Az equalizer, az effektek, a vizualizáló és a letöltések ugyanúgy működnek ezeknél a számoknál, mint bármely másnál.</string>
-    <string name="protected_ann_body_desktop">A KittyTune a böngésződ Widevine-moduljával játssza a SoundCloud védett számait. Ez már be van kapcsolva.</string>
-    <string name="protected_ann_enable">Bekapcsolás</string>
-    <string name="protected_ann_learn">Részletek</string>
-    <string name="protected_ann_later">Később</string>
-    <string name="protected_ann_got_it">Értem</string>
-    <string name="protected_ann_enabled">Bekapcsolva. Bármikor módosíthatod: Beállítások, Egyéb, Védett számok.</string>
-    <string name="protected_hint_title">Védett szám</string>
-    <string name="protected_hint_offer">Ezt a számot a SoundCloud védi, ezért más forrásból szólt. Kapcsold be a védett számokat az eredetihez.</string>
     <string name="drm_method_native">Natív</string>
     <string name="drm_method_native_tagline">A Chrome Widevine-modulja, a KittyTune futtatja</string>
     <string name="drm_method_pro_noreboot">Nincs rendszergazda, nincs újraindítás</string>
@@ -3263,7 +3248,6 @@
     <string name="pref_drm_wsl_cleanup_partial">Részben törölve: nézd meg a részleteket</string>
     <string name="drm_method_pro_effects">Az equalizer, az effektek és a vizualizáló védett számoknál is működik</string>
     <string name="drm_method_pro_downloads">A védett számok letölthetők, és utána a modul nélkül is lejátszhatók</string>
-    <string name="protected_ann_install">Modul telepítése</string>
     <string name="drm_method_native_claim">A Chrome-nak csak a Widevine-modulját használja a KittyTune. Maga a Chrome soha nem fut: nincs ablak, nincs háttérfolyamat.</string>
     <string name="drm_method_pro_chrome_module">Egyetlen modul a Chrome-ból, semmi más</string>
     <string name="connect_relay_url_hint">https://relay.pelda.hu</string>
@@ -3582,21 +3566,6 @@
     <string name="feed_previous_preview">Előző előnézet</string>
     <string name="feed_next_preview">Következő előnézet</string>
     <string name="feed_more">Továbbiak betöltése</string>
-    <string name="whats_new_badge">Újdonságok</string>
-    <string name="whats_new_together_title">Hallgassunk együtt</string>
-    <string name="whats_new_together_body">Indíts élő munkamenetet, és ossz meg egy linket vagy kódot: a barátaid pontosan ugyanazt a zenét hallják, mint te, valós időben, telefonon vagy számítógépen.</string>
-    <string name="whats_new_together_action">Together megnyitása</string>
-    <string name="whats_new_reactions_title">Reakciók és QR-meghívók</string>
-    <string name="whats_new_reactions_body">Küldj élő emoji-reakciókat, hívj meg bárkit QR-kóddal, és lásd egy pillantással, hogy mindenki szinkronban van-e.</string>
-    <string name="whats_new_playlists_title">Közös lejátszási listák</string>
-    <string name="whats_new_playlists_body">Állítsatok össze közösen egy listát: mindenki javasolhat számokat, a házigazda elfogadja őket, és a lista akkor is szinkronban marad, ha épp senki sem hallgatja.</string>
-    <string name="whats_new_discord_title">Discord-állapot</string>
-    <string name="whats_new_discord_body">Mutasd meg a Discord-profilodon, mit hallgatsz. Élő munkamenet közben a „Hallgasd velem” gombbal a barátaid egy kattintással csatlakozhatnak.</string>
-    <string name="whats_new_discord_action">Discord beállítása</string>
-    <string name="whats_new_next">Tovább</string>
-    <string name="whats_new_back">Vissza</string>
-    <string name="whats_new_skip">Kihagyás</string>
-    <string name="whats_new_done">Értem</string>
     <string name="audio_fx_rename">Átnevezés</string>
     <string name="audio_fx_rename_preset">Preset átnevezése</string>
     <string name="audio_fx_update_preset">Csere a jelenlegi hangzásra</string>
@@ -3962,8 +3931,6 @@
     <string name="yearly_playback_save_image">PNG mentése</string>
     <string name="yearly_playback_copy_link">Link másolása</string>
     <string name="yearly_playback_link_copied">Link a vágólapra másolva</string>
-    <string name="yearly_playback_home_dismiss">Elrejtés</string>
-    <string name="yearly_playback_home_cta">Wrapped megnyitása</string>
     <string name="yearly_playback_shortcuts_hint">Szóköz: szünet · Nyilak: léptetés · M: némítás</string>
     <string name="yearly_playback_step_of">%1$d / %2$d</string>
     <string name="yearly_playback_personal_playlist_title">A(z) %1$d-es Playbackod</string>

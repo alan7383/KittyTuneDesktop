@@ -3155,10 +3155,6 @@
     <string name="pet_ivy_later">Nicht jetzt</string>
     <string name="pet_ivy_mode">Ivy-Modus</string>
     <string name="pet_ivy_replay">Enthüllung nochmal ansehen</string>
-    <string name="pet_announce_badge">Neu in KittyTune</string>
-    <string name="pet_announce_title">Eine kleine Katze will einziehen!</string>
-    <string name="pet_announce_adopt">Meine Katze adoptieren</string>
-    <string name="pet_announce_later">Vielleicht später</string>
     <string name="pet_rare_cameo">Wer war diese schwarze Katze?!</string>
     <string name="pet_sad_window">Schaut dem Regen zu…</string>
     <string name="pet_sad_phones">Kuschelt seine Kopfhörer…</string>
@@ -3355,7 +3351,6 @@
     <string name="pet_desk_how_boop">Klick sie an für einen Boop. Klick auf die Blase, um sie mit Musik zu füttern</string>
     <string name="pet_desk_tap_hint">Klick sie an für einen Boop ♡</string>
     <string name="pet_desk_tap">Wenn du die Katze anklickst</string>
-    <string name="pet_desk_announce_body">Lerne dein Pixel-Haustier kennen: Es wohnt auf deinem Desktop, tanzt zu deiner Musik, langweilt sich, wenn es still ist, und steckt voller Überraschungen. Du kannst es sogar per Foto wie deine eigene Katze aussehen lassen.</string>
     <string name="pet_desk_exclusives_sub">Wühlt in deinen Likes, bewertet sie, feuert deinen Top-Künstler an (bleibt auf deinem Computer)</string>
     <string name="pet_desk_photo_body">Wähle ein Foto deiner Katze und ein Algorithmus macht daraus ihren Pixel-Zwilling: Fellfarben, Muster und Augen.</string>
     <string name="pet_desk_photo_card_body">Wähle ein Foto deiner echten Katze und erhalte ihren Pixel-Zwilling</string>
@@ -3368,7 +3363,7 @@
     <!-- /KITTY PET DESKTOP -->
 
     <!-- DRM -->
-    <string name="drm_unavailable_toast">🔒 Geschützter Titel: kein Widevine-CDM gefunden. Installiere Chrome, Firefox oder Brave und versuche es erneut</string>
+    <string name="drm_unavailable_toast">Geschützter Titel: kein Widevine-CDM gefunden. Installiere Chrome, Firefox oder Brave und versuche es erneut</string>
     <!-- DRM SETTINGS -->
     <string name="pref_drm_title">Widevine-CDM</string>
     <string name="pref_drm_info_title">Geschützte Titel abspielen</string>
@@ -3431,7 +3426,7 @@
     <string name="pref_drm_attempt_desc">Wenn deaktiviert, wechselt KittyTune direkt zu den anderen Quellen</string>
     <string name="pref_drm_windows_test_ok">Test bestanden, geschützte Titel werden auf diesem PC abgespielt</string>
     <string name="pref_drm_windows_test_failed">Test fehlgeschlagen, siehe Protokoll unten</string>
-    <string name="drm_unavailable_toast_windows">🔒 Geschützter Titel: hier nicht verfügbar. Siehe Einstellungen, Sonstiges, Geschützte Titel</string>
+    <string name="drm_unavailable_toast_windows">Geschützter Titel: hier nicht verfügbar. Siehe Einstellungen, Sonstiges, Geschützte Titel</string>
     <string name="drm_download_failed">Geschützter Titel: der Download ist fehlgeschlagen. Prüfe das CDM unter Einstellungen, Sonstiges</string>
     <string name="track_playback_unavailable">Dieser Titel konnte nicht abgespielt werden. Tippe auf Wiedergabe, um es erneut zu versuchen.</string>
     <string name="track_playback_skipped">„%1$s“ konnte nicht abgespielt werden. Weiter mit dem nächsten Titel.</string>
@@ -3448,16 +3443,6 @@
     <string name="btn_copy">Kopieren</string>
     <!-- DRM: removing the WSL method -->
     <!-- DRM: protected tracks announcement and notices -->
-    <string name="protected_ann_title">Geschützte Titel</string>
-    <string name="protected_ann_body_windows">Geschützte Titel funktionieren jetzt in KittyTune, und diesmal richtig gemacht: Die App führt Chromes Widevine-Modul selbst aus, in ihrem eigenen Prozess, und bekommt das Audio bereits entschlüsselt. Kein Browserfenster, keine virtuelle Maschine, kein Administrator und kein Neustart, nur einmalig etwa 60 MB. Equalizer, Effekte, Visualizer und Downloads funktionieren bei diesen Titeln wie bei allen anderen.</string>
-    <string name="protected_ann_body_desktop">KittyTune spielt geschützte Titel von SoundCloud mit dem Widevine-Modul deines Browsers. Es ist bereits eingeschaltet.</string>
-    <string name="protected_ann_enable">Einschalten</string>
-    <string name="protected_ann_learn">Mehr erfahren</string>
-    <string name="protected_ann_later">Später</string>
-    <string name="protected_ann_got_it">Verstanden</string>
-    <string name="protected_ann_enabled">Eingeschaltet. Du kannst es jederzeit unter Einstellungen, Sonstiges, Geschützte Titel ändern.</string>
-    <string name="protected_hint_title">Geschützter Titel</string>
-    <string name="protected_hint_offer">Dieser Titel ist von SoundCloud geschützt und wurde deshalb aus einer anderen Quelle gespielt. Schalte geschützte Titel ein, um das Original zu hören.</string>
     <string name="drm_method_native">Nativ</string>
     <string name="drm_method_native_tagline">Chromes Widevine-Modul, von KittyTune ausgeführt</string>
     <string name="drm_method_pro_noreboot">Kein Administrator, kein Neustart</string>
@@ -3494,7 +3479,6 @@
     <string name="pref_drm_wsl_cleanup_partial">Teilweise entfernt: Details ansehen</string>
     <string name="drm_method_pro_effects">Equalizer, Effekte und Visualizer funktionieren bei geschützten Titeln</string>
     <string name="drm_method_pro_downloads">Geschützte Titel lassen sich herunterladen und danach ohne das Modul abspielen</string>
-    <string name="protected_ann_install">Modul installieren</string>
     <string name="drm_method_native_claim">Von Chrome nutzt KittyTune nur das Widevine-Modul. Chrome selbst läuft nie: kein Fenster, kein Hintergrundprozess.</string>
     <string name="drm_method_pro_chrome_module">Ein Modul aus Chrome, sonst nichts daraus</string>
     <string name="connect_relay_url_hint">https://relay.beispiel.de</string>
@@ -3813,21 +3797,6 @@
     <string name="feed_previous_preview">Vorherige Vorschau</string>
     <string name="feed_next_preview">Nächste Vorschau</string>
     <string name="feed_more">Mehr laden</string>
-    <string name="whats_new_badge">Neuigkeiten</string>
-    <string name="whats_new_together_title">Gemeinsam hören</string>
-    <string name="whats_new_together_body">Starte eine Live-Session und teile einen Link oder Code: Deine Freunde hören genau dieselbe Musik wie du, in Echtzeit, auf dem Handy oder am Computer.</string>
-    <string name="whats_new_together_action">Together öffnen</string>
-    <string name="whats_new_reactions_title">Reaktionen &amp; QR-Einladungen</string>
-    <string name="whats_new_reactions_body">Sende Live-Emoji-Reaktionen, lade andere per QR-Code ein und sieh auf einen Blick, ob alle synchron sind.</string>
-    <string name="whats_new_playlists_title">Geteilte Playlists</string>
-    <string name="whats_new_playlists_body">Erstellt gemeinsam eine Playlist: Alle schlagen Titel vor, der Host nimmt sie an, und sie bleibt synchron, auch wenn gerade niemand abspielt.</string>
-    <string name="whats_new_discord_title">Discord-Status</string>
-    <string name="whats_new_discord_body">Zeig auf deinem Discord-Profil, was du gerade hörst. Während einer Live-Session können Freunde über die Schaltfläche „Live mithören“ mit einem Klick dazukommen.</string>
-    <string name="whats_new_discord_action">Discord einrichten</string>
-    <string name="whats_new_next">Weiter</string>
-    <string name="whats_new_back">Zurück</string>
-    <string name="whats_new_skip">Überspringen</string>
-    <string name="whats_new_done">Alles klar</string>
     <string name="audio_fx_rename">Umbenennen</string>
     <string name="audio_fx_rename_preset">Preset umbenennen</string>
     <string name="audio_fx_update_preset">Durch aktuellen Klang ersetzen</string>
@@ -4193,8 +4162,6 @@
     <string name="yearly_playback_save_image">Als PNG speichern</string>
     <string name="yearly_playback_copy_link">Link kopieren</string>
     <string name="yearly_playback_link_copied">Link in die Zwischenablage kopiert</string>
-    <string name="yearly_playback_home_dismiss">Ausblenden</string>
-    <string name="yearly_playback_home_cta">Wrapped öffnen</string>
     <string name="yearly_playback_shortcuts_hint">Leertaste: Pause · Pfeiltasten: Navigation · M: Stumm</string>
     <string name="yearly_playback_step_of">%1$d / %2$d</string>
     <string name="yearly_playback_personal_playlist_title">Dein Playback %1$d</string>

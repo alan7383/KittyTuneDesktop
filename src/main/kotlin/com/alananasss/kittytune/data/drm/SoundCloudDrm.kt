@@ -323,3 +323,9 @@ object SoundCloudDrm {
         currentKey = null
     }
 }
+
+/** Whether every stream SoundCloud offers for a track is an encrypted one. */
+internal fun onlyProtected(transcodings: List<com.alananasss.kittytune.domain.Transcoding>): Boolean =
+    transcodings.isNotEmpty() && transcodings.all {
+        it.format?.protocol?.contains("encrypted", ignoreCase = true) == true
+    }

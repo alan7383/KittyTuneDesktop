@@ -3006,10 +3006,6 @@
     <string name="pet_ivy_later">Để sau</string>
     <string name="pet_ivy_mode">Chế độ Ivy</string>
     <string name="pet_ivy_replay">Xem lại màn tiết lộ</string>
-    <string name="pet_announce_badge">Mới trong KittyTune</string>
-    <string name="pet_announce_title">Một chú mèo nhỏ muốn dọn đến!</string>
-    <string name="pet_announce_adopt">Nhận nuôi mèo</string>
-    <string name="pet_announce_later">Để sau</string>
     <string name="pet_rare_cameo">Con mèo đen đó là ai vậy?!</string>
     <string name="pet_sad_window">Ngắm mưa rơi…</string>
     <string name="pet_sad_phones">Ôm chặt tai nghe…</string>
@@ -3206,7 +3202,6 @@
     <string name="pet_desk_how_boop">Nhấp vào để boop nó. Nhấp vào bong bóng để cho nó nghe nhạc</string>
     <string name="pet_desk_tap_hint">Nhấp vào để boop nó ♡</string>
     <string name="pet_desk_tap">Khi bạn nhấp vào chú mèo</string>
-    <string name="pet_desk_announce_body">Làm quen với thú cưng pixel: nó sống trên màn hình máy tính, nhảy theo nhạc của bạn, buồn chán khi yên tĩnh và có vô số bất ngờ. Bạn còn có thể biến nó giống chú mèo của mình từ một bức ảnh.</string>
     <string name="pet_desk_exclusives_sub">Lục lọi bài đã thích, chấm điểm chúng, cổ vũ nghệ sĩ hàng đầu của bạn (chỉ lưu trên máy tính)</string>
     <string name="pet_desk_photo_body">Chọn ảnh chú mèo của bạn và thuật toán sẽ biến nó thành bản sao pixel: màu lông, hoa văn và đôi mắt.</string>
     <string name="pet_desk_photo_card_body">Chọn ảnh chú mèo thật của bạn và nhận bản sao pixel</string>
@@ -3219,7 +3214,7 @@
     <!-- /KITTY PET DESKTOP -->
 
     <!-- DRM -->
-    <string name="drm_unavailable_toast">🔒 Nhạc được bảo vệ: không tìm thấy Widevine CDM. Hãy cài Chrome, Firefox hoặc Brave rồi thử lại</string>
+    <string name="drm_unavailable_toast">Nhạc được bảo vệ: không tìm thấy Widevine CDM. Hãy cài Chrome, Firefox hoặc Brave rồi thử lại</string>
     <!-- DRM SETTINGS -->
     <string name="pref_drm_title">Widevine CDM</string>
     <string name="pref_drm_info_title">Phát nhạc được bảo vệ</string>
@@ -3282,7 +3277,7 @@
     <string name="pref_drm_attempt_desc">Khi tắt, KittyTune chuyển thẳng sang các nguồn khác</string>
     <string name="pref_drm_windows_test_ok">Kiểm tra thành công, nhạc được bảo vệ phát được trên máy này</string>
     <string name="pref_drm_windows_test_failed">Kiểm tra thất bại, xem nhật ký bên dưới</string>
-    <string name="drm_unavailable_toast_windows">🔒 Nhạc được bảo vệ: không khả dụng ở đây. Xem Cài đặt, Khác, Nhạc được bảo vệ</string>
+    <string name="drm_unavailable_toast_windows">Nhạc được bảo vệ: không khả dụng ở đây. Xem Cài đặt, Khác, Nhạc được bảo vệ</string>
     <string name="drm_download_failed">Nhạc được bảo vệ: tải xuống thất bại. Kiểm tra CDM trong Cài đặt, Khác</string>
     <string name="track_playback_unavailable">Không thể phát bài hát này. Nhấn Phát để thử lại.</string>
     <string name="track_playback_skipped">Không thể phát “%1$s”. Đang chuyển sang bài tiếp theo.</string>
@@ -3299,16 +3294,6 @@
     <string name="btn_copy">Sao chép</string>
     <!-- DRM: removing the WSL method -->
     <!-- DRM: protected tracks announcement and notices -->
-    <string name="protected_ann_title">Nhạc được bảo vệ</string>
-    <string name="protected_ann_body_windows">Bản nhạc được bảo vệ giờ đã chạy trong KittyTune, và lần này làm đúng cách: ứng dụng tự chạy mô-đun Widevine của Chrome trong tiến trình của chính nó và nhận âm thanh đã được giải mã sẵn. Không cửa sổ trình duyệt, không máy ảo, không quyền quản trị và không khởi động lại, chỉ khoảng 60 MB một lần. Bộ cân bằng, hiệu ứng, hình ảnh động và tải xuống hoạt động với những bản nhạc này như mọi bản khác.</string>
-    <string name="protected_ann_body_desktop">KittyTune phát bản nhạc được bảo vệ của SoundCloud bằng mô-đun Widevine của trình duyệt. Tính năng này đã bật sẵn.</string>
-    <string name="protected_ann_enable">Bật</string>
-    <string name="protected_ann_learn">Tìm hiểu thêm</string>
-    <string name="protected_ann_later">Để sau</string>
-    <string name="protected_ann_got_it">Đã hiểu</string>
-    <string name="protected_ann_enabled">Đã bật. Bạn có thể đổi bất cứ lúc nào trong Cài đặt, Khác, Nhạc được bảo vệ.</string>
-    <string name="protected_hint_title">Nhạc được bảo vệ</string>
-    <string name="protected_hint_offer">Bản nhạc này được SoundCloud bảo vệ nên đã phát từ nguồn khác. Hãy bật bản nhạc được bảo vệ để nghe bản gốc.</string>
     <string name="drm_method_native">Gốc</string>
     <string name="drm_method_native_tagline">Mô-đun Widevine của Chrome, do KittyTune chạy</string>
     <string name="drm_method_pro_noreboot">Không cần quyền quản trị, không khởi động lại</string>
@@ -3345,7 +3330,6 @@
     <string name="pref_drm_wsl_cleanup_partial">Xoá một phần: xem chi tiết</string>
     <string name="drm_method_pro_effects">Bộ cân bằng, hiệu ứng và hình ảnh động hoạt động với bản nhạc được bảo vệ</string>
     <string name="drm_method_pro_downloads">Có thể tải bản nhạc được bảo vệ và phát lại mà không cần mô-đun</string>
-    <string name="protected_ann_install">Cài mô-đun</string>
     <string name="drm_method_native_claim">KittyTune chỉ dùng mô-đun Widevine của Chrome. Bản thân Chrome không bao giờ chạy: không cửa sổ, không tiến trình nền.</string>
     <string name="drm_method_pro_chrome_module">Chỉ một mô-đun lấy từ Chrome, không gì khác</string>
     <string name="connect_relay_url_hint">https://relay.vidu.com</string>
@@ -3664,21 +3648,6 @@
     <string name="feed_previous_preview">Bản nghe thử trước</string>
     <string name="feed_next_preview">Bản nghe thử tiếp theo</string>
     <string name="feed_more">Tải thêm</string>
-    <string name="whats_new_badge">Có gì mới</string>
-    <string name="whats_new_together_title">Nghe cùng nhau</string>
-    <string name="whats_new_together_body">Bắt đầu một phiên trực tiếp và chia sẻ liên kết hoặc mã: bạn bè sẽ nghe đúng bản nhạc bạn đang nghe, theo thời gian thực, trên điện thoại hoặc máy tính.</string>
-    <string name="whats_new_together_action">Mở Together</string>
-    <string name="whats_new_reactions_title">Cảm xúc và lời mời QR</string>
-    <string name="whats_new_reactions_body">Gửi cảm xúc emoji trực tiếp, mời bạn bè bằng mã QR và biết ngay khi mọi người đã đồng bộ.</string>
-    <string name="whats_new_playlists_title">Playlist chung</string>
-    <string name="whats_new_playlists_body">Cùng nhau tạo playlist: ai cũng có thể đề xuất bài hát, chủ phòng chấp nhận, và playlist luôn được đồng bộ kể cả khi không ai đang phát.</string>
-    <string name="whats_new_discord_title">Trạng thái Discord</string>
-    <string name="whats_new_discord_body">Hiển thị bài bạn đang nghe trên hồ sơ Discord. Trong phiên trực tiếp, nút Nghe cùng giúp bạn bè tham gia chỉ với một cú nhấp.</string>
-    <string name="whats_new_discord_action">Thiết lập Discord</string>
-    <string name="whats_new_next">Tiếp</string>
-    <string name="whats_new_back">Quay lại</string>
-    <string name="whats_new_skip">Bỏ qua</string>
-    <string name="whats_new_done">Đã hiểu</string>
     <string name="audio_fx_rename">Đổi tên</string>
     <string name="audio_fx_rename_preset">Đổi tên preset</string>
     <string name="audio_fx_update_preset">Thay bằng âm thanh hiện tại</string>
@@ -4044,8 +4013,6 @@
     <string name="yearly_playback_save_image">Lưu PNG</string>
     <string name="yearly_playback_copy_link">Sao chép liên kết</string>
     <string name="yearly_playback_link_copied">Đã sao chép liên kết</string>
-    <string name="yearly_playback_home_dismiss">Ẩn</string>
-    <string name="yearly_playback_home_cta">Mở Wrapped</string>
     <string name="yearly_playback_shortcuts_hint">Cách: tạm dừng · Mũi tên: chuyển · M: tắt tiếng</string>
     <string name="yearly_playback_step_of">%1$d / %2$d</string>
     <string name="yearly_playback_personal_playlist_title">Playback %1$d của bạn</string>

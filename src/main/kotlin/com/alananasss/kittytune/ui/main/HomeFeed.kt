@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -26,7 +27,6 @@ import com.alananasss.kittytune.utils.SoundCloudLocalizationUtils
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -180,20 +180,6 @@ internal fun HomeFeed(
                 onCustomize = { navController.navigate("home_design") },
             )
             Spacer(Modifier.height(if (layoutConfig.density == com.alananasss.kittytune.data.local.HomeFeedDensity.COMPACT) 8.dp else 12.dp))
-            androidx.compose.runtime.key(
-                if (com.alananasss.kittytune.ProtectedTracksDemo.enabled) com.alananasss.kittytune.ProtectedTracksDemo.cardRevision else 0
-            ) {
-                com.alananasss.kittytune.ui.profile.ProtectedTracksAnnouncementCard(
-                    modifier = Modifier.padding(horizontal = HOME_PADDING),
-                    bottomSpacing = 12.dp,
-                )
-            }
-            com.alananasss.kittytune.ui.yearlyplayback.HomeWrappedAnnouncementCard(
-                userId = playerViewModel.currentUserId.takeIf { it > 0L }?.toString().orEmpty(),
-                isGuest = playerViewModel.currentUserId == 0L,
-                onOpenWrapped = { navController.navigate("wrapped_hub") },
-                modifier = Modifier.padding(horizontal = HOME_PADDING),
-            )
         }
 
         orderedEntries.forEach { entry ->
