@@ -7,10 +7,6 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import com.mocharealm.accompanist.lyrics.core.model.karaoke.KaraokeSyllable
-import com.mocharealm.accompanist.lyrics.ui.utils.isArabic
-import com.mocharealm.accompanist.lyrics.ui.utils.isDevanagari
-import com.mocharealm.accompanist.lyrics.ui.utils.isPunctuation
-import com.mocharealm.accompanist.lyrics.ui.utils.isPureCjk
 import kotlin.math.pow
 
 @Stable

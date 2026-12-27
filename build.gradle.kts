@@ -79,7 +79,7 @@ dependencies {
         val skikoArch = if (System.getProperty("os.arch") in listOf("aarch64", "arm64")) "arm64" else "x64"
         runtimeOnly("org.jetbrains.skiko:skiko-awt-runtime-$skikoOs-$skikoArch:$SKIKO_VERSION")
     }
-    implementation("com.mocharealm.accompanist:lyrics-ui:1.0.19") {
+    implementation("com.mocharealm.accompanist:lyrics-ui:2.0.2") {
         if (!desktopIsWindows) {
             exclude(group = "org.jetbrains.compose.desktop", module = "desktop-jvm-windows-x64")
             exclude(group = "org.jetbrains.skiko", module = "skiko-awt-runtime-windows-x64")
