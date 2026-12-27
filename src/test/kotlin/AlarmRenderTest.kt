@@ -63,12 +63,13 @@ class AlarmRenderTest {
 
     @Composable
     private fun Page(list: List<MusicAlarm>, wide: Boolean = true) = AlarmGrid(
-        list, null, now, actions, PaddingValues(24.dp), minTile = if (wide) 200.dp else 150.dp,
+        list, null, now, actions, PaddingValues(24.dp), minTile = if (wide) 240.dp else 150.dp,
         header = { AlarmsHeader(list, null, now, {}) },
         notices = { AlarmNotice(Icons.Rounded.Bedtime, str("alarm_wake_computer"), str("alarm_wake_computer_text")) { AlarmSwitch(true, "") {} } },
     )
 
     @Test fun page() { render("page-dark", 1100, 780) { Page(alarms) }; render("page-light", 1100, 780, dark = false) { Page(alarms) } }
+    @Test fun fullWidthPage() = render("page-full-width", 1920, 900) { Page(alarms) }
     @Test fun narrowPage() = render("page-narrow", 720, 1500, density = 2f) { Page(alarms, wide = false) }
     @Test fun empty() = render("empty", 900, 700, dark = false) { Page(emptyList()) }
 

@@ -70,9 +70,8 @@ internal fun DesktopAlarmsScreen() {
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background), Alignment.TopCenter) {
         AlarmGrid(
             alarms, snooze, now, actions,
-            contentPadding = PaddingValues(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 32.dp),
-            modifier = Modifier.widthIn(max = 1_100.dp),
-            minTile = 200.dp,
+            contentPadding = PaddingValues(start = 24.dp, end = 24.dp, top = 20.dp, bottom = 32.dp),
+            minTile = 240.dp,
             header = { AlarmsHeader(alarms, snooze, now, create) },
             notices = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

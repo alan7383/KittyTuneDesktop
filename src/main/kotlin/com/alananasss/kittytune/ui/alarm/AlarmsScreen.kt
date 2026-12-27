@@ -128,10 +128,10 @@ internal fun AlarmGrid(
 internal fun AlarmsHeader(alarms: List<MusicAlarm>, snooze: AlarmSnooze?, now: Long, onCreate: () -> Unit) {
     androidx.compose.foundation.layout.BoxWithConstraints {
     val narrow = maxWidth < 520.dp
-    Row(Modifier.fillMaxWidth().padding(start = 4.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text(str("alarms_title"), style = MaterialTheme.typography.displaySmallEmphasized, fontWeight = FontWeight.Bold, maxLines = 1)
-            Text(nextAlarmText(alarms, snooze, now), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(str("alarms_title"), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, maxLines = 1)
+            Text(nextAlarmText(alarms, snooze, now), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (alarms.isNotEmpty()) {
             if (narrow) {
