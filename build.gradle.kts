@@ -46,7 +46,7 @@ configurations.all {
 
 dependencies {
     implementation("org.apache.commons:commons-compress:1.28.0")
-    implementation("org.tukaani:xz:1.12")
+    implementation("org.tukaani:xz:1.13")
     implementation("com.github.z-huang.InnerTune:lrclib:0.5.10")
     implementation(compose.desktop.currentOs)
     // Nucleus: native windows through Tao (no AWT window, native Wayland), tray without AWT.
