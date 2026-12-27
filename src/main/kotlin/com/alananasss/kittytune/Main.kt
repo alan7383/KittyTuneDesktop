@@ -346,6 +346,13 @@ fun main(args: Array<String>) {
             AppInstance.isShuttingDown = true
             exitApplication()
         }
+        LaunchedEffect(Unit) {
+            if (com.alananasss.kittytune.core.isLinuxPlatform()) {
+                com.alananasss.kittytune.core.TerminationSignals(
+                    quit = { com.alananasss.kittytune.core.UiThread.post { exitApp() } },
+                ).install()
+            }
+        }
 
         // The tray: a native menu on every system (Win32 menu, NSMenu in the menu bar, a StatusNotifierItem
         // with its DBus menu on Linux), drawn by the OS in its own theme. No AWT tray icon behind it.
