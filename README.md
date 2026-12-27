@@ -1,6 +1,6 @@
 <p align="center">
-  <a href="https://github.com/alan7383/KittyTuneDesktop/releases/tag/v2.0.0">
-    <img src=".github/release-notes/banner-2.0.0.png" width="900" alt="KittyTune 2.0 release banner for Windows, macOS, and Linux">
+  <a href="https://github.com/alan7383/KittyTuneDesktop/releases/latest">
+    <img src=".github/release-notes/banner-2.3.0.png" width="900" alt="KittyTune 2.3 release banner">
   </a>
 </p>
 
@@ -9,9 +9,9 @@
 Hi! KittyTune is a free, open-source music player for **SoundCloud**, made for Windows, macOS, and Linux. Sign in and your likes, playlists, and the artists you follow are all there!
 
 <p align="center">
-  <a href="https://github.com/alan7383/KittyTuneDesktop/releases/tag/v2.0.0"><img src="images/readme-download-windows.png" width="32%" alt="Download for Windows: MSI or portable ZIP"></a>
-  <a href="https://github.com/alan7383/KittyTuneDesktop/releases/tag/v2.0.0"><img src="images/readme-download-macos.png" width="32%" alt="Download for macOS: DMG for Intel or Apple silicon"></a>
-  <a href="https://github.com/alan7383/KittyTuneDesktop/releases/tag/v2.0.0"><img src="images/readme-download-linux.png" width="32%" alt="Download for Linux: AppImage, deb, rpm, AUR, or Nix"></a>
+  <a href="https://github.com/alan7383/KittyTuneDesktop/releases/latest"><img src="images/readme-download-windows.png" width="32%" alt="Download for Windows: MSI or portable ZIP"></a>
+  <a href="https://github.com/alan7383/KittyTuneDesktop/releases/latest"><img src="images/readme-download-macos.png" width="32%" alt="Download for macOS: DMG for Intel or Apple silicon"></a>
+  <a href="https://github.com/alan7383/KittyTuneDesktop/releases/latest"><img src="images/readme-download-linux.png" width="32%" alt="Download for Linux: AppImage, deb, rpm, AUR, or Nix"></a>
 </p>
 
 <p align="center">
@@ -125,7 +125,7 @@ I measured this on my own Windows 11 PC, so your numbers may differ. Chrome's fi
 
 ## Installation
 
-Grab the file for your system and CPU from the [2.0 release](https://github.com/alan7383/KittyTuneDesktop/releases/tag/v2.0.0).
+Grab the file for your system and CPU from the [latest release](https://github.com/alan7383/KittyTuneDesktop/releases/latest).
 
 | Platform | Packages |
 | :--- | :--- |
@@ -154,7 +154,7 @@ For declarative NixOS installs, add this repository as a flake input, import its
 
 ### Upgrading from 1.x
 
-Want to update in the app? Start on [1.9.0](https://github.com/alan7383/KittyTuneDesktop/releases/tag/v1.9.0) and choose **Switch to KittyTune 2.0**. It carries over your data and cleans up the old Java runtime. You can also install 2.0 by hand. On AUR or Nix, update through your usual package manager.
+Want to update in the app? Start on [1.9.0](https://github.com/alan7383/KittyTuneDesktop/releases/tag/v1.9.0) and choose **Switch to KittyTune 2.0**. It carries over your data and cleans up the old Java runtime. You can also install the latest version by hand. On AUR or Nix, update through your usual package manager.
 
 ## Build from source
 
