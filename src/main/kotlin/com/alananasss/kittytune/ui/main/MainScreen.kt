@@ -1622,7 +1622,7 @@ private fun MainAccountScreen(playerViewModel: PlayerViewModel) {
                                 onAuthRequested = { provider ->
                                     navController.navigate("music_import_auth/$provider")
                                 },
-                                onLoginClick = { navController.navigate("login") },
+                                onLoginClick = { playerViewModel.requestLogin() },
                                 onOpenPlaylist = { id -> playerViewModel.navigateToPlaylistId = id.toString() },
                             )
                         }
