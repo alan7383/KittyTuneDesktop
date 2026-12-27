@@ -270,7 +270,14 @@ internal fun FullPlayerScreen(
             artworkUrl = track.fullResArtwork,
             animatedVideoUrl = (viewModel.currentAnimatedCoverTallUrl ?: viewModel.uiCurrentAnimatedCoverUrl)
                 .takeUnless { musicVideo.isShowing },
-            fadeUiEnabled = viewModel.playerPrefs.getAnimatedCoversFadeUiEnabled()
+            fadeUiEnabled = viewModel.playerPrefs.getAnimatedCoversFadeUiEnabled(),
+            fluidLook = viewModel.fluidLook,
+            lyricsShown = showText && viewModel.hasLyrics,
+            // Another device's sound never passes through here, so there is nothing to follow.
+            bass = {
+                if (viewModel.isRemotePlayback) 0f
+                else com.alananasss.kittytune.data.MusicManager.run { liveBeat.bassLevel(player.currentPosition) }
+            },
         )
         if (theme == com.alananasss.kittytune.data.local.FullPlayerTheme.APPLE_MUSIC) {
             com.alananasss.kittytune.ui.player.cover.MusicVideoBackground(musicVideo, viewModel.playerPrefs)
@@ -818,6 +825,9 @@ internal fun FullPlayerBackground(
     artworkUrl: String?,
     animatedVideoUrl: String? = null,
     fadeUiEnabled: Boolean = false,
+    fluidLook: com.alananasss.kittytune.data.local.FluidLook = com.alananasss.kittytune.data.local.FluidLook.DEFAULT,
+    lyricsShown: Boolean = false,
+    bass: () -> Float = { 0f },
 ) {
     if (fadeUiEnabled && !animatedVideoUrl.isNullOrBlank()) {
         Box(modifier = Modifier.fillMaxSize().background(palette.base)) {
@@ -847,7 +857,15 @@ internal fun FullPlayerBackground(
 
     when (style) {
         FullPlayerBgStyle.APPLE_MUSIC -> {
-            FluidArtworkBackground(artworkUrl = artworkUrl, modifier = Modifier.fillMaxSize(), playing = playing) {
+            FluidArtworkBackground(
+                artworkUrl = artworkUrl,
+                modifier = Modifier.fillMaxSize(),
+                playing = playing,
+                look = fluidLook,
+                colors = palette.mesh,
+                lyricsShown = lyricsShown,
+                bass = bass,
+            ) {
                 // The lights are the stand-in, not the effect. A sleeve has to be fetched and decoded before
                 // there is anything to twist, and the honest alternative — a flat rectangle for a second or
                 // two after the screen opens — is the thing three rounds of the old background were spent
@@ -1173,7 +1191,16 @@ internal fun LyricsOnCoverColour(viewModel: PlayerViewModel, palette: FullPlayer
             vm = viewModel,
             modifier = Modifier
                 .fillMaxSize()
-                .fadingEdge(fade),
+                .fadingEdge(
+                    fade,
+                    // Light added to the cover's colours rather than white laid over them, so the resting lines
+                    // take on the colour behind them.
+                    blendMode = if (viewModel.lyricsLookFor(isFullScreen = true).isLuminous) {
+                        androidx.compose.ui.graphics.BlendMode.Plus
+                    } else {
+                        androidx.compose.ui.graphics.BlendMode.SrcOver
+                    },
+                ),
             // Spacing scaled from the size the reader chose, rather than a setting of its own. The knob was
             // there for one round and taken back out: "enlève le line spacing stp en paramètres". It was
             // asked for because lines ran together, and lines ran together because the gap was fixed while

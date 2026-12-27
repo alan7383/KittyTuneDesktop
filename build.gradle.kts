@@ -1580,7 +1580,7 @@ tasks.register<Test>("headlessTest") {
     maxHeapSize = "768m"
     maxParallelForks = 1
     filter {
-        listOf("*NativeDemucsPlatformTest", "*ConfiguredDemucsTest", "*KaraokeOnnxFallbackTest", "*LinuxUpdateAssetsTest", "*LinuxWorkingSetTest", "*NeverDueTest", "*SharedStringsTest", "*AmbientPcmTest", "*StreamingAmbientPlaybackTest", "*RainPlayerTest", "StereoRackTest", "CommentSupportTest", "TimeStretcherTest", "SignedUrlTest", "SidebarNavLayoutTest", "QueuePlayedMarkingTest", "QuickMprisSkipTest", "TerminationSignalsTest",
+        listOf("*NativeDemucsPlatformTest", "*ConfiguredDemucsTest", "*KaraokeOnnxFallbackTest", "*LinuxUpdateAssetsTest", "*LinuxWorkingSetTest", "*NeverDueTest", "*NativeWidevineIdleTest", "*ComposeFontsTest", "*SharedStringsTest", "*AmbientPcmTest", "*StreamingAmbientPlaybackTest", "*RainPlayerTest", "StereoRackTest", "CommentSupportTest", "TimeStretcherTest", "SignedUrlTest", "SidebarNavLayoutTest", "QueuePlayedMarkingTest", "QuickMprisSkipTest", "TerminationSignalsTest",
             "PlayerRemainingTimeTest", "PlaylistTotalDurationTest", "SettingsSearchTest",
             "VolumeCurveTest", "TrackTrimTest", "TrimTimeParseTest", "SyncMergeTest", "SyncListeningStatsTest", "ListeningReportTest", "LibraryBatchTest", "DownloadJobsTest", "DownloadFilesTest", "LyricsMergePerformanceTest", "*LyricsMatcherTest",
             "WindowBoundsRestorationTest", "TextFieldShortcutGuardTest", "PaletteCacheTest", "PeakLimiterTest", "*FadingEdgeRenderTest",

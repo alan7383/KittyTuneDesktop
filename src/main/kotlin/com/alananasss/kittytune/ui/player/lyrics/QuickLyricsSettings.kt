@@ -1,55 +1,68 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+
 package com.alananasss.kittytune.ui.player.lyrics
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.AlignHorizontalLeft
-import androidx.compose.material.icons.automirrored.rounded.AlignHorizontalRight
-import androidx.compose.material.icons.automirrored.rounded.FormatAlignLeft
-import androidx.compose.material.icons.automirrored.rounded.FormatAlignRight
-import androidx.compose.material.icons.rounded.*
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ButtonGroupDefaults
-import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material.icons.rounded.SortByAlpha
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.DarkMode
+import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material.icons.rounded.FormatSize
+import androidx.compose.material.icons.rounded.Groups
+import androidx.compose.material.icons.rounded.Language
+import androidx.compose.material.icons.rounded.Lyrics
+import androidx.compose.material.icons.rounded.ManageSearch
+import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.SearchOff
+import androidx.compose.material.icons.rounded.Translate
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.ToggleButton
+import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -57,55 +70,56 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import com.alananasss.kittytune.data.translation.LyricsTranslationStatus
-import com.alananasss.kittytune.data.translation.TranslationSettings
-import androidx.compose.runtime.collectAsState
 import com.alananasss.kittytune.core.BackHandler
-import com.alananasss.kittytune.core.EscapableAlertDialog
+import com.alananasss.kittytune.core.DesktopBackDispatcher
 import com.alananasss.kittytune.core.str
-import com.alananasss.kittytune.data.local.FullPlayerBgStyle
-import com.alananasss.kittytune.data.local.FullPlayerTransitionColor
-import com.alananasss.kittytune.data.local.FullPlayerHeartSide
-import com.alananasss.kittytune.data.local.FullPlayerInfoAlign
-import com.alananasss.kittytune.data.local.FullPlayerLayout
-import com.alananasss.kittytune.data.local.LyricsAlignment
-import com.alananasss.kittytune.data.local.LyricsFont
+import com.alananasss.kittytune.core.trackTextInput
 import com.alananasss.kittytune.data.local.PlayerPreferences
-import com.alananasss.kittytune.ui.common.ExpressiveConnectedButtonGroup
-import com.alananasss.kittytune.ui.common.SettingsSwitch
-import com.alananasss.kittytune.ui.common.Slider
 import com.alananasss.kittytune.data.lyrics.providers.PreferredLyricsProvider
+import com.alananasss.kittytune.data.translation.TranslationLanguages
+import com.alananasss.kittytune.data.translation.TranslationSettings
+import com.alananasss.kittytune.ui.common.LocalIsInPanel
+import com.alananasss.kittytune.ui.common.PanelPageTitle
+import com.alananasss.kittytune.ui.common.ScrollableColumn
+import com.alananasss.kittytune.ui.common.ScrollableLazyColumn
+import com.alananasss.kittytune.ui.common.SettingsGroupTitle
+import com.alananasss.kittytune.ui.common.Tip
+import com.alananasss.kittytune.ui.theme.animatePaletteColor
+import com.alananasss.kittytune.ui.common.escapeDismisses
+import com.alananasss.kittytune.ui.common.getSettingsShape
+import com.alananasss.kittytune.ui.customize.PillButton
+import com.alananasss.kittytune.ui.customize.ShapeIcon
+import com.alananasss.kittytune.ui.customize.tonalButton
 import com.alananasss.kittytune.ui.player.PlayerViewModel
-import com.alananasss.kittytune.ui.common.ScrollableLazyColumn as LazyColumn
+import com.alananasss.kittytune.ui.profile.LyricsProviderOrderDialog
+import com.alananasss.kittytune.ui.profile.TranslationLanguagePicker
+import com.alananasss.kittytune.ui.profile.TranslationSettingsPage
 import kotlin.math.roundToInt
 
-/** The panel's caps: it takes 94% of the window up to these, and scrolls inside itself past them. */
-private val PANEL_MAX_WIDTH = 680.dp
-private val PANEL_MAX_HEIGHT = 900.dp
+/** The panel takes 94% of the window up to these. Its height stays the same from page to page, so nothing jumps. */
+private val PANEL_MAX_WIDTH = 940.dp
+private val PANEL_MAX_HEIGHT = 700.dp
 
-/** The three groups the settings are sorted into. */
-private enum class QuickTab(val labelKey: String, val icon: ImageVector) {
-    LOOK("lyrics_quick_tab_look", Icons.Rounded.Palette),
-    LAYOUT("lyrics_quick_tab_layout", Icons.Rounded.FormatSize),
-    FEATURES("lyrics_quick_tab_features", Icons.Rounded.Tune),
-}
+/** Under this width the pages are icons only, and a slider goes under its title. */
+private val WIDE_FROM = 720.dp
 
 /**
  * The lyrics settings at hand, from the gear in any lyrics view.
  *
- * This used to be two columns of some twenty cards in no particular order, each built by hand and each a
- * little different, with the setting people come here for most (the sync offset) buried in the middle and the
- * manual search at the very bottom of the right-hand column (issue #66). Now the two things you open it for
- * are at the top, and everything else is sorted into three tabs — how the lyrics look, how they are laid out,
- * and what they do — out of the same four row types, each with its icon.
+ * It was three tabs of cards in one long scroll, where turning the translation on meant the third tab and most of the
+ * way down. Now it opens on what it is opened for (the sync, the translation, the size), every other setting is on a
+ * page about one thing, the ones few people touch are folded at the end of their page, and a search finds any of them.
  *
  * What is edited depends on the view it was opened from: full screen, side panel, or the central view.
  */
@@ -118,1178 +132,348 @@ fun QuickLyricsSettingsDialog(
     onFocusMode: (() -> Unit)? = null,
     onDismiss: () -> Unit,
 ) {
-    val knobs = remember(viewModel, isFullScreen, isSidebar) { ModeKnobs(viewModel, isFullScreen, isSidebar) }
-    var tab by rememberSaveable { mutableStateOf(QuickTab.LOOK) }
-    var showLanguagePicker by remember { mutableStateOf(false) }
-    var showTranslationSettings by remember { mutableStateOf(false) }
-    var showSourceOrder by remember { mutableStateOf(false) }
-
-    if (showLanguagePicker) {
-        com.alananasss.kittytune.ui.profile.TranslationLanguagePicker(viewModel, onDismiss = { showLanguagePicker = false })
-    }
-    if (showTranslationSettings) {
-        EscapableAlertDialog(
-            onDismissRequest = { showTranslationSettings = false },
-            title = { Text(str("translation_settings_title")) },
-            text = {
-                Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState())) {
-                    com.alananasss.kittytune.ui.profile.TranslationSettingsPage(viewModel)
-                }
-            },
-            confirmButton = { TextButton(shapes = ButtonDefaults.shapes(), onClick = { showTranslationSettings = false }) { Text(str("btn_close")) } },
-        )
-    }
-    if (showSourceOrder) {
-        com.alananasss.kittytune.ui.profile.LyricsProviderOrderDialog(
-            prefs = viewModel.playerPrefs,
-            onDismiss = { showSourceOrder = false },
-            onOrderSaved = { viewModel.reloadLyrics() },
-        )
-    }
-
-    BackHandler(onBack = onDismiss)
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        BoxWithConstraints {
-            Surface(
-                shape = RoundedCornerShape(28.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                tonalElevation = 6.dp,
-                modifier = Modifier
-                    .width(min(PANEL_MAX_WIDTH, maxWidth * 0.94f))
-                    .heightIn(max = min(PANEL_MAX_HEIGHT, maxHeight * 0.94f)),
-            ) {
-                Column(Modifier.padding(start = 24.dp, end = 12.dp, top = 20.dp, bottom = 20.dp)) {
-                    Box(Modifier.padding(end = 12.dp)) {
-                        Header(
-                            onSearch = {
-                                onDismiss()
-                                viewModel.isSearchingLyrics = true
-                            },
-                            onFocusMode = onFocusMode?.let { start -> { onDismiss(); start() } },
-                            onDismiss = onDismiss,
-                        )
-                    }
-                    Spacer(Modifier.height(16.dp))
-                    // Everything under the title scrolls as one, beside a scrollbar. Only the tab's content used to
-                    // scroll, in what room the sync card and the tabs left it, with no bar to show there was more.
-                    val scroll = rememberScrollState()
-                    Box(Modifier.weight(1f, fill = false)) {
-                    Column(Modifier.padding(end = 12.dp).verticalScroll(scroll)) {
-                    SyncCard(viewModel)
-                    Spacer(Modifier.height(10.dp))
-                    Spacer(Modifier.height(16.dp))
-                    ExpressiveConnectedButtonGroup(
-                        options = QuickTab.entries,
-                        selectedOption = tab,
-                        onOptionSelected = { tab = it },
-                        fillMaxWidth = true,
-                        iconProvider = { Icon(it.icon, null, modifier = Modifier.size(18.dp)) },
-                        labelProvider = {
-                            Text(str(it.labelKey), style = MaterialTheme.typography.labelLarge, maxLines = 1, softWrap = false)
-                        },
-                    )
-                    Spacer(Modifier.height(12.dp))
-                    AnimatedContent(
-                        targetState = tab,
-                        transitionSpec = { fadeIn(tween(180, delayMillis = 60)) togetherWith fadeOut(tween(120)) },
-                        label = "quickLyricsTab",
-                    ) { shown ->
-                        Column(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalArrangement = Arrangement.spacedBy(10.dp),
-                        ) {
-                            when (shown) {
-                                QuickTab.LOOK -> LookTab(viewModel, knobs, isFullScreen)
-                                QuickTab.LAYOUT -> LayoutTab(viewModel, knobs)
-                                QuickTab.FEATURES -> FeaturesTab(
-                                    viewModel,
-                                    knobs,
-                                    isFullScreen,
-                                    onPickLanguage = { showLanguagePicker = true },
-                                    onPickService = { showTranslationSettings = true },
-                                    onOpenSources = { showSourceOrder = true },
-                                )
-                            }
-                        }
-                    }
-                    }
-                    androidx.compose.foundation.VerticalScrollbar(
-                        adapter = androidx.compose.foundation.rememberScrollbarAdapter(scroll),
-                        modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight(),
-                    )
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun Header(onSearch: () -> Unit, onFocusMode: (() -> Unit)?, onDismiss: () -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        RowIcon(Icons.Rounded.Lyrics, large = true)
-        Spacer(Modifier.width(14.dp))
-        Text(
-            str("pref_lyrics_title"),
-            style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.Bold,
-            modifier = Modifier.weight(1f),
-        )
-        // Beside the title, where they are found at once: they sat on a row of their own under the sync card.
-        com.alananasss.kittytune.ui.common.Tip(str("lyrics_manual_search")) {
-            IconButton(shapes = IconButtonDefaults.shapes(), onClick = onSearch) {
-                Icon(Icons.Rounded.Search, str("lyrics_manual_search"))
-            }
-        }
-        if (onFocusMode != null) {
-            com.alananasss.kittytune.ui.common.Tip(str("screensaver_focus_mode")) {
-                IconButton(shapes = IconButtonDefaults.shapes(), onClick = onFocusMode) {
-                    Icon(Icons.Rounded.DarkMode, str("screensaver_focus_mode"))
-                }
-            }
-        }
-        IconButton(shapes = IconButtonDefaults.shapes(), onClick = onDismiss) {
-            Icon(Icons.Rounded.Close, str("btn_close"))
-        }
-    }
-}
-
-/** The offset is what this panel is opened for most, so it sits first, always visible, with its value. */
-@Composable
-private fun SyncCard(viewModel: PlayerViewModel) {
-    val offsetMs = viewModel.lyricsOffset
-    QuickCard {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            RowIcon(Icons.Rounded.Timer)
-            Spacer(Modifier.width(14.dp))
-            Text(str("lyrics_sync"), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-            ValuePill(
-                text = (if (offsetMs > 0) "+" else "") + String.format("%.2fs", offsetMs / 1000f),
-                isActive = offsetMs != 0L,
-            )
-        }
-        Spacer(Modifier.height(12.dp))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
-        ) {
-            val steps = listOf(-1000L to "−1s", -100L to "−0.1s", 0L to "0", 100L to "+0.1s", 1000L to "+1s")
-            steps.forEachIndexed { index, (delta, label) ->
-                ToggleButton(
-                    checked = delta == 0L && offsetMs == 0L,
-                    onCheckedChange = { if (delta == 0L) viewModel.resetLyricsOffset() else viewModel.adjustLyricsOffset(delta) },
-                    shapes = when (index) {
-                        0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
-                        steps.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
-                        else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
-                    },
-                    modifier = Modifier.weight(1f),
-                ) {
-                    Text(label, style = MaterialTheme.typography.labelMedium, maxLines = 1, softWrap = false)
-                }
-            }
-        }
-        Spacer(Modifier.height(14.dp))
-        DriftSync(viewModel)
-    }
-}
-
-
-/**
- * Two points for lyrics that drift apart over the song (issue #66): synced at the start, seconds off by the end.
- *
- * Pinning keeps whatever offset the lyrics have at that moment, so the steps are the natural ones: sync the start
- * with the buttons above and pin it, go near the end, pin it, sync it there. Between the points the offset moves
- * evenly. Once both are set, the buttons above change the point nearer to where you are, so fixing the end later
- * does not undo the start.
- */
-@Composable
-private fun DriftSync(viewModel: PlayerViewModel) {
-    val sync = viewModel.lyricsSync
-    val format = { ms: Long -> (if (ms > 0) "+" else "") + String.format("%.1f s", ms / 1000f) }
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(
-            str("lyrics_sync_drift_title"),
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Spacer(Modifier.width(6.dp))
-        com.alananasss.kittytune.ui.common.Tip(str("lyrics_sync_drift_hint")) {
-            Icon(
-                Icons.Rounded.Info,
-                contentDescription = str("lyrics_sync_drift_hint"),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(16.dp),
-            )
-        }
-    }
-    Spacer(Modifier.height(6.dp))
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        val startSet = sync.isTwoPoint || sync.anchorMs > 0L
-        OutlinedButton(
-            onClick = { viewModel.pinLyricsSyncStart() },
-            shapes = ButtonDefaults.shapes(),
-            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-            modifier = Modifier.weight(1f),
-        ) {
-            Icon(Icons.Rounded.PushPin, null, modifier = Modifier.size(16.dp))
-            Spacer(Modifier.width(6.dp))
-            Text(
-                if (startSet) str("lyrics_sync_point_start", com.alananasss.kittytune.utils.makeTimeString(sync.anchorMs))
-                else str("lyrics_sync_pin_start"),
-                style = MaterialTheme.typography.labelMedium,
-                maxLines = 1,
-            )
-        }
-        val endAt = sync.endAtMs
-        val tooClose = str("lyrics_sync_end_too_close")
-        if (endAt != null) {
-            Button(
-                onClick = { if (!viewModel.pinLyricsSyncEnd()) com.alananasss.kittytune.core.Toaster.show(tooClose) },
-                shapes = ButtonDefaults.shapes(),
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                modifier = Modifier.weight(1f),
-            ) {
-                Icon(Icons.Rounded.PushPin, null, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.width(6.dp))
-                Text(
-                    str("lyrics_sync_point_end", com.alananasss.kittytune.utils.makeTimeString(endAt)),
-                    style = MaterialTheme.typography.labelMedium,
-                    maxLines = 1,
-                )
-            }
-        } else {
-            OutlinedButton(
-                onClick = { if (!viewModel.pinLyricsSyncEnd()) com.alananasss.kittytune.core.Toaster.show(tooClose) },
-                shapes = ButtonDefaults.shapes(),
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                modifier = Modifier.weight(1f),
-            ) {
-                Icon(Icons.Rounded.PushPin, null, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.width(6.dp))
-                Text(str("lyrics_sync_pin_end"), style = MaterialTheme.typography.labelMedium, maxLines = 1)
-            }
-        }
-        AnimatedVisibility(sync.isTwoPoint) {
-            com.alananasss.kittytune.ui.common.Tip(str("lyrics_sync_single")) {
-                IconButton(onClick = { viewModel.clearLyricsSyncEnd() }, shapes = IconButtonDefaults.shapes()) {
-                    Icon(Icons.Rounded.Close, str("lyrics_sync_single"))
-                }
-            }
-        }
-    }
-    Spacer(Modifier.height(4.dp))
-    // What the two points are doing, shown only while they are set; the hint itself is on the info mark.
-    if (sync.isTwoPoint) {
-        Text(
-            text = str(
-                "lyrics_sync_drift_active",
-                format(sync.offsetMs),
-                com.alananasss.kittytune.utils.makeTimeString(sync.anchorMs),
-                format(sync.endOffsetMs ?: 0L),
-                com.alananasss.kittytune.utils.makeTimeString(sync.endAtMs ?: 0L),
-            ),
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-    }
-}
-
-// ─── Tabs ────────────────────────────────────────────────────────
-
-@Composable
-private fun ColumnScope.LookTab(viewModel: PlayerViewModel, knobs: ModeKnobs, isFullScreen: Boolean) {
-    if (isFullScreen) {
-        val theme = viewModel.fullPlayerTheme
-        // The look of the whole screen first: the rest of these choices depend on it.
-        ChoiceRow(icon = Icons.Rounded.Palette, title = str("full_player_theme")) {
-            ExpressiveConnectedButtonGroup(
-                options = com.alananasss.kittytune.data.local.FullPlayerTheme.entries,
-                selectedOption = theme,
-                onOptionSelected = { viewModel.updateFullPlayerTheme(it) },
-                fillMaxWidth = true,
-                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp),
-                labelProvider = { ChoiceLabel(themeLabel(it)) },
-            )
-        }
-        AnimatedVisibility(theme == com.alananasss.kittytune.data.local.FullPlayerTheme.MATERIAL_3) {
-            SwitchRow(
-                icon = Icons.Rounded.Palette,
-                title = str("full_player_material_app_colors"),
-                subtitle = str("full_player_material_app_colors_desc"),
-                checked = viewModel.fullPlayerMaterialAppColors,
-                onChange = { viewModel.updateFullPlayerMaterialAppColors(it) },
-            )
-        }
-        // Sonora and Material 3 draw their own backgrounds; only Apple Music sits on the chosen one.
-        if (theme == com.alananasss.kittytune.data.local.FullPlayerTheme.APPLE_MUSIC) ChoiceRow(
-            icon = Icons.Rounded.Wallpaper,
-            title = str("full_player_bg_style"),
-        ) {
-            // Each style drawn as a small sketch, so the choice is seen before it is made.
-            SketchChoices(
-                options = FullPlayerBgStyle.entries,
-                selected = viewModel.fullPlayerBgStyle,
-                label = { bgStyleLabel(it) },
-                onSelect = { viewModel.updateFullPlayerBgStyle(it) },
-                sketch = { BackgroundSketch(it) },
-            )
-        }
-        SwitchRow(
-            icon = Icons.Rounded.Fullscreen,
-            title = str("full_player_transition_enabled"),
-            subtitle = str("full_player_transition_enabled_desc"),
-            checked = viewModel.fullPlayerTransitionEnabled,
-            onChange = viewModel::updateFullPlayerTransitionEnabled,
-        )
-        AnimatedVisibility(viewModel.fullPlayerTransitionEnabled) {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                SwitchRow(
-                    icon = Icons.Rounded.Palette,
-                    title = str("full_player_transition_adaptive"),
-                    subtitle = str("full_player_transition_adaptive_desc"),
-                    checked = viewModel.fullPlayerAdaptiveTransitionColor,
-                    onChange = viewModel::updateFullPlayerAdaptiveTransitionColor,
-                )
-                AnimatedVisibility(viewModel.fullPlayerAdaptiveTransitionColor) {
-                    ChoiceRow(icon = Icons.Rounded.Wallpaper, title = str("full_player_transition_source")) {
-                        ExpressiveConnectedButtonGroup(
-                            options = FullPlayerTransitionColor.entries,
-                            selectedOption = viewModel.fullPlayerTransitionColor,
-                            onOptionSelected = viewModel::updateFullPlayerTransitionColor,
-                            fillMaxWidth = true,
-                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp),
-                            labelProvider = {
-                                ChoiceLabel(
-                                    str(when (it) {
-                                        FullPlayerTransitionColor.BACKGROUND -> "full_player_transition_background"
-                                        FullPlayerTransitionColor.COVER -> "full_player_transition_cover"
-                                    })
-                                )
-                            },
-                        )
-                    }
-                }
-            }
-        }
-        // The layouts, the credit's alignment and the sleeve's feather and zoom are the Apple Music screen's.
-        if (theme == com.alananasss.kittytune.data.local.FullPlayerTheme.APPLE_MUSIC) {
-        ChoiceRow(icon = Icons.Rounded.Dashboard, title = str("full_player_layout")) {
-            SketchChoices(
-                options = FullPlayerLayout.entries,
-                selected = viewModel.fullPlayerLayout,
-                label = { layoutLabel(it) },
-                onSelect = { viewModel.updateFullPlayerLayout(it) },
-                sketch = { LayoutSketch(it) },
-            )
-        }
-        ChoiceRow(icon = Icons.Rounded.FormatAlignCenter, title = str("full_player_info_align")) {
-            ExpressiveConnectedButtonGroup(
-                options = FullPlayerInfoAlign.entries,
-                selectedOption = viewModel.fullPlayerInfoAlign,
-                onOptionSelected = { viewModel.updateFullPlayerInfoAlign(it) },
-                fillMaxWidth = true,
-                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp),
-                labelProvider = { ChoiceLabel(infoAlignLabel(it)) },
-            )
-        }
-        // Only centred text leaves the heart a choice; at either edge it takes the other one.
-        AnimatedVisibility(viewModel.fullPlayerInfoAlign == FullPlayerInfoAlign.CENTER) {
-            ChoiceRow(icon = Icons.Rounded.Favorite, title = str("full_player_heart_side")) {
-                ExpressiveConnectedButtonGroup(
-                    options = FullPlayerHeartSide.entries,
-                    selectedOption = viewModel.fullPlayerHeartSide,
-                    onOptionSelected = { viewModel.updateFullPlayerHeartSide(it) },
-                    fillMaxWidth = true,
-                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp),
-                    labelProvider = { ChoiceLabel(heartSideLabel(it)) },
-                )
-            }
-        }
-        SwitchRow(
-            icon = Icons.Rounded.BlurOn,
-            title = str("full_player_cover_feather"),
-            subtitle = str("full_player_cover_feather_desc"),
-            checked = viewModel.fullPlayerCoverFeather,
-            onChange = { viewModel.updateFullPlayerCoverFeather(it) },
-        )
-        AnimatedVisibility(viewModel.fullPlayerCoverFeather) {
-            SliderRow(
-                icon = Icons.Rounded.BlurLinear,
-                title = str("full_player_cover_feather_amount"),
-                value = viewModel.fullPlayerCoverFeatherAmount,
-                valueText = "${(viewModel.fullPlayerCoverFeatherAmount * 100).roundToInt()}%",
-                range = 0f..1f,
-                steps = 19,
-                onChange = { viewModel.updateFullPlayerCoverFeatherAmount(it) },
-                onReset = { viewModel.updateFullPlayerCoverFeatherAmount(0.6f) },
-            )
-        }
-        SliderRow(
-            icon = Icons.Rounded.ZoomIn,
-            title = str("full_player_cover_zoom"),
-            value = viewModel.fullPlayerCoverScale,
-            valueText = "${(viewModel.fullPlayerCoverScale * 100).roundToInt()}%",
-            range = 0.9f..2.0f,
-            steps = 21,
-            onChange = { viewModel.updateFullPlayerCoverScale(it) },
-            onReset = { viewModel.updateFullPlayerCoverScale(1f) },
-        )
-        }
-    }
-    ChoiceRow(icon = Icons.Rounded.TextFields, title = str("pref_lyrics_font_title")) {
-        val fonts = listOf(LyricsFont.APPLE, LyricsFont.APP_DEFAULT)
-        ExpressiveConnectedButtonGroup(
-            options = fonts,
-            selectedOption = knobs.font,
-            onOptionSelected = { knobs.font = it },
-            fillMaxWidth = true,
-            labelProvider = {
-                ChoiceLabel(if (it == LyricsFont.APPLE) str("pref_lyrics_font_apple_short") else str("pref_lyrics_font_app_default_short"))
-            },
-        )
-    }
-    SwitchRow(
-        icon = Icons.Rounded.BlurOn,
-        title = str("pref_lyrics_line_blur_title"),
-        subtitle = str("pref_lyrics_line_blur_desc"),
-        checked = knobs.lineBlur,
-        onChange = { knobs.lineBlur = it },
-    )
-}
-
-@Composable
-private fun ColumnScope.LayoutTab(viewModel: PlayerViewModel, knobs: ModeKnobs) {
-    SliderRow(
-        icon = Icons.Rounded.FormatSize,
-        title = str("pref_lyrics_size"),
-        value = knobs.fontSize,
-        valueText = "${knobs.fontSize.roundToInt()} sp",
-        range = 12f..100f,
-        steps = 43,
-        onChange = { knobs.fontSize = it },
-        onReset = { knobs.fontSize = knobs.defaultFontSize },
-    )
-    if (knobs.isCentral) {
-        ChoiceRow(icon = Icons.Rounded.ViewWeek, title = str("pref_lyrics_position_title")) {
-            ExpressiveConnectedButtonGroup(
-                options = listOf(LyricsAlignment.LEFT, LyricsAlignment.CENTER, LyricsAlignment.RIGHT),
-                selectedOption = knobs.centralPosition,
-                onOptionSelected = { knobs.centralPosition = it },
-                fillMaxWidth = true,
-                iconProvider = {
-                    val icon = when (it) {
-                        LyricsAlignment.LEFT -> Icons.AutoMirrored.Rounded.AlignHorizontalLeft
-                        LyricsAlignment.CENTER -> Icons.Rounded.AlignHorizontalCenter
-                        LyricsAlignment.RIGHT -> Icons.AutoMirrored.Rounded.AlignHorizontalRight
-                    }
-                    Icon(icon, null, modifier = Modifier.size(16.dp))
-                },
-                labelProvider = {
-                    ChoiceLabel(
-                        when (it) {
-                            LyricsAlignment.LEFT -> str("align_left")
-                            LyricsAlignment.CENTER -> str("align_center_simple")
-                            LyricsAlignment.RIGHT -> str("align_right")
-                        }
-                    )
-                },
-            )
-        }
-    }
-    ChoiceRow(icon = Icons.Rounded.FormatAlignCenter, title = str("pref_lyrics_align")) {
-        ExpressiveConnectedButtonGroup(
-            options = listOf(LyricsAlignment.LEFT, LyricsAlignment.CENTER, LyricsAlignment.RIGHT),
-            selectedOption = knobs.alignment,
-            onOptionSelected = { knobs.alignment = it },
-            fillMaxWidth = true,
-            iconProvider = {
-                val icon = when (it) {
-                    LyricsAlignment.LEFT -> Icons.AutoMirrored.Rounded.FormatAlignLeft
-                    LyricsAlignment.CENTER -> Icons.Rounded.FormatAlignCenter
-                    LyricsAlignment.RIGHT -> Icons.AutoMirrored.Rounded.FormatAlignRight
-                }
-                Icon(icon, null, modifier = Modifier.size(16.dp))
-            },
-            labelProvider = {
-                ChoiceLabel(
-                    when (it) {
-                        LyricsAlignment.LEFT -> str("align_left")
-                        LyricsAlignment.CENTER -> str("align_center_simple")
-                        LyricsAlignment.RIGHT -> str("align_right")
-                    }
-                )
-            },
-        )
-    }
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        SliderRow(
-            icon = Icons.Rounded.FormatLineSpacing,
-            title = str("pref_lyrics_line_spacing_title"),
-            value = knobs.lineSpacing,
-            valueText = "${knobs.lineSpacing.roundToInt()} dp",
-            range = 0f..knobs.maxLineSpacing,
-            steps = (knobs.maxLineSpacing / 2f).toInt() - 1,
-            onChange = { knobs.lineSpacing = it },
-            onReset = { knobs.lineSpacing = 0f },
-        )
-        SliderRow(
-            icon = Icons.Rounded.ZoomOutMap,
-            title = str("pref_lyrics_active_scale_title"),
-            subtitle = str("pref_lyrics_active_scale_desc"),
-            value = knobs.activeScale,
-            valueText = "${(knobs.activeScale * 100).roundToInt()}%",
-            range = 1f..1.3f,
-            steps = 5,
-            onChange = { knobs.activeScale = it },
-            onReset = { knobs.activeScale = 1f },
-        )
-        SliderRow(
-            icon = Icons.Rounded.SwapHoriz,
-            title = str("pref_lyrics_horizontal_margin_title"),
-            value = knobs.horizontalMargin,
-            valueText = "${knobs.horizontalMargin.roundToInt()} dp",
-            range = 0f..knobs.maxHorizontalMargin,
-            steps = (knobs.maxHorizontalMargin / 8f).toInt() - 1,
-            onChange = { knobs.horizontalMargin = it },
-            onReset = { knobs.horizontalMargin = 0f },
-        )
-        SliderRow(
-            icon = Icons.Rounded.VerticalAlignCenter,
-            title = str("pref_lyrics_vertical_offset_title"),
-            value = knobs.verticalOffset,
-            valueText = "${(knobs.verticalOffset * 100).roundToInt()}%",
-            range = 0.2f..0.6f,
-            steps = 19,
-            onChange = { knobs.verticalOffset = it },
-            onReset = { knobs.verticalOffset = knobs.defaultVerticalOffset },
-        )
-    }
-    TextButton(shapes = ButtonDefaults.shapes(),
-        onClick = { knobs.resetTypography() },
-        modifier = Modifier.align(Alignment.End),
+    Dialog(
+        onDismissRequest = onDismiss,
+        // A lighter veil than a dialog's: the lyrics behind are what is being set.
+        properties = DialogProperties(usePlatformDefaultWidth = false, scrimColor = Color.Black.copy(alpha = 0.36f)),
     ) {
-        Icon(Icons.Rounded.RestartAlt, null, modifier = Modifier.size(18.dp))
-        Spacer(Modifier.width(6.dp))
-        Text(str("pref_lyrics_reset_typography"))
+        QuickLyricsPanel(viewModel, isFullScreen, isSidebar, onFocusMode, onDismiss)
     }
 }
 
 @Composable
-private fun ColumnScope.FeaturesTab(
+internal fun QuickLyricsPanel(
     viewModel: PlayerViewModel,
-    knobs: ModeKnobs,
     isFullScreen: Boolean,
-    onPickLanguage: () -> Unit,
-    onPickService: () -> Unit,
-    onOpenSources: () -> Unit,
+    isSidebar: Boolean,
+    onFocusMode: (() -> Unit)?,
+    onDismiss: () -> Unit,
+    startPage: QuickPage = QuickPage.ESSENTIALS,
 ) {
+    val knobs = remember(viewModel, isFullScreen, isSidebar) { ModeKnobs(viewModel, isFullScreen, isSidebar) }
+    var page by rememberSaveable { mutableStateOf(startPage) }
+    var query by rememberSaveable { mutableStateOf("") }
+    // What a row opened: it takes the page's place, where it used to be a dialog over the dialog.
+    var opened by rememberSaveable { mutableStateOf<QuickOpened?>(null) }
+
+    // Escape goes one step back: what a row opened, then the search, then the panel.
+    BackHandler {
+        when {
+            opened != null -> opened = null
+            query.isNotEmpty() -> query = ""
+            else -> onDismiss()
+        }
+    }
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+
     val prefs = remember { PlayerPreferences() }
     var preferLocal by remember { mutableStateOf(prefs.getLyricsPreferLocal()) }
-
-    SectionTitle(str("lyrics_content_title"))
-    SwitchRow(
-        icon = Icons.Rounded.Mic,
-        title = str("pref_lyrics_word_sync"),
-        subtitle = str("pref_lyrics_word_sync_sub"),
-        checked = knobs.wordSync,
-        onChange = { knobs.wordSync = it },
-    )
-    AnimatedVisibility(knobs.wordSync) {
-        SwitchRow(
-            icon = Icons.Rounded.AutoAwesome,
-            title = str("pref_lyrics_apple_effect"),
-            subtitle = str("pref_lyrics_apple_effect_sub"),
-            checked = knobs.appleEffect,
-            onChange = { knobs.appleEffect = it },
-        )
-    }
-    SwitchRow(
-        icon = Icons.Rounded.Groups,
-        title = str("pref_lyrics_duet_title"),
-        subtitle = str("pref_lyrics_duet_desc"),
-        checked = knobs.duetView,
-        onChange = { knobs.duetView = it },
-    )
     var oneLine by remember { mutableStateOf(prefs.getOneLineLyricsEnabled()) }
-    SwitchRow(
-        icon = Icons.Rounded.Subtitles,
-        title = str("pref_lyrics_one_line_title"),
-        subtitle = str("pref_lyrics_one_line_sub"),
-        checked = oneLine,
-        onChange = {
+    // Counted again once the list of sources closes.
+    val sources = remember(opened) {
+        "${PreferredLyricsProvider.entries.count { prefs.getLyricsProviderEnabled(it) }} / ${PreferredLyricsProvider.entries.size}"
+    }
+    val actions = QuickActions(
+        translationService = com.alananasss.kittytune.ui.profile.translationServiceLabel(TranslationSettings.config.collectAsState().value),
+        languageName = TranslationLanguages.nameOf(viewModel.lyricsTranslationLang),
+        sources = sources,
+        oneLine = oneLine,
+        setOneLine = {
             oneLine = it
             prefs.setOneLineLyricsEnabled(it)
         },
-    )
-    AnimatedVisibility(oneLine) {
-        SwitchRow(
-            icon = Icons.Rounded.MusicNote,
-            title = str("pref_lyrics_one_line_idle_note"),
-            subtitle = str("pref_lyrics_one_line_idle_note_sub"),
-            checked = viewModel.oneLineIdleNote,
-            onChange = { viewModel.updateOneLineIdleNote(it) },
-        )
-    }
-    SwitchRow(
-        icon = Icons.Rounded.Tag,
-        title = str("pref_lyrics_hide_section_tags"),
-        subtitle = str("pref_lyrics_hide_section_tags_sub"),
-        checked = viewModel.hidePlainSectionTags,
-        onChange = { viewModel.updateHidePlainSectionTags(it) },
-    )
-    SwitchRow(
-        icon = Icons.Rounded.RecordVoiceOver,
-        title = str("pref_lyrics_backing_title"),
-        subtitle = str("pref_lyrics_backing_sub"),
-        checked = knobs.splitBackingVocals,
-        onChange = { knobs.splitBackingVocals = it },
-    )
-    SwitchRow(
-        icon = Icons.Rounded.Animation,
-        title = str("pref_lyrics_reveal_words_title"),
-        subtitle = str("pref_lyrics_reveal_words_sub"),
-        checked = knobs.revealWords,
-        onChange = { knobs.revealWords = it },
-    )
-    SwitchRow(
-        icon = Icons.Rounded.Lyrics,
-        title = str("pref_lyrics_line_animation"),
-        subtitle = str("pref_lyrics_line_animation_sub"),
-        checked = knobs.sweepEnabled,
-        onChange = { knobs.sweepEnabled = it },
-    )
-    ChoiceRow(icon = Icons.Rounded.GraphicEq, title = str("pref_instrumental_indicator")) {
-        ExpressiveConnectedButtonGroup(
-            options = com.alananasss.kittytune.data.local.InstrumentalIndicatorStyle.entries,
-            selectedOption = knobs.instrumentalIndicator,
-            onOptionSelected = { knobs.instrumentalIndicator = it },
-            fillMaxWidth = true,
-            labelProvider = {
-                ChoiceLabel(
-                    when (it) {
-                        com.alananasss.kittytune.data.local.InstrumentalIndicatorStyle.DOTS -> str("pref_instrumental_dots")
-                        com.alananasss.kittytune.data.local.InstrumentalIndicatorStyle.CIRCLE -> str("pref_instrumental_circle")
-                        com.alananasss.kittytune.data.local.InstrumentalIndicatorStyle.NOTE_WAVE -> str("pref_instrumental_note_wave")
-                        com.alananasss.kittytune.data.local.InstrumentalIndicatorStyle.OFF -> str("pref_instrumental_off")
-                    }
-                )
-            },
-        )
-    }
-    SwitchRow(
-        icon = Icons.Rounded.Abc,
-        title = str("pref_lyrics_romanization"),
-        subtitle = str("pref_lyrics_romanization_sub"),
-        checked = knobs.romanization,
-        onChange = { knobs.romanization = it },
-    )
-    SwitchRow(
-        icon = Icons.Rounded.Translate,
-        title = str("pref_lyrics_translation_title"),
-        subtitle = str("pref_lyrics_translation_sub"),
-        checked = knobs.translation,
-        onChange = { knobs.translation = it },
-    )
-    AnimatedVisibility(knobs.translation) {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            TranslationStatusCard(viewModel)
-            ClickRow(
-                icon = Icons.Rounded.Language,
-                title = str("pref_lyrics_translation_lang"),
-                value = viewModel.lyricsTranslationLang.uppercase(),
-                onClick = onPickLanguage,
-            )
-            ClickRow(
-                icon = Icons.Rounded.Translate,
-                title = str("translation_provider"),
-                value = com.alananasss.kittytune.ui.profile.translationServiceLabel(TranslationSettings.config.collectAsState().value),
-                onClick = onPickService,
-            )
-        }
-    }
-
-    SectionTitle(str("pref_lyrics_effects_category"))
-    SwitchRow(
-        icon = Icons.Rounded.Animation,
-        title = str("pref_lyrics_lrc_bounce_title"),
-        subtitle = str("pref_lyrics_lrc_bounce_desc"),
-        checked = knobs.lrcBounce,
-        onChange = { knobs.lrcBounce = it },
-    )
-    SliderRow(
-        icon = Icons.Rounded.Height,
-        title = str("pref_lyrics_bounce_factor_title"),
-        value = knobs.bounceFactor,
-        valueText = "${(knobs.bounceFactor * 100).roundToInt()}%",
-        range = 0f..2f,
-        steps = 19,
-        onChange = { knobs.bounceFactor = it },
-        onReset = { knobs.bounceFactor = 1f },
-    )
-    SliderRow(
-        icon = Icons.Rounded.LightMode,
-        title = str("pref_lyrics_glow_factor_title"),
-        value = knobs.glowFactor,
-        valueText = "${(knobs.glowFactor * 100).roundToInt()}%",
-        range = 0f..2f,
-        steps = 19,
-        onChange = { knobs.glowFactor = it },
-        onReset = { knobs.glowFactor = 1f },
-    )
-    SliderRow(
-        icon = Icons.Rounded.Gradient,
-        title = str("pref_lyrics_fill_transition_title"),
-        value = knobs.fillTransitionWidth,
-        valueText = "${knobs.fillTransitionWidth.roundToInt()} dp",
-        range = 2f..24f,
-        steps = 10,
-        onChange = { knobs.fillTransitionWidth = it },
-        onReset = { knobs.fillTransitionWidth = 8f },
-    )
-
-    SectionTitle(str("pref_lyrics_providers_category"))
-    // The same list as in the lyrics settings: every source, in the order they are tried, each switchable.
-    // Here used to be a choice between two of them, Musixmatch and LrcLib.
-    val enabledSources = PreferredLyricsProvider.entries.count { prefs.getLyricsProviderEnabled(it) }
-    ClickRow(
-        icon = Icons.Rounded.SwapVert,
-        title = str("pref_lyrics_order"),
-        value = "$enabledSources / ${PreferredLyricsProvider.entries.size}",
-        onClick = onOpenSources,
-    )
-    SwitchRow(
-        icon = Icons.Rounded.FolderOpen,
-        title = str("pref_lyrics_local"),
-        subtitle = str("pref_lyrics_local_sub"),
-        checked = preferLocal,
-        onChange = {
+        preferLocal = preferLocal,
+        setPreferLocal = {
             preferLocal = it
             prefs.setLyricsPreferLocal(it)
         },
+        pickLanguage = { opened = QuickOpened.LANGUAGE },
+        pickService = { opened = QuickOpened.SERVICE },
+        openSources = { opened = QuickOpened.SOURCE_ORDER },
+        searchLyrics = {
+            onDismiss()
+            viewModel.isSearchingLyrics = true
+        },
     )
+    val entries = quickEntries(viewModel, knobs, isFullScreen, actions)
+    val pages = QuickPage.entries.filter { isFullScreen || !it.isFullScreenOnly }
 
-    SectionTitle(str("lyrics_quick_scrolling"))
-    if (viewModel.isPlainAutoScrollEnabled) {
-        // One slider for both scopes: the switch under it decides whether the number belongs to this song or
-        // to every song (issue #33).
-        val perTrack = viewModel.trackAutoScrollSpeed != null
-        val speed = viewModel.effectivePlainAutoScrollSpeed
-        SliderRow(
-            icon = Icons.Rounded.Speed,
-            title = str("pref_lyrics_autoscroll_speed"),
-            value = speed,
-            valueText = autoScrollSpeedText(speed),
-            range = 0.25f..4f,
-            steps = 14,
-            onChange = { if (perTrack) viewModel.setTrackAutoScrollSpeed(it) else viewModel.updatePlainAutoScrollSpeed(it) },
-            onReset = { if (perTrack) viewModel.setTrackAutoScrollSpeed(1.5f) else viewModel.updatePlainAutoScrollSpeed(1.5f) },
-        )
-        SwitchRow(
-            icon = Icons.Rounded.MusicNote,
-            title = str("pref_lyrics_speed_this_track"),
-            subtitle = str("pref_lyrics_speed_this_track_sub"),
-            checked = perTrack,
-            onChange = { on -> if (on) viewModel.setTrackAutoScrollSpeed(speed) else viewModel.clearTrackAutoScrollSpeed() },
-        )
-    }
-    SliderRow(
-        icon = Icons.Rounded.Mouse,
-        title = str("pref_lyrics_wheel_step"),
-        subtitle = str("pref_lyrics_wheel_step_sub"),
-        value = viewModel.lyricsWheelLines,
-        valueText = str("pref_lyrics_wheel_step_value", wheelLinesText(viewModel.lyricsWheelLines)),
-        range = PlayerPreferences.LYRICS_WHEEL_LINES_MIN..PlayerPreferences.LYRICS_WHEEL_LINES_MAX,
-        steps = 21,
-        onChange = { viewModel.updateLyricsWheelLines(it) },
-        onReset = { viewModel.updateLyricsWheelLines(3f) },
-    )
-
-    if (isFullScreen) {
-        SectionTitle(str("lyrics_mode_fullscreen"))
-        SwitchRow(
-            icon = Icons.Rounded.DarkMode,
-            title = str("pref_screensaver_title"),
-            subtitle = str("pref_screensaver_desc"),
-            checked = viewModel.fullPlayerScreensaverEnabled,
-            onChange = { viewModel.updateFullPlayerScreensaverEnabled(it) },
-        )
-        SwitchRow(
-            icon = Icons.Rounded.GraphicEq,
-            title = str("pref_full_player_source_title"),
-            subtitle = str("pref_full_player_source_desc"),
-            checked = viewModel.fullPlayerSourceIndicatorEnabled,
-            onChange = { viewModel.updateFullPlayerSourceIndicatorEnabled(it) },
-        )
-        // The full screen's own say over the two badges beside the title; the panel and the bar keep theirs.
-        SwitchRow(
-            icon = Icons.Rounded.GraphicEq,
-            title = str("full_player_show_source_logo"),
-            subtitle = str("full_player_show_source_logo_desc"),
-            checked = viewModel.fullPlayerShowSourceLogo,
-            onChange = { viewModel.updateFullPlayerShowSourceLogo(it) },
-        )
-        SwitchRow(
-            icon = Icons.Rounded.GraphicEq,
-            title = str("full_player_show_codec"),
-            subtitle = str("full_player_show_codec_desc"),
-            checked = viewModel.fullPlayerShowCodec,
-            onChange = { viewModel.updateFullPlayerShowCodec(it) },
-        )
-    }
-}
-
-// ─── Rows ────────────────────────────────────────────────────────
-
-@Composable
-private fun QuickCard(content: @Composable ColumnScope.() -> Unit) {
-    Surface(
-        shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        modifier = Modifier.fillMaxWidth(),
+    BoxWithConstraints(
+        // Before the dialog sees the key, which would close all of it at once.
+        Modifier.escapeDismisses { DesktopBackDispatcher.onBack() }.focusRequester(focus).focusable(),
+        contentAlignment = Alignment.Center,
     ) {
-        Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp), content = content)
-    }
-}
-
-@Composable
-private fun RowIcon(icon: ImageVector, large: Boolean = false) {
-    Surface(
-        shape = CircleShape,
-        color = MaterialTheme.colorScheme.secondaryContainer,
-        modifier = Modifier.size(if (large) 44.dp else 38.dp),
-    ) {
-        Box(contentAlignment = Alignment.Center) {
-            Icon(icon, null, tint = MaterialTheme.colorScheme.onSecondaryContainer, modifier = Modifier.size(if (large) 24.dp else 20.dp))
-        }
-    }
-}
-
-@Composable
-private fun ValuePill(text: String, isActive: Boolean = true) {
-    Surface(
-        shape = CircleShape,
-        color = if (isActive) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHighest,
-    ) {
-        Text(
-            text,
-            style = MaterialTheme.typography.labelLarge,
-            fontWeight = FontWeight.Bold,
-            color = if (isActive) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-        )
-    }
-}
-
-@Composable
-private fun SectionTitle(text: String) {
-    Text(
-        text,
-        style = MaterialTheme.typography.labelLarge,
-        fontWeight = FontWeight.SemiBold,
-        color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(start = 4.dp, top = 8.dp),
-    )
-}
-
-@Composable
-private fun ChoiceLabel(text: String) {
-    Text(text, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis)
-}
-
-@Composable
-private fun RowTitle(icon: ImageVector, title: String, subtitle: String?, trailing: @Composable () -> Unit = {}) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        RowIcon(icon)
-        Spacer(Modifier.width(14.dp))
-        Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-            if (subtitle != null) {
-                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
-        trailing()
-    }
-}
-
-@Composable
-private fun SwitchRow(icon: ImageVector, title: String, subtitle: String?, checked: Boolean, onChange: (Boolean) -> Unit) {
-    Surface(
-        onClick = { onChange(!checked) },
-        shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Box(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
-            RowTitle(icon, title, subtitle) {
-                Spacer(Modifier.width(10.dp))
-                SettingsSwitch(checked = checked, onCheckedChange = onChange)
-            }
-        }
-    }
-}
-
-@Composable
-private fun ClickRow(icon: ImageVector, title: String, value: String, onClick: () -> Unit) {
-    Surface(
-        onClick = onClick,
-        shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Box(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
-            RowTitle(icon, title, null) {
-                ValuePill(value)
-                Icon(Icons.Rounded.ArrowDropDown, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
-    }
-}
-
-@Composable
-private fun ChoiceRow(
-    icon: ImageVector,
-    title: String,
-    aside: (@Composable () -> Unit)? = null,
-    content: @Composable () -> Unit,
-) {
-    QuickCard {
-        RowTitle(icon, title, null) { aside?.invoke() }
-        Spacer(Modifier.height(10.dp))
-        content()
-    }
-}
-
-@Composable
-private fun SliderRow(
-    icon: ImageVector,
-    title: String,
-    value: Float,
-    valueText: String,
-    range: ClosedFloatingPointRange<Float>,
-    steps: Int,
-    onChange: (Float) -> Unit,
-    onReset: () -> Unit,
-    subtitle: String? = null,
-) {
-    QuickCard {
-        RowTitle(icon, title, subtitle) {
-            ValuePill(valueText)
-            IconButton(shapes = IconButtonDefaults.shapes(), onClick = onReset, modifier = Modifier.size(32.dp)) {
-                Icon(Icons.Rounded.RestartAlt, str("pref_lyrics_reset"), modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
-        Slider(
-            value = value.coerceIn(range.start, range.endInclusive),
-            onValueChange = onChange,
-            valueRange = range,
-            steps = steps.coerceAtLeast(0),
-            modifier = Modifier.fillMaxWidth().padding(start = 52.dp, top = 4.dp),
-        )
-    }
-}
-
-/** Where the translation of this song stands and the button to have it done, finished or done again (issue #215). */
-@Composable
-private fun TranslationStatusCard(viewModel: PlayerViewModel) {
-    val status = viewModel.lyricsTranslationStatus
-    val service = status.serviceLabel
-    QuickCard {
-        RowTitle(
-            icon = Icons.Rounded.Lyrics,
-            title = str("translation_status_title"),
-            subtitle = when (status.stage) {
-                LyricsTranslationStatus.Stage.OFF -> str("translation_status_nolyrics")
-                LyricsTranslationStatus.Stage.WAITING -> str("translation_status_waiting")
-                LyricsTranslationStatus.Stage.WORKING ->
-                    if (status.done > 0) str("translation_status_working_count", service, status.done, status.wanted) else str("translation_status_working", service)
-                LyricsTranslationStatus.Stage.NOTHING -> str("translation_status_nothing")
-                LyricsTranslationStatus.Stage.DONE -> when {
-                    status.allFromSource -> str("translation_status_source")
-                    status.fromSource > 0 -> str("translation_status_mixed", service)
-                    else -> str("translation_status_done", service)
-                }
-                LyricsTranslationStatus.Stage.PARTIAL -> str("translation_status_partial", status.done, status.wanted)
-                LyricsTranslationStatus.Stage.FAILED -> str("translation_status_failed")
-            },
-        )
-        status.failure?.let {
-            Text(
-                str(it.messageKey, service),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.error,
-                modifier = Modifier.padding(start = 52.dp, top = 6.dp),
-            )
-        }
-        if (status.stage != LyricsTranslationStatus.Stage.OFF && status.stage != LyricsTranslationStatus.Stage.WORKING) {
-            TextButton(onClick = { viewModel.translateLyricsNow() }, modifier = Modifier.padding(start = 40.dp)) {
-                Text(
-                    str(
-                        when (status.stage) {
-                            LyricsTranslationStatus.Stage.PARTIAL, LyricsTranslationStatus.Stage.FAILED -> "btn_retry"
-                            LyricsTranslationStatus.Stage.DONE -> "translation_again"
-                            else -> "translation_now"
+        val isWide = min(PANEL_MAX_WIDTH, maxWidth * 0.94f) >= WIDE_FROM
+        Surface(
+            shape = RoundedCornerShape(36.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            contentColor = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier
+                .width(min(PANEL_MAX_WIDTH, maxWidth * 0.94f))
+                .height(min(PANEL_MAX_HEIGHT, maxHeight * 0.94f)),
+        ) {
+            CompositionLocalProvider(LocalQuickIsWide provides isWide) {
+                Row(Modifier.fillMaxSize()) {
+                    PageRail(
+                        pages = pages,
+                        // While searching, no page is the one shown.
+                        selected = page.takeIf { query.isBlank() },
+                        viewLabel = knobs.viewLabel,
+                        isWide = isWide,
+                        onSelect = {
+                            page = it
+                            query = ""
+                            opened = null
                         },
-                    ),
-                )
+                    )
+                    Column(Modifier.weight(1f).fillMaxHeight().padding(top = 20.dp)) {
+                        Row(
+                            Modifier.padding(start = 4.dp, end = 20.dp, bottom = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            SearchField(query, {
+                                query = it
+                                opened = null
+                            }, Modifier.weight(1f))
+                            FilledTonalIconButton(onClick = onDismiss, shapes = IconButtonDefaults.shapes(), modifier = Modifier.size(48.dp)) {
+                                Icon(Icons.Rounded.Close, str("btn_close"))
+                            }
+                        }
+                        AnimatedContent(
+                            targetState = page.takeIf { query.isBlank() } to opened,
+                            transitionSpec = {
+                                (fadeIn(tween(200, delayMillis = 50)) + slideInVertically(spring(0.8f, Spring.StiffnessMediumLow)) { it / 14 })
+                                    .togetherWith(fadeOut(tween(90)))
+                            },
+                            label = "quickPage",
+                            modifier = Modifier.fillMaxSize(),
+                        ) { (shown, inside) ->
+                            if (inside != null) OpenedPage(inside, viewModel) { opened = null }
+                            else when (shown) {
+                                null -> SearchResults(entries.filter { it.matches(query) })
+                                QuickPage.ESSENTIALS -> Essentials(viewModel, knobs, actions, onFocusMode?.let { start -> { onDismiss(); start() } })
+                                else -> SettingsPage(shown, entries.filter { it.page == shown })
+                            }
+                        }
+                    }
+                }
             }
         }
     }
 }
 
-// ─── The view being edited ───────────────────────────────────────
+// ─── Navigation ──────────────────────────────────────────────────
 
-/** The settings that exist once per lyrics view, read and written for the view the panel was opened from. */
-private class ModeKnobs(private val vm: PlayerViewModel, private val isFullScreen: Boolean, private val isSidebar: Boolean) {
-    private fun <T> pick(fullScreen: T, sidebar: T, central: T): T = when {
-        isFullScreen -> fullScreen
-        isSidebar -> sidebar
-        else -> central
+@Composable
+private fun PageRail(pages: List<QuickPage>, selected: QuickPage?, viewLabel: String, isWide: Boolean, onSelect: (QuickPage) -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    Column(
+        Modifier.width(if (isWide) 232.dp else 80.dp).fillMaxHeight().verticalScroll(rememberScrollState()).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Row(Modifier.fillMaxWidth().padding(start = if (isWide) 4.dp else 0.dp, top = 4.dp, bottom = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+            ShapeIcon(Icons.Rounded.Lyrics, MaterialShapes.Cookie12Sided.toShape(), size = 48.dp)
+            if (isWide) Column(Modifier.padding(start = 12.dp)) {
+                Text(str("pref_lyrics_title"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                // The settings are those of one view, so say which.
+                Text(viewLabel, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+        pages.forEach { page ->
+            val isSelected = page == selected
+            val corner by animateDpAsState(if (isSelected) 28.dp else 14.dp, spring(0.6f, Spring.StiffnessMediumLow), label = "railCorner")
+            val item: @Composable () -> Unit = {
+                Surface(
+                    selected = isSelected,
+                    onClick = { onSelect(page) },
+                    shape = RoundedCornerShape(corner.coerceAtLeast(0.dp)),
+                    color = animatePaletteColor(isSelected, scheme.secondaryContainer, scheme.surfaceContainerLow, label = "railFill"),
+                    contentColor = animatePaletteColor(isSelected, scheme.onSecondaryContainer, scheme.onSurfaceVariant, label = "railInk"),
+                    modifier = Modifier.fillMaxWidth().height(52.dp),
+                ) {
+                    Row(
+                        Modifier.padding(horizontal = if (isWide) 16.dp else 0.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = if (isWide) Arrangement.spacedBy(14.dp) else Arrangement.Center,
+                    ) {
+                        Icon(page.icon, if (isWide) null else str(page.labelKey), Modifier.size(22.dp))
+                        if (isWide) Text(
+                            str(page.labelKey),
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            }
+            if (isWide) item() else Tip(str(page.labelKey)) { item() }
+        }
     }
-
-    val isCentral: Boolean get() = !isFullScreen && !isSidebar
-    val defaultFontSize: Float get() = pick(42f, 22f, 42f)
-    val defaultVerticalOffset: Float get() = pick(0.38f, 0.36f, 0.38f)
-    val maxLineSpacing: Float get() = pick(64f, 48f, 48f)
-    val maxHorizontalMargin: Float get() = pick(160f, 64f, 64f)
-
-    var font: LyricsFont
-        get() = pick(vm.lyricsFullScreenFont, vm.lyricsSidebarFont, vm.lyricsFont)
-        set(v) = pick({ vm.updateLyricsFullScreenFont(v) }, { vm.updateLyricsSidebarFont(v) }, { vm.updateLyricsFont(v) })()
-
-    var fontSize: Float
-        get() = pick(vm.lyricsFullScreenFontSize, vm.lyricsSidebarFontSize, vm.lyricsFontSize)
-        set(v) = pick({ vm.updateLyricsFullScreenFontSize(v) }, { vm.updateLyricsSidebarFontSize(v) }, { vm.updateLyricsFontSize(v) })()
-
-    var centralPosition: LyricsAlignment
-        get() = vm.lyricsCentralPosition
-        set(v) = vm.updateLyricsCentralPosition(v)
-
-    var alignment: LyricsAlignment
-        get() = pick(vm.lyricsFullScreenAlignment, vm.lyricsSidebarAlignment, vm.lyricsAlignment)
-        set(v) = pick({ vm.updateLyricsFullScreenAlignment(v) }, { vm.updateLyricsSidebarAlignment(v) }, { vm.updateLyricsAlignment(v) })()
-
-    var lineSpacing: Float
-        get() = pick(vm.lyricsFullScreenLineSpacing, vm.lyricsSidebarLineSpacing, vm.lyricsLineSpacing)
-        set(v) = pick({ vm.updateLyricsFullScreenLineSpacing(v) }, { vm.updateLyricsSidebarLineSpacing(v) }, { vm.updateLyricsLineSpacing(v) })()
-
-    var horizontalMargin: Float
-        get() = pick(vm.lyricsFullScreenHorizontalMargin, vm.lyricsSidebarHorizontalMargin, vm.lyricsHorizontalMargin)
-        set(v) = pick({ vm.updateLyricsFullScreenHorizontalMargin(v) }, { vm.updateLyricsSidebarHorizontalMargin(v) }, { vm.updateLyricsHorizontalMargin(v) })()
-
-    var verticalOffset: Float
-        get() = pick(vm.lyricsFullScreenVerticalOffset, vm.lyricsSidebarVerticalOffset, vm.lyricsVerticalOffset)
-        set(v) = pick({ vm.updateLyricsFullScreenVerticalOffset(v) }, { vm.updateLyricsSidebarVerticalOffset(v) }, { vm.updateLyricsVerticalOffset(v) })()
-
-    var activeScale: Float
-        get() = pick(vm.lyricsFullScreenActiveScale, vm.lyricsSidebarActiveScale, vm.lyricsActiveScale)
-        set(v) = pick({ vm.updateLyricsFullScreenActiveScale(v) }, { vm.updateLyricsSidebarActiveScale(v) }, { vm.updateLyricsActiveScale(v) })()
-
-    var lineBlur: Boolean
-        get() = pick(vm.lyricsFullScreenLineBlurEnabled, vm.lyricsSidebarLineBlurEnabled, vm.lyricsLineBlurEnabled)
-        set(v) = pick({ vm.updateLyricsFullScreenLineBlurEnabled(v) }, { vm.updateLyricsSidebarLineBlurEnabled(v) }, { vm.updateLyricsLineBlurEnabled(v) })()
-
-    var wordSync: Boolean
-        get() = pick(vm.lyricsFullScreenWordSyncEnabled, vm.lyricsSidebarWordSyncEnabled, vm.isWordSyncEnabled)
-        set(v) = pick({ vm.toggleFullScreenWordSync(v) }, { vm.toggleSidebarWordSync(v) }, { vm.toggleWordSync(v) })()
-
-    var appleEffect: Boolean
-        get() = pick(vm.lyricsFullScreenAppleMusicEffectEnabled, vm.lyricsSidebarAppleMusicEffectEnabled, vm.isAppleMusicEffectEnabled)
-        set(v) = pick({ vm.toggleFullScreenAppleMusicEffect(v) }, { vm.toggleSidebarAppleMusicEffect(v) }, { vm.toggleAppleMusicEffect(v) })()
-
-    var duetView: Boolean
-        get() = pick(vm.lyricsFullScreenDuetViewEnabled, vm.lyricsSidebarDuetViewEnabled, vm.isDuetViewEnabled)
-        set(v) = pick({ vm.toggleFullScreenDuetView(v) }, { vm.toggleSidebarDuetView(v) }, { vm.toggleDuetView(v) })()
-
-    var splitBackingVocals: Boolean
-        get() = pick(vm.lyricsFullScreenSplitBackingVocals, vm.lyricsSidebarSplitBackingVocals, vm.lyricsSplitBackingVocals)
-        set(v) = pick({ vm.updateLyricsFullScreenSplitBackingVocals(v) }, { vm.updateLyricsSidebarSplitBackingVocals(v) }, { vm.updateLyricsSplitBackingVocals(v) })()
-
-    var revealWords: Boolean
-        get() = pick(vm.lyricsFullScreenRevealWords, vm.lyricsSidebarRevealWords, vm.lyricsRevealWords)
-        set(v) = pick({ vm.updateLyricsFullScreenRevealWords(v) }, { vm.updateLyricsSidebarRevealWords(v) }, { vm.updateLyricsRevealWords(v) })()
-
-    var sweepEnabled: Boolean
-        get() = pick(vm.lyricsFullScreenSweepEnabled, vm.lyricsSidebarSweepEnabled, vm.lyricsSweepEnabled)
-        set(v) = pick({ vm.updateLyricsFullScreenSweepEnabled(v) }, { vm.updateLyricsSidebarSweepEnabled(v) }, { vm.updateLyricsSweepEnabled(v) })()
-
-    var instrumentalIndicator: com.alananasss.kittytune.data.local.InstrumentalIndicatorStyle
-        get() = pick(vm.lyricsFullScreenInstrumentalIndicatorStyle, vm.lyricsSidebarInstrumentalIndicatorStyle, vm.instrumentalIndicatorStyle)
-        set(v) = pick({ vm.updateLyricsFullScreenInstrumentalIndicatorStyle(v) }, { vm.updateLyricsSidebarInstrumentalIndicatorStyle(v) }, { vm.updateInstrumentalIndicatorStyle(v) })()
-
-    var lrcBounce: Boolean
-        get() = pick(vm.lyricsFullScreenLrcBounceEnabled, vm.lyricsSidebarLrcBounceEnabled, vm.lyricsLrcBounceEnabled)
-        set(v) = pick({ vm.updateLyricsFullScreenLrcBounceEnabled(v) }, { vm.updateLyricsSidebarLrcBounceEnabled(v) }, { vm.updateLyricsLrcBounceEnabled(v) })()
-
-    var bounceFactor: Float
-        get() = pick(vm.lyricsFullScreenBounceFactor, vm.lyricsSidebarBounceFactor, vm.lyricsBounceFactor)
-        set(v) = pick({ vm.updateLyricsFullScreenBounceFactor(v) }, { vm.updateLyricsSidebarBounceFactor(v) }, { vm.updateLyricsBounceFactor(v) })()
-
-    var glowFactor: Float
-        get() = pick(vm.lyricsFullScreenGlowFactor, vm.lyricsSidebarGlowFactor, vm.lyricsGlowFactor)
-        set(v) = pick({ vm.updateLyricsFullScreenGlowFactor(v) }, { vm.updateLyricsSidebarGlowFactor(v) }, { vm.updateLyricsGlowFactor(v) })()
-
-    var fillTransitionWidth: Float
-        get() = pick(vm.lyricsFullScreenFillTransitionWidth, vm.lyricsSidebarFillTransitionWidth, vm.lyricsFillTransitionWidth)
-        set(v) = pick({ vm.updateLyricsFullScreenFillTransitionWidth(v) }, { vm.updateLyricsSidebarFillTransitionWidth(v) }, { vm.updateLyricsFillTransitionWidth(v) })()
-
-    var romanization: Boolean
-        get() = pick(vm.lyricsFullScreenRomanizationEnabled, vm.lyricsSidebarRomanizationEnabled, vm.isRomanizationEnabled)
-        set(v) = pick({ vm.toggleFullScreenRomanization(v) }, { vm.toggleSidebarRomanization(v) }, { vm.toggleRomanization(v) })()
-
-    var translation: Boolean
-        get() = pick(vm.lyricsFullScreenTranslationEnabled, vm.lyricsSidebarTranslationEnabled, vm.isLyricsTranslationEnabled)
-        set(v) = pick({ vm.toggleFullScreenLyricsTranslation(v) }, { vm.toggleSidebarLyricsTranslation(v) }, { vm.toggleLyricsTranslation(v) })()
-
-    fun resetTypography() = vm.resetLyricsTypography(isFullScreen = isFullScreen, isSidebar = isSidebar)
 }
 
 @Composable
-private fun bgStyleLabel(style: FullPlayerBgStyle): String = when (style) {
-    FullPlayerBgStyle.APPLE_MUSIC -> str("full_player_bg_apple_music")
-    FullPlayerBgStyle.BLUR -> str("full_player_bg_blur")
-    FullPlayerBgStyle.GRADIENT -> str("full_player_bg_gradient")
-    FullPlayerBgStyle.PURE_BLACK -> str("full_player_bg_pure_black")
+private fun SearchField(query: String, onChange: (String) -> Unit, modifier: Modifier) {
+    val scheme = MaterialTheme.colorScheme
+    Surface(shape = CircleShape, color = scheme.surfaceContainerHigh, modifier = modifier.height(48.dp)) {
+        Row(Modifier.padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Rounded.Search, null, Modifier.size(20.dp), tint = scheme.onSurfaceVariant)
+            Spacer(Modifier.width(12.dp))
+            BasicTextField(
+                value = query,
+                onValueChange = onChange,
+                singleLine = true,
+                textStyle = MaterialTheme.typography.bodyLarge.copy(color = scheme.onSurface),
+                cursorBrush = SolidColor(scheme.primary),
+                modifier = Modifier.weight(1f).trackTextInput(),
+                decorationBox = { field ->
+                    Box(contentAlignment = Alignment.CenterStart) {
+                        if (query.isEmpty()) Text(str("quick_search"), style = MaterialTheme.typography.bodyLarge, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        field()
+                    }
+                },
+            )
+            if (query.isNotEmpty()) IconButton(onClick = { onChange("") }, shapes = IconButtonDefaults.shapes()) {
+                Icon(Icons.Rounded.Close, str("btn_clear"), Modifier.size(18.dp))
+            }
+        }
+    }
+}
+
+// ─── Pages ───────────────────────────────────────────────────────
+
+private val PAGE_PADDING = PaddingValues(start = 4.dp, end = 20.dp, top = 8.dp, bottom = 24.dp)
+
+/** What the panel is opened for, with nothing to look for. */
+@Composable
+private fun Essentials(viewModel: PlayerViewModel, knobs: ModeKnobs, actions: QuickActions, onFocusMode: (() -> Unit)?) {
+    ScrollableLazyColumn(contentPadding = PAGE_PADDING, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        item("sync") { QuickSync(viewModel) }
+        item("tiles") {
+            val tiles = listOf<@Composable (Modifier) -> Unit>(
+                { QuickTile(Icons.Rounded.Translate, str("quick_tile_translation"), knobs.translation, { knobs.translation = !knobs.translation }, it) },
+                { QuickTile(Icons.Rounded.SortByAlpha, str("quick_tile_pronunciation"), knobs.romanization, { knobs.romanization = !knobs.romanization }, it) },
+                { QuickTile(Icons.Rounded.Mic, str("quick_tile_words"), knobs.wordSync, { knobs.wordSync = !knobs.wordSync }, it) },
+                { QuickTile(Icons.Rounded.Groups, str("quick_tile_duet"), knobs.duetView, { knobs.duetView = !knobs.duetView }, it) },
+            )
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                tiles.chunked(if (LocalQuickIsWide.current) 4 else 2).forEach { row ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { row.forEach { it(Modifier.weight(1f)) } }
+                }
+            }
+        }
+        item("translation") {
+            AnimatedVisibility(knobs.translation) {
+                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    QuickLink(getSettingsShape(2, 0), Icons.Rounded.Language, str("pref_lyrics_translation_lang"), actions.languageName, actions.pickLanguage)
+                    QuickTranslationStatus(getSettingsShape(2, 1), Icons.Rounded.Lyrics, viewModel)
+                }
+            }
+        }
+        item("size") {
+            QuickSlider(
+                getSettingsShape(1, 0), Icons.Rounded.FormatSize, str("pref_lyrics_size"), null, knobs.fontSize, "${knobs.fontSize.roundToInt()} sp",
+                12f..100f, knobs.defaultFontSize, 43,
+            ) { knobs.fontSize = it }
+        }
+        item("actions") {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                PillButton(Icons.Rounded.ManageSearch, str("lyrics_manual_search"), Modifier.weight(1f), colors = tonalButton(), onClick = actions.searchLyrics)
+                if (onFocusMode != null) {
+                    PillButton(Icons.Rounded.DarkMode, str("screensaver_focus_mode"), Modifier.weight(1f), colors = tonalButton(), onClick = onFocusMode)
+                }
+            }
+        }
+    }
+}
+
+/** What a row opens, in the page's place. */
+internal enum class QuickOpened { LANGUAGE, SERVICE, SOURCE_ORDER }
+
+@Composable
+private fun OpenedPage(opened: QuickOpened, viewModel: PlayerViewModel, onBack: () -> Unit) {
+    CompositionLocalProvider(LocalIsInPanel provides true) {
+        ScrollableColumn(Modifier.fillMaxSize(), contentPadding = PAGE_PADDING) {
+            when (opened) {
+                QuickOpened.LANGUAGE -> TranslationLanguagePicker(viewModel, onDismiss = onBack)
+                QuickOpened.SERVICE -> TranslationSettingsPage(viewModel, horizontalPadding = 0.dp) {
+                    PanelPageTitle(str("translation_provider"), onBack)
+                }
+                QuickOpened.SOURCE_ORDER -> LyricsProviderOrderDialog(viewModel.playerPrefs, onDismiss = onBack, onOrderSaved = { viewModel.reloadLyrics() })
+            }
+        }
+    }
 }
 
 @Composable
-private fun infoAlignLabel(align: FullPlayerInfoAlign): String = when (align) {
-    FullPlayerInfoAlign.START -> str("full_player_align_left")
-    FullPlayerInfoAlign.CENTER -> str("full_player_align_centre")
-    FullPlayerInfoAlign.END -> str("full_player_align_right")
+private fun SettingsPage(page: QuickPage, entries: List<QuickEntry>) {
+    var isFineOpen by rememberSaveable(page) { mutableStateOf(false) }
+    val (fine, main) = entries.partition { it.isFine }
+    ScrollableLazyColumn(contentPadding = PAGE_PADDING, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        item("header") {
+            Row(Modifier.padding(start = 4.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                ShapeIcon(page.icon, page.shape.toShape(), size = 52.dp)
+                Spacer(Modifier.width(16.dp))
+                Text(str(page.labelKey), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+            }
+        }
+        sections(main)
+        if (fine.isNotEmpty()) {
+            item("fine") {
+                val turn by animateFloatAsState(if (isFineOpen) 180f else 0f, spring(0.6f, Spring.StiffnessMediumLow), label = "fine")
+                val scheme = MaterialTheme.colorScheme
+                Surface(
+                    onClick = { isFineOpen = !isFineOpen },
+                    shape = if (isFineOpen) getSettingsShape(fine.size + 1, 0) else getSettingsShape(1, 0),
+                    color = scheme.secondaryContainer,
+                    contentColor = scheme.onSecondaryContainer,
+                    modifier = Modifier.animateItem().fillMaxWidth().padding(top = 16.dp),
+                ) {
+                    Row(Modifier.padding(horizontal = 18.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Rounded.Tune, null, Modifier.size(22.dp))
+                        Text(str("quick_fine"), Modifier.weight(1f).padding(start = 16.dp), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                        Text(fine.size.toString(), style = MaterialTheme.typography.labelLarge)
+                        Icon(Icons.Rounded.ExpandMore, null, Modifier.padding(start = 8.dp).graphicsLayer { rotationZ = turn })
+                    }
+                }
+            }
+            if (isFineOpen) itemsIndexed(fine, key = { _, it -> it.key }) { index, entry ->
+                Box(Modifier.animateItem()) { entry.row(getSettingsShape(fine.size + 1, index + 1)) }
+            }
+        }
+    }
 }
 
 @Composable
-private fun heartSideLabel(side: FullPlayerHeartSide): String = when (side) {
-    FullPlayerHeartSide.START -> str("full_player_align_left")
-    FullPlayerHeartSide.END -> str("full_player_align_right")
+private fun SearchResults(found: List<QuickEntry>) {
+    if (found.isEmpty()) {
+        Column(Modifier.fillMaxSize(), Arrangement.spacedBy(16.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
+            val scheme = MaterialTheme.colorScheme
+            ShapeIcon(Icons.Rounded.SearchOff, MaterialShapes.Cookie7Sided.toShape(), scheme.secondaryContainer, scheme.onSecondaryContainer, 88.dp)
+            Text(str("settings_search_no_results"), style = MaterialTheme.typography.titleMedium)
+        }
+        return
+    }
+    ScrollableLazyColumn(contentPadding = PAGE_PADDING, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        found.groupBy { it.page }.forEach { (page, entries) ->
+            item("page-$page") { SettingsGroupTitle(str(page.labelKey), Modifier.animateItem()) }
+            group(entries)
+        }
+    }
 }
 
-@Composable
-private fun themeLabel(theme: com.alananasss.kittytune.data.local.FullPlayerTheme): String = when (theme) {
-    com.alananasss.kittytune.data.local.FullPlayerTheme.APPLE_MUSIC -> str("full_player_theme_apple_music")
-    com.alananasss.kittytune.data.local.FullPlayerTheme.SONORA -> str("full_player_theme_sonora")
-    com.alananasss.kittytune.data.local.FullPlayerTheme.MATERIAL_3 -> str("full_player_theme_material")
+private fun LazyListScope.sections(entries: List<QuickEntry>) {
+    entries.groupBy { it.section }.forEach { (section, rows) ->
+        if (section != null) item("section-$section") { SettingsGroupTitle(section, Modifier.animateItem()) }
+        group(rows)
+    }
 }
 
-@Composable
-private fun layoutLabel(layout: FullPlayerLayout): String = when (layout) {
-    FullPlayerLayout.LYRICS_RIGHT -> str("full_player_layout_right")
-    FullPlayerLayout.LYRICS_LEFT -> str("full_player_layout_left")
-    FullPlayerLayout.LYRICS_CENTRED -> str("full_player_layout_centred")
-    FullPlayerLayout.COVER_AND_LINE -> str("full_player_layout_single_line")
-}
-
-/** "3" rather than "3.0", and "2.5" when it is not whole. */
-private fun wheelLinesText(lines: Float): String {
-    val rounded = kotlin.math.round(lines * 2f) / 2f
-    return if (rounded % 1f == 0f) rounded.toInt().toString() else rounded.toString()
-}
-
-/** "1.25×", with a decimal only when there is one. */
-private fun autoScrollSpeedText(speed: Float): String {
-    val rounded = kotlin.math.round(speed * 100f) / 100f
-    return (if (rounded % 1f == 0f) rounded.toInt().toString() else rounded.toString()) + "×"
-}
+/** Rows that read as one block. A row that comes or goes moves the others aside. */
+private fun LazyListScope.group(rows: List<QuickEntry>) =
+    itemsIndexed(rows, key = { _, it -> it.key }) { index, entry ->
+        Box(Modifier.animateItem()) { entry.row(getSettingsShape(rows.size, index)) }
+    }

@@ -99,9 +99,10 @@ internal fun TranslationAutomaticSection(
     automatic: Boolean,
     steps: List<TranslationStep>,
     language: String,
+    horizontalPadding: androidx.compose.ui.unit.Dp,
     onOpen: (TranslationDialog, TranslationProvider?) -> Unit,
 ) {
-    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = horizontalPadding, vertical = 8.dp)) {
         SettingsGroupTitle(str("translation_group_service"))
         ModePicker(automatic)
         AnimatedVisibility(

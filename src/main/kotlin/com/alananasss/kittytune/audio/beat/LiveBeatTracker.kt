@@ -85,6 +85,8 @@ class LiveBeatTracker {
     /** Kick + snare bodies (<= 800 Hz): where the beats fall. Hats live on the offbeats. */
     private var beatFlux = FloatArray(0)
     private var loud = FloatArray(0)
+    /** How much bass each frame holds (up to about 150 Hz), for [bassLevel]. */
+    private var bass = FloatArray(0)
     private var lowBin = 3
     private var midBin = 18
     private var times = DoubleArray(0)
@@ -104,6 +106,7 @@ class LiveBeatTracker {
         flux = FloatArray(windowFrames)
         beatFlux = FloatArray(windowFrames)
         loud = FloatArray(windowFrames)
+        bass = FloatArray(windowFrames)
         val binHz = sampleRate.toFloat() / FFT
         lowBin = (150f / binHz).toInt().coerceAtLeast(1)
         midBin = (800f / binHz).toInt().coerceAtLeast(lowBin + 1)
@@ -154,10 +157,12 @@ class LiveBeatTracker {
         var sum = 0f
         var low = 0f
         var mid = 0f
+        var bassSum = 0f
         for (b in 0 until FFT / 2) {
             val mag = ln(1f + 10f * sqrt(re[b] * re[b] + im[b] * im[b]))
             val d = mag - prevMag[b]
             prevMag[b] = mag
+            if (b in 1..lowBin) bassSum += mag
             if (d > 0) {
                 sum += d
                 if (b <= lowBin) low += d else if (b <= midBin) mid += d
@@ -168,6 +173,7 @@ class LiveBeatTracker {
         // a kick only lights a few bins; scale it up so it outweighs the broadband hats
         beatFlux[head] = low * (FFT / 2f / (lowBin + 1)) * 0.25f + mid
         loud[head] = (hopSq / HOP).toFloat()
+        bass[head] = bassSum / lowBin
         // centre of the analysed window, in stream time
         times[head] = (framesSinceFlush - FFT / 2.0) * 1000.0 / sampleRate
         head = (head + 1) % windowFrames
@@ -297,6 +303,36 @@ class LiveBeatTracker {
         val ref = originMs + s.beatMs
         val k = kotlin.math.ceil((heard + minAheadMs - ref) / s.periodMs).toLong()
         return (ref + k * s.periodMs - heard).toLong() to k
+    }
+
+    /**
+     * How hard the bass is pushing at the sound being heard now, 0 to 1 against the last few seconds.
+     *
+     * Read from another thread while the audio one writes: a frame caught mid-write is one wrong value of a
+     * smoothed animation, which is not worth a lock on the audio thread.
+     */
+    fun bassLevel(playerPositionMs: Long): Float {
+        val levels = bass
+        val at = times
+        val size = levels.size
+        val count = min(filled, size)
+        if (count < 40 || at.size != size) return 0f
+        val heard = audibleStreamMs(playerPositionMs) - originMs
+        val newest = head
+        var level = -1f
+        var low = Float.MAX_VALUE
+        var high = 0f
+        for (back in 1..count) {
+            val i = (newest - back + size) % size
+            val v = levels[i]
+            if (level < 0f && at[i] <= heard) level = v
+            if (v < low) low = v
+            if (v > high) high = v
+        }
+        // A held drone or near silence has no beat to show.
+        if (level < 0f || high - low < 0.15f) return 0f
+        val x = ((level - low) / (high - low)).coerceIn(0f, 1f)
+        return x * x
     }
 
     // ---- tempo octave resolution, from the Android automix BeatAnalyzer (the desktop analyser

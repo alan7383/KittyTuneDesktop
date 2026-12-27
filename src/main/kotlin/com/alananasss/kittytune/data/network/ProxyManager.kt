@@ -192,6 +192,11 @@ object ProxyManager {
     @Volatile
     private var sharedClient: OkHttpClient? = null
 
+    /** Closes the connections no request is using: each keeps its TLS session, its buffers and a thread. */
+    fun closeIdleConnections() {
+        sharedClient?.connectionPool?.evictAll()
+    }
+
     suspend fun testProxyConnection(config: ProxyConfig): ProxyTestResult = withContext(Dispatchers.IO) {
         if (!config.isValid()) {
             return@withContext ProxyTestResult.Error("Invalid host or port")

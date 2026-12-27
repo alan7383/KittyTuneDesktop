@@ -21,8 +21,12 @@
     import androidx.compose.ui.unit.Dp
     import androidx.compose.ui.unit.dp
     
-    fun Modifier.fadingEdge(brush: Brush) = this
-        .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
+    /** [blendMode] is how the faded layer as a whole lands on what is behind it. */
+    fun Modifier.fadingEdge(brush: Brush, blendMode: BlendMode = BlendMode.SrcOver) = this
+        .graphicsLayer {
+            compositingStrategy = CompositingStrategy.Offscreen
+            this.blendMode = blendMode
+        }
         .drawWithContent {
             drawContent()
             drawRect(brush = brush, blendMode = BlendMode.DstIn)

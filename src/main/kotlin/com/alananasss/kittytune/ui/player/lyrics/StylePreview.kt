@@ -29,6 +29,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.skiaCanvas
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
@@ -50,10 +52,11 @@ internal fun <T> SketchChoices(
     selected: T,
     label: @Composable (T) -> String,
     onSelect: (T) -> Unit,
+    columns: Int = 2,
     sketch: @Composable (T) -> Unit,
 ) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        options.chunked(2).forEach { pair ->
+        options.chunked(columns).forEach { pair ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 pair.forEach { option ->
                     PreviewCard(
@@ -63,7 +66,7 @@ internal fun <T> SketchChoices(
                         modifier = Modifier.weight(1f),
                     ) { sketch(option) }
                 }
-                if (pair.size == 1) Spacer(Modifier.weight(1f))
+                repeat(columns - pair.size) { Spacer(Modifier.weight(1f)) }
             }
         }
     }
@@ -187,6 +190,44 @@ internal fun BackgroundSketch(style: FullPlayerBgStyle) {
                 drawMiniLyricPills(w, h, Color.White)
             }
         }
+    }
+}
+
+/** Each scene of the Apple Music background, drawn by the scene itself in the app's colours. */
+@Composable
+internal fun FluidSceneSketch(scene: com.alananasss.kittytune.data.local.FluidScene) {
+    val scheme = MaterialTheme.colorScheme
+    val colors = listOf(scheme.primary, scheme.tertiary, scheme.secondary, Color(0xFF14111D))
+    val painter = androidx.compose.runtime.remember { com.alananasss.kittytune.ui.player.FluidPainter() }
+    androidx.compose.runtime.DisposableEffect(painter) { onDispose { painter.close() } }
+    val sleeve = androidx.compose.runtime.remember(colors) { com.alananasss.kittytune.ui.player.sketchSleeve(colors) }
+    Canvas(Modifier.fillMaxSize()) {
+        // Drawn larger than it is and scaled down, so a whole screen fits in the sketch.
+        val zoom = 4f
+        val frame = com.alananasss.kittytune.ui.player.FluidFrame(
+            width = size.width * zoom, height = size.height * zoom, seconds = 6f, seed = 7,
+            look = com.alananasss.kittytune.data.local.FluidLook(scene = scene), pulse = 0f, colors = colors,
+            current = sleeve, previous = null, fade = 1f, density = zoom,
+        )
+        drawIntoCanvas {
+            val canvas = it.skiaCanvas
+            canvas.save()
+            canvas.scale(1f / zoom, 1f / zoom)
+            if (scene == com.alananasss.kittytune.data.local.FluidScene.ARTWORK) {
+                // The player blurs this scene in its own layer, so the sketch has to do it here.
+                val sigma = frame.height * 0.10f
+                org.jetbrains.skia.Paint().use { layer ->
+                    layer.imageFilter = org.jetbrains.skia.ImageFilter.makeBlur(sigma, sigma, org.jetbrains.skia.FilterTileMode.CLAMP)
+                    canvas.saveLayer(org.jetbrains.skia.Rect.makeWH(frame.width, frame.height), layer)
+                    painter.draw(canvas, frame)
+                    canvas.restore()
+                }
+            } else {
+                painter.draw(canvas, frame)
+            }
+            canvas.restore()
+        }
+        drawMiniLyricPills(size.width, size.height, Color.White)
     }
 }
 

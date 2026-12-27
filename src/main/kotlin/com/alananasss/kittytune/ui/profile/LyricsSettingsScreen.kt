@@ -305,7 +305,7 @@ import com.alananasss.kittytune.ui.common.Slider
             }
             LyricsModeSliderDialog(
                 title = str("pref_lyrics_fill_transition_title"),
-                valueText = "${currentValue.toInt()} dp",
+                valueText = "${(currentValue / 8f * 100).toInt()}%",
                 value = currentValue,
                 valueRange = 2f..24f,
                 steps = 10,
@@ -1198,6 +1198,26 @@ private fun LyricsModeGroup(
         title = str("pref_lyrics_effects_category"),
         items = listOf(
             { shape ->
+                // The same panel the gear in the lyrics opens, for this view: every look setting in one place.
+                var showAll by remember { mutableStateOf(false) }
+                if (showAll) {
+                    com.alananasss.kittytune.ui.player.lyrics.QuickLyricsSettingsDialog(
+                        viewModel = playerViewModel,
+                        isFullScreen = mode == LyricsSurfaceMode.FULLSCREEN,
+                        isSidebar = mode == LyricsSurfaceMode.SIDEBAR,
+                        onDismiss = { showAll = false },
+                    )
+                }
+                SettingsItem(
+                    shape = shape,
+                    title = str("lyrics_look_all"),
+                    highlightKey = "lyrics_look_all",
+                    icon = Icons.Rounded.AutoAwesome,
+                    subtitle = str("lyrics_look_all_desc"),
+                    onClick = { showAll = true },
+                )
+            },
+            { shape ->
                 SettingsItem(
                     shape = shape,
                     title = str("pref_lyrics_lrc_bounce_title"),
@@ -1241,7 +1261,7 @@ private fun LyricsModeGroup(
                     title = str("pref_lyrics_fill_transition_title"),
                     highlightKey = "pref_lyrics_fill_transition_title",
                     icon = Icons.Rounded.Gradient,
-                    subtitle = "${fillTransition.toInt()} dp",
+                    subtitle = "${(fillTransition / 8f * 100).toInt()}%",
                     onClick = onOpenFillTransitionDialog,
                 )
             },

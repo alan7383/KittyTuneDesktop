@@ -57,6 +57,22 @@ object NativeMemoryManager {
         }
     }
 
+    /**
+     * Linux native build: ends the process as soon as the shutdown hooks are done, without the C libraries' own
+     * cleanup. `exit` runs it while the other threads go on: a track being cached at that moment opened its stream
+     * with an OpenSSL already taken apart, and quitting ended in a segfault. What must be saved is, by the hooks.
+     */
+    internal fun skipNativeCleanupOnExit() {
+        if (!com.alananasss.kittytune.core.NativeImageFlag.ACTIVE || !com.alananasss.kittytune.core.isLinuxPlatform()) return
+        Runtime.getRuntime().addShutdownHook(Thread {
+            runCatching {
+                val c = com.sun.jna.NativeLibrary.getInstance("c")
+                // Registered last, so called first, with the exit status.
+                c.getFunction("on_exit").invokeInt(arrayOf(c.getFunction("_exit"), Pointer.NULL))
+            }
+        })
+    }
+
     /** `madvise(2)` on [length] bytes at [address]. Linux only; false when the kernel refused or there is no libc. */
     internal fun madvise(address: Long, length: Long, advice: Int): Boolean =
         libc?.madvise(Pointer(address), NativeLong(length), advice) == 0

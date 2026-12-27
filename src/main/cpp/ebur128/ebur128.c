@@ -60,7 +60,7 @@ typedef double filter_state[FILTER_STATE_SIZE];
 
 struct ebur128_state_internal {
   /** Filtered audio data (used as ring buffer). */
-  double* audio_data;
+  float* audio_data; /* KittyTune: float instead of double, half the size of a 3 s window (1 MB less) */
   /** Size of audio_data array. */
   size_t audio_data_frames;
   /** Current index for audio_data. */
@@ -462,8 +462,8 @@ ebur128_init(unsigned int channels, unsigned long samplerate, int mode) {
         (st->d->audio_data_frames + st->d->samples_in_100ms) -
         (st->d->audio_data_frames % st->d->samples_in_100ms);
   }
-  st->d->audio_data = (double*) malloc(st->d->audio_data_frames * st->channels *
-                                       sizeof(double));
+  st->d->audio_data = (float*) malloc(st->d->audio_data_frames * st->channels *
+                                       sizeof(float));
   CHECK_ERROR(!st->d->audio_data, 0, free_prev_true_peak)
   for (j = 0; j < st->d->audio_data_frames * st->channels; ++j) {
     st->d->audio_data[j] = 0.0;
@@ -622,7 +622,7 @@ static void ebur128_check_true_peak(ebur128_state* st, size_t frames) {
     static double scaling_factor =                                             \
         EBUR128_MAX(-((double) (min_scale)), (double) (max_scale));            \
                                                                                \
-    double* audio_data = st->d->audio_data + st->d->audio_data_index;          \
+    float* audio_data = st->d->audio_data + st->d->audio_data_index;           \
     size_t i, c;                                                               \
                                                                                \
     TURN_ON_FTZ                                                                \
@@ -663,12 +663,12 @@ static void ebur128_check_true_peak(ebur128_state* st, size_t frames) {
             st->d->a[2] * st->d->v[c][2] - /**/                                \
             st->d->a[3] * st->d->v[c][3] - /**/                                \
             st->d->a[4] * st->d->v[c][4];                                      \
-        audio_data[i * st->channels + c] = /**/                                \
+        audio_data[i * st->channels + c] = (float) ( /**/                      \
             st->d->b[0] * st->d->v[c][0] + /**/                                \
             st->d->b[1] * st->d->v[c][1] + /**/                                \
             st->d->b[2] * st->d->v[c][2] + /**/                                \
             st->d->b[3] * st->d->v[c][3] + /**/                                \
-            st->d->b[4] * st->d->v[c][4];                                      \
+            st->d->b[4] * st->d->v[c][4]);                                     \
         st->d->v[c][4] = st->d->v[c][3];                                       \
         st->d->v[c][3] = st->d->v[c][2];                                       \
         st->d->v[c][2] = st->d->v[c][1];                                       \
@@ -718,19 +718,19 @@ static int ebur128_calc_gating_block(ebur128_state* st,
     channel_sum = 0.0;
     if (st->d->audio_data_index < frames_per_block * st->channels) {
       for (i = 0; i < st->d->audio_data_index / st->channels; ++i) {
-        channel_sum += st->d->audio_data[i * st->channels + c] *
+        channel_sum += (double) st->d->audio_data[i * st->channels + c] *
                        st->d->audio_data[i * st->channels + c];
       }
       for (i = st->d->audio_data_frames -
                (frames_per_block - st->d->audio_data_index / st->channels);
            i < st->d->audio_data_frames; ++i) {
-        channel_sum += st->d->audio_data[i * st->channels + c] *
+        channel_sum += (double) st->d->audio_data[i * st->channels + c] *
                        st->d->audio_data[i * st->channels + c];
       }
     } else {
       for (i = st->d->audio_data_index / st->channels - frames_per_block;
            i < st->d->audio_data_index / st->channels; ++i) {
-        channel_sum += st->d->audio_data[i * st->channels + c] *
+        channel_sum += (double) st->d->audio_data[i * st->channels + c] *
                        st->d->audio_data[i * st->channels + c];
       }
     }
@@ -870,8 +870,8 @@ int ebur128_change_parameters(ebur128_state* st,
         (st->d->audio_data_frames + st->d->samples_in_100ms) -
         (st->d->audio_data_frames % st->d->samples_in_100ms);
   }
-  st->d->audio_data = (double*) malloc(st->d->audio_data_frames * st->channels *
-                                       sizeof(double));
+  st->d->audio_data = (float*) malloc(st->d->audio_data_frames * st->channels *
+                                       sizeof(float));
   CHECK_ERROR(!st->d->audio_data, EBUR128_ERROR_NOMEM, exit)
   for (j = 0; j < st->d->audio_data_frames * st->channels; ++j) {
     st->d->audio_data[j] = 0.0;
@@ -918,12 +918,12 @@ int ebur128_set_max_window(ebur128_state* st, unsigned long window) {
   }
 
   size_t new_audio_data_size;
-  if (safe_size_mul(new_audio_data_frames, st->channels * sizeof(double),
+  if (safe_size_mul(new_audio_data_frames, st->channels * sizeof(float),
                     &new_audio_data_size) != 0) {
     return EBUR128_ERROR_NOMEM;
   }
 
-  double* new_audio_data = (double*) malloc(new_audio_data_size);
+  float* new_audio_data = (float*) malloc(new_audio_data_size);
   CHECK_ERROR(!new_audio_data, EBUR128_ERROR_NOMEM, exit)
 
   st->d->window = window;

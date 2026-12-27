@@ -41,7 +41,9 @@ fun SyncedLineText(
     modifier: Modifier = Modifier,
     showTranslation: Boolean = true,
     activeScale: Float = 1.0f,
-    sweep: KaraokeSweepSpec? = null
+    sweep: KaraokeSweepSpec? = null,
+    glow: Float = 1f,
+    translationTextStyle: TextStyle = androidx.compose.material3.LocalTextStyle.current,
 ) {
     val scaleFactor = activeScale.coerceAtLeast(1.0f)
     val widthFraction = (1f / scaleFactor).coerceIn(0.5f, 1f)
@@ -90,7 +92,7 @@ fun SyncedLineText(
                     text = line.content,
                     style = textStyle.copy(
                         brush = brush,
-                        shadow = Shadow(color = sweep.brightColor.copy(alpha = 0.5f), blurRadius = sweepProgress * 20f)
+                        shadow = glowOf(sweep.brightColor, 0.5f, sweepProgress * 20f, glow)
                     ),
                     color = if (sweepDone) sweep.brightColor else textColor,
                     textAlign = tAlign,
@@ -115,6 +117,7 @@ fun SyncedLineText(
                 ) {
                     Text(
                         text = it,
+                        style = translationTextStyle,
                         color = textColor.copy(alpha = 0.6f),
                         textAlign = tAlign,
                         modifier = Modifier.fillMaxWidth(),

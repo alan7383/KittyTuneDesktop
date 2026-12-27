@@ -6,9 +6,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.height
@@ -62,7 +64,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
-import com.alananasss.kittytune.core.EscapableAlertDialog
 import com.alananasss.kittytune.core.openUrl
 import com.alananasss.kittytune.core.str
 import com.alananasss.kittytune.core.trackTextInput
@@ -80,6 +81,8 @@ import com.alananasss.kittytune.data.translation.TranslationStyle
 import com.alananasss.kittytune.data.translation.TranslationTrigger
 import com.alananasss.kittytune.data.translation.Translator
 import com.alananasss.kittytune.data.translation.TranslationException
+import com.alananasss.kittytune.ui.common.LocalIsInPanel
+import com.alananasss.kittytune.ui.common.PanelDialog
 import com.alananasss.kittytune.ui.common.SettingsGroup
 import com.alananasss.kittytune.ui.common.SettingsItem
 import com.alananasss.kittytune.ui.player.PlayerViewModel
@@ -89,9 +92,13 @@ import java.util.Locale
 
 internal enum class TranslationDialog { PROVIDER, ADD, KEY, SIGN_IN, ENDPOINT, MODEL, LANGUAGE, FORMALITY, PROMPT }
 
-/** Settings › Player and lyrics › Translation: who translates lyrics and comments, and how. One page for all of it. */
+/**
+ * Settings › Player and lyrics › Translation: who translates lyrics and comments, and how. One page for all of it.
+ *
+ * Inside a panel ([LocalIsInPanel]) what it opens takes its place, and [header] is only over the page itself.
+ */
 @Composable
-fun TranslationSettingsPage(playerViewModel: PlayerViewModel) {
+fun TranslationSettingsPage(playerViewModel: PlayerViewModel, horizontalPadding: Dp = 16.dp, header: @Composable () -> Unit = {}) {
     val config by TranslationSettings.config.collectAsState()
     val provider = config.provider
     var dialog by remember { mutableStateOf<TranslationDialog?>(null) }
@@ -108,7 +115,7 @@ fun TranslationSettingsPage(playerViewModel: PlayerViewModel) {
     var tested by remember(config) { mutableStateOf<TranslationOutcome?>(null) }
     val scope = rememberCoroutineScope()
 
-    when (dialog) {
+    val showDialog: @Composable (TranslationDialog?) -> Unit = { shown -> when (shown) {
         TranslationDialog.PROVIDER -> TranslationProviderDialog(str("translation_provider"), TranslationProvider.all, config.providerId, { dialog = null }) {
             TranslationSettings.selectProvider(it)
             dialog = null
@@ -133,161 +140,173 @@ fun TranslationSettingsPage(playerViewModel: PlayerViewModel) {
         TranslationDialog.FORMALITY -> FormalityDialog(config) { dialog = null }
         TranslationDialog.PROMPT -> PromptDialog(config) { dialog = null }
         null -> Unit
-    }
+    } }
+    val page: @Composable () -> Unit = {
+        header()
+        TranslationAutomaticSection(config.isAutomatic, steps, playerViewModel.lyricsTranslationLang, horizontalPadding, ::open)
 
-    TranslationAutomaticSection(config.isAutomatic, steps, playerViewModel.lyricsTranslationLang, ::open)
-
-    if (!config.isAutomatic) SettingsGroup(
-        items = buildList {
-            add { shape ->
-                SettingsItem(
-                    shape = shape,
-                    title = str("translation_provider"),
-                    subtitle = "${provider.label} · ${providerNote(provider)}",
-                    icon = Icons.Rounded.Translate,
-                    onClick = { open(TranslationDialog.PROVIDER) },
-                    highlightKey = "translation_provider",
-                )
-            }
-            if (provider.supportsSignIn) add { shape ->
-                SettingsItem(
-                    shape = shape,
-                    title = str("translation_signin"),
-                    subtitle = str("translation_signin_sub"),
-                    icon = Icons.Rounded.Login,
-                    onClick = { open(TranslationDialog.SIGN_IN) },
-                )
-            }
-            if (provider.takesKey) add { shape ->
-                SettingsItem(
-                    shape = shape,
-                    title = str("translation_key"),
-                    subtitle = when {
-                        config.apiKey.isNotBlank() -> str("translation_key_saved", config.apiKey.takeLast(4))
-                        provider.canTranslate("", config.model) -> str("translation_key_optional")
-                        else -> str("translation_key_missing")
-                    },
-                    icon = Icons.Rounded.Key,
-                    onClick = { open(TranslationDialog.KEY) },
-                    titleColor = if (config.isReady || provider.editableEndpoint) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.error,
-                )
-            }
-            if (provider.editableEndpoint) add { shape ->
-                SettingsItem(
-                    shape = shape,
-                    title = str("translation_endpoint"),
-                    subtitle = config.endpoint.ifBlank { str("translation_endpoint_missing") },
-                    icon = Icons.Rounded.Dns,
-                    onClick = { open(TranslationDialog.ENDPOINT) },
-                    titleColor = if (config.endpoint.isNotBlank()) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.error,
-                )
-            }
-            if (provider.isAi) add { shape ->
-                SettingsItem(
-                    shape = shape,
-                    title = str("translation_model"),
-                    subtitle = config.effectiveModel.ifBlank { str("translation_endpoint_missing") }.let { id ->
-                        provider.curatedModel(id)?.info?.name ?: id
-                    },
-                    icon = Icons.Rounded.AutoAwesome,
-                    onClick = { open(TranslationDialog.MODEL) },
-                )
-            }
-            add { shape ->
-                val result = tested
-                SettingsItem(
-                    shape = shape,
-                    title = str("translation_test"),
-                    subtitle = when {
-                        testing -> str("translation_test_running")
-                        result == null -> str("translation_test_sub")
-                        result.failure != null -> str(result.failure.messageKey, provider.label)
-                        else -> str("translation_test_ok", result.lines.values.firstOrNull().orEmpty())
-                    },
-                    icon = Icons.Rounded.NetworkCheck,
-                    onClick = {
-                        if (!testing) {
-                            testing = true
-                            scope.launch {
-                                tested = Translator.test(playerViewModel.lyricsTranslationLang)
-                                testing = false
+        if (!config.isAutomatic) SettingsGroup(
+            horizontalPadding = horizontalPadding,
+            items = buildList {
+                add { shape ->
+                    SettingsItem(
+                        shape = shape,
+                        title = str("translation_provider"),
+                        subtitle = "${provider.label} · ${providerNote(provider)}",
+                        icon = Icons.Rounded.Translate,
+                        onClick = { open(TranslationDialog.PROVIDER) },
+                        highlightKey = "translation_provider",
+                    )
+                }
+                if (provider.supportsSignIn) add { shape ->
+                    SettingsItem(
+                        shape = shape,
+                        title = str("translation_signin"),
+                        subtitle = str("translation_signin_sub"),
+                        icon = Icons.Rounded.Login,
+                        onClick = { open(TranslationDialog.SIGN_IN) },
+                    )
+                }
+                if (provider.takesKey) add { shape ->
+                    SettingsItem(
+                        shape = shape,
+                        title = str("translation_key"),
+                        subtitle = when {
+                            config.apiKey.isNotBlank() -> str("translation_key_saved", config.apiKey.takeLast(4))
+                            provider.canTranslate("", config.model) -> str("translation_key_optional")
+                            else -> str("translation_key_missing")
+                        },
+                        icon = Icons.Rounded.Key,
+                        onClick = { open(TranslationDialog.KEY) },
+                        titleColor = if (config.isReady || provider.editableEndpoint) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.error,
+                    )
+                }
+                if (provider.editableEndpoint) add { shape ->
+                    SettingsItem(
+                        shape = shape,
+                        title = str("translation_endpoint"),
+                        subtitle = config.endpoint.ifBlank { str("translation_endpoint_missing") },
+                        icon = Icons.Rounded.Dns,
+                        onClick = { open(TranslationDialog.ENDPOINT) },
+                        titleColor = if (config.endpoint.isNotBlank()) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.error,
+                    )
+                }
+                if (provider.isAi) add { shape ->
+                    SettingsItem(
+                        shape = shape,
+                        title = str("translation_model"),
+                        subtitle = config.effectiveModel.ifBlank { str("translation_endpoint_missing") }.let { id ->
+                            provider.curatedModel(id)?.info?.name ?: id
+                        },
+                        icon = Icons.Rounded.AutoAwesome,
+                        onClick = { open(TranslationDialog.MODEL) },
+                    )
+                }
+                add { shape ->
+                    val result = tested
+                    SettingsItem(
+                        shape = shape,
+                        title = str("translation_test"),
+                        subtitle = when {
+                            testing -> str("translation_test_running")
+                            result == null -> str("translation_test_sub")
+                            result.failure != null -> str(result.failure.messageKey, provider.label)
+                            else -> str("translation_test_ok", result.lines.values.firstOrNull().orEmpty())
+                        },
+                        icon = Icons.Rounded.NetworkCheck,
+                        onClick = {
+                            if (!testing) {
+                                testing = true
+                                scope.launch {
+                                    tested = Translator.test(playerViewModel.lyricsTranslationLang)
+                                    testing = false
+                                }
                             }
-                        }
-                    },
-                    highlightKey = "translation_test",
-                )
-            }
-        },
-    )
+                        },
+                        highlightKey = "translation_test",
+                    )
+                }
+            },
+        )
 
-    SettingsGroup(
-        title = str("translation_group_options"),
-        items = buildList {
-            add { shape ->
-                SettingsItem(
-                    shape = shape,
-                    title = str("translation_language"),
-                    subtitle = TranslationLanguages.nameOf(playerViewModel.lyricsTranslationLang),
-                    icon = Icons.Rounded.Language,
-                    onClick = { open(TranslationDialog.LANGUAGE) },
-                    highlightKey = "translation_language",
-                )
-            }
-            add { shape ->
-                SettingsItem(
-                    shape = shape,
-                    title = str("translation_auto"),
-                    subtitle = str("translation_auto_sub"),
-                    icon = Icons.Rounded.Bolt,
-                    hasSwitch = true,
-                    switchState = config.trigger == TranslationTrigger.AUTOMATIC,
-                    onSwitchChange = { TranslationSettings.setTrigger(if (it) TranslationTrigger.AUTOMATIC else TranslationTrigger.MANUAL) },
-                    highlightKey = "translation_auto",
-                )
-            }
-            add { shape ->
-                SettingsItem(
-                    shape = shape,
-                    title = str("translation_prefer_source"),
-                    subtitle = str("translation_prefer_source_sub"),
-                    icon = Icons.Rounded.Lyrics,
-                    hasSwitch = true,
-                    switchState = config.preferSource,
-                    onSwitchChange = { TranslationSettings.setPreferSource(it) },
-                    highlightKey = "translation_prefer_source",
-                )
-            }
-            if (services.any { it.id == TranslationProvider.DEEPL || it.id == TranslationProvider.DEEPL_FREE }) add { shape ->
-                SettingsItem(
-                    shape = shape,
-                    title = str("translation_formality"),
-                    subtitle = formalityLabel(config.formality),
-                    icon = Icons.Rounded.Tune,
-                    onClick = { open(TranslationDialog.FORMALITY) },
-                )
-            }
-            if (services.any { it.isAi }) add { shape ->
-                SettingsItem(
-                    shape = shape,
-                    title = str("translation_pronunciation"),
-                    subtitle = str("translation_pronunciation_sub"),
-                    icon = Icons.Rounded.RecordVoiceOver,
-                    hasSwitch = true,
-                    switchState = config.style == TranslationStyle.PRONUNCIATION,
-                    onSwitchChange = { TranslationSettings.setStyle(if (it) TranslationStyle.PRONUNCIATION else TranslationStyle.MEANING) },
-                )
-            }
-            if (services.any { it.isAi }) add { shape ->
-                SettingsItem(
-                    shape = shape,
-                    title = str("translation_prompt"),
-                    subtitle = str(if (config.prompt.isBlank()) "translation_prompt_default" else "translation_prompt_custom"),
-                    icon = Icons.Rounded.EditNote,
-                    onClick = { open(TranslationDialog.PROMPT) },
-                )
-            }
-        },
-    )
+        SettingsGroup(
+            horizontalPadding = horizontalPadding,
+            title = str("translation_group_options"),
+            items = buildList {
+                add { shape ->
+                    SettingsItem(
+                        shape = shape,
+                        title = str("translation_language"),
+                        subtitle = TranslationLanguages.nameOf(playerViewModel.lyricsTranslationLang),
+                        icon = Icons.Rounded.Language,
+                        onClick = { open(TranslationDialog.LANGUAGE) },
+                        highlightKey = "translation_language",
+                    )
+                }
+                add { shape ->
+                    SettingsItem(
+                        shape = shape,
+                        title = str("translation_auto"),
+                        subtitle = str("translation_auto_sub"),
+                        icon = Icons.Rounded.Bolt,
+                        hasSwitch = true,
+                        switchState = config.trigger == TranslationTrigger.AUTOMATIC,
+                        onSwitchChange = { TranslationSettings.setTrigger(if (it) TranslationTrigger.AUTOMATIC else TranslationTrigger.MANUAL) },
+                        highlightKey = "translation_auto",
+                    )
+                }
+                add { shape ->
+                    SettingsItem(
+                        shape = shape,
+                        title = str("translation_prefer_source"),
+                        subtitle = str("translation_prefer_source_sub"),
+                        icon = Icons.Rounded.Lyrics,
+                        hasSwitch = true,
+                        switchState = config.preferSource,
+                        onSwitchChange = { TranslationSettings.setPreferSource(it) },
+                        highlightKey = "translation_prefer_source",
+                    )
+                }
+                if (services.any { it.id == TranslationProvider.DEEPL || it.id == TranslationProvider.DEEPL_FREE }) add { shape ->
+                    SettingsItem(
+                        shape = shape,
+                        title = str("translation_formality"),
+                        subtitle = formalityLabel(config.formality),
+                        icon = Icons.Rounded.Tune,
+                        onClick = { open(TranslationDialog.FORMALITY) },
+                    )
+                }
+                if (services.any { it.isAi }) add { shape ->
+                    SettingsItem(
+                        shape = shape,
+                        title = str("translation_pronunciation"),
+                        subtitle = str("translation_pronunciation_sub"),
+                        icon = Icons.Rounded.RecordVoiceOver,
+                        hasSwitch = true,
+                        switchState = config.style == TranslationStyle.PRONUNCIATION,
+                        onSwitchChange = { TranslationSettings.setStyle(if (it) TranslationStyle.PRONUNCIATION else TranslationStyle.MEANING) },
+                    )
+                }
+                if (services.any { it.isAi }) add { shape ->
+                    SettingsItem(
+                        shape = shape,
+                        title = str("translation_prompt"),
+                        subtitle = str(if (config.prompt.isBlank()) "translation_prompt_default" else "translation_prompt_custom"),
+                        icon = Icons.Rounded.EditNote,
+                        onClick = { open(TranslationDialog.PROMPT) },
+                    )
+                }
+            },
+        )
+    }
+    if (LocalIsInPanel.current) {
+        AnimatedContent(dialog, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "translationPage") { shown ->
+            Column { if (shown != null) showDialog(shown) else page() }
+        }
+    } else {
+        showDialog(dialog)
+        page()
+    }
 }
 
 /** Who translates, for the rows that lead here. */
@@ -317,7 +336,10 @@ private fun formalityLabel(formality: Formality): String = str(
 )
 
 @Composable
-private fun CancelButton(onClick: () -> Unit) = TextButton(onClick = onClick) { Text(str("btn_cancel")) }
+private fun CancelButton(onClick: () -> Unit) {
+    // A page of a panel has its way back at the top.
+    if (!LocalIsInPanel.current) TextButton(onClick = onClick) { Text(str("btn_cancel")) }
+}
 
 @Composable
 private fun ChoiceItem(title: String, selected: Boolean, subtitle: String? = null, onClick: () -> Unit) {
@@ -338,10 +360,11 @@ private fun ChoiceItem(title: String, selected: Boolean, subtitle: String? = nul
 @Composable
 private fun ScrollableDialogList(maxHeight: Dp, content: LazyListScope.() -> Unit) {
     val listState = rememberLazyListState()
-    val container = MaterialTheme.colorScheme.surfaceContainerHigh
+    val isInPanel = LocalIsInPanel.current
+    val container = if (isInPanel) MaterialTheme.colorScheme.surfaceContainerLow else MaterialTheme.colorScheme.surfaceContainerHigh
     val more by remember { derivedStateOf { listState.canScrollForward } }
     val up by remember { derivedStateOf { listState.canScrollBackward } }
-    Box(Modifier.fillMaxWidth().heightIn(max = maxHeight)) {
+    Box(Modifier.fillMaxWidth().heightIn(max = if (isInPanel) maxOf(maxHeight, 460.dp) else maxHeight)) {
         LazyColumn(Modifier.fillMaxWidth(), state = listState, content = content)
         AnimatedVisibility(up, enter = fadeIn(), exit = fadeOut(), modifier = Modifier.align(Alignment.TopCenter)) {
             Box(Modifier.fillMaxWidth().height(20.dp).background(Brush.verticalGradient(listOf(container, Color.Transparent))))
@@ -365,9 +388,9 @@ private fun TranslationProviderDialog(
     onDismiss: () -> Unit,
     onPick: (TranslationProvider) -> Unit,
 ) {
-    EscapableAlertDialog(
+    PanelDialog(
         onDismissRequest = onDismiss,
-        title = { Text(title) },
+        title = title,
         text = {
             ScrollableDialogList(460.dp) {
                 ProviderGroup.entries.filter { group -> providers.any { it.group == group } }.forEach { group ->
@@ -400,9 +423,9 @@ private fun TranslationProviderDialog(
 @Composable
 private fun ApiKeyDialog(config: TranslationConfig, onDismiss: () -> Unit) {
     var key by remember { mutableStateOf(config.apiKey) }
-    EscapableAlertDialog(
+    PanelDialog(
         onDismissRequest = onDismiss,
-        title = { Text("${str("translation_key")} · ${config.provider.label}") },
+        title = "${str("translation_key")} · ${config.provider.label}",
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(str("translation_key_note"), style = MaterialTheme.typography.bodySmall)
@@ -436,9 +459,9 @@ private fun OpenRouterDialog(onDismiss: () -> Unit) {
     var working by remember { mutableStateOf(false) }
     var failure by remember { mutableStateOf<TranslationFailure?>(null) }
     val scope = rememberCoroutineScope()
-    EscapableAlertDialog(
+    PanelDialog(
         onDismissRequest = onDismiss,
-        title = { Text(str("translation_signin")) },
+        title = str("translation_signin"),
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(str("translation_signin_steps"))
@@ -492,9 +515,9 @@ private fun EndpointDialog(config: TranslationConfig, onDismiss: () -> Unit) {
         AiProtocol.ANTHROPIC -> "https://example.com/v1/messages"
         AiProtocol.GEMINI -> "https://example.com/v1beta/models/{model}:generateContent"
     }
-    EscapableAlertDialog(
+    PanelDialog(
         onDismissRequest = onDismiss,
-        title = { Text(str("translation_endpoint")) },
+        title = str("translation_endpoint"),
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(str("translation_endpoint_note", example), style = MaterialTheme.typography.bodySmall)
@@ -537,9 +560,9 @@ private fun ModelDialog(config: TranslationConfig, onDismiss: () -> Unit) {
         onDismiss()
     }
 
-    EscapableAlertDialog(
+    PanelDialog(
         onDismissRequest = onDismiss,
-        title = { Text("${str("translation_model")} · ${config.provider.label}") },
+        title = "${str("translation_model")} · ${config.provider.label}",
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
@@ -587,9 +610,9 @@ private fun priceOf(model: AiModelInfo): String? {
 
 @Composable
 private fun FormalityDialog(config: TranslationConfig, onDismiss: () -> Unit) {
-    EscapableAlertDialog(
+    PanelDialog(
         onDismissRequest = onDismiss,
-        title = { Text(str("translation_formality")) },
+        title = str("translation_formality"),
         text = {
             Column {
                 Formality.entries.forEach { formality ->
@@ -607,9 +630,9 @@ private fun FormalityDialog(config: TranslationConfig, onDismiss: () -> Unit) {
 @Composable
 private fun PromptDialog(config: TranslationConfig, onDismiss: () -> Unit) {
     var prompt by remember { mutableStateOf(config.prompt.ifBlank { Translator.DEFAULT_PROMPT }) }
-    EscapableAlertDialog(
+    PanelDialog(
         onDismissRequest = onDismiss,
-        title = { Text(str("translation_prompt")) },
+        title = str("translation_prompt"),
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(str("translation_prompt_note"), style = MaterialTheme.typography.bodySmall)
@@ -636,9 +659,9 @@ fun TranslationLanguagePicker(playerViewModel: PlayerViewModel, onDismiss: () ->
     val system = Locale.getDefault().language
     val languages = remember(system) { TranslationLanguages.choices(system) }
     var search by remember { mutableStateOf("") }
-    EscapableAlertDialog(
+    PanelDialog(
         onDismissRequest = onDismiss,
-        title = { Text(str("pref_lyrics_translation_lang")) },
+        title = str("pref_lyrics_translation_lang"),
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(

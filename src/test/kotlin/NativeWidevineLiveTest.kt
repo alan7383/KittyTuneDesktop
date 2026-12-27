@@ -27,8 +27,9 @@ import java.util.concurrent.TimeUnit
  *
  * Usage:
  * ```
- * KITTYTUNE_DRM_LIVE=1 ./gradlew :test --tests "*NativeWidevineLiveTest*"
+ * KITTYTUNE_WIDEVINE_CDM=<libwidevinecdm.so of a browser> KITTYTUNE_DRM_LIVE=1 ./gradlew :test --rerun --tests "*NativeWidevineLiveTest*"
  * ```
+ * The tests have a home directory of their own, where no browser is found: hence the path.
  */
 class NativeWidevineLiveTest {
 
@@ -49,7 +50,7 @@ class NativeWidevineLiveTest {
         assumeTrue("no Widevine CDM on this machine", NativeWidevineCdm.installIfAvailable())
         println("[live] using CDM: ${NativeWidevineCdm.currentCdmPath}")
 
-        val clientId = System.getenv("SC_CLIENT_ID") ?: "2yeWkbX88QhTzS3OtZp8cLGaJRrOAWwF"
+        val clientId = System.getenv("SC_CLIENT_ID") ?: com.alananasss.kittytune.utils.Config.OFFICIAL_CLIENT_ID
 
         // 1. Resolve a track that only exists as CENC-encrypted HLS.
         val track = JSONObject(
@@ -123,7 +124,7 @@ class NativeWidevineLiveTest {
         assumeTrue("set KITTYTUNE_DRM_LIVE=1 to run", System.getenv("KITTYTUNE_DRM_LIVE") == "1")
         assumeTrue("no Widevine CDM on this machine", NativeWidevineCdm.installIfAvailable())
 
-        val clientId = System.getenv("SC_CLIENT_ID") ?: "2yeWkbX88QhTzS3OtZp8cLGaJRrOAWwF"
+        val clientId = System.getenv("SC_CLIENT_ID") ?: com.alananasss.kittytune.utils.Config.OFFICIAL_CLIENT_ID
         val track = JSONObject(
             get("https://api-v2.soundcloud.com/resolve?url=https%3A%2F%2Fsoundcloud.com%2Fbladee1000%2Fit-girl&client_id=$clientId")
         )
@@ -200,6 +201,29 @@ class NativeWidevineLiveTest {
         val second: Boolean = kotlinx.coroutines.runBlocking { DrmSelfTest.run { _: String -> } }
         assertTrue("the first session should decrypt real audio", first)
         assertTrue("the second session should decrypt real audio too", second)
+    }
+
+    /**
+     * The module is unloaded when idle, on Linux. It has to license and decrypt just the same when it comes back, and
+     * the threads that used it must be able to end once it is gone.
+     */
+    @Test(timeout = 240_000)
+    fun theModuleWorksAgainAfterBeingUnloaded() {
+        assumeTrue("set KITTYTUNE_DRM_LIVE=1 to run", System.getenv("KITTYTUNE_DRM_LIVE") == "1")
+        assumeTrue("the module is only unloaded on Linux", com.alananasss.kittytune.core.isLinuxPlatform())
+        assumeTrue("no Widevine CDM on this machine", NativeWidevineCdm.installIfAvailable())
+        fun isLoaded() = File("/proc/self/maps").readText().contains("libwidevinecdm")
+        com.alananasss.kittytune.data.drm.SoundCloudDrm.clearCache()
+        repeat(3) { round ->
+            var decrypted = false
+            Thread { decrypted = kotlinx.coroutines.runBlocking { DrmSelfTest.run { _: String -> } } }.apply { start(); join() }
+            assertTrue("round $round should decrypt real audio", decrypted)
+            assertTrue("the module should be loaded after a round", isLoaded())
+            (com.alananasss.kittytune.data.drm.WidevineCdmRegistry.current() as NativeWidevineCdm).putAway()
+            (NativeWidevineCdm.secondaryCdm() as NativeWidevineCdm).putAway()
+            assertEquals("the module should be unloaded after round $round", false, isLoaded())
+        }
+        println("[live] three rounds, unloaded after each")
     }
 
     private fun ByteArray.containsAscii(token: String): Boolean {

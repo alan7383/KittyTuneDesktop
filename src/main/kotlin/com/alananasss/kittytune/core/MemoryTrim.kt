@@ -4,8 +4,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
-import coil3.PlatformContext
-import coil3.SingletonImageLoader
 import com.alananasss.kittytune.utils.Logger
 import com.sun.management.HotSpotDiagnosticMXBean
 import java.lang.management.ManagementFactory
@@ -74,7 +72,11 @@ private const val POLL_INTERVAL_MS = 1_000L
  */
 fun releaseMemoryNow() {
     Logger.i("MemoryTrim", "Window put away: releasing memory")
-    SingletonImageLoader.get(PlatformContext.INSTANCE).memoryCache?.clear()
+    // Again even if the app was left before: closing the window has just freed what they were kept for.
+    runCatching {
+        StartupTrim.releaseCaches()
+        StartupTrim.releaseIdleResources()
+    }.onFailure { Logger.w("MemoryTrim", "Could not release every cache: ${it.message}") }
     if (NativeImageFlag.ACTIVE) {
         NativeHeapTuning.shrinkYoungGeneration()
         val committedBefore = if (Logger.isDebug) committedHeapMiB() else null
@@ -140,6 +142,8 @@ private object WorkingSet {
                 // Reclaim native buffers freed by Cleaners / JavaCPP once the concurrent GC settles.
                 com.alananasss.kittytune.utils.NativeMemoryManager.trim()
                 LinuxWorkingSet.release()
+                val worker = Thread.currentThread()
+                LinuxWorkingSet.pageOut { !worker.isInterrupted } // interrupted when the window is shown again
             }
         }, "working-set-trim").apply { isDaemon = true; start() }
     }

@@ -1,6 +1,7 @@
 package com.alananasss.kittytune.ui.player
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -11,14 +12,18 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.skiaCanvas
 import androidx.compose.ui.graphics.graphicsLayer
+import com.alananasss.kittytune.data.local.FluidLook
+import com.alananasss.kittytune.data.local.FluidScene
 import coil3.BitmapImage
 import coil3.PlatformContext
 import coil3.SingletonImageLoader
@@ -31,9 +36,6 @@ import org.intellij.lang.annotations.Language
 import org.jetbrains.skia.FilterTileMode
 import org.jetbrains.skia.Image
 import org.jetbrains.skia.ImageFilter
-import org.jetbrains.skia.Paint
-import org.jetbrains.skia.Rect
-import org.jetbrains.skia.RuntimeEffect
 import org.jetbrains.skia.RuntimeShaderBuilder
 import org.jetbrains.skia.SamplingMode
 import org.jetbrains.skia.Shader
@@ -175,14 +177,6 @@ internal val FLUID_SKSL = """
     }
 """.trimIndent()
 
-private val fluidEffect: RuntimeEffect? by lazy {
-    try {
-        RuntimeEffect.makeForShader(FLUID_SKSL)
-    } catch (_: Exception) {
-        null
-    }
-}
-
 /** One copy of the sleeve in the stack: where its centre is, how wide its square is, how far it has turned. */
 internal data class FluidCopy(
     val centreX: Float,
@@ -270,8 +264,8 @@ private const val FLOW_SPEED = 2.5f
  * is chroma about the mean at 2.2 — a lot, and deliberately so. `brightness(0.6)` and `contrast(0.3)`
  * follow, in that order, because the order is what makes the result dark *and* still coloured.
  */
-private const val SATURATION = 2.2f
-private const val BRIGHTNESS = 0.6f
+internal const val SATURATION = 2.2f
+internal const val BRIGHTNESS = 0.6f
 private const val CONTRAST = 0.3f
 
 /**
@@ -326,7 +320,14 @@ internal class FluidTexture(
     val shader: Shader,
     val width: Float,
     val height: Float,
-)
+) {
+    /** What the mesh scene reads instead of the picture; made the first time that scene asks. */
+    val melted: Pair<Image, Shader> by lazy { meltSleeve(image) }
+
+    /** Its own sheet for each sleeve, so a new record is a new landscape and not the last one repainted. */
+    val meshSeed = Random.nextInt()
+    val mesh by lazy { FluidMesh(meshSeed) }
+}
 
 /**
  * The last few sleeves, keyed by URL.
@@ -394,6 +395,8 @@ internal fun RuntimeShaderBuilder.setFluidUniforms(
     current: FluidTexture,
     previous: FluidTexture,
     fade: Float,
+    look: FluidLook = FluidLook.DEFAULT,
+    pulse: Float = 0f,
 ) {
     val copies = fluidCopies(width, height, seconds, seed)
     child("curArt", current.shader)
@@ -401,7 +404,9 @@ internal fun RuntimeShaderBuilder.setFluidUniforms(
     uniform("curArtSize", current.width, current.height)
     uniform("prevArtSize", previous.width, previous.height)
     uniform("fade", fade)
-    uniform("sides", copies[0].side, copies[1].side, copies[2].side, copies[3].side)
+    // The bass swells the three copies that travel; the ground under them has to keep covering the canvas.
+    val swell = 1f + 0.22f * pulse
+    uniform("sides", copies[0].side, copies[1].side * swell, copies[2].side * swell, copies[3].side * swell)
     uniform("angles", copies[0].angle, copies[1].angle, copies[2].angle, copies[3].angle)
     // Written out rather than looped over an index: this runs 30 times a second, and building the four
     // uniform names each time would be the only allocation in the frame.
@@ -413,35 +418,38 @@ internal fun RuntimeShaderBuilder.setFluidUniforms(
     uniform("twistA", width * 0.25f, height)
     uniform("twistB", width * 0.75f, 0f)
     uniform("twistRadius", (maxOf(width, height) + minOf(width, height)) / 2f * TWIST_REACH)
-    uniform("twistAngle", TWIST_ANGLE)
-    uniform("saturation", SATURATION)
-    uniform("brightness", BRIGHTNESS)
+    uniform("twistAngle", TWIST_ANGLE * look.shape * (1f + 0.12f * pulse))
+    uniform("saturation", SATURATION * look.saturation)
+    uniform("brightness", BRIGHTNESS * look.brightness)
     uniform("contrast", CONTRAST)
 }
 
 /** How hard to blur a canvas this size. See [BLUR_FRACTION] for why it is a fraction and not pixels. */
-internal fun fluidBlurSigma(width: Float, height: Float): Float =
-    (minOf(width, height) * BLUR_FRACTION).coerceIn(BLUR_SIGMA_MIN, BLUR_SIGMA_MAX)
+internal fun fluidBlurSigma(width: Float, height: Float, amount: Float = 1f): Float =
+    (minOf(width, height) * BLUR_FRACTION).coerceIn(BLUR_SIGMA_MIN, BLUR_SIGMA_MAX) * amount
 
 /**
- * The background itself: four copies of [artworkUrl], turning, twisted and blurred past recognition.
+ * The background itself: [artworkUrl] drawn the way [look] says.
  *
  * [fallback] holds the screen until the sleeve has been fetched and decoded, and keeps it for good if the
- * shader will not compile on this machine's driver or if the track has no artwork at all. It is dropped the
- * moment the real thing is opaque, so nothing keeps animating underneath something that hides it.
+ * shader will not compile on this machine's driver or if the track has no artwork at all.
+ *
+ * [colors] are the sleeve's own shades, for the scenes made of colours rather than of the picture. [bass] is how
+ * hard the low end is pushing right now, 0 to 1, asked once a frame.
  */
 @Composable
-fun FluidArtworkBackground(
+internal fun FluidArtworkBackground(
     artworkUrl: String?,
     modifier: Modifier = Modifier,
     playing: () -> Boolean = { true },
+    look: FluidLook = FluidLook.DEFAULT,
+    colors: List<Color> = emptyList(),
+    lyricsShown: Boolean = false,
+    bass: () -> Float = { 0f },
     fallback: @Composable () -> Unit,
 ) {
-    val effect = fluidEffect
-    if (effect == null) {
-        Box(modifier) { fallback() }
-        return
-    }
+    val painter = remember { FluidPainter() }
+    DisposableEffect(painter) { onDispose { painter.close() } }
 
     var current by remember { mutableStateOf<FluidTexture?>(null) }
     var previous by remember { mutableStateOf<FluidTexture?>(null) }
@@ -454,16 +462,7 @@ fun FluidArtworkBackground(
     val seed = remember { Random.nextInt() }
 
     LaunchedEffect(artworkUrl) {
-        val url = artworkUrl?.takeIf { it.isNotBlank() }
-        if (url == null) {
-            if (current != null) {
-                appear.animateTo(0f, tween(CROSSFADE_MS))
-                current = null
-                previous = null
-            }
-            return@LaunchedEffect
-        }
-        val texture = loadTexture(url)
+        val texture = artworkUrl?.takeIf { it.isNotBlank() }?.let { loadTexture(it) }
         if (texture == null) {
             if (current != null) {
                 appear.animateTo(0f, tween(CROSSFADE_MS))
@@ -473,28 +472,39 @@ fun FluidArtworkBackground(
             return@LaunchedEffect
         }
         val showing = current
-        current = texture
         if (showing != null && showing !== texture) {
-            previous = showing
+            // Back to nothing before the new sleeve is in place, or it shows whole for one frame.
             crossfade.snapTo(0f)
+            previous = showing
+            current = texture
             crossfade.animateTo(1f, tween(CROSSFADE_MS))
             previous = null
+        } else {
+            current = texture
+            previous = null
+            crossfade.snapTo(1f)
         }
     }
 
-    LaunchedEffect(current != null) {
-        if (current != null) appear.animateTo(1f, tween(APPEAR_MS))
+    val ready = painter.canDraw(look.scene, hasSleeve = current != null) &&
+        (current != null || colors.isNotEmpty())
+    LaunchedEffect(ready) {
+        if (ready) appear.animateTo(1f, tween(APPEAR_MS)) else appear.snapTo(0f)
     }
 
     var seconds by remember { mutableFloatStateOf(0f) }
+    var pulse by remember { mutableFloatStateOf(0f) }
+    val latestLook by rememberUpdatedState(look)
+    val latestBass by rememberUpdatedState(bass)
     // Stopped while the window cannot be seen (minimised with the full player open, say); the field
     // resumes from where it was, since `seconds` is kept.
     val isSeen = com.alananasss.kittytune.core.LocalWindowSeen.current
     val ambientClock = com.alananasss.kittytune.ui.common.LocalAmbientClock.current
     // Turns with the music: it glides to a halt on pause and back up to speed on play (see PlaybackMotion).
     val motion = remember { com.alananasss.kittytune.ui.common.PlaybackMotion(playing()) }
-    LaunchedEffect(isSeen, ambientClock) {
-        if (!isSeen) return@LaunchedEffect
+    LaunchedEffect(isSeen, ambientClock, look.isStill) {
+        if (!isSeen || look.isStill) return@LaunchedEffect
+        val follower = BassFollower()
         // On the shared ambient pulse rather than every frame: awaiting the window's frames would have it rendered
         // at the display's rate. It was paced by its own 30 fps `delay` before, which kept the rate down but landed
         // between the frames the lyrics and the progress bar ask for, adding up to thirty more redraws a second;
@@ -506,60 +516,61 @@ fun FluidArtworkBackground(
             while (isPlaying || !motion.stopped) {
                 com.alananasss.kittytune.ui.common.withAmbientFrameNanos(ambientClock) { now ->
                     val dt = ((now - last) / 1_000_000_000f).coerceIn(0f, 0.1f)
-                    seconds += dt * motion.step(dt, isPlaying)
+                    val amount = latestLook.beat
+                    pulse = follower.step(dt, if (isPlaying && amount > 0f) latestBass().coerceIn(0f, 1f) else 0f) * amount
+                    seconds += dt * motion.step(dt, isPlaying) * latestLook.speed * (1f + 0.5f * pulse)
                     last = now
                 }
             }
+            pulse = 0f
         }
     }
 
-    // Both live as long as the screen does. Compose's own ShaderBrush cannot carry a Skia shader — the
-    // wrapper's constructor is internal to compose-ui — so the fill goes through Skia's canvas directly,
-    // which is the same paint the brush would have built.
-    val builder = remember(effect) { RuntimeShaderBuilder(effect) }
-    val paint = remember { Paint() }
-    DisposableEffect(builder, paint) {
-        onDispose {
-            builder.close()
-            paint.close()
-        }
-    }
+    val dim by animateFloatAsState(if (lyricsShown) look.lyricsDim else 0f, tween(LYRICS_DIM_MS), label = "fluidDim")
 
     Box(modifier) {
         // Fallback is always composed underneath so the background is never transparent
         fallback()
 
-        if (current != null) {
+        if (ready) {
             Box(
                 Modifier
                     .fillMaxSize()
                     .graphicsLayer {
                         alpha = appear.value
-                        val sigma = fluidBlurSigma(size.width, size.height)
-                        renderEffect = ImageFilter
-                            .makeBlur(sigma, sigma, FilterTileMode.CLAMP)
-                            .asComposeRenderEffect()
+                        // Only the turning sleeves are still a picture; the other scenes are soft by construction.
+                        renderEffect = if (look.scene == FluidScene.ARTWORK) {
+                            val sigma = fluidBlurSigma(size.width, size.height, look.blur)
+                            ImageFilter.makeBlur(sigma, sigma, FilterTileMode.CLAMP).asComposeRenderEffect()
+                        } else {
+                            null
+                        }
                     }
                     .drawBehind {
-                        val cur = current ?: return@drawBehind
-                        builder.setFluidUniforms(
+                        val frame = FluidFrame(
                             width = size.width,
                             height = size.height,
                             seconds = seconds,
                             seed = seed,
-                            current = cur,
-                            previous = previous ?: cur,
+                            look = look,
+                            pulse = if (look.isStill) 0f else pulse,
+                            colors = colors,
+                            current = current,
+                            previous = previous,
                             fade = crossfade.value,
+                            density = density,
                         )
-                        val shader = runCatching { builder.makeShader(null) }.getOrNull()
-                        if (shader != null) {
-                            paint.shader = shader
-                            drawIntoCanvas { canvas ->
-                                canvas.skiaCanvas.drawRect(Rect.makeWH(size.width, size.height), paint)
-                            }
-                        }
+                        drawIntoCanvas { painter.draw(it.skiaCanvas, frame) }
                     }
+            )
+            Box(
+                Modifier.fillMaxSize().drawBehind {
+                    drawIntoCanvas { painter.drawVeil(it.skiaCanvas, size.width, size.height, look.vignette * appear.value, dim) }
+                }
             )
         }
     }
 }
+
+/** How long the field takes to step back when the lyrics come up. */
+private const val LYRICS_DIM_MS = 450

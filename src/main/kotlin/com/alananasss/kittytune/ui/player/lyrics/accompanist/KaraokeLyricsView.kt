@@ -63,6 +63,7 @@ import com.mocharealm.accompanist.lyrics.core.model.karaoke.KaraokeLine
 import com.mocharealm.accompanist.lyrics.core.model.synced.SyncedLine
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 import kotlin.math.absoluteValue
@@ -152,8 +153,8 @@ fun KaraokeLyricsView(
     showDebugRectangles: Boolean = false,
     userAlignment: com.alananasss.kittytune.data.local.LyricsAlignment = com.alananasss.kittytune.data.local.LyricsAlignment.LEFT,
     contentPosition: com.alananasss.kittytune.data.local.LyricsAlignment = com.alananasss.kittytune.data.local.LyricsAlignment.LEFT,
-    lrcBounceEnabled: Boolean = true,
-    bounceFactor: Float = 1f,
+    motion: KaraokeMotion = KaraokeMotion(),
+    translationTextStyle: TextStyle = LocalTextStyle.current,
     lineSpacing: Dp = 0.dp,
     horizontalMargin: Dp = 0.dp,
     activeScale: Float = 1.00f,
@@ -277,6 +278,10 @@ fun KaraokeLyricsView(
         }
     }
 
+    val focusStarts = remember(lyrics.lines, effectiveEndTimes, motion.anticipates) {
+        focusStarts(IntArray(lyrics.lines.size) { lyrics.lines[it].start }, effectiveEndTimes, motion.anticipates)
+    }
+
     val firstLine = lyrics.lines.firstOrNull()
 
     val haveDotsIntro by remember(firstLine) {
@@ -286,25 +291,25 @@ fun KaraokeLyricsView(
         }
     }
 
-    val lyricsFocusState by remember(lyrics, effectiveEndTimes, accompanimentToMainMap, haveDotsIntro) {
+    val lyricsFocusState by remember(lyrics, effectiveEndTimes, focusStarts, accompanimentToMainMap, haveDotsIntro) {
         derivedStateOf {
             val time = latestPosition()
             // The newest line that has started, not the oldest still sounding: a line whose last word (or
             // backing vocal) rings on under the next one held the view on it, so the next line could not
             // start until the previous one was over (issue #66). Both stay lit while they overlap.
             val activeIndex = lyrics.lines.indices.findLast { idx ->
-                time >= lyrics.lines[idx].start && time < effectiveEndTimes[idx]
+                time >= focusStarts[idx] && time < effectiveEndTimes[idx]
             }
 
             val first = if (activeIndex != null) {
                 activeIndex
             } else {
-                val nextIdx = lyrics.lines.indexOfFirst { it.start > time }
+                val nextIdx = focusStarts.indexOfFirst { it > time }
                 if (nextIdx != -1) nextIdx else lyrics.lines.lastIndex
             }
 
             val base = lyrics.lines.indices.filter { index ->
-                time >= lyrics.lines[index].start && time < effectiveEndTimes[index]
+                time >= focusStarts[index] && time < effectiveEndTimes[index]
             }
             val result = base.toMutableSet()
             base.forEach { index ->
@@ -400,6 +405,12 @@ fun KaraokeLyricsView(
             // from under a scroll in progress (issue #66). The way back is the reader's grace running out above.
             if (readingByHand && !scrubbing) return@collectLatest
             if (firstIndex in lyrics.lines.indices) {
+                // The first placement can be asked for before the list has been laid out, when it does not know its own
+                // edges yet: the place worked out from them was wrong and the view opened on line one.
+                if (lastFocusedIndex < 0) {
+                    androidx.compose.runtime.snapshotFlow { listState.layoutInfo.totalItemsCount }.first { it > 0 }
+                    withFrameNanos { }
+                }
                 val now = System.currentTimeMillis()
                 val timeDelta = now - lastScrollTime
                 // The first placement is a jump, never a glide down from line one: there is no reader
@@ -561,7 +572,8 @@ fun KaraokeLyricsView(
                             derivedStateOf {
                                 val start = lyricsFocusState.allIndices.firstOrNull() ?: lyricsFocusState.firstIndex
                                 val end = lyricsFocusState.allIndices.lastOrNull() ?: lyricsFocusState.firstIndex
-                                maxOf(0, start - index, index - end)
+                                // A line already sung goes one step further back than one still to come.
+                                maxOf(0, if (index < start) start - index + 1 else 0, index - end)
                             }
                         }
 
@@ -570,9 +582,19 @@ fun KaraokeLyricsView(
                         // a beat behind the song (issue #66).
                         val dynamicStiffness by remember(distanceWeightState.value) {
                             derivedStateOf {
-                                (LINE_STIFFNESS - distanceWeightState.value * LINE_STIFFNESS_STEP).coerceAtLeast(LINE_STIFFNESS_MIN)
+                                (LINE_STIFFNESS - distanceWeightState.value * LINE_STIFFNESS_STEP).coerceAtLeast(LINE_STIFFNESS_MIN) * motion.springSpeed
                             }
                         }
+
+                        // And the lines still to come set off one after another, down the page.
+                        val cascadeMs by remember(lyricsFocusState, motion.cascade) {
+                            derivedStateOf {
+                                val below = index - lyricsFocusState.firstIndex
+                                if (below <= 0) 0L
+                                else (below * CASCADE_STEP_MS * motion.cascade).toLong().coerceAtMost((CASCADE_MAX_MS * motion.cascade).toLong())
+                            }
+                        }
+                        val isPassed = motion.hidesPassed && !isReadingByHand && index < lyricsFocusState.firstIndex && !isCurrentFocusLine
 
                         val itemHorizontalAlignment = when {
                             isVisualCenterAligned -> Alignment.CenterHorizontally
@@ -597,7 +619,8 @@ fun KaraokeLyricsView(
                                     this@LookaheadScope,
                                     "${line.start}-${line.end}-$index",
                                     isManualScrolling,
-                                    stiffness = dynamicStiffness
+                                    stiffness = dynamicStiffness,
+                                    delayMs = cascadeMs,
                                 ),
                             horizontalAlignment = itemHorizontalAlignment
                         ) {
@@ -667,7 +690,7 @@ fun KaraokeLyricsView(
                                 targetValue = (
                                         if (!useBlurEffect || isReadingByHand) 0f
                                         else if (distanceWeightState.value > 0) {
-                                            distanceWeightState.value * blurDelta
+                                            distanceWeightState.value * blurDelta * motion.blurStrength
                                         } else 0f),
                                 animationSpec = tween(
                                     durationMillis = if (isReadingByHand) 250 else 600,
@@ -695,6 +718,14 @@ fun KaraokeLyricsView(
                                             val now = timeProvider()
                                             now >= line.start && now < line.end
                                         } else false
+                                        // The line as a whole dims at rest, and its unsung words dim again inside it:
+                                        // together they left the next lines fainter than their own translation. So
+                                        // the words give up their share while the line rests.
+                                        val unsungAlpha = animateFloatAsState(
+                                            if (isCurrentFocusLine) UNSUNG_ALPHA else UNSUNG_ALPHA_AT_REST,
+                                            tween(400),
+                                            label = "unsung",
+                                        )
                                         LyricsLineItem(
                                             isFocused = isCurrentFocusLine,
                                             isRightAligned = isVisualRightAligned,
@@ -706,8 +737,14 @@ fun KaraokeLyricsView(
                                             activeScale = activeScale,
                                             contentAlignment = rowContentAlignment,
                                             contentMaxWidth = rowContentMaxWidth,
+                                            inactiveAlpha = motion.restingOpacity,
+                                            bounce = if (instantLine && motion.bouncesPlainLines) motion.bounce else 0f,
+                                            isHidden = isPassed,
                                         ) {
                                             KaraokeLineText(
+                                                motion = motion,
+                                                unsungAlpha = { unsungAlpha.value },
+                                                translationTextStyle = translationTextStyle,
                                                 line = line,
                                                 currentTimeProvider = timeProvider,
                                                 normalLineTextStyle = stableNormalTextStyle,
@@ -753,8 +790,13 @@ fun KaraokeLyricsView(
                                         activeScale = activeScale,
                                         contentAlignment = rowContentAlignment,
                                         contentMaxWidth = rowContentMaxWidth,
+                                        inactiveAlpha = motion.restingOpacity,
+                                        bounce = if (motion.bouncesPlainLines) motion.bounce else 0f,
+                                        isHidden = isPassed,
                                     ) {
                                         SyncedLineText(
+                                            glow = motion.glow,
+                                            translationTextStyle = translationTextStyle,
                                             line = line,
                                             isLineRtl = isLineRtl,
                                             isRightAligned = isVisualRightAligned,
@@ -790,8 +832,16 @@ private fun KaraokeLine.isInstantlyLit(): Boolean =
     syllables.isNotEmpty() && syllables.all { it.start == start && it.end - it.start <= 1 }
 
 private const val LINE_STIFFNESS = 300f
+
+private const val UNSUNG_ALPHA = 0.3f
+private const val UNSUNG_ALPHA_AT_REST = 0.8f
+
 private const val LINE_STIFFNESS_STEP = 18f
 private const val LINE_STIFFNESS_MIN = 190f
+
+/** What each line below the sung one waits before it moves, and the most any of them waits. */
+private const val CASCADE_STEP_MS = 22f
+private const val CASCADE_MAX_MS = 150f
 
 /**
  * Where the sung line's top settles, as a [androidx.compose.foundation.lazy.LazyListItemInfo.offset]: the same

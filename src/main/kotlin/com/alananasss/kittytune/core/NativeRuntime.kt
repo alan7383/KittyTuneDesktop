@@ -79,6 +79,8 @@ object NativeRuntime {
         default("skiko.gpu.resourceCacheLimit", (32L * 1024 * 1024).toString())
         default("compose.application.configure.swing.globals", "true")
         default("ORT_DISABLE_TELEMETRY", "1")
+        // ktor's spare network buffers: a megabyte is kept in any case, this is the second level (4 MB) behind it.
+        default("kotlinx.io.pool.size.bytes", "0")
         // The resources directory of the packaged build, so BundledFontFile finds shipped files beside the
         // binary (Nucleus puts appResources under the executable dir or Contents/Resources on macOS, while
         // standalone/jpackage builds place them under resources/).

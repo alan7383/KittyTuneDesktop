@@ -41,6 +41,9 @@ internal object StartupTrim {
     private const val IN_USE_GROWTH_BYTES = 40L * 1024 * 1024
     private const val IN_USE_INTERVAL_MS = 120_000L
 
+    /** Linux: private memory above which the idle part is moved to swap again. Playing brings back about 20 MB. */
+    private const val AWAY_PRIVATE_BYTES = 24L * 1024 * 1024
+
     /** Playing with the window open allocates well under this each second; loading and scrolling, well over. */
     private const val QUIET_BYTES = 24L * 1024 * 1024
 
@@ -53,6 +56,7 @@ internal object StartupTrim {
                 var last = System.nanoTime()
                 var kept = used()
                 var lastRelease = last
+                var lastPageOut = last
                 var awayHandled = false
                 var keptPrivate = LinuxWorkingSet.residentPrivateBytes()
                 while (true) {
@@ -63,10 +67,14 @@ internal object StartupTrim {
                     } else if (!awayHandled && waitForQuiet() && isUnseen()) {
                         // Once each time the app is left: what was kept in case the user went back to it.
                         releaseCaches()
+                        releaseIdleResources()
                         shrinkWhileUnseen()
                         collect("left")
+                        LinuxWorkingSet.eraseWindowBuffers(::isUnseen)
+                        LinuxWorkingSet.pageOut(::isUnseen)
                         awayHandled = true
                         last = System.nanoTime()
+                        lastPageOut = last
                         lastRelease = last
                         kept = used()
                         keptPrivate = LinuxWorkingSet.residentPrivateBytes()
@@ -92,6 +100,13 @@ internal object StartupTrim {
                     ) {
                         LinuxWorkingSet.release()
                         lastRelease = System.nanoTime()
+                    }
+                    // Not before "left" is done: a window that has just lost the focus is often about to get it back.
+                    if (isLinuxPlatform() && awayHandled && LinuxWorkingSet.residentPrivateBytes() > AWAY_PRIVATE_BYTES &&
+                        (System.nanoTime() - lastPageOut) / 1_000_000 >= AWAY_INTERVAL_MS && isUnseen()
+                    ) {
+                        LinuxWorkingSet.pageOut(::isUnseen)
+                        lastPageOut = System.nanoTime()
                     }
                     if (now - kept < AWAY_GARBAGE_BYTES) continue
                     if ((System.nanoTime() - last) / 1_000_000 < AWAY_INTERVAL_MS || !isUnseen()) continue
@@ -131,13 +146,24 @@ internal object StartupTrim {
     }
 
     /** Nothing here is lost: covers, playlists and glyphs are read back from disk, an older profile asked for again. */
-    private fun releaseCaches() {
+    internal fun releaseCaches() {
         // The covers on screen are held by what draws them: only those kept for scrolling back go.
         SingletonImageLoader.get(PlatformContext.INSTANCE).memoryCache?.clear()
         com.alananasss.kittytune.data.network.SoundCloudPlaylistRepository.cache.releaseMemory()
         com.alananasss.kittytune.ui.library.PlaylistDetailCache.releaseMemory()
-        com.alananasss.kittytune.ui.profile.ProfileViewModel.releaseMemory()
-        runCatching { org.jetbrains.skia.Graphics.purgeAllCaches() }
+        // Without a window, there is no "back" to come from.
+        val windowGone = com.alananasss.kittytune.MainWindowHandle.window == null
+        com.alananasss.kittytune.ui.profile.ProfileViewModel.releaseMemory(keepLast = !windowGone)
+        if (windowGone) com.alananasss.kittytune.ui.pet.PetBarFrames.clear()
+        com.alananasss.kittytune.ui.theme.TextCaches.release()
+    }
+
+    /** Once each time the app is left: these cost a little to have again (a TLS handshake, some pages of the database). */
+    internal fun releaseIdleResources() {
+        // Closing a TLS connection writes to it: never on the thread that draws.
+        Thread({ com.alananasss.kittytune.data.network.ProxyManager.closeIdleConnections() }, "close-idle-connections")
+            .apply { isDaemon = true; start() }
+        com.alananasss.kittytune.data.local.AppDatabase.releaseMemory()
     }
 
     private fun collect(reason: String) {
@@ -153,7 +179,7 @@ internal object StartupTrim {
 
     private val isWindows = System.getProperty("os.name", "").startsWith("Windows", ignoreCase = true)
 
-    /** Another app has the focus, and neither the mini player nor the desktop pet is out. */
+    /** Another app has the focus or the window is in the tray, and neither the mini player nor the desktop pet is out. */
     private fun isUnseen(): Boolean {
         if (com.alananasss.kittytune.data.local.PlayerPreferences().getMiniPlayerEnabled()) return false
         with(com.alananasss.kittytune.ui.pet.PetWindowState) {
@@ -168,7 +194,9 @@ internal object StartupTrim {
             user32.GetWindowThreadProcessId(foreground, owner)
             return owner.value.toLong() != ProcessHandle.current().pid()
         }
-        return com.alananasss.kittytune.MainWindowHandle.window?.focusFlow?.value == false
+        // Closed to the tray, the window is gone altogether.
+        val window = com.alananasss.kittytune.MainWindowHandle.window ?: return true
+        return !window.focusFlow.value
     }
 }
 

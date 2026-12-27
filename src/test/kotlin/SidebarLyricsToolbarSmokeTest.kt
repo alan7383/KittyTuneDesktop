@@ -24,6 +24,7 @@ import com.alananasss.kittytune.data.MusicManager
 import com.alananasss.kittytune.data.TokenManager
 import com.alananasss.kittytune.data.local.AppDatabase
 import com.alananasss.kittytune.data.local.PlayerPreferences
+import com.alananasss.kittytune.data.sync.SyncPlayback
 import com.alananasss.kittytune.domain.Track
 import com.alananasss.kittytune.ui.main.MainScreen
 import com.alananasss.kittytune.ui.player.PlayerViewModel
@@ -41,6 +42,9 @@ class SidebarLyricsToolbarSmokeTest {
         val prefs = Prefs.snapshot()
         val language = Strings.appLanguage
         val guest = TokenManager.isGuestMode()
+        // A queue some other test (or the last run) left to sync would be loaded over this one's track.
+        val wasSyncing = SyncPlayback.enabled
+        SyncPlayback.enabled = false
         val store = ViewModelStore()
         try {
             Prefs.restore(emptyMap())
@@ -97,7 +101,7 @@ class SidebarLyricsToolbarSmokeTest {
                 advance()
                 assertTrue(player.isSearchingLyrics)
                 assertFalse(player.showLyricsSheet)
-                assertTrue(searchFieldVisible(), "The real main window should show the search form")
+                assertTrue(searchFieldVisible(), "The real main window should show the search form. On screen: " + nodes().flatMap { n -> n.config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text } })
 
                 assertTrue(DesktopBackDispatcher.onBack())
                 advance()
@@ -113,6 +117,7 @@ class SidebarLyricsToolbarSmokeTest {
             TokenManager.setGuestMode(guest)
             Strings.appLanguage = language
             Prefs.restore(prefs)
+            SyncPlayback.enabled = wasSyncing
         }
     }
 

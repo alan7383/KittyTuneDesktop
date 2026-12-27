@@ -28,7 +28,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.unit.dp
-import com.alananasss.kittytune.core.EscapableAlertDialog
+import com.alananasss.kittytune.ui.common.PanelDialog
 import com.alananasss.kittytune.core.str
 import com.alananasss.kittytune.data.local.PlayerPreferences
 import com.alananasss.kittytune.data.lyrics.providers.PreferredLyricsProvider
@@ -52,9 +52,9 @@ fun LyricsProviderOrderDialog(
     var currentEnabled by remember {
         mutableStateOf(PreferredLyricsProvider.entries.associateWith { prefs.getLyricsProviderEnabled(it) })
     }
-    EscapableAlertDialog(
+    PanelDialog(
         onDismissRequest = onDismiss,
-        title = { Text(str("pref_lyrics_order", "Provider Priority Order")) },
+        title = str("pref_lyrics_order", "Provider Priority Order"),
         text = {
             ScrollableColumn(
                 modifier = Modifier.fillMaxWidth().heightIn(max = 480.dp),

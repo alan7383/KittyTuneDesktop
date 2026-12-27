@@ -47,10 +47,11 @@
             /** Maps synthetic numeric [User.id] hashes back to their canonical external artist route id. */
             private val stableIdRoutes = com.alananasss.kittytune.core.BoundedCache<Long, String>(64)
 
-            /** Keeps the profiles opened last, the ones "back" leads to; an older one is asked for again. */
-            fun releaseMemory() {
-                snapshots.trimTo(KEPT_WHILE_AWAY)
-                externalSnapshots.trimTo(KEPT_WHILE_AWAY)
+            /** [keepLast] keeps the profiles opened last, the ones "back" leads to; another is asked for again. */
+            fun releaseMemory(keepLast: Boolean) {
+                val kept = if (keepLast) KEPT_WHILE_AWAY else 0
+                snapshots.trimTo(kept)
+                externalSnapshots.trimTo(kept)
             }
 
             private const val KEPT_WHILE_AWAY = 3

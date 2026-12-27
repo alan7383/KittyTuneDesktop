@@ -57,7 +57,7 @@ fun calculateRowRenderData(
     lineLayouts: List<List<SyllableLayout>>,
     showPhonetic: Boolean,
     density: Float,
-    edgePaddingDp: Float = 8f
+    edgePaddingDp: Float = 20f
 ): List<RowRenderData> {
     return lineLayouts.mapNotNull { rowLayouts ->
         if (rowLayouts.isEmpty()) return@mapNotNull null

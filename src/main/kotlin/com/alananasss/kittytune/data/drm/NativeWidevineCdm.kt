@@ -18,36 +18,84 @@ import java.io.File
  * browser. The key never crosses into Kotlin. On Android the same job is done by `MediaDrm`, which
  * the OS provides; here the only CDM on a desktop is the browser's.
  */
-class NativeWidevineCdm private constructor(
+class NativeWidevineCdm internal constructor(
     private val native: WidevineBridge,
-    private val handle: Pointer,
+    opened: Pointer,
+    private val path: String,
     override val name: String,
 ) : WidevineCdm {
 
     private val lock = Any()
     private var closed = false
 
+    /** Null while the instance is put away: see [putAwayWhenIdle]. */
+    private var handle: Pointer? = opened
+
+    /** The instance holds one session at a time: opening another resets it. */
+    private var session: NativeWidevineSession? = null
+    private var idleTimer: java.util.concurrent.ScheduledFuture<*>? = null
+
+    init {
+        synchronized(lock) { putAwayWhenIdle() }
+    }
+
     override fun fork(): WidevineCdm = synchronized(Companion) {
         val path = cdmPath ?: throw DrmUnavailableException("the Widevine module is no longer installed")
         val error = ByteArray(ERROR_SIZE)
         val instance = native.ktwv_create(path, error, ERROR_SIZE)
             ?: throw DrmUnavailableException("could not open another Widevine instance: ${cString(error)}")
-        NativeWidevineCdm(native, instance, "$name (playback)")
+        NativeWidevineCdm(native, instance, path, "$name (playback)")
     }
 
     override fun close() = shutdown()
 
     override fun openSession(pssh: ByteArray): WidevineLicenseSession = synchronized(lock) {
         check(!closed) { "the Widevine instance was released" }
-        native.ktwv_reset_session(handle)
-        NativeWidevineSession(native, handle, pssh, lock)
+        idleTimer?.cancel(false)
+        val instance = handle ?: reopen().also { handle = it }
+        native.ktwv_reset_session(instance)
+        NativeWidevineSession(native, instance, pssh, lock, isOpen = { handle == instance }, onClose = ::sessionClosed)
+            .also { session = it }
+    }
+
+    private fun reopen(): Pointer {
+        val error = ByteArray(ERROR_SIZE)
+        return native.ktwv_create(path, error, ERROR_SIZE)
+            ?: throw DrmUnavailableException("could not open Widevine again: ${cString(error)}")
+    }
+
+    private fun sessionClosed(closing: NativeWidevineSession) = synchronized(lock) {
+        if (session !== closing) return@synchronized
+        session = null
+        putAwayWhenIdle()
+    }
+
+    /**
+     * Linux: closes the instance once it has had no session for a while. With the last one the module is unloaded,
+     * 60 MB of private memory, and it takes a few milliseconds to have it back. It is loaded as soon as the app has
+     * to know whether protected tracks can play, so most of the time nothing is using it.
+     */
+    private fun putAwayWhenIdle() {
+        if (!com.alananasss.kittytune.core.isLinuxPlatform()) return
+        idleTimer?.cancel(false)
+        idleTimer = idleTimers.schedule(::putAway, IDLE_MS, java.util.concurrent.TimeUnit.MILLISECONDS)
+    }
+
+    internal fun putAway() = synchronized(lock) {
+        if (session == null) destroyInstance()
+    }
+
+    private fun destroyInstance() {
+        handle?.let { runCatching { native.ktwv_destroy(it) } }
+        handle = null
     }
 
     internal fun shutdown() {
         synchronized(lock) {
             if (closed) return
             closed = true
-            runCatching { native.ktwv_destroy(handle) }
+            idleTimer?.cancel(false)
+            destroyInstance()
         }
     }
 
@@ -105,6 +153,18 @@ class NativeWidevineCdm private constructor(
         /** The CDM a browser leaves behind, named per platform. */
         private val CDM_FILE_NAMES = setOf("libwidevinecdm.so", "libwidevinecdm.dylib", "widevinecdm.dll")
         private const val ERROR_SIZE = 512
+
+        /** Longer than the gap between two tracks. */
+        private const val IDLE_MS = 20_000L
+
+        private val idleTimers by lazy {
+            java.util.concurrent.ScheduledThreadPoolExecutor(1) { Thread(it, "widevine-idle").apply { isDaemon = true } }
+                .apply {
+                    removeOnCancelPolicy = true
+                    setKeepAliveTime(IDLE_MS, java.util.concurrent.TimeUnit.MILLISECONDS)
+                    allowCoreThreadTimeOut(true)
+                }
+        }
 
         /** How long the quick lookup may take while a track is being resolved. */
         private const val QUICK_SCAN_BUDGET_MS = 1_500L
@@ -189,9 +249,9 @@ class NativeWidevineCdm private constructor(
                 return false
             }
 
-            // Its 62 MB of static data is written here and there while decrypting: see LinuxWorkingSet.
+            // Its static data (59 MB) is filled for real, but nothing needs it in 2 MB blocks: see LinuxWorkingSet.
             com.alananasss.kittytune.core.LinuxWorkingSet.refuseHugePages()
-            val cdm = NativeWidevineCdm(bridge, handle, "Widevine (${File(path).parentFile?.name ?: "local"})")
+            val cdm = NativeWidevineCdm(bridge, handle, path, "Widevine (${File(path).parentFile?.name ?: "local"})")
             WidevineCdmRegistry.install(cdm)
             cdmPath = path
             loaded = bridge
@@ -230,7 +290,7 @@ class NativeWidevineCdm private constructor(
                 Logger.e(TAG, "second CDM instance refused to initialise: $secondaryFailureReason")
                 return null
             }
-            return NativeWidevineCdm(bridge, handle, "Widevine (download)").also { secondary = it }
+            return NativeWidevineCdm(bridge, handle, path, "Widevine (download)").also { secondary = it }
         }
 
         /** Why the bridge could not be loaded, for [diagnostics]. */
@@ -587,12 +647,20 @@ internal class NativeWidevineSession(
     private val handle: Pointer,
     private val pssh: ByteArray,
     private val lock: Any,
+    private val isOpen: () -> Boolean,
+    private val onClose: (NativeWidevineSession) -> Unit,
 ) : WidevineLicenseSession, KeyIdScopedSession {
 
     @Volatile
     private var keyId: ByteArray = ByteArray(0)
 
+    /** The instance may have been closed under a session that was kept: its handle must not be used again. */
+    private fun requireOpen() {
+        if (!isOpen()) throw DrmLicenseException("the Widevine instance of this session was closed")
+    }
+
     override fun licenseRequest(): ByteArray = synchronized(lock) {
+        requireOpen()
         val out = PointerByReference()
         val outLen = IntByReference()
         val err = ByteArray(512)
@@ -602,6 +670,7 @@ internal class NativeWidevineSession(
     }
 
     override fun provideLicense(license: ByteArray): List<ContentKey> = synchronized(lock) {
+        requireOpen()
         NativeWidevineCdm.dump("license-response.bin", license)
         val err = ByteArray(512)
         val ok = native.ktwv_provide_license(handle, license, license.size, err, err.size)
@@ -619,6 +688,7 @@ internal class NativeWidevineSession(
         iv: ByteArray,
         subsamples: List<Pair<Int, Int>>,
     ): ByteArray = synchronized(lock) {
+        requireOpen()
         val flat = if (subsamples.isEmpty()) null else IntArray(subsamples.size * 2).also { arr ->
             subsamples.forEachIndexed { i, (clear, encrypted) ->
                 arr[i * 2] = clear
@@ -642,9 +712,8 @@ internal class NativeWidevineSession(
         keyId = kid
     }
 
-    override fun close() {
-        // The CDM is reused for the next track; SoundCloudDrm closes the session through the bridge.
-    }
+    /** The CDM is kept for the next track, which resets the session, or put away if none comes. */
+    override fun close() = onClose(this)
 
     private fun takeAndFree(out: PointerByReference, outLen: IntByReference): ByteArray {
         val pointer = out.value ?: return ByteArray(0)

@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.alananasss.kittytune.core.str
 import com.alananasss.kittytune.data.MusicManager
@@ -68,6 +69,8 @@ private const val LRC_LEAD_MS = 300L
 
 /** Where the side panel puts the sung line, as a fraction of its height from the top. */
 private const val SIDEBAR_VERTICAL_OFFSET = 0.36f
+/** A translation is read, not glanced at: it stops shrinking with the words here. */
+private const val MIN_SUB_TEXT_SP = 11f
 private const val WORD_SYNC_LEAD_MS = 0L
 private const val SMOOTH_PLAYBACK_MAX_FORWARD_DRIFT_MS = 80L
 private const val SMOOTH_PLAYBACK_MAX_BACKWARD_DRIFT_MS = 180L
@@ -229,24 +232,46 @@ fun LyricsEnhanced(
     val bounceFactor = viewModel.bounceFactorFor(isFullScreen, isSidebar)
     val glowFactor = viewModel.glowFactorFor(isFullScreen, isSidebar)
     val fillTransitionWidth = viewModel.fillTransitionWidthFor(isFullScreen, isSidebar)
+    val look = viewModel.lyricsLookFor(isFullScreen, isSidebar)
+    val motion = com.alananasss.kittytune.ui.player.lyrics.accompanist.KaraokeMotion(
+        bounce = bounceFactor,
+        bouncesPlainLines = lrcBounceEnabled,
+        glow = glowFactor,
+        // The setting's own scale, on which 8 is the edge as designed.
+        edge = fillTransitionWidth / 8f,
+        fillsSmoothly = viewModel.appleMusicEffectEnabledFor(isFullScreen, isSidebar),
+        blurStrength = look.blurStrength,
+        restingOpacity = look.restingOpacity,
+        hidesPassed = look.hidePassed,
+        romanizationFirst = look.isRomanizationFirst,
+        // Line-timed lyrics already run LRC_LEAD_MS early as a whole.
+        anticipates = look.isAnticipating && isWordSyncedFormat,
+        springSpeed = look.springSpeed,
+        cascade = look.cascade,
+    )
+    val lyricsWeight = FontWeight(look.fontWeight)
+    val lyricsTracking = (look.letterSpacing / 1000f).em
     val interludeIndicatorStyle = viewModel.instrumentalIndicatorStyleFor(isFullScreen, isSidebar)
     val normalTextStyle = MaterialTheme.typography.headlineMedium.copy(
         fontSize = lyricsTextSize.sp,
         lineHeight = (lyricsTextSize * 1.30f).sp,
-        fontWeight = FontWeight.Bold,
+        fontWeight = lyricsWeight,
+        letterSpacing = lyricsTracking,
         fontFamily = lyricsFontFamily
     )
     val accompanimentTextStyle = MaterialTheme.typography.titleLarge.copy(
-        fontSize = (lyricsTextSize * 0.82f).sp,
-        lineHeight = (lyricsTextSize * 0.82f * 1.30f).sp,
+        fontSize = (lyricsTextSize * look.backingSize).sp,
+        lineHeight = (lyricsTextSize * look.backingSize * 1.30f).sp,
         // Same weight as the line it answers: a thinner backing read as a different font (tester round, item 5).
         // Only the size steps down.
-        fontWeight = FontWeight.Bold,
+        fontWeight = lyricsWeight,
+        letterSpacing = lyricsTracking,
         fontFamily = lyricsFontFamily
     )
+    val subTextSize = (lyricsTextSize * look.subSize).coerceAtLeast(MIN_SUB_TEXT_SP)
     val phoneticTextStyle = MaterialTheme.typography.bodyMedium.copy(
-        fontSize = (lyricsTextSize * 0.55f).sp,
-        lineHeight = (lyricsTextSize * 0.55f * 1.30f).sp,
+        fontSize = subTextSize.sp,
+        lineHeight = (subTextSize * 1.30f).sp,
         fontWeight = FontWeight.Normal,
         fontFamily = lyricsFontFamily
     )
@@ -294,6 +319,10 @@ fun LyricsEnhanced(
                             userAlignment,
                             contentPosition,
                             lyricsFontFamily,
+                            look.fontWeight,
+                            look.letterSpacing,
+                            look.subSize,
+                            look.backingSize,
                             lyricsTextSize,
                             lyricsLineBlur,
                             lyricsLineSpacingDp,
@@ -327,8 +356,8 @@ fun LyricsEnhanced(
                                 startsAtTop = isSidebar,
                                 keepAliveZone = 72.dp,
                                 isScrubbing = viewModel.isScrubbing,
-                                lrcBounceEnabled = lrcBounceEnabled,
-                                bounceFactor = bounceFactor,
+                                motion = motion,
+                                translationTextStyle = phoneticTextStyle.copy(fontWeight = FontWeight.Medium),
                                 lineSpacing = lyricsLineSpacingDp,
                                 // The dots between verses at the size of the panel, not of a window.
                                 breathingDotsDefaults = if (isSidebar) {

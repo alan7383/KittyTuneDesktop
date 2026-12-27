@@ -547,6 +547,15 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
     val isPreciseSpeedEnabled get() = speedIntervals != 15
     var isQueuePreserveUpcomingEnabled by mutableStateOf(playerPrefs.getQueuePreserveUpcomingOnJump())
     var isQueueAutoArchiveEnabled by mutableStateOf(playerPrefs.getQueueAutoArchiveEnabled())
+    /** How the Apple Music background is drawn; see [com.alananasss.kittytune.data.local.FluidLook]. */
+    var fluidLook by mutableStateOf(com.alananasss.kittytune.data.local.FluidLook.load())
+        private set
+
+    fun updateFluidLook(look: com.alananasss.kittytune.data.local.FluidLook) {
+        fluidLook = look.coerced()
+        com.alananasss.kittytune.data.local.FluidLook.save(fluidLook)
+    }
+
     var fullPlayerBgStyle by mutableStateOf(playerPrefs.getFullPlayerBgStyle())
         private set
     var fullPlayerLayout by mutableStateOf(playerPrefs.getFullPlayerLayout())
@@ -1404,6 +1413,26 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         else -> lyricsBounceFactor
     }
 
+    private val lyricsLooks = androidx.compose.runtime.mutableStateMapOf<com.alananasss.kittytune.data.local.LyricsSurfaceMode, com.alananasss.kittytune.data.local.LyricsLook>().apply {
+        com.alananasss.kittytune.data.local.LyricsSurfaceMode.entries.forEach { put(it, com.alananasss.kittytune.data.local.LyricsLook.load(it)) }
+    }
+
+    fun lyricsLook(mode: com.alananasss.kittytune.data.local.LyricsSurfaceMode): com.alananasss.kittytune.data.local.LyricsLook = lyricsLooks.getValue(mode)
+
+    fun lyricsLookFor(isFullScreen: Boolean = false, isSidebar: Boolean = false) = lyricsLook(
+        when {
+            isFullScreen -> com.alananasss.kittytune.data.local.LyricsSurfaceMode.FULLSCREEN
+            isSidebar -> com.alananasss.kittytune.data.local.LyricsSurfaceMode.SIDEBAR
+            else -> com.alananasss.kittytune.data.local.LyricsSurfaceMode.CENTRAL
+        }
+    )
+
+    fun updateLyricsLook(mode: com.alananasss.kittytune.data.local.LyricsSurfaceMode, look: com.alananasss.kittytune.data.local.LyricsLook) {
+        val kept = look.coerced()
+        lyricsLooks[mode] = kept
+        com.alananasss.kittytune.data.local.LyricsLook.save(mode, kept)
+    }
+
     fun glowFactorFor(isFullScreen: Boolean = false, isSidebar: Boolean = false) = when {
         isFullScreen -> lyricsFullScreenGlowFactor
         isSidebar -> lyricsSidebarGlowFactor
@@ -1501,6 +1530,21 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
     }
 
     fun resetLyricsTypography(isFullScreen: Boolean, isSidebar: Boolean = false) {
+        val fresh = com.alananasss.kittytune.data.local.LyricsLook.DEFAULT
+        val surface = when {
+            isFullScreen -> com.alananasss.kittytune.data.local.LyricsSurfaceMode.FULLSCREEN
+            isSidebar -> com.alananasss.kittytune.data.local.LyricsSurfaceMode.SIDEBAR
+            else -> com.alananasss.kittytune.data.local.LyricsSurfaceMode.CENTRAL
+        }
+        updateLyricsLook(
+            surface,
+            lyricsLook(surface).copy(
+                fontWeight = fresh.fontWeight,
+                letterSpacing = fresh.letterSpacing,
+                subSize = fresh.subSize,
+                backingSize = fresh.backingSize,
+            ),
+        )
         when {
             isFullScreen -> {
                 updateLyricsFullScreenFontSize(42f)
@@ -7117,6 +7161,14 @@ query CommentsWithReactions(
     fun toggleQueueAutoArchive(enabled: Boolean) {
         isQueueAutoArchiveEnabled = enabled
         playerPrefs.setQueueAutoArchiveEnabled(enabled)
+    }
+
+    /** The full screen's Apple Music background as it comes, whatever was changed about it. */
+    fun restoreAppleMusicBackground() {
+        updateFullPlayerBgStyle(com.alananasss.kittytune.data.local.FullPlayerBgStyle.APPLE_MUSIC)
+        updateFluidLook(com.alananasss.kittytune.data.local.FluidLook.DEFAULT)
+        val surface = com.alananasss.kittytune.data.local.LyricsSurfaceMode.FULLSCREEN
+        updateLyricsLook(surface, lyricsLook(surface).copy(isLuminous = com.alananasss.kittytune.data.local.LyricsLook.DEFAULT.isLuminous))
     }
 
     fun updateFullPlayerBgStyle(style: com.alananasss.kittytune.data.local.FullPlayerBgStyle) {

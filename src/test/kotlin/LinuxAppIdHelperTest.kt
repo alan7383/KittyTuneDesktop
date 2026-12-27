@@ -48,6 +48,8 @@ class LinuxAppIdHelperTest {
     @Test
     fun testWindowClassName() {
         org.junit.Assume.assumeTrue(System.getProperty("os.name").lowercase().contains("linux"))
+        // It is Hyprland that is asked what it calls the window; no other desktop can answer.
+        org.junit.Assume.assumeTrue("Hyprland is not running", System.getenv("HYPRLAND_INSTANCE_SIGNATURE") != null)
         LinuxAppIdHelper.apply()
         val frame = javax.swing.JFrame("KittyTune Hyprland Test")
         frame.size = java.awt.Dimension(300, 200)

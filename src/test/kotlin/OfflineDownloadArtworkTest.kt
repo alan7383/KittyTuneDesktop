@@ -17,6 +17,7 @@ import com.alananasss.kittytune.data.MusicManager
 import com.alananasss.kittytune.data.local.AppDatabase
 import com.alananasss.kittytune.data.local.LocalTrack
 import com.alananasss.kittytune.data.local.savedArtworkUri
+import com.alananasss.kittytune.data.sync.SyncPlayback
 import com.alananasss.kittytune.domain.Format
 import com.alananasss.kittytune.domain.Media
 import com.alananasss.kittytune.domain.Track
@@ -77,6 +78,10 @@ class OfflineDownloadArtworkTest {
         dao.insertTrack(LocalTrack(id, "Offline cover test", "KittyTune", artworkUrl,
             60_000, audio.absolutePath, cover.absolutePath, source = "soundcloud"))
 
+        // Otherwise this track stays behind as the "last played", and once another test has changed the device id the
+        // next screens take it for a peer's and load it over their own.
+        val wasSyncing = SyncPlayback.enabled
+        SyncPlayback.enabled = false
         val store = ViewModelStore()
         val vm = withContext(Dispatchers.Main) {
             val factory = viewModelFactory { initializer { PlayerViewModel(Application()) } }
@@ -114,7 +119,10 @@ class OfflineDownloadArtworkTest {
                 vm.pause()
                 MusicManager.stop()
                 store.clear()
+                MusicManager.currentTrack = null
+                MusicManager.updateContext(null)
             }
+            SyncPlayback.enabled = wasSyncing
             dao.deleteTrack(id)
             cover.delete()
             audio.delete()

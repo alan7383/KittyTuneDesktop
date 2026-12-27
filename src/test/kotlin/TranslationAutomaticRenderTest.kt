@@ -5,6 +5,7 @@ import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Density
 import com.alananasss.kittytune.core.Strings
 import com.alananasss.kittytune.data.local.AppThemeMode
@@ -35,7 +36,7 @@ class TranslationAutomaticRenderTest {
         Strings.appLanguage = "fr"
         val scene = ImageComposeScene(width = width * 2, height = 1700, density = Density(2f)) {
             SoundTuneTheme(themeMode = theme) {
-                Surface(Modifier.fillMaxSize()) { Column { TranslationAutomaticSection(automatic, steps, "fr") { _, _ -> } } }
+                Surface(Modifier.fillMaxSize()) { Column { TranslationAutomaticSection(automatic, steps, "fr", 16.dp) { _, _ -> } } }
             }
         }
         try {

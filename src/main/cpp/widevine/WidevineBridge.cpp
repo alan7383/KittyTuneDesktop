@@ -21,16 +21,18 @@
 #include <dlfcn.h>
 #endif
 
+#include <atomic>
 #include <chrono>
 #include <condition_variable>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <functional>
+#include <future>
+#include <map>
 #include <memory>
 #include <mutex>
 #include <random>
-#include <set>
 #include <string>
 #include <thread>
 #include <vector>
@@ -62,8 +64,99 @@ class BridgeBuffer : public Buffer {
   std::vector<uint8_t> data_;
 };
 
+// Runs what must not run where it is asked for: the CDM is explicit that FileIO answers arrive asynchronously
+// (answering from inside Open() or Read() makes it drop the state it asked us to keep), and it sets its timers while
+// holding its lock. One thread is enough, this is a certificate and a handful of counters, not media.
+class IoWorker {
+ public:
+  using Clock = std::chrono::steady_clock;
+
+  static IoWorker& instance() {
+    // Never destroyed: at exit its thread is still waiting, and destroying what it waits on hangs.
+    static IoWorker* worker = new IoWorker();
+    return *worker;
+  }
+
+  void post(std::function<void()> task, int64_t delay_ms = 0) {
+    {
+      std::lock_guard<std::mutex> lock(mutex_);
+      const auto at = Clock::now() + std::chrono::milliseconds(delay_ms > 0 ? delay_ms : 0);
+      tasks_.emplace(at, std::move(task));  // Equal times keep their order.
+    }
+    cv_.notify_one();
+  }
+
+  /** Runs |task| on the worker and waits for it. */
+  void call(const std::function<void()>& task) {
+    if (std::this_thread::get_id() == thread_id_) return task();
+    std::promise<void> done;
+    post([&] {
+      task();
+      done.set_value();
+    });
+    done.get_future().wait();
+  }
+
+  /** Ends the thread once what is already due has run, and waits until it is gone. */
+  void stop() {
+    {
+      std::lock_guard<std::mutex> lock(mutex_);
+      stopping_ = true;
+    }
+    cv_.notify_one();
+    thread_.join();
+  }
+
+  IoWorker() : thread_([this] { run(); }), thread_id_(thread_.get_id()) {}
+
+ private:
+  void run() {
+    std::unique_lock<std::mutex> lock(mutex_);
+    for (;;) {
+      if (!tasks_.empty() && tasks_.begin()->first <= Clock::now()) {
+        std::function<void()> task = std::move(tasks_.begin()->second);
+        tasks_.erase(tasks_.begin());
+        lock.unlock();
+        task();
+        task = nullptr;
+        lock.lock();
+      } else if (stopping_) {
+        return;
+      } else if (tasks_.empty()) {
+        cv_.wait(lock);
+      } else {
+        const auto at = tasks_.begin()->first;
+        cv_.wait_until(lock, at);
+      }
+    }
+  }
+
+  std::mutex mutex_;
+  std::condition_variable cv_;
+  std::multimap<Clock::time_point, std::function<void()>> tasks_;
+  bool stopping_ = false;
+  std::thread thread_;
+  std::thread::id thread_id_;
+};
+
 struct Bridge;
 class BridgeHost;
+
+// The timers of one instance. Each runs on a thread of its own, and none may reach the CDM once it is
+// destroyed: its code may not even be in memory any more (see close_module).
+struct Timers {
+  std::mutex mutex;
+  std::condition_variable cv;
+  bool stopped = false;
+  int running = 0;
+
+  void stop() {
+    std::unique_lock<std::mutex> lock(mutex);
+    stopped = true;
+    cv.notify_all();
+    cv.wait(lock, [this] { return running == 0; });
+  }
+};
 
 struct Bridge {
   ContentDecryptionModule_11* cdm = nullptr;
@@ -89,6 +182,22 @@ struct Bridge {
   std::string last_error;
   std::vector<uint8_t> license_request;
   std::vector<uint8_t> last_key_id;
+
+  std::shared_ptr<Timers> timers = std::make_shared<Timers>();
+  void* library = nullptr;
+
+  // Where the storage answers come from. On Linux, also the only thread to run the module's code: it leaves
+  // thread-local data behind, with a destructor of its own, on every thread that does. That thread ends before the
+  // module is unloaded; one of the app's would run the destructor later, once it is no longer there.
+  IoWorker* worker = nullptr;
+
+  void on_module_thread(const std::function<void()>& call) {
+#ifdef __linux__
+    worker->call(call);
+#else
+    call();
+#endif
+  }
 
   ~Bridge();
 
@@ -150,60 +259,19 @@ std::vector<uint8_t> storage_id() {
   return id;
 }
 
-// The CDM is explicit that FileIO answers arrive asynchronously: answering from inside Open() or
-// Read() makes it drop the state it asked us to keep. One worker thread is enough ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â this is a
-// certificate and a handful of counters, not media.
-class IoWorker {
- public:
-  static IoWorker& instance() {
-    static IoWorker worker;
-    return worker;
-  }
-
-  void post(std::function<void()> task) {
-    {
-      std::lock_guard<std::mutex> lock(mutex_);
-      tasks_.push_back(std::move(task));
-    }
-    cv_.notify_one();
-  }
-
- private:
-  // Detached: the worker lives as long as the process, and a joinable static would abort at exit.
-  IoWorker() { std::thread([this] { run(); }).detach(); }
-
-  void run() {
-    for (;;) {
-      std::function<void()> task;
-      {
-        std::unique_lock<std::mutex> lock(mutex_);
-        cv_.wait(lock, [this] { return !tasks_.empty(); });
-        task = std::move(tasks_.front());
-        tasks_.erase(tasks_.begin());
-      }
-      task();
-    }
-  }
-
-  std::mutex mutex_;
-  std::condition_variable cv_;
-  std::vector<std::function<void()>> tasks_;
-  std::thread thread_;
-};
-
 // One storage file, shared with the worker so a callback can still be answered after Close().
 struct StorageFile {
   FileIOClient* client = nullptr;
   std::string directory;
   std::string name;
   FILE* file = nullptr;
-  bool closed = false;
+  std::atomic<bool> closed{false};
   std::mutex mutex;
 };
 
 class StorageFileIO : public FileIO {
  public:
-  explicit StorageFileIO(FileIOClient* client) {
+  StorageFileIO(FileIOClient* client, IoWorker* worker) : worker_(worker) {
     state_->client = client;
     state_->directory = storage_directory();
   }
@@ -211,7 +279,7 @@ class StorageFileIO : public FileIO {
   void Open(const char* file_name, uint32_t file_name_size) override {
     auto state = state_;
     state->name.assign(file_name ? file_name : "", file_name ? file_name_size : 0);
-    IoWorker::instance().post([state] {
+    worker_->post([state] {
       ensure_storage_directory();
 #ifdef _WIN32
       std::string path = state->directory + "\\" + state->name;
@@ -231,7 +299,7 @@ class StorageFileIO : public FileIO {
 
   void Read() override {
     auto state = state_;
-    IoWorker::instance().post([state] {
+    worker_->post([state] {
       std::lock_guard<std::mutex> lock(state->mutex);
       if (state->closed || !state->file || !state->client) return;
       fseek(state->file, 0, SEEK_END);
@@ -253,7 +321,7 @@ class StorageFileIO : public FileIO {
   void Write(const uint8_t* data, uint32_t data_size) override {
     auto state = state_;
     std::vector<uint8_t> copy(data, data + data_size);
-    IoWorker::instance().post([state, copy] {
+    worker_->post([state, copy] {
       std::lock_guard<std::mutex> lock(state->mutex);
       if (state->closed || !state->file || !state->client) return;
       fseek(state->file, 0, SEEK_SET);
@@ -266,9 +334,9 @@ class StorageFileIO : public FileIO {
 
   void Close() override {
     auto state = state_;
-    IoWorker::instance().post([state] {
+    state->closed = true;  // Now: the client may be gone by the time what is queued runs.
+    worker_->post([state] {
       std::lock_guard<std::mutex> lock(state->mutex);
-      state->closed = true;
       if (state->file) {
         fclose(state->file);
         state->file = nullptr;
@@ -278,6 +346,7 @@ class StorageFileIO : public FileIO {
   }
 
  private:
+  IoWorker* worker_;
   std::shared_ptr<StorageFile> state_ = std::make_shared<StorageFile>();
 };
 
@@ -292,10 +361,23 @@ class BridgeHost : public Host_11 {
     if (!context) return;
     ContentDecryptionModule_11* cdm = bridge_->cdm;
     if (!cdm) return;
-    std::thread([cdm, delay_ms, context]() {
-      std::this_thread::sleep_for(std::chrono::milliseconds(delay_ms > 0 ? delay_ms : 0));
+    std::shared_ptr<Timers> timers = bridge_->timers;
+#ifdef __linux__
+    bridge_->worker->post([timers, cdm, context] { if (!timers->stopped) cdm->TimerExpired(context); }, delay_ms);
+#else
+    std::thread([timers, cdm, delay_ms, context]() {
+      std::unique_lock<std::mutex> lock(timers->mutex);
+      timers->cv.wait_for(lock, std::chrono::milliseconds(delay_ms > 0 ? delay_ms : 0),
+                          [&timers] { return timers->stopped; });
+      if (timers->stopped) return;
+      ++timers->running;
+      lock.unlock();
       cdm->TimerExpired(context);
+      lock.lock();
+      --timers->running;
+      timers->cv.notify_all();
     }).detach();
+#endif
   }
 
   Time GetCurrentWallTime() override {
@@ -372,7 +454,7 @@ class BridgeHost : public Host_11 {
   void QueryOutputProtectionStatus() override {}
   void OnDeferredInitializationDone(StreamType, Status) override {}
   FileIO* CreateFileIO(FileIOClient* client) override {
-    return new StorageFileIO(client);
+    return new StorageFileIO(client, bridge_->worker);
   }
 
   void ReportMetrics(MetricName, uint64_t) override {}
@@ -396,7 +478,10 @@ class BridgeHost : public Host_11 {
 
 // The CDM hands back the |user_data| it was created with, so each instance finds its own bridge.
 Bridge::~Bridge() {
-  if (cdm) cdm->Destroy();
+  on_module_thread([this] {
+    timers->stop();
+    if (cdm) cdm->Destroy();
+  });
   delete host;
   host = nullptr;
 }
@@ -442,6 +527,40 @@ const char* last_load_error() {
 #endif
 }
 
+// A CDM library in use. Initialising a module is a one-time, process-wide operation: calling it again for the
+// second instance of the same library made that instance's Initialize never report back.
+struct Module {
+  int instances = 0;
+  IoWorker* worker = nullptr;
+};
+
+std::mutex modules_mutex;
+std::map<void*, Module> modules;
+
+// Each load of the module takes one of the process's 1024 thread-local keys and never returns it.
+constexpr int kMaxUnloads = 200;
+int unloads = 0;
+
+void close_module(void* library) {
+#ifdef __linux__
+  std::lock_guard<std::mutex> lock(modules_mutex);
+  Module& module = modules[library];
+  if (--module.instances > 0) {
+    dlclose(library);  // Every open_library counts; the module itself stays for the others.
+    return;
+  }
+  if (unloads >= kMaxUnloads) return;  // Stays initialised and loaded, for the next instance.
+  ++unloads;
+  // Its static data alone is 59 MB, all of it written: only unloading the library gives it back.
+  auto deinit = reinterpret_cast<void (*)()>(load_symbol(library, "DeinitializeCdmModule"));
+  if (deinit) module.worker->call(deinit);
+  module.worker->stop();
+  delete module.worker;
+  modules.erase(library);
+  dlclose(library);
+#endif
+}
+
 void set_error(char* err, int err_len, const char* message) {
   if (!err || err_len <= 0) return;
   snprintf(err, static_cast<size_t>(err_len), "%s", message ? message : "unknown error");
@@ -453,6 +572,8 @@ extern "C" {
 
 // Opaque handle.
 typedef void* KtwvCdm;
+
+void ktwv_destroy(KtwvCdm handle);
 
 /**
  * Loads the CDM at |cdm_path| and initialises it.
@@ -476,21 +597,34 @@ KtwvCdm ktwv_create(const char* cdm_path, char* err, int err_len) {
     set_error(err, err_len, "this library does not export the CDM API");
     return nullptr;
   }
-  // Initialising a module is a one-time, process-wide operation: calling it again for the second
-  // instance of the same library made that instance's Initialize never report back.
+  IoWorker* worker;
   {
-    static std::mutex init_mutex;
-    static std::set<void*> initialized;
-    std::lock_guard<std::mutex> lock(init_mutex);
-    if (initialized.insert(lib).second) init_module();
+    std::lock_guard<std::mutex> lock(modules_mutex);
+    Module& module = modules[lib];
+    if (!module.worker) {
+#ifdef __linux__
+      module.worker = new IoWorker();
+      module.worker->call(init_module);
+#else
+      module.worker = &IoWorker::instance();
+      init_module();
+#endif
+    }
+    ++module.instances;
+    worker = module.worker;
   }
 
   Bridge* bridge = new Bridge();
+  bridge->library = lib;
+  bridge->worker = worker;
   const char* key_system = "com.widevine.alpha";
-  void* instance = create(ContentDecryptionModule_11::kVersion, key_system,
-                          static_cast<uint32_t>(strlen(key_system)), GetCdmHost, bridge);
+  void* instance = nullptr;
+  bridge->on_module_thread([&] {
+    instance = create(ContentDecryptionModule_11::kVersion, key_system,
+                      static_cast<uint32_t>(strlen(key_system)), GetCdmHost, bridge);
+  });
   if (!instance) {
-    delete bridge;
+    ktwv_destroy(bridge);
     set_error(err, err_len, "CreateCdmInstance refused interface 10");
     return nullptr;
   }
@@ -506,23 +640,24 @@ KtwvCdm ktwv_create(const char* cdm_path, char* err, int err_len) {
     const char* value = getenv(name);
     return value && *value && strcmp(value, "0") != 0;
   };
-  bridge->cdm->Initialize(env_flag("KITTYTUNE_CDM_DISTINCTIVE"), env_flag("KITTYTUNE_CDM_PERSISTENT"),
-                          false);
+  bridge->on_module_thread([&] {
+    bridge->cdm->Initialize(env_flag("KITTYTUNE_CDM_DISTINCTIVE"), env_flag("KITTYTUNE_CDM_PERSISTENT"),
+                            false);
+  });
+  const char* failure = nullptr;
   {
     std::unique_lock<std::mutex> lock(bridge->mutex);
     if (!bridge->cv.wait_for(lock, std::chrono::seconds(20),
                              [bridge] { return bridge->initialized; })) {
-      bridge->cdm->Destroy();
-      delete bridge;
-      set_error(err, err_len, "the CDM never reported that it was initialised");
-      return nullptr;
+      failure = "the CDM never reported that it was initialised";
+    } else if (!bridge->initialized_ok) {
+      failure = "the CDM reported an initialisation failure";
     }
-    if (!bridge->initialized_ok) {
-      bridge->cdm->Destroy();
-      delete bridge;
-      set_error(err, err_len, "the CDM reported an initialisation failure");
-      return nullptr;
-    }
+  }
+  if (failure) {
+    ktwv_destroy(bridge);
+    set_error(err, err_len, failure);
+    return nullptr;
   }
 
   return bridge;
@@ -531,8 +666,10 @@ KtwvCdm ktwv_create(const char* cdm_path, char* err, int err_len) {
 void ktwv_destroy(KtwvCdm handle) {
   Bridge* bridge = static_cast<Bridge*>(handle);
   if (!bridge) return;
+  void* library = bridge->library;
   // ~Bridge destroys the CDM instance and its host.
   delete bridge;
+  close_module(library);
 }
 
 /**
@@ -557,8 +694,10 @@ void ktwv_reset_session(KtwvCdm handle) {
     bridge->last_key_id.clear();
   }
   if (!session_id.empty() && bridge->cdm) {
-    bridge->cdm->CloseSession(3, session_id.c_str(),
-                              static_cast<uint32_t>(session_id.size()));
+    bridge->on_module_thread([&] {
+      bridge->cdm->CloseSession(3, session_id.c_str(),
+                                static_cast<uint32_t>(session_id.size()));
+    });
   }
 }
 
@@ -584,7 +723,9 @@ int ktwv_set_server_certificate(KtwvCdm handle, const uint8_t* certificate, int 
     bridge->promise_settled = false;
     bridge->promise_ok = false;
   }
-  bridge->cdm->SetServerCertificate(1000, certificate, static_cast<uint32_t>(certificate_len));
+  bridge->on_module_thread([&] {
+    bridge->cdm->SetServerCertificate(1000, certificate, static_cast<uint32_t>(certificate_len));
+  });
 
   std::unique_lock<std::mutex> lock(bridge->mutex);
   if (!bridge->cv.wait_for(lock, std::chrono::seconds(10),
@@ -612,8 +753,10 @@ int ktwv_license_request(KtwvCdm handle, const uint8_t* pssh, int pssh_len, uint
     return 0;
   }
 
-  bridge->cdm->CreateSessionAndGenerateRequest(1, SessionType::kTemporary, InitDataType::kCenc,
-                                               pssh, static_cast<uint32_t>(pssh_len));
+  bridge->on_module_thread([&] {
+    bridge->cdm->CreateSessionAndGenerateRequest(1, SessionType::kTemporary, InitDataType::kCenc,
+                                                 pssh, static_cast<uint32_t>(pssh_len));
+  });
 
   std::unique_lock<std::mutex> lock(bridge->mutex);
   if (!bridge->cv.wait_for(lock, std::chrono::seconds(30),
@@ -645,9 +788,11 @@ int ktwv_provide_license(KtwvCdm handle, const uint8_t* license, int license_len
     return 0;
   }
 
-  bridge->cdm->UpdateSession(2, bridge->session_id.c_str(),
-                             static_cast<uint32_t>(bridge->session_id.size()), license,
-                             static_cast<uint32_t>(license_len));
+  bridge->on_module_thread([&] {
+    bridge->cdm->UpdateSession(2, bridge->session_id.c_str(),
+                               static_cast<uint32_t>(bridge->session_id.size()), license,
+                               static_cast<uint32_t>(license_len));
+  });
 
   std::unique_lock<std::mutex> lock(bridge->mutex);
   if (!bridge->cv.wait_for(lock, std::chrono::seconds(30),
@@ -690,9 +835,11 @@ int ktwv_update(KtwvCdm handle, const uint8_t* message, int message_len, uint8_t
     bridge->rejected = false;
     bridge->license_request.clear();
   }
-  bridge->cdm->UpdateSession(2, bridge->session_id.c_str(),
-                             static_cast<uint32_t>(bridge->session_id.size()), message,
-                             static_cast<uint32_t>(message_len));
+  bridge->on_module_thread([&] {
+    bridge->cdm->UpdateSession(2, bridge->session_id.c_str(),
+                               static_cast<uint32_t>(bridge->session_id.size()), message,
+                               static_cast<uint32_t>(message_len));
+  });
   std::unique_lock<std::mutex> lock(bridge->mutex);
   if (!bridge->cv.wait_for(lock, std::chrono::seconds(15), [bridge] {
         return bridge->license_requested || bridge->keys_changed || bridge->rejected;
@@ -770,7 +917,8 @@ int ktwv_decrypt(KtwvCdm handle, const uint8_t* data, int data_len, const uint8_
   LocalBlock local;
   block = &local;
 
-  Status status = bridge->cdm->Decrypt(input, block);
+  Status status = Status::kDecryptError;
+  bridge->on_module_thread([&] { status = bridge->cdm->Decrypt(input, block); });
   if (status != Status::kSuccess) {
     char message[64];
     snprintf(message, sizeof(message), "Decrypt returned status %u", status);

@@ -381,6 +381,16 @@ internal fun buildSettingsSearchCatalog(os: String): List<SettingsSearchEntry> =
             control("pref_instrumental_indicator", icon = Icons.Rounded.Lyrics, aliases = listOf("interlude", "breathing dots", "points", "vague"))
             control("pref_lyrics_romanization", "pref_lyrics_romanization_sub")
             control("pref_lyrics_translation_title", "pref_lyrics_translation_sub")
+            control(
+                "lyrics_look_all",
+                "lyrics_look_all_desc",
+                icon = Icons.Rounded.Lyrics,
+                aliasKeys = listOf(
+                    "fluid_scene", "fluid_beat", "lyrics_look_weight", "lyrics_look_letter_spacing", "lyrics_look_resting",
+                    "lyrics_look_hide_passed", "lyrics_look_anticipate", "lyrics_look_spring", "lyrics_look_cascade",
+                ),
+                aliases = listOf("background", "mesh", "silk", "sand", "fond", "police", "opacity"),
+            )
             control("pref_lyrics_lrc_bounce_title", "pref_lyrics_lrc_bounce_desc")
             control("pref_lyrics_bounce_factor_title")
             control("pref_lyrics_glow_factor_title")

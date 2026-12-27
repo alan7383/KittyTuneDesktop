@@ -163,6 +163,10 @@ internal object PetBarFrames {
         }
         return CroppedFrames(images, cw, ch).also { cache[key] = it }
     }
+
+    /** Drawn again from the sprites when the bar is back. */
+    @Synchronized
+    fun clear() = cache.clear()
 }
 
 /**

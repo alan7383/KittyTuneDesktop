@@ -169,6 +169,7 @@ fun main(args: Array<String>) {
     val startedForAlarm = com.alananasss.kittytune.data.alarm.AlarmWakeTimer.ARGUMENT in args
     val filesToOpen = args.filterNot { it == com.alananasss.kittytune.data.alarm.AlarmWakeTimer.ARGUMENT }
     if (!com.alananasss.kittytune.core.SingleInstance.acquire(filesToOpen, quiet = startedForAlarm)) return
+    com.alananasss.kittytune.utils.NativeMemoryManager.skipNativeCleanupOnExit()
     com.alananasss.kittytune.core.StateTrace.installIfRequested()
     com.alananasss.kittytune.core.PerformanceSettings.applyAtStartup()
     if (!trainStartupCache && System.getProperty("os.name").startsWith("Windows", ignoreCase = true)) {
@@ -638,6 +639,7 @@ private fun MainWindowBody(
         }
     }
     com.alananasss.kittytune.core.AppClipboard.attach(androidx.compose.ui.platform.LocalClipboard.current)
+    com.alananasss.kittytune.ui.theme.TextCaches.attach(androidx.compose.ui.platform.LocalFontFamilyResolver.current)
     LaunchedEffect(window) {
         val timeline = com.alananasss.kittytune.utils.StartupTimeline
         if (timeline.isEnabled) {
@@ -653,6 +655,7 @@ private fun MainWindowBody(
     // Windows fullscreen taskbar hint so taskbar apps can surface cleanly on top of fullscreen (#10).
     LaunchedEffect(window) {
         window.focusFlow.collect { focused ->
+            if (focused) com.alananasss.kittytune.core.LinuxWorkingSet.repaintWindows()
             if (com.alananasss.kittytune.data.theme.WindowsFullScreen.isWindows) {
                 com.alananasss.kittytune.data.theme.WindowsFullScreen.onFocusChanged(window, focused)
             }

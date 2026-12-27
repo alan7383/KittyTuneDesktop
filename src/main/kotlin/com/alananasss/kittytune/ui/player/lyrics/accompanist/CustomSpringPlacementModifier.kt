@@ -16,6 +16,7 @@ import androidx.compose.ui.layout.Placeable
 import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntSize
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 
@@ -25,10 +26,18 @@ class CustomSpringPlacementModifierNode(
     var lookaheadScope: LookaheadScope,
     var itemKey: Any,
     var isManualScrolling: Boolean,
-    var stiffness: Float
+    var stiffness: Float,
+    var delayMs: Long = 0L,
 ) : ApproachLayoutModifierNode, Modifier.Node() {
     private var offsetAnimatable: Animatable<Offset, AnimationVector2D>? = null
     private var isInitialized = false
+
+    /** Where the line has been told to go, which it only starts towards after [delayMs]. */
+    private var pendingTarget: Offset? = null
+
+    /** Orders the moves: a wait that shortens between two of them must not let the older one land last. */
+    private var issued = 0
+    private var started = 0
 
     override fun isMeasurementApproachInProgress(lookaheadSize: IntSize): Boolean = false
 
@@ -61,6 +70,7 @@ class CustomSpringPlacementModifierNode(
                 var anim = offsetAnimatable
                 if (anim == null || !isInitialized || isManualScrolling) {
                     offsetAnimatable = Animatable(target, Offset.VectorConverter)
+                    pendingTarget = null
                     isInitialized = true
                     placeable.place(0, 0)
                     return@layout
@@ -70,12 +80,19 @@ class CustomSpringPlacementModifierNode(
                 val distanceX = abs(target.x - anim.value.x)
                 if (distanceY > MAX_SPRING_DISPLACEMENT_PX || distanceX > MAX_SPRING_DISPLACEMENT_PX) {
                     offsetAnimatable = Animatable(target, Offset.VectorConverter)
+                    pendingTarget = null
                     placeable.place(0, 0)
                     return@layout
                 }
 
-                if (anim.targetValue != target) {
+                if (anim.targetValue != target && pendingTarget != target) {
+                    pendingTarget = target
+                    val wait = delayMs
+                    val move = ++issued
                     coroutineScope.launch {
+                        if (wait > 0L) delay(wait)
+                        if (move < started) return@launch
+                        started = move
                         anim.animateTo(
                             target,
                             spring(dampingRatio = 0.95f, stiffness = stiffness)
@@ -103,10 +120,11 @@ class CustomSpringPlacementModifierNode(
         }
     }
 
-    fun updateState(newScope: LookaheadScope, newKey: Any, newIsManualScrolling: Boolean, newStiffness: Float) {
+    fun updateState(newScope: LookaheadScope, newKey: Any, newIsManualScrolling: Boolean, newStiffness: Float, newDelayMs: Long = 0L) {
         lookaheadScope = newScope
         isManualScrolling = newIsManualScrolling
         stiffness = newStiffness
+        delayMs = newDelayMs
         if (itemKey != newKey) {
             itemKey = newKey
             offsetAnimatable = null
@@ -119,18 +137,20 @@ data class CustomSpringPlacementNodeElement(
     val lookaheadScope: LookaheadScope,
     val itemKey: Any,
     val isManualScrolling: Boolean,
-    val stiffness: Float
+    val stiffness: Float,
+    val delayMs: Long = 0L,
 ) : ModifierNodeElement<CustomSpringPlacementModifierNode>() {
     override fun update(node: CustomSpringPlacementModifierNode) {
-        node.updateState(lookaheadScope, itemKey, isManualScrolling, stiffness)
+        node.updateState(lookaheadScope, itemKey, isManualScrolling, stiffness, delayMs)
     }
     override fun create(): CustomSpringPlacementModifierNode =
-        CustomSpringPlacementModifierNode(lookaheadScope, itemKey, isManualScrolling, stiffness)
+        CustomSpringPlacementModifierNode(lookaheadScope, itemKey, isManualScrolling, stiffness, delayMs)
 }
 
 fun Modifier.springPlacement(
     lookaheadScope: LookaheadScope,
     itemKey: Any,
     isManualScrolling: Boolean,
-    stiffness: Float
-): Modifier = this.then(CustomSpringPlacementNodeElement(lookaheadScope, itemKey, isManualScrolling, stiffness))
+    stiffness: Float,
+    delayMs: Long = 0L,
+): Modifier = this.then(CustomSpringPlacementNodeElement(lookaheadScope, itemKey, isManualScrolling, stiffness, delayMs))

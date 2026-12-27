@@ -65,10 +65,12 @@ private val SimpleFloatEasing = CubicBezierEasing(0.0f, 0.0f, 0.2f, 1.0f)
 private fun createLineGradientBrush(
     rowData: RowRenderData,
     currentTimeMs: Int,
-    isRtl: Boolean
+    isRtl: Boolean,
+    motion: KaraokeMotion,
+    unsungAlpha: Float,
 ): Brush {
     val activeColor = Color.White
-    val inactiveColor = Color.White.copy(alpha = 0.2f)
+    val inactiveColor = Color.White.copy(alpha = unsungAlpha)
 
     val lineLayout = rowData.rowLayouts
     val totalMinX = rowData.totalMinX
@@ -97,7 +99,8 @@ private fun createLineGradientBrush(
     val playheadX: Float
     val edgeWidth: Float
     if (activeSyllableLayout != null) {
-        val progress = activeSyllableLayout.syllable.progress(currentTimeMs)
+        // Without the smooth fill a word lights whole as it starts.
+        val progress = if (motion.fillsSmoothly) activeSyllableLayout.syllable.progress(currentTimeMs) else 1f
         val sung = activeSyllableLayout.width * progress
         val left = activeSyllableLayout.width - sung
         playheadX = if (isRtl) {
@@ -105,7 +108,7 @@ private fun createLineGradientBrush(
         } else {
             activeSyllableLayout.position.x + sung
         }
-        edgeWidth = minOf(SOFT_EDGE_PX, sung * 2f, left * 2f)
+        edgeWidth = minOf(SOFT_EDGE_PX * motion.edge, sung * 2f, left * 2f)
     } else {
         val lastFinished = lineLayout.lastOrNull { currentTimeMs >= it.syllable.end }
         playheadX = if (isRtl) {
@@ -144,8 +147,28 @@ private fun createLineGradientBrush(
     )
 }
 
-/** The widest the fill's soft edge gets, in the middle of a long enough word. */
+/** The widest the fill's soft edge gets, in the middle of a long enough word, before [KaraokeMotion.edge]. */
 private const val SOFT_EDGE_PX = 100f
+
+/** How much more the last word of a line glows; it swells a little more too. */
+private const val CLOSING_WORD_BOOST = 1.4f
+
+/** The most a swelling word opens out on either side, against a space of about a quarter of the letter size. */
+private const val SWELL_SPREAD_EM = 0.07f
+
+/** Past this the letters run into each other. */
+private const val MAX_SWELL = 0.16
+
+/** The light around letters; null once [glow] has turned it off, since a shadow of no radius still costs a pass. */
+internal fun glowOf(color: Color, strength: Float, radius: Float, glow: Float): Shadow? {
+    if (glow <= 0f || radius <= 0f) return null
+    // Wider and stronger together, or turning it up only spreads the same light thinner.
+    return Shadow(
+        color = color.copy(alpha = (strength * (0.4f + 0.6f * glow)).coerceAtMost(0.9f)),
+        offset = Offset.Zero,
+        blurRadius = radius * glow,
+    )
+}
 
 // The mini-style top-to-bottom sweep of [SyncedLineText] drawn over a karaoke line whose syllables all
 // light at once - a line-timed line, including one that carries its backing vocals split off
@@ -161,6 +184,7 @@ fun DrawScope.drawLyricsLineSweep(
     blendMode: BlendMode,
     sweep: KaraokeSweepSpec,
     showPhonetic: Boolean = true,
+    motion: KaraokeMotion = KaraokeMotion(),
 ) {
     if (rowRenderData.isEmpty()) return
     val progress = sweep.progress().coerceIn(0f, 1f)
@@ -174,12 +198,12 @@ fun DrawScope.drawLyricsLineSweep(
     } else {
         0.45f
     }
-    val glow = Shadow(color = sweep.brightColor.copy(alpha = 0.5f), blurRadius = progress * 20f)
+    val glow = glowOf(sweep.brightColor, 0.5f, progress * 20f, motion.glow)
 
     if (progress >= 1f) {
         // The line has finished: fully bright, like SyncedLineText after the band leaves.
         rowRenderData.forEach { row ->
-            drawRowText(row.rowLayouts, color, blendMode, false, currentTimeMs, showPhonetic, glow)
+            drawRowText(row.rowLayouts, color, blendMode, false, currentTimeMs, showPhonetic, glow, motion)
         }
         return
     }
@@ -189,7 +213,7 @@ fun DrawScope.drawLyricsLineSweep(
     drawIntoCanvas { canvas ->
         canvas.saveLayer(Rect(0f, 0f, size.width, size.height), LayerPaint)
         rowRenderData.forEach { row ->
-            drawRowText(row.rowLayouts, color, blendMode, false, currentTimeMs, showPhonetic, glow)
+            drawRowText(row.rowLayouts, color, blendMode, false, currentTimeMs, showPhonetic, glow, motion)
         }
         // Above the band the mask keeps everything (opaque black), below it only dimRatio of
         // the alpha; the 20 px soft edge is the same band SyncedLineText draws.
@@ -223,8 +247,12 @@ fun DrawScope.drawLyricsLine(
     blendMode: BlendMode,
     isRtl: Boolean,
     showDebugRectangles: Boolean = false,
-    showPhonetic: Boolean = true
+    showPhonetic: Boolean = true,
+    motion: KaraokeMotion = KaraokeMotion(),
+    unsungAlpha: Float = 0.2f,
 ) {
+    // The word a line ends on is the one the singer leans on, so it gets a little more than the others.
+    val lineEnd = rowRenderData.maxOfOrNull { it.lastSyllableEnd } ?: 0
     rowRenderData.forEach { rowData ->
         val rowLayouts = rowData.rowLayouts
         val lastSyllableEnd = rowData.lastSyllableEnd
@@ -236,7 +264,9 @@ fun DrawScope.drawLyricsLine(
                 blendMode,
                 showDebugRectangles,
                 currentTimeMs,
-                showPhonetic
+                showPhonetic,
+                motion = motion,
+                lineEnd = lineEnd,
             )
             return@forEach
         }
@@ -251,10 +281,12 @@ fun DrawScope.drawLyricsLine(
                 blendMode,
                 showDebugRectangles,
                 currentTimeMs,
-                showPhonetic
+                showPhonetic,
+                motion = motion,
+                lineEnd = lineEnd,
             )
 
-            val progressBrush = createLineGradientBrush(rowData, currentTimeMs, isRtl)
+            val progressBrush = createLineGradientBrush(rowData, currentTimeMs, isRtl, motion, unsungAlpha)
             drawRect(
                 brush = progressBrush,
                 topLeft = layerBounds.topLeft,
@@ -299,7 +331,9 @@ private fun DrawScope.drawRowText(
     showDebugRectangles: Boolean,
     currentTimeMs: Int,
     showPhonetic: Boolean = true,
-    glowShadow: Shadow? = null
+    glowShadow: Shadow? = null,
+    motion: KaraokeMotion = KaraokeMotion(),
+    lineEnd: Int = Int.MAX_VALUE,
 ) {
     rowLayouts.forEachIndexed { index, syllableLayout ->
         val wordAnimInfo = syllableLayout.wordAnimInfo
@@ -318,7 +352,8 @@ private fun DrawScope.drawRowText(
             val animationIntensityBase =
                 ((wordAnimInfo.wordDuration - fastCharAnimationThresholdMs * numCharsInWord) / 1000)
             val dipAndRise = DipAndRise(dip = (0.5 * animationIntensityBase).coerceIn(0.0, 0.5))
-            val swell = Swell((0.1 * animationIntensityBase).coerceIn(0.0, 0.1))
+            val closing = if (wordAnimInfo.wordEndTime >= lineEnd) CLOSING_WORD_BOOST else 1f
+            val swell = Swell(((0.1 * animationIntensityBase).coerceIn(0.0, 0.1) * motion.bounce * (if (closing > 1f) 1.2f else 1f)).coerceAtMost(MAX_SWELL))
             val displayText = syllableLayout.displayText
 
             displayText.forEachIndexed { charIndex, _ ->
@@ -336,7 +371,7 @@ private fun DrawScope.drawRowText(
                         0f, 1f
                     )
 
-                val floatOffset = 4f * dipAndRise.transform(1.0f - awesomeProgress)
+                val floatOffset = 4f * motion.bounce * dipAndRise.transform(1.0f - awesomeProgress)
                 val scale = 1f + swell.transform(awesomeProgress)
 
                 val centeredOffsetX = (charBox.width - singleCharLayoutResult.size.width) / 2f
@@ -344,11 +379,16 @@ private fun DrawScope.drawRowText(
                 val baselineCorrection = syllableLayout.firstBaseline - singleCharLayoutResult.firstBaseline
                 val yPos = syllableLayout.position.y + baselineCorrection + floatOffset
 
-                val blurRadius = 10f * Bounce.transform(awesomeProgress)
-                val shadow = Shadow(
-                    color = drawColor.copy(0.4f), offset = Offset(0f, 0f), blurRadius = blurRadius
-                )
-                withTransform({ scale(scale = scale, pivot = syllableLayout.wordPivot) }) {
+                val shadow = glowOf(drawColor, 0.4f, 10f * closing * Bounce.transform(awesomeProgress), motion.glow)
+                // Each letter grows where it stands, and the word opens out by less than the space beside it.
+                // Growing the whole word about its middle pushed "forever" into the word before it.
+                val centreX = xPos + singleCharLayoutResult.size.width / 2f
+                val room = singleCharLayoutResult.layoutInput.style.fontSize.toPx() * SWELL_SPREAD_EM
+                val spread = room * kotlin.math.tanh((centreX - syllableLayout.wordPivot.x) * (scale - 1f) / room.coerceAtLeast(0.1f))
+                withTransform({
+                    translate(left = spread)
+                    scale(scale = scale, pivot = Offset(centreX, syllableLayout.wordPivot.y))
+                }) {
                     drawText(
                         textLayoutResult = singleCharLayoutResult,
                         color = drawColor,
@@ -380,7 +420,7 @@ private fun DrawScope.drawRowText(
                             0f, 1f
                         )
 
-                    val floatOffset = 4f * dipAndRise.transform(1.0f - awesomeProgress)
+                    val floatOffset = 4f * motion.bounce * dipAndRise.transform(1.0f - awesomeProgress)
                     val scale = 1f + swell.transform(awesomeProgress)
 
                     val phoneticX = syllableLayout.position.x
@@ -416,7 +456,7 @@ private fun DrawScope.drawRowText(
                 (timeSinceStart / FixedSimpleAnimationDurationMs).coerceIn(0f, 1f)
 
             val floatCurveValue = SimpleFloatEasing.transform(1f - animationProgress)
-            val floatOffset = MaxSimpleFloatOffsetY * floatCurveValue
+            val floatOffset = MaxSimpleFloatOffsetY * motion.bounce * floatCurveValue
 
             val finalPosition = syllableLayout.position.copy(
                 y = syllableLayout.position.y + floatOffset
@@ -499,6 +539,11 @@ internal fun KaraokeLineText(
     // Non-null only while the line is current; null draws the usual per-word gradient fill.
     sweep: KaraokeSweepSpec? = null,
     backingVocalRun: BackingVocalRun? = null,
+    motion: KaraokeMotion = KaraokeMotion(),
+    /** How visible the words not sung yet are, read as the line is drawn. */
+    unsungAlpha: () -> Float = { 0.2f },
+    /** For the line's translation; the romanization has [phoneticTextStyle]. */
+    translationTextStyle: TextStyle = LocalTextStyle.current,
 ) {
     val isLineRtl = remember(line.syllables) { line.syllables.any { it.content.isRtl() } }
 
@@ -661,7 +706,8 @@ internal fun KaraokeLineText(
                         color = activeColor,
                         blendMode = blendMode,
                         sweep = sweep,
-                        showPhonetic = showPhonetic
+                        showPhonetic = showPhonetic,
+                        motion = motion,
                     )
                 } else {
                     drawLyricsLine(
@@ -671,17 +717,20 @@ internal fun KaraokeLineText(
                         blendMode = blendMode,
                         isRtl = isLineRtl,
                         showDebugRectangles = showDebugRectangles,
-                        showPhonetic = showPhonetic
+                        showPhonetic = showPhonetic,
+                        motion = motion,
+                        unsungAlpha = unsungAlpha(),
                     )
                 }
             }
         }
 
-        if (showTranslation) {
+        val translationRow = @Composable { if (showTranslation) {
             val originalText = remember(line.syllables) { line.syllables.joinToString("") { it.content }.trim() }
             line.translation?.takeUnless { com.alananasss.kittytune.ui.player.lyrics.LyricsUtils.isDuplicateTranslation(originalText, it) }?.let { translation ->
                 Text(
                     text = translation,
+                    style = translationTextStyle,
                     color = activeColor.copy(0.4f),
                     modifier = Modifier.fillMaxWidth(1f / activeScale.coerceAtLeast(1.0f)).graphicsLayer {
                         this.blendMode = blendMode
@@ -689,9 +738,9 @@ internal fun KaraokeLineText(
                     textAlign = translationTextAlign
                 )
             }
-        }
+        } }
 
-        if (showPhonetic) {
+        val phoneticRow = @Composable { if (showPhonetic) {
             line.phonetic?.let { phonetic ->
                 Text(
                     text = phonetic,
@@ -703,6 +752,14 @@ internal fun KaraokeLineText(
                     textAlign = translationTextAlign
                 )
             }
+        } }
+
+        if (motion.romanizationFirst) {
+            phoneticRow()
+            translationRow()
+        } else {
+            translationRow()
+            phoneticRow()
         }
         BackingVocalRows(
             runs = backingAfter,

@@ -28,6 +28,7 @@ import com.alananasss.kittytune.data.local.AppDatabase
 import com.alananasss.kittytune.data.local.PlayerBarStyle
 import com.alananasss.kittytune.data.local.PlayerPreferences
 import com.alananasss.kittytune.data.local.WindowsTitleBarStyle
+import com.alananasss.kittytune.data.sync.SyncPlayback
 import com.alananasss.kittytune.domain.Track
 import com.alananasss.kittytune.ui.main.MainScreen
 import com.alananasss.kittytune.ui.main.TitleBarControlButton
@@ -51,6 +52,9 @@ class WindowsTitleBarLayoutTest {
         val prefs = Prefs.snapshot()
         val language = Strings.appLanguage
         val guest = TokenManager.isGuestMode()
+        // A queue some other test (or the last run) left to sync would be loaded over this one's track.
+        val wasSyncing = SyncPlayback.enabled
+        SyncPlayback.enabled = false
         val store = ViewModelStore()
         try {
             Prefs.restore(emptyMap())
@@ -161,7 +165,9 @@ class WindowsTitleBarLayoutTest {
 
                     val titleNode = assertNotNull(
                         findTrackInfoTitleNode(),
-                        "Expected TrackInfoHeader title in right panel for style $style",
+                        "Expected TrackInfoHeader title in right panel for style $style. On screen: " +
+                            scene.semanticsOwners.flatMap { it.rootSemanticsNode.flatten() }
+                                .flatMap { node -> node.config.getOrNull(SemanticsProperties.Text).orEmpty().map { "${it.text} at ${node.boundsInRoot}" } },
                     )
                     // Full cover mode renders the ~308 dp square artwork above the title (title.top > 400 dp),
                     // whereas compact thumbnail mode places the title beside a 96 dp cover (title.top ~ 180 dp).
@@ -179,6 +185,7 @@ class WindowsTitleBarLayoutTest {
             TokenManager.setGuestMode(guest)
             Strings.appLanguage = language
             Prefs.restore(prefs)
+            SyncPlayback.enabled = wasSyncing
         }
     }
 

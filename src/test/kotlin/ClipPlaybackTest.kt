@@ -102,9 +102,14 @@ class ClipPlaybackTest {
             }
 
             val currentDialog = dialog!!
+            // The window manager answers in its own time, and may shift a new window to fit its title bar.
+            fun settles(isDone: () -> Boolean) {
+                val end = System.currentTimeMillis() + 3_000
+                while (!isDone() && System.currentTimeMillis() < end) Thread.sleep(25)
+            }
+            settles { currentDialog.width == 640 && currentDialog.height == 480 }
+            Thread.sleep(200)
             val initialBounds = currentDialog.bounds
-            assertEquals(120, initialBounds.x)
-            assertEquals(100, initialBounds.y)
             assertEquals(640, initialBounds.width)
             assertEquals(480, initialBounds.height)
 
@@ -115,6 +120,7 @@ class ClipPlaybackTest {
                 }
                 assertEquals(currentDialog, device.fullScreenWindow)
 
+                settles { currentDialog.size == currentDialog.graphicsConfiguration.bounds.size }
                 val fsBounds = currentDialog.bounds
                 val screenBounds = currentDialog.graphicsConfiguration.bounds
                 assertEquals(screenBounds.width, fsBounds.width)
@@ -125,7 +131,8 @@ class ClipPlaybackTest {
                     currentDialog.bounds = initialBounds
                 }
                 assertNull(device.fullScreenWindow)
-                assertEquals(initialBounds, currentDialog.bounds)
+                settles { currentDialog.size == initialBounds.size }
+                assertEquals(initialBounds.size, currentDialog.size)
             }
         } finally {
             SwingUtilities.invokeAndWait {

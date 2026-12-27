@@ -77,4 +77,50 @@ class LinuxWorkingSetTest {
         """.trimIndent()
         assertEquals(listOf(0x7f0000000000L..0x7f00003fffffL), LinuxWorkingSet.windowBuffers(maps.byteInputStream()))
     }
+
+    @Test
+    fun `memory is paged out only to compressed memory`() {
+        val title = "Filename\t\t\t\tType\t\tSize\t\tUsed\t\tPriority\n"
+        val zram = "/dev/zram0                              partition\t32501756\t0\t\t100\n"
+        val disk = "/swapfile                               file\t\t8388604\t0\t\t-2\n"
+        assertTrue(LinuxWorkingSet.swapIsMemory(title + zram, zswap = false))
+        assertTrue(LinuxWorkingSet.swapIsMemory(title + disk, zswap = true))
+        assertFalse(LinuxWorkingSet.swapIsMemory(title + disk, zswap = false), "disk")
+        assertFalse(LinuxWorkingSet.swapIsMemory(title + zram + disk, zswap = false), "zram may overflow to the disk")
+        assertFalse(LinuxWorkingSet.swapIsMemory(title, zswap = true), "no swap")
+        assertFalse(LinuxWorkingSet.swapIsMemory("", zswap = false))
+    }
+
+    @Test
+    fun `code, devices, shared and unreadable mappings are not paged out`() {
+        val maps = """
+            7f0000000000-7f0000400000 rw-p 00000000 00:00 0
+            55c6c11a5000-55c6c5ee2000 rw-p 00000000 00:00 0                          [heap]
+            7f0000500000-7f0000600000 rw-p 00000000 00:23 10 /opt/KittyTune/KittyTune
+            7f0000600000-7f0000700000 r-xp 00000000 00:23 10 /opt/KittyTune/KittyTune
+            7f0000700000-7f0000800000 ---p 00000000 00:00 0
+            7f0000800000-7f0000900000 rw-s 00000000 00:01 5 /memfd:gdk-wayland (deleted)
+            7f0000900000-7f0000a00000 rw-p 00000000 00:05 9 /dev/nvidia0
+            7ffc00000000-7ffc00021000 rw-p 00000000 00:00 0                          [stack]
+            7ffc00100000-7ffc00104000 r--p 00000000 00:00 0                          [vvar]
+        """.trimIndent()
+        assertEquals(
+            listOf(0x7f0000000000L to false, 0x55c6c11a5000L to false, 0x7f0000500000L to true),
+            LinuxWorkingSet.pageOutCandidates(maps.byteInputStream()).map { it.range.first to it.fromFile },
+        )
+    }
+
+    @Test
+    fun `only pages in memory that no file holds are private`() {
+        val present = 1L shl 63
+        val ofFile = 1L shl 61
+        val swapped = 1L shl 62
+        val entries = longArrayOf(present, present, present or ofFile, 0, swapped, present, swapped or ofFile, present)
+        val bytes = java.nio.ByteBuffer.allocate(entries.size * 8).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+        entries.forEach(bytes::putLong)
+        assertEquals(
+            listOf(0x10000L..0x11fffL, 0x15000L..0x15fffL, 0x17000L..0x17fffL),
+            LinuxWorkingSet.privatePages(bytes.array(), 0x10000L),
+        )
+    }
 }

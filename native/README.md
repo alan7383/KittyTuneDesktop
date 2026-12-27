@@ -59,14 +59,38 @@ Same guest session (a library of 4,900 likes, music playing, 16 artist pages ope
 Mission Center's formula, averaged over a minute): 366 MB with 2.3.0, 167 MB now; private memory 158 MB and 104 MB, at the
 same CPU use. A build only trims a window that has lost the focus: compare builds with another window in front.
 
+`pageOut`, there too, is what gets the tray down to a few MB on Windows: once the window is put away or left for another
+app, private memory that is not in use goes to swap (`MADV_PAGEOUT`), and again a minute later if playing has brought
+more than 24 MB back. Only when all swap is compressed memory (zram, zswap; the default on Fedora and CachyOS): read back
+from a disk, it could be heard. Elsewhere this step is skipped. The memory is compressed, not gone: monitors count it as
+swap. Signed in, a queue of 345 streamed tracks playing, seven rounds of browsing and closing to the tray: 491 MB in the
+tray with 2.3.0, 75 MB now, 11 MB of it private.
+
+What is really freed, rather than moved to swap:
+- Widevine is loaded as soon as the app has to know whether protected tracks can play, and its 57 MB of static data stayed
+  for the whole run. 20 s after the last protected track the module is unloaded, and it takes 2 ms to have it back. It
+  leaves thread-local data with a destructor of its own on every thread that runs its code, so only one thread does, which
+  ends before the module goes. RAM and swap, window open, 34 s after a protected track: 183 MB before, 103 MB now;
+- GTK's two window buffers (34 MB for a maximised window on a high density screen) are erased while the app is left, and
+  GTK draws them again when it is back;
+- laid out texts and glyphs, idle HTTP connections, SQLite's page cache, and once the window is gone the profiles kept
+  for "back". The loudness meter keeps its 3 s window in floats, half the size, for the same readings to 0.000001 LU.
+
+Counting RAM and swap, so that moving memory gains nothing, in the tray with that queue playing: 88 MB with 2.3.0 and
+70 MB now when nothing was browsed, 114 and 84 MB after three rounds of browsing. Compare builds with that sum.
+
+Skia, OpenSSL and Mesa clean up in `exit()` while other threads still run: quitting while a track was being cached crashed
+(7 times out of 9 when provoked). On Linux the process now leaves without that cleanup, after the app's own hooks.
+
 Closing to the tray destroys the window after 20 s, but each one stayed in memory whole: Compose's `RectManager` leaves a
 task due in 146 years in Nucleus' `DelayScheduler`, which held it. `nativeimage/` replaces what such a task runs with
 nothing. Six rounds of closing and opening again: the Java heap in the tray went from 23 to 43 MB before, and stays under
 20 MB now.
 
 Two more Linux-only costs are avoided there and in `nativeimage/`:
-- with transparent huge pages set to `always` (CachyOS, Arch), the 62 MB `.bss` of Widevine became almost entirely
-  resident; large anonymous mappings are marked `MADV_NOHUGEPAGE` (not `prctl`, which child processes inherit);
+- with transparent huge pages set to `always` (CachyOS, Arch), touching one byte commits 2 MB: large anonymous mappings
+  are marked `MADV_NOHUGEPAGE` (not `prctl`, which child processes inherit). The 59 MB of static data Widevine adds with
+  a protected track are not a case of this, it writes to nearly all of them;
 - Compose maps a font file again for each weight, nine times 16 MB; `SharedTypefaces` opens it once.
 
 macOS Intel (`x86_64`, macOS 15.8.3 VM without Metal GPU, `prepareMacExternalNatives` + `-Xmx384m`):
