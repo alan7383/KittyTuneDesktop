@@ -2,6 +2,9 @@
 
 package com.alananasss.kittytune.ui.main
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -18,8 +21,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -255,21 +260,7 @@ internal fun TrackReactionsRow(vm: PlayerViewModel, modifier: Modifier = Modifie
     var showPeople by remember { mutableStateOf(false) }
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         TrackReactions.EMOJIS.forEach { emoji ->
-            val count = reactions.counts[emoji] ?: 0
-            Tip(str("comment_react_with", emoji)) {
-                FilledTonalButton(
-                    onClick = { vm.reactToTrack(emoji) },
-                    shapes = ButtonDefaults.shapes(),
-                    contentPadding = PaddingValues(horizontal = 14.dp),
-                    modifier = Modifier.height(36.dp),
-                ) {
-                    EmojiImage(emoji, Modifier.size(20.dp))
-                    if (count > 0) {
-                        Spacer(Modifier.width(6.dp))
-                        Text(count.toString(), style = MaterialTheme.typography.labelLarge)
-                    }
-                }
-            }
+            TrackReactionButton(emoji, reactions.counts[emoji] ?: 0) { vm.reactToTrack(emoji) }
         }
         if (reactions.counts.isNotEmpty()) {
             Tip(str("comment_reactions_who")) {
@@ -293,6 +284,60 @@ internal fun TrackReactionsRow(vm: PlayerViewModel, modifier: Modifier = Modifie
             onClose = { showPeople = false },
         )
     }
+}
+
+/**
+ * The emoji flies off at every click that [onReact] takes, sent or not: a click made too soon after the last one
+ * changes nothing else, and the button would look broken.
+ */
+@Composable
+internal fun TrackReactionButton(emoji: String, count: Int, onReact: () -> Boolean) {
+    val flying = remember { mutableStateListOf<Int>() }
+    var clicks by remember { mutableIntStateOf(0) }
+    Box(contentAlignment = Alignment.Center) {
+        Tip(str("comment_react_with", emoji)) {
+            FilledTonalButton(
+                onClick = { if (onReact() && flying.size < MAX_FLYING_EMOJI) flying += clicks++ },
+                shapes = ButtonDefaults.shapes(),
+                contentPadding = PaddingValues(horizontal = 14.dp),
+                modifier = Modifier.height(36.dp),
+            ) {
+                EmojiImage(emoji, Modifier.size(20.dp))
+                if (count > 0) {
+                    Spacer(Modifier.width(6.dp))
+                    Text(count.toString(), style = MaterialTheme.typography.labelLarge)
+                }
+            }
+        }
+        flying.forEach { id -> key(id) { FlyingEmoji(emoji, id) { flying -= id } } }
+    }
+}
+
+private const val MAX_FLYING_EMOJI = 8
+private const val FLIGHT_MS = 900
+
+@Composable
+private fun FlyingEmoji(emoji: String, id: Int, onDone: () -> Unit) {
+    val progress = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        progress.animateTo(1f, tween(FLIGHT_MS, easing = LinearOutSlowInEasing))
+        onDone()
+    }
+    // Fast clicks spread out instead of stacking up.
+    val sideways = listOf(0f, -12f, 12f, -6f, 6f)[id % 5]
+    EmojiImage(
+        emoji,
+        Modifier.size(26.dp).clearAndSetSemantics {}.graphicsLayer {
+            val done = progress.value
+            translationX = sideways.dp.toPx() * done
+            translationY = -52.dp.toPx() * done
+            scaleX = 0.7f + 0.5f * (done * 3f).coerceAtMost(1f)
+            scaleY = scaleX
+            rotationZ = sideways * done
+            alpha = ((1f - done) * 2.5f).coerceAtMost(1f)
+        },
+        contentDescription = null,
+    )
 }
 
 @Composable

@@ -5375,11 +5375,12 @@ query CommentsWithReactions(
         }
     }
 
-    /** Leaves an emoji on the second being played, or at the start of a track that is not the one playing. */
-    fun reactToTrack(emoji: String) {
-        if (!requireSignedInForCommentAction()) return
+    /** Leaves an emoji on the second being played, or at the start of a track that is not the one playing. False when signed out. */
+    fun reactToTrack(emoji: String): Boolean {
+        if (!requireSignedInForCommentAction()) return false
         val second = if (reactions.trackId == uiCurrentTrack?.id) currentPosition / 1000L else 0L
-        reactions.toggle(emoji, second.coerceAtLeast(0L)) { setCommentActionError(classifySoundCloudCommentError(it, commentPageTrack)) }
+        reactions.add(emoji, second.coerceAtLeast(0L)) { setCommentActionError(classifySoundCloudCommentError(it, commentPageTrack)) }
+        return true
     }
 
     fun removeTrackReaction(emoji: String, reaction: TrackReaction) {

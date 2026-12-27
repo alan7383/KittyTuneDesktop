@@ -15,7 +15,11 @@ import kotlinx.coroutines.launch
 data class TrackReaction(val userId: Long, val username: String, val avatarUrl: String?, val second: Long, val target: String = reactionTarget(second))
 
 /** The emoji people leave on a moment of a track, shown with its comments as in SoundCloud's own app. */
-class TrackReactions(private val scope: CoroutineScope, private val api: SoundCloudApi) {
+class TrackReactions(
+    private val scope: CoroutineScope,
+    private val api: SoundCloudApi,
+    private val nowMs: () -> Long = { System.nanoTime() / 1_000_000 },
+) {
     var trackId by mutableStateOf(0L)
         private set
     var counts by mutableStateOf<Map<String, Int>>(emptyMap())
@@ -23,19 +27,30 @@ class TrackReactions(private val scope: CoroutineScope, private val api: SoundCl
     /** Who reacted, by emoji; an emoji is missing until it was asked for. */
     var people by mutableStateOf<Map<String, List<TrackReaction>>>(emptyMap())
         private set
-    /** What was sent from here, so a second click on the same second takes it back. */
-    private var sent by mutableStateOf<Set<Pair<String, Long>>>(emptySet())
-    private val writing = mutableSetOf<Pair<String, Long>>()
+    /** When an emoji was last left on a track, by track and emoji: see [COOLDOWN_MS]. */
+    private val leftAt = mutableMapOf<Pair<Long, String>, Long>()
+    private val removing = mutableSetOf<TrackReaction>()
+
+    /**
+     * Goes up with every change made here. A count asked for before one, or answered while one is being sent, may or
+     * may not include it: it is dropped, and asked for again once the change is through.
+     */
+    private var changes = 0
+    private var sending = 0
 
     fun load(id: Long) {
         if (id != trackId) {
             trackId = id
             counts = emptyMap()
             people = emptyMap()
-            sent = emptySet()
         }
+        loadCounts(id)
+    }
+
+    private fun loadCounts(id: Long) {
+        val asked = changes
         ask(id, REACTION_COUNTS, mapOf("parentUrn" to "soundcloud:tracks:$id", "interactionTypeUrn" to TRACK_REACTION)) {
-            counts = it.reactionCounts()
+            if (changes == asked && sending == 0) counts = it.reactionCounts()
         }
     }
 
@@ -51,38 +66,62 @@ class TrackReactions(private val scope: CoroutineScope, private val api: SoundCl
         ) { people = people + (emoji to it.reactionPeople()) }
     }
 
-    /** Adds the emoji at this second, or takes it back if it was just left there. */
-    fun toggle(emoji: String, second: Long, onError: (Exception) -> Unit) = write(emoji, second, (emoji to second) !in sent, onError)
+    /**
+     * Leaves the emoji on this second. As in SoundCloud's own app, a click never takes one back (that is done from the
+     * list of who reacted), and the same emoji is only sent again after [COOLDOWN_MS].
+     */
+    fun add(emoji: String, second: Long, onError: (Exception) -> Unit) {
+        val key = trackId to emoji
+        val now = nowMs()
+        if (trackId <= 0L || leftAt[key]?.let { now - it < COOLDOWN_MS } == true) return
+        leftAt[key] = now
+        count(emoji, 1)
+        write(emoji, reactionTarget(second), add = true) { error ->
+            leftAt.remove(key)
+            if (trackId == key.first) count(emoji, -1)
+            onError(error)
+        }
+    }
 
-    fun remove(emoji: String, reaction: TrackReaction, onError: (Exception) -> Unit) =
-        write(emoji, reaction.second, false, onError, reaction.target)
-
-    private fun write(emoji: String, second: Long, add: Boolean, onError: (Exception) -> Unit, target: String = reactionTarget(second)) {
+    fun remove(emoji: String, reaction: TrackReaction, onError: (Exception) -> Unit) {
         val id = trackId
-        val key = emoji to second
-        if (id <= 0L || !writing.add(key)) return
-        val before = sent
-        sent = if (add) sent + key else sent - key
+        if (id <= 0L || !removing.add(reaction)) return
+        count(emoji, -1)
+        write(emoji, reaction.target, add = false, onEnd = { removing.remove(reaction) }) { error ->
+            if (trackId == id) count(emoji, 1)
+            onError(error)
+        }
+    }
+
+    private fun count(emoji: String, by: Int) {
+        changes++
+        counts = (counts + (emoji to (counts[emoji] ?: 0) + by)).filterValues { it > 0 }
+    }
+
+    private fun write(emoji: String, target: String, add: Boolean, onEnd: () -> Unit = {}, onError: (Exception) -> Unit) {
+        val id = trackId
         val input = mapOf(
             "parentUrn" to "soundcloud:tracks:$id", "targetUrn" to target,
             "interactionTypeUrn" to TRACK_REACTION, "interactionTypeValueUrn" to emoji.reactionUrn(),
         )
         val (name, query) = if (add) ADD_REACTION else REMOVE_REACTION
+        sending++
         scope.launch {
             try {
                 val answer = api.postGraphQl(GRAPHQL, GraphQlRequest(name, query, mapOf("input" to input)))
                 check(answer.commentLikeAccepted(add)) { "SoundCloud refused the reaction" }
-                if (trackId != id) return@launch
-                counts = (counts + (emoji to ((counts[emoji] ?: 0) + if (add) 1 else -1))).filterValues { it > 0 }
-                people[emoji]?.let { loadPeople(emoji) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                if (trackId == id) sent = before
                 onError(e)
             } finally {
-                writing.remove(key)
+                sending--
+                changes++
+                onEnd()
             }
+            if (trackId == id && emoji in people) loadPeople(emoji)
+            // Only SoundCloud knows the count: this emoji may have been on this second already, and others react too.
+            loadCounts(trackId)
         }
     }
 
@@ -103,6 +142,9 @@ class TrackReactions(private val scope: CoroutineScope, private val api: SoundCl
     companion object {
         /** The ones SoundCloud offers. */
         val EMOJIS = listOf("🔥", "👏", "🥹", "❤️")
+
+        /** How long SoundCloud's own app waits before it sends the same emoji for the same track again. */
+        internal const val COOLDOWN_MS = 5_000L
         private const val GRAPHQL = "https://graph.soundcloud.com/graphql"
         private const val TRACK_REACTION = "sc:interactiontype:trackreaction"
         private val REACTION_COUNTS = "InteractionCountsByParent" to

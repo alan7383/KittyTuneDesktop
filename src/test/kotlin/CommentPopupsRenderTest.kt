@@ -28,6 +28,7 @@ import com.alananasss.kittytune.ui.main.CommentAction
 import com.alananasss.kittytune.ui.main.CommentActionGroups
 import com.alananasss.kittytune.ui.main.ConfirmCommentAction
 import com.alananasss.kittytune.ui.main.ReactionPeople
+import com.alananasss.kittytune.ui.main.TrackReactionButton
 import com.alananasss.kittytune.ui.player.TrackReaction
 import com.alananasss.kittytune.ui.profile.RightPanelSettingsPage
 import com.alananasss.kittytune.ui.theme.SoundTuneTheme
@@ -88,6 +89,35 @@ class CommentPopupsRenderTest {
                     ),
                 ) {}
             }
+        }
+    }
+
+    @Test
+    fun `an emoji flies off at every click`() = SwingUtilities.invokeAndWait {
+        var clicks = 0
+        val scene = ImageComposeScene(width = 320, height = 140, density = Density(2f)) {
+            SoundTuneTheme(themeMode = AppThemeMode.DARK) {
+                Surface(Modifier.fillMaxSize()) {
+                    Box(Modifier.padding(start = 30.dp, top = 28.dp)) { TrackReactionButton("🔥", 4) { clicks++; true } }
+                }
+            }
+        }
+        fun frame(ms: Long) = scene.render(ms * 1_000_000L).use { it.encodeToData(EncodedImageFormat.PNG)!!.bytes }
+        try {
+            var last = frame(0)
+            for (ms in 16L..1_000L step 16) {
+                if (ms == 160L || ms == 320L || ms == 480L) {
+                    scene.sendPointerEvent(PointerEventType.Press, Offset(110f, 92f))
+                    scene.sendPointerEvent(PointerEventType.Release, Offset(110f, 92f))
+                }
+                last = frame(ms)
+                if (ms == 608L) File(output, "reaction-flying.png").writeBytes(last)
+            }
+            assertEquals(3, clicks)
+            for (ms in 1_016L..4_000L step 16) last = frame(ms)
+            File(output, "reaction-after.png").writeBytes(last)
+        } finally {
+            scene.close()
         }
     }
 
