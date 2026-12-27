@@ -164,6 +164,7 @@ fun KaraokeLyricsView(
     interludeIndicatorStyle: com.alananasss.kittytune.data.local.InstrumentalIndicatorStyle =
         com.alananasss.kittytune.data.local.InstrumentalIndicatorStyle.DOTS
 ) {
+    com.alananasss.kittytune.core.MovesSmoothly()
     val density = LocalDensity.current
     val stableNormalTextStyle = remember(normalLineTextStyle) { normalLineTextStyle }
     val stableAccompanimentTextStyle =

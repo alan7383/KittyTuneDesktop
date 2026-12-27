@@ -58,6 +58,15 @@ internal object LinuxWorkingSet {
         (fields[1].toLong() - fields[2].toLong()) * PAGE_BYTES
     }.getOrDefault(0L)
 
+    /** Processor time this process has used, all threads together, to within 10 ms. */
+    fun cpuTimeMs(): Long = parseCpuTimeMs(File("/proc/self/stat").readText())
+
+    /** The name, second field, may hold spaces and parentheses. Ticks are 1/100 s on every Linux we build for. */
+    internal fun parseCpuTimeMs(stat: String): Long {
+        val fields = stat.substringAfterLast(')').trim().split(' ')
+        return (fields[11].toLong() + fields[12].toLong()) * 10
+    }
+
     /**
      * Drops the resident pages of the executable and its libraries that are identical to their file.
      *

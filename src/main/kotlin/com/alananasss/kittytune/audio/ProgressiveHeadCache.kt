@@ -1,5 +1,6 @@
 package com.alananasss.kittytune.audio
 
+import com.alananasss.kittytune.core.AppDirs
 import com.alananasss.kittytune.data.network.ProxyManager
 import com.alananasss.kittytune.utils.Logger
 import com.alananasss.kittytune.utils.SignedUrl
@@ -7,8 +8,10 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import okhttp3.Call
 import okhttp3.Request
 import okhttp3.Response
+import java.io.File
 import java.io.FilterInputStream
 import java.io.IOException
 import java.io.InputStream
@@ -31,6 +34,7 @@ object ProgressiveHeadCache {
 
     internal const val HEAD_BYTES = 131_072
     private const val MAX_STREAMS = 2
+    private const val KEPT_IN_MEMORY_BYTES = 1024L * 1024
 
     private val client by lazy {
         ProxyManager.getOkHttpClient().newBuilder()
@@ -121,14 +125,15 @@ object ProgressiveHeadCache {
             return OpenedStream(stream, head.totalLengthBytes)
         }
         val req = buildRequest(url, headers, rangeHeader = null)
-        val response = client.newCall(req).execute()
+        val call = client.newCall(req)
+        val response = call.execute()
         try {
             if (!response.isSuccessful) {
                 throw IOException("HTTP ${response.code} opening progressive stream")
             }
             val body = response.body ?: throw IOException("Empty progressive stream body")
             val total = body.contentLength().takeIf { it > 0L }
-            return OpenedStream(ClosingResponseStream(body.byteStream(), response), total)
+            return OpenedStream(offHeap(ClosingResponseStream(body.byteStream(), response), total, call), total)
         } catch (t: Throwable) {
             runCatching { response.close() }
             throw t
@@ -159,7 +164,8 @@ object ProgressiveHeadCache {
 
     private fun openTail(url: String, headers: Map<String, String>, offset: Long): InputStream {
         val req = buildRequest(url, headers, rangeHeader = "bytes=$offset-")
-        val response = client.newCall(req).execute()
+        val call = client.newCall(req)
+        val response = call.execute()
         try {
             if (response.code == 416) {
                 response.close()
@@ -174,12 +180,17 @@ object ProgressiveHeadCache {
                 // Server ignored the Range header; discard the prefix already emitted from the head.
                 skipFully(raw, offset)
             }
-            return raw
+            return offHeap(raw, body.contentLength().takeIf { it > 0L }, call)
         } catch (t: Throwable) {
             runCatching { response.close() }
             throw t
         }
     }
+
+    /** What is received ahead of playback goes to a file, unless there is little of it: see [SpooledStream]. */
+    private fun offHeap(stream: InputStream, length: Long?, call: Call): InputStream =
+        if (length != null && length <= KEPT_IN_MEMORY_BYTES) stream
+        else SpooledStream.over(stream, File(AppDirs.cacheDir, "streams"), cancel = call::cancel)
 
     private fun skipFully(input: InputStream, bytesToSkip: Long) {
         var remaining = bytesToSkip

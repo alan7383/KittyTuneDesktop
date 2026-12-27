@@ -412,6 +412,9 @@ nucleus {
                 // handler, to see what filled the heap.
                 "--enable-monitoring=heapdump",
             )
+            // Empty heap chunks kept for later. Left to itself the collector keeps as many as it once needed, more than
+            // playing and browsing use. NativeHeapTuning lowers it further for one collection at a time.
+            if (desktopIsLinux) buildArgs.add("-R:MaxHeapFree=8m")
             providers.gradleProperty("graalBuildHeap").orNull?.let { heap ->
                 require(Regex("[1-9][0-9]*[mMgG]").matches(heap)) { "graalBuildHeap must be a positive size such as 8g" }
                 buildArgs.add("-J-Xmx$heap")
@@ -1580,7 +1583,7 @@ tasks.register<Test>("headlessTest") {
     maxHeapSize = "768m"
     maxParallelForks = 1
     filter {
-        listOf("*NativeDemucsPlatformTest", "*ConfiguredDemucsTest", "*KaraokeOnnxFallbackTest", "*LinuxUpdateAssetsTest", "*LinuxWorkingSetTest", "*NeverDueTest", "*NativeWidevineIdleTest", "*ComposeFontsTest", "*SharedStringsTest", "*AmbientPcmTest", "*StreamingAmbientPlaybackTest", "*RainPlayerTest", "StereoRackTest", "CommentSupportTest", "TimeStretcherTest", "SignedUrlTest", "SidebarNavLayoutTest", "QueuePlayedMarkingTest", "QuickMprisSkipTest", "TerminationSignalsTest",
+        listOf("*NativeDemucsPlatformTest", "*ConfiguredDemucsTest", "*KaraokeOnnxFallbackTest", "*LinuxUpdateAssetsTest", "*LinuxWorkingSetTest", "*NeverDueTest", "*NativeWidevineIdleTest", "*ComposeFontsTest", "*SharedStringsTest", "*SpooledStreamTest", "*AmbientPcmTest", "*StreamingAmbientPlaybackTest", "*RainPlayerTest", "StereoRackTest", "CommentSupportTest", "TimeStretcherTest", "SignedUrlTest", "SidebarNavLayoutTest", "QueuePlayedMarkingTest", "QuickMprisSkipTest", "TerminationSignalsTest",
             "PlayerRemainingTimeTest", "PlaylistTotalDurationTest", "SettingsSearchTest",
             "VolumeCurveTest", "TrackTrimTest", "TrimTimeParseTest", "SyncMergeTest", "SyncListeningStatsTest", "ListeningReportTest", "LibraryBatchTest", "DownloadJobsTest", "DownloadFilesTest", "LyricsMergePerformanceTest", "*LyricsMatcherTest",
             "WindowBoundsRestorationTest", "TextFieldShortcutGuardTest", "PaletteCacheTest", "PeakLimiterTest", "*FadingEdgeRenderTest",

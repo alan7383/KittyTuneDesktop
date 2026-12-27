@@ -19,7 +19,8 @@ import com.alananasss.kittytune.utils.Logger
  * collection runs while another app has the focus: KittyTune's decorations are frozen there already, so nobody
  * can see it stop. Never with a floating window of ours on screen, which keeps moving.
  *
- * On Linux it also runs with the window in use, once in a while and in a quiet moment, when a lot has piled up.
+ * On Linux it also runs with the window in use, as soon as nothing moves: browsing leaves behind covers that only a
+ * collection frees, and up to 100 MB of them stayed for as long as the page was then read or music listened to.
  */
 internal object StartupTrim {
     private const val NOT_BEFORE_MS = 25_000L
@@ -41,6 +42,18 @@ internal object StartupTrim {
     private const val IN_USE_GROWTH_BYTES = 40L * 1024 * 1024
     private const val IN_USE_INTERVAL_MS = 120_000L
 
+    /** Linux: the same, for when nothing is going on ([waitForStill]): worth doing for less, and sooner. */
+    private const val STILL_GROWTH_BYTES = 10L * 1024 * 1024
+    private const val STILL_INTERVAL_MS = 20_000L
+    private const val STILL_CHECK_MS = 5_000L
+    private const val STILL_SAMPLES = 4
+
+    /** Share of one core. Playing with the window open takes about 12 %, scrolling 50 %. */
+    private const val STILL_CPU = 0.25
+
+    /** Linux: covers kept once the page has settled, on top of those it shows: the last screens to scroll back to. */
+    private const val STILL_COVER_BYTES = 12L * 1024 * 1024
+
     /** Linux: private memory above which the idle part is moved to swap again. Playing brings back about 20 MB. */
     private const val AWAY_PRIVATE_BYTES = 24L * 1024 * 1024
 
@@ -60,7 +73,25 @@ internal object StartupTrim {
                 var awayHandled = false
                 var keptPrivate = LinuxWorkingSet.residentPrivateBytes()
                 while (true) {
-                    Thread.sleep(AWAY_CHECK_MS)
+                    if (isLinuxPlatform()) {
+                        repeat((AWAY_CHECK_MS / STILL_CHECK_MS).toInt()) {
+                            Thread.sleep(STILL_CHECK_MS)
+                            val now = LinuxWorkingSet.residentPrivateBytes()
+                            if (now < keptPrivate) keptPrivate = now
+                            if (now - keptPrivate > STILL_GROWTH_BYTES &&
+                                (System.nanoTime() - last) / 1_000_000 >= STILL_INTERVAL_MS && !isUnseen() && waitForStill()
+                            ) {
+                                SingletonImageLoader.get(PlatformContext.INSTANCE).memoryCache?.trimToSize(STILL_COVER_BYTES)
+                                collect("in use, still")
+                                last = System.nanoTime()
+                                lastRelease = last
+                                kept = used()
+                                keptPrivate = LinuxWorkingSet.residentPrivateBytes()
+                            }
+                        }
+                    } else {
+                        Thread.sleep(AWAY_CHECK_MS)
+                    }
                     if (!isUnseen()) {
                         awayHandled = false
                         NativeHeapTuning.restoreYoungGeneration() // normally done already, as the focus came back
@@ -143,6 +174,19 @@ internal object StartupTrim {
             Thread.sleep(SAMPLE_MS)
         }
         return true
+    }
+
+    /** False at the first sign of anything going on: scrolling, a page loading, an animation at full speed. */
+    private fun waitForStill(): Boolean {
+        repeat(STILL_SAMPLES) {
+            if (SmoothMotion.onScreen) return false
+            val usedBefore = used()
+            val cpuBefore = LinuxWorkingSet.cpuTimeMs()
+            Thread.sleep(SAMPLE_MS)
+            if (used() - usedBefore > QUIET_BYTES) return false
+            if (LinuxWorkingSet.cpuTimeMs() - cpuBefore > SAMPLE_MS * STILL_CPU) return false
+        }
+        return !SmoothMotion.onScreen
     }
 
     /** Nothing here is lost: covers, playlists and glyphs are read back from disk, an older profile asked for again. */

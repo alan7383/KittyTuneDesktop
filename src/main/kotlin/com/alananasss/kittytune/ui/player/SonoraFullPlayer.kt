@@ -93,6 +93,7 @@ internal fun SonoraFullPlayer(
     onSettings: () -> Unit,
     onExit: () -> Unit,
 ) {
+    com.alananasss.kittytune.core.MovesSmoothly()
     val track = viewModel.uiCurrentTrack ?: return
     var showQueue by remember { mutableStateOf(false) }
     val chrome = rememberChromeAwake(keepAwake = !viewModel.uiIsPlaying || quickSettingsOpen || viewModel.showMenuSheet || viewModel.isSearchingLyrics)

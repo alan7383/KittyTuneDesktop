@@ -123,4 +123,10 @@ class LinuxWorkingSetTest {
             LinuxWorkingSet.privatePages(bytes.array(), 0x10000L),
         )
     }
+
+    @Test
+    fun processorTimeIsReadPastANameWithSpacesAndParentheses() {
+        val stat = "4242 (Kitty (Tune) x) S 1 4242 4242 0 -1 4194560 9000 0 12 0 150 27 0 0 20 0 99 0 1234 5678 90"
+        assertEquals(1_770L, LinuxWorkingSet.parseCpuTimeMs(stat))
+    }
 }

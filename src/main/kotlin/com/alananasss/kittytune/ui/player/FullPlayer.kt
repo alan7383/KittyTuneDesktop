@@ -161,6 +161,7 @@ internal fun FullPlayerScreen(
     palette: FullPlayerPalette = rememberFullPlayerPalette(),
     onExitFullScreen: () -> Unit,
 ) {
+    com.alananasss.kittytune.core.MovesSmoothly()
     com.alananasss.kittytune.ui.debug.TraceRecompositions("FullPlayer")
     val track = viewModel.uiCurrentTrack
     var showText by remember { mutableStateOf(true) }

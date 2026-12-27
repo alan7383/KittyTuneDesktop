@@ -184,6 +184,7 @@ private fun PanelSyncedLyrics(
     modifier: Modifier,
     style: PanelLyricsStyle,
 ) {
+    com.alananasss.kittytune.core.MovesSmoothly()
     // Starts on the line being sung, so the first frame is not the top of the song (issue #33, round 5).
     val listState = key(vm.uiCurrentTrack?.id) {
         rememberLazyListState(

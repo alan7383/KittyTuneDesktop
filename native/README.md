@@ -52,8 +52,15 @@ browsing session were copies.
 Two things depend on the Serial GC. The young generation goes down to about 4 MB while the app is left
 (`NativeHeapTuning.shrinkYoungGeneration`), through `MaximumYoungGenerationSizePercent`: `MaxNewSize` is refused once the
 app runs and takes precedence, so the Linux build must not set it. And covers pushed out of the image cache are native
-memory the collector does not see: with the window in use, a collection (35 to 65 ms) runs in a quiet moment, two minutes
-apart at least, once 40 MB have piled up.
+memory the collector does not see: with the window in use, a collection (35 to 90 ms) runs as soon as nothing moves
+(`waitForStill`: little allocated, under a quarter of a core, no synced lyrics nor full player on screen) and 10 MB have
+piled up, 20 s apart at least. The image cache goes down to 12 MB at the same time: a page gone back to is complete as
+soon as before (293 to 296 ms after the click, 293 to 309 ms with the full cache). While something keeps moving, it waits
+for 40 MB and two minutes. `MaxHeapFree` keeps the collector from holding on to more than 8 MB of empty chunks.
+
+A track served as one MP3 file rather than in segments (long mixes, mostly) is read at the speed it plays, and OkHttp
+kept up to 16 MB of it in the heap, its HTTP/2 window, which it does not let us set. `audio/SpooledStream.kt` receives as
+much, into a file used as a ring.
 
 Same guest session (a library of 4,900 likes, music playing, 16 artist pages opened, then left; CachyOS, KDE Wayland,
 Mission Center's formula, averaged over a minute): 366 MB with 2.3.0, 167 MB now; private memory 158 MB and 104 MB, at the
