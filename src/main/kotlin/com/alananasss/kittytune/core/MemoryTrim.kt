@@ -76,6 +76,7 @@ fun releaseMemoryNow() {
     Logger.i("MemoryTrim", "Window put away: releasing memory")
     SingletonImageLoader.get(PlatformContext.INSTANCE).memoryCache?.clear()
     if (NativeImageFlag.ACTIVE) {
+        NativeHeapTuning.shrinkYoungGeneration()
         val committedBefore = if (Logger.isDebug) committedHeapMiB() else null
         NativeHeapTuning.collectIdleHeap()
         if (committedBefore != null) {
@@ -138,6 +139,7 @@ private object WorkingSet {
             } else {
                 // Reclaim native buffers freed by Cleaners / JavaCPP once the concurrent GC settles.
                 com.alananasss.kittytune.utils.NativeMemoryManager.trim()
+                LinuxWorkingSet.release()
             }
         }, "working-set-trim").apply { isDaemon = true; start() }
     }
@@ -151,6 +153,7 @@ private object WorkingSet {
 /** Cancels pending reclamation and restores the HotSpot heap ratios for the visible window. */
 fun restoreMemorySizing() {
     WorkingSet.cancel()
+    NativeHeapTuning.restoreYoungGeneration()
     if (!NativeImageFlag.ACTIVE) HeapSizing.restore()
 }
 

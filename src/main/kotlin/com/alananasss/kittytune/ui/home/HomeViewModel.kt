@@ -186,7 +186,7 @@ import com.alananasss.kittytune.utils.Logger
     class HomeViewModel(application: Application) : AndroidViewModel(application) {
         private val api = RetrofitClient.create()
         private val playerPrefs = PlayerPreferences()
-        private val gson = Gson()
+        private val gson = com.alananasss.kittytune.core.SharedStrings.gson
         private val tokenManager = TokenManager
     
         private val _navigateTo = MutableSharedFlow<String>()

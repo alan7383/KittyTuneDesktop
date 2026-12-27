@@ -14,6 +14,13 @@ final class NativePlatforms {
         }
     }
 
+    static final class OnlyLinux implements BooleanSupplier {
+        @Override
+        public boolean getAsBoolean() {
+            return Platform.includedIn(Platform.LINUX.class);
+        }
+    }
+
     static final class NotLinux implements BooleanSupplier {
         @Override
         public boolean getAsBoolean() {

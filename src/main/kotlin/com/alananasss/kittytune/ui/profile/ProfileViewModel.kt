@@ -47,6 +47,14 @@
             /** Maps synthetic numeric [User.id] hashes back to their canonical external artist route id. */
             private val stableIdRoutes = com.alananasss.kittytune.core.BoundedCache<Long, String>(64)
 
+            /** Keeps the profiles opened last, the ones "back" leads to; an older one is asked for again. */
+            fun releaseMemory() {
+                snapshots.trimTo(KEPT_WHILE_AWAY)
+                externalSnapshots.trimTo(KEPT_WHILE_AWAY)
+            }
+
+            private const val KEPT_WHILE_AWAY = 3
+
             /** A copy younger than this is shown and not asked for again. */
             private const val SNAPSHOT_FRESH_MS = 90_000L
 
@@ -1026,7 +1034,7 @@
                         repostCaptions.clear()
                         repostsWithCaptions.forEach { (track, caption) -> if (caption != null) repostCaptions[track.id] = caption }
                         // STRICT SEPARATION LOGIC: albums only where isAlbum is true, playlists everything else.
-                        albums.clear(); albums.addAll(fetchedAlbums.filter { it.isRealAlbum })
+                        albums.clear(); albums.addAll(fetchedAlbums.filter { it.isRealAlbum }.map { it.forProfile() })
                         playlists.clear(); playlists.addAll(fetchedPlaylists.filter { !it.isRealAlbum })
                         // Drop any Spotify catalog leftovers from a previously viewed artist
                         popularReleases.clear()

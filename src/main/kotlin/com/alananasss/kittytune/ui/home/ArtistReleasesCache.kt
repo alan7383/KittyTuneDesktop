@@ -39,7 +39,7 @@ internal object ArtistReleasesCache {
         val byTargetKey: Map<String, PersistedEntry> = emptyMap(),
     )
 
-    private val gson = Gson()
+    private val gson = com.alananasss.kittytune.core.SharedStrings.gson
     private val file: File get() = File(AppDirs.cacheDir, "artist_releases_v1.json")
 
     @Synchronized

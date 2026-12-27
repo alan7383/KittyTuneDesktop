@@ -21,7 +21,7 @@ import java.sql.ResultSet
  */
 class LikeDao(private val db: AppDatabase) {
 
-    private val gson = Gson()
+    private val gson = com.alananasss.kittytune.core.SharedStrings.gson
 
     /**
      * The whole library, newest like first.

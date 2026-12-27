@@ -189,6 +189,8 @@ class NativeWidevineCdm private constructor(
                 return false
             }
 
+            // Its 62 MB of static data is written here and there while decrypting: see LinuxWorkingSet.
+            com.alananasss.kittytune.core.LinuxWorkingSet.refuseHugePages()
             val cdm = NativeWidevineCdm(bridge, handle, "Widevine (${File(path).parentFile?.name ?: "local"})")
             WidevineCdmRegistry.install(cdm)
             cdmPath = path

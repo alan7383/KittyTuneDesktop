@@ -38,6 +38,17 @@ class BoundedCache<K, V>(private val maxEntries: Int) {
         synchronized(map) { map.clear() }
     }
 
+    /** Forgets the least recently used entries beyond [entries]. */
+    fun trimTo(entries: Int) {
+        synchronized(map) {
+            val iterator = map.entries.iterator()
+            while (map.size > entries && iterator.hasNext()) {
+                iterator.next()
+                iterator.remove()
+            }
+        }
+    }
+
     /** A snapshot, safe to hold and iterate while the cache keeps changing. */
     fun snapshot(): Map<K, V> = synchronized(map) { LinkedHashMap(map) }
 

@@ -31,7 +31,7 @@ object RetrofitClient {
         return Retrofit.Builder()
             .baseUrl(Config.BASE_URL)
             .client(getOkHttpClient())
-            .addConverterFactory(GsonConverterFactory.create())
+            .addConverterFactory(GsonConverterFactory.create(com.alananasss.kittytune.core.SharedStrings.gson))
             .build()
             .create(SoundCloudApi::class.java)
     }

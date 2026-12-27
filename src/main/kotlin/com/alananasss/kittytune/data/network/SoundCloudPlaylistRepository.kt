@@ -258,7 +258,7 @@ class SoundCloudPlaylistCache(
     initialDiskDir: File? = null,
 ) {
     private val memory = BoundedCache<String, CachedPlaylistEntry>(maxMemoryEntries)
-    private val gson = Gson()
+    private val gson = com.alananasss.kittytune.core.SharedStrings.gson
     private val diskLock = Any()
 
     @Volatile
@@ -297,6 +297,11 @@ class SoundCloudPlaylistCache(
         if (!isUsable(normalized, key)) return
         memory[key] = normalized
         writeToDisk(key, normalized)
+    }
+
+    /** Entries are on disk as well: the next use reads them back. */
+    fun releaseMemory() {
+        if (diskDir != null) memory.clear()
     }
 
     fun invalidate(playlistId: Long) {

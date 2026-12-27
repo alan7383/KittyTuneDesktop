@@ -57,6 +57,9 @@ internal object PlaylistDetailCache {
         cache.remove(playlistId)
     }
 
+    /** Keeps the playlists opened last, the ones "back" leads to. */
+    fun releaseMemory() = cache.trimTo(3)
+
     fun clear() {
         cache.clear()
     }

@@ -293,7 +293,7 @@ enum class InstrumentalIndicatorStyle {
 }
 
 class PlayerPreferences {
-    private val gson = Gson()
+    private val gson = com.alananasss.kittytune.core.SharedStrings.gson
     private val queueFile = File(AppDirs.dataDir, "queue_cache.json")
     /**
      * Dedicated store for the playback position. The position is saved every 5 seconds during

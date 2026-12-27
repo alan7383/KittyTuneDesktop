@@ -20,6 +20,7 @@ object NativeMemoryManager {
         fun malloc_trim(pad: Long): Int
         fun mallopt(param: Int, value: Int): Int
         fun malloc_zone_pressure_relief(zone: Pointer?, goal: NativeLong): NativeLong
+        fun madvise(address: Pointer, length: NativeLong, advice: Int): Int
     }
 
     private interface WinUcrt : Library {
@@ -55,6 +56,10 @@ object NativeMemoryManager {
             }
         }
     }
+
+    /** `madvise(2)` on [length] bytes at [address]. Linux only; false when the kernel refused or there is no libc. */
+    internal fun madvise(address: Long, length: Long, advice: Int): Boolean =
+        libc?.madvise(Pointer(address), NativeLong(length), advice) == 0
 
     /**
      * Immediately reclaims native memory back to the operating system:

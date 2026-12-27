@@ -122,6 +122,14 @@ internal fun List<ArtistRelease>.forShelf(): List<ArtistRelease> {
     }
 }
 
+/**
+ * An album as a profile page keeps it. Its tracks stay usable as they are: only what the player and the track page
+ * ask for again goes, the stream lists (signed for minutes) being half of what an open profile weighed.
+ */
+internal fun Playlist.forProfile(): Playlist = copy(
+    tracks = tracks?.filterNotNull()?.map { it.copy(media = null, description = null, tagList = null, caption = null, waveformUrl = null) },
+)
+
 internal fun orderReleases(releases: List<ArtistRelease>, newestFirst: Boolean = true): List<ArtistRelease> {
     val dates = if (newestFirst) reverseOrder<LocalDate>() else naturalOrder<LocalDate>()
     return releases.sortedWith(compareBy(nullsLast(dates)) { it.day })

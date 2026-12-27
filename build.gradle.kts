@@ -402,7 +402,12 @@ nucleus {
             buildArgs.addAll(
                 // The young generation defaults to 10% of the ceiling; pin it where the old ceilings put it, so the
                 // eden kept resident does not grow with the higher ceiling.
-                "-R:MaxNewSize=${if (desktopIsLinux || desktopIsMac) "38m" else "51m"}",
+                // On Linux as a share of maxHeapSize (2% of 2g: 40 MB), the one form NativeHeapTuning can change later.
+                when {
+                    desktopIsLinux -> "-R:MaximumYoungGenerationSizePercent=2"
+                    desktopIsMac -> "-R:MaxNewSize=38m"
+                    else -> "-R:MaxNewSize=51m"
+                },
                 // NativeRuntime.dumpHeapOnOutOfMemory writes a heap dump when an OutOfMemoryError reaches a crash
                 // handler, to see what filled the heap.
                 "--enable-monitoring=heapdump",
@@ -1575,7 +1580,7 @@ tasks.register<Test>("headlessTest") {
     maxHeapSize = "768m"
     maxParallelForks = 1
     filter {
-        listOf("*NativeDemucsPlatformTest", "*ConfiguredDemucsTest", "*KaraokeOnnxFallbackTest", "*LinuxUpdateAssetsTest", "*AmbientPcmTest", "*StreamingAmbientPlaybackTest", "*RainPlayerTest", "StereoRackTest", "CommentSupportTest", "TimeStretcherTest", "SignedUrlTest", "SidebarNavLayoutTest", "QueuePlayedMarkingTest",
+        listOf("*NativeDemucsPlatformTest", "*ConfiguredDemucsTest", "*KaraokeOnnxFallbackTest", "*LinuxUpdateAssetsTest", "*LinuxWorkingSetTest", "*SharedStringsTest", "*AmbientPcmTest", "*StreamingAmbientPlaybackTest", "*RainPlayerTest", "StereoRackTest", "CommentSupportTest", "TimeStretcherTest", "SignedUrlTest", "SidebarNavLayoutTest", "QueuePlayedMarkingTest",
             "PlayerRemainingTimeTest", "PlaylistTotalDurationTest", "SettingsSearchTest",
             "VolumeCurveTest", "TrackTrimTest", "TrimTimeParseTest", "SyncMergeTest", "SyncListeningStatsTest", "ListeningReportTest", "LibraryBatchTest", "DownloadJobsTest", "DownloadFilesTest", "LyricsMergePerformanceTest", "*LyricsMatcherTest",
             "WindowBoundsRestorationTest", "TextFieldShortcutGuardTest", "PaletteCacheTest", "PeakLimiterTest", "*FadingEdgeRenderTest",

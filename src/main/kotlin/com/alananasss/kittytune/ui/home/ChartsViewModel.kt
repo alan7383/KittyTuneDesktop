@@ -126,7 +126,7 @@
 
     class ChartsViewModel(application: Application) : AndroidViewModel(application) {
         private val api by lazy { RetrofitClient.create() }
-        private val gson = Gson()
+        private val gson = com.alananasss.kittytune.core.SharedStrings.gson
 
         var selectedCountryIndex by mutableStateOf(0)
         val chartPlaylists = mutableStateListOf<Playlist>()

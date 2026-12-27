@@ -59,6 +59,7 @@ object AppBootstrap {
 
         // Initialize native memory allocator (M_ARENA_MAX=2 on Linux to eliminate 96-arena multi-gigabyte bloat)
         com.alananasss.kittytune.utils.NativeMemoryManager.init()
+        com.alananasss.kittytune.core.LinuxWorkingSet.refuseHugePages()
 
         // Cap JavaCPP off-heap memory to 64MB so FFmpeg/native decoders release frame buffers promptly
         System.setProperty("org.bytedeco.javacpp.maxbytes", "67108864")

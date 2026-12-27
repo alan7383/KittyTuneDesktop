@@ -1,5 +1,7 @@
 package com.alananasss.kittytune.core
 
+import coil3.PlatformContext
+import coil3.SingletonImageLoader
 import com.alananasss.kittytune.utils.Logger
 
 /**
@@ -16,6 +18,8 @@ import com.alananasss.kittytune.utils.Logger
  * Later, playing alone slowly fills the young generation again, whose pages then stay resident. The same
  * collection runs while another app has the focus: KittyTune's decorations are frozen there already, so nobody
  * can see it stop. Never with a floating window of ours on screen, which keeps moving.
+ *
+ * On Linux it also runs with the window in use, once in a while and in a quiet moment, when a lot has piled up.
  */
 internal object StartupTrim {
     private const val NOT_BEFORE_MS = 25_000L
@@ -26,6 +30,16 @@ internal object StartupTrim {
     private const val AWAY_CHECK_MS = 20_000L
     private const val AWAY_INTERVAL_MS = 60_000L
     private const val AWAY_GARBAGE_BYTES = 12L * 1024 * 1024
+
+    /** Linux: resident code and library pages above which they are given back (playing alone needs about 60 MB). */
+    private const val AWAY_FILE_BYTES = 75L * 1024 * 1024
+
+    /**
+     * Linux: growth since the last collection that is worth one even with the window in use. Covers pushed out of the
+     * image cache wait for a collection to be freed, and being native memory they never bring one about.
+     */
+    private const val IN_USE_GROWTH_BYTES = 40L * 1024 * 1024
+    private const val IN_USE_INTERVAL_MS = 120_000L
 
     /** Playing with the window open allocates well under this each second; loading and scrolling, well over. */
     private const val QUIET_BYTES = 24L * 1024 * 1024
@@ -38,13 +52,51 @@ internal object StartupTrim {
                 if (waitForQuiet()) collect("after startup")
                 var last = System.nanoTime()
                 var kept = used()
+                var lastRelease = last
+                var awayHandled = false
+                var keptPrivate = LinuxWorkingSet.residentPrivateBytes()
                 while (true) {
                     Thread.sleep(AWAY_CHECK_MS)
+                    if (!isUnseen()) {
+                        awayHandled = false
+                        NativeHeapTuning.restoreYoungGeneration() // normally done already, as the focus came back
+                    } else if (!awayHandled && waitForQuiet() && isUnseen()) {
+                        // Once each time the app is left: what was kept in case the user went back to it.
+                        releaseCaches()
+                        shrinkWhileUnseen()
+                        collect("left")
+                        awayHandled = true
+                        last = System.nanoTime()
+                        lastRelease = last
+                        kept = used()
+                        keptPrivate = LinuxWorkingSet.residentPrivateBytes()
+                        continue
+                    }
+                    // Again each time: a visit shorter than this loop's step restores the size without being seen here.
+                    if (awayHandled) shrinkWhileUnseen()
+                    if (isLinuxPlatform() && !awayHandled &&
+                        LinuxWorkingSet.residentPrivateBytes() - keptPrivate > IN_USE_GROWTH_BYTES &&
+                        (System.nanoTime() - last) / 1_000_000 >= IN_USE_INTERVAL_MS && waitForQuiet()
+                    ) {
+                        collect("in use")
+                        last = System.nanoTime()
+                        lastRelease = last
+                        kept = used()
+                        keptPrivate = LinuxWorkingSet.residentPrivateBytes()
+                        continue
+                    }
                     val now = used()
                     if (now < kept) kept = now // someone else collected
+                    if (isLinuxPlatform() && LinuxWorkingSet.residentFileBytes() > AWAY_FILE_BYTES &&
+                        (System.nanoTime() - lastRelease) / 1_000_000 >= AWAY_INTERVAL_MS && isUnseen()
+                    ) {
+                        LinuxWorkingSet.release()
+                        lastRelease = System.nanoTime()
+                    }
                     if (now - kept < AWAY_GARBAGE_BYTES) continue
                     if ((System.nanoTime() - last) / 1_000_000 < AWAY_INTERVAL_MS || !isUnseen()) continue
                     if (!waitForQuiet() || !isUnseen()) continue
+                    releaseCaches() // what a page still loading, or a new track, has brought since
                     collect("while away")
                     last = System.nanoTime()
                     kept = used()
@@ -60,6 +112,11 @@ internal object StartupTrim {
         }
     }
 
+    private fun shrinkWhileUnseen() {
+        NativeHeapTuning.shrinkYoungGeneration()
+        if (!isUnseen()) NativeHeapTuning.restoreYoungGeneration() // came back in between
+    }
+
     private fun used(): Long = Runtime.getRuntime().let { it.totalMemory() - it.freeMemory() }
 
     /** False when the app stayed busy all along. */
@@ -73,12 +130,24 @@ internal object StartupTrim {
         return true
     }
 
+    /** Nothing here is lost: covers, playlists and glyphs are read back from disk, an older profile asked for again. */
+    private fun releaseCaches() {
+        // The covers on screen are held by what draws them: only those kept for scrolling back go.
+        SingletonImageLoader.get(PlatformContext.INSTANCE).memoryCache?.clear()
+        com.alananasss.kittytune.data.network.SoundCloudPlaylistRepository.cache.releaseMemory()
+        com.alananasss.kittytune.ui.library.PlaylistDetailCache.releaseMemory()
+        com.alananasss.kittytune.ui.profile.ProfileViewModel.releaseMemory()
+        runCatching { org.jetbrains.skia.Graphics.purgeAllCaches() }
+    }
+
     private fun collect(reason: String) {
         val before = used()
         val from = System.nanoTime()
         NativeHeapTuning.collectIdleHeap()
         val tookMs = (System.nanoTime() - from) / 1_000_000
         com.alananasss.kittytune.utils.NativeMemoryManager.trim()
+        LinuxWorkingSet.refuseHugePages()
+        LinuxWorkingSet.release()
         Logger.i("StartupTrim", "Heap ${before shr 20} -> ${used() shr 20} MB in $tookMs ms, $reason")
     }
 

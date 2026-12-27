@@ -34,12 +34,35 @@ The drop when closed to the tray (~22 MB `Private_Dirty`, ~24 MB `RSS`, ~23 MB `
 drop (511 → 489 MB): the main window is disposed and trimmed, while playback, the GraalVM heap (`-Xmx384m` on Linux)
 and the process-wide EGL/Mesa context remain live. FFmpeg, JavaCPP, TensorFlow Lite, ONNX Runtime and JNA shared
 libraries are extracted beside the `KittyTune` executable (`278 MiB`) by `prepareLinuxExternalNatives` instead of
-being embedded as `byte[]` resources in the image heap (bringing `KittyTune` down from `379 MiB`). The larger `RSS`
-difference vs Windows' Task Manager figure (131 MB vs 15 MB) is twofold: Linux still accounts ~175–176 MB of
-discardable clean file-backed pages from mapping `KittyTune` and its shared `.so` libraries as `Private_Clean`, and
-Linux has no equivalent of Windows' `SetProcessWorkingSetSize(-1, -1, -1)` standby eviction to force untouched dirty
-pages out of RAM without swap pressure (`WorkingSet.trimSoon` re-runs `NativeMemoryManager.trim()` 8 s after GC on
-Linux instead).
+being embedded as `byte[]` resources in the image heap (bringing `KittyTune` down from `379 MiB`).
+
+System monitors on Linux charge an app for its private memory plus every page of its executable and libraries it has
+touched (Mission Center: `RssAnon + RssShmem + RssFile / average sharing`), where Windows' Task Manager counts private
+pages only. `core/LinuxWorkingSet.kt` is the counterpart of `SetProcessWorkingSetSize`: once after startup, then at
+most once a minute while another app has the focus and when closed to the tray, it drops the clean pages of the
+executable and of libraries that are never unloaded (`MADV_DONTNEED`). They stay in the system's file cache and come
+back in minor faults. A mapping holding any `Anonymous` or `Swap` page (relocations) is never touched: its contents
+exist nowhere else.
+
+Each time the app is left for another one, `core/StartupTrim.kt` also lets go of what it keeps in case the user goes
+back (covers off screen, playlists that are on disk, older profiles, Skia's glyphs), on every system.
+`core/SharedStrings.kt` makes equal strings of SoundCloud's answers one object: about half of the 20 MB of strings of a
+browsing session were copies.
+
+Two things depend on the Serial GC. The young generation goes down to about 4 MB while the app is left
+(`NativeHeapTuning.shrinkYoungGeneration`), through `MaximumYoungGenerationSizePercent`: `MaxNewSize` is refused once the
+app runs and takes precedence, so the Linux build must not set it. And covers pushed out of the image cache are native
+memory the collector does not see: with the window in use, a collection (35 to 65 ms) runs in a quiet moment, two minutes
+apart at least, once 40 MB have piled up.
+
+Same guest session (a library of 4,900 likes, music playing, 16 artist pages opened, then left; CachyOS, KDE Wayland,
+Mission Center's formula, averaged over a minute): 366 MB with 2.3.0, 167 MB now; private memory 158 MB and 104 MB, at the
+same CPU use. A build only trims a window that has lost the focus: compare builds with another window in front.
+
+Two more Linux-only costs are avoided there and in `nativeimage/`:
+- with transparent huge pages set to `always` (CachyOS, Arch), the 62 MB `.bss` of Widevine became almost entirely
+  resident; large anonymous mappings are marked `MADV_NOHUGEPAGE` (not `prctl`, which child processes inherit);
+- Compose maps a font file again for each weight, nine times 16 MB; `SharedTypefaces` opens it once.
 
 macOS Intel (`x86_64`, macOS 15.8.3 VM without Metal GPU, `prepareMacExternalNatives` + `-Xmx384m`):
 

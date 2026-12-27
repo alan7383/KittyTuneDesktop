@@ -21,7 +21,7 @@
     class NewReleasesViewModel(application: Application) : AndroidViewModel(application) {
         // basic setup for api requests
         private val api = RetrofitClient.create()
-        private val gson = Gson()
+        private val gson = com.alananasss.kittytune.core.SharedStrings.gson
     
         // ui state management
         var isLoading by mutableStateOf(true)
