@@ -60,6 +60,11 @@ class UnplayableDownloadQueueTest {
         shared.javaClass.getDeclaredMethod("bindEngine", AudioEngine::class.java).apply { isAccessible = true }.invoke(shared, engine)
     }
 
+    /** The player is shared: a view model left behind by another test would answer the failure too, and stop everything. */
+    @Suppress("UNCHECKED_CAST")
+    private fun listeners() = MusicManager.player.javaClass.getDeclaredField("listeners").apply { isAccessible = true }
+        .get(MusicManager.player) as MutableCollection<Any>
+
     @Test
     fun skipsWhatCannotPlayAndKeepsSongsWhoseDownloadIsDeleted() = runBlocking {
         AppDatabase.init()
@@ -69,6 +74,7 @@ class UnplayableDownloadQueueTest {
         val closing = AppInstance.isShuttingDown
         AppInstance.isShuttingDown = false
         val dao = AppDatabase.downloadDao
+        val others = withContext(Dispatchers.Main) { listeners().toList().also { listeners().clear() } }
         player = withContext(Dispatchers.Main) { PlayerViewModel(Application()) }
         suspend fun <T> ui(block: () -> T) = withContext(Dispatchers.Main) { block() }
         val files = ids.associateWith { File(dir, "$it.wav") }
@@ -115,6 +121,7 @@ class UnplayableDownloadQueueTest {
             ui { MusicManager.stop() }
             ids.forEach { dao.deleteTrack(it) }
             Prefs.restore(prefs)
+            ui { listeners().addAll(others) }
             AppInstance.isShuttingDown = closing
             dir.deleteRecursively()
         }
