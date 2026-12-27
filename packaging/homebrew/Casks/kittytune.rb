@@ -1,9 +1,9 @@
 cask "kittytune" do
   arch arm: "arm64", intel: "x64"
 
-  version "2.2.0"
-  sha256 arm:   "311c884acb354fa49fbe415e349cd079b9d6ddd1f890ee41cb33d7c037e12117",
-         intel: "c7c8526b0351b0d7bc9c3543ac1a804eb70226ca379ab741edc63c0f517d4aa2"
+  version "2.3.0"
+  sha256 arm:   "38598c8789eaae6a92744a0445b87bfda4b89eb0681655c8bec79a8535dcdfff",
+         intel: "5d6a49b7971b5d4ebca0beab6f4ae7d5a857ae8c92e5ecc3c007ae375c454b92"
 
   url "https://github.com/alan7383/KittyTuneDesktop/releases/download/v#{version}/KittyTune-#{version}-#{arch}.dmg"
   name "KittyTune"
