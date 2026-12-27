@@ -43,12 +43,6 @@ import com.alananasss.kittytune.ui.player.lyrics.BackingVocalRun
 import com.alananasss.kittytune.ui.player.lyrics.backingVocalRuns
 import com.mocharealm.accompanist.lyrics.core.model.karaoke.KaraokeAlignment
 import com.mocharealm.accompanist.lyrics.core.model.karaoke.KaraokeLine
-import com.mocharealm.accompanist.lyrics.ui.utils.LayerPaint
-import com.mocharealm.accompanist.lyrics.ui.utils.easing.Bounce
-import com.mocharealm.accompanist.lyrics.ui.utils.easing.DipAndRise
-import com.mocharealm.accompanist.lyrics.ui.utils.easing.Swell
-import com.mocharealm.accompanist.lyrics.ui.utils.isPunctuation
-import com.mocharealm.accompanist.lyrics.ui.utils.isRtl
 import kotlin.math.roundToInt
 
 private const val FixedSimpleAnimationDurationMs = 700f
