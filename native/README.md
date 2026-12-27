@@ -59,6 +59,11 @@ Same guest session (a library of 4,900 likes, music playing, 16 artist pages ope
 Mission Center's formula, averaged over a minute): 366 MB with 2.3.0, 167 MB now; private memory 158 MB and 104 MB, at the
 same CPU use. A build only trims a window that has lost the focus: compare builds with another window in front.
 
+Closing to the tray destroys the window after 20 s, but each one stayed in memory whole: Compose's `RectManager` leaves a
+task due in 146 years in Nucleus' `DelayScheduler`, which held it. `nativeimage/` replaces what such a task runs with
+nothing. Six rounds of closing and opening again: the Java heap in the tray went from 23 to 43 MB before, and stays under
+20 MB now.
+
 Two more Linux-only costs are avoided there and in `nativeimage/`:
 - with transparent huge pages set to `always` (CachyOS, Arch), the 62 MB `.bss` of Widevine became almost entirely
   resident; large anonymous mappings are marked `MADV_NOHUGEPAGE` (not `prctl`, which child processes inherit);
