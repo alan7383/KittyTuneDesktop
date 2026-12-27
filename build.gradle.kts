@@ -182,7 +182,7 @@ dependencies {
     // Shared playlists: the relay between listeners is MQTT (see data/together).
     implementation("org.eclipse.paho:org.eclipse.paho.client.mqttv3:1.2.5")
 
-    implementation("org.json:json:20260814")
+    implementation("org.json:json:20261213")
     implementation("org.yaml:snakeyaml:2.7")
     implementation("net.java.dev.jna:jna:5.19.1")
     implementation("net.java.dev.jna:jna-platform:5.19.1")
