@@ -93,7 +93,7 @@ dependencies {
     implementation(project(":shazamkit"))
     implementation(project(":innertube"))
 
-    implementation("io.github.alexzhirkevich:compottie:2.3.3")
+    implementation("io.github.alexzhirkevich:compottie:2.4.0")
 
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0")
 
