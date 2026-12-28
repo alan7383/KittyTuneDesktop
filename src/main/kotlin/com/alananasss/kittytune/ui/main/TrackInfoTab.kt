@@ -61,7 +61,6 @@ import com.alananasss.kittytune.domain.Comment
 import com.alananasss.kittytune.core.trackTextInput
 import com.alananasss.kittytune.domain.Track
 import com.alananasss.kittytune.ui.player.PlayerViewModel
-import com.alananasss.kittytune.ui.player.CommentSort
 import com.alananasss.kittytune.ui.player.hasSoundCloudComments
 import com.alananasss.kittytune.core.str
 import kotlinx.coroutines.launch
@@ -344,7 +343,7 @@ fun TrackInfoTab(vm: PlayerViewModel) {
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     com.alananasss.kittytune.ui.common.IconChoiceButton(
-                        options = CommentSort.entries,
+                        options = vm.popularComments.sorts,
                         selected = vm.commentSort,
                         onSelect = vm::onCommentSortChanged,
                         icon = { it.icon },

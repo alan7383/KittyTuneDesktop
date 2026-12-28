@@ -143,7 +143,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.LaunchedEffect
 import com.alananasss.kittytune.domain.Comment
-import com.alananasss.kittytune.ui.player.CommentSort
 import com.alananasss.kittytune.ui.player.PlayerViewModel
 import com.alananasss.kittytune.data.local.PlayerPreferences
 import com.alananasss.kittytune.data.local.RadioEligibility
@@ -1484,7 +1483,7 @@ private fun CommentsSheetContent(viewModel: PlayerViewModel) {
             }
 
             com.alananasss.kittytune.ui.common.IconChoiceButton(
-                options = CommentSort.entries,
+                options = viewModel.popularComments.sorts,
                 selected = viewModel.commentSort,
                 onSelect = viewModel::onCommentSortChanged,
                 icon = { it.icon },

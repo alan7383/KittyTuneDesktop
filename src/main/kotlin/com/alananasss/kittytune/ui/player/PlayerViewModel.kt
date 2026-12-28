@@ -13,6 +13,7 @@ import com.alananasss.kittytune.data.translation.TranslationSettings
 import com.alananasss.kittytune.data.translation.Translator
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.Whatshot
 import androidx.compose.material.icons.rounded.Timeline
 import androidx.compose.material.icons.rounded.Update
 import com.alananasss.kittytune.core.pluralStr
@@ -114,6 +115,7 @@ enum class CommentSort(
     NEWEST("newest", "sort_newest", Icons.Rounded.Update),
     TIMESTAMP("track-timestamp", "sort_timestamp", Icons.Rounded.Timeline),
     OLDEST("oldest", "sort_oldest", Icons.Rounded.History),
+    POPULAR("popular", "profile_tab_popular", Icons.Rounded.Whatshot),
 }
 
 enum class LyricsMode { SYNCED, PLAIN }
@@ -904,6 +906,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
     var replyingToComment by mutableStateOf<Comment?>(null)
     val reactions = TrackReactions(viewModelScope, api)
     val repostReactions = RepostReactions(viewModelScope, api)
+    val popularComments = PopularComments(viewModelScope) { api.postGraphQl("https://graph.soundcloud.com/graphql", it) }
     val playingMoments = PlayingMoments(viewModelScope, api)
     val topFanSteps = TopFanSteps(
         viewModelScope, api,
@@ -4926,71 +4929,8 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
                     CommentSort.NEWEST -> "NEWEST"
                     CommentSort.OLDEST -> "OLDEST"
                     CommentSort.TIMESTAMP -> "TIMESTAMP"
+                    CommentSort.POPULAR -> null
                 }
-
-                val query = """
-query CommentsWithReactions(
-  ${'$'}trackUrn: ID!
-  ${'$'}creatorUrn: String
-  ${'$'}options: TrackCommentsOptionsInput
-) {
-  trackComments(trackUrn: ${'$'}trackUrn, options: ${'$'}options) {
-    comments {
-      body
-      trackTime
-      createdAtTimestamp
-      urn
-      user {
-        urn
-        username
-        permalink
-        userAvatarUrlTemplate
-        verified
-      }
-      reactions {
-        creatorReaction(creatorUrn: ${'$'}creatorUrn)
-        reactionCounts {
-          reactionTypeValueUrn
-          count
-        }
-        userReaction
-      }
-      replies {
-        comments {
-          body
-          trackTime
-          createdAtTimestamp
-          urn
-          user {
-            urn
-            username
-            permalink
-            userAvatarUrlTemplate
-            verified
-          }
-          reactions {
-            creatorReaction(creatorUrn: ${'$'}creatorUrn)
-            reactionCounts {
-              reactionTypeValueUrn
-              count
-            }
-            userReaction
-          }
-        }
-        total
-        pageInfo {
-          endCursor
-          hasNextPage
-        }
-      }
-    }
-    pageInfo {
-      endCursor
-      hasNextPage
-    }
-  }
-}
-                """.trimIndent()
 
                 val options = GraphQlCommentsOptionsInput(
                     sort = gqlSort,
@@ -5005,7 +4945,7 @@ query CommentsWithReactions(
                     creatorUrn = creatorUrn,
                     options = options
                 )
-                val request = GraphQlRequest("CommentsWithReactions", query, variables)
+                val request = commentsRequest(sort, variables, replies = sort != CommentSort.POPULAR || popularComments.withReplies)
                 val responseJson = api.postGraphQl("https://graph.soundcloud.com/graphql", request)
                 if (!commentPageRequests.isCurrent(requestId)) return@launch
                 val data = gson.fromJson(responseJson, GraphQlCommentsResponse::class.java)
@@ -5016,6 +4956,7 @@ query CommentsWithReactions(
                     val mappedComments = rawComments.map { it.toComment(creatorArtwork, creatorName) }
                     val newComments = unseenComments(mappedComments)
                     commentsList.addAll(newComments)
+                    if (rawComments.isNotEmpty()) popularComments.check(trackUrn, t.secretToken)
 
                     val pageInfo = trackComments.pageInfo
                     if (pageInfo?.hasNextPage == true && !pageInfo.endCursor.isNullOrBlank()) {

@@ -65,7 +65,7 @@ internal fun MutableList<Comment>.acceptPost(
 
     removeAll { it.id == posted.id }
     return when (sort) {
-        CommentSort.NEWEST -> {
+        CommentSort.NEWEST, CommentSort.POPULAR -> {
             add(0, posted)
             true
         }
