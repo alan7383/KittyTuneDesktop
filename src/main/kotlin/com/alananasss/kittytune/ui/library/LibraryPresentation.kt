@@ -78,6 +78,11 @@ internal fun withRecentLikes(online: List<LibraryItem>, recent: List<LibraryItem
     return online + recent.filter { it.playlist.id !in ids && it.playlist.urn !in urns }
 }
 
+/** One of the user's own playlists as SoundCloud dates it: the copy only knows when it was first seen here. */
+internal fun LibraryItem.PlaylistItem.datedLike(online: LibraryItem.PlaylistItem?): LibraryItem.PlaylistItem =
+    if (online == null) this
+    else copy(timestamp = online.timestamp.takeIf { it > 0L } ?: timestamp, updatedAt = online.updatedAt.takeIf { it > 0L } ?: updatedAt)
+
 internal class LibraryBuildRequest(
     private val onlineItems: List<LibraryItem>,
     private val localItems: List<LibraryItem>,
@@ -116,9 +121,8 @@ internal class LibraryBuildRequest(
                 // Someone else's playlist is what SoundCloud says it is; the copy only lends its cover.
                 if (onlinePl != null && !item.isOwn) return@map item.copy(
                     playlist = onlinePl.copy(artworkUrl = item.playlist.artworkUrl?.ifEmpty { null } ?: onlinePl.artworkUrl),
-                    timestamp = online.timestamp,
                     isPinned = isPinned,
-                )
+                ).datedLike(online)
                 val fixedPl = if (onlinePl != null && onlinePl.isRealAlbum && !item.playlist.isRealAlbum) {
                     item.playlist.copy(
                         isAlbum = true,
@@ -126,7 +130,7 @@ internal class LibraryBuildRequest(
                         playlistType = onlinePl.playlistType
                     )
                 } else item.playlist
-                item.copy(playlist = fixedPl, isPinned = isPinned)
+                item.copy(playlist = fixedPl, isPinned = isPinned).datedLike(online)
             } else item
         }
 
@@ -266,6 +270,11 @@ internal class LibraryDisplayRequest(
             LibrarySortOption.RECENTS, LibrarySortOption.DATE_ADDED ->
                 if (isSortDescending) items.sortedByDescending { checkpoint(); it.timestamp }
                 else items.sortedBy { checkpoint(); it.timestamp }
+            LibrarySortOption.UPDATED -> items.sortedByDescending { item ->
+                checkpoint()
+                (item as? LibraryItem.PlaylistItem)?.updatedAt?.takeIf { it > 0L } ?: item.timestamp
+            }
+
             LibrarySortOption.ALPHABETICAL -> {
                 items.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { item ->
                     checkpoint()
@@ -277,14 +286,14 @@ internal class LibraryDisplayRequest(
                 })
             }
             LibrarySortOption.CREATOR -> {
-                items.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { item ->
+                items.sortedWith(compareBy<LibraryItem, String>(String.CASE_INSENSITIVE_ORDER) { item ->
                     checkpoint()
                     when (item) {
                         is LibraryItem.FolderItem -> username.orEmpty()
                         is LibraryItem.PlaylistItem -> item.playlist.user?.username.orEmpty()
                         is LibraryItem.ArtistItem -> item.artist.username
                     }
-                })
+                }.thenBy(String.CASE_INSENSITIVE_ORDER) { (it as? LibraryItem.PlaylistItem)?.playlist?.title.orEmpty() })
             }
         }
 

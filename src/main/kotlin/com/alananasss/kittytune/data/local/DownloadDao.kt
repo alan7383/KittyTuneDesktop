@@ -502,6 +502,11 @@ class DownloadDao(private val db: AppDatabase) {
         playlistId, mapper = ::track,
     )
 
+    /** playlistId -> when a song was last added to it or moved in it. */
+    suspend fun getLastSongAddedAt(): Map<Long, Long> = db.query(
+        "SELECT playlistId, MAX(addedAt) AS addedAt FROM playlist_track_cross_ref GROUP BY playlistId",
+    ) { rs -> rs.getLong("playlistId") to rs.getLong("addedAt") }.toMap()
+
     /** trackId -> when it was added to the playlist (cross-ref timestamps). */
     suspend fun getAddedAtForPlaylist(playlistId: Long): Map<Long, Long> = db.query(
         "SELECT trackId, addedAt FROM playlist_track_cross_ref WHERE playlistId = ?",

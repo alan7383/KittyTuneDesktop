@@ -5,7 +5,7 @@
 >
 > ✅ le code est là · ⬜ à faire · – sans objet sur cette app
 
-**48 faites · 35 à faire · 3 en attente de SoundCloud**
+**49 faites · 34 à faire · 3 en attente de SoundCloud**
 
 ## À faire, dans l'ordre conseillé
 
@@ -45,7 +45,6 @@
 | **Vos titres aimés sur le profil d'un artiste** | ⬜ | ⬜ | Derrière un interrupteur, éteint par défaut dans l'APK. « Aimés par vous ». |
 | **Widget « Communauté »** | – | ⬜ | Derrière un interrupteur, éteint par défaut dans l'APK. Nouveautés aimées par vos amis. |
 | **Partager une capture d'écran avec le lien du titre** | – | ⬜ | L'app le propose juste après une capture. |
-| **Tri de la bibliothèque (titre, artiste, mise à jour)** | ⬜ | ⬜ | Le tri par titre et par artiste existe dans le code mais aucun menu ne le propose ; « mis à jour récemment » n'existe pas. |
 
 ## En attente de SoundCloud
 
@@ -76,6 +75,7 @@ Leur app a le code, mais leur serveur ne connaît pas encore la requête.
 | **Choisir ses titres du Spotlight** | ✅ | ✅ | Compte payant : verrouillé sur un compte gratuit, enregistrement jamais essayé en vrai. |
 | **Stations aimées** | ✅ | ✅ | Aimées depuis leur page, relues depuis SoundCloud, avec leur filtre dans la bibliothèque. |
 | **Filtre « téléchargées » (playlists, albums, stations)** | ✅ | ✅ | Dans la bibliothèque. Sans filtre de type, tout ce qui est téléchargé est listé, dossiers compris. |
+| **Tri de la bibliothèque (titre, artiste, mise à jour)** | ✅ | ✅ | Ajout récent ou ancien, mise à jour, titre, artiste ; le choix est retenu. Sur Android, l'ordre personnalisé est dans le même menu. |
 | **Filtres de la page Téléchargements** | ✅ | ✅ | Tout, titres, playlists, albums, stations, avec recherche, tri retenu et accès aux titres likés. |
 | **Signaler une musique manquante** | ✅ | ✅ | Depuis le menu d'un profil : ouvre le formulaire de SoundCloud, artiste et pays déjà remplis. |
 | **Bloquer et débloquer depuis un profil** | ✅ | ✅ |  |

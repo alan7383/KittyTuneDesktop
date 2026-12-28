@@ -43,6 +43,7 @@ class LibraryPresentationTest {
 
     @Test
     fun coverLookupBatchesIdsAndPreservesEmptyAndMissingPaths() = runBlocking {
+        AppDatabase.init()
         val dao = AppDatabase.downloadDao
         val ids = listOf(-220_001L, -220_901L, -220_902L)
         try {

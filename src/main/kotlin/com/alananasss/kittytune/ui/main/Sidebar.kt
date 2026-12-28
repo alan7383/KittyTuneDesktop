@@ -1543,7 +1543,7 @@ private fun SortAndViewMenuButton(libraryViewModel: LibraryViewModel) {
         Triple(OwnershipFilter.LIKED, str("filter_liked"), Icons.Rounded.Favorite),
     )
     val canFilterDownloads = shouldShowOwnershipFilter || libraryViewModel.selectedFilter == str("lib_stations")
-    val sortLabel = if (libraryViewModel.isSortDescending) str("sort_recently_added") else str("sort_first_added")
+    val sortLabel = librarySortLabel(libraryViewModel)
     val tooltip = listOfNotNull(
         ownership.first { it.first == libraryViewModel.ownershipFilter }.second.takeIf { shouldShowOwnershipFilter },
         str("lib_downloaded_only").takeIf { canFilterDownloads && libraryViewModel.downloadedOnly },
@@ -1573,14 +1573,7 @@ private fun SortAndViewMenuButton(libraryViewModel: LibraryViewModel) {
             HorizontalDivider(Modifier.padding(vertical = 4.dp))
         }
         com.alananasss.kittytune.ui.common.ChoiceMenuHeader(str("lib_sort_by_title"))
-        com.alananasss.kittytune.ui.common.ChoiceMenuItem(str("sort_recently_added"), Icons.Rounded.ArrowDownward, libraryViewModel.isSortDescending) {
-            libraryViewModel.isSortDescending = true
-            dismiss()
-        }
-        com.alananasss.kittytune.ui.common.ChoiceMenuItem(str("sort_first_added"), Icons.Rounded.ArrowUpward, !libraryViewModel.isSortDescending) {
-            libraryViewModel.isSortDescending = false
-            dismiss()
-        }
+        LibrarySortMenu(libraryViewModel, dismiss)
         HorizontalDivider(Modifier.padding(vertical = 4.dp))
         com.alananasss.kittytune.ui.common.ChoiceMenuHeader(str("lib_view_mode"))
         LibraryViewMode.entries.forEach { mode ->

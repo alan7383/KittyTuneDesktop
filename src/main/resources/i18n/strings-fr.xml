@@ -5208,4 +5208,5 @@
     <string name="downloads_search_hint">Rechercher dans les téléchargements</string>
     <string name="downloads_filtered_note">Retire le filtre pour voir tous tes téléchargements</string>
     <string name="downloads_clear_filters">Retirer le filtre</string>
+    <string name="lib_sort_updated">Mis à jour récemment</string>
 </resources>

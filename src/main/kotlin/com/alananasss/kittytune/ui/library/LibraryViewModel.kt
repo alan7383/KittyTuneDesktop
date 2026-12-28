@@ -71,6 +71,8 @@ sealed class LibraryItem(open val timestamp: Long, open val key: String, open va
         val isOwn: Boolean = false,
         /** Downloaded as a whole, not only some of its tracks. */
         val isDownloaded: Boolean = false,
+        /** When its songs last changed, or 0 when nobody said. */
+        val updatedAt: Long = com.alananasss.kittytune.data.network.parseSoundCloudTimestampMs(playlist.lastModified),
     ) : LibraryItem(timestamp, key, isPinned)
 
     data class ArtistItem(
@@ -213,12 +215,20 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     var displayedUploads by mutableStateOf<List<Track>>(emptyList(), referentialEqualityPolicy())
         private set
 
+    /** [selectedFilter], which holds the label of the chip, as the kind it stands for. */
+    internal val filterKind: LibraryFilter?
+        get() = selectedFilter?.let { label -> LibraryFilter.entries.firstOrNull { str(it.stringResKey) == label } ?: LibraryFilter.UPLOADS }
+
+    internal val sort: LibrarySort get() = LibrarySort.of(sortOption, isSortDescending, filterKind)
+
+    internal fun chooseSort(sort: LibrarySort) {
+        sortOption = sort.option
+        isSortDescending = sort.descending
+    }
+
     private fun displayRequest(): LibraryDisplayRequest {
-        val filter = selectedFilter?.let { label ->
-            LibraryFilter.entries.firstOrNull { str(it.stringResKey) == label } ?: LibraryFilter.UPLOADS
-        }
         return LibraryDisplayRequest(_allItems, allItemMetasCache, displayLikedPlaylistIds,
-            currentFolderId, searchQuery, filter, ownershipFilter, sortOption, isSortDescending,
+            currentFolderId, searchQuery, filterKind, ownershipFilter, sortOption, isSortDescending,
             userProfile?.id, userProfile?.username, downloadedOnly)
     }
 
@@ -238,7 +248,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     /** Only the playlists, albums and stations kept on this computer. */
     var downloadedOnly by mutableStateOf(false)
     var isGridLayout by mutableStateOf(prefs.getBoolean("is_grid_layout", true))
-    var isSortDescending by mutableStateOf(true)
+    var isSortDescending by mutableStateOf(prefs.getBoolean("library_sort_descending", true))
     var sortOption by mutableStateOf(
         try {
             LibrarySortOption.valueOf(prefs.getString("library_sort_option", LibrarySortOption.RECENTS.name) ?: LibrarySortOption.RECENTS.name)
@@ -629,6 +639,10 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         }
 
         viewModelScope.launch {
+            snapshotFlow { isSortDescending }.collect { prefs.putBoolean("library_sort_descending", it) }
+        }
+
+        viewModelScope.launch {
             snapshotFlow { uploadsSortOption }.collect { opt ->
                 prefs.putString("uploads_sort_option", opt.name)
             }
@@ -745,6 +759,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                     DownloadManager.clearDeletedPlaylistIds(localIds)
                 }
                 localItemsCache = withContext(Dispatchers.IO) {
+                    val songsAddedAt = db.getLastSongAddedAt()
                     localPlaylists.map { local ->
                         currentCoroutineContext().ensureActive()
                         val localCoverFile = java.io.File(com.alananasss.kittytune.core.AppDirs.imageCacheDir, "playlist_cover_${local.id}.jpg")
@@ -773,7 +788,8 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                         )
 
                         val key = LibraryItem.getPlaylistCanonicalKey(p)
-                        LibraryItem.PlaylistItem(p, local.addedAt, key, isOwn = local.isUserCreated, isDownloaded = local.isDownloaded)
+                        LibraryItem.PlaylistItem(p, local.addedAt, key, isOwn = local.isUserCreated, isDownloaded = local.isDownloaded,
+                            updatedAt = songsAddedAt[local.id] ?: 0L)
                     }
                 }
                 rebuildAllItems()
@@ -1067,9 +1083,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                 postsResponse.created.forEach { item ->
                     val playlist = item.playlist
                     if (addedPlaylistIds.add(playlist.id)) {
-                        val date = parseSoundCloudTimestampMs(playlist.lastModified).takeIf { it > 0L }
-                            ?: parseSoundCloudTimestampMs(playlist.createdAt).takeIf { it > 0L }
-                            ?: item.timestampMs
+                        val date = parseSoundCloudTimestampMs(playlist.createdAt).takeIf { it > 0L } ?: item.timestampMs
 
                         val validCustomArt = playlist.artworkUrl?.takeIf { !it.contains("avatars") && !it.contains("default_avatar") }
                         val validCalcArt = playlist.calculatedArtworkUrl?.takeIf { !it.contains("avatars") && !it.contains("default_avatar") }
@@ -1144,9 +1158,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                 postsResponse.reposted.forEach { item ->
                     val playlist = item.playlist
                     if (addedPlaylistIds.add(playlist.id)) {
-                        val date = parseSoundCloudTimestampMs(playlist.lastModified).takeIf { it > 0L }
-                            ?: parseSoundCloudTimestampMs(playlist.createdAt).takeIf { it > 0L }
-                            ?: item.timestampMs
+                        val date = item.timestampMs.takeIf { it > 0L } ?: parseSoundCloudTimestampMs(playlist.createdAt)
                         val effectiveCover = effectiveLocalCover(playlist.id)
                         val adjustedPlaylist = if (!effectiveCover.isNullOrEmpty()) playlist.copy(artworkUrl = effectiveCover) else playlist
                         newOnlineItems.add(LibraryItem.PlaylistItem(adjustedPlaylist, date))
@@ -1340,6 +1352,7 @@ enum class OwnershipFilter { ALL, CREATED, LIKED }
 enum class LibrarySortOption {
     RECENTS,
     DATE_ADDED,
+    UPDATED,
     ALPHABETICAL,
     CREATOR
 }

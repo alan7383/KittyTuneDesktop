@@ -5199,4 +5199,5 @@
     <string name="downloads_search_hint">İndirilenlerde ara</string>
     <string name="downloads_filtered_note">Tüm indirilenleri görmek için filtreyi kaldır</string>
     <string name="downloads_clear_filters">Filtreyi kaldır</string>
+    <string name="lib_sort_updated">Son güncellenenler</string>
 </resources>

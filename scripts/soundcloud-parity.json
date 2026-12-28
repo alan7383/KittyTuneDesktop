@@ -302,7 +302,7 @@
       "name": "Tri de la bibliothèque (titre, artiste, mise à jour)",
       "desktop": "::LibrarySortMenu",
       "android": "::LibrarySortMenu",
-      "note": "Le tri par titre et par artiste existe dans le code mais aucun menu ne le propose ; « mis à jour récemment » n'existe pas."
+      "note": "Ajout récent ou ancien, mise à jour, titre, artiste ; le choix est retenu. Sur Android, l'ordre personnalisé est dans le même menu."
     },
     {
       "name": "Filtres de la page Téléchargements",

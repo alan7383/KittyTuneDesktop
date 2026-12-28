@@ -5197,4 +5197,5 @@
     <string name="downloads_search_hint">Keresés a letöltésekben</string>
     <string name="downloads_filtered_note">Töröld a szűrőt az összes letöltés megtekintéséhez</string>
     <string name="downloads_clear_filters">Szűrő törlése</string>
+    <string name="lib_sort_updated">Nemrég frissítve</string>
 </resources>
