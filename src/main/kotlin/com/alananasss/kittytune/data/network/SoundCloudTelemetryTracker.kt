@@ -70,6 +70,7 @@ object SoundCloudTelemetryTracker {
     private const val MAX_QUEUE = 5_000
     private const val FLUSH_DELAY_MS = 5_000L
     private const val MAX_BACKOFF_MS = 15 * 60_000L
+    private const val KEY_PLAY = "sc_telemetry_play"
 
     object StopReason {
         const val PAUSE = "pause"
@@ -234,6 +235,23 @@ object SoundCloudTelemetryTracker {
         }
     }
 
+    /**
+     * The track of the last run is back in the player, not playing yet. It goes on under the play id it had, as in the
+     * official app, which keeps that id until another track plays: without this, pressing play reported nothing at all.
+     */
+    fun onTrackRestored(track: Track, context: PlaybackContext?, positionMs: Long, positionInContext: Int? = null) {
+        synchronized(lock) {
+            if (session != null || !isEnabled() || !isTrackable(track)) return
+            val playId = restoredPlayId(Prefs.getString(KEY_PLAY, null), track.id)
+            session = Session(track, context, playId ?: UUID.randomUUID().toString(), true, positionInContext, false).also {
+                it.startSent = playId != null
+                it.lastPositionMs = positionMs
+                // What was played before the app closed has been counted.
+                it.lastCheckpointMs = positionMs.takeIf { playId != null && positionMs >= CHECKPOINT_INTERVAL_MS }
+            }
+        }
+    }
+
     /** Audio is coming out: play_start the first time for this track, play after a pause. */
     fun onPlaying(positionMs: Long) {
         synchronized(lock) {
@@ -248,6 +266,7 @@ object SoundCloudTelemetryTracker {
                     return
                 }
                 s.startSent = true
+                Prefs.putString(KEY_PLAY, "${s.track.id}:${s.playId}")
                 emit(s, "play_start", s.lastPositionMs)
             } else {
                 emit(s, "play", s.lastPositionMs)
@@ -697,3 +716,7 @@ object SoundCloudTelemetryTracker {
         }
     }
 }
+
+/** The play id kept in [saved] ("track:play"), when it is [trackId]'s. */
+internal fun restoredPlayId(saved: String?, trackId: Long): String? =
+    saved?.takeIf { it.substringBefore(':') == trackId.toString() }?.substringAfter(':', "")?.takeIf { it.isNotBlank() }

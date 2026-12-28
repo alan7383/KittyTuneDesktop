@@ -9036,6 +9036,10 @@ query CommentsWithReactions(
                                 Logger.e("PlayerViewModel", "calling playRobustly with startPosition = $lastPosition")
                                 if (currentQueueIndex >= 0) {
                                     playRobustly(currentQueueIndex, autoPlay = false, startPosition = lastPosition)
+                                    SoundCloudTelemetryTracker.onTrackRestored(
+                                        lastTrack, lastContext, lastPosition,
+                                        positionInContext = if (lastShuffle) null else currentQueueIndex,
+                                    )
                                 }
                             }
                             updateMprisMedia()
