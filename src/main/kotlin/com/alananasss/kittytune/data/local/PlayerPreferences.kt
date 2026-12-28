@@ -516,6 +516,7 @@ class PlayerPreferences {
         private const val KEY_PANEL_REACTIONS = "now_playing_reactions_shown"
         private const val KEY_PANEL_TOP_FANS = "panel_top_fans_shown"
         private const val KEY_PANEL_BADGES = "panel_badges_shown"
+        private const val KEY_PANEL_SUPPORT = "panel_support_shown"
         private const val KEY_FREE_SUPPORT = "send_support_emoji_unpaid"
 
         const val PANEL_STAT_PLAYS = "plays"
@@ -2410,6 +2411,11 @@ class PlayerPreferences {
     fun getPanelTopFansShown(): Boolean = Prefs.getBoolean(KEY_PANEL_TOP_FANS, false)
     fun setPanelTopFansShown(shown: Boolean) = Prefs.putBoolean(KEY_PANEL_TOP_FANS, shown)
     fun panelTopFansShownFlow(): Flow<Boolean> = Prefs.booleanFlow(KEY_PANEL_TOP_FANS, false)
+    /** The way to help the artist, beside the numbers of a track. */
+    fun getPanelSupportShown(): Boolean = Prefs.getBoolean(KEY_PANEL_SUPPORT, true)
+    fun setPanelSupportShown(shown: Boolean) = Prefs.putBoolean(KEY_PANEL_SUPPORT, shown)
+    fun panelSupportShownFlow(): Flow<Boolean> = Prefs.booleanFlow(KEY_PANEL_SUPPORT, true)
+
     fun getPanelBadgesShown(): Boolean = Prefs.getBoolean(KEY_PANEL_BADGES, false)
     fun setPanelBadgesShown(shown: Boolean) = Prefs.putBoolean(KEY_PANEL_BADGES, shown)
     fun panelBadgesShownFlow(): Flow<Boolean> = Prefs.booleanFlow(KEY_PANEL_BADGES, false)

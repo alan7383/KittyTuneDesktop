@@ -305,6 +305,7 @@ fun RightPanelSettingsPage() {
     var freeSupport by remember { mutableStateOf(prefs.getFreeSupportEmoji()) }
     var topFansShown by remember { mutableStateOf(prefs.getPanelTopFansShown()) }
     var badgesShown by remember { mutableStateOf(prefs.getPanelBadgesShown()) }
+    var supportShown by remember { mutableStateOf(prefs.getPanelSupportShown()) }
     var showInfoHalfDialog by remember { mutableStateOf(false) }
 
     val halves = listOf(
@@ -410,6 +411,21 @@ fun RightPanelSettingsPage() {
                     onSwitchChange = { value ->
                         badgesShown = value
                         prefs.setPanelBadgesShown(value)
+                    },
+                )
+            },
+            { shape ->
+                SettingsItem(
+                    shape = shape,
+                    title = str("support_title"),
+                    highlightKey = "support_title",
+                    subtitle = str("support_setting_sub"),
+                    icon = Icons.Rounded.VolunteerActivism,
+                    hasSwitch = true,
+                    switchState = supportShown,
+                    onSwitchChange = { value ->
+                        supportShown = value
+                        prefs.setPanelSupportShown(value)
                     },
                 )
             },

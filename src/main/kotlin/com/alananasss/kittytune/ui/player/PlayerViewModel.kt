@@ -924,20 +924,42 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         pending = { pendingSupport },
         keepPending = { pendingSupport = it },
         onEnd = { end ->
-            val text = when (end) {
-                ArtistSupport.Outcome.NOT_OPENED -> "error_generic"
-                ArtistSupport.Outcome.PAID -> "support_thanks"
-                ArtistSupport.Outcome.NOT_PAID -> "support_not_paid"
-                ArtistSupport.Outcome.FAILED -> "support_unchecked"
-            }
-            com.alananasss.kittytune.core.Toaster.show(com.alananasss.kittytune.core.str(text))
+            sayHowSupportEnded(end)
             if (reactions.trackId > 0L) reactions.load(reactions.trackId)
         },
     )
 
+    private fun sayHowSupportEnded(end: ArtistSupport.Outcome) {
+        val text = when (end) {
+            ArtistSupport.Outcome.NOT_OPENED -> "error_generic"
+            ArtistSupport.Outcome.PAID -> "support_thanks"
+            ArtistSupport.Outcome.NOT_PAID -> "support_not_paid"
+            ArtistSupport.Outcome.FAILED -> "support_unchecked"
+        }
+        com.alananasss.kittytune.core.Toaster.show(com.alananasss.kittytune.core.str(text))
+    }
+
+    @Volatile
+    private var pendingPurchase: String? = null
+    val trackSupport: TrackSupport = TrackSupport(
+        viewModelScope, api,
+        openPage = ::openSupportPage,
+        pending = { pendingPurchase },
+        keepPending = { pendingPurchase = it },
+        onEnd = ::sayHowSupportEnded,
+        onDownloadFailed = ::trackSupportFailed,
+    )
+
+    internal fun trackSupportFailed() = com.alananasss.kittytune.core.Toaster.show(com.alananasss.kittytune.core.str("error_generic"))
+
+    /** Opens the payment page for a track its artist sells, unless signed out. */
+    fun buyTrack(trackId: Long, extra: Int, onOpened: () -> Unit) {
+        if (requireSignedInForCommentAction()) trackSupport.buy(trackId, extra, onOpened)
+    }
+
     private fun openSupportPage(url: String) {
         viewModelScope.launch(Dispatchers.IO) {
-            com.alananasss.kittytune.ui.musicimport.MusicApiAuthLauncher.openSupportPage(url, artistSupport::onReturn)
+            com.alananasss.kittytune.ui.musicimport.MusicApiAuthLauncher.openSupportPage(url) { artistSupport.onReturn(it) || trackSupport.onReturn(it) }
         }
     }
 

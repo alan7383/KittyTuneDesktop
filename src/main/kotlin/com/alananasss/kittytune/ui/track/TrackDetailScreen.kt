@@ -765,6 +765,7 @@ private fun TrackDetailVerticalHeroCard(
                                 onClick = { playerViewModel.openComments(track) },
                             )
                         }
+                        com.alananasss.kittytune.ui.main.TrackSupportPill(playerViewModel, track)
                     }
                 }
             }
@@ -963,6 +964,7 @@ private fun TrackDetailCompactHeroCard(
                                 onClick = { playerViewModel.openComments(track) },
                             )
                         }
+                        com.alananasss.kittytune.ui.main.TrackSupportPill(playerViewModel, track)
                     }
 
                     Row(

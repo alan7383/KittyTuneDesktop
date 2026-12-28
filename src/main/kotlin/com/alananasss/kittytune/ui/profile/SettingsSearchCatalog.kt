@@ -324,6 +324,7 @@ internal fun buildSettingsSearchCatalog(os: String): List<SettingsSearchEntry> =
         }
         control("top_fans_title", "top_fans_setting_sub", groupKey = "panel_track_stats_title")
         control("badges_title", "badges_setting_sub", groupKey = "panel_track_stats_title")
+        control("support_title", "support_setting_sub", groupKey = "panel_track_stats_title")
     }
     controls(LYRICS.place) {
         control("pref_lyrics_autoscroll", "pref_lyrics_autoscroll_sub")

@@ -113,7 +113,7 @@ internal fun TrackHonoursPills(vm: PlayerViewModel, track: Track) {
 
 /** Sized like the pills of numbers it sits with. */
 @Composable
-private fun HonoursPill(label: String, tip: String, onClick: () -> Unit, pictures: @Composable (Modifier) -> Unit) {
+internal fun HonoursPill(label: String, tip: String, onClick: () -> Unit, pictures: @Composable (Modifier) -> Unit) {
     val container = MaterialTheme.colorScheme.surfaceContainerHigh
     Tip(tip) {
         Surface(shape = CircleShape, color = container, modifier = Modifier.clip(CircleShape).clickable(onClick = onClick)) {
@@ -132,13 +132,13 @@ private fun HonoursPill(label: String, tip: String, onClick: () -> Unit, picture
 }
 
 @Composable
-private fun HonoursDialog(title: String, onClose: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+internal fun HonoursDialog(title: String, onClose: () -> Unit, size: Modifier = Modifier.height(540.dp), content: @Composable ColumnScope.() -> Unit) {
     BackHandler(onBack = onClose)
     Dialog(onDismissRequest = onClose) {
         Surface(
             shape = RoundedCornerShape(32.dp),
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
-            modifier = Modifier.width(440.dp).height(540.dp),
+            modifier = Modifier.width(440.dp).then(size),
         ) {
             Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -153,7 +153,7 @@ private fun HonoursDialog(title: String, onClose: () -> Unit, content: @Composab
     }
 }
 
-private fun rowShape(index: Int, last: Int): Shape {
+internal fun rowShape(index: Int, last: Int): Shape {
     val top = if (index == 0) 20.dp else 4.dp
     val bottom = if (index == last) 20.dp else 4.dp
     return RoundedCornerShape(top, top, bottom, bottom)

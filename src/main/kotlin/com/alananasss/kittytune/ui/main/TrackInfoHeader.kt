@@ -210,6 +210,7 @@ private fun SoundCloudStats(vm: PlayerViewModel, track: Track, onCommentsClick: 
         // The date sits with the numbers, in the same pill, in the room the row has left after them.
         ReleaseDatePill(track)
         TrackHonoursPills(vm, track)
+        TrackSupportPill(vm, track)
         if (showInfo) {
             FilledTonalIconButton(
                 onClick = { vm.navigateToTrackDetails(track.id, 0) },

@@ -108,6 +108,7 @@ fun TrackRowSocialMarkers(track: Track, showLikeIndicator: Boolean = true) {
         SubtitleSeparator()
         MiniSocialProofAvatars(likers = socialLikers)
     }
+    SaleMark(track)
 }
 
 /** The "·" that divides the markers on a row's second line, with its spacing. */
