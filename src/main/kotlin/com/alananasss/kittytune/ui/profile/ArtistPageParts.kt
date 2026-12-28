@@ -365,6 +365,7 @@ internal fun ArtistRepostCard(
     caption: String?,
     reserveCaption: Boolean,
     playerViewModel: PlayerViewModel,
+    size: Dp = REPOST_CARD,
     onPlay: () -> Unit,
 ) {
     val interaction = remember { MutableInteractionSource() }
@@ -372,7 +373,7 @@ internal fun ArtistRepostCard(
     val corner by animateDpAsState(if (hovered) 30.dp else 18.dp, spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessMediumLow), label = "repostCorner")
     val playing = playerViewModel.isPlaying && playerViewModel.uiCurrentTrack?.id == track.id
     val scheme = MaterialTheme.colorScheme
-    Column(Modifier.width(REPOST_CARD)) {
+    Column(Modifier.width(size)) {
         if (reserveCaption) {
             // The bubble's place is kept when there is nothing to say, so the covers of the row line up.
             Box(Modifier.height(64.dp).fillMaxWidth(), contentAlignment = Alignment.BottomStart) {
@@ -393,7 +394,7 @@ internal fun ArtistRepostCard(
                     model = track.fullResArtwork,
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
-                    modifier = Modifier.size(REPOST_CARD).clip(RoundedCornerShape(corner)).background(scheme.surfaceContainerHighest),
+                    modifier = Modifier.size(size).clip(RoundedCornerShape(corner)).background(scheme.surfaceContainerHighest),
                 )
                 androidx.compose.animation.AnimatedVisibility(
                     visible = hovered || playing,

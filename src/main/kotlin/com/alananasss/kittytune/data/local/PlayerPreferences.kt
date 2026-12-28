@@ -513,6 +513,8 @@ class PlayerPreferences {
 
         private const val KEY_PANEL_TRACK_STATS_HIDDEN = "now_playing_track_stats_hidden"
         private const val KEY_PANEL_REACTIONS = "now_playing_reactions_shown"
+        private const val KEY_PANEL_TOP_FANS = "panel_top_fans_shown"
+        private const val KEY_PANEL_BADGES = "panel_badges_shown"
         private const val KEY_FREE_SUPPORT = "send_support_emoji_unpaid"
 
         const val PANEL_STAT_PLAYS = "plays"
@@ -2381,6 +2383,17 @@ class PlayerPreferences {
     fun getPanelReactionsShown(): Boolean = Prefs.getBoolean(KEY_PANEL_REACTIONS, true)
     fun setPanelReactionsShown(shown: Boolean) = Prefs.putBoolean(KEY_PANEL_REACTIONS, shown)
     fun panelReactionsShownFlow(): Flow<Boolean> = Prefs.booleanFlow(KEY_PANEL_REACTIONS, true)
+
+    /**
+     * The top fans and the badges beside the track's numbers, both off until asked for. Kept apart from
+     * [getHiddenPanelTrackStats]: a list saved before they existed does not name them, and would show them.
+     */
+    fun getPanelTopFansShown(): Boolean = Prefs.getBoolean(KEY_PANEL_TOP_FANS, false)
+    fun setPanelTopFansShown(shown: Boolean) = Prefs.putBoolean(KEY_PANEL_TOP_FANS, shown)
+    fun panelTopFansShownFlow(): Flow<Boolean> = Prefs.booleanFlow(KEY_PANEL_TOP_FANS, false)
+    fun getPanelBadgesShown(): Boolean = Prefs.getBoolean(KEY_PANEL_BADGES, false)
+    fun setPanelBadgesShown(shown: Boolean) = Prefs.putBoolean(KEY_PANEL_BADGES, shown)
+    fun panelBadgesShownFlow(): Flow<Boolean> = Prefs.booleanFlow(KEY_PANEL_BADGES, false)
 
     /** Whether 💸 can be left without paying the artist, which SoundCloud's own app never does. */
     fun getFreeSupportEmoji(): Boolean = Prefs.getBoolean(KEY_FREE_SUPPORT, false)

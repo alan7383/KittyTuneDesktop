@@ -112,6 +112,8 @@
         val socialMediaLinks = mutableStateListOf<ProfileSocialLink>()
         var supportLink by mutableStateOf<ProfileSocialLink?>(null)
         var isSavingProfile by mutableStateOf(false)
+        /** What the artist pinned to the top of their profile, in their order. */
+        val spotlight = mutableStateListOf<SpotlightItem>()
         val userComments = mutableStateListOf<Comment>()
         private var commentsNextUrl: String? = null
         var isCommentsLoadingMore by mutableStateOf(false)
@@ -563,6 +565,7 @@
             popularTracks.clear()
             allTracks.clear()
             repostedTracks.clear()
+            spotlight.clear()
             repostCaptions.clear()
             popularReleases.clear()
             albums.clear()
@@ -815,6 +818,7 @@
             val tracks: List<Track>,
             val reposts: List<Track>,
             val repostCaptions: Map<Long, String>,
+            val spotlight: List<SpotlightItem>,
             val albums: List<Playlist>,
             val playlists: List<Playlist>,
             val liked: List<Track>,
@@ -832,7 +836,7 @@
             val u = user ?: return
             if (u.id != userId || isExternalProfile) return
             snapshots[userId] = ProfileSnapshot(
-                System.currentTimeMillis(), u, isCurrentUser, popularTracks.toList(), allTracks.toList(), repostedTracks.toList(), repostCaptions.toMap(),
+                System.currentTimeMillis(), u, isCurrentUser, popularTracks.toList(), allTracks.toList(), repostedTracks.toList(), repostCaptions.toMap(), spotlight.toList(),
                 albums.toList(), playlists.toList(), likedTracks.toList(), similarArtists.toList(),
                 socialMediaLinks.toList(), supportLink, userComments.toList(),
                 commentsNextUrl, artistStationId, likesNextUrl, tracksNextUrl,
@@ -849,6 +853,7 @@
             allTracks.clear(); allTracks.addAll(k.tracks)
             repostedTracks.clear(); repostedTracks.addAll(k.reposts)
             repostCaptions.clear(); repostCaptions.putAll(k.repostCaptions)
+            spotlight.clear(); spotlight.addAll(k.spotlight)
             albums.clear(); albums.addAll(k.albums)
             playlists.clear(); playlists.addAll(k.playlists)
             likedTracks.clear(); likedTracks.addAll(k.liked)
@@ -1032,6 +1037,7 @@
                         popularTracks.clear(); popularTracks.addAll(popular)
                         allTracks.clear(); allTracks.addAll(firstTracks)
                         repostedTracks.clear(); repostedTracks.addAll(reposts)
+                        spotlight.clear(); spotlight.addAll(mobileProfile?.spotlight?.collection.orEmpty().spotlightItems())
                         repostCaptions.clear()
                         repostsWithCaptions.forEach { (track, caption) -> if (caption != null) repostCaptions[track.id] = caption }
                         // STRICT SEPARATION LOGIC: albums only where isAlbum is true, playlists everything else.

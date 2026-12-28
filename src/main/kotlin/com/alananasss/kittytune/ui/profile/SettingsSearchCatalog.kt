@@ -322,6 +322,8 @@ internal fun buildSettingsSearchCatalog(os: String): List<SettingsSearchEntry> =
         for (key in listOf("detail_stats_plays", "detail_stats_likes", "detail_stats_reposts", "menu_comments", "detail_track_title")) {
             control(key, highlightKey = "panel_stat_$key", groupKey = "panel_track_stats_title")
         }
+        control("top_fans_title", "top_fans_setting_sub", groupKey = "panel_track_stats_title")
+        control("badges_title", "badges_setting_sub", groupKey = "panel_track_stats_title")
     }
     controls(LYRICS.place) {
         control("pref_lyrics_autoscroll", "pref_lyrics_autoscroll_sub")

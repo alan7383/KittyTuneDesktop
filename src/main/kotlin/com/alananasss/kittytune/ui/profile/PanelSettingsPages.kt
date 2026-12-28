@@ -303,6 +303,8 @@ fun RightPanelSettingsPage() {
     var infoPanelHalf by remember { mutableStateOf(prefs.getInfoPanelHalf()) }
     var reactionsShown by remember { mutableStateOf(prefs.getPanelReactionsShown()) }
     var freeSupport by remember { mutableStateOf(prefs.getFreeSupportEmoji()) }
+    var topFansShown by remember { mutableStateOf(prefs.getPanelTopFansShown()) }
+    var badgesShown by remember { mutableStateOf(prefs.getPanelBadgesShown()) }
     var showInfoHalfDialog by remember { mutableStateOf(false) }
 
     val halves = listOf(
@@ -364,7 +366,7 @@ fun RightPanelSettingsPage() {
             Triple(PlayerPreferences.PANEL_STAT_REPOSTS, "detail_stats_reposts", Icons.Rounded.Repeat),
             Triple(PlayerPreferences.PANEL_STAT_COMMENTS, "menu_comments", Icons.Rounded.Comment),
             Triple(PlayerPreferences.PANEL_STAT_INFO, "detail_track_title", Icons.Rounded.Info),
-        ).map { (key, labelKey, icon) ->
+        ).map<_, @Composable (androidx.compose.ui.graphics.Shape) -> Unit> { (key, labelKey, icon) ->
             { shape ->
                 val shown = key !in hiddenTrackStats
                 SettingsItem(
@@ -380,7 +382,38 @@ fun RightPanelSettingsPage() {
                     },
                 )
             }
-        },
+        } + listOf<@Composable (androidx.compose.ui.graphics.Shape) -> Unit>(
+            { shape ->
+                SettingsItem(
+                    shape = shape,
+                    title = str("top_fans_title"),
+                    highlightKey = "top_fans_title",
+                    subtitle = str("top_fans_setting_sub"),
+                    icon = Icons.Rounded.EmojiEvents,
+                    hasSwitch = true,
+                    switchState = topFansShown,
+                    onSwitchChange = { value ->
+                        topFansShown = value
+                        prefs.setPanelTopFansShown(value)
+                    },
+                )
+            },
+            { shape ->
+                SettingsItem(
+                    shape = shape,
+                    title = str("badges_title"),
+                    highlightKey = "badges_title",
+                    subtitle = str("badges_setting_sub"),
+                    icon = Icons.Rounded.MilitaryTech,
+                    hasSwitch = true,
+                    switchState = badgesShown,
+                    onSwitchChange = { value ->
+                        badgesShown = value
+                        prefs.setPanelBadgesShown(value)
+                    },
+                )
+            },
+        ),
     )
 
     SettingsGroup(

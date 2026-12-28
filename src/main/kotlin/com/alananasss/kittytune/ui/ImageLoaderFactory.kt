@@ -37,6 +37,7 @@ object ImageLoaderFactory {
         return ImageLoader.Builder(PlatformContext.INSTANCE)
             .components {
                 add(OkHttpNetworkFetcherFactory(callFactory = { okHttp }))
+                add(SvgDecoder.Factory())
                 // Coil takes a file address literally: a space, "%20" in it, was looked for under that name and the
                 // saved cover was missing. It does not know Java's "file:/C:/" either.
                 add(Mapper<String, File> { data, _ ->

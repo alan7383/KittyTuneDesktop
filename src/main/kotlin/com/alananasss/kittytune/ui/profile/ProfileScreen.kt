@@ -419,6 +419,8 @@ fun ProfileScreen(
                     }
                 }
 
+                if (!profileViewModel.isExternalProfile) profileSpotlight(profileViewModel.spotlight, playerViewModel, artistPlaybackContext, onNavigate)
+
                 if (isArtistPage) {
                     artistPageBody(
                         user = user,

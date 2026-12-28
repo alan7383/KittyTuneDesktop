@@ -905,6 +905,14 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
     val reactions = TrackReactions(viewModelScope, api)
     val repostReactions = RepostReactions(viewModelScope, api)
     val playingMoments = PlayingMoments(viewModelScope, api)
+    val topFanSteps = TopFanSteps(
+        viewModelScope, api,
+        onMe = { currentUser = it },
+        onFailed = { com.alananasss.kittytune.core.Toaster.show(com.alananasss.kittytune.core.str("error_generic")) },
+    )
+    val trackHonours = TrackHonours(viewModelScope, api) {
+        com.alananasss.kittytune.core.Toaster.show(com.alananasss.kittytune.core.str("error_generic"))
+    }
     @Volatile
     private var pendingSupport: PendingSupport? = null
     val artistSupport: ArtistSupport = ArtistSupport(

@@ -185,8 +185,6 @@ private fun SoundCloudStats(vm: PlayerViewModel, track: Track, onCommentsClick: 
     val showComments = track.hasSoundCloudComments() && PlayerPreferences.PANEL_STAT_COMMENTS !in hiddenStats
     val showInfo = PlayerPreferences.PANEL_STAT_INFO !in hiddenStats
 
-    if (!showPlays && !showLikes && !showReposts && !showComments && !showInfo) return
-
     FlowRow(
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -211,6 +209,7 @@ private fun SoundCloudStats(vm: PlayerViewModel, track: Track, onCommentsClick: 
         }
         // The date sits with the numbers, in the same pill, in the room the row has left after them.
         ReleaseDatePill(track)
+        TrackHonoursPills(vm, track)
         if (showInfo) {
             FilledTonalIconButton(
                 onClick = { vm.navigateToTrackDetails(track.id, 0) },
