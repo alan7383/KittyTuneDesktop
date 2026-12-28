@@ -26,6 +26,8 @@ kotlin-js-store/
 !nix/tests/test_audio_env.py
 !nix/tests/test_manual_update.py
 !scripts/check-linux-dbus.py
+!scripts/soundcloud-parity.py
+!scripts/soundcloud-apk-diff.py
 !scripts/fonts/*.py
 scripts/fonts/__pycache__/
 native/generators/__pycache__/

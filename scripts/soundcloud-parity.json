@@ -1,0 +1,321 @@
+{
+  "features": [
+    {
+      "name": "Filtres d'ambiance des likes",
+      "desktop": "::VibesRepository",
+      "android": "::VibesRepository",
+      "note": "Déjà sur Android, à porter sur desktop."
+    },
+    {
+      "name": "Titres réservés aux abonnés : « suivre pour écouter »",
+      "desktop": "::FollowAndAuthorize",
+      "android": "::FollowAndAuthorize",
+      "note": "L'upload les gère déjà, pas l'écoute.",
+      "field": "mutation followAndAuthorizeShares",
+      "live": true
+    },
+    {
+      "name": "Lien d'achat visible par l'auditeur",
+      "desktop": "ui/player/::purchaseUrl",
+      "android": "ui/player/::purchaseUrl",
+      "note": "Réglable à l'upload, mais jamais montré."
+    },
+    {
+      "name": "Ne plus apparaître dans les top fans",
+      "desktop": "::UpdateFeaturedFansFanOptOutStatus",
+      "android": "::UpdateFeaturedFansFanOptOutStatus",
+      "note": "Réglage de confidentialité. Le côté artiste est fait.",
+      "field": "mutation updateFeaturedFansFanOptOutStatus",
+      "live": true
+    },
+    {
+      "name": "Retirer les likes importés",
+      "desktop": "::removeImportedLikes",
+      "android": "::removeImportedLikes",
+      "note": "D'un coup, après un import raté par exemple.",
+      "field": "mutation removeImportedLikes",
+      "live": true
+    },
+    {
+      "name": "Vrais amis",
+      "desktop": "::MutualFriends",
+      "android": "::MutualFriends",
+      "note": "Les gens que vous suivez et qui vous suivent."
+    },
+    {
+      "name": "Badge « HD » pendant la lecture",
+      "desktop": "::HdAudioBadge",
+      "android": "::HdAudioBadge",
+      "note": "Quand le flux est en AAC 256 kbps."
+    },
+    {
+      "name": "Sorties à venir avec compte à rebours",
+      "desktop": "::ReleaseCountdown",
+      "android": "::ReleaseCountdown",
+      "note": "Elles sont écartées pour le moment."
+    },
+    {
+      "name": "Secours hors ligne",
+      "desktop": "::OfflineBackup",
+      "android": "::OfflineBackup",
+      "note": "Proposer les titres encore en cache quand le réseau tombe."
+    },
+    {
+      "name": "Choisir ses titres du Spotlight",
+      "desktop": "::you/spotlight",
+      "android": "::you/spotlight",
+      "note": "Compte payant : ne pourra pas être essayé avec un compte gratuit."
+    },
+    {
+      "name": "Partage en vidéo",
+      "desktop": "::ShareVideo",
+      "android": "::ShareVideo",
+      "note": "Extrait audio et pochette, pour les stories."
+    },
+    {
+      "name": "Widget « Vos likes »",
+      "desktop": null,
+      "android": "::LikesWidget"
+    },
+    {
+      "name": "Raccourcis sur l'icône de l'app",
+      "desktop": null,
+      "android": "::android\\.app\\.shortcuts|LauncherShortcuts",
+      "note": "Recherche, lire les likes."
+    },
+    {
+      "name": "Chromecast",
+      "desktop": "::CastContext|Chromecast",
+      "android": "::CastContext|Chromecast",
+      "note": "Gros chantier."
+    },
+    {
+      "name": "Tendances dans la recherche",
+      "desktop": "::mixed-selections/trending|TrendingInSearch",
+      "android": "::mixed-selections/trending|TrendingInSearch",
+      "note": "Encore éteint chez SoundCloud."
+    },
+    {
+      "name": "Copier une playlist",
+      "desktop": "::playlists/[^\"]*/copy",
+      "android": "::playlists/[^\"]*/copy"
+    },
+    {
+      "name": "Stations aimées",
+      "desktop": "::likeStation",
+      "android": "::likeStation",
+      "note": "Garder une station dans sa bibliothèque."
+    },
+    {
+      "name": "Signaler une musique manquante",
+      "desktop": "::MissingContentRequest",
+      "android": "::MissingContentRequest",
+      "note": "Depuis le menu d'un profil."
+    },
+    {
+      "name": "Concerts près de chez vous",
+      "desktop": "::ConcertsQuery",
+      "android": "::ConcertsQuery",
+      "note": "Peut-être réservé aux abonnés payants.",
+      "field": "query concerts",
+      "live": false
+    },
+    {
+      "name": "Commentaires populaires",
+      "desktop": "::popularTrackComments",
+      "android": "::popularTrackComments",
+      "note": "Codé : le tri apparaîtra tout seul le jour venu.",
+      "field": "query popularTrackComments",
+      "live": false
+    },
+    {
+      "name": "Auditeurs réguliers et écoutes recommandées par titre",
+      "desktop": "::TrackPageTrackInsights",
+      "android": "::TrackPageTrackInsights",
+      "field": "query trackInsights",
+      "live": false
+    },
+    {
+      "name": "Bloquer et débloquer depuis un profil",
+      "desktop": "ui/profile/::BlockPersonDialog\\(",
+      "android": "ui/profile/::BlockPersonDialog\\("
+    },
+    {
+      "name": "Page d'un profil bloqué",
+      "desktop": "ui/profile/::BlockedProfileNotice\\(",
+      "android": "ui/profile/::BlockedProfileNotice\\("
+    },
+    {
+      "name": "Bloquer, débloquer et signaler depuis une conversation",
+      "desktop": "ui/messages/::onReport = report",
+      "android": "ui/messages/::onReport = report"
+    },
+    {
+      "name": "Champ de message remplacé quand la personne est bloquée",
+      "desktop": "ui/messages/::BlockedConversationNotice\\(",
+      "android": "ui/messages/::BlockedConversationNotice\\("
+    },
+    {
+      "name": "Premier message d'un inconnu : bloquer ou signaler",
+      "desktop": "ui/messages/::FirstMessageNotice\\(",
+      "android": "ui/messages/::FirstMessageNotice\\("
+    },
+    {
+      "name": "Bloquer et signaler depuis un commentaire",
+      "desktop": "ui/player/::fun setCommentAuthorBlocked",
+      "android": "ui/player/::fun setCommentAuthorBlocked"
+    },
+    {
+      "name": "Signaler un profil",
+      "desktop": "ui/profile/::str\\(\"menu_report\"\\)",
+      "android": "ui/profile/::R\\.string\\.menu_report"
+    },
+    {
+      "name": "Signaler un titre",
+      "desktop": "ui/::\"report\"",
+      "android": "ui/::\"report\"",
+      "note": "Masqué par défaut dans le menu des titres, à réactiver dans les réglages."
+    },
+    {
+      "name": "Bouton Suivre remplacé par « Bloqué »",
+      "desktop": "ui/feed/::blocked_label",
+      "android": "ui/feed/::blocked_label"
+    },
+    {
+      "name": "Notifications des personnes bloquées masquées",
+      "desktop": "data/notifications/::AccountBlocks",
+      "android": "data/notifications/::AccountBlocks"
+    },
+    {
+      "name": "Dire pourquoi un abonnement est refusé",
+      "desktop": "data/::FollowRefusal",
+      "android": "data/::FollowRefusal",
+      "note": "La personne vous a bloqué, ou limite d'âge."
+    },
+    {
+      "name": "Liste des comptes bloqués",
+      "desktop": "ui/messages/::BlockedAccountsDialog\\(",
+      "android": "ui/messages/::BlockedAccountsDialog\\(",
+      "note": "En plus de l'app officielle."
+    },
+    {
+      "name": "Artist Studio",
+      "desktop": "ui/studio/::fun ArtistStudioScreen|fun StudioTracksScreen",
+      "android": "ui/studio/::fun ArtistStudioScreen|fun StudioTracksScreen"
+    },
+    {
+      "name": "Upload et modification de titres",
+      "desktop": "data/upload/::CreateTrack",
+      "android": "data/upload/::CreateTrack"
+    },
+    {
+      "name": "Amplify",
+      "desktop": "ui/studio/::fun Amplify",
+      "android": "ui/studio/::fun Amplify"
+    },
+    {
+      "name": "Top fans",
+      "desktop": "::query TopFans",
+      "android": "::query TopFans"
+    },
+    {
+      "name": "Badges de titre",
+      "desktop": "::query TrackBadges",
+      "android": "::query TrackBadges"
+    },
+    {
+      "name": "Spotlight des profils (lecture)",
+      "desktop": "::\"spotlight\"",
+      "android": "::\"spotlight\""
+    },
+    {
+      "name": "Soutien aux artistes",
+      "desktop": "::AndroidTippingConfig",
+      "android": "::AndroidTippingConfig"
+    },
+    {
+      "name": "Réactions aux titres et commentaires",
+      "desktop": "::mutation UpsertInteraction",
+      "android": "::mutation UpsertInteraction"
+    },
+    {
+      "name": "Notifications de sorties",
+      "desktop": "::mutation NotifyForTarget",
+      "android": "::mutation NotifyForTarget"
+    },
+    {
+      "name": "Abonnés que vous connaissez",
+      "desktop": "::query fetchMutuals",
+      "android": "::query fetchMutuals"
+    },
+    {
+      "name": "Aimé par les gens que vous suivez",
+      "desktop": "::RelatedLikersForTracks",
+      "android": "::RelatedLikersForTracks"
+    },
+    {
+      "name": "Import des likes et playlists",
+      "desktop": "::StartLikesSync",
+      "android": "::StartLikesSync"
+    },
+    {
+      "name": "Commentaires sur la forme d'onde",
+      "desktop": "::(?i)waveform_?comments|CommentsForWaveform",
+      "android": "::(?i)waveform_?comments|CommentsForWaveform"
+    },
+    {
+      "name": "Accueil piloté par SoundCloud",
+      "desktop": "data/sections/::HomeSdui",
+      "android": "data/sections/::HomeSdui"
+    },
+    {
+      "name": "Récap annuel",
+      "desktop": "::YearlyPlayback",
+      "android": "::YearlyPlayback"
+    },
+    {
+      "name": "Messages et réglage de qui peut écrire",
+      "desktop": "::configuration/conversations",
+      "android": "::configuration/conversations"
+    },
+    {
+      "name": "Vitesse de lecture",
+      "desktop": "::(?i)playbackSpeed|effects\\.speed",
+      "android": "::(?i)playbackSpeed|effects\\.speed"
+    },
+    {
+      "name": "Android Auto",
+      "desktop": null,
+      "android": "::MediaLibraryService"
+    },
+    {
+      "name": "Widgets du lecteur et de la recherche",
+      "desktop": null,
+      "android": "ui/widget/::SearchWidget"
+    }
+  ],
+  "skipped": [
+    {
+      "name": "Publicité et abonnements",
+      "why": "rien à offrir à vos utilisateurs."
+    },
+    {
+      "name": "Vente de titres et versements aux artistes",
+      "why": "paiements et fiscalité, trop lourd pour un client."
+    },
+    {
+      "name": "Stories d'artistes",
+      "why": "format pensé pour le téléphone, peu utilisé."
+    },
+    {
+      "name": "File d'attente partagée",
+      "why": "fait doublon avec Together."
+    },
+    {
+      "name": "Bandeau de protection des mineurs sur les profils",
+      "why": "éteint chez SoundCloud et réservé aux comptes protégés ; bloquer et signaler sont dans le menu du profil."
+    }
+  ],
+  "apk": "2026.12.04-beta",
+  "asked": "2026-12-28"
+}
