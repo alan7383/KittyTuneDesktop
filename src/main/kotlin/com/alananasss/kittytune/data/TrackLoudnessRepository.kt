@@ -63,11 +63,14 @@ object TrackLoudnessRepository {
         if (cache[track.id] != null) return
         if (activeScans.containsKey(track.id)) return
 
+        // A protected stream with no clear copy is measured on air instead, as in [measureUpcoming].
+        val source = com.alananasss.kittytune.audio.ClearStreamCache.readable(url) ?: return
+
         val job = scope.launch {
             try {
                 // Three seeked windows rather than the whole stream: known in a second or two, so
                 // the gain is right early in the track instead of a minute in.
-                val scanned = AudioScannerManager.scanStreamWindows(url, headers, track.effectiveFullDurationMs)
+                val scanned = AudioScannerManager.scanStreamWindows(source, if (source == url) headers else emptyMap(), track.effectiveFullDurationMs)
                 if (scanned != null) {
                     saveLoudness(track.id, scanned.integratedLufs, scanned.truePeakDb)
                     withContext(Dispatchers.Main) {

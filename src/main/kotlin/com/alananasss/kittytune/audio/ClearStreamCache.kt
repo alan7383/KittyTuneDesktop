@@ -26,6 +26,19 @@ object ClearStreamCache {
     fun cached(url: String): File? = files.cached(url)
 
     /**
+     * What FFmpeg may open directly for [url]: the clear copy when one is on disk, [url] itself when it
+     * is not protected, null when it is ciphertext. Reading that anyway gives noise, and an analyser
+     * would store a wrong result for it. Never suspends, never touches the network.
+     */
+    fun readable(url: String): String? =
+        readable(url, cached = ::cached, isProtected = { SoundCloudDrm.licenceFor(it) != null })
+
+    internal fun readable(url: String, cached: (String) -> File?, isProtected: (String) -> Boolean): String? = when {
+        !url.contains(".m3u8") -> url
+        else -> cached(url)?.absolutePath ?: url.takeUnless(isProtected)
+    }
+
+    /**
      * The clear copy of [url], written on first use.
      *
      * Returns null when the stream needs no CDM (the caller reads the URL directly), when no licence

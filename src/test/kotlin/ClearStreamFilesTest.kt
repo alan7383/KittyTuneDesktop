@@ -69,4 +69,16 @@ class ClearStreamFilesTest {
         assertNull(files.cached("same"))
         assertTrue(temporary.root.listFiles()!!.isEmpty())
     }
+
+    @Test fun ffmpegIsNeverHandedAProtectedStream() {
+        val hls = "https://cdn.test/a/playlist.m3u8?sig=1"
+        val copy = temporary.newFile("clear.m4a")
+        fun readable(url: String, cached: java.io.File?, isProtected: Boolean) =
+            com.alananasss.kittytune.audio.ClearStreamCache.readable(url, { cached }, { isProtected })
+
+        assertNull(readable(hls, null, true))
+        assertEquals(copy.absolutePath, readable(hls, copy, true))
+        assertEquals(hls, readable(hls, null, false))
+        assertEquals("https://cdn.test/a.mp3", readable("https://cdn.test/a.mp3", null, false))
+    }
 }

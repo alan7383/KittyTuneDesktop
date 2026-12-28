@@ -353,6 +353,10 @@ object StemSeparator {
                 ?.localAudioPath?.let { File(it) }?.takeIf { it.exists() }
             ?: sourceUrl.removePrefix("file://").let { File(it) }.takeIf { it.exists() }
             ?: if (sourceUrl.contains(".m3u8")) com.alananasss.kittytune.audio.ClearStreamCache.ensure(sourceUrl) else null
+        // No clear copy could be made: fail rather than split noise and keep the result.
+        if (local == null && com.alananasss.kittytune.audio.ClearStreamCache.readable(sourceUrl) == null) {
+            throw java.io.IOException("The protected stream could not be decrypted")
+        }
         val grabber = if (local != null) FFmpegFrameGrabber(local) else FFmpegFrameGrabber(sourceUrl).apply {
             if (headers.isNotEmpty()) setOption("headers", headers.entries.joinToString("\r\n") { "${it.key}: ${it.value}" } + "\r\n")
             setOption("reconnect", "1")

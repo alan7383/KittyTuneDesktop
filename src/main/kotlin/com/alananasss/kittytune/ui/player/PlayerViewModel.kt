@@ -7228,7 +7228,7 @@ query CommentsWithReactions(
     }
 
     /** Comments and emoji going by over the cover of the full screen. */
-    var fullPlayerShowMoments by mutableStateOf(com.alananasss.kittytune.core.Prefs.getBoolean(KEY_FULL_PLAYER_SHOW_MOMENTS, true))
+    var fullPlayerShowMoments by mutableStateOf(com.alananasss.kittytune.core.Prefs.getBoolean(KEY_FULL_PLAYER_SHOW_MOMENTS, false))
         private set
 
     fun updateFullPlayerShowMoments(enabled: Boolean) {
