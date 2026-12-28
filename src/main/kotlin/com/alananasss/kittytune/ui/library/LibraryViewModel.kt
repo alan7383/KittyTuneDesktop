@@ -69,6 +69,8 @@ sealed class LibraryItem(open val timestamp: Long, open val key: String, open va
         override val isPinned: Boolean = false,
         /** Stored here as one of the user's own. A copy carries no author id to tell it from. */
         val isOwn: Boolean = false,
+        /** Downloaded as a whole, not only some of its tracks. */
+        val isDownloaded: Boolean = false,
     ) : LibraryItem(timestamp, key, isPinned)
 
     data class ArtistItem(
@@ -217,7 +219,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         }
         return LibraryDisplayRequest(_allItems, allItemMetasCache, displayLikedPlaylistIds,
             currentFolderId, searchQuery, filter, ownershipFilter, sortOption, isSortDescending,
-            userProfile?.id, userProfile?.username)
+            userProfile?.id, userProfile?.username, downloadedOnly)
     }
 
     private fun uploadsRequest() =
@@ -233,6 +235,8 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     val isSyncing = LikeRepository.isSyncing
     var selectedFilter by mutableStateOf<String?>(null)
     var ownershipFilter by mutableStateOf(OwnershipFilter.ALL)
+    /** Only the playlists, albums and stations kept on this computer. */
+    var downloadedOnly by mutableStateOf(false)
     var isGridLayout by mutableStateOf(prefs.getBoolean("is_grid_layout", true))
     var isSortDescending by mutableStateOf(true)
     var sortOption by mutableStateOf(
@@ -769,7 +773,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                         )
 
                         val key = LibraryItem.getPlaylistCanonicalKey(p)
-                        LibraryItem.PlaylistItem(p, local.addedAt, key, isOwn = local.isUserCreated)
+                        LibraryItem.PlaylistItem(p, local.addedAt, key, isOwn = local.isUserCreated, isDownloaded = local.isDownloaded)
                     }
                 }
                 rebuildAllItems()

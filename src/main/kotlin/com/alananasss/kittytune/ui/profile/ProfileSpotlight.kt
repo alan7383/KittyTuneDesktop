@@ -3,11 +3,13 @@ package com.alananasss.kittytune.ui.profile
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.alananasss.kittytune.core.str
 import com.alananasss.kittytune.data.network.MobileApiPlayableSource
@@ -31,18 +33,20 @@ internal fun LazyListScope.profileSpotlight(
     playerViewModel: PlayerViewModel,
     context: PlaybackContext?,
     onNavigate: (String) -> Unit,
+    /** Set on one's own profile: opens the choice of what is pinned. */
+    onEdit: (() -> Unit)? = null,
 ) {
-    if (spotlight.isEmpty()) return
-    item(key = "profile_spotlight") { SpotlightRow(spotlight, playerViewModel, context, onNavigate) }
+    if (spotlight.isNotEmpty()) item(key = "profile_spotlight") { SpotlightRow(spotlight, playerViewModel, context, onNavigate, onEdit) }
+    else if (onEdit != null) item(key = "profile_spotlight") { SpotlightInvite(onEdit, Modifier.padding(horizontal = ARTIST_GUTTER).padding(top = 20.dp)) }
 }
 
 @Composable
-private fun SpotlightRow(spotlight: List<SpotlightItem>, playerViewModel: PlayerViewModel, context: PlaybackContext?, onNavigate: (String) -> Unit) {
+private fun SpotlightRow(spotlight: List<SpotlightItem>, playerViewModel: PlayerViewModel, context: PlaybackContext?, onNavigate: (String) -> Unit, onEdit: (() -> Unit)?) {
     val tracks = rememberFilteredTracks(spotlight.mapNotNull { it.track })
     val shown = spotlight.filter { it.track == null || tracks.any { track -> track.id == it.track.id } }
     if (shown.isEmpty()) return
     Column {
-        ArtistSectionTitle(str("profile_spotlight"), onOpen = null, icon = Icons.Rounded.PushPin, accentIndex = 4, subtitle = str("profile_spotlight_sub"))
+        ArtistSectionTitle(str("profile_spotlight"), onOpen = onEdit, icon = Icons.Rounded.PushPin, accentIndex = 4, subtitle = str("profile_spotlight_sub"))
         ScrollableLazyRow(
             contentPadding = PaddingValues(horizontal = ARTIST_GUTTER),
             horizontalArrangement = Arrangement.spacedBy(16.dp),

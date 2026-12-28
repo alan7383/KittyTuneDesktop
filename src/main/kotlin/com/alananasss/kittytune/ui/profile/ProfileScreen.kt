@@ -149,6 +149,7 @@ fun ProfileScreen(
     var expandedSection by remember { mutableStateOf<String?>(null) }
     var showEditSheet by remember { mutableStateOf(false) }
     var userListDialogType by remember { mutableStateOf<String?>(null) }
+    var editSpotlight by remember { mutableStateOf(false) }
     val uriHandler = LocalUriHandler.current
 
     LaunchedEffect(profileViewModel, playerViewModel) {
@@ -432,7 +433,13 @@ fun ProfileScreen(
                     return@LazyColumn
                 }
 
-                if (!profileViewModel.isExternalProfile) profileSpotlight(profileViewModel.spotlight, playerViewModel, artistPlaybackContext, onNavigate)
+                if (isArtistPage && !profileViewModel.isExternalProfile && !com.alananasss.kittytune.data.TokenManager.isGuestMode()) item(key = "followed_by") {
+                    FollowedByFriends(user.id, onOpen = { userListDialogType = FRIENDS }, modifier = Modifier.padding(horizontal = ARTIST_GUTTER, vertical = 12.dp).widthIn(max = 520.dp))
+                }
+                if (!profileViewModel.isExternalProfile) profileSpotlight(
+                    profileViewModel.spotlight, playerViewModel, artistPlaybackContext, onNavigate,
+                    onEdit = if (!isArtistPage && (allTracks.isNotEmpty() || profileViewModel.spotlight.isNotEmpty())) ({ editSpotlight = true }) else null,
+                )
 
                 if (isArtistPage) {
                     artistPageBody(
@@ -788,11 +795,17 @@ fun ProfileScreen(
                 )
             }
 
+            if (editSpotlight) SpotlightEditorPanel(user.id, onClose = { editSpotlight = false }) { pinned ->
+                profileViewModel.spotlight.clear()
+                profileViewModel.spotlight.addAll(pinned)
+            }
+
             userListDialogType?.let { type ->
                 UserListDialog(
                     userId = user.id,
                     type = type,
                     onDismiss = { userListDialogType = null },
+                    onFriends = { userListDialogType = FRIENDS },
                     onUserClick = { targetUserId ->
                         userListDialogType = null
                         playerViewModel.navigateToArtist(targetUserId)

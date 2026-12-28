@@ -85,6 +85,10 @@ private fun AppRoutes(playerViewModel: PlayerViewModel?, curtain: com.alananasss
         }
     }
 
+    if (com.alananasss.kittytune.ui.account.AccountFarewell.shown) {
+        com.alananasss.kittytune.ui.account.AccountDeletedDialog { com.alananasss.kittytune.ui.account.AccountFarewell.shown = false }
+    }
+
     // Whoever is signed in may have changed on the way out of the account screen, so the profile is read again.
     val accountChosen = {
         playerViewModel?.resetAccountProfile()

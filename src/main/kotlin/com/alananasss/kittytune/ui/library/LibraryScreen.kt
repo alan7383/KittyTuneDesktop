@@ -508,7 +508,6 @@ fun LibraryScreen(
         val columns = if (viewModel.isGridLayout) GridCells.Fixed(2) else GridCells.Fixed(1)
         val isSyncing by viewModel.isSyncing.collectAsState()
     
-        val purchases = com.alananasss.kittytune.ui.main.rememberPurchases(playerViewModel)
         // grab strings here before using them in logic
         val playlistsFilter = str("lib_playlists")
         val uploadsFilter = str("lib_your_uploads")
@@ -609,21 +608,6 @@ fun LibraryScreen(
                     }
                 }
     
-                if (purchases != null) {
-                    item(span = { GridItemSpan(1) }, key = "purchases") {
-                        Box(modifier = Modifier.animateItem()) {
-                            StaticLibraryCard(
-                                title = str("purchases_title"),
-                                subtitle = com.alananasss.kittytune.core.pluralStr("playlist_num_tracks", purchases.first, purchases.first),
-                                icon = Icons.Rounded.Verified,
-                                isGrid = viewModel.isGridLayout,
-                                onClick = purchases.second,
-                                isLoading = false
-                            )
-                        }
-                    }
-                }
-
                 if (viewModel.showLocalMedia) {
                     item(span = { GridItemSpan(1) }, key = "local_media") {
                         Box(modifier = Modifier.animateItem()) {

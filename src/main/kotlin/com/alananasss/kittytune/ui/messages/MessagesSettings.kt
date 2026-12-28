@@ -4,7 +4,6 @@ package com.alananasss.kittytune.ui.messages
 
 import androidx.compose.material.icons.rounded.Block
 import com.alananasss.kittytune.ui.common.BlockedAccountsDialog
-import com.alananasss.kittytune.data.AccountBlocks
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -29,7 +28,6 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -44,9 +42,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.alananasss.kittytune.core.str
 import com.alananasss.kittytune.data.local.PlayerPreferences
+import com.alananasss.kittytune.data.account.AccountSwitch
 import com.alananasss.kittytune.data.messages.MessagesRepository
+import com.alananasss.kittytune.ui.account.AccountSettingsState
+import com.alananasss.kittytune.ui.account.MessagesFromAnyoneItem
 import com.alananasss.kittytune.ui.profile.artistGroupShape
-import kotlinx.coroutines.launch
 
 /**
  * Everything about messages that can be set, in one group of rows: who may write to you (SoundCloud's own
@@ -60,8 +60,14 @@ internal fun MessagesSettingsCard(onOpenProfile: (Long) -> Unit, modifier: Modif
     if (showBlocked) BlockedAccountsDialog(onOpenProfile) { showBlocked = false }
     val prefs = remember { PlayerPreferences() }
     val scope = rememberCoroutineScope()
-    var fromAnyone by remember { mutableStateOf<Boolean?>(null) }
-    LaunchedEffect(Unit) { fromAnyone = MessagesRepository.allowsMessagesFromAnyone() }
+    val account = remember {
+        AccountSettingsState(
+            scope,
+            read = { MessagesRepository.allowsMessagesFromAnyone()?.let { mapOf(AccountSwitch.MESSAGES to it) }.orEmpty() },
+            write = { _, on -> on.takeIf { MessagesRepository.setAllowsMessagesFromAnyone(on) } },
+            refused = { com.alananasss.kittytune.core.Toaster.show(com.alananasss.kittytune.core.str("scacc_save_failed")) },
+        ).also { it.open(com.alananasss.kittytune.data.TokenManager.activeAccountId()) }
+    }
     val notify by prefs.messageNotificationsFlow().collectAsState(initial = prefs.getMessageNotificationsEnabled())
     val preview by prefs.messageNotificationPreviewFlow().collectAsState(initial = prefs.getMessageNotificationPreview())
     val layout by prefs.sidebarNavLayoutFlow().collectAsState(initial = prefs.getSidebarNavLayout())
@@ -72,26 +78,11 @@ internal fun MessagesSettingsCard(onOpenProfile: (Long) -> Unit, modifier: Modif
         com.alananasss.kittytune.ui.common.SettingsGroup(
             horizontalPadding = 0.dp,
             items = listOf(
+                { shape -> MessagesFromAnyoneItem(shape, account) },
                 { shape ->
                     com.alananasss.kittytune.ui.common.SettingsItem(
                         shape = shape,
-                        title = str("messages_setting_anyone"),
-                        subtitle = str("messages_setting_anyone_sub"),
-                        icon = Icons.Rounded.Lock,
-                        hasSwitch = true,
-                        switchState = fromAnyone == true,
-                        enabled = fromAnyone != null,
-                        onSwitchChange = { value ->
-                            val before = fromAnyone
-                            fromAnyone = value
-                            scope.launch { if (!MessagesRepository.setAllowsMessagesFromAnyone(value)) fromAnyone = before }
-                        },
-                    )
-                },
-                { shape ->
-                    com.alananasss.kittytune.ui.common.SettingsItem(
-                        shape = shape,
-                        title = str("blocked_accounts_title") + AccountBlocks.ids.size.let { if (it > 0) " ($it)" else "" },
+                        title = com.alananasss.kittytune.ui.common.blockedAccountsTitle(),
                         subtitle = str("blocked_accounts_sub"),
                         icon = Icons.Rounded.Block,
                         onClick = { showBlocked = true },

@@ -545,9 +545,12 @@ fun LibraryPanel(
     // Esc folds the expanded library back, after any dialog or search on top of it has taken its own Esc.
     com.alananasss.kittytune.core.BackHandler(enabled = fullScreen) { libraryViewModel.isLibraryFullScreen = false }
 
+    val purchases = rememberPurchases(playerViewModel)
     val openEntry: (LibEntry) -> Unit = { entry ->
         playerViewModel.showLyricsSheet = false
-        if (entry.track != null) {
+        if (entry.destination == PURCHASES) {
+            purchases?.second?.invoke()
+        } else if (entry.track != null) {
             val tracks = libraryViewModel.uploadedTracks.toList()
             val idx = tracks.indexOfFirst { it.id == entry.track.id }.coerceAtLeast(0)
             playerViewModel.playPlaylist(tracks, idx)
@@ -578,7 +581,7 @@ fun LibraryPanel(
         }
     }
 
-    val entries = buildLibraryEntries(libraryViewModel)
+    val entries = buildLibraryEntries(libraryViewModel, purchases?.first ?: 0)
 
     Surface(shape = PanelShape, color = com.alananasss.kittytune.ui.theme.panelColor(), modifier = modifier) {
         // One layout, at every width between open and a rail (issue #33).
@@ -941,8 +944,23 @@ internal fun rememberFixedLibraryTiles(): List<LibEntry> {
     }
 }
 
+/** Opens the list of what was bought instead of a page. */
+private const val PURCHASES = "purchases"
+
+/** Only there for those who bought something on SoundCloud. */
 @Composable
-private fun buildLibraryEntries(libraryViewModel: LibraryViewModel): List<LibEntry> {
+private fun purchasesTile(count: Int) = LibEntry(
+    key = "pin_purchases",
+    title = str("purchases_title"),
+    subtitle = pluralStr("playlist_num_tracks", count),
+    icon = Icons.Rounded.Verified,
+    flatColor = MaterialTheme.colorScheme.secondaryContainer,
+    iconTint = MaterialTheme.colorScheme.onSecondaryContainer,
+    destination = PURCHASES,
+)
+
+@Composable
+private fun buildLibraryEntries(libraryViewModel: LibraryViewModel, purchases: Int): List<LibEntry> {
     val query = libraryViewModel.searchQuery
     val isInsideFolder = libraryViewModel.currentFolderId != null
 
@@ -960,8 +978,8 @@ private fun buildLibraryEntries(libraryViewModel: LibraryViewModel): List<LibEnt
         }
     }
 
-    val pinned = if (libraryViewModel.selectedFilter == null && !isInsideFolder) {
-        rememberFixedLibraryTiles()
+    val pinned = if (libraryViewModel.selectedFilter == null && !isInsideFolder && !libraryViewModel.downloadedOnly) {
+        (rememberFixedLibraryTiles() + listOfNotNull(if (purchases > 0) purchasesTile(purchases) else null))
             .filter { query.isBlank() || it.title.contains(query, ignoreCase = true) }
     } else emptyList()
 
@@ -1524,9 +1542,11 @@ private fun SortAndViewMenuButton(libraryViewModel: LibraryViewModel) {
         Triple(OwnershipFilter.CREATED, str("filter_created"), Icons.Rounded.Edit),
         Triple(OwnershipFilter.LIKED, str("filter_liked"), Icons.Rounded.Favorite),
     )
+    val canFilterDownloads = shouldShowOwnershipFilter || libraryViewModel.selectedFilter == str("lib_stations")
     val sortLabel = if (libraryViewModel.isSortDescending) str("sort_recently_added") else str("sort_first_added")
     val tooltip = listOfNotNull(
         ownership.first { it.first == libraryViewModel.ownershipFilter }.second.takeIf { shouldShowOwnershipFilter },
+        str("lib_downloaded_only").takeIf { canFilterDownloads && libraryViewModel.downloadedOnly },
         sortLabel,
         viewModeLabel(libraryViewModel.viewMode),
     ).joinToString(" · ")
@@ -1538,13 +1558,17 @@ private fun SortAndViewMenuButton(libraryViewModel: LibraryViewModel) {
         iconSize = 18.dp,
         onExpandedChange = { menuOpen = it },
     ) { dismiss ->
-        if (shouldShowOwnershipFilter) {
+        if (canFilterDownloads) {
             com.alananasss.kittytune.ui.common.ChoiceMenuHeader(str("lib_menu_show"))
-            ownership.forEach { (filter, text, icon) ->
+            if (shouldShowOwnershipFilter) ownership.forEach { (filter, text, icon) ->
                 com.alananasss.kittytune.ui.common.ChoiceMenuItem(text, icon, libraryViewModel.ownershipFilter == filter) {
                     libraryViewModel.ownershipFilter = filter
                     dismiss()
                 }
+            }
+            com.alananasss.kittytune.ui.common.ChoiceMenuItem(str("lib_downloaded_only"), Icons.Rounded.DownloadDone, libraryViewModel.downloadedOnly) {
+                libraryViewModel.downloadedOnly = !libraryViewModel.downloadedOnly
+                dismiss()
             }
             HorizontalDivider(Modifier.padding(vertical = 4.dp))
         }
@@ -1617,6 +1641,11 @@ private fun androidx.compose.foundation.layout.ColumnScope.LibraryContent(
         return
     }
 
+    if (entries.isEmpty() && libraryViewModel.downloadedOnly && libraryViewModel.selectedFilter !in listOf(str("lib_artists"), str("lib_your_uploads"))) {
+        com.alananasss.kittytune.ui.library.NothingDownloadedView(onShowAll = { libraryViewModel.downloadedOnly = false }, modifier = Modifier.weight(1f))
+        return
+    }
+
     if (entries.isEmpty() && libraryViewModel.currentFolderId != null && !libraryViewModel.isPreparingFolder) {
         EmptyFolderView(modifier = Modifier.weight(1f))
         return
@@ -1640,6 +1669,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.LibraryContent(
         libraryViewModel.sortOption,
         libraryViewModel.selectedFilter,
         libraryViewModel.ownershipFilter,
+        libraryViewModel.downloadedOnly,
         libraryViewModel.currentFolderId
     ) {
         val compactListState = rememberLazyListState()

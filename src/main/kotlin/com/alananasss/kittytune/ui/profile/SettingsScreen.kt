@@ -274,6 +274,7 @@ internal enum class SettingsSubPage(
     // Content and privacy
     CONTENT_FILTER(SettingsCategory.PRIVACY, "pref_content_filter_title", "pref_content_filter_subtitle", Icons.Rounded.Block, groupKey = "settings_group_content"),
     CONTENT_RESULTS(SettingsCategory.PRIVACY, "settings_page_results", "settings_page_results_sub", Icons.Rounded.Search, groupKey = "settings_group_content"),
+    PRIVACY_ACCOUNT(SettingsCategory.PRIVACY, "scacc_title", "scacc_sub", Icons.Rounded.ManageAccounts, groupKey = "settings_cat_privacy"),
     PRIVACY_HISTORY(SettingsCategory.PRIVACY, "settings_page_history", "settings_page_history_sub", Icons.Rounded.History, groupKey = "settings_cat_privacy"),
     PRIVACY_TELEMETRY(SettingsCategory.PRIVACY, "sc_telemetry_title", "sc_telemetry_entry_sub", Icons.Rounded.CloudUpload, groupKey = "settings_cat_privacy"),
     // Next to telemetry: both decide what goes to SoundCloud under the user's name.
@@ -397,6 +398,10 @@ private fun SettingsPageContent(
         // Content and privacy
         SettingsSubPage.CONTENT_FILTER -> ContentFilterSettingsPage()
         SettingsSubPage.CONTENT_RESULTS -> SearchResultsSettingsPage()
+        SettingsSubPage.PRIVACY_ACCOUNT -> com.alananasss.kittytune.ui.account.AccountPrivacyPage(
+            onOpenProfile = { playerViewModel.navigateToPlaylistId = "profile:$it" },
+            onOpenNotifications = { navController.navigate("notifications") },
+        )
         SettingsSubPage.PRIVACY_HISTORY -> HistorySettingsPage()
         SettingsSubPage.PRIVACY_TELEMETRY -> TelemetrySettingsPage()
         SettingsSubPage.SHARING_LINKS -> SharingLinksPage()

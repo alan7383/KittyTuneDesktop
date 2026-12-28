@@ -24,23 +24,59 @@
       "name": "Ne plus apparaître dans les top fans",
       "desktop": "::UpdateFeaturedFansFanOptOutStatus",
       "android": "::UpdateFeaturedFansFanOptOutStatus",
-      "note": "Réglage de confidentialité. Le côté artiste est fait.",
+      "note": "Page « Compte et confidentialité SoundCloud » des réglages.",
       "field": "mutation updateFeaturedFansFanOptOutStatus",
       "live": true
     },
     {
+      "name": "Montrer les premiers et top fans sur ses titres",
+      "desktop": "::AccountSwitch.ARTIST_FANS ->",
+      "android": "::AccountSwitch.ARTIST_FANS ->",
+      "note": "Aussi dans l'Artist Studio."
+    },
+    {
+      "name": "Montrer son activité dans les découvertes",
+      "desktop": "::AccountSwitch.ACTIVITIES ->",
+      "android": "::AccountSwitch.ACTIVITIES ->",
+      "note": "« Aimé par » et playlists sociales."
+    },
+    {
+      "name": "Notifications par e-mail et sur le téléphone",
+      "desktop": "::savePreferences",
+      "android": "::savePreferences",
+      "note": "Dans la page Notifications."
+    },
+    {
+      "name": "Adresses e-mail du compte",
+      "desktop": "::getMeEmails",
+      "android": "::getMeEmails",
+      "note": "Avec renvoi de l'e-mail de confirmation."
+    },
+    {
+      "name": "Supprimer son compte",
+      "desktop": "::fun DeleteAccountDialog",
+      "android": "::fun DeleteAccountDialog",
+      "note": "Demande de taper son nom. Jamais essayé en vrai."
+    },
+    {
       "name": "Retirer les likes importés",
-      "desktop": "::removeImportedLikes",
-      "android": "::removeImportedLikes",
-      "note": "D'un coup, après un import raté par exemple.",
+      "desktop": "::ImportedLikesPanel",
+      "android": "::ImportedLikesPanel",
+      "note": "Aussi : les remplacer par une playlist. Visible quand un service est connecté.",
       "field": "mutation removeImportedLikes",
       "live": true
     },
     {
+      "name": "Voir son abonnement",
+      "desktop": "::SubscriptionGroup",
+      "android": "::account_active_subscriptions_title",
+      "note": "Formule en cours et minutes d'upload."
+    },
+    {
       "name": "Vrais amis",
-      "desktop": "::MutualFriends",
-      "android": "::MutualFriends",
-      "note": "Les gens que vous suivez et qui vous suivent."
+      "desktop": "::FollowedByFriends",
+      "android": "::FollowedByFriends",
+      "note": "Dans vos abonnements, et « Suivi par… » sur le profil des autres."
     },
     {
       "name": "Badge « HD » pendant la lecture",
@@ -62,9 +98,9 @@
     },
     {
       "name": "Choisir ses titres du Spotlight",
-      "desktop": "::you/spotlight",
-      "android": "::you/spotlight",
-      "note": "Compte payant : ne pourra pas être essayé avec un compte gratuit."
+      "desktop": "::SpotlightEditorPanel",
+      "android": "::SpotlightEditorPanel",
+      "note": "Compte payant : verrouillé sur un compte gratuit, enregistrement jamais essayé en vrai."
     },
     {
       "name": "Partage en vidéo",
@@ -101,16 +137,40 @@
       "android": "::playlists/[^\"]*/copy"
     },
     {
+      "name": "Partager une capture d'écran avec le lien du titre",
+      "desktop": null,
+      "android": "::ScreenshotToShare",
+      "note": "L'app le propose juste après une capture."
+    },
+    {
       "name": "Stations aimées",
       "desktop": "data/network/::system_playlist_in_library",
       "android": "data/network/::system_playlist_in_library",
       "note": "Aimées depuis leur page, relues depuis SoundCloud, avec leur filtre dans la bibliothèque."
     },
     {
+      "name": "Filtre « téléchargées » (playlists, albums, stations)",
+      "desktop": "ui/library/::downloadedOnly",
+      "android": "ui/library/::downloadedOnly",
+      "note": "Dans la bibliothèque. Sans filtre de type, tout ce qui est téléchargé est listé, dossiers compris."
+    },
+    {
+      "name": "Tri de la bibliothèque (titre, artiste, mise à jour)",
+      "desktop": "::LibrarySortMenu",
+      "android": "::LibrarySortMenu",
+      "note": "Le tri par titre et par artiste existe dans le code mais aucun menu ne le propose ; « mis à jour récemment » n'existe pas."
+    },
+    {
+      "name": "Filtres de la page Téléchargements",
+      "desktop": "::DownloadsFilter",
+      "android": "::DownloadsFilter",
+      "note": "Tout, titres, playlists, albums, stations."
+    },
+    {
       "name": "Signaler une musique manquante",
-      "desktop": "::MissingContentRequest",
-      "android": "::MissingContentRequest",
-      "note": "Depuis le menu d'un profil."
+      "desktop": "::fun missingMusicUrl",
+      "android": "::fun missingMusicUrl",
+      "note": "Depuis le menu d'un profil : ouvre le formulaire de SoundCloud, artiste et pays déjà remplis."
     },
     {
       "name": "Concerts près de chez vous",
@@ -314,6 +374,14 @@
     {
       "name": "Bandeau de protection des mineurs sur les profils",
       "why": "éteint chez SoundCloud et réservé aux comptes protégés ; bloquer et signaler sont dans le menu du profil."
+    },
+    {
+      "name": "Date de naissance",
+      "why": "l'app ne la demande que pour vérifier l'âge, ce n'est pas un de ses réglages."
+    },
+    {
+      "name": "Données d'utilisation, actualités et publicités personnalisées",
+      "why": "ces trois réglages n'agissent que dans l'app et sur le site de SoundCloud ; rien dans KittyTune n'y est relié."
     }
   ],
   "apk": "2026.12.04-beta",

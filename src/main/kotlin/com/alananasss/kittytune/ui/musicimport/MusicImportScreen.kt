@@ -87,9 +87,15 @@ fun MusicImportScreen(
         )
     }
 
+    var showImportedLikes by remember { mutableStateOf(false) }
+    val services = viewModel.connectedServices().map { (platform, uuid) -> ConnectedService(platform, str(platform.labelRes()), uuid) }
+    if (showImportedLikes) ImportedLikesPanel(services) { showImportedLikes = false }
+
     val vk by VkImportSession.state.collectAsState()
     ServicesStage(
-        isLoggedIn, viewModel.platforms, viewModel::isConnected, vkBusy = vk is VkImportState.Importing || vk is VkImportState.Loading,
+        onImportedLikes = if (isLoggedIn && services.isNotEmpty()) ({ showImportedLikes = true }) else null,
+        isLoggedIn = isLoggedIn, platforms = viewModel.platforms, isConnected = viewModel::isConnected,
+        vkBusy = vk is VkImportState.Importing || vk is VkImportState.Loading,
         onBack = onBackClick, onLogin = onLoginClick, onVk = { showVkImport = true },
         onPlatform = { if (viewModel.isConnected(it)) onPlatformSelected(it.providerName) else onAuthRequested(it.providerName) },
     )
@@ -99,10 +105,13 @@ fun MusicImportScreen(
 @Composable
 internal fun ServicesStage(
     isLoggedIn: Boolean, platforms: List<MusicApi>, isConnected: (MusicApi) -> Boolean, vkBusy: Boolean,
-    onBack: (() -> Unit)?, onLogin: () -> Unit, onVk: () -> Unit, onPlatform: (MusicApi) -> Unit,
+    onBack: (() -> Unit)?, onLogin: () -> Unit, onVk: () -> Unit, onImportedLikes: (() -> Unit)? = null, onPlatform: (MusicApi) -> Unit,
 ) = ImportPage(
     0, 1, Accent.PRIMARY, str("music_import_title"), str("music_import_subtitle"), onBack,
     mark = { PageMark(MaterialShapes.Cookie7Sided, Accent.PRIMARY, Icons.AutoMirrored.Rounded.QueueMusic) },
+    actions = {
+        if (onImportedLikes != null) FilledTonalButton(onImportedLikes, shapes = ButtonDefaults.shapes(), modifier = Modifier.testTag("importedLikes")) { Text(str("imported_likes_title")) }
+    },
 ) {
     // An import from VK keeps running with its window closed; the tile says so and is the way back to it.
     val vk = @Composable { order: Int, modifier: Modifier ->

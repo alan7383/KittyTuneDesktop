@@ -20,8 +20,18 @@
         @GET("me")
         suspend fun getMe(): User
 
+        @GET("https://api-mobile.soundcloud.com/me/emails")
+        suspend fun getMeEmails(): com.google.gson.JsonArray
+
         @POST("https://api-mobile.soundcloud.com/me/emails/confirmation")
         suspend fun resendEmailConfirmation(): retrofit2.Response<Unit>
+
+        /** The plans of the account, among other things only SoundCloud's own app needs. */
+        @GET("https://api-mobile.soundcloud.com/configuration/android")
+        suspend fun getAndroidConfiguration(): JsonObject
+
+        @POST("https://api-mobile.soundcloud.com/users/{urn}/deletion")
+        suspend fun deleteAccount(@Path("urn") urn: String): retrofit2.Response<Unit>
         
         @GET("https://api-mobile.soundcloud.com/me")
         suspend fun getMeMobile(): MeResponse
@@ -74,6 +84,15 @@
             @Path("userId") userId: Long,
             @Query("limit") limit: Int = 30
         ): ApiCollection<MobileApiPlaylistPost>
+
+        @GET
+        suspend fun getPlaylistPostsNextPage(@Url url: String): ApiCollection<MobileApiPlaylistPost>
+
+        @GET("https://api-mobile.soundcloud.com/you/spotlight")
+        suspend fun getMySpotlight(): ApiCollection<MobileApiPlayableSource>
+
+        @PUT("https://api-mobile.soundcloud.com/you/spotlight")
+        suspend fun saveMySpotlight(@Body body: SaveSpotlightRequest): retrofit2.Response<Unit>
 
         @GET("https://api-mobile.soundcloud.com/users/soundcloud:users:{userId}/likes")
         suspend fun getUserLikesMobile(

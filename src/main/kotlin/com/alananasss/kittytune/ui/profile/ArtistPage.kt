@@ -1,5 +1,6 @@
 package com.alananasss.kittytune.ui.profile
 
+import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.ThumbDown
 import com.alananasss.kittytune.ui.common.BlockPersonDialog
 import com.alananasss.kittytune.data.AccountBlocks
@@ -456,6 +457,9 @@ private fun ArtistActions(
     val blocked = canBlock && AccountBlocks.isBlocked(user.id)
     var askBlock by remember { mutableStateOf(false) }
     if (askBlock) BlockPersonDialog(user.id, user.username) { askBlock = false }
+    // Asking SoundCloud for a track or an album this artist does not have there.
+    var askMissing by remember { mutableStateOf(false) }
+    if (askMissing) MissingMusicDialog(user.id, user.username) { askMissing = false }
     val scope = rememberCoroutineScope()
     // Content filtering (issue #41): the queues skip blocked tracks.
     val popular = rememberFilteredTracks(profileViewModel.popularTracks.ifEmpty { profileViewModel.allTracks })
@@ -635,6 +639,12 @@ private fun ArtistActions(
                 ArtistMenuItem(Icons.Rounded.Info, str("artist_about")) {
                     menuOpen = false
                     onAbout()
+                }
+                if (!profileViewModel.isExternalProfile && user.id > 0L && user.id != playerViewModel.currentUserId) {
+                    ArtistMenuItem(Icons.Rounded.LibraryMusic, str("missing_music_menu")) {
+                        menuOpen = false
+                        askMissing = true
+                    }
                 }
                 if (profileViewModel.social.artistId == user.id && user.id > 0L) {
                     ArtistMenuItem(Icons.Rounded.Flag, str("menu_report")) {

@@ -64,6 +64,7 @@ internal fun buildSettingsSearchCatalog(os: String): List<SettingsSearchEntry> =
             PET -> listOf("pet", "cat", "kitty", "tamagotchi", "chat", "chaton", "katze", "кот", "kedi", "mèo", "ivy")
             THEMES -> listOf("custom theme", "accent", "custom colours", "Material You", "Material 3")
             SOURCES_SERVICES -> listOf("streaming services", "providers")
+            PRIVACY_ACCOUNT -> listOf("soundcloud", "privacy", "confidentialité", "security", "sécurité", "account", "compte", "email", "block")
             PRIVACY_TELEMETRY -> listOf("soundcloud", "wrapped", "telemetry", "télémétrie", "privacy", "confidentialité", "stats", "plays", "écoutes")
             AUDIO_KARAOKE -> listOf("karaoke", "vocal remover", "stems", "instrumental")
             SOURCES_DRM -> listOf("drm", "protected tracks", "license", "CDM", if (windows) "PlayReady" else "Widevine")
@@ -746,6 +747,14 @@ internal fun buildSettingsSearchCatalog(os: String): List<SettingsSearchEntry> =
         control("proxy_preset_socks")
         control("proxy_test_connection")
         control("proxy_profile_save_as")
+    }
+    controls(PRIVACY_ACCOUNT.place) {
+        control("scacc_fan", "scacc_fan_sub", aliases = listOf("top fans", "first fans", "leaderboard", "classement"))
+        control("scacc_artist_fans", "scacc_artist_fans_sub", aliases = listOf("top fans", "first fans"))
+        control("scacc_activities", "scacc_activities_sub", aliases = listOf("liked by", "activity", "activité"))
+        control("messages_setting_anyone", "messages_setting_anyone_sub")
+        control("scacc_group_plan", "scacc_plan_search_sub", aliases = listOf("subscription", "abonnement", "go+", "artist pro", "quota"))
+        control("scacc_delete_title", "scacc_delete_sub", aliases = listOf("remove account", "supprimer"))
     }
     controls(PRIVACY_TELEMETRY.place) {
         control("sc_telemetry_plays_title", "sc_telemetry_plays_sub", aliases = listOf("soundcloud", "wrapped", "history", "historique", "sync"))

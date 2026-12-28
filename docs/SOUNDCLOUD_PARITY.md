@@ -5,27 +5,25 @@
 >
 > ✅ le code est là · ⬜ à faire · – sans objet sur cette app
 
-**34 faites · 15 à faire · 3 en attente de SoundCloud**
+**46 faites · 13 à faire · 3 en attente de SoundCloud**
 
 ## À faire, dans l'ordre conseillé
 
 | Fonction | Desktop | Android | |
 |---|:-:|:-:|---|
 | **Titres réservés aux abonnés : « suivre pour écouter »** | ⬜ | ⬜ | L'upload les gère déjà, pas l'écoute. |
-| **Ne plus apparaître dans les top fans** | ⬜ | ⬜ | Réglage de confidentialité. Le côté artiste est fait. |
-| **Retirer les likes importés** | ⬜ | ⬜ | D'un coup, après un import raté par exemple. |
-| **Vrais amis** | ⬜ | ⬜ | Les gens que vous suivez et qui vous suivent. |
 | **Badge « HD » pendant la lecture** | ⬜ | ⬜ | Quand le flux est en AAC 256 kbps. |
 | **Sorties à venir avec compte à rebours** | ⬜ | ⬜ | Elles sont écartées pour le moment. |
 | **Secours hors ligne** | ⬜ | ⬜ | Proposer les titres encore en cache quand le réseau tombe. |
-| **Choisir ses titres du Spotlight** | ⬜ | ⬜ | Compte payant : ne pourra pas être essayé avec un compte gratuit. |
 | **Partage en vidéo** | ⬜ | ⬜ | Extrait audio et pochette, pour les stories. |
 | **Widget « Vos likes »** | – | ⬜ |  |
 | **Raccourcis sur l'icône de l'app** | – | ⬜ | Recherche, lire les likes. |
 | **Chromecast** | ⬜ | ⬜ | Gros chantier. |
 | **Tendances dans la recherche** | ⬜ | ⬜ | Encore éteint chez SoundCloud. |
 | **Copier une playlist** | ⬜ | ⬜ |  |
-| **Signaler une musique manquante** | ⬜ | ⬜ | Depuis le menu d'un profil. |
+| **Partager une capture d'écran avec le lien du titre** | – | ⬜ | L'app le propose juste après une capture. |
+| **Tri de la bibliothèque (titre, artiste, mise à jour)** | ⬜ | ⬜ | Le tri par titre et par artiste existe dans le code mais aucun menu ne le propose ; « mis à jour récemment » n'existe pas. |
+| **Filtres de la page Téléchargements** | ⬜ | ⬜ | Tout, titres, playlists, albums, stations. |
 
 ## En attente de SoundCloud
 
@@ -43,7 +41,19 @@ Leur app a le code, mais leur serveur ne connaît pas encore la requête.
 |---|:-:|:-:|---|
 | **Filtres d'ambiance des likes** | ✅ | ✅ | Panneau fermé par défaut, ouvert par un bouton à côté du tri. |
 | **Lien d'achat visible par l'auditeur** | ✅ | ✅ | Pastille « Soutenir » discrète : lien, vitrine, achat du titre et de ses fichiers, dons. Marque sur les titres en vente, section sur les profils, recommandations dans Mes achats. |
+| **Ne plus apparaître dans les top fans** | ✅ | ✅ | Page « Compte et confidentialité SoundCloud » des réglages. |
+| **Montrer les premiers et top fans sur ses titres** | ✅ | ✅ | Aussi dans l'Artist Studio. |
+| **Montrer son activité dans les découvertes** | ✅ | ✅ | « Aimé par » et playlists sociales. |
+| **Notifications par e-mail et sur le téléphone** | ✅ | ✅ | Dans la page Notifications. |
+| **Adresses e-mail du compte** | ✅ | ✅ | Avec renvoi de l'e-mail de confirmation. |
+| **Supprimer son compte** | ✅ | ✅ | Demande de taper son nom. Jamais essayé en vrai. |
+| **Retirer les likes importés** | ✅ | ✅ | Aussi : les remplacer par une playlist. Visible quand un service est connecté. |
+| **Voir son abonnement** | ✅ | ✅ | Formule en cours et minutes d'upload. |
+| **Vrais amis** | ✅ | ✅ | Dans vos abonnements, et « Suivi par… » sur le profil des autres. |
+| **Choisir ses titres du Spotlight** | ✅ | ✅ | Compte payant : verrouillé sur un compte gratuit, enregistrement jamais essayé en vrai. |
 | **Stations aimées** | ✅ | ✅ | Aimées depuis leur page, relues depuis SoundCloud, avec leur filtre dans la bibliothèque. |
+| **Filtre « téléchargées » (playlists, albums, stations)** | ✅ | ✅ | Dans la bibliothèque. Sans filtre de type, tout ce qui est téléchargé est listé, dossiers compris. |
+| **Signaler une musique manquante** | ✅ | ✅ | Depuis le menu d'un profil : ouvre le formulaire de SoundCloud, artiste et pays déjà remplis. |
 | **Bloquer et débloquer depuis un profil** | ✅ | ✅ |  |
 | **Page d'un profil bloqué** | ✅ | ✅ |  |
 | **Bloquer, débloquer et signaler depuis une conversation** | ✅ | ✅ |  |
@@ -83,3 +93,5 @@ Leur app a le code, mais leur serveur ne connaît pas encore la requête.
 - **Stories d'artistes** : format pensé pour le téléphone, peu utilisé.
 - **File d'attente partagée** : fait doublon avec Together.
 - **Bandeau de protection des mineurs sur les profils** : éteint chez SoundCloud et réservé aux comptes protégés ; bloquer et signaler sont dans le menu du profil.
+- **Date de naissance** : l'app ne la demande que pour vérifier l'âge, ce n'est pas un de ses réglages.
+- **Données d'utilisation, actualités et publicités personnalisées** : ces trois réglages n'agissent que dans l'app et sur le site de SoundCloud ; rien dans KittyTune n'y est relié.

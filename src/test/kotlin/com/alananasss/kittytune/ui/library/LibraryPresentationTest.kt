@@ -67,4 +67,23 @@ class LibraryPresentationTest {
         val public = LibraryUploadsRequest(state.tracks, "", UploadsPrivacyFilter.PUBLIC, UploadsSortOption.TITLE)
         assertEquals(listOf(upload(1, "Edited")), public.select())
     }
+
+    @Test
+    fun onlyWhatIsDownloadedIsListed() = runBlocking {
+        fun item(id: Long, title: String, kept: Boolean, permalink: String? = null, album: Boolean = false) = LibraryItem.PlaylistItem(
+            Playlist(id, title, null, null, 1, user = User(0L, "Someone", null), permalinkUrl = permalink, isAlbum = album), id, isDownloaded = kept)
+        val station = "https://soundcloud.com/discover/sets/track-stations:"
+        val folder = LibraryItem.FolderItem(LibraryFolder(8L, "Mixes"), 1, 0)
+        val inFolder = item(3, "In a folder", true)
+        val all = listOf(folder, item(1, "Kept", true), item(2, "Online", false), inFolder, item(4, "Kept station", true, station + 4),
+            item(5, "Online station", false, station + 5), item(6, "Kept album", true, album = true))
+        val metas = mapOf(inFolder.key to LibraryItemMeta(inFolder.key, folderId = 8L))
+        suspend fun titles(filter: LibraryFilter?, folderId: Long?) = LibraryDisplayRequest(all, metas, emptySet(), folderId, "", filter,
+            OwnershipFilter.ALL, LibrarySortOption.RECENTS, true, null, null, downloadedOnly = true).select().map { (it as LibraryItem.PlaylistItem).playlist.title }.toSet()
+        assertEquals(setOf("Kept", "In a folder", "Kept station", "Kept album"), titles(null, null))
+        assertEquals(setOf("Kept", "In a folder"), titles(LibraryFilter.PLAYLISTS, null))
+        assertEquals(setOf("Kept album"), titles(LibraryFilter.ALBUMS, null))
+        assertEquals(setOf("Kept station"), titles(LibraryFilter.STATIONS, null))
+        assertEquals(setOf("In a folder"), titles(null, 8L))
+    }
 }

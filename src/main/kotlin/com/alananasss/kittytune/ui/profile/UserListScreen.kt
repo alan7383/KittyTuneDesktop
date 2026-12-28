@@ -110,6 +110,7 @@ fun UserListDialog(
     type: String,
     onDismiss: () -> Unit,
     onUserClick: (Long) -> Unit,
+    onFriends: () -> Unit = {},
     viewModel: UserListViewModel = viewModel(key = "user_list_${userId}_$type") { UserListViewModel(AppInstance.application) }
 ) {
     BackHandler(onBack = onDismiss)
@@ -129,7 +130,8 @@ fun UserListDialog(
             }
     }
 
-    val title = if (type == "followers") str("profile_followers") else str("profile_followings")
+    val mine = userId == com.alananasss.kittytune.data.TokenManager.activeAccountId()
+    val title = userListTitle(type, mine)
 
     var selectedFilter by remember { mutableStateOf(UserFilterType.ALL) }
     val filteredUsers = remember(viewModel.users, selectedFilter) {
@@ -183,17 +185,19 @@ fun UserListDialog(
                 } else if (viewModel.users.isEmpty()) {
                     Box(modifier = Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
                         Text(
-                            text = str("no_results_title"),
+                            text = str(if (type == FRIENDS) "friends_empty" else "no_results_title"),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 } else {
-                    UserFilterChips(
+                    // SoundCloud only gives friends' names and pictures: nothing to sort artists from profiles with.
+                    if (type != FRIENDS) UserFilterChips(
                         users = viewModel.users,
                         selectedFilter = selectedFilter,
                         onSelect = { selectedFilter = it }
                     )
+                    if (type == "followings" && mine) TrueFriendsRow(onFriends)
                     LazyColumn(
                         state = listState,
                         contentPadding = PaddingValues(bottom = 16.dp),
@@ -242,7 +246,8 @@ fun UserListScreen(
             }
     }
 
-    val title = if (type == "followers") str("profile_followers") else str("profile_followings")
+    val mine = userId == com.alananasss.kittytune.data.TokenManager.activeAccountId()
+    val title = userListTitle(type, mine)
 
     var selectedFilter by remember { mutableStateOf(UserFilterType.ALL) }
     val filteredUsers = remember(viewModel.users, selectedFilter) {
@@ -346,12 +351,14 @@ fun UserRow(user: User, onClick: () -> Unit) {
 
             Spacer(Modifier.height(2.dp))
 
-            val formattedFollowers = NumberFormat.getNumberInstance(Locale.US).format(user.followersCount)
-            Text(
-                text = "$formattedFollowers ${str("profile_followers")}",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            if (user.followersCount > 0) {
+                val formattedFollowers = NumberFormat.getNumberInstance(Locale.US).format(user.followersCount)
+                Text(
+                    text = "$formattedFollowers ${str("profile_followers")}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
         }
     }
 }

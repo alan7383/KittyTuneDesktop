@@ -193,13 +193,17 @@ internal class LibraryDisplayRequest(
     private val isSortDescending: Boolean,
     private val userId: Long?,
     private val username: String?,
+    downloadedOnly: Boolean = false,
 ) {
+    /** Artists and uploads are not downloaded as such: the filter leaves them alone. */
+    private val downloadedOnly = downloadedOnly && selectedFilter != LibraryFilter.ARTISTS && selectedFilter != LibraryFilter.UPLOADS
+
     fun sameInputs(other: LibraryDisplayRequest): Boolean =
         allItems === other.allItems && metas === other.metas && likedIds === other.likedIds &&
             folderId == other.folderId && searchQuery == other.searchQuery &&
             selectedFilter == other.selectedFilter && ownershipFilter == other.ownershipFilter &&
             sortOption == other.sortOption && isSortDescending == other.isSortDescending &&
-            userId == other.userId && username == other.username
+            userId == other.userId && username == other.username && downloadedOnly == other.downloadedOnly
 
     suspend fun select(): List<LibraryItem> {
         val checkpoint = cancellationCheckpoint()
@@ -213,11 +217,13 @@ internal class LibraryDisplayRequest(
                         item.folder.name.contains(searchQuery, ignoreCase = true)
                     }
                     val matchesType = selectedFilter == null || selectedFilter == LibraryFilter.PLAYLISTS
-                    matchesFolder && matchesSearch && matchesType
+                    matchesFolder && matchesSearch && matchesType && !downloadedOnly
                 }
                 is LibraryItem.PlaylistItem -> {
                     val meta = metas[item.key]
-                    val matchesFolder = if (searchQuery.isNotBlank()) true else meta?.folderId == currentFolderId
+                    // What is downloaded inside folders is listed too: the folders themselves are not.
+                    val everywhere = searchQuery.isNotBlank() || (downloadedOnly && currentFolderId == null)
+                    val matchesFolder = everywhere || meta?.folderId == currentFolderId
                     val matchesSearch = if (searchQuery.isBlank()) true else {
                         item.playlist.title?.contains(searchQuery, ignoreCase = true) == true ||
                                 item.playlist.user?.username?.contains(searchQuery, ignoreCase = true) == true
@@ -230,7 +236,7 @@ internal class LibraryDisplayRequest(
                         LibraryFilter.PLAYLISTS -> !isAlbum && !isStation
                         LibraryFilter.ALBUMS -> isAlbum && !isStation
                         LibraryFilter.STATIONS -> isStation
-                        null -> !isStation
+                        null -> !isStation || downloadedOnly
                         else -> false
                     }
                     val matchesOwnership = if (matchesType && !isStation) {
@@ -240,7 +246,7 @@ internal class LibraryDisplayRequest(
                             OwnershipFilter.LIKED -> item.playlist.id in likedIds
                         }
                     } else true
-                    matchesFolder && matchesSearch && matchesType && matchesOwnership
+                    matchesFolder && matchesSearch && matchesType && matchesOwnership && (!downloadedOnly || item.isDownloaded)
                 }
                 is LibraryItem.ArtistItem -> {
                     val matchesFolder = if (searchQuery.isNotBlank()) true else currentFolderId == null
@@ -250,7 +256,7 @@ internal class LibraryDisplayRequest(
                     // Artists are a list of their own, behind the "Artists" filter or a search; one that was pinned
                     // asked to be on the front, so it is shown in the plain list too.
                     val matchesType = selectedFilter == LibraryFilter.ARTISTS ||
-                        (selectedFilter == null && (searchQuery.isNotBlank() || item.isPinned))
+                        (selectedFilter == null && !downloadedOnly && (searchQuery.isNotBlank() || item.isPinned))
                     matchesFolder && matchesSearch && matchesType
                 }
             }
