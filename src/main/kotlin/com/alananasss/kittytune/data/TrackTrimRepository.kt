@@ -1,5 +1,6 @@
 package com.alananasss.kittytune.data
 
+import com.google.gson.annotations.SerializedName
 import com.alananasss.kittytune.audio.TrackTrim
 import com.alananasss.kittytune.audio.TrimMode
 import com.alananasss.kittytune.audio.TrimSegment
@@ -29,7 +30,11 @@ object TrackTrimRepository {
     private val cache = BoundedCache<Long, TrackTrim>(256)
 
     /** Kept apart from [TrimSegment] so a stored shape and a runtime one can change independently. */
-    private data class StoredSegment(val startMs: Long = 0, val endMs: Long = 0)
+    private data class StoredSegment(
+        // The letters are what Android release builds used to write.
+        @SerializedName(value = "startMs", alternate = ["a"]) val startMs: Long = 0,
+        @SerializedName(value = "endMs", alternate = ["b"]) val endMs: Long = 0,
+    )
 
     internal fun invalidate() {
         cache.clear()

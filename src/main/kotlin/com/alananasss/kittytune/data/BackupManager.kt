@@ -102,10 +102,10 @@ object BackupManager {
             val jsonString = file.takeIf { it.exists() }?.readText()
                 ?: throw Exception(str("error_backup_read"))
 
-            val root = JsonParser.parseString(jsonString).takeIf { it.isJsonObject }?.asJsonObject
+            val root = JsonParser.parseString(jsonString).takeIf { it.isJsonObject }?.asJsonObject?.let(::withFieldNames)
                 ?: throw Exception(str("error_backup_read"))
             validateBackupStructure(root)
-            val data: FullBackupData = gson.fromJson(jsonString, FullBackupData::class.java)
+            val data: FullBackupData = gson.fromJson(root, FullBackupData::class.java)
                 ?: throw Exception(str("error_backup_read"))
 
             val now = System.currentTimeMillis()
