@@ -132,7 +132,82 @@ class TrackReactionsTest {
         assertEquals(8, fire(), "each track has its own pause")
     }
 
+    @Test
+    fun `an emoji SoundCloud picked for the track is offered, and the one for support comes last`() {
+        reactions.load(1)
+        assertEquals(TrackReactions.EMOJIS, reactions.shown)
+        next(COUNTS).answer(
+            """{"data":{"interactionCountsByParent":{"interactionCounts":[{"count":2,"interactionTypeValueUrn":"sc:interactiontypevalue:1f4b8"},
+            {"count":1,"interactionTypeValueUrn":"sc:interactiontypevalue:1f438"},{"count":1,"interactionTypeValueUrn":"sc:interactiontypevalue:like"}]}}}""",
+        )
+        assertEquals(TrackReactions.EMOJIS + "🐸" + TrackReactions.SUPPORT, reactions.shown)
+    }
+
+    @Test
+    fun `an emoji goes to SoundCloud under the very name it came with`() {
+        for (name in listOf("1f525", "2764", "2764-fe0f", "1f468-200d-1f3a4")) {
+            assertEquals("sc:interactiontypevalue:$name", emojiOfReaction("sc:interactiontypevalue:$name")?.reactionUrn())
+        }
+        for (other in listOf(null, "", "sc:interactiontypevalue:like", "sc:interactiontypevalue:0041", "sc:interactiontypevalue:ffffff")) {
+            assertEquals(null, emojiOfReaction(other))
+        }
+    }
+
+    @Test
+    fun `what others left is asked a minute at a time, and once`() {
+        open(3)
+        assertEquals(null, reactions.atSecond(12))
+        next(MOMENTS).answer(
+            """{"data":{"targetInteractions":[{"targetUrn":"ts:13","userInteraction":"sc:interactiontypevalue:1f525"},{"targetUrn":"ts:14","userInteraction":null}]}}""",
+        )
+        assertEquals(listOf(null, FIRE, null), listOf(12L, 13L, 14L).map(reactions::atSecond))
+        assertEquals(0, asked.size)
+        reactions.atSecond(56)
+        next(MOMENTS)
+        reactions.atSecond(61)
+        assertEquals(0, asked.size, "asked ahead of time")
+        reactions.load(2)
+        next(COUNTS)
+        assertEquals(null, reactions.atSecond(13), "another track")
+        next(MOMENTS)
+    }
+
+    @Test
+    fun `the people who reacted come a page at a time`() {
+        fun page(id: Int, next: String?) = """{"data":{"parentInteractions":{"pageInfo":{"hasNextPage":${next != null},"endCursor":"${next.orEmpty()}"},
+            "interactions":[{"targetUrn":"ts:$id","user":{"urn":"soundcloud:users:$id","username":"u$id"}}]}}}"""
+        open(3)
+        reactions.loadPeople(FIRE)
+        next(PEOPLE).answer(page(1, "b"))
+        repeat(2) { reactions.loadMorePeople(FIRE) }
+        next(PEOPLE).answer(page(2, null))
+        reactions.loadMorePeople(FIRE)
+        assertEquals(0, asked.size)
+        assertEquals(listOf(1L, 2L), reactions.people[FIRE]?.map { it.userId })
+    }
+
+    @Test
+    fun `an emoji on a repost goes on, and back off when SoundCloud refuses`() {
+        val reposts = RepostReactions(CoroutineScope(Dispatchers.Unconfined), api)
+        val repost = Repost("soundcloud:repost-tracks:7", "soundcloud:tracks:1")
+        val loaded = RepostEmoji(mapOf(FIRE to 2), setOf(FIRE))
+        fun click(emoji: String) = reposts.toggle(repost, loaded, emoji) { errors += it }
+        fun now() = reposts.of(repost, loaded)
+        assertEquals(loaded, now())
+        repeat(2) { click(FIRE) }
+        assertEquals(RepostEmoji(mapOf(FIRE to 1)), now())
+        next(REMOVE).answer("""{"data":{"removeInteraction":true}}""")
+        click(CLAP)
+        assertEquals(RepostEmoji(mapOf(FIRE to 1, CLAP to 1), setOf(CLAP)), now())
+        next(ADD).answer("""{"errors":[{"message":"no"}]}""")
+        assertEquals(RepostEmoji(mapOf(FIRE to 1)), now())
+        assertEquals(1, errors.size)
+        assertEquals(0, asked.size)
+    }
+
     private companion object {
+        const val MOMENTS = "ReactionsPerTarget"
+        const val PEOPLE = "PaginatedReactionUsers"
         const val FIRE = "🔥"
         const val CLAP = "👏"
         const val COUNTS = "InteractionCountsByParent"

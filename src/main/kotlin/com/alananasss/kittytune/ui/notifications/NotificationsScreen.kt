@@ -425,7 +425,7 @@ fun NotificationsScreen(playerViewModel: PlayerViewModel, onBack: () -> Unit) {
     }
 }
 
-/** What clicking an activity does: a song plays (from the commented moment), a playlist opens, a person's page opens. */
+/** What clicking an activity does: a song plays (from the commented moment, its comments open), a playlist opens, a person's page opens. */
 private fun openActivity(a: Activity, playerViewModel: PlayerViewModel, scope: kotlinx.coroutines.CoroutineScope) {
     val t = a.target
     when {
@@ -436,6 +436,8 @@ private fun openActivity(a: Activity, playerViewModel: PlayerViewModel, scope: k
                 val track = runCatching { RetrofitClient.create().fetchTrackByIdMobile(id) }.getOrNull() ?: return@launch
                 val at = a.comment?.trackTimeMs
                 if (at != null && at > 0) playerViewModel.playTrackAtPosition(track, at) else playerViewModel.playPlaylist(listOf(track), 0)
+                // To answer it from there.
+                if (a.comment != null) playerViewModel.openComments(track)
             }
         }
     }

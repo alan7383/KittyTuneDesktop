@@ -53,7 +53,8 @@ class HomeSduiParsingTest {
       {"__typename":"CarouselSection","urn":"soundcloud:sections:home-artist-stations","title":"Discover with Stations","carouselStyle":"CLASSIC",
        "results":[{"metadata":{"description":"Based on someone"},"result":${systemPlaylist("artist-stations")}}]},
       {"__typename":"RepostCarouselSection","urn":"soundcloud:sections:home-reposts","title":"Reposts by people you follow",
-       "results":[{"urn":"soundcloud:reposts:1","createdAt":"2026/12/11 22:49:40 +0000","caption":"listen","target":${track(3)},"user":$user},
+       "results":[{"urn":"soundcloud:reposts:1","createdAt":"2026/12/11 22:49:40 +0000","caption":"listen","target":${track(3)},"user":$user,
+                   "reactions":{"reactionCounts":[{"reactionTypeValueUrn":"sc:interactiontypevalue:1f525","count":2},{"reactionTypeValueUrn":"sc:interactiontypevalue:1f44f","count":0}],"userInteractions":["sc:interactiontypevalue:1f525"]}},
                   {"urn":"soundcloud:reposts:2","createdAt":"2026/12/10 10:00:00 +0000","caption":null,"target":$album,"user":$user}]},
       {"__typename":"PairSection","urn":"soundcloud:sections:home-your-discoveries","title":"Your Discoveries",
        "results":[{"metadata":{"description":"Hidden gems from the archive","backgroundImage":"https://i1.sndcdn.com/bg.png"},"result":${systemPlaylist("deep-cuts")}},
@@ -71,6 +72,16 @@ class HomeSduiParsingTest {
     """.trimIndent()
 
     private val sections by lazy { HomeSdui.parsePage(JsonParser.parseString(page).asJsonObject) }
+
+    @Test
+    fun `a repost knows the emoji left on it`() {
+        val (first, second) = sections.first { it.layout == HomeLayout.REPOSTS }.notes!!.map { it!! }
+        assertEquals(listOf("soundcloud:reposts:1", "soundcloud:tracks:3"), listOf(first.repostUrn, first.repostOf))
+        assertEquals(mapOf("🔥" to 2), first.reactions)
+        assertEquals(listOf("🔥"), first.myReactions)
+        assertEquals(emptyMap<String, Int>(), second.reactions)
+        assertEquals("👏", com.alananasss.kittytune.data.notifications.reactionEmoji("sc:interactiontypevalue:1f44f"))
+    }
 
     @Test
     fun `every drawable section is kept in order and the upsell placeholder is dropped`() {

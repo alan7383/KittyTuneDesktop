@@ -217,16 +217,18 @@ private const val FIELD_TIME_WRAP = 100_000f
 @Composable
 private fun SonoraCover(viewModel: PlayerViewModel, artworkUrl: String?, side: Dp) {
     val shape = RoundedCornerShape(COVER_RADIUS)
-    AnimatedArtwork(
-        artworkUrl = artworkUrl,
-        animatedCoverUrl = viewModel.uiCurrentAnimatedCoverUrl,
-        isPlaying = viewModel.uiIsPlaying,
-        contentScale = ContentScale.Crop,
-        modifier = Modifier
-            .size(side)
-            .shadow(24.dp, shape, clip = false, ambientColor = Color.Black.copy(alpha = 0.3f), spotColor = Color.Black.copy(alpha = 0.5f))
-            .clip(shape),
-    )
+    CoverWithMoments(viewModel, Modifier.size(side)) {
+        AnimatedArtwork(
+            artworkUrl = artworkUrl,
+            animatedCoverUrl = viewModel.uiCurrentAnimatedCoverUrl,
+            isPlaying = viewModel.uiIsPlaying,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier
+                .size(side)
+                .shadow(24.dp, shape, clip = false, ambientColor = Color.Black.copy(alpha = 0.3f), spotColor = Color.Black.copy(alpha = 0.5f))
+                .clip(shape),
+        )
+    }
 }
 
 private val COVER_RADIUS: Dp = 20.dp

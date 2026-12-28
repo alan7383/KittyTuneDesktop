@@ -1291,31 +1291,33 @@ private fun CoverColumn(
             // which read as the cover lifting and lines crossing it; the mix shows on the seek bar now, as in
             // the window (issue #66).
             val coverShape = RoundedCornerShape(14.dp)
-            AnimatedArtwork(
-                artworkUrl = track.fullResArtwork,
-                animatedCoverUrl = viewModel.uiCurrentAnimatedCoverUrl,
-                isPlaying = viewModel.uiIsPlaying,
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .width(side)
-                    .aspectRatio(1f)
-                    // A real shadow, because in the reference the sleeve sits above the wall rather than being
-                    // printed on it. Softer than it was: at full strength it swallowed the lower corners of a
-                    // dark sleeve, which then looked unfinished (issue #66).
-                    .shadow(
-                        elevation = 22.dp,
-                        shape = coverShape,
-                        clip = false,
-                        ambientColor = Color.Black.copy(alpha = 0.25f),
-                        spotColor = Color.Black.copy(alpha = 0.45f),
-                    )
-                    .clip(coverShape)
-                    // With the words beside it the sleeve's edges melt into the screen rather than stopping at a line.
-                    .then(if (showText && viewModel.fullPlayerCoverFeather) Modifier.featheredEdges(featherFraction(viewModel.fullPlayerCoverFeatherAmount)) else Modifier)
-                    // A hairline, so the sleeve's edge and corners read even when it is as dark as the wall.
-                    .border(1.dp, Color.White.copy(alpha = 0.08f), coverShape),
-            )
+            CoverWithMoments(viewModel, Modifier.width(side)) {
+                AnimatedArtwork(
+                    artworkUrl = track.fullResArtwork,
+                    animatedCoverUrl = viewModel.uiCurrentAnimatedCoverUrl,
+                    isPlaying = viewModel.uiIsPlaying,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .width(side)
+                        .aspectRatio(1f)
+                        // A real shadow, because in the reference the sleeve sits above the wall rather than being
+                        // printed on it. Softer than it was: at full strength it swallowed the lower corners of a
+                        // dark sleeve, which then looked unfinished (issue #66).
+                        .shadow(
+                            elevation = 22.dp,
+                            shape = coverShape,
+                            clip = false,
+                            ambientColor = Color.Black.copy(alpha = 0.25f),
+                            spotColor = Color.Black.copy(alpha = 0.45f),
+                        )
+                        .clip(coverShape)
+                        // With the words beside it the sleeve's edges melt into the screen rather than stopping at a line.
+                        .then(if (showText && viewModel.fullPlayerCoverFeather) Modifier.featheredEdges(featherFraction(viewModel.fullPlayerCoverFeatherAmount)) else Modifier)
+                        // A hairline, so the sleeve's edge and corners read even when it is as dark as the wall.
+                        .border(1.dp, Color.White.copy(alpha = 0.08f), coverShape),
+                )
+            }
 
             AnimatedVisibility(
                 visible = showCurrentLine,

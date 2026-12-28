@@ -302,6 +302,7 @@ fun RightPanelSettingsPage() {
     var hiddenTrackStats by remember { mutableStateOf(prefs.getHiddenPanelTrackStats()) }
     var infoPanelHalf by remember { mutableStateOf(prefs.getInfoPanelHalf()) }
     var reactionsShown by remember { mutableStateOf(prefs.getPanelReactionsShown()) }
+    var freeSupport by remember { mutableStateOf(prefs.getFreeSupportEmoji()) }
     var showInfoHalfDialog by remember { mutableStateOf(false) }
 
     val halves = listOf(
@@ -395,6 +396,20 @@ fun RightPanelSettingsPage() {
                     onSwitchChange = { value ->
                         reactionsShown = value
                         prefs.setPanelReactionsShown(value)
+                    },
+                )
+            },
+            { shape ->
+                SettingsItem(
+                    shape = shape,
+                    title = str("free_support_title"),
+                    highlightKey = "free_support_title",
+                    subtitle = str("free_support_sub"),
+                    hasSwitch = true,
+                    switchState = freeSupport,
+                    onSwitchChange = { value ->
+                        freeSupport = value
+                        prefs.setFreeSupportEmoji(value)
                     },
                 )
             },

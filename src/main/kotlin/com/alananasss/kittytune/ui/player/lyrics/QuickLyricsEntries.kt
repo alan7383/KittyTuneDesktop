@@ -344,6 +344,7 @@ internal fun quickEntries(vm: PlayerViewModel, knobs: ModeKnobs, isFullScreen: B
             // The full screen's own say over the two badges beside the title; the panel and the bar keep theirs.
             switch(Icons.Rounded.Verified, "full_player_show_source_logo", "full_player_show_source_logo_desc", vm.fullPlayerShowSourceLogo) { vm.updateFullPlayerShowSourceLogo(it) }
             switch(Icons.Rounded.HighQuality, "full_player_show_codec", "full_player_show_codec_desc", vm.fullPlayerShowCodec) { vm.updateFullPlayerShowCodec(it) }
+            switch(Icons.Rounded.Forum, "full_player_show_moments", "full_player_show_moments_desc", vm.fullPlayerShowMoments) { vm.updateFullPlayerShowMoments(it) }
             switch(Icons.Rounded.DarkMode, "pref_screensaver_title", "pref_screensaver_desc", vm.fullPlayerScreensaverEnabled) { vm.updateFullPlayerScreensaverEnabled(it) }
             section("quick_sec_opening")
             switch(Icons.Rounded.Fullscreen, "full_player_transition_enabled", "full_player_transition_enabled_desc", vm.fullPlayerTransitionEnabled) {

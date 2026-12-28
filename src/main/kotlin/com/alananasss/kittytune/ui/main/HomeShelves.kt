@@ -1298,6 +1298,14 @@ private fun RepostCard(item: Any, note: HomeItemNote?, section: HomeSection, pla
         }
         Spacer(Modifier.height(6.dp))
         ShelfCard(item, null, section, playerViewModel, width = 212.dp)
+        if (note?.repostUrn != null && note.repostOf != null) {
+            RepostReactionsRow(
+                playerViewModel,
+                com.alananasss.kittytune.ui.player.Repost(note.repostUrn, note.repostOf),
+                com.alananasss.kittytune.ui.player.RepostEmoji(note.reactions.orEmpty(), note.myReactions.orEmpty().toSet()),
+                Modifier.padding(top = 8.dp),
+            )
+        }
     }
 }
 

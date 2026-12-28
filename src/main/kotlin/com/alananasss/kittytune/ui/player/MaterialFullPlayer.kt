@@ -215,17 +215,19 @@ private fun MaterialCover(viewModel: PlayerViewModel, modifier: Modifier) {
         flipped = flipped,
         modifier = modifier,
         front = {
-            AnimatedArtwork(
-                artworkUrl = track.fullResArtwork,
-                animatedCoverUrl = viewModel.uiCurrentAnimatedCoverUrl,
-                isPlaying = viewModel.uiIsPlaying,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .trackShapeClip(shape)
-                    .background(scheme.surfaceContainerHighest)
-                    .clickable { flipped = true },
-            )
+            CoverWithMoments(viewModel, Modifier.fillMaxSize()) {
+                AnimatedArtwork(
+                    artworkUrl = track.fullResArtwork,
+                    animatedCoverUrl = viewModel.uiCurrentAnimatedCoverUrl,
+                    isPlaying = viewModel.uiIsPlaying,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .trackShapeClip(shape)
+                        .background(scheme.surfaceContainerHighest)
+                        .clickable { flipped = true },
+                )
+            }
         },
         back = { NextUpCard(viewModel, onBack = { flipped = false }) },
     )

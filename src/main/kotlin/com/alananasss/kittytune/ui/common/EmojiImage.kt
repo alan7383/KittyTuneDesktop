@@ -1,15 +1,20 @@
 package com.alananasss.kittytune.ui.common
 
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.toComposeImageBitmap
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.Placeholder
 import androidx.compose.ui.text.PlaceholderVerticalAlign
 import androidx.compose.ui.text.TextStyle
@@ -30,7 +35,23 @@ private val emojiBitmaps: Map<String, ImageBitmap> by lazy {
 /** A reaction, drawn the same on every system instead of with the system's own emoji font. */
 @Composable
 internal fun EmojiImage(emoji: String, modifier: Modifier = Modifier, contentDescription: String? = emoji) {
-    Image(emojiBitmaps.getValue(emoji), contentDescription = contentDescription, modifier = modifier)
+    val bitmap = emojiBitmaps[emoji]
+    if (bitmap != null) {
+        Image(bitmap, contentDescription = contentDescription, modifier = modifier)
+        return
+    }
+    // SoundCloud can pick any emoji for a track: one we have no artwork for is written instead.
+    BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
+        val size = with(LocalDensity.current) { (minOf(maxWidth, maxHeight) * 0.8f).toSp() }
+        Text(
+            emoji,
+            fontSize = size,
+            lineHeight = size,
+            maxLines = 1,
+            softWrap = false,
+            modifier = Modifier.clearAndSetSemantics { if (contentDescription != null) this.contentDescription = contentDescription },
+        )
+    }
 }
 
 /** [text] with [emoji] drawn as in [EmojiImage] wherever it is written. */

@@ -513,6 +513,7 @@ class PlayerPreferences {
 
         private const val KEY_PANEL_TRACK_STATS_HIDDEN = "now_playing_track_stats_hidden"
         private const val KEY_PANEL_REACTIONS = "now_playing_reactions_shown"
+        private const val KEY_FREE_SUPPORT = "send_support_emoji_unpaid"
 
         const val PANEL_STAT_PLAYS = "plays"
         const val PANEL_STAT_LIKES = "likes"
@@ -2380,6 +2381,11 @@ class PlayerPreferences {
     fun getPanelReactionsShown(): Boolean = Prefs.getBoolean(KEY_PANEL_REACTIONS, true)
     fun setPanelReactionsShown(shown: Boolean) = Prefs.putBoolean(KEY_PANEL_REACTIONS, shown)
     fun panelReactionsShownFlow(): Flow<Boolean> = Prefs.booleanFlow(KEY_PANEL_REACTIONS, true)
+
+    /** Whether 💸 can be left without paying the artist, which SoundCloud's own app never does. */
+    fun getFreeSupportEmoji(): Boolean = Prefs.getBoolean(KEY_FREE_SUPPORT, false)
+    fun setFreeSupportEmoji(on: Boolean) = Prefs.putBoolean(KEY_FREE_SUPPORT, on)
+    fun freeSupportEmojiFlow(): Flow<Boolean> = Prefs.booleanFlow(KEY_FREE_SUPPORT, false)
 
     fun hiddenPanelTrackStatsFlow(): Flow<Set<String>> =
         Prefs.stringFlow(KEY_PANEL_TRACK_STATS_HIDDEN, null).map { raw ->

@@ -24,6 +24,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontStyle
@@ -44,6 +45,8 @@ import com.alananasss.kittytune.ui.common.ExpressiveConnectedButtonGroup
 import com.alananasss.kittytune.ui.common.Tip
 import com.alananasss.kittytune.ui.common.UserAvatar
 import com.alananasss.kittytune.ui.player.PlayerViewModel
+import com.alananasss.kittytune.ui.player.Repost
+import com.alananasss.kittytune.ui.player.RepostEmoji
 import com.alananasss.kittytune.ui.player.TrackReaction
 import com.alananasss.kittytune.ui.player.TrackReactions
 import com.alananasss.kittytune.ui.player.commentReportUrl
@@ -253,32 +256,72 @@ internal fun CreatorLikedBadge(comment: Comment) {
     }
 }
 
-/** The four emoji SoundCloud offers for a moment of the track, with how many people left each, and who. */
+/** The emoji people leave on a moment of the track, with how many left each, and who. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun TrackReactionsRow(vm: PlayerViewModel, modifier: Modifier = Modifier) {
     val reactions = vm.reactions
     var showPeople by remember { mutableStateOf(false) }
-    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        TrackReactions.EMOJIS.forEach { emoji ->
-            TrackReactionButton(emoji, reactions.counts[emoji] ?: 0) { vm.reactToTrack(emoji) }
+    var picked by remember { mutableStateOf<String?>(null) }
+    val passing = passingReactions(vm)
+    val track = vm.commentPageTrack?.takeIf { it.id == reactions.trackId }
+    val creator = track?.user?.id?.takeIf { it > 0L && it != vm.currentUserId }
+    LaunchedEffect(creator) { vm.artistSupport.load(creator) }
+    val offer = vm.artistSupport.offerOf(creator)
+    val prefs = remember { com.alananasss.kittytune.data.local.PlayerPreferences() }
+    val free by remember { prefs.freeSupportEmojiFlow() }.collectAsState(prefs.getFreeSupportEmoji())
+    var showSupport by remember(creator) { mutableStateOf(false) }
+    // 💸 is always there for an artist who takes support, and for those who send it unpaid.
+    val emojis = reactions.shown.let { if (TrackReactions.SUPPORT in it || (offer == null && !free)) it else it + TrackReactions.SUPPORT }
+    FlowRow(
+        modifier,
+        itemVerticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        emojis.forEach { emoji ->
+            key(emoji) {
+                if (emoji == TrackReactions.SUPPORT) {
+                    val tip = if (offer != null) str("support_artist", track?.user?.username.orEmpty()) else str("comment_reaction_support")
+                    TrackReactionButton(emoji, reactions.counts[emoji] ?: 0, tip, passing[emoji] ?: 0) {
+                        when {
+                            offer != null -> { showSupport = true; false }
+                            free -> vm.reactToTrack(emoji)
+                            else -> { picked = emoji; showPeople = true; false }
+                        }
+                    }
+                } else {
+                    TrackReactionButton(emoji, reactions.counts[emoji] ?: 0, passing = passing[emoji] ?: 0) { vm.reactToTrack(emoji) }
+                }
+            }
         }
         if (reactions.counts.isNotEmpty()) {
             Tip(str("comment_reactions_who")) {
-                FilledTonalIconButton(onClick = { showPeople = true }, shapes = IconButtonDefaults.shapes(), modifier = Modifier.size(36.dp)) {
+                FilledTonalIconButton(onClick = { picked = null; showPeople = true }, shapes = IconButtonDefaults.shapes(), modifier = Modifier.size(36.dp)) {
                     Icon(Icons.Rounded.Groups, contentDescription = str("comment_reactions_who"), modifier = Modifier.size(20.dp))
                 }
             }
         }
     }
+    if (showSupport && offer != null && creator != null) SupportArtistDialog(
+        artist = track.user.username.orEmpty(),
+        offer = offer,
+        opening = vm.artistSupport.opening,
+        onPay = { vm.supportArtist(creator, track.id, it) { showSupport = false } },
+        onClose = { showSupport = false },
+        onEmojiOnly = if (free) ({ showSupport = false; vm.reactToTrack(TrackReactions.SUPPORT) }) else null,
+    )
     if (showPeople) {
-        var emoji by remember { mutableStateOf(TrackReactions.EMOJIS.maxBy { reactions.counts[it] ?: 0 }) }
+        var emoji by remember { mutableStateOf(picked ?: reactions.shown.maxBy { reactions.counts[it] ?: 0 }) }
         LaunchedEffect(emoji, reactions.trackId) { reactions.loadPeople(emoji) }
         ReactionPeople(
             emoji = emoji,
             onEmoji = { emoji = it },
+            options = reactions.shown,
             counts = reactions.counts,
             people = reactions.people[emoji],
             myId = vm.currentUserId,
+            onMore = { reactions.loadMorePeople(emoji) },
             onPlay = { vm.playFromComment(it) },
             onRemove = { vm.removeTrackReaction(emoji, it) },
             onClose = { showPeople = false },
@@ -287,15 +330,51 @@ internal fun TrackReactionsRow(vm: PlayerViewModel, modifier: Modifier = Modifie
 }
 
 /**
- * The emoji flies off at every click that [onReact] takes, sent or not: a click made too soon after the last one
- * changes nothing else, and the button would look broken.
+ * How many times each emoji went by while the track played with this row on screen: what others left on the second
+ * being played, as in SoundCloud's own app. Only while someone is looking, and never two in a row, as each one
+ * redraws the window for a second.
  */
 @Composable
-internal fun TrackReactionButton(emoji: String, count: Int, onReact: () -> Boolean) {
+private fun passingReactions(vm: PlayerViewModel): Map<String, Int> {
+    val passed = remember { mutableStateMapOf<String, Int>() }
+    val looking = LocalWindowInfo.current.isWindowFocused
+    if (looking && vm.isPlaying && vm.reactions.trackId == vm.uiCurrentTrack?.id) {
+        LaunchedEffect(vm.reactions.trackId) {
+            var last = Long.MIN_VALUE / 2
+            snapshotFlow { vm.currentPosition / 1000L }.collect { second ->
+                val emoji = vm.reactions.atSecond(second) ?: return@collect
+                if (second in last until last + PASSING_GAP_SECONDS) return@collect
+                last = second
+                passed[emoji] = (passed[emoji] ?: 0) + 1
+            }
+        }
+    }
+    return passed
+}
+
+private const val PASSING_GAP_SECONDS = 4L
+
+/**
+ * The emoji flies off at every click that [onReact] takes, sent or not: a click made too soon after the last one
+ * changes nothing else, and the button would look broken. It also does each time [passing] goes up.
+ */
+@Composable
+internal fun TrackReactionButton(
+    emoji: String,
+    count: Int,
+    tip: String = str("comment_react_with", emoji),
+    passing: Int = 0,
+    onReact: () -> Boolean,
+) {
     val flying = remember { mutableStateListOf<Int>() }
     var clicks by remember { mutableIntStateOf(0) }
+    val shown = remember { intArrayOf(passing) }
+    LaunchedEffect(passing) {
+        if (passing > shown[0] && flying.size < MAX_FLYING_EMOJI) flying += clicks++
+        shown[0] = passing
+    }
     Box(contentAlignment = Alignment.Center) {
-        Tip(str("comment_react_with", emoji)) {
+        Tip(tip) {
             FilledTonalButton(
                 onClick = { if (onReact() && flying.size < MAX_FLYING_EMOJI) flying += clicks++ },
                 shapes = ButtonDefaults.shapes(),
@@ -317,7 +396,7 @@ private const val MAX_FLYING_EMOJI = 8
 private const val FLIGHT_MS = 900
 
 @Composable
-private fun FlyingEmoji(emoji: String, id: Int, onDone: () -> Unit) {
+internal fun FlyingEmoji(emoji: String, id: Int, onDone: () -> Unit) {
     val progress = remember { Animatable(0f) }
     LaunchedEffect(Unit) {
         progress.animateTo(1f, tween(FLIGHT_MS, easing = LinearOutSlowInEasing))
@@ -350,6 +429,9 @@ internal fun ReactionPeople(
     onPlay: (Long) -> Unit,
     onRemove: (TrackReaction) -> Unit,
     onClose: () -> Unit,
+    options: List<String> = TrackReactions.EMOJIS,
+    onMore: () -> Unit = {},
+    onProfile: ((TrackReaction) -> Unit)? = null,
 ) {
     BackHandler(onBack = onClose)
     Dialog(onDismissRequest = onClose) {
@@ -371,15 +453,15 @@ internal fun ReactionPeople(
                     }
                 }
                 ExpressiveConnectedButtonGroup(
-                    options = TrackReactions.EMOJIS,
+                    options = options,
                     selectedOption = emoji,
                     onOptionSelected = onEmoji,
                     fillMaxWidth = true,
                     contentPadding = PaddingValues(horizontal = 8.dp),
                     uncheckedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
                     iconSpacing = 0.dp,
-                    iconProvider = { option -> EmojiImage(option, Modifier.size(20.dp)) },
-                    labelProvider = { option -> counts[option]?.let { Text(it.toString(), maxLines = 1, modifier = Modifier.padding(start = 6.dp)) } },
+                    iconProvider = { option -> if (option != EVERY_EMOJI) EmojiImage(option, Modifier.size(20.dp)) },
+                    labelProvider = { option -> if (option == EVERY_EMOJI) Text(str("messages_filter_all"), maxLines = 1) else counts[option]?.let { Text(it.toString(), maxLines = 1, modifier = Modifier.padding(start = 6.dp)) } },
                 )
                 when {
                     people == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { ContainedLoadingIndicator() }
@@ -388,12 +470,12 @@ internal fun ReactionPeople(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
                     ) {
-                        Box(
+                        if (emoji != EVERY_EMOJI) Box(
                             Modifier.size(96.dp).background(MaterialTheme.colorScheme.secondaryContainer, MaterialShapes.Cookie9Sided.toShape()),
                             contentAlignment = Alignment.Center,
                         ) { EmojiImage(emoji, Modifier.size(48.dp)) }
-                        EmojiText(
-                            str("player_no_reactions_for_emoji", emoji),
+                        if (emoji != EVERY_EMOJI) EmojiText(
+                            str(if (onProfile == null) "player_no_reactions_for_emoji" else "repost_no_reactions_for_emoji", emoji),
                             emoji,
                             style = MaterialTheme.typography.bodyLarge,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -407,7 +489,8 @@ internal fun ReactionPeople(
                         itemsIndexed(people) { index, person ->
                             val top = if (index == 0) 20.dp else 4.dp
                             val bottom = if (index == people.lastIndex) 20.dp else 4.dp
-                            ReactionPerson(person, isMine = person.userId != 0L && person.userId == myId, RoundedCornerShape(top, top, bottom, bottom), onPlay, onRemove)
+                            if (index == people.lastIndex) LaunchedEffect(people.size) { onMore() }
+                            ReactionPerson(person, isMine = person.userId != 0L && person.userId == myId, emoji == EVERY_EMOJI, RoundedCornerShape(top, top, bottom, bottom), onPlay, onRemove, onProfile)
                         }
                     }
                 }
@@ -417,9 +500,9 @@ internal fun ReactionPeople(
 }
 
 @Composable
-private fun ReactionPerson(person: TrackReaction, isMine: Boolean, shape: Shape, onPlay: (Long) -> Unit, onRemove: (TrackReaction) -> Unit) {
+private fun ReactionPerson(person: TrackReaction, isMine: Boolean, showEmoji: Boolean, shape: Shape, onPlay: (Long) -> Unit, onRemove: (TrackReaction) -> Unit, onProfile: ((TrackReaction) -> Unit)?) {
     val at = person.second * 1000L
-    Surface(onClick = { onPlay(at) }, shape = shape, color = MaterialTheme.colorScheme.surfaceContainerHighest) {
+    Surface(onClick = { if (onProfile != null) onProfile(person) else onPlay(at) }, shape = shape, color = MaterialTheme.colorScheme.surfaceContainerHighest) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -433,15 +516,85 @@ private fun ReactionPerson(person: TrackReaction, isMine: Boolean, shape: Shape,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
+            if (showEmoji && person.emoji != null) EmojiImage(person.emoji, Modifier.size(20.dp))
             if (isMine) {
                 SmallAction(Icons.Rounded.DeleteOutline, str("player_delete_my_reaction"), MaterialTheme.colorScheme.error) { onRemove(person) }
             }
-            Text(
+            if (onProfile == null) Text(
                 makeTimeString(at),
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onPrimaryContainer,
                 modifier = Modifier.background(MaterialTheme.colorScheme.primaryContainer, CircleShape).padding(horizontal = 10.dp, vertical = 4.dp),
             )
+        }
+    }
+}
+
+/** The tab of [ReactionPeople] that lists people whatever they left. */
+private const val EVERY_EMOJI = ""
+
+/** The emoji of a repost: a click leaves one, or takes it back. */
+@Composable
+internal fun RepostReactionsRow(vm: PlayerViewModel, repost: Repost, loaded: RepostEmoji, modifier: Modifier = Modifier) {
+    val now = vm.repostReactions.of(repost, loaded)
+    var showPeople by remember { mutableStateOf(false) }
+    RepostEmojiRow(now, onEmoji = { vm.toggleRepostReaction(repost, loaded, it) }, onPeople = { showPeople = true }, modifier)
+    if (showPeople) {
+        val options = listOf(EVERY_EMOJI) + TrackReactions.EMOJIS + (now.counts.keys - TrackReactions.EMOJIS.toSet())
+        var emoji by remember { mutableStateOf(EVERY_EMOJI) }
+        val people by produceState<List<TrackReaction>?>(null, emoji, now) {
+            value = null
+            value = vm.repostReactions.people(repost, emoji.takeIf { it != EVERY_EMOJI }).orEmpty()
+        }
+        ReactionPeople(
+            emoji = emoji,
+            onEmoji = { emoji = it },
+            counts = now.counts,
+            people = people,
+            myId = vm.currentUserId,
+            onPlay = {},
+            onRemove = { person -> (person.emoji ?: emoji).let { if (it in now.mine) vm.toggleRepostReaction(repost, loaded, it) } },
+            onClose = { showPeople = false },
+            options = options,
+            onProfile = {
+                showPeople = false
+                vm.navigateToPlaylistId = "profile:${it.userId}"
+            },
+        )
+    }
+}
+
+@Composable
+internal fun RepostEmojiRow(now: RepostEmoji, onEmoji: (String) -> Unit, onPeople: () -> Unit, modifier: Modifier = Modifier) {
+    val scheme = MaterialTheme.colorScheme
+    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        TrackReactions.EMOJIS.forEach { emoji ->
+            val mine = emoji in now.mine
+            Tip(str(if (mine) "player_delete_my_reaction" else "repost_react_with", emoji)) {
+                FilledTonalButton(
+                    onClick = { onEmoji(emoji) },
+                    shapes = ButtonDefaults.shapes(),
+                    colors = ButtonDefaults.filledTonalButtonColors(
+                        containerColor = if (mine) scheme.primaryContainer else scheme.surfaceContainerHigh,
+                        contentColor = if (mine) scheme.onPrimaryContainer else scheme.onSurfaceVariant,
+                    ),
+                    contentPadding = PaddingValues(horizontal = 10.dp),
+                    modifier = Modifier.height(32.dp).widthIn(min = 38.dp),
+                ) {
+                    EmojiImage(emoji, Modifier.size(18.dp))
+                    now.counts[emoji]?.let {
+                        Spacer(Modifier.width(4.dp))
+                        Text(it.toString(), style = MaterialTheme.typography.labelMedium, maxLines = 1)
+                    }
+                }
+            }
+        }
+        if (now.counts.isNotEmpty()) {
+            Tip(str("comment_reactions_who")) {
+                IconButton(onClick = onPeople, shapes = IconButtonDefaults.shapes(), modifier = Modifier.size(32.dp)) {
+                    Icon(Icons.Rounded.Groups, contentDescription = str("comment_reactions_who"), modifier = Modifier.size(18.dp))
+                }
+            }
         }
     }
 }

@@ -1,7 +1,17 @@
+import com.alananasss.kittytune.ui.player.PassingMomentRow
+import com.alananasss.kittytune.ui.player.PassingComment
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.Alignment
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -29,7 +39,10 @@ import com.alananasss.kittytune.ui.main.CommentActionGroups
 import com.alananasss.kittytune.ui.main.ConfirmCommentAction
 import com.alananasss.kittytune.ui.main.ReactionPeople
 import com.alananasss.kittytune.ui.main.TrackReactionButton
+import com.alananasss.kittytune.ui.main.RepostEmojiRow
+import com.alananasss.kittytune.ui.player.RepostEmoji
 import com.alananasss.kittytune.ui.player.TrackReaction
+import com.alananasss.kittytune.ui.player.TrackReactions
 import com.alananasss.kittytune.ui.profile.RightPanelSettingsPage
 import com.alananasss.kittytune.ui.theme.SoundTuneTheme
 import java.io.File
@@ -145,6 +158,40 @@ class CommentPopupsRenderTest {
             .mapIndexed { i, (name, second) -> TrackReaction(i + 1L, name, null, second) }
         draw("reactions", "fr") { ReactionPeople("🥹", {}, mapOf("🔥" to 5, "🥹" to 4), people, 4L, {}, {}, {}) }
         draw("reactions-none", "fr") { ReactionPeople("👏", {}, mapOf("🔥" to 5), emptyList(), 4L, {}, {}, {}) }
+    }
+
+    @Test
+    fun `reactions of a repost, and emoji there is no artwork for`() {
+        val people = listOf("smokeditall", "moi").mapIndexed { i, name -> TrackReaction(i + 1L, name, null, 0) }
+        draw("reactions-more", "fr") {
+            ReactionPeople("💸", {}, mapOf("🔥" to 5, "🥹" to 14, "🐸" to 3, "💸" to 2), people, 2L, {}, {}, {}, options = TrackReactions.EMOJIS + "🐸" + "💸", onProfile = {})
+        }
+        draw("reactions-all", "fr") {
+            ReactionPeople("", {}, mapOf("🔥" to 1, "🥹" to 1), people.zip(listOf("🔥", "🥹")) { p, e -> p.copy(emoji = e) }, 2L, {}, {}, {}, options = listOf("") + TrackReactions.EMOJIS, onProfile = {})
+        }
+        draw("reactions-repost", "fr") {
+            Column(Modifier.padding(40.dp).width(212.dp)) {
+                RepostEmojiRow(RepostEmoji(), {}, {})
+                RepostEmojiRow(RepostEmoji(mapOf("🔥" to 12, "👏" to 3, "🥹" to 104), setOf("🔥")), {}, {}, Modifier.padding(top = 20.dp))
+            }
+        }
+    }
+
+    @Test
+    fun `a comment and an emoji pass over the cover`() = draw("passing", "fr") {
+        Box(Modifier.padding(40.dp).size(420.dp).background(Color(0xFF7A4A2A)), contentAlignment = Alignment.BottomCenter) {
+            PassingMomentRow(
+                PassingComment(1, 1, "cette transition est vraiment incroyable, je l’écoute en boucle depuis ce matin", 5, null),
+                remember { mutableStateListOf(0 to "🔥") }, {}, Modifier.fillMaxWidth().padding(14.dp),
+            )
+        }
+    }
+
+    @Test
+    fun `how much to give an artist`() = draw("support", "fr") {
+        com.alananasss.kittytune.ui.main.SupportArtistDialog(
+            "Mitski", com.alananasss.kittytune.ui.player.SupportOffer("EUR", listOf(500, 1000, 2500, 5000, 10000), 100, 10000), opening = false, onPay = {}, onClose = {}, onEmojiOnly = {},
+        )
     }
 
     private companion object {

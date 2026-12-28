@@ -41,6 +41,15 @@ class LinuxOAuthCallbackTest {
         }
     }
 
+    @Test fun `the end of a payment page comes back whole`() {
+        withCallback(listOf("data64", "sessionResult")) { run, requests ->
+            val uri = "soundcloud://creator-commerce/soundcloud:users:7/donation/checkout-completed?source=player&sessionId=CS1&sessionResult=a%2Bb%3D"
+            run(uri)
+            assertEquals(uri, requests.poll(2, TimeUnit.SECONDS))
+            assertEquals("a+b=", com.alananasss.kittytune.ui.player.supportReturnOf(uri)?.result)
+        }
+    }
+
     @Test fun `desktop callbacks can use curl outside the browser PATH`() {
         val curlName = if (System.getProperty("os.name").startsWith("Windows")) "curl.exe" else "curl"
         val curl = System.getProperty("kittytune.test.curlExecutable") ?: System.getenv("PATH")

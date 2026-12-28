@@ -34,8 +34,9 @@ fun Activity.sentence(): String {
     }
 }
 
-/** A reaction's name as its emoji; SoundCloud names them, the app draws them. */
+/** The emoji of a reaction, which SoundCloud gives by its code points; the names are for older ones. */
 fun reactionEmoji(reaction: String?): String {
+    com.alananasss.kittytune.ui.player.emojiOfReaction(reaction)?.let { return it }
     val r = reaction.orEmpty().lowercase()
     return when {
         "fire" in r -> "🔥"

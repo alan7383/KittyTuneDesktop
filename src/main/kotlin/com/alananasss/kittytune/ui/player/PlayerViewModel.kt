@@ -903,6 +903,39 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
 
     var replyingToComment by mutableStateOf<Comment?>(null)
     val reactions = TrackReactions(viewModelScope, api)
+    val repostReactions = RepostReactions(viewModelScope, api)
+    val playingMoments = PlayingMoments(viewModelScope, api)
+    @Volatile
+    private var pendingSupport: PendingSupport? = null
+    val artistSupport: ArtistSupport = ArtistSupport(
+        viewModelScope, api,
+        openPage = ::openSupportPage,
+        pending = { pendingSupport },
+        keepPending = { pendingSupport = it },
+        onEnd = { end ->
+            val text = when (end) {
+                ArtistSupport.Outcome.NOT_OPENED -> "error_generic"
+                ArtistSupport.Outcome.PAID -> "support_thanks"
+                ArtistSupport.Outcome.NOT_PAID -> "support_not_paid"
+                ArtistSupport.Outcome.FAILED -> "support_unchecked"
+            }
+            com.alananasss.kittytune.core.Toaster.show(com.alananasss.kittytune.core.str(text))
+            if (reactions.trackId > 0L) reactions.load(reactions.trackId)
+        },
+    )
+
+    private fun openSupportPage(url: String) {
+        viewModelScope.launch(Dispatchers.IO) {
+            com.alananasss.kittytune.ui.musicimport.MusicApiAuthLauncher.openSupportPage(url, artistSupport::onReturn)
+        }
+    }
+
+    /** Opens the payment page for [amount], unless signed out. The emoji goes on the second being played, as [reactToTrack]'s do. */
+    fun supportArtist(creatorId: Long, trackId: Long, amount: Int, onOpened: () -> Unit) {
+        if (!requireSignedInForCommentAction()) return
+        val second = if (trackId > 0L && trackId == uiCurrentTrack?.id) (currentPosition / 1000L).coerceAtLeast(0L) else 0L
+        artistSupport.pay(PendingSupport(creatorId, trackId, second), amount, onOpened)
+    }
 
     private var _showAddToPlaylistSheet by mutableStateOf(false)
     var showAddToPlaylistSheet: Boolean
@@ -5383,6 +5416,11 @@ query CommentsWithReactions(
         return true
     }
 
+    fun toggleRepostReaction(repost: Repost, loaded: RepostEmoji, emoji: String) {
+        if (!requireSignedInForCommentAction()) return
+        repostReactions.toggle(repost, loaded, emoji) { com.alananasss.kittytune.core.Toaster.show(commentErrorText(classifySoundCloudCommentError(it, null))) }
+    }
+
     fun removeTrackReaction(emoji: String, reaction: TrackReaction) {
         if (!requireSignedInForCommentAction()) return
         reactions.remove(emoji, reaction) { setCommentActionError(classifySoundCloudCommentError(it, commentPageTrack)) }
@@ -7187,6 +7225,20 @@ query CommentsWithReactions(
     fun updateFullPlayerShowSourceLogo(enabled: Boolean) {
         fullPlayerShowSourceLogo = enabled
         com.alananasss.kittytune.core.Prefs.putBoolean(KEY_FULL_PLAYER_SHOW_SOURCE_LOGO, enabled)
+    }
+
+    /** Comments and emoji going by over the cover of the full screen. */
+    var fullPlayerShowMoments by mutableStateOf(com.alananasss.kittytune.core.Prefs.getBoolean(KEY_FULL_PLAYER_SHOW_MOMENTS, true))
+        private set
+
+    fun updateFullPlayerShowMoments(enabled: Boolean) {
+        fullPlayerShowMoments = enabled
+        com.alananasss.kittytune.core.Prefs.putBoolean(KEY_FULL_PLAYER_SHOW_MOMENTS, enabled)
+    }
+
+    fun loadPlayingMoments(track: Track?) {
+        loadBlockedUsers()
+        playingMoments.load(track)
     }
 
     fun updateFullPlayerShowCodec(enabled: Boolean) {
@@ -9766,3 +9818,4 @@ query CommentsWithReactions(
 private const val KEY_FULL_PLAYER_MATERIAL_APP_COLORS = "full_player_material_app_colors"
 private const val KEY_FULL_PLAYER_SHOW_SOURCE_LOGO = "full_player_show_source_logo"
 private const val KEY_FULL_PLAYER_SHOW_CODEC = "full_player_show_codec"
+private const val KEY_FULL_PLAYER_SHOW_MOMENTS = "full_player_show_moments"

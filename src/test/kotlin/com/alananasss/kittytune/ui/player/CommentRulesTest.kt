@@ -85,12 +85,14 @@ class CommentRulesTest {
 
     @Test
     fun `reactions are read by emoji, with who left them and when`() {
-        assertEquals("sc:interactiontypevalue:2764", "❤️".reactionUrn())
-        assertEquals("sc:interactiontypevalue:1f525", "🔥".reactionUrn())
+        assertEquals(
+            listOf("sc:interactiontypevalue:1f525", "sc:interactiontypevalue:1f44f", "sc:interactiontypevalue:1f979"),
+            TrackReactions.EMOJIS.map { it.reactionUrn() },
+        )
         fun json(text: String) = com.google.gson.JsonParser.parseString(text).asJsonObject
         val counts = json("""{"data":{"interactionCountsByParent":{"interactionCounts":[{"count":3,"interactionTypeValueUrn":"sc:interactiontypevalue:1f525"},
-            {"count":2,"interactionTypeValueUrn":"sc:interactiontypevalue:2764"},{"count":0,"interactionTypeValueUrn":"sc:interactiontypevalue:1f44f"}]}}}""")
-        assertEquals(mapOf("🔥" to 3, "❤️" to 2), counts.reactionCounts())
+            {"count":2,"interactionTypeValueUrn":"sc:interactiontypevalue:1f979"},{"count":0,"interactionTypeValueUrn":"sc:interactiontypevalue:1f44f"}]}}}""")
+        assertEquals(mapOf("🔥" to 3, "🥹" to 2), counts.reactionCounts())
         val people = json("""{"data":{"parentInteractions":{"interactions":[{"targetUrn":"ts:73",
             "user":{"urn":"soundcloud:users:5","username":"kit","userAvatarUrlTemplate":"https://i/a-{size}.jpg"}},
             {"targetUrn":"soundcloud:tracks:1#secondsTimestamp=12","user":{"urn":"soundcloud:users:6","username":"old"}}]}}}""")
@@ -99,5 +101,23 @@ class CommentRulesTest {
             people.reactionPeople(),
         )
         assertEquals(emptyMap<String, Int>(), json("""{"errors":[{"message":"no"}]}""").reactionCounts())
+    }
+
+    @Test
+    fun `a comment goes by at its moment and stays long enough to read`() {
+        val answer = com.google.gson.JsonParser.parseString("""{"data":{"trackComments":{"comments":[
+            {"urn":"soundcloud:comments:3","body":"second","trackTime":12000,"user":{"urn":"soundcloud:users:8","userAvatarUrlTemplate":"https://i/a-{size}.jpg"}},
+            {"urn":"soundcloud:comments:2","body":" first\n line ","trackTime":10000,"user":null},
+            {"urn":"soundcloud:comments:1","body":"no moment","trackTime":0,"user":null},{"urn":"soundcloud:comments:4","body":"  ","trackTime":9000}]}}}""").asJsonObject
+        val all = answer.passingComments()
+        assertEquals(listOf("first line", "second"), all.map { it.text })
+        assertEquals("https://i/a-t50x50.jpg", all[1].avatarUrl)
+        val (first, second) = all
+        assertEquals(null, all.passingAt(9_500, null))
+        assertEquals(first, all.passingAt(10_000, null))
+        assertEquals(first, all.passingAt(12_500, first))
+        assertEquals(null, all.passingAt(14_500, first))
+        assertEquals(second, all.passingAt(12_500, null))
+        assertEquals(null, all.passingAt(60_000, first))
     }
 }

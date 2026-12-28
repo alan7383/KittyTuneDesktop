@@ -50,6 +50,16 @@ object MusicApiAuthLauncher {
         openUrl(authUrl(platform))
     }
 
+    @Volatile
+    private var onSupportReturn: ((String) -> Boolean)? = null
+
+    /** Opens SoundCloud's page for supporting an artist, whose end is another `soundcloud://` link: [onReturn] says whether one was it. Slow: not for the UI thread. */
+    fun openSupportPage(url: String, onReturn: (String) -> Boolean) {
+        onSupportReturn = onReturn
+        ensureServerAndHandler()
+        openUrl(url)
+    }
+
     private fun ensureServerAndHandler() {
         if (server == null) {
             startCallbackServer()
@@ -92,6 +102,12 @@ object MusicApiAuthLauncher {
                     }
                 }
 
+                if (exchange.requestMethod.equals("POST", ignoreCase = true) && url.startsWith("soundcloud://creator-commerce/")) {
+                    if (onSupportReturn?.invoke(url) == true) {
+                        onSupportReturn = null
+                        scheduleStop()
+                    }
+                }
                 extractData64(url)?.let { data64 ->
                     MusicApiAuth.fromData64(data64)?.let { auth ->
                         MusicImportCoordinator.deliverAuth(auth)
@@ -196,7 +212,7 @@ object MusicApiAuthLauncher {
     private fun registerLinuxHandler(appDir: File) {
         val actualPort = (server?.address as? InetSocketAddress)?.port ?: CALLBACK_PORT
         val shellFile = File(appDir, "soundcloud_handler.sh")
-        shellFile.writeText(linuxOAuthCallbackScript(actualPort, listOf("data64")))
+        shellFile.writeText(linuxOAuthCallbackScript(actualPort, listOf("data64", "sessionResult")))
         shellFile.setExecutable(true)
 
         val mimeDir = File(System.getProperty("user.home"), ".local/share/applications")
@@ -229,7 +245,7 @@ object MusicApiAuthLauncher {
         val vbsContent = buildString {
             append("If WScript.Arguments.Count > 0 Then\r\n")
             append("  url = WScript.Arguments(0)\r\n")
-            append("  If InStr(url, \"data64=\") > 0 Then\r\n")
+            append("  If InStr(url, \"data64=\") > 0 Or InStr(url, \"sessionResult=\") > 0 Then\r\n")
             append("    Dim fso, port\r\n")
             append("    Set fso = CreateObject(\"Scripting.FileSystemObject\")\r\n")
             append("    port = Trim(fso.OpenTextFile(\"$portFilePath\", 1).ReadAll())\r\n")
@@ -269,7 +285,7 @@ object MusicApiAuthLauncher {
         // and forwards it to the local callback server.
         val appleScriptSource = buildString {
             append("on open location this_URL\n")
-            append("    if this_URL contains \"data64=\" then\n")
+            append("    if this_URL contains \"data64=\" or this_URL contains \"sessionResult=\" then\n")
             append("        do shell script \"curl -s -X POST 'http://127.0.0.1:$actualPort/callback' -d \" & quoted form of this_URL\n")
             append("    end if\n")
             append("end open location\n")
