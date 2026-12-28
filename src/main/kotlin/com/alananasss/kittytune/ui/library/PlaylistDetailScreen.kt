@@ -139,7 +139,14 @@ private val PLAYS_COLUMN_WIDTH = 96.dp
 
 /** Contextual search hint key for [PlaylistDetailScreen] (#47): Liked Tracks uses its own label. */
 internal fun playlistSearchHintKey(playlistId: String): String =
-    if (playlistId == "likes") "search_liked_tracks_hint" else "search_playlist_hint"
+    when (playlistId) {
+        "likes" -> "search_liked_tracks_hint"
+        "downloads" -> "downloads_search_hint"
+        else -> "search_playlist_hint"
+    }
+
+/** What the pages that are not the downloads see of them. */
+private val NO_DOWNLOADS = DownloadsView(emptyList(), emptyList(), false, DownloadsState.EMPTY, emptyMap())
 
 /** Formats an API date ("2022-10-04T21:58:09Z" or "2022/10/04 21:58:09 +0000") as "dd MMM yyyy". */
 internal fun formatApiDate(raw: String?): String {
@@ -517,7 +524,13 @@ fun PlaylistDetailScreen(
         playlistSearchQuery = ""
         focusManager.clearFocus()
     }
-    var playlistSortBy by remember { mutableStateOf(TrackSortBy.FIRST_ADDED) }
+    var playlistSortBy by remember(playlistId) {
+        mutableStateOf(if (playlistId == "downloads") DownloadsChoices.sort() else TrackSortBy.FIRST_ADDED)
+    }
+    var downloadsFilter by remember(playlistId) { mutableStateOf(DownloadsChoices.filter()) }
+    // Closed every time the page opens, like the vibes of the likes.
+    var showDownloadsFilter by remember(playlistId) { mutableStateOf(false) }
+    val chooseDownloadsFilter: (DownloadsFilter) -> Unit = { downloadsFilter = it; DownloadsChoices.save(it) }
 
     val listState = rememberLazyListState()
 
@@ -640,7 +653,19 @@ fun PlaylistDetailScreen(
         if (rawTracks.isNotEmpty()) AlbumResolver.prefetchFromDb(rawTracks)
     }
 
-    val tracksToDisplay = if (playlistSearchQuery.isEmpty() && playlistSortBy == TrackSortBy.FIRST_ADDED) {
+    val downloadedLikes = if (playlistId != "downloads") 0 else remember(likedTracksRepo, downloadedIds) { likedTracksRepo.count { it.id in downloadedIds } }
+    val likesTitle = str("lib_liked_tracks")
+    // A page of downloads shows playlists too, so what it keeps is worked out apart from the plain lists.
+    val downloads by remember(playlistId, rawTracks, downloadedPlaylists, downloadedLikes, likesTitle) {
+        derivedStateOf {
+            if (playlistId != "downloads") NO_DOWNLOADS
+            else downloadsView(rawTracks, downloadedPlaylists, downloadedLikes, likesTitle, downloadsFilter, playlistSearchQuery, playlistSortBy)
+        }
+    }
+
+    val tracksToDisplay = if (playlistId == "downloads") {
+        downloads.tracks
+    } else if (playlistSearchQuery.isEmpty() && playlistSortBy == TrackSortBy.FIRST_ADDED) {
         vibeTracks
     } else {
         val filtered = vibeTracks.filter {
@@ -1208,7 +1233,9 @@ fun PlaylistDetailScreen(
                             calculatedArtworkUrl = local.localCoverPath,
                             trackCount = realDownloadedCount,
                             user = User(0, local.artist, null),
-                            tracks = null
+                            tracks = null,
+                            isAlbum = local.isAlbum,
+                            permalinkUrl = local.permalinkUrl,
                         )
                     })
                     val allDownloadedTracks = db.getAllTracksList().filter { it.localAudioPath.isNotEmpty() }
@@ -1949,7 +1976,9 @@ fun PlaylistDetailScreen(
                             Spacer(Modifier.height(2.dp))
                         }
 
-                        val totalDurationMs = tracksToDisplay.sumOf { it.effectiveFullDurationMs ?: it.durationMs ?: 0L }
+                        // The page of downloads says what there is in all, whatever its filter leaves.
+                        val countedTracks = if (playlistId == "downloads") rawTracks else tracksToDisplay
+                        val totalDurationMs = countedTracks.sumOf { it.effectiveFullDurationMs ?: it.durationMs ?: 0L }
                         val durationText = formatPlaylistTotalDuration(totalDurationMs)
 
                         val trackCountText = when {
@@ -1966,7 +1995,7 @@ fun PlaylistDetailScreen(
                             isSpotifyRadioRoute -> str("radio") + " • Spotify"
                             isLoading && playlistId != "likes" -> "..."
                             else -> {
-                                val count = tracksToDisplay.size
+                                val count = countedTracks.size
                                 if (count == 0 && playlistSearchQuery.isNotEmpty()) {
                                     str("no_tracks_found_filter")
                                 } else {
@@ -2157,7 +2186,7 @@ fun PlaylistDetailScreen(
                                             trackCount = tracks.size,
                                             user = playlistUser,
                                             tracks = null,
-                                            permalinkUrl = playlistPermalinkUrl,
+                                            permalinkUrl = playlistPermalinkUrl ?: shareUrl.takeIf { "-stations:" in it },
                                             urn = playlistUrn,
                                             isAlbum = isAlbum
                                         )
@@ -2376,47 +2405,6 @@ fun PlaylistDetailScreen(
                 }
             }
 
-            // -------- "downloads" root: playlist grid section
-            if (playlistId == "downloads" && downloadedPlaylists.isNotEmpty()) {
-                item {
-                    Text(
-                        str("lib_playlists"),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp)
-                    )
-                }
-                val chunkedPlaylists = downloadedPlaylists.chunked(4)
-                items(chunkedPlaylists.size) { index ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-                        horizontalArrangement = Arrangement.spacedBy(16.dp)
-                    ) {
-                        for (playlist in chunkedPlaylists[index]) {
-                            Box(modifier = Modifier.weight(1f)) {
-                                PlaylistSquareCard(playlist, onOptions = { playerViewModel.showPlaylistOptions(playlist) }) {
-                                    val id = if (playlist.id < 0) "local_playlist:${playlist.id}" else playlist.id.toString()
-                                    onNavigate("downloaded_section:$id")
-                                }
-                            }
-                        }
-                        repeat(4 - chunkedPlaylists[index].size) { Spacer(modifier = Modifier.weight(1f)) }
-                    }
-                }
-                if (tracksToDisplay.isNotEmpty()) {
-                    item {
-                        Text(
-                            str("profile_tracks"),
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp)
-                        )
-                    }
-                }
-            }
-
             // -------- track list
             if (isLoading && playlistId != "likes") {
                 item(key = "tracks_shimmer") {
@@ -2448,7 +2436,7 @@ fun PlaylistDetailScreen(
                             }
                         }
                     }
-                    if (rawTracks.isNotEmpty()) {
+                    if (rawTracks.isNotEmpty() || playlistId == "downloads") {
                         item(key = "search_and_sort") {
                             Row(
                                 modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 4.dp),
@@ -2486,6 +2474,7 @@ fun PlaylistDetailScreen(
                                 // The same buttons every list's sort and view use: the icon of what is chosen, its name
                                 // in the tooltip, the options with their icons in the menu (issue #66).
                                 if (vibeChoices.isNotEmpty()) LikesVibeButton(showVibes, selectedChoice, onToggle = { showVibes = !showVibes })
+                                if (playlistId == "downloads") DownloadsFilterButton(showDownloadsFilter, downloadsFilter, onToggle = { showDownloadsFilter = !showDownloadsFilter })
                                 val sortOptions = listOf(
                                     Triple(TrackSortBy.FIRST_ADDED, str("sort_first_added"), Icons.Rounded.ArrowUpward),
                                     Triple(TrackSortBy.RECENTLY_ADDED, str("sort_recently_added"), Icons.Rounded.ArrowDownward),
@@ -2495,7 +2484,10 @@ fun PlaylistDetailScreen(
                                 com.alananasss.kittytune.ui.common.IconChoiceButton(
                                     options = sortOptions,
                                     selected = sortOptions.firstOrNull { it.first == playlistSortBy } ?: sortOptions.first(),
-                                    onSelect = { playlistSortBy = it.first },
+                                    onSelect = {
+                                        playlistSortBy = it.first
+                                        if (playlistId == "downloads") DownloadsChoices.save(it.first)
+                                    },
                                     icon = { it.third },
                                     label = { it.second },
                                     tooltip = { str("lib_sort_by_title") + ": " + it.second },
@@ -2516,13 +2508,67 @@ fun PlaylistDetailScreen(
                             }
                             Spacer(Modifier.height(8.dp))
                         }
+                        if (playlistId == "downloads") {
+                            item(key = "downloads_filter") {
+                                DownloadsFilterPanel(showDownloadsFilter, downloadsFilter, downloads.counts, chooseDownloadsFilter, Modifier.padding(horizontal = 24.dp))
+                            }
+                            if (downloads.state == DownloadsState.NOTHING_OF_KIND) {
+                                item(key = "downloads_nothing") { DownloadsFilteredNote(downloadsFilter, nothing = true, onClear = { chooseDownloadsFilter(DownloadsFilter.ALL) }) }
+                            }
+                        }
                         if (vibeChoices.isNotEmpty()) {
                             item(key = "likes_vibes") {
                                 LikesVibePanel(showVibes, vibeChoices, selectedVibeId, { selectedVibeId = it }, Modifier.padding(horizontal = 24.dp))
                             }
                         }
-                        if (tracksToDisplay.isEmpty() && playlistSearchQuery.isNotEmpty()) {
+                        if (if (playlistId == "downloads") downloads.state == DownloadsState.NO_RESULTS else tracksToDisplay.isEmpty() && playlistSearchQuery.isNotEmpty()) {
                             item { EmptyPlaylistView(playlistId = playlistId, isUserCreated = isUserCreated, isEmptySearch = true) }
+                        }
+                    }
+
+                    // -------- "downloads" root: the liked songs, then the playlist grid
+                    if (playlistId == "downloads" && downloads.showLikes) {
+                        item(key = "downloaded_likes") {
+                            DownloadedLikesRow(pluralStr("playlist_num_tracks", downloadedLikes), { onNavigate("likes") }, Modifier.padding(horizontal = 24.dp).padding(top = 4.dp, bottom = 12.dp))
+                        }
+                    }
+                    if (playlistId == "downloads" && downloads.playlists.isNotEmpty()) {
+                        item {
+                            Text(
+                                str(if (downloadsFilter == DownloadsFilter.ALL) "lib_playlists" else downloadsFilter.label),
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp)
+                            )
+                        }
+                        val chunkedPlaylists = downloads.playlists.chunked(4)
+                        items(chunkedPlaylists.size) { index ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                                horizontalArrangement = Arrangement.spacedBy(16.dp)
+                            ) {
+                                for (playlist in chunkedPlaylists[index]) {
+                                    Box(modifier = Modifier.weight(1f)) {
+                                        PlaylistSquareCard(playlist, onOptions = { playerViewModel.showPlaylistOptions(playlist) }) {
+                                            val id = if (playlist.id < 0) "local_playlist:${playlist.id}" else playlist.id.toString()
+                                            onNavigate("downloaded_section:$id")
+                                        }
+                                    }
+                                }
+                                repeat(4 - chunkedPlaylists[index].size) { Spacer(modifier = Modifier.weight(1f)) }
+                            }
+                        }
+                        if (tracksToDisplay.isNotEmpty()) {
+                            item {
+                                Text(
+                                    str("profile_tracks"),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp)
+                                )
+                            }
                         }
                     }
 
@@ -2645,6 +2691,9 @@ fun PlaylistDetailScreen(
                             }
                             }
                         }
+                    }
+                    if (playlistId == "downloads" && downloadsFilter != DownloadsFilter.ALL && downloads.state == DownloadsState.CONTENT) {
+                        item(key = "downloads_filtered") { DownloadsFilteredNote(downloadsFilter, nothing = false, onClear = { chooseDownloadsFilter(DownloadsFilter.ALL) }) }
                     }
                     if (isUserCreated && !isLocalPlaylist && !isAlbum && !isDownloadedView && currentIdLong > 0 &&
                         playlistSearchQuery.isBlank() && tracksToDisplay.isNotEmpty() && playerViewModel.currentUserId != 0L

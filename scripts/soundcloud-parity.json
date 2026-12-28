@@ -129,12 +129,156 @@
       "name": "Tendances dans la recherche",
       "desktop": "::mixed-selections/trending|TrendingInSearch",
       "android": "::mixed-selections/trending|TrendingInSearch",
-      "note": "Encore éteint chez SoundCloud."
+      "note": "Derrière un interrupteur, éteint par défaut dans l'APK."
     },
     {
       "name": "Copier une playlist",
       "desktop": "::playlists/[^\"]*/copy",
       "android": "::playlists/[^\"]*/copy"
+    },
+    {
+      "name": "Suggestions pendant la saisie : vos likes d'abord",
+      "desktop": "::SearchSuggestions",
+      "android": "::SearchSuggestions",
+      "note": "Avant de valider : jusqu'à 3 résultats parmi vos likes, abonnements, titres et playlists."
+    },
+    {
+      "name": "Recherches proposées pendant la saisie",
+      "desktop": "::search/autocomplete",
+      "android": "::search/autocomplete",
+      "note": "Sous vos likes : 9 propositions envoyées par SoundCloud."
+    },
+    {
+      "name": "Page « Ajouter de la musique » d'une playlist",
+      "desktop": "::AddMusicTo",
+      "android": "::AddMusicTo",
+      "note": "Trois onglets : recommandés, aimés, historique. Nous n'avons que les suggestions sous la playlist."
+    },
+    {
+      "name": "Annuler le retrait d'un titre d'une playlist",
+      "desktop": "::undoTrackRemoval",
+      "android": "::undoTrackRemoval",
+      "note": "Un bouton « Annuler » juste après le retrait."
+    },
+    {
+      "name": "Tri retenu pour chaque playlist",
+      "desktop": "::PlaylistSortStore",
+      "android": "::PlaylistSortStore",
+      "note": "Chez nous, le tri revient au départ à chaque ouverture."
+    },
+    {
+      "name": "Autres playlists et albums de la même personne",
+      "desktop": "::OtherPlaylistsOf",
+      "android": "::OtherPlaylistsOf",
+      "note": "En bas de la page d'une playlist ou d'un album."
+    },
+    {
+      "name": "Pochette de playlist envoyée à SoundCloud",
+      "desktop": "data/DownloadManager::uploadPlaylistArtwork",
+      "android": "data/DownloadManager::uploadPlaylistArtwork",
+      "note": "Sur desktop, la nouvelle pochette reste sur l'ordinateur."
+    },
+    {
+      "name": "Modifier la légende d'un repost",
+      "desktop": "::editRepostCaption",
+      "android": "::editRepostCaption",
+      "note": "On peut écrire une légende en repostant, pas la changer après."
+    },
+    {
+      "name": "Joindre un titre ou une playlist depuis une conversation",
+      "desktop": "ui/messages/::AttachmentPicker",
+      "android": "ui/messages/::AttachmentPicker",
+      "note": "Chez nous, l'envoi part du menu d'un titre, pas de la conversation."
+    },
+    {
+      "name": "Brouillon de message gardé",
+      "desktop": "::MessageDrafts",
+      "android": "::MessageDrafts",
+      "note": "Le texte commencé est retrouvé en revenant dans la conversation."
+    },
+    {
+      "name": "Statistiques depuis le menu de ses propres titres",
+      "desktop": "::menu_track_insights",
+      "android": "::menu_track_insights",
+      "note": "Elles existent dans l'Artist Studio, sans raccourci dans le menu."
+    },
+    {
+      "name": "Partager son rang de top fan",
+      "desktop": "::ShareFanRank",
+      "android": "::ShareFanRank",
+      "note": "Une image « Top fan » ou « First fan » avec le nombre d'écoutes."
+    },
+    {
+      "name": "Proposer de suivre ou de partager après un like",
+      "desktop": "::AfterLikeNotice",
+      "android": "::AfterLikeNotice",
+      "note": "Un petit message après le like. À garder discret."
+    },
+    {
+      "name": "Téléchargement automatique des likes et playlists",
+      "desktop": "::AutoDownloadLibrary",
+      "android": "::AutoDownloadLibrary",
+      "note": "Les nouveaux likes se téléchargent tout seuls."
+    },
+    {
+      "name": "Limite d'espace pour les téléchargements",
+      "desktop": "::DownloadStorageLimit",
+      "android": "::DownloadStorageLimit",
+      "note": ""
+    },
+    {
+      "name": "Télécharger seulement en Wi-Fi",
+      "desktop": null,
+      "android": "::DownloadWifiOnly",
+      "note": ""
+    },
+    {
+      "name": "Glisser un titre pour le lire ensuite",
+      "desktop": null,
+      "android": "::SwipeToPlayNext",
+      "note": "Dans les listes de titres. Chez nous, glisser sert seulement à retirer d'une playlist."
+    },
+    {
+      "name": "Origine de la file d'attente",
+      "desktop": "ui/player/ExpandedQueueScreen::currentContext",
+      "android": "ui/player/ExpandedQueueScreen::currentContext",
+      "note": "« De vos likes », « De la playlist… ». Déjà sur Android."
+    },
+    {
+      "name": "Lecture automatique réglable depuis la file",
+      "desktop": "ui/player/::QueueAutoplaySwitch",
+      "android": "ui/player/::QueueAutoplaySwitch",
+      "note": "Le réglage existe, mais seulement dans les réglages audio."
+    },
+    {
+      "name": "Partage direct vers les stories",
+      "desktop": null,
+      "android": "ui/share/::ADD_TO_STORY",
+      "note": "Instagram, Facebook, Snapchat, statut WhatsApp. Nous ne l'avons que pour le récap annuel."
+    },
+    {
+      "name": "Chercher dans SoundCloud un texte sélectionné ailleurs",
+      "desktop": null,
+      "android": "::PROCESS_TEXT",
+      "note": "Depuis le menu de sélection de texte d'Android."
+    },
+    {
+      "name": "Prévenir quand Android coupe la lecture en arrière-plan",
+      "desktop": null,
+      "android": "::BatteryRestrictionNotice",
+      "note": "Conseils pour Pixel, Samsung et Xiaomi."
+    },
+    {
+      "name": "Vos titres aimés sur le profil d'un artiste",
+      "desktop": "ui/profile/::LikedByYouSection",
+      "android": "ui/profile/::LikedByYouSection",
+      "note": "Derrière un interrupteur, éteint par défaut dans l'APK. « Aimés par vous »."
+    },
+    {
+      "name": "Widget « Communauté »",
+      "desktop": null,
+      "android": "::CommunityWidget",
+      "note": "Derrière un interrupteur, éteint par défaut dans l'APK. Nouveautés aimées par vos amis."
     },
     {
       "name": "Partager une capture d'écran avec le lien du titre",
@@ -164,7 +308,7 @@
       "name": "Filtres de la page Téléchargements",
       "desktop": "::DownloadsFilter",
       "android": "::DownloadsFilter",
-      "note": "Tout, titres, playlists, albums, stations."
+      "note": "Tout, titres, playlists, albums, stations, avec recherche, tri retenu et accès aux titres likés."
     },
     {
       "name": "Signaler une musique manquante",

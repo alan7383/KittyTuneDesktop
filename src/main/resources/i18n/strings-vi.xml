@@ -5273,4 +5273,9 @@
     <string name="release_hours">giờ</string>
     <string name="release_minutes">phút</string>
     <string name="release_seconds">giây</string>
+    <string name="downloads_filter_show">Lọc nội dung tải xuống</string>
+    <string name="downloads_filter_all">Tất cả nội dung tải xuống</string>
+    <string name="downloads_search_hint">Tìm trong nội dung tải xuống</string>
+    <string name="downloads_filtered_note">Xóa bộ lọc để xem mọi nội dung tải xuống</string>
+    <string name="downloads_clear_filters">Xóa bộ lọc</string>
 </resources>

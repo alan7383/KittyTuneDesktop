@@ -123,7 +123,7 @@ class Lot1UxFixesRegressionTest {
     fun `liked tracks uses dedicated search placeholder and all locales define new lot 1 strings (#47, #56)`() {
         assertEquals("search_liked_tracks_hint", playlistSearchHintKey("likes"))
         assertEquals("search_playlist_hint", playlistSearchHintKey("123456"))
-        assertEquals("search_playlist_hint", playlistSearchHintKey("downloads"))
+        assertEquals("downloads_search_hint", playlistSearchHintKey("downloads"))
 
         val locales = listOf("en", "ru", "fr", "de", "hu", "pt-BR", "tr", "vi")
         val requiredKeys = listOf(

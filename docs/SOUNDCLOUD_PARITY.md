@@ -5,7 +5,7 @@
 >
 > ✅ le code est là · ⬜ à faire · – sans objet sur cette app
 
-**47 faites · 12 à faire · 3 en attente de SoundCloud**
+**48 faites · 35 à faire · 3 en attente de SoundCloud**
 
 ## À faire, dans l'ordre conseillé
 
@@ -18,11 +18,34 @@
 | **Widget « Vos likes »** | – | ⬜ |  |
 | **Raccourcis sur l'icône de l'app** | – | ⬜ | Recherche, lire les likes. |
 | **Chromecast** | ⬜ | ⬜ | Gros chantier. |
-| **Tendances dans la recherche** | ⬜ | ⬜ | Encore éteint chez SoundCloud. |
+| **Tendances dans la recherche** | ⬜ | ⬜ | Derrière un interrupteur, éteint par défaut dans l'APK. |
 | **Copier une playlist** | ⬜ | ⬜ |  |
+| **Suggestions pendant la saisie : vos likes d'abord** | ⬜ | ⬜ | Avant de valider : jusqu'à 3 résultats parmi vos likes, abonnements, titres et playlists. |
+| **Recherches proposées pendant la saisie** | ⬜ | ⬜ | Sous vos likes : 9 propositions envoyées par SoundCloud. |
+| **Page « Ajouter de la musique » d'une playlist** | ⬜ | ⬜ | Trois onglets : recommandés, aimés, historique. Nous n'avons que les suggestions sous la playlist. |
+| **Annuler le retrait d'un titre d'une playlist** | ⬜ | ⬜ | Un bouton « Annuler » juste après le retrait. |
+| **Tri retenu pour chaque playlist** | ⬜ | ⬜ | Chez nous, le tri revient au départ à chaque ouverture. |
+| **Autres playlists et albums de la même personne** | ⬜ | ⬜ | En bas de la page d'une playlist ou d'un album. |
+| **Pochette de playlist envoyée à SoundCloud** | ⬜ | ✅ | Sur desktop, la nouvelle pochette reste sur l'ordinateur. |
+| **Modifier la légende d'un repost** | ⬜ | ⬜ | On peut écrire une légende en repostant, pas la changer après. |
+| **Joindre un titre ou une playlist depuis une conversation** | ⬜ | ⬜ | Chez nous, l'envoi part du menu d'un titre, pas de la conversation. |
+| **Brouillon de message gardé** | ⬜ | ⬜ | Le texte commencé est retrouvé en revenant dans la conversation. |
+| **Statistiques depuis le menu de ses propres titres** | ⬜ | ⬜ | Elles existent dans l'Artist Studio, sans raccourci dans le menu. |
+| **Partager son rang de top fan** | ⬜ | ⬜ | Une image « Top fan » ou « First fan » avec le nombre d'écoutes. |
+| **Proposer de suivre ou de partager après un like** | ⬜ | ⬜ | Un petit message après le like. À garder discret. |
+| **Téléchargement automatique des likes et playlists** | ⬜ | ⬜ | Les nouveaux likes se téléchargent tout seuls. |
+| **Limite d'espace pour les téléchargements** | ⬜ | ⬜ |  |
+| **Télécharger seulement en Wi-Fi** | – | ⬜ |  |
+| **Glisser un titre pour le lire ensuite** | – | ⬜ | Dans les listes de titres. Chez nous, glisser sert seulement à retirer d'une playlist. |
+| **Origine de la file d'attente** | ⬜ | ✅ | « De vos likes », « De la playlist… ». Déjà sur Android. |
+| **Lecture automatique réglable depuis la file** | ⬜ | ⬜ | Le réglage existe, mais seulement dans les réglages audio. |
+| **Partage direct vers les stories** | – | ⬜ | Instagram, Facebook, Snapchat, statut WhatsApp. Nous ne l'avons que pour le récap annuel. |
+| **Chercher dans SoundCloud un texte sélectionné ailleurs** | – | ⬜ | Depuis le menu de sélection de texte d'Android. |
+| **Prévenir quand Android coupe la lecture en arrière-plan** | – | ⬜ | Conseils pour Pixel, Samsung et Xiaomi. |
+| **Vos titres aimés sur le profil d'un artiste** | ⬜ | ⬜ | Derrière un interrupteur, éteint par défaut dans l'APK. « Aimés par vous ». |
+| **Widget « Communauté »** | – | ⬜ | Derrière un interrupteur, éteint par défaut dans l'APK. Nouveautés aimées par vos amis. |
 | **Partager une capture d'écran avec le lien du titre** | – | ⬜ | L'app le propose juste après une capture. |
 | **Tri de la bibliothèque (titre, artiste, mise à jour)** | ⬜ | ⬜ | Le tri par titre et par artiste existe dans le code mais aucun menu ne le propose ; « mis à jour récemment » n'existe pas. |
-| **Filtres de la page Téléchargements** | ⬜ | ⬜ | Tout, titres, playlists, albums, stations. |
 
 ## En attente de SoundCloud
 
@@ -53,6 +76,7 @@ Leur app a le code, mais leur serveur ne connaît pas encore la requête.
 | **Choisir ses titres du Spotlight** | ✅ | ✅ | Compte payant : verrouillé sur un compte gratuit, enregistrement jamais essayé en vrai. |
 | **Stations aimées** | ✅ | ✅ | Aimées depuis leur page, relues depuis SoundCloud, avec leur filtre dans la bibliothèque. |
 | **Filtre « téléchargées » (playlists, albums, stations)** | ✅ | ✅ | Dans la bibliothèque. Sans filtre de type, tout ce qui est téléchargé est listé, dossiers compris. |
+| **Filtres de la page Téléchargements** | ✅ | ✅ | Tout, titres, playlists, albums, stations, avec recherche, tri retenu et accès aux titres likés. |
 | **Signaler une musique manquante** | ✅ | ✅ | Depuis le menu d'un profil : ouvre le formulaire de SoundCloud, artiste et pays déjà remplis. |
 | **Bloquer et débloquer depuis un profil** | ✅ | ✅ |  |
 | **Page d'un profil bloqué** | ✅ | ✅ |  |
