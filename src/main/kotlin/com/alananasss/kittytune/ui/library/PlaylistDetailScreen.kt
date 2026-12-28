@@ -526,6 +526,7 @@ fun PlaylistDetailScreen(
     // Every row shows its analysed tempo and Camelot key, a transition connector sits between rows, and the
     // harmonic smart sort is offered. Only on the user's own playlists: a mix belongs to a list they curate.
     val mixAvailable = isUserCreated && !isSpecialPlaylist
+    val suggestions = remember(currentIdLong) { PlaylistSuggestions(currentIdLong) }
     // One setting, in the Automix card of the effects; it was a toggle here that reset on every visit (tester's list, 70).
     val mixModeSetting by com.alananasss.kittytune.data.mix.MixModePref.enabled.collectAsState()
     val isMixMode = mixAvailable && mixModeSetting
@@ -2267,6 +2268,27 @@ fun PlaylistDetailScreen(
                                             showOptionsMenu = false
                                         }) { Text(str("cover_copy_link")) }
                                 }
+                                val repostable = !isLocalPlaylist && !isUserCreated && !isYoutubeRadio && !isSystemPlaylist && currentIdLong > 0 &&
+                                    !playlistId.startsWith("station") && !playlistId.startsWith("liked_by:") && playerViewModel.currentUserId != 0L &&
+                                    playlistUser?.id != playerViewModel.currentUserId &&
+                                    com.alananasss.kittytune.data.sharing.ShareLinks.isSoundCloudLink(shareUrl)
+                                if (repostable) {
+                                    val reposted = isPlaylistReposted(currentIdLong)
+                                    PlaylistMenuRow(onClick = {
+                                            showOptionsMenu = false
+                                            PlaylistRepost.ask(currentIdLong, reposted)
+                                        }) { Text(str(if (reposted) "menu_reposted" else "menu_repost")) }
+                                    PlaylistMenuRow(onClick = {
+                                            showOptionsMenu = false
+                                            com.alananasss.kittytune.core.openUrl(
+                                                com.alananasss.kittytune.ui.player.reportUrl(
+                                                    playerViewModel.currentUserId,
+                                                    "soundcloud:playlists:$currentIdLong",
+                                                    com.alananasss.kittytune.data.network.PlaylistSecretTokenStore.getForId(currentIdLong),
+                                                )
+                                            )
+                                        }) { Text(str("menu_report")) }
+                                }
                                 // The account's own SoundCloud playlists: the playlists linked as their parts (issue #128).
                                 if (isUserCreated && currentIdLong > 0 && !isLocalPlaylist && !isSystemPlaylist) {
                                     PlaylistMenuRow(onClick = { showOptionsMenu = false; showLinkedPlaylists = true }) { Text(str("linked_playlists_title")) }
@@ -2596,6 +2618,18 @@ fun PlaylistDetailScreen(
                                 MixTransitionConnector(plan = plan, onClick = { transitionEditor = track to nextTrack })
                             }
                             }
+                        }
+                    }
+                    if (isUserCreated && !isLocalPlaylist && !isAlbum && !isDownloadedView && currentIdLong > 0 &&
+                        playlistSearchQuery.isBlank() && tracksToDisplay.isNotEmpty() && playerViewModel.currentUserId != 0L
+                    ) {
+                        item(key = "playlist_suggestions") {
+                            PlaylistSuggestionsSection(
+                                suggestions,
+                                inPlaylist = rawTracks,
+                                onPlay = { tracks, index -> playerViewModel.playPlaylist(tracks, index) },
+                                onAdd = { track -> playerViewModel.addToPlaylist(currentIdLong, track, playlistTitle) },
+                            )
                         }
                     }
                     if (isYoutubeRadio && youtubeRadioViewModel.isLoadingMore) {

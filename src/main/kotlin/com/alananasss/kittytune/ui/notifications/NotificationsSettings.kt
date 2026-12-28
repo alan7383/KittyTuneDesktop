@@ -65,6 +65,7 @@ internal fun NotificationsSettings(modifier: Modifier = Modifier) {
     val prefs = remember { PlayerPreferences() }
     val scope = rememberCoroutineScope()
     val notify by prefs.activityNotificationsFlow().collectAsState(initial = prefs.getActivityNotificationsEnabled())
+    val releases by prefs.releaseNotificationsFlow().collectAsState(initial = prefs.getReleaseNotificationsEnabled())
     val kinds by prefs.activityNotificationKindsFlow().collectAsState(initial = prefs.getActivityNotificationKinds())
     val layout by prefs.sidebarNavLayoutFlow().collectAsState(initial = prefs.getSidebarNavLayout())
     val inSidebar = layout.firstOrNull { it.key == PlayerPreferences.SIDEBAR_NAV_NOTIFICATIONS }?.isVisible == true
@@ -110,6 +111,11 @@ internal fun NotificationsSettings(modifier: Modifier = Modifier) {
                     SettingsItem(shape, str("notifications_setting_system"), str("notifications_setting_system_sub"),
                         icon = Icons.Rounded.Notifications, hasSwitch = true, switchState = notify,
                         onSwitchChange = { prefs.setActivityNotificationsEnabled(it) })
+                }
+                add { shape ->
+                    SettingsItem(shape, str("notifications_filter_releases"), str("notifications_filter_releases_sub"),
+                        icon = Icons.Rounded.NewReleases, hasSwitch = true, enabled = notify, switchState = releases,
+                        onSwitchChange = { prefs.setReleaseNotificationsEnabled(it) })
                 }
                 kindRows.forEach { (f, icon, label) ->
                     add { shape ->

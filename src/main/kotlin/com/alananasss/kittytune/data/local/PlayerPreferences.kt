@@ -622,6 +622,8 @@ class PlayerPreferences {
         private const val KEY_ACTIVITIES_SEEN_AT = "activities_seen_at"
         private const val KEY_ACTIVITY_NOTIFICATIONS = "activity_notifications"
         private const val KEY_ACTIVITY_NOTIFICATION_KINDS = "activity_notification_kinds"
+        private const val KEY_RELEASE_NOTIFICATIONS = "release_notifications"
+        private const val KEY_RELEASES_SEEN = "releases_seen"
         private const val KEY_MESSAGE_NOTIFICATION_PREVIEW = "message_notification_preview"
 
         private const val KEY_LIBRARY_BUTTONS_HIDDEN = "library_buttons_hidden"
@@ -1319,6 +1321,14 @@ class PlayerPreferences {
     fun getActivityNotificationsEnabled(): Boolean = Prefs.getBoolean(KEY_ACTIVITY_NOTIFICATIONS, true)
     fun setActivityNotificationsEnabled(enabled: Boolean) = Prefs.putBoolean(KEY_ACTIVITY_NOTIFICATIONS, enabled)
     fun activityNotificationsFlow(): Flow<Boolean> = Prefs.booleanFlow(KEY_ACTIVITY_NOTIFICATIONS, true)
+
+    /** A system notification for the releases of followed artists, by the level chosen for each on their page. */
+    fun getReleaseNotificationsEnabled(): Boolean = Prefs.getBoolean(KEY_RELEASE_NOTIFICATIONS, true)
+    fun setReleaseNotificationsEnabled(enabled: Boolean) = Prefs.putBoolean(KEY_RELEASE_NOTIFICATIONS, enabled)
+    fun releaseNotificationsFlow(): Flow<Boolean> = Prefs.booleanFlow(KEY_RELEASE_NOTIFICATIONS, true)
+    /** Where ReleaseWatch left the feed; null before its first look. */
+    fun getReleasesSeen(): String? = Prefs.getString(KEY_RELEASES_SEEN, null)
+    fun setReleasesSeen(seen: String?) { if (seen == null) Prefs.remove(KEY_RELEASES_SEEN) else Prefs.putString(KEY_RELEASES_SEEN, seen) }
 
     /** The kinds of activity that come up as system notifications (ActivityFilter names); all of them by default. */
     fun getActivityNotificationKinds(): Set<String> =

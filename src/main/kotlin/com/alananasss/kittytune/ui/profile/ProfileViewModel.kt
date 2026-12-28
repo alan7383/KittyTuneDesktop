@@ -114,6 +114,7 @@
         var isSavingProfile by mutableStateOf(false)
         /** What the artist pinned to the top of their profile, in their order. */
         val spotlight = mutableStateListOf<SpotlightItem>()
+        val social = ArtistSocial(viewModelScope, api) { com.alananasss.kittytune.core.Toaster.show(str("error_generic")) }
         val userComments = mutableStateListOf<Comment>()
         private var commentsNextUrl: String? = null
         var isCommentsLoadingMore by mutableStateOf(false)

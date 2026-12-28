@@ -271,6 +271,8 @@ fun main(args: Array<String>) {
         LaunchedEffect(Unit) { com.alananasss.kittytune.data.messages.MessagesNotifier.run() }
         // And new likes, reposts, follows, comments and reactions, the same way.
         LaunchedEffect(Unit) { com.alananasss.kittytune.data.notifications.ActivityNotifier.run() }
+        // And what followed artists put out, by the level chosen for each with the bell on their page.
+        LaunchedEffect(Unit) { com.alananasss.kittytune.data.notifications.ReleaseNotifier.run() }
         // The music alarms: they ring with the window shown or in the tray.
         LaunchedEffect(playerViewModel) {
             if (!trainStartupCache) com.alananasss.kittytune.data.alarm.AlarmCenter.run(playerViewModel)

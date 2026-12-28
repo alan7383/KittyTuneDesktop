@@ -1,6 +1,12 @@
 @file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 package com.alananasss.kittytune.ui.main
 
+import com.alananasss.kittytune.core.openUrl
+import com.alananasss.kittytune.ui.library.PlaylistRepost
+import com.alananasss.kittytune.ui.library.canRepostPlaylist
+import com.alananasss.kittytune.ui.library.isPlaylistReposted
+import com.alananasss.kittytune.ui.player.hasSoundCloudComments
+import com.alananasss.kittytune.ui.player.reportUrl
 import com.alananasss.kittytune.data.playbackSource
 
 import androidx.compose.ui.input.key.key
@@ -51,6 +57,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Flag
 import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material.icons.rounded.Alarm
@@ -652,6 +659,12 @@ private fun MenuSheetContent(viewModel: PlayerViewModel, onRequestClose: () -> U
                     }
                     add(MenuOptionItem("share_card", Icons.Outlined.PhotoLibrary, str("share_card_title")) { viewModel.openShareCard(track) })
                 }
+                if (track.hasSoundCloudComments() && viewModel.currentUserId != 0L && track.user?.id != viewModel.currentUserId) {
+                    add(MenuOptionItem("report", Icons.Rounded.Flag, str("menu_report")) {
+                        openUrl(reportUrl(viewModel.currentUserId, "soundcloud:tracks:${track.id}", track.secretToken))
+                        viewModel.showMenuSheet = false
+                    })
+                }
                 // Content filtering (issue #41): hide track / hide artist.
                 run {
                     val blockedTrackIds by com.alananasss.kittytune.data.BlockManager.blockedTrackIdsFlow.collectAsState()
@@ -875,7 +888,7 @@ private fun AddToPlaylistContent(viewModel: PlayerViewModel) {
 }
 
 @Composable
-private fun RepostDialog(onDismiss: () -> Unit, onConfirm: (String) -> Unit) {
+internal fun RepostDialog(onDismiss: () -> Unit, onConfirm: (String) -> Unit) {
     var caption by remember { mutableStateOf("") }
     val maxChars = 140
     EscapableAlertDialog(
@@ -1055,6 +1068,9 @@ private fun PlaylistMenuSheetContent(viewModel: PlayerViewModel) {
     val isLocal = playlist.id < 0
     val permalink = playlist.permalinkUrl ?: ""
     val isStation = permalink.contains("artist-stations") || permalink.contains("track-stations")
+    // Someone else's playlist on SoundCloud: the only kind that can be reposted or reported.
+    val canRepost = canRepostPlaylist(playlist, viewModel.currentUserId) && !isStation
+    val isReposted = canRepost && isPlaylistReposted(playlist.id)
 
     var showRemoveDownloadDialog by remember { mutableStateOf(false) }
     var showDetailsSheet by remember { mutableStateOf(false) }
@@ -1270,6 +1286,16 @@ private fun PlaylistMenuSheetContent(viewModel: PlayerViewModel) {
                         )
                     })
                 }
+            }
+            if (canRepost) {
+                add(MenuOptionItem("repost", Icons.Rounded.Repeat, str(if (isReposted) "menu_reposted" else "menu_repost"), tint = MaterialTheme.colorScheme.primary.takeIf { isReposted }) {
+                    viewModel.showPlaylistMenuSheet = false
+                    PlaylistRepost.ask(playlist.id, isReposted)
+                })
+                add(MenuOptionItem("report", Icons.Rounded.Flag, str("menu_report")) {
+                    viewModel.showPlaylistMenuSheet = false
+                    openUrl(reportUrl(viewModel.currentUserId, "soundcloud:playlists:${playlist.id}", com.alananasss.kittytune.data.network.PlaylistSecretTokenStore.getForId(playlist.id)))
+                })
             }
             if (!isLocal && offerTrackActions && !isStation) {
                 add(

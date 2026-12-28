@@ -1878,6 +1878,7 @@ private fun MainAccountScreen(playerViewModel: PlayerViewModel) {
 
     TrackOptionsOverlays(playerViewModel)
     com.alananasss.kittytune.ui.library.LikeAllPromptHost()
+    com.alananasss.kittytune.ui.library.PlaylistRepostHost()
     com.alananasss.kittytune.ui.library.DownloadPromptHost()
     com.alananasss.kittytune.ui.game.SnakeGameHost(playerViewModel)
     com.alananasss.kittytune.ui.game.ArcadeHost(playerViewModel)

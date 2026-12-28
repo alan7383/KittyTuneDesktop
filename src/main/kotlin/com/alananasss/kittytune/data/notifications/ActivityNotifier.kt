@@ -115,7 +115,7 @@ object ActivityNotifier {
     private fun alreadyDisplayed(a: Activity): Boolean =
         feedOpen.value && a.createdAtMs <= prefs.getActivitiesSeenAt()
 
-    private suspend fun avatarFile(url: String?): java.io.File? = withContext(Dispatchers.IO) {
+    internal suspend fun avatarFile(url: String?): java.io.File? = withContext(Dispatchers.IO) {
         val source = url?.takeIf { it.startsWith("http") } ?: return@withContext null
         runCatching {
             val dir = java.io.File(com.alananasss.kittytune.core.AppDirs.cacheDir, "message-avatars").apply { mkdirs() }

@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Flag
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.PushPin
@@ -74,6 +75,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -291,6 +293,10 @@ internal fun ArtistHero(
         }
 
         Column(Modifier.fillMaxWidth().padding(horizontal = ARTIST_GUTTER).padding(top = 16.dp).widthIn(max = 1100.dp)) {
+            val me = playerViewModel.currentUserId
+            val signedIn = com.alananasss.kittytune.data.messages.messagingAvailable(me)
+            val socialId = if (signedIn && !profileViewModel.isExternalProfile && !profileViewModel.isCurrentUser && user.id != me) user.id else 0L
+            LaunchedEffect(socialId) { profileViewModel.social.load(socialId) }
             val locale = com.alananasss.kittytune.core.Strings.locale()
             val listeners = profileViewModel.spotifyArtist?.monthlyListeners?.takeIf { it > 0 } ?: profile?.monthlyListeners
             val followerCount = when {
@@ -321,6 +327,7 @@ internal fun ArtistHero(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     facts.forEach { (icon, text) -> ArtistFactPill(icon, text) }
+                    KnownFollowersPill(profileViewModel.social, onPerson = playerViewModel::navigateToArtist)
                 }
             }
             if (about != null) {
@@ -531,13 +538,17 @@ private fun ArtistActions(
             val following = isSaved != null
             androidx.compose.material3.ToggleButton(
                 checked = following,
-                onCheckedChange = { DownloadManager.toggleSaveArtist(user) },
+                onCheckedChange = {
+                    if (following) profileViewModel.social.forgetNotices()
+                    DownloadManager.toggleSaveArtist(user)
+                },
                 modifier = Modifier.height(56.dp),
             ) {
                 Icon(if (following) Icons.Rounded.Check else Icons.Rounded.PersonAdd, null, modifier = Modifier.size(20.dp))
                 Spacer(Modifier.width(8.dp))
                 Text(str(if (following) "artist_following" else "btn_follow"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
             }
+            if (following) ArtistNoticesButton(profileViewModel.social)
             // A direct message, through SoundCloud's own messaging (see data/messages); not in guest mode or external catalogs.
             if (!profileViewModel.isExternalProfile && com.alananasss.kittytune.data.messages.messagingAvailable(playerViewModel.currentUserId)) Tip(str("messages_send_to", user.username.orEmpty())) {
                 FilledTonalIconButton(
@@ -604,6 +615,14 @@ private fun ArtistActions(
                 ArtistMenuItem(Icons.Rounded.Info, str("artist_about")) {
                     menuOpen = false
                     onAbout()
+                }
+                if (profileViewModel.social.artistId == user.id && user.id > 0L) {
+                    ArtistMenuItem(Icons.Rounded.Flag, str("menu_report")) {
+                        menuOpen = false
+                        com.alananasss.kittytune.core.openUrl(
+                            com.alananasss.kittytune.ui.player.reportUrl(playerViewModel.currentUserId, "soundcloud:users:${user.id}")
+                        )
+                    }
                 }
                 val blockedArtistIds by com.alananasss.kittytune.data.BlockManager.blockedArtistIdsFlow.collectAsState()
                 val isArtistBlocked = user.id in blockedArtistIds
