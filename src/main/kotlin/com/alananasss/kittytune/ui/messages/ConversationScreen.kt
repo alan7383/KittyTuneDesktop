@@ -5,6 +5,19 @@
 
 package com.alananasss.kittytune.ui.messages
 
+import androidx.compose.material3.DropdownMenuPopup
+import androidx.compose.material.icons.rounded.PersonAdd
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.Flag
+import androidx.compose.material.icons.rounded.Block
+import com.alananasss.kittytune.ui.player.reportUrl
+import com.alananasss.kittytune.ui.main.CommentActionGroups
+import com.alananasss.kittytune.ui.main.CommentAction
+import com.alananasss.kittytune.ui.common.FirstMessageNotice
+import com.alananasss.kittytune.ui.common.BlockedConversationNotice
+import com.alananasss.kittytune.ui.common.BlockPersonDialog
+import com.alananasss.kittytune.data.DownloadManager
+import com.alananasss.kittytune.data.AccountBlocks
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.PointerMatcher
 import androidx.compose.foundation.background
@@ -176,10 +189,19 @@ fun ConversationScreen(
         }
     }
 
+    val blocked = AccountBlocks.isBlocked(otherId)
+    var askBlock by remember(target) { mutableStateOf(false) }
+    if (askBlock && otherId != null) BlockPersonDialog(otherId, other?.username) { askBlock = false }
+    val links = LocalUriHandler.current
+    val report = { if (otherId != null) links.openUri(reportUrl(myId, "soundcloud:users:$otherId")) }
+    // Asked again after unblocking: SoundCloud answers no while they are blocked.
+    LaunchedEffect(otherId, blocked) {
+        if (otherId != null && !blocked) canSend = MessagesRepository.canSend(otherId)
+    }
+
     LaunchedEffect(target, myId) {
         otherId?.let { id ->
             launch { other = MessagesRepository.user(id) }
-            launch { canSend = MessagesRepository.canSend(id) }
         }
         // Every successful first snapshot, including recovery after a failed open, seeds the older cursor.
         while (true) {
@@ -252,10 +274,17 @@ fun ConversationScreen(
         }
     }
 
+    // Null until the library has answered, so the notice never flashes for somebody who is followed.
+    val followed by produceState<Boolean?>(null, otherId) { value = otherId?.let { DownloadManager.isArtistSaved(it) } }
+    var firstMessageSeen by remember(target) { mutableStateOf(target in dismissedFirstMessages) }
+    val firstMessage by remember(target, myId) {
+        derivedStateOf { hasFirstPage && next == null && isFirstMessage(messages, myId) }
+    }
+
     val entries by remember(target) { derivedStateOf { buildEntries(messages, myId) } }
 
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-        ConversationHeader(other, onBack, onProfile = { other?.let { playerViewModel.navigateToPlaylistId = it.profileNavId } })
+        ConversationHeader(other, onBack, blocked, onBlock = { askBlock = true }, onReport = report, onProfile = { other?.let { playerViewModel.navigateToPlaylistId = it.profileNavId } })
         Box(Modifier.weight(1f).fillMaxWidth()) {
             when {
                 loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { LoadingIndicator(Modifier.size(56.dp)) }
@@ -278,7 +307,18 @@ fun ConversationScreen(
                 }
             }
         }
-        if (canSend == false) {
+        if (firstMessage && !blocked && followed == false && !firstMessageSeen) {
+            FirstMessageNotice(
+                other?.username ?: str("messages_unknown_user"),
+                onBlock = { askBlock = true },
+                onReport = report,
+                onClose = { dismissedFirstMessages += target; firstMessageSeen = true },
+                modifier = Modifier.padding(horizontal = ARTIST_GUTTER, vertical = 8.dp),
+            )
+        }
+        if (blocked) {
+            BlockedConversationNotice(onUnblock = { askBlock = true }, modifier = Modifier.padding(ARTIST_GUTTER))
+        } else if (canSend == false) {
             NotAllowedNotice(other)
         } else {
             Composer(
@@ -294,6 +334,12 @@ fun ConversationScreen(
         }
     }
 }
+
+/** Conversations whose first-message notice was closed, until the app is closed. */
+private val dismissedFirstMessages = HashSet<String>()
+
+/** They wrote, and this account has never answered. */
+internal fun isFirstMessage(messages: List<ChatMessage>, myId: Long): Boolean = messages.isNotEmpty() && messages.none { it.senderId == myId }
 
 private fun dayOf(ms: Long): LocalDate = Instant.ofEpochMilli(ms).atZone(ZoneId.systemDefault()).toLocalDate()
 
@@ -331,7 +377,8 @@ internal fun buildEntries(messages: List<ChatMessage>, myId: Long): List<ChatEnt
 }
 
 @Composable
-private fun ConversationHeader(other: MessageUser?, onBack: () -> Unit, onProfile: () -> Unit) {
+internal fun ConversationHeader(other: MessageUser?, onBack: () -> Unit, blocked: Boolean, onBlock: () -> Unit, onReport: () -> Unit, onProfile: () -> Unit) {
+    var menuOpen by remember { mutableStateOf(false) }
     val scheme = MaterialTheme.colorScheme
     Row(
         Modifier.fillMaxWidth().padding(horizontal = ARTIST_GUTTER - 8.dp, vertical = 10.dp),
@@ -378,6 +425,24 @@ private fun ConversationHeader(other: MessageUser?, onBack: () -> Unit, onProfil
             com.alananasss.kittytune.ui.common.Tip(str("messages_view_profile")) {
                 FilledTonalIconButton(onClick = onProfile, shapes = IconButtonDefaults.shapes()) {
                     Icon(Icons.AutoMirrored.Rounded.OpenInNew, contentDescription = str("messages_view_profile"))
+                }
+            }
+            Spacer(Modifier.width(6.dp))
+            Box {
+                com.alananasss.kittytune.ui.common.Tip(str("messages_more")) {
+                    FilledTonalIconButton(onClick = { menuOpen = true }, shapes = IconButtonDefaults.shapes()) {
+                        Icon(Icons.Rounded.MoreVert, contentDescription = str("messages_more"))
+                    }
+                }
+                DropdownMenuPopup(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                    CommentActionGroups(
+                        listOf(
+                            listOf(
+                                CommentAction(str(if (blocked) "comment_unblock_user" else "comment_block_user"), if (blocked) Icons.Rounded.PersonAdd else Icons.Rounded.Block, danger = !blocked, onClick = onBlock),
+                                CommentAction(str("menu_report"), Icons.Rounded.Flag, onClick = onReport),
+                            )
+                        )
+                    ) { menuOpen = false }
                 }
             }
         }

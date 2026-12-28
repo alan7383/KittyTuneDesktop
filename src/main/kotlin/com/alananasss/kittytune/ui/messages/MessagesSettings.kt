@@ -2,6 +2,9 @@
 
 package com.alananasss.kittytune.ui.messages
 
+import androidx.compose.material.icons.rounded.Block
+import com.alananasss.kittytune.ui.common.BlockedAccountsDialog
+import com.alananasss.kittytune.data.AccountBlocks
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -52,7 +55,9 @@ import kotlinx.coroutines.launch
  * others in the settings' sidebar page.
  */
 @Composable
-internal fun MessagesSettingsCard(modifier: Modifier = Modifier) {
+internal fun MessagesSettingsCard(onOpenProfile: (Long) -> Unit, modifier: Modifier = Modifier) {
+    var showBlocked by remember { mutableStateOf(false) }
+    if (showBlocked) BlockedAccountsDialog(onOpenProfile) { showBlocked = false }
     val prefs = remember { PlayerPreferences() }
     val scope = rememberCoroutineScope()
     var fromAnyone by remember { mutableStateOf<Boolean?>(null) }
@@ -81,6 +86,15 @@ internal fun MessagesSettingsCard(modifier: Modifier = Modifier) {
                             fromAnyone = value
                             scope.launch { if (!MessagesRepository.setAllowsMessagesFromAnyone(value)) fromAnyone = before }
                         },
+                    )
+                },
+                { shape ->
+                    com.alananasss.kittytune.ui.common.SettingsItem(
+                        shape = shape,
+                        title = str("blocked_accounts_title") + AccountBlocks.ids.size.let { if (it > 0) " ($it)" else "" },
+                        subtitle = str("blocked_accounts_sub"),
+                        icon = Icons.Rounded.Block,
+                        onClick = { showBlocked = true },
                     )
                 },
                 { shape ->

@@ -147,14 +147,14 @@ internal fun CommentActionGroups(groups: List<List<CommentAction>>, onClose: () 
 
 /** Asks before something that others will notice or that cannot be undone. */
 @Composable
-internal fun ConfirmCommentAction(icon: ImageVector, title: String, text: String, action: String, onConfirm: () -> Unit, onClose: () -> Unit) {
+internal fun ConfirmCommentAction(icon: ImageVector, title: String, text: String, action: String, onConfirm: () -> Unit, onClose: () -> Unit, danger: Boolean = true) {
     val colors = MaterialTheme.colorScheme
     EscapableAlertDialog(
         onDismissRequest = onClose,
         modifier = Modifier.widthIn(max = 380.dp),
         icon = {
-            Box(Modifier.size(72.dp).background(colors.errorContainer, MaterialShapes.Cookie9Sided.toShape()), contentAlignment = Alignment.Center) {
-                Icon(icon, contentDescription = null, tint = colors.onErrorContainer, modifier = Modifier.size(32.dp))
+            Box(Modifier.size(72.dp).background(if (danger) colors.errorContainer else colors.primaryContainer, MaterialShapes.Cookie9Sided.toShape()), contentAlignment = Alignment.Center) {
+                Icon(icon, contentDescription = null, tint = if (danger) colors.onErrorContainer else colors.onPrimaryContainer, modifier = Modifier.size(32.dp))
             }
         },
         title = { Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center) },
@@ -167,7 +167,7 @@ internal fun ConfirmCommentAction(icon: ImageVector, title: String, text: String
                 Button(
                     onClick = { onClose(); onConfirm() },
                     shapes = ButtonDefaults.shapes(),
-                    colors = ButtonDefaults.buttonColors(containerColor = colors.error, contentColor = colors.onError),
+                    colors = if (danger) ButtonDefaults.buttonColors(containerColor = colors.error, contentColor = colors.onError) else ButtonDefaults.buttonColors(),
                     modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
                 ) { Text(action, style = MaterialTheme.typography.titleMedium) }
                 FilledTonalButton(

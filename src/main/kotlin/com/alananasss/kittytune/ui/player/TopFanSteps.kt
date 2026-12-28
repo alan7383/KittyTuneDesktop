@@ -1,5 +1,6 @@
 package com.alananasss.kittytune.ui.player
 
+import com.alananasss.kittytune.data.followed
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -33,7 +34,7 @@ class TopFanSteps(
         if (following || artist.id <= 0L) return
         following = true
         attempt(onEnd = { following = false }) {
-            check(api.followUser(artist.id).isSuccessful)
+            check(api.followUser(artist.id).followed(artist.username))
             // Said at once: SoundCloud's own list can take a moment to have it.
             DownloadManager.saveArtist(artist)
         }

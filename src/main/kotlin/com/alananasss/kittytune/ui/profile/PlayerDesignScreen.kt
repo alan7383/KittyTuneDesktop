@@ -1218,7 +1218,7 @@ internal fun MenuTilesSection(title: String, menu: String, catalogue: List<com.a
                 }
                 TextButton(shapes = ButtonDefaults.shapes(), modifier = Modifier.settingHighlight("${groupKey}_reset"), onClick = {
                     prefs.resetMenuTiles(menu)
-                    hidden = emptySet()
+                    hidden = prefs.getHiddenMenuTiles(menu)
                 }) { Text(str("menu_tiles_reset")) }
             }
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {

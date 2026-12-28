@@ -222,8 +222,10 @@ private fun PreviewCard(
                 )
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(track.displayArtist, Modifier.clickable { player.navigateToTrackArtist(track) }, color = Color.White)
-                    if (authorId != null && followed != null) {
-                        TextButton(onClick = { feed.toggleFollow(authorId) }) {
+                    if (com.alananasss.kittytune.data.AccountBlocks.isBlocked(authorId)) {
+                        Text(str("blocked_label"), Modifier.padding(horizontal = 12.dp), color = Color.White.copy(alpha = 0.7f))
+                    } else if (authorId != null && followed != null) {
+                        TextButton(onClick = { feed.toggleFollow(authorId, track.displayArtist) }) {
                             Text(str(if (followed) "feed_unfollow" else "feed_follow"), color = Color.White)
                         }
                     }

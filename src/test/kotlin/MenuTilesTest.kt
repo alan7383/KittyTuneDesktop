@@ -130,4 +130,25 @@ class MenuTilesTest {
         assertEquals("Unhide artist", Strings.english("menu_unblock_artist"))
         assertEquals("Download", Strings.english("btn_download"))
     }
+
+    @Test
+    fun `report waits in the settings until it is turned on`() {
+        val before = com.alananasss.kittytune.core.Prefs.flow.value
+        try {
+            val prefs = PlayerPreferences()
+            val track = PlayerPreferences.MENU_TRACK
+            prefs.resetMenuTiles(track)
+            assertEquals(setOf("report"), prefs.getHiddenMenuTiles(track))
+            assertEquals(emptySet(), prefs.getHiddenMenuTiles(PlayerPreferences.MENU_PLAYLIST))
+            // Saved by an older version, which did not know about it.
+            com.alananasss.kittytune.core.Prefs.putString("menu_tiles_hidden_$track", "trim")
+            assertEquals(setOf("trim", "report"), prefs.getHiddenMenuTiles(track))
+            prefs.setHiddenMenuTiles(track, setOf("trim"))
+            assertEquals(setOf("trim"), prefs.getHiddenMenuTiles(track))
+            prefs.resetMenuTiles(track)
+            assertEquals(setOf("report"), prefs.getHiddenMenuTiles(track))
+        } finally {
+            com.alananasss.kittytune.core.Prefs.restore(before)
+        }
+    }
 }

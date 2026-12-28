@@ -5,6 +5,8 @@
 
 package com.alananasss.kittytune.ui.notifications
 
+import com.alananasss.kittytune.data.AccountBlocks
+import com.alananasss.kittytune.data.followed
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -210,7 +212,7 @@ fun NotificationsScreen(playerViewModel: PlayerViewModel, onBack: () -> Unit) {
     val entries by remember {
         derivedStateOf {
             val out = ArrayList<FeedEntry>()
-            items.groupBy { dayGroup(it.createdAtMs) }.forEach { (group, list) ->
+            items.filterNot { AccountBlocks.isBlocked(it.actor.id) }.groupBy { dayGroup(it.createdAtMs) }.forEach { (group, list) ->
                 out += FeedEntry.Header(group)
                 list.forEachIndexed { i, a -> out += FeedEntry.Row(a, i, list.size) }
             }
@@ -409,7 +411,7 @@ fun NotificationsScreen(playerViewModel: PlayerViewModel, onBack: () -> Unit) {
                                 val id = entry.activity.actor.id
                                 followedBack[id] = true
                                 scope.launch {
-                                    val ok = runCatching { RetrofitClient.create().followUser(id).isSuccessful }.getOrDefault(false)
+                                    val ok = runCatching { RetrofitClient.create().followUser(id).followed(entry.activity.actor.username) }.getOrDefault(false)
                                     if (!ok) followedBack[id] = false
                                 }
                             },

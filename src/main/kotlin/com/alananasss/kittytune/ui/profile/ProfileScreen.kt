@@ -4,6 +4,9 @@
 )
 package com.alananasss.kittytune.ui.profile
 
+import com.alananasss.kittytune.ui.common.BlockedProfileNotice
+import com.alananasss.kittytune.ui.common.BlockPersonDialog
+import com.alananasss.kittytune.data.AccountBlocks
 import androidx.compose.material.icons.automirrored.rounded.Comment
 import androidx.compose.material3.IconButtonDefaults
 
@@ -376,6 +379,9 @@ fun ProfileScreen(
         if (profileViewModel.isLoading && user == null) {
             ProfileScreenShimmer(onBackClick)
         } else if (user != null) {
+            val blockedProfile = isArtistPage && !profileViewModel.isExternalProfile && AccountBlocks.isBlocked(user.id)
+            var askUnblock by remember { mutableStateOf(false) }
+            if (askUnblock) BlockPersonDialog(user.id, user.username) { askUnblock = false }
             LazyColumn(
                 state = listState,
                 contentPadding = PaddingValues(bottom = 32.dp),
@@ -417,6 +423,13 @@ fun ProfileScreen(
                             artistVideoUrl = artistVideoUrl
                         )
                     }
+                }
+
+                if (blockedProfile) {
+                    item(key = "blocked") {
+                        BlockedProfileNotice(user.username.orEmpty(), onUnblock = { askUnblock = true }, modifier = Modifier.padding(horizontal = ARTIST_GUTTER, vertical = 24.dp))
+                    }
+                    return@LazyColumn
                 }
 
                 if (!profileViewModel.isExternalProfile) profileSpotlight(profileViewModel.spotlight, playerViewModel, artistPlaybackContext, onNavigate)
@@ -735,7 +748,7 @@ fun ProfileScreen(
                                 Icon(Icons.Outlined.Edit, str("profile_edit"), tint = contentColor)
                             }
                         }
-                    } else if (showBarBackground && profileViewModel.canFollowArtist) {
+                    } else if (showBarBackground && profileViewModel.canFollowArtist && !blockedProfile) {
                         IconButton(shapes = IconButtonDefaults.shapes(), onClick = { DownloadManager.toggleSaveArtist(user) },
                             colors = IconButtonDefaults.iconButtonColors(containerColor = if (showBarBackground) Color.Transparent else Color.Black.copy(alpha = 0.3f), contentColor = if (isArtistSaved != null) MaterialTheme.colorScheme.primary else contentColor)
                         ) {

@@ -97,7 +97,7 @@ object ActivityNotifier {
         val kinds = prefs.getActivityNotificationKinds()
         fresh.filter { a ->
             // The screen can be open but still showing an old snapshot or a filter.
-            a.kind.filter().name in kinds && !alreadyDisplayed(a)
+            a.kind.filter().name in kinds && !com.alananasss.kittytune.data.AccountBlocks.isBlocked(a.actor.id) && !alreadyDisplayed(a)
         }.takeLast(5).forEach { a ->
             val body = buildString {
                 append(a.sentence())

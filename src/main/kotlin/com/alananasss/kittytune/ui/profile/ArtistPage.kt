@@ -1,5 +1,8 @@
 package com.alananasss.kittytune.ui.profile
 
+import androidx.compose.material.icons.rounded.ThumbDown
+import com.alananasss.kittytune.ui.common.BlockPersonDialog
+import com.alananasss.kittytune.data.AccountBlocks
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
@@ -448,6 +451,11 @@ private fun ArtistActions(
     var menuOpen by remember { mutableStateOf(false) }
     var showShare by remember { mutableStateOf(false) }
     var shuffling by remember { mutableStateOf(false) }
+    // On SoundCloud, unlike "Hide artist" which only concerns this app. The social part is loaded for signed-in people only.
+    val canBlock = profileViewModel.social.artistId == user.id && user.id > 0L
+    val blocked = canBlock && AccountBlocks.isBlocked(user.id)
+    var askBlock by remember { mutableStateOf(false) }
+    if (askBlock) BlockPersonDialog(user.id, user.username) { askBlock = false }
     val scope = rememberCoroutineScope()
     // Content filtering (issue #41): the queues skip blocked tracks.
     val popular = rememberFilteredTracks(profileViewModel.popularTracks.ifEmpty { profileViewModel.allTracks })
@@ -467,7 +475,19 @@ private fun ArtistActions(
         verticalArrangement = Arrangement.spacedBy(10.dp),
         itemVerticalAlignment = Alignment.CenterVertically,
     ) {
-        PlayShuffleRow(
+        if (blocked) {
+            FilledTonalButton(
+                onClick = { askBlock = true },
+                shapes = ButtonDefaults.shapes(),
+                colors = ButtonDefaults.filledTonalButtonColors(containerColor = MaterialTheme.colorScheme.errorContainer, contentColor = MaterialTheme.colorScheme.onErrorContainer),
+                modifier = Modifier.height(56.dp),
+            ) {
+                Icon(Icons.Rounded.Block, null, modifier = Modifier.size(20.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(str("blocked_label"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+            }
+        }
+        if (!blocked) PlayShuffleRow(
             onPlay = {
                 if (isListening) playerViewModel.togglePlayPause()
                 else if (inOrder.isNotEmpty()) playerViewModel.playPlaylist(inOrder.toList(), 0, context, respectShuffle = false)
@@ -511,7 +531,7 @@ private fun ArtistActions(
                 Text(str("btn_shuffle"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
             },
         )
-        Tip(str("artist_trailer_tip")) {
+        if (!blocked) Tip(str("artist_trailer_tip")) {
             FilledTonalButton(
                 onClick = {
                     if (isTrailer) playerViewModel.togglePlayPause()
@@ -534,7 +554,7 @@ private fun ArtistActions(
                 )
             }
         }
-        if (profileViewModel.canFollowArtist) {
+        if (profileViewModel.canFollowArtist && !blocked) {
             val following = isSaved != null
             androidx.compose.material3.ToggleButton(
                 checked = following,
@@ -624,6 +644,16 @@ private fun ArtistActions(
                         )
                     }
                 }
+                if (canBlock) {
+                    ArtistMenuItem(
+                        icon = if (blocked) Icons.Rounded.PersonAdd else Icons.Rounded.Block,
+                        text = str(if (blocked) "comment_unblock_user" else "comment_block_user"),
+                        danger = !blocked,
+                    ) {
+                        menuOpen = false
+                        askBlock = true
+                    }
+                }
                 val blockedArtistIds by com.alananasss.kittytune.data.BlockManager.blockedArtistIdsFlow.collectAsState()
                 val isArtistBlocked = user.id in blockedArtistIds
                 ArtistMenuItem(
@@ -645,7 +675,7 @@ private fun ArtistActions(
                     }
                 }
                 HorizontalDivider(Modifier.padding(vertical = 4.dp))
-                ArtistMenuItem(Icons.Rounded.Block, str("artist_dislike"), danger = true) {
+                ArtistMenuItem(Icons.Rounded.ThumbDown, str("artist_dislike"), danger = true) {
                     menuOpen = false
                     com.alananasss.kittytune.data.wave.WaveFeedback.dislikeArtist(user.username.orEmpty())
                     Toaster.show(str("artist_disliked"))

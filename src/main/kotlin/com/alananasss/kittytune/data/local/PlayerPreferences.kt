@@ -487,6 +487,7 @@ class PlayerPreferences {
         const val LYRICS_WHEEL_LINES_MAX = 12f
 
         const val MENU_TRACK = "track"
+        private const val KEY_REPORT_TILE_CHOSEN = "menu_tiles_report_chosen"
         const val MENU_PLAYLIST = "playlist"
 
         private const val KEY_INFO_PANEL_HALF = "info_panel_half"
@@ -2330,14 +2331,22 @@ class PlayerPreferences {
         Prefs.putString(keyMenuTileOrder(menu), order.joinToString(","))
 
     fun getHiddenMenuTiles(menu: String): Set<String> {
-        val raw = Prefs.getString(keyHiddenMenuTiles(menu), null) ?: return emptySet()
-        return raw.split(',').map { it.trim() }.filter { it.isNotEmpty() }.toSet()
+        val raw = Prefs.getString(keyHiddenMenuTiles(menu), null)
+        val stored = raw?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() }?.toSet()
+        if (menu != MENU_TRACK || Prefs.getBoolean(KEY_REPORT_TILE_CHOSEN, false)) return stored ?: defaultHiddenMenuTiles(menu)
+        // A choice saved before "Report" was off by default does not mention it, which is not the same as wanting it.
+        return stored.orEmpty() + defaultHiddenMenuTiles(menu)
     }
 
-    fun setHiddenMenuTiles(menu: String, tiles: Set<String>) =
+    fun setHiddenMenuTiles(menu: String, tiles: Set<String>) {
+        if (menu == MENU_TRACK) Prefs.putBoolean(KEY_REPORT_TILE_CHOSEN, true)
         Prefs.putString(keyHiddenMenuTiles(menu), tiles.joinToString(","))
+    }
 
-    /** Back to the built-in order and nothing hidden. */
+    /** Tiles that wait in the settings until they are turned on. */
+    fun defaultHiddenMenuTiles(menu: String): Set<String> = if (menu == MENU_TRACK) setOf("report") else emptySet()
+
+    /** Back to the built-in order, with only the default tiles hidden. */
     fun resetMenuTiles(menu: String) {
         Prefs.putString(keyMenuTileOrder(menu), null)
         Prefs.putString(keyHiddenMenuTiles(menu), null)

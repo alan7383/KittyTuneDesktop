@@ -60,7 +60,7 @@ object MessagesNotifier {
             val last = c.lastMessage ?: return@mapNotNull null
             val urn = last.urn ?: return@mapNotNull null
             val senderId = (last.senderUrn ?: last.sender?.urn)?.substringAfterLast(':')?.toLongOrNull()
-            if (seen[id] == urn || senderId == myId) null else Triple(id, c, last)
+            if (seen[id] == urn || senderId == myId || com.alananasss.kittytune.data.AccountBlocks.isBlocked(senderId)) null else Triple(id, c, last)
         }
         unread.forEach { c -> c.id?.let { id -> c.lastMessage?.urn?.let { seen[id] = it } } }
         if (!seeded) {

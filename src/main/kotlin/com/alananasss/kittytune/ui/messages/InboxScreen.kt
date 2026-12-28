@@ -222,7 +222,7 @@ fun InboxScreen(
                         }
                     }
                     androidx.compose.animation.AnimatedVisibility(visible = showSettings) {
-                        MessagesSettingsCard(Modifier.padding(top = 16.dp))
+                        MessagesSettingsCard(onOpenProfile = { playerViewModel.navigateToPlaylistId = "profile:$it" }, modifier = Modifier.padding(top = 16.dp))
                     }
                     Spacer(Modifier.height(16.dp))
                     OutlinedTextField(
