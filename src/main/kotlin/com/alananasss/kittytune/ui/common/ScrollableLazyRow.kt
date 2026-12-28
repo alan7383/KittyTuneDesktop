@@ -79,8 +79,8 @@ fun ScrollableLazyRow(
 ) {
     val scope = rememberCoroutineScope()
 
-    val canScrollBackward by remember { derivedStateOf { state.canScrollBackward } }
-    val canScrollForward by remember { derivedStateOf { state.canScrollForward } }
+    val canScrollBackward by remember(state) { derivedStateOf { state.canScrollBackward } }
+    val canScrollForward by remember(state) { derivedStateOf { state.canScrollForward } }
 
     val alphaLeft by animateFloatAsState(if (showsArrows && canScrollBackward) 1f else 0f, label = "rowArrowLeft")
     val alphaRight by animateFloatAsState(if (showsArrows && canScrollForward) 1f else 0f, label = "rowArrowRight")

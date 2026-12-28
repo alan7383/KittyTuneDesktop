@@ -99,19 +99,25 @@ internal fun readAudioTags(file: File): AudioTags? = runCatching {
     )
 }.getOrNull()
 
-internal class UploadPickers(val audio: () -> Unit, val artwork: () -> Unit, val storefront: () -> Unit)
+internal class UploadPickers(val audio: () -> Unit, val artwork: () -> Unit, val storefront: () -> Unit, val more: () -> Unit = {})
+
+private fun picturePicker(chosen: (File) -> Unit): () -> Unit = {
+    NativeFileDialog.launch { openFile(str("upload_choose_artwork"), NativeFileDialog.FileType("Images", IMAGE_EXTENSIONS))?.let(chosen) }
+}
+
+@Composable
+internal fun rememberPicturePicker(chosen: (File) -> Unit): () -> Unit = remember { picturePicker(chosen) }
 
 @Composable
 internal fun rememberUploadPickers(viewModel: UploadViewModel): UploadPickers = remember(viewModel) {
-    fun image(chosen: (File) -> Unit): () -> Unit = {
-        NativeFileDialog.launch { openFile(str("upload_choose_artwork"), NativeFileDialog.FileType("Images", IMAGE_EXTENSIONS))?.let(chosen) }
+    fun songs(chosen: (List<File>) -> Unit): () -> Unit = {
+        NativeFileDialog.launch { openFiles(str("upload_choose_audio"), NativeFileDialog.FileType("Audio", AUDIO_EXTENSIONS)).let(chosen) }
     }
     UploadPickers(
-        audio = {
-            NativeFileDialog.launch { openFile(str("upload_choose_audio"), NativeFileDialog.FileType("Audio", AUDIO_EXTENSIONS))?.let(viewModel::onFileSelected) }
-        },
-        artwork = image(viewModel::onArtworkSelected),
-        storefront = image(viewModel::onStorefrontImageSelected),
+        audio = songs(viewModel::onFilesSelected),
+        artwork = picturePicker(viewModel::onArtworkSelected),
+        storefront = picturePicker(viewModel::onStorefrontImageSelected),
+        more = songs(viewModel::addWaiting),
     )
 }
 
@@ -126,11 +132,11 @@ internal fun Modifier.dropsUploads(viewModel: UploadViewModel, onOver: (Boolean)
             override fun onDrop(event: DragAndDropEvent): Boolean {
                 onOver(false)
                 val files = droppedFiles(event)
-                val audio = files.firstOrNull { it.extension.lowercase() in AUDIO_EXTENSIONS }
+                val audio = files.filter { it.extension.lowercase() in AUDIO_EXTENSIONS }
                 val image = files.firstOrNull { it.extension.lowercase() in IMAGE_EXTENSIONS }
-                audio?.let(viewModel::onFileSelected)
+                viewModel.onFilesSelected(audio)
                 image?.let(viewModel::onArtworkSelected)
-                return audio != null || image != null
+                return audio.isNotEmpty() || image != null
             }
         }
     }

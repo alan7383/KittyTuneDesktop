@@ -9,12 +9,16 @@ import androidx.compose.runtime.setValue
 import com.alananasss.kittytune.core.Toaster
 import com.alananasss.kittytune.core.openUrl
 import com.alananasss.kittytune.core.str
+import com.alananasss.kittytune.data.MusicManager
 import com.alananasss.kittytune.data.network.RetrofitClient
 import com.alananasss.kittytune.data.network.fetchTrackByIdMobile
 import com.alananasss.kittytune.data.network.fetchTracksByIdsMobile
+import com.alananasss.kittytune.data.studio.StudioTrack
+import com.alananasss.kittytune.data.upload.UploadRepository
 import com.alananasss.kittytune.ui.library.CreatePlaylistDialog
 import com.alananasss.kittytune.ui.library.LibraryViewModel
 import com.alananasss.kittytune.ui.player.PlayerViewModel
+import com.alananasss.kittytune.ui.profile.ProfileViewModel
 import com.alananasss.kittytune.ui.share.CopyLink
 import com.alananasss.kittytune.ui.upload.UploadLinks
 import kotlinx.coroutines.CancellationException
@@ -22,6 +26,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.net.URLDecoder
 import java.net.URLEncoder
 
@@ -31,7 +36,25 @@ private object Studio {
     private var held: Pair<Long, ArtistStudio>? = null
 
     fun of(userId: Long): ArtistStudio = held?.takeIf { it.first == userId }?.second
-        ?: ArtistStudio(scope, RetrofitClient.create(), userId) { Toaster.show(str("studio_action_failed")) }.also { held = userId to it }
+        ?: ArtistStudio(scope, RetrofitClient.create(), userId, ::applyChange, ::toldChange) { Toaster.show(str("studio_action_failed")) }.also { held = userId to it }
+}
+
+private suspend fun applyChange(track: StudioTrack, change: TrackChange): Boolean = when (change) {
+    TrackChange.Delete -> UploadRepository().deleteTrack(track.id.toString()).isSuccess.also { if (it) MusicManager.notifyTrackDeleted(track.id) }
+    is TrackChange.Access -> UploadRepository().changeAccess(track.id, change.access.name).isSuccess
+    is TrackChange.Details -> UploadRepository().changeDetails(track.id, change.edit::inputFor, withContext(Dispatchers.Default) { change.edit.artworkJpeg }).isSuccess
+}
+
+private fun toldChange(change: TrackChange, done: Int, refused: Int) {
+    if (done > 0) ProfileViewModel.triggerRefresh()
+    Toaster.show(
+        when {
+            refused > 0 -> str("studio_change_refused", refused)
+            change != TrackChange.Delete -> str("studio_tracks_changed", done)
+            done == 1 -> str("edit_track_deleted_success")
+            else -> str("studio_tracks_deleted", done)
+        },
+    )
 }
 
 // A path segment cannot be empty, so every title carries a mark in front.

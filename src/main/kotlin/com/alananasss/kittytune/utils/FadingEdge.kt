@@ -172,8 +172,8 @@ fun Modifier.fadedHorizontalEdges(
     enabled: Boolean = true,
 ): Modifier {
     if (!enabled) return this
-    val canScrollBackward by androidx.compose.runtime.remember { androidx.compose.runtime.derivedStateOf { state.canScrollBackward } }
-    val canScrollForward by androidx.compose.runtime.remember { androidx.compose.runtime.derivedStateOf { state.canScrollForward } }
+    val canScrollBackward by androidx.compose.runtime.remember(state) { androidx.compose.runtime.derivedStateOf { state.canScrollBackward } }
+    val canScrollForward by androidx.compose.runtime.remember(state) { androidx.compose.runtime.derivedStateOf { state.canScrollForward } }
     return fadedHorizontalEdges(
         canScrollBackward = canScrollBackward,
         canScrollForward = canScrollForward,
@@ -267,8 +267,8 @@ fun Modifier.fadedVerticalEdges(
     enabled: Boolean = true,
 ): Modifier {
     if (!enabled) return this
-    val canScrollBackward by androidx.compose.runtime.remember { androidx.compose.runtime.derivedStateOf { state.canScrollBackward } }
-    val canScrollForward by androidx.compose.runtime.remember { androidx.compose.runtime.derivedStateOf { state.canScrollForward } }
+    val canScrollBackward by androidx.compose.runtime.remember(state) { androidx.compose.runtime.derivedStateOf { state.canScrollBackward } }
+    val canScrollForward by androidx.compose.runtime.remember(state) { androidx.compose.runtime.derivedStateOf { state.canScrollForward } }
     return fadedVerticalEdges(
         canScrollBackward = canScrollBackward,
         canScrollForward = canScrollForward,

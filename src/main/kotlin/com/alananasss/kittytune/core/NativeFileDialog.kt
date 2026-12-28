@@ -6,6 +6,7 @@ import dev.nucleusframework.application.withFileKitDialogSettings
 import io.github.vinceglb.filekit.FileKit
 import io.github.vinceglb.filekit.PlatformFile
 import io.github.vinceglb.filekit.dialogs.FileKitDialogSettings
+import io.github.vinceglb.filekit.dialogs.FileKitMode
 import io.github.vinceglb.filekit.dialogs.FileKitType
 import io.github.vinceglb.filekit.dialogs.openDirectoryPicker
 import io.github.vinceglb.filekit.dialogs.openFilePicker
@@ -45,6 +46,16 @@ object NativeFileDialog {
         val extensions = type.extensions.filter { it != ANY_FILE }.toSet().takeIf { it.isNotEmpty() }
         val fileType = if (extensions == null) FileKitType.File() else FileKitType.File(extensions)
         FileKit.openFilePicker(type = fileType, dialogSettings = settings.copy(title = title))
+    }
+
+    /** The chosen files, none when nothing was chosen. */
+    suspend fun openFiles(title: String, type: FileType): List<File> {
+        var chosen = emptyList<File>()
+        run("open") { settings ->
+            FileKit.openFilePicker(type = FileKitType.File(type.extensions.toSet()), mode = FileKitMode.Multiple(), dialogSettings = settings.copy(title = title)).orEmpty()
+                .also { files -> chosen = files.map { it.file } }.firstOrNull()
+        }
+        return chosen
     }
 
     /** The chosen folder, or null. */

@@ -98,6 +98,35 @@ class StudioScreensRenderTest {
     }
 
     @Test
+    fun pickedTracksCanBeChangedTogether() {
+        for (wide in listOf(true, false)) {
+            val studio = studio()
+            val shown = draw("picking", wide, height = 1000) {
+                StudioTracksScreen(studio, links, null)
+                androidx.compose.runtime.LaunchedEffect(Unit) { studio.select(listOf(1)) }
+            }
+            assertTrue("$shown", com.alananasss.kittytune.core.str("studio_selected_count", 1) in shown)
+        }
+        val changes = ArtistStudio(CoroutineScope(Dispatchers.Unconfined), api, 7) {}.apply { loadTracks() }
+        assertTrue(draw("deleting", false, height = 1000) {
+            val asked = rememberTrackChanges(changes)
+            androidx.compose.runtime.LaunchedEffect(Unit) { asked.ask(changes.tracks, TrackChange.Delete) }
+        }.any { "Midnight Kitty" in it })
+    }
+
+    @Test
+    fun theToolsForSeveralTracksDraw() {
+        val form = UploadViewModel().apply { onTitleChanged("Midnight Kitty"); artist = "Alan"; selectedFileName = "midnight.wav"; addWaiting(listOf(File("/x/second song.mp3"), File("/x/third.mp3"))); sendsAll = true }
+        for (wide in listOf(true, false)) {
+            draw("batch", wide, height = 1000) { BatchEditPanel(3, form.account, {}) {} }
+            val saved = listOf(com.alananasss.kittytune.data.upload.SavedTrack(1, System.currentTimeMillis(), com.alananasss.kittytune.data.upload.UploadMetadata(title = "Gone Kitty", artist = "Alan")))
+            assertTrue("Gone Kitty" in draw("deleted", wide, height = 800) { DeletedTracksPanel(saved, { null }, {}, {}) {} })
+            assertTrue("second song.mp3" in draw("series", wide, height = 1500) { Editor(form, UploadPickers({}, {}, {})) {} })
+        }
+        draw("reuse", true, height = 900) { FilePicker(UploadViewModel().apply { onTitleChanged("Gone Kitty") }, false) {} }
+    }
+
+    @Test
     fun insightsDrawEveryPart() {
         for (wide in listOf(true, false)) {
             val shown = draw("insights", wide, height = 2600) { InsightsScreen(studio(), links, StudioMetric.PLAYS, StudioWindow.DAYS_30, 0, "") }
