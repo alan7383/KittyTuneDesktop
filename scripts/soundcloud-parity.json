@@ -4,7 +4,7 @@
       "name": "Filtres d'ambiance des likes",
       "desktop": "::VibesRepository",
       "android": "::VibesRepository",
-      "note": "Déjà sur Android, à porter sur desktop."
+      "note": "Panneau fermé par défaut, ouvert par un bouton à côté du tri."
     },
     {
       "name": "Titres réservés aux abonnés : « suivre pour écouter »",

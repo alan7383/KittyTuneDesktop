@@ -5,13 +5,12 @@
 >
 > ✅ le code est là · ⬜ à faire · – sans objet sur cette app
 
-**31 faites · 18 à faire · 3 en attente de SoundCloud**
+**32 faites · 17 à faire · 3 en attente de SoundCloud**
 
 ## À faire, dans l'ordre conseillé
 
 | Fonction | Desktop | Android | |
 |---|:-:|:-:|---|
-| **Filtres d'ambiance des likes** | ⬜ | ✅ | Déjà sur Android, à porter sur desktop. |
 | **Titres réservés aux abonnés : « suivre pour écouter »** | ⬜ | ⬜ | L'upload les gère déjà, pas l'écoute. |
 | **Lien d'achat visible par l'auditeur** | ⬜ | ⬜ | Réglable à l'upload, mais jamais montré. |
 | **Ne plus apparaître dans les top fans** | ⬜ | ⬜ | Réglage de confidentialité. Le côté artiste est fait. |
@@ -44,6 +43,7 @@ Leur app a le code, mais leur serveur ne connaît pas encore la requête.
 
 | Fonction | Desktop | Android | |
 |---|:-:|:-:|---|
+| **Filtres d'ambiance des likes** | ✅ | ✅ | Panneau fermé par défaut, ouvert par un bouton à côté du tri. |
 | **Bloquer et débloquer depuis un profil** | ✅ | ✅ |  |
 | **Page d'un profil bloqué** | ✅ | ✅ |  |
 | **Bloquer, débloquer et signaler depuis une conversation** | ✅ | ✅ |  |

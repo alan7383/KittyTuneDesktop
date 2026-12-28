@@ -929,3 +929,42 @@ data class GraphQlApiComment(
         return if (parsedMs > 0L) java.time.Instant.ofEpochMilli(parsedMs).toString() else text
     }
 }
+
+data class GraphQlLikesCollectionsRequest(
+    @SerializedName("query") val query: String = "query MyLikesCollectionsQuery {\n  myLikesCollections {\n    collections {\n      color\n      displayName\n      id\n      size\n      tracks {\n        urn\n      }\n    }\n  }\n}"
+)
+
+data class GraphQlLikesCollectionsResponse(
+    @SerializedName("data") val data: GraphQlLikesCollectionsData?,
+    @SerializedName("errors") val errors: List<GraphQlError>? = null
+)
+
+data class GraphQlLikesCollectionsData(
+    @SerializedName("myLikesCollections") val myLikesCollections: GraphQlMyLikesCollections?
+)
+
+data class GraphQlMyLikesCollections(
+    @SerializedName("collections") val collections: List<GraphQlLikesCollection>?
+)
+
+data class GraphQlLikesCollection(
+    @SerializedName("id") val id: String?,
+    @SerializedName("displayName") val displayName: String?,
+    @SerializedName("color") val color: String?,
+    @SerializedName("size") val size: Int?,
+    @SerializedName("tracks") val tracks: List<GraphQlLikesTrackUrn>?
+)
+
+data class GraphQlLikesTrackUrn(
+    @SerializedName("urn") val urn: String?
+)
+
+/** A genre or a mood SoundCloud sorted some of the likes into. */
+data class Vibe(
+    val id: String,
+    val displayName: String,
+    val trackIds: Set<Long> = emptySet()
+)
+
+/** "Hip Hop", "Hip-Hop" and "hiphop" are one vibe: SoundCloud writes its ids in several ways. */
+internal fun vibeKey(id: String): String = id.lowercase().replace("&", "n").filter { it in 'a'..'z' }

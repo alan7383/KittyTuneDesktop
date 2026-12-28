@@ -243,6 +243,7 @@ object TokenManager {
         if (wasGuestOrSignedOut) {
             com.alananasss.kittytune.data.network.SoundCloudPlaylistRepository.clear()
             com.alananasss.kittytune.ui.library.PlaylistDetailCache.clear()
+            VibesRepository.clear()
         }
     }
 
@@ -283,6 +284,7 @@ object TokenManager {
         if (changed) {
             com.alananasss.kittytune.data.network.SoundCloudPlaylistRepository.clear()
             com.alananasss.kittytune.ui.library.PlaylistDetailCache.clear()
+            VibesRepository.clear()
         }
     }
 
@@ -330,6 +332,7 @@ object TokenManager {
         save()
         com.alananasss.kittytune.data.network.SoundCloudPlaylistRepository.clear()
         com.alananasss.kittytune.ui.library.PlaylistDetailCache.clear()
+        VibesRepository.clear()
     }
 
     /** Signing out is for good: the account is forgotten as well, unlike switching away from it. */
@@ -362,6 +365,7 @@ object TokenManager {
         SocialProofRepository.clear()
         com.alananasss.kittytune.data.network.SoundCloudPlaylistRepository.clear()
         com.alananasss.kittytune.ui.library.PlaylistDetailCache.clear()
+        VibesRepository.clear()
         com.alananasss.kittytune.data.network.CookieStore.clear()
         val prefs = com.alananasss.kittytune.data.local.PlayerPreferences()
         prefs.setCachedUserId(0L)

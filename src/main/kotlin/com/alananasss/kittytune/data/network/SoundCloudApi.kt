@@ -533,6 +533,11 @@
     ): RelatedLikersResponse
 
     @POST("https://graph.soundcloud.com/graphql")
+    suspend fun getMyLikesCollectionsGraphQL(
+        @Body request: com.alananasss.kittytune.domain.GraphQlLikesCollectionsRequest = com.alananasss.kittytune.domain.GraphQlLikesCollectionsRequest()
+    ): com.alananasss.kittytune.domain.GraphQlLikesCollectionsResponse
+
+    @POST("https://graph.soundcloud.com/graphql")
     suspend fun getUserFollowersGraphQL(
         @Body request: GraphQlFollowsRequest
     ): GraphQlUserFollowersResponse

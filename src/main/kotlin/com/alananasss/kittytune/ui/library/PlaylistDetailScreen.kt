@@ -622,15 +622,27 @@ fun PlaylistDetailScreen(
     // including the queue built from it. Uniform for likes too, by design.
     val rawTracks = rememberFilteredTracks(unfilteredTracks)
 
+    val vibes by com.alananasss.kittytune.data.VibesRepository.vibes.collectAsState()
+    var selectedVibeId by remember(playlistId) { mutableStateOf<String?>(null) }
+    // Closed every time the page opens: the list comes first.
+    var showVibes by remember(playlistId) { mutableStateOf(false) }
+    LaunchedEffect(playlistId, likedTracksRepo.size) {
+        if (playlistId == "likes") com.alananasss.kittytune.data.VibesRepository.loadVibes(likedTracksRepo)
+    }
+    val vibeChoices = remember(rawTracks, vibes, playlistId) { if (playlistId == "likes") vibeChoices(vibes, rawTracks) else emptyList() }
+    val selectedChoice = vibeChoices.firstOrNull { it.vibe.id == selectedVibeId }
+    val selectedVibe = selectedChoice?.vibe
+    val vibeTracks = if (selectedVibe == null) rawTracks else remember(rawTracks, selectedVibe) { rawTracks.filter { it.id in selectedVibe.trackIds } }
+
     // Warm the album cache from SQLite so already-resolved rows render instantly.
     LaunchedEffect(rawTracks.size) {
         if (rawTracks.isNotEmpty()) AlbumResolver.prefetchFromDb(rawTracks)
     }
 
     val tracksToDisplay = if (playlistSearchQuery.isEmpty() && playlistSortBy == TrackSortBy.FIRST_ADDED) {
-        rawTracks
+        vibeTracks
     } else {
-        val filtered = rawTracks.filter {
+        val filtered = vibeTracks.filter {
             it.title?.contains(playlistSearchQuery, ignoreCase = true) == true ||
                 it.user?.username?.contains(playlistSearchQuery, ignoreCase = true) == true
         }
@@ -2465,6 +2477,7 @@ fun PlaylistDetailScreen(
                                 )
                                 // The same buttons every list's sort and view use: the icon of what is chosen, its name
                                 // in the tooltip, the options with their icons in the menu (issue #66).
+                                if (vibeChoices.isNotEmpty()) LikesVibeButton(showVibes, selectedChoice, onToggle = { showVibes = !showVibes })
                                 val sortOptions = listOf(
                                     Triple(TrackSortBy.FIRST_ADDED, str("sort_first_added"), Icons.Rounded.ArrowUpward),
                                     Triple(TrackSortBy.RECENTLY_ADDED, str("sort_recently_added"), Icons.Rounded.ArrowDownward),
@@ -2494,6 +2507,11 @@ fun PlaylistDetailScreen(
                                 )
                             }
                             Spacer(Modifier.height(8.dp))
+                        }
+                        if (vibeChoices.isNotEmpty()) {
+                            item(key = "likes_vibes") {
+                                LikesVibePanel(showVibes, vibeChoices, selectedVibeId, { selectedVibeId = it }, Modifier.padding(horizontal = 24.dp))
+                            }
                         }
                         if (tracksToDisplay.isEmpty() && playlistSearchQuery.isNotEmpty()) {
                             item { EmptyPlaylistView(playlistId = playlistId, isUserCreated = isUserCreated, isEmptySearch = true) }
