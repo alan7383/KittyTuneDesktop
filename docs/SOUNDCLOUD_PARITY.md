@@ -5,7 +5,7 @@
 >
 > ✅ le code est là · ⬜ à faire · – sans objet sur cette app
 
-**46 faites · 13 à faire · 3 en attente de SoundCloud**
+**47 faites · 12 à faire · 3 en attente de SoundCloud**
 
 ## À faire, dans l'ordre conseillé
 
@@ -13,7 +13,6 @@
 |---|:-:|:-:|---|
 | **Titres réservés aux abonnés : « suivre pour écouter »** | ⬜ | ⬜ | L'upload les gère déjà, pas l'écoute. |
 | **Badge « HD » pendant la lecture** | ⬜ | ⬜ | Quand le flux est en AAC 256 kbps. |
-| **Sorties à venir avec compte à rebours** | ⬜ | ⬜ | Elles sont écartées pour le moment. |
 | **Secours hors ligne** | ⬜ | ⬜ | Proposer les titres encore en cache quand le réseau tombe. |
 | **Partage en vidéo** | ⬜ | ⬜ | Extrait audio et pochette, pour les stories. |
 | **Widget « Vos likes »** | – | ⬜ |  |
@@ -50,6 +49,7 @@ Leur app a le code, mais leur serveur ne connaît pas encore la requête.
 | **Retirer les likes importés** | ✅ | ✅ | Aussi : les remplacer par une playlist. Visible quand un service est connecté. |
 | **Voir son abonnement** | ✅ | ✅ | Formule en cours et minutes d'upload. |
 | **Vrais amis** | ✅ | ✅ | Dans vos abonnements, et « Suivi par… » sur le profil des autres. |
+| **Sorties à venir avec compte à rebours** | ✅ | ✅ | En haut du profil et dans la page de l'album. SoundCloud n'envoie aucune sortie annoncée pour l'instant (28 décembre 2026, 180 artistes connus vérifiés) : pas encore vu en vrai. |
 | **Choisir ses titres du Spotlight** | ✅ | ✅ | Compte payant : verrouillé sur un compte gratuit, enregistrement jamais essayé en vrai. |
 | **Stations aimées** | ✅ | ✅ | Aimées depuis leur page, relues depuis SoundCloud, avec leur filtre dans la bibliothèque. |
 | **Filtre « téléchargées » (playlists, albums, stations)** | ✅ | ✅ | Dans la bibliothèque. Sans filtre de type, tout ce qui est téléchargé est listé, dossiers compris. |

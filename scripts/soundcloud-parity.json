@@ -88,7 +88,7 @@
       "name": "Sorties à venir avec compte à rebours",
       "desktop": "::ReleaseCountdown",
       "android": "::ReleaseCountdown",
-      "note": "Elles sont écartées pour le moment."
+      "note": "En haut du profil et dans la page de l'album. SoundCloud n'envoie aucune sortie annoncée pour l'instant (28 décembre 2026, 180 artistes connus vérifiés) : pas encore vu en vrai."
     },
     {
       "name": "Secours hors ligne",

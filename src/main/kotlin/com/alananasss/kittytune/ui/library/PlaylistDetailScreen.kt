@@ -398,6 +398,7 @@ fun PlaylistDetailScreen(
     var playlistTagList by remember(playlistId) { mutableStateOf(cachedSnapshot?.playlistTagList) }
     var playlistSetType by remember(playlistId) { mutableStateOf(cachedSnapshot?.playlistSetType) }
     var playlistReleaseDate by remember(playlistId) { mutableStateOf(cachedSnapshot?.playlistReleaseDate) }
+    var playlistCountdown by remember(playlistId) { mutableStateOf(cachedSnapshot?.playlistCountdown) }
     // Catalog extras: "2025 • Album" style subtitle shown under the title.
     var playlistMetaSubtitle by remember(playlistId) { mutableStateOf(cachedSnapshot?.playlistMetaSubtitle) }
     var playlistPermalink by remember(playlistId) { mutableStateOf(cachedSnapshot?.playlistPermalink) }
@@ -1384,6 +1385,7 @@ fun PlaylistDetailScreen(
                                     playlistTagList = diskCached.tagList
                                     playlistSetType = diskCached.setType
                                     playlistReleaseDate = diskCached.releaseDate
+                                    playlistCountdown = diskCached.releaseCountdown
                                     playlistPermalink = diskCached.permalink
                                     playlistPermalinkUrl = diskCached.permalinkUrl
                                     diskCached.tracks?.let { cachedList ->
@@ -1538,6 +1540,7 @@ fun PlaylistDetailScreen(
                                 playlistTagList = playlistObj.tagList
                                 playlistSetType = playlistObj.setType
                                 playlistReleaseDate = playlistObj.releaseDate
+                                playlistCountdown = playlistObj.releaseCountdown
                                 playlistPermalink = playlistObj.permalink
                                 playlistPermalinkUrl = playlistObj.permalinkUrl.takeIf { !it.isNullOrBlank() }
                                     ?: if (isArtistStation) "https://soundcloud.com/discover/sets/artist-stations:$currentIdLong"
@@ -1613,6 +1616,7 @@ fun PlaylistDetailScreen(
                             playlistTagList = playlistTagList,
                             playlistSetType = playlistSetType,
                             playlistReleaseDate = playlistReleaseDate,
+                            playlistCountdown = playlistCountdown,
                             playlistMetaSubtitle = playlistMetaSubtitle,
                             playlistPermalink = playlistPermalink,
                             playlistPermalinkUrl = playlistPermalinkUrl,
@@ -2346,6 +2350,10 @@ fun PlaylistDetailScreen(
                     },
                 )
                 }
+            }
+
+            if (playlistCountdown != null) item(key = "release_countdown") {
+                com.alananasss.kittytune.ui.release.AlbumReleaseCountdown(playlistCountdown, playlistCover, Modifier.padding(horizontal = 24.dp).padding(bottom = 16.dp).widthIn(max = 560.dp))
             }
 
             // -------- playlist download progress

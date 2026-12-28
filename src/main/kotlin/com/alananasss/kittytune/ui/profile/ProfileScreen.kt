@@ -436,6 +436,9 @@ fun ProfileScreen(
                 if (isArtistPage && !profileViewModel.isExternalProfile && !com.alananasss.kittytune.data.TokenManager.isGuestMode()) item(key = "followed_by") {
                     FollowedByFriends(user.id, onOpen = { userListDialogType = FRIENDS }, modifier = Modifier.padding(horizontal = ARTIST_GUTTER, vertical = 12.dp).widthIn(max = 520.dp))
                 }
+                if (!profileViewModel.isExternalProfile && !com.alananasss.kittytune.data.TokenManager.isGuestMode()) item(key = "release_countdown") {
+                    com.alananasss.kittytune.ui.release.ArtistReleaseCountdown(user.id, onOpen = { onNavigate(externalCollectionDestination(it)) }, modifier = Modifier.padding(horizontal = ARTIST_GUTTER, vertical = 12.dp).widthIn(max = 560.dp))
+                }
                 if (!profileViewModel.isExternalProfile) profileSpotlight(
                     profileViewModel.spotlight, playerViewModel, artistPlaybackContext, onNavigate,
                     onEdit = if (!isArtistPage && (allTracks.isNotEmpty() || profileViewModel.spotlight.isNotEmpty())) ({ editSpotlight = true }) else null,

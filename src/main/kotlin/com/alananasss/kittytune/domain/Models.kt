@@ -596,6 +596,8 @@
         @SerializedName("likes_count") val likesCount: Int? = 0,
         @SerializedName("kind") val kind: String? = null,
         @SerializedName("reposts_count") val repostsCount: Int? = null,
+        /** In seconds: when an announced album comes out. */
+        @SerializedName("release_time_for_countdown") val releaseCountdown: Long? = null,
     ) {
         val isRealAlbum: Boolean
             get() = isAlbum ||
