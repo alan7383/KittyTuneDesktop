@@ -117,11 +117,7 @@ object GuestDataTransferManager {
                 try {
                     val playlistLikeItems = batch.map { localPlaylist ->
                         val permalink = localPlaylist.permalinkUrl ?: ""
-                        val targetUrn = when {
-                            permalink.contains("artist-stations") -> "soundcloud:system-playlists:artist-stations:${localPlaylist.id}"
-                            permalink.contains("track-stations") -> "soundcloud:system-playlists:track-stations:${localPlaylist.id}"
-                            else -> "soundcloud:playlists:${localPlaylist.id}"
-                        }
+                        val targetUrn = com.alananasss.kittytune.data.network.likeTargetUrn(localPlaylist.id, permalink)
                         PlaylistLikeItem(targetUrn = targetUrn)
                     }
                     val response = api.likePlaylist(PlaylistLikeRequest(likes = playlistLikeItems))

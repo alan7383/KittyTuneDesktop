@@ -16,9 +16,9 @@
     },
     {
       "name": "Lien d'achat visible par l'auditeur",
-      "desktop": "ui/player/::purchaseUrl",
-      "android": "ui/player/::purchaseUrl",
-      "note": "Réglable à l'upload, mais jamais montré."
+      "desktop": "ui/player/::class TrackSupport",
+      "android": "ui/player/::class TrackSupport",
+      "note": "Pastille « Soutenir » discrète : lien, vitrine, achat du titre et de ses fichiers, dons. Marque sur les titres en vente, section sur les profils, recommandations dans Mes achats."
     },
     {
       "name": "Ne plus apparaître dans les top fans",
@@ -102,9 +102,9 @@
     },
     {
       "name": "Stations aimées",
-      "desktop": "::likeStation",
-      "android": "::likeStation",
-      "note": "Garder une station dans sa bibliothèque."
+      "desktop": "data/network/::system_playlist_in_library",
+      "android": "data/network/::system_playlist_in_library",
+      "note": "Aimées depuis leur page, relues depuis SoundCloud, avec leur filtre dans la bibliothèque."
     },
     {
       "name": "Signaler une musique manquante",

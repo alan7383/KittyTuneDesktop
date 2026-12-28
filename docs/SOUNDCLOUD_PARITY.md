@@ -5,14 +5,13 @@
 >
 > ✅ le code est là · ⬜ à faire · – sans objet sur cette app
 
-**32 faites · 17 à faire · 3 en attente de SoundCloud**
+**34 faites · 15 à faire · 3 en attente de SoundCloud**
 
 ## À faire, dans l'ordre conseillé
 
 | Fonction | Desktop | Android | |
 |---|:-:|:-:|---|
 | **Titres réservés aux abonnés : « suivre pour écouter »** | ⬜ | ⬜ | L'upload les gère déjà, pas l'écoute. |
-| **Lien d'achat visible par l'auditeur** | ⬜ | ⬜ | Réglable à l'upload, mais jamais montré. |
 | **Ne plus apparaître dans les top fans** | ⬜ | ⬜ | Réglage de confidentialité. Le côté artiste est fait. |
 | **Retirer les likes importés** | ⬜ | ⬜ | D'un coup, après un import raté par exemple. |
 | **Vrais amis** | ⬜ | ⬜ | Les gens que vous suivez et qui vous suivent. |
@@ -26,7 +25,6 @@
 | **Chromecast** | ⬜ | ⬜ | Gros chantier. |
 | **Tendances dans la recherche** | ⬜ | ⬜ | Encore éteint chez SoundCloud. |
 | **Copier une playlist** | ⬜ | ⬜ |  |
-| **Stations aimées** | ⬜ | ⬜ | Garder une station dans sa bibliothèque. |
 | **Signaler une musique manquante** | ⬜ | ⬜ | Depuis le menu d'un profil. |
 
 ## En attente de SoundCloud
@@ -44,6 +42,8 @@ Leur app a le code, mais leur serveur ne connaît pas encore la requête.
 | Fonction | Desktop | Android | |
 |---|:-:|:-:|---|
 | **Filtres d'ambiance des likes** | ✅ | ✅ | Panneau fermé par défaut, ouvert par un bouton à côté du tri. |
+| **Lien d'achat visible par l'auditeur** | ✅ | ✅ | Pastille « Soutenir » discrète : lien, vitrine, achat du titre et de ses fichiers, dons. Marque sur les titres en vente, section sur les profils, recommandations dans Mes achats. |
+| **Stations aimées** | ✅ | ✅ | Aimées depuis leur page, relues depuis SoundCloud, avec leur filtre dans la bibliothèque. |
 | **Bloquer et débloquer depuis un profil** | ✅ | ✅ |  |
 | **Page d'un profil bloqué** | ✅ | ✅ |  |
 | **Bloquer, débloquer et signaler depuis une conversation** | ✅ | ✅ |  |

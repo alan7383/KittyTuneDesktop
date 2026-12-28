@@ -482,17 +482,19 @@ object LikeRepository {
             val token = tokenManager.getAccessToken()
             if (!token.isNullOrEmpty()) {
                 try {
-                    val targetUrn = urn ?: when {
-                        safePermalink.contains("artist-stations") -> "soundcloud:system-playlists:artist-stations:$playlistId"
-                        safePermalink.contains("track-stations") -> "soundcloud:system-playlists:track-stations:$playlistId"
-                        else -> "soundcloud:playlists:$playlistId"
-                    }
+                    val targetUrn = urn ?: com.alananasss.kittytune.data.network.likeTargetUrn(playlistId, safePermalink)
                     val payload = PlaylistLikeRequest(likes = listOf(PlaylistLikeItem(targetUrn)))
 
                     val response = if (isLiked) api.likePlaylist(payload) else api.unlikePlaylist(payload)
 
                     if (response.code() == 401) {
                         SessionManager.requestSessionRefresh(force = true)
+                    } else if (!response.isSuccessful) {
+                        // Shown as done, it would only vanish at the next refresh.
+                        com.alananasss.kittytune.utils.Logger.w("LikeRepository", "playlist like of $targetUrn refused: ${response.code()}")
+                        _likedPlaylists.update { if (isLiked) it - playlistId else it + playlistId }
+                        if (!isLiked) DownloadManager.clearDeletedPlaylistId(playlistId)
+                        com.alananasss.kittytune.core.Toaster.show(com.alananasss.kittytune.core.str("playlist_like_refused"))
                     }
                 } catch (e: Exception) {
                     e.printStackTrace()
