@@ -19,13 +19,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody
 import okio.BufferedSink
-import java.io.ByteArrayOutputStream
 import java.io.File
-import java.text.SimpleDateFormat
-import java.util.Base64
-import java.util.Date
-import java.util.Locale
-import java.util.TimeZone
 import java.util.concurrent.TimeUnit
 
 class UploadRepository {
@@ -114,90 +108,7 @@ class UploadRepository {
         originalFilename: String
     ): Result<CreatedTrackResult> = withContext(Dispatchers.IO) {
         runCatching {
-            val publisherMeta = if (metadata.artist.isNotBlank()
-                || metadata.albumTitle.isNotBlank()
-                || metadata.isrc.isNotBlank() || metadata.iswc.isNotBlank()
-                || metadata.upcOrEan.isNotBlank() || metadata.pLine.isNotBlank() || metadata.cLine.isNotBlank()
-                || metadata.publisher.isNotBlank() || metadata.composer.isNotBlank()
-                || metadata.releaseTitle.isNotBlank() || !metadata.containsMusic || metadata.explicitContent
-            ) {
-                PublisherMetadataInput(
-                    artist = metadata.artist.takeIf { it.isNotBlank() },
-                    albumTitle = metadata.albumTitle.takeIf { it.isNotBlank() },
-                    containsMusic = metadata.containsMusic,
-                    publisher = metadata.publisher.takeIf { it.isNotBlank() },
-                    iswc = metadata.iswc.takeIf { it.isNotBlank() },
-                    upcOrEan = metadata.upcOrEan.takeIf { it.isNotBlank() },
-                    explicit = metadata.explicitContent,
-                    cLine = metadata.cLine.takeIf { it.isNotBlank() },
-                    pLine = metadata.pLine.takeIf { it.isNotBlank() },
-                    composer = metadata.composer.takeIf { it.isNotBlank() },
-                    releaseTitle = metadata.releaseTitle.takeIf { it.isNotBlank() },
-                    isrc = metadata.isrc.takeIf { it.isNotBlank() }
-                )
-            } else null
-
-            val scheduleInput = if (metadata.isScheduled && metadata.scheduledDateEpochMs != null) {
-                val isoDate = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US).apply {
-                    timeZone = TimeZone.getTimeZone("UTC")
-                }.format(Date(metadata.scheduledDateEpochMs))
-                val tz = metadata.scheduledTimezone?.takeIf { it.isNotBlank() } ?: TimeZone.getDefault().id
-                TrackScheduleInput(
-                    scheduledPublicDate = isoDate,
-                    scheduledTimezone = tz
-                )
-            } else null
-
-            val geoBlockingInput = when (metadata.geoBlockingMode) {
-                GeoBlockingMode.EVERYWHERE -> null
-                GeoBlockingMode.EXCLUSIVE -> {
-                    val list = metadata.geoBlockingRegions
-                        .split(",")
-                        .map { it.trim().uppercase() }
-                        .filter { it.isNotBlank() }
-                    if (list.isNotEmpty()) GeoBlockingInput(exclusiveRegions = list, blockedRegions = null) else null
-                }
-                GeoBlockingMode.BLOCKED -> {
-                    val list = metadata.geoBlockingRegions
-                        .split(",")
-                        .map { it.trim().uppercase() }
-                        .filter { it.isNotBlank() }
-                    if (list.isNotEmpty()) GeoBlockingInput(exclusiveRegions = null, blockedRegions = list) else null
-                }
-            }
-
-            val trackInputData = TrackInputData(
-                title = metadata.title,
-                originalFilename = originalFilename,
-                permalink = metadata.permalink.takeIf { it.isNotBlank() },
-                description = metadata.description.takeIf { it.isNotBlank() },
-                genre = metadata.genre.takeIf { it.isNotBlank() },
-                tagList = if (metadata.tags.isNotEmpty()) metadata.tags.joinToString(",") else null,
-                shareAccess = if (metadata.isScheduled) "PRIVATE" else if (metadata.privacy == TrackPrivacy.PUBLIC) "PUBLIC" else "PRIVATE",
-                commentable = metadata.commentable,
-                revealComments = metadata.revealComments,
-                revealStats = metadata.revealStats,
-                downloadable = metadata.downloadable,
-                feedable = metadata.feedable,
-                embeddable = metadata.embeddable,
-                apiStreamable = metadata.apiStreamable,
-                caption = metadata.caption.takeIf { it.isNotBlank() },
-                labelName = metadata.labelName.takeIf { it.isNotBlank() },
-                license = metadata.license.apiValue,
-                releaseDate = metadata.releaseDate,
-                purchaseTitle = metadata.purchaseTitle.takeIf { it.isNotBlank() },
-                purchaseUrl = metadata.purchaseUrl.takeIf { it.isNotBlank() },
-                publisherMetadata = publisherMeta,
-                schedule = scheduleInput,
-                snippetPresets = if (metadata.snippetStartSeconds != null && metadata.snippetEndSeconds != null) {
-                    TrackSnippetPresetsInput(
-                        startSeconds = metadata.snippetStartSeconds,
-                        endSeconds = metadata.snippetEndSeconds
-                    )
-                } else null,
-                geoBlocking = geoBlockingInput
-            )
-
+            val trackInputData = metadata.toTrackInput(originalFilename)
             val payload = CreateTrackInputPayload(uid = uid, trackInput = trackInputData)
             val request = CreateTrackGraphQlRequest(
                 variables = CreateTrackVariables(createTrackInput = payload)
@@ -231,7 +142,8 @@ class UploadRepository {
             }
         }
 
-    fun pollTranscodingStatus(uid: String): Flow<TranscodingStatus> = flow {
+    /** The state, and how far it is in percent when SoundCloud says. */
+    fun pollTranscodingStatus(uid: String): Flow<Pair<TranscodingStatus, Int?>> = flow {
         var attempts = 0
         val maxAttempts = 120
         while (attempts < maxAttempts) {
@@ -246,7 +158,7 @@ class UploadRepository {
             val status = TranscodingStatus.from(
                 response?.data?.transcodingStatus?.status
             )
-            emit(status)
+            emit(status to response?.data?.transcodingStatus?.percentage)
 
             when (status) {
                 TranscodingStatus.FINISHED, TranscodingStatus.FAILURE -> return@flow
@@ -256,16 +168,13 @@ class UploadRepository {
                 }
             }
         }
-        emit(TranscodingStatus.FAILURE)
+        emit(TranscodingStatus.FAILURE to null)
     }.flowOn(Dispatchers.IO)
 
-    suspend fun uploadArtwork(trackUrnOrId: String, image: org.jetbrains.skia.Image): Result<Unit> =
+    suspend fun uploadArtwork(trackUrnOrId: String, jpegBase64: String): Result<Unit> =
         withContext(Dispatchers.IO) {
             runCatching {
-                // JPEG at ImageIO's default quality, over black like the AWT version.
-                val jpeg = com.alananasss.kittytune.core.image.SkiaImages.encode(image, com.alananasss.kittytune.core.image.SkiaImages.Format.JPEG, quality = 75, jpegBackground = 0xFF000000.toInt())
-                val base64 = Base64.getEncoder().encodeToString(jpeg)
-                val body = ArtworkUploadRequest(imageData = base64)
+                val body = ArtworkUploadRequest(imageData = jpegBase64)
                 val cleanId = trackUrnOrId.substringAfterLast(":")
                 val trackUrn = "soundcloud:tracks:$cleanId"
                 val response = api.uploadTrackArtwork(trackUrn, body)
@@ -297,6 +206,17 @@ class UploadRepository {
             }
         }
 
+    /** The track as the web site has it, with the rights and caption the editor's query does not know. */
+    suspend fun getWebTrack(trackId: Long): com.google.gson.JsonObject? = withContext(Dispatchers.IO) {
+        try {
+            api.getJson("https://api-v2.soundcloud.com/tracks/$trackId?representation=owner")
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        }
+    }
+
     suspend fun getTrackById(trackIdOrUrn: String): Result<Track?> =
         withContext(Dispatchers.IO) {
             runCatching {
@@ -308,94 +228,12 @@ class UploadRepository {
     suspend fun editTrack(
         trackUrn: String,
         metadata: UploadMetadata,
+        before: UploadMetadata,
         replacingUid: String? = null,
         replacingFilename: String? = null
     ): Result<CreatedTrackResult> = withContext(Dispatchers.IO) {
         runCatching {
-            val publisherMeta = if (metadata.artist.isNotBlank()
-                || metadata.albumTitle.isNotBlank()
-                || metadata.isrc.isNotBlank() || metadata.iswc.isNotBlank()
-                || metadata.upcOrEan.isNotBlank() || metadata.pLine.isNotBlank() || metadata.cLine.isNotBlank()
-                || metadata.publisher.isNotBlank() || metadata.composer.isNotBlank()
-                || metadata.releaseTitle.isNotBlank() || !metadata.containsMusic || metadata.explicitContent
-            ) {
-                PublisherMetadataInput(
-                    artist = metadata.artist.takeIf { it.isNotBlank() },
-                    albumTitle = metadata.albumTitle.takeIf { it.isNotBlank() },
-                    containsMusic = metadata.containsMusic,
-                    publisher = metadata.publisher.takeIf { it.isNotBlank() },
-                    iswc = metadata.iswc.takeIf { it.isNotBlank() },
-                    upcOrEan = metadata.upcOrEan.takeIf { it.isNotBlank() },
-                    explicit = metadata.explicitContent,
-                    cLine = metadata.cLine.takeIf { it.isNotBlank() },
-                    pLine = metadata.pLine.takeIf { it.isNotBlank() },
-                    composer = metadata.composer.takeIf { it.isNotBlank() },
-                    releaseTitle = metadata.releaseTitle.takeIf { it.isNotBlank() },
-                    isrc = metadata.isrc.takeIf { it.isNotBlank() }
-                )
-            } else null
-
-            val scheduleInput = if (metadata.isScheduled && metadata.scheduledDateEpochMs != null) {
-                val isoDate = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US).apply {
-                    timeZone = TimeZone.getTimeZone("UTC")
-                }.format(Date(metadata.scheduledDateEpochMs))
-                val tz = metadata.scheduledTimezone?.takeIf { it.isNotBlank() } ?: TimeZone.getDefault().id
-                TrackScheduleInput(
-                    scheduledPublicDate = isoDate,
-                    scheduledTimezone = tz
-                )
-            } else null
-
-            val geoBlockingInput = when (metadata.geoBlockingMode) {
-                GeoBlockingMode.EVERYWHERE -> null
-                GeoBlockingMode.EXCLUSIVE -> {
-                    val list = metadata.geoBlockingRegions
-                        .split(",")
-                        .map { it.trim().uppercase() }
-                        .filter { it.isNotBlank() }
-                    if (list.isNotEmpty()) GeoBlockingInput(exclusiveRegions = list, blockedRegions = null) else null
-                }
-                GeoBlockingMode.BLOCKED -> {
-                    val list = metadata.geoBlockingRegions
-                        .split(",")
-                        .map { it.trim().uppercase() }
-                        .filter { it.isNotBlank() }
-                    if (list.isNotEmpty()) GeoBlockingInput(exclusiveRegions = null, blockedRegions = list) else null
-                }
-            }
-
-            val trackInputData = TrackInputData(
-                title = metadata.title,
-                originalFilename = replacingFilename?.takeIf { it.isNotBlank() },
-                permalink = metadata.permalink.takeIf { it.isNotBlank() },
-                description = metadata.description.takeIf { it.isNotBlank() },
-                genre = metadata.genre.takeIf { it.isNotBlank() },
-                tagList = if (metadata.tags.isNotEmpty()) metadata.tags.joinToString(",") else null,
-                shareAccess = if (metadata.isScheduled) "PRIVATE" else if (metadata.privacy == TrackPrivacy.PUBLIC) "PUBLIC" else "PRIVATE",
-                commentable = metadata.commentable,
-                revealComments = metadata.revealComments,
-                revealStats = metadata.revealStats,
-                downloadable = metadata.downloadable,
-                feedable = metadata.feedable,
-                embeddable = metadata.embeddable,
-                apiStreamable = metadata.apiStreamable,
-                caption = metadata.caption.takeIf { it.isNotBlank() },
-                labelName = metadata.labelName.takeIf { it.isNotBlank() },
-                license = metadata.license.apiValue,
-                releaseDate = metadata.releaseDate?.takeIf { it.isNotBlank() },
-                purchaseTitle = metadata.purchaseTitle.takeIf { it.isNotBlank() },
-                purchaseUrl = metadata.purchaseUrl.takeIf { it.isNotBlank() },
-                publisherMetadata = publisherMeta,
-                schedule = scheduleInput,
-                snippetPresets = if (metadata.snippetStartSeconds != null && metadata.snippetEndSeconds != null) {
-                    TrackSnippetPresetsInput(
-                        startSeconds = metadata.snippetStartSeconds,
-                        endSeconds = metadata.snippetEndSeconds
-                    )
-                } else null,
-                geoBlocking = geoBlockingInput
-            )
-
+            val trackInputData = metadata.toTrackInput(replacingFilename, before)
             val fullUrn = if (trackUrn.startsWith("soundcloud:tracks:")) trackUrn else "soundcloud:tracks:$trackUrn"
             val payload = EditTrackInputPayload(
                 urn = fullUrn,

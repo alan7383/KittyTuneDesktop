@@ -33,6 +33,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Comment
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Badge
+import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.CloudUpload
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Favorite
@@ -230,6 +231,10 @@ private fun OwnProfileActions(playerViewModel: PlayerViewModel, onEdit: () -> Un
         Button(onClick = { onNavigate("upload") }, shapes = ButtonDefaults.shapes(), modifier = Modifier.height(56.dp), contentPadding = PaddingValues(horizontal = 22.dp)) {
             Icon(Icons.Rounded.CloudUpload, null, modifier = Modifier.size(22.dp)); Spacer(Modifier.width(8.dp))
             Text(str("upload_screen_title"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+        }
+        FilledTonalButton(onClick = { onNavigate("studio") }, shapes = ButtonDefaults.shapes(), modifier = Modifier.height(56.dp)) {
+            Icon(Icons.Rounded.BarChart, null, modifier = Modifier.size(20.dp)); Spacer(Modifier.width(8.dp))
+            Text(str("studio_title"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
         }
         FilledTonalButton(onClick = onEdit, shapes = ButtonDefaults.shapes(), modifier = Modifier.height(56.dp)) {
             Icon(Icons.Rounded.Edit, null, modifier = Modifier.size(20.dp)); Spacer(Modifier.width(8.dp))

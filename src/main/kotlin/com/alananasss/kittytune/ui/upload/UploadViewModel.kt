@@ -1,5 +1,7 @@
 package com.alananasss.kittytune.ui.upload
 
+import com.alananasss.kittytune.ui.player.text
+import com.alananasss.kittytune.ui.player.child
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -16,15 +18,12 @@ import com.alananasss.kittytune.ui.profile.ProfileViewModel
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import org.jaudiotagger.audio.AudioFileIO
-import org.jaudiotagger.tag.FieldKey
-import java.io.ByteArrayOutputStream
 import java.io.File
 import java.net.URI
-import java.text.SimpleDateFormat
 import java.util.*
 
-class UploadViewModel {
+/** [knownAccount] stands in for the signed-in one in tests. */
+class UploadViewModel(knownAccount: UploadAccount? = null) {
 
     private val repo = UploadRepository()
     private val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
@@ -44,6 +43,17 @@ class UploadViewModel {
     var isDeletingTrack by mutableStateOf(false)
     var showDeleteConfirmationDialog by mutableStateOf(false)
 
+    /** An edited track as SoundCloud had it when the form was filled: only what differs from it is sent. */
+    private var before by mutableStateOf<UploadMetadata?>(null)
+    var isLoadingEdit by mutableStateOf(false)
+        private set
+    var editLoadFailed by mutableStateOf(false)
+        private set
+
+    val account = knownAccount ?: UploadAccount(scope, com.alananasss.kittytune.data.studio.ArtistStudioSource(RetrofitClient.create())) {
+        repo.checkEligibility().getOrNull()?.takeIf { !it.canUpload }?.let { it.reasons.orEmpty() }
+    }
+
     // Form fields
     var title by mutableStateOf("")
     var userPermalink by mutableStateOf("")
@@ -57,7 +67,7 @@ class UploadViewModel {
     var tags by mutableStateOf(listOf<String>())
     var privacy by mutableStateOf(TrackPrivacy.PUBLIC)
     var downloadable by mutableStateOf(false)
-    var offlineListening by mutableStateOf(true)
+    var amplify by mutableStateOf(false)
     var feedable by mutableStateOf(false)
     var embeddable by mutableStateOf(true)
     var apiStreamable by mutableStateOf(true)
@@ -82,7 +92,6 @@ class UploadViewModel {
     var pLine by mutableStateOf("")
     var cLine by mutableStateOf("")
     var selectedCategoryTab by mutableIntStateOf(0)
-    var showAdvancedFields by mutableStateOf(false)
 
     // Scheduling
     var isSchedulingEnabled by mutableStateOf(false)
@@ -90,9 +99,8 @@ class UploadViewModel {
     var scheduledTimezone by mutableStateOf(TimeZone.getDefault().id)
 
     // Artwork
-    var artworkBitmap by mutableStateOf<org.jetbrains.skia.Image?>(null)
-    var artworkFile by mutableStateOf<File?>(null)
-    var tempArtworkBitmap by mutableStateOf<org.jetbrains.skia.Image?>(null)
+    var artworkBitmap by mutableStateOf<Picture?>(null)
+    var tempArtworkBitmap by mutableStateOf<Picture?>(null)
 
     // Storefront / Commerce Option
     var selectedCommerceOption by mutableStateOf(CommerceOption.BUY_LINK)
@@ -103,8 +111,7 @@ class UploadViewModel {
     var storefrontLink by mutableStateOf("")
     var storefrontLinkTitle by mutableStateOf("")
     var storefrontDescription by mutableStateOf("")
-    var storefrontImageFile by mutableStateOf<File?>(null)
-    var storefrontBitmap by mutableStateOf<org.jetbrains.skia.Image?>(null)
+    var storefrontBitmap by mutableStateOf<Picture?>(null)
     var storefrontImageUrl by mutableStateOf<String?>(null)
     var isSavingStorefront by mutableStateOf(false)
     var isDeletingStorefront by mutableStateOf(false)
@@ -137,7 +144,6 @@ class UploadViewModel {
     var trackDurationSeconds by mutableStateOf(0)
     var isSnippetCustomized by mutableStateOf(false)
     var waveformUrl by mutableStateOf<String?>(null)
-    var isPlayingSnippet by mutableStateOf(false)
 
     // Selected file
     var selectedFile by mutableStateOf<File?>(null)
@@ -146,15 +152,12 @@ class UploadViewModel {
     var uploadFileProgress by mutableStateOf(0f)
 
     // Checklist
-    var isChecklistDismissed by mutableStateOf(false)
     val isTitleDone: Boolean get() = title.isNotBlank()
     val isArtworkDone: Boolean get() = artworkBitmap != null || !existingArtworkUrl.isNullOrBlank()
     val isGenreDone: Boolean get() = genre.isNotBlank()
     val isDescriptionDone: Boolean get() = description.isNotBlank()
     val isTagsDone: Boolean get() = tags.isNotEmpty()
 
-    val completedChecklistCount: Int
-        get() = listOf(isTitleDone, isArtworkDone, isGenreDone, isDescriptionDone).count { it }
 
     // Validation
     val isTitleValid: Boolean get() = title.isNotBlank()
@@ -164,31 +167,46 @@ class UploadViewModel {
     val isPurchaseUrlValid: Boolean get() = purchaseUrl.isBlank() || isValidUrl(purchaseUrl)
     val isStorefrontLinkValid: Boolean get() = !hasStorefront || storefrontLink.isBlank() || isValidUrl(storefrontLink)
 
-    val canUpload: Boolean get() = isTitleValid && isArtistValid && isPermalinkValid && isPurchaseUrlValid && selectedFile != null
+    val isIsrcKept: Boolean get() = isrc.isBlank() && !before?.isrc.isNullOrBlank()
+    val isScheduleLocked: Boolean get() = account.lacksPro && before?.isScheduled != true
+    val isStorefrontLocked: Boolean get() = account.lacksPro && !hasStorefront
+    val isFileLocked: Boolean get() = isEditMode && account.lacksPlan
+    val canUpload: Boolean get() = !(isScheduleLocked && isSchedulingEnabled) && isTitleValid && isArtistValid && isPermalinkValid && isPurchaseUrlValid && isStorefrontLinkValid && isReleaseDateValid && !isScheduleInPast && selectedFile != null && !account.linkTaken && account.block == null && !isOverQuota
+
+    /** The file is longer than what the plan still takes. */
+    val isOverQuota: Boolean get() = !isEditMode && account.quota?.exceededBy(trackDurationSeconds) == true
     val canSubmit: Boolean
         get() = if (isEditMode) {
-            isTitleValid && isArtistValid && isPermalinkValid && isPurchaseUrlValid && isStorefrontLinkValid && !isSavingEdit && !isDeletingTrack
+            isTitleValid && isArtistValid && isPermalinkValid && isPurchaseUrlValid && isStorefrontLinkValid && isReleaseDateValid && !isScheduleInPast && before != null && !isSavingEdit && !isDeletingTrack && !account.linkTaken
         } else {
             canUpload
         }
 
     val hasUnsavedChanges: Boolean
         get() = if (isEditMode) {
-            title != (editingTrack?.title ?: "") ||
-                    artist != (editingTrack?.user?.username ?: "") ||
-                    description != (editingTrack?.description ?: "") ||
-                    genre != (editingTrack?.genre ?: "") ||
-                    selectedFile != null ||
-                    artworkBitmap != null
+            before != null && (buildUploadMetadata() != before || selectedFile != null || artworkBitmap != null)
         } else {
             selectedFile != null || title.isNotBlank() || description.isNotBlank() || artworkBitmap != null
         }
 
-    private var uploadJob: Job? = null
+    val isScheduleInPast: Boolean get() = isSchedulingEnabled && (scheduledEpochMs ?: 0L) <= System.currentTimeMillis()
 
-    init {
-        loadUserProfile()
-    }
+    val isReleaseDateValid: Boolean get() = releaseDate.isBlank() || utcDay(releaseDate.trim()) != null
+
+    val countryCodes: List<String> get() = geoBlockingRegions.split(",").map { it.trim().uppercase() }.filter { it.isNotBlank() }
+
+    /** Why the track being uploaded cannot be amplified, or null when it can. */
+    val amplifyProblem: String?
+        get() = when {
+            account.plan == com.alananasss.kittytune.data.studio.StudioPlan.FREE -> "amplify_needs_plan"
+            !account.canAmplify -> "amplify_credits_none"
+            isSchedulingEnabled || privacy != TrackPrivacy.PUBLIC -> "amplify_needs_public"
+            !containsMusic -> "amplify_needs_music"
+            trackDurationSeconds > 0 && trackDurationSeconds !in 60..600 -> "amplify_needs_duration"
+            else -> null
+        }
+
+    private var uploadJob: Job? = null
 
     private fun loadUserProfile() {
         if (!isLoggedIn) return
@@ -212,13 +230,17 @@ class UploadViewModel {
         title = newTitle
         if (!isPermalinkManuallyEdited) {
             permalink = generateSlug(newTitle)
+            checkLink()
         }
     }
 
     fun onPermalinkChanged(newPermalink: String) {
         permalink = newPermalink.lowercase().replace("\n", "").replace(" ", "-")
         isPermalinkManuallyEdited = true
+        checkLink()
     }
+
+    private fun checkLink() = account.checkLink(userPermalink, if (isPermalinkValid) permalink else "", before?.permalink)
 
     private fun generateSlug(input: String): String {
         return input.lowercase()
@@ -227,78 +249,35 @@ class UploadViewModel {
             .trim('-')
     }
 
+    /** The title taken from the file's name, which the one written in the file replaces. */
+    private var fallbackTitle: String? = null
+
     fun onFileSelected(file: File) {
+        if (isFileLocked) {
+            Toaster.show(str("upload_replace_locked"))
+            return
+        }
         selectedFile = file
         selectedFileName = file.name
         selectedFileSizeBytes = file.length()
 
-        // Inspect ID3 tags
-        scope.launch(Dispatchers.IO) {
-            try {
-                val audioFile = AudioFileIO.read(file)
-                val tag = audioFile.tag
-                val header = audioFile.audioHeader
-                val duration = header?.trackLength ?: 0
-
-                withContext(Dispatchers.Main) {
-                    trackDurationSeconds = duration
-                    snippetEndSeconds = minOf(20, duration.coerceAtLeast(20))
-
-                    if (tag != null) {
-                        val parsedTitle = tag.getFirst(FieldKey.TITLE)?.trim()
-                        if (!parsedTitle.isNullOrBlank() && title.isBlank()) {
-                            onTitleChanged(parsedTitle)
-                        }
-
-                        val parsedArtist = tag.getFirst(FieldKey.ARTIST)?.trim()
-                        if (!parsedArtist.isNullOrBlank() && (artist.isBlank() || artist == "user")) {
-                            artist = parsedArtist
-                        }
-
-                        val parsedAlbum = tag.getFirst(FieldKey.ALBUM)?.trim()
-                        if (!parsedAlbum.isNullOrBlank() && albumTitle.isBlank()) {
-                            albumTitle = parsedAlbum
-                        }
-
-                        val parsedGenre = tag.getFirst(FieldKey.GENRE)?.trim()
-                        if (!parsedGenre.isNullOrBlank() && genre.isBlank()) {
-                            val matchedGenre = SOUNDCLOUD_GENRES.firstOrNull { it.equals(parsedGenre, ignoreCase = true) }
-                            if (matchedGenre != null) {
-                                genre = matchedGenre
-                            }
-                        }
-
-                        val parsedYear = tag.getFirst(FieldKey.YEAR)?.trim()
-                        if (!parsedYear.isNullOrBlank() && releaseDate.isBlank()) {
-                            releaseDate = if (parsedYear.length == 4) "$parsedYear-01-01" else parsedYear
-                        }
-
-                        val parsedComposer = tag.getFirst(FieldKey.COMPOSER)?.trim()
-                        if (!parsedComposer.isNullOrBlank() && composer.isBlank()) {
-                            composer = parsedComposer
-                        }
-
-                        val parsedIsrc = tag.getFirst(FieldKey.ISRC)?.trim()
-                        if (!parsedIsrc.isNullOrBlank() && isrc.isBlank()) {
-                            isrc = parsedIsrc
-                        }
-
-                        val parsedArtwork = tag.firstArtwork
-                        if (parsedArtwork != null && parsedArtwork.binaryData != null && artworkBitmap == null) {
-                            try {
-                                val img = com.alananasss.kittytune.core.image.SkiaImages.decode(parsedArtwork.binaryData)
-                                if (img != null) {
-                                    artworkBitmap = img
-                                }
-                            } catch (e: Exception) {
-                                e.printStackTrace()
-                            }
-                        }
-                    }
-                }
-            } catch (e: Exception) {
-                e.printStackTrace()
-            }
+        scope.launch {
+            val tags = withContext(Dispatchers.IO) { readAudioTags(file) }
+            // Another file may have been chosen while this one was read.
+            if (selectedFile != file) return@launch
+            trackDurationSeconds = tags?.seconds ?: 0
+            moveSnippet(0)
+            isSnippetCustomized = false
+            // An edited track keeps what it says already, whatever the new file says.
+            if (tags == null || isEditMode) return@launch
+            if (tags.title != null && title == fallbackTitle) onTitleChanged(tags.title)
+            tags.artist?.let { artist = it }
+            if (albumTitle.isBlank()) albumTitle = tags.album.orEmpty()
+            if (genre.isBlank()) genre = (account.musicGenres + account.audioGenres).firstOrNull { it.equals(tags.genre, ignoreCase = true) }.orEmpty()
+            if (releaseDate.isBlank()) releaseDate = tags.year?.let { if (it.length == 4) "$it-01-01" else it.take(10) }.orEmpty()
+            if (composer.isBlank()) composer = tags.composer.orEmpty()
+            if (isrc.isBlank()) isrc = tags.isrc.orEmpty()
+            if (artworkBitmap == null) artworkBitmap = tags.artwork
         }
 
         if (title.isBlank()) {
@@ -308,13 +287,22 @@ class UploadViewModel {
                 .replace("-", " ")
                 .trim()
             onTitleChanged(baseName)
+            fallbackTitle = baseName
         }
         _uploadState.value = UploadState.FileSelected(selectedFileName, selectedFileSizeBytes)
     }
 
+    /** The twenty seconds listeners hear first, from [start]. */
+    fun moveSnippet(start: Int) {
+        val window = snippetWindow(start, trackDurationSeconds)
+        snippetStartSeconds = window.first
+        snippetEndSeconds = window.last
+        isSnippetCustomized = true
+    }
+
     fun addTag(tag: String) {
         val trimmed = tag.trim().removePrefix("#")
-        if (trimmed.isNotBlank() && !tags.contains(trimmed) && tags.size < 20) {
+        if (trimmed.isNotBlank() && !tags.contains(trimmed) && tags.size < MAX_TAGS) {
             tags = tags + trimmed
         }
         tagInput = ""
@@ -324,22 +312,6 @@ class UploadViewModel {
         tags = tags - tag
     }
 
-    fun parseTagList(rawTags: String): List<String> {
-        val result = mutableListOf<String>()
-        val regex = Regex("""("[^"]+"|\S+)""")
-        regex.findAll(rawTags).forEach { match ->
-            val clean = match.value.trim().removeSurrounding("\"").removePrefix("#").trim()
-            if (clean.isNotBlank() && !result.contains(clean)) {
-                result.add(clean)
-            }
-        }
-        return result
-    }
-
-    fun formatTagList(): String {
-        return tags.joinToString(" ") { if (it.contains(" ")) "\"$it\"" else it }
-    }
-
     fun toggleScheduling(enabled: Boolean) {
         isSchedulingEnabled = enabled
         if (enabled) {
@@ -347,6 +319,9 @@ class UploadViewModel {
             if (scheduledEpochMs == null) {
                 val calendar = Calendar.getInstance().apply {
                     add(Calendar.DAY_OF_MONTH, 1)
+                    set(Calendar.MINUTE, 0)
+                    set(Calendar.SECOND, 0)
+                    set(Calendar.MILLISECOND, 0)
                 }
                 scheduledEpochMs = calendar.timeInMillis
             }
@@ -354,47 +329,21 @@ class UploadViewModel {
     }
 
     fun onArtworkSelected(file: File) {
-        artworkFile = file
-        scope.launch(Dispatchers.IO) {
-            try {
-                val img = com.alananasss.kittytune.core.image.SkiaImages.decode(file)
-                withContext(Dispatchers.Main) {
-                    if (img != null) {
-                        tempArtworkBitmap = img
-                    }
-                }
-            } catch (e: Exception) {
-                e.printStackTrace()
-            }
-        }
+        scope.launch { withContext(Dispatchers.IO) { decodePicture(file) }?.let { tempArtworkBitmap = it } ?: Toaster.show(str("upload_error_image")) }
     }
 
+    /** Goes back to no cover, or to the one an edited track has on SoundCloud. */
     fun removeArtwork() {
         artworkBitmap = null
-        artworkFile = null
         tempArtworkBitmap = null
-        existingArtworkUrl = null
     }
 
     fun onStorefrontImageSelected(file: File) {
-        storefrontImageFile = file
-        scope.launch(Dispatchers.IO) {
-            try {
-                val img = com.alananasss.kittytune.core.image.SkiaImages.decode(file)
-                withContext(Dispatchers.Main) {
-                    if (img != null) {
-                        storefrontBitmap = img
-                    }
-                }
-            } catch (e: Exception) {
-                e.printStackTrace()
-            }
-        }
+        scope.launch { withContext(Dispatchers.IO) { decodePicture(file) }?.let { storefrontBitmap = it } ?: Toaster.show(str("upload_error_image")) }
     }
 
     fun removeStorefrontImage() {
         storefrontBitmap = null
-        storefrontImageFile = null
         storefrontImageUrl = null
     }
 
@@ -404,255 +353,174 @@ class UploadViewModel {
         editingTrackId = longId
         editingTrackUrn = "soundcloud:tracks:$cleanId"
 
-        scope.launch(Dispatchers.IO) {
+        isLoadingEdit = true
+        editLoadFailed = false
+        scope.launch {
             try {
-                val editable = repo.getEditableTrack(editingTrackUrn!!).getOrNull()
-                val trackModel = repo.getTrackById(cleanId).getOrNull()
-
-                withContext(Dispatchers.Main) {
-                    editingTrack = trackModel
-                    existingArtworkUrl = trackModel?.artworkUrl ?: trackModel?.user?.avatarUrl ?: editable?.artworkUrlTemplate
-                    waveformUrl = trackModel?.waveformUrl
-
-                    if (editable != null) {
-                        title = editable.title ?: trackModel?.title ?: ""
-                        artist = editable.artist ?: trackModel?.user?.username ?: ""
-                        permalink = editable.permalink ?: trackModel?.permalink ?: ""
-                        description = editable.description ?: ""
-                        caption = editable.caption ?: ""
-                        genre = editable.genre ?: trackModel?.genre ?: ""
-                        tags = editable.userTags ?: (trackModel?.tagList?.let { parseTagList(it) } ?: emptyList())
-                        privacy = if (editable.isPublic == true || editable.share?.access == "PUBLIC") TrackPrivacy.PUBLIC else TrackPrivacy.PRIVATE
-                        labelName = editable.labelName ?: ""
-                        releaseDate = editable.releaseDate ?: ""
-                        license = TrackLicense.entries.firstOrNull { it.apiValue.equals(editable.license, ignoreCase = true) } ?: TrackLicense.ALL_RIGHTS_RESERVED
-                        purchaseTitle = editable.purchaseTitle ?: ""
-                        purchaseUrl = editable.purchaseUrl ?: ""
-                        commentable = editable.commentable ?: true
-                        revealComments = editable.revealComments ?: true
-                        revealStats = editable.revealStats ?: editable.displayStats ?: true
-                        downloadable = editable.downloadable ?: false
-                        feedable = editable.feedable ?: false
-                        embeddable = editable.embeddable ?: true
-                        apiStreamable = editable.apiStreamable ?: true
-
-                        val pub = editable.publisherMetadata
-                        if (pub != null) {
-                            albumTitle = pub.albumTitle ?: ""
-                            releaseTitle = pub.releaseTitle ?: ""
-                            isrc = pub.isrc ?: ""
-                            iswc = pub.iswc ?: ""
-                            upcOrEan = pub.upcOrEan ?: ""
-                            publisher = pub.publisher ?: ""
-                            composer = pub.composer ?: ""
-                            pLine = pub.pLine ?: ""
-                            cLine = pub.cLine ?: ""
-                            containsMusic = pub.containsMusic ?: true
-                            explicitContent = pub.explicit ?: false
-                        }
-
-                        val geo = editable.geoBlocking
-                        if (geo != null) {
-                            if (!geo.exclusiveRegions.isNullOrEmpty()) {
-                                geoBlockingMode = GeoBlockingMode.EXCLUSIVE
-                                geoBlockingRegions = geo.exclusiveRegions.joinToString(", ")
-                            } else if (!geo.blockedRegions.isNullOrEmpty()) {
-                                geoBlockingMode = GeoBlockingMode.BLOCKED
-                                geoBlockingRegions = geo.blockedRegions.joinToString(", ")
-                            }
-                        }
-
-                        val sched = editable.schedule
-                        if (sched != null && !sched.makePublicAt.isNullOrBlank()) {
-                            try {
-                                val sdf = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US).apply {
-                                    timeZone = TimeZone.getTimeZone("UTC")
-                                }
-                                val date = sdf.parse(sched.makePublicAt)
-                                if (date != null && date.time > System.currentTimeMillis()) {
-                                    isSchedulingEnabled = true
-                                    scheduledEpochMs = date.time
-                                    scheduledTimezone = sched.timezone ?: TimeZone.getDefault().id
-                                    privacy = TrackPrivacy.PRIVATE
-                                }
-                            } catch (_: Exception) {
-                            }
-                        }
-                    } else if (trackModel != null) {
-                        title = trackModel.title ?: ""
-                        artist = trackModel.user?.username ?: ""
-                        permalink = trackModel.permalink ?: ""
-                        description = trackModel.description ?: ""
-                        genre = trackModel.genre ?: ""
-                        tags = trackModel.tagList?.let { parseTagList(it) } ?: emptyList()
-                        purchaseTitle = trackModel.purchaseTitle ?: ""
-                        purchaseUrl = trackModel.purchaseUrl ?: ""
-                        privacy = if (trackModel.sharing?.equals("private", ignoreCase = true) == true) TrackPrivacy.PRIVATE else TrackPrivacy.PUBLIC
-                    }
-
-                    // Check storefront
-                    val buy = repo.getBuyModule(editingTrackUrn!!).getOrNull()
-                    if (buy != null) {
-                        hasStorefront = true
-                        selectedCommerceOption = CommerceOption.STOREFRONT
-                        storefrontType = BuyModuleType.fromValue(buy.type)
-                        storefrontTitle = buy.title ?: ""
-                        storefrontPrice = buy.price ?: ""
-                        storefrontLink = buy.link ?: ""
-                        storefrontLinkTitle = buy.linkTitle ?: ""
-                        storefrontDescription = buy.description ?: ""
-                        storefrontImageUrl = buy.imageUrl
-                    }
+                val urn = editingTrackUrn!!
+                val editable = repo.getEditableTrack(urn).getOrNull()
+                val web = repo.getWebTrack(longId)
+                // Without its rights, saving the form would empty them.
+                if (editable == null || web == null) {
+                    editLoadFailed = true
+                    return@launch
                 }
-            } catch (e: Exception) {
-                e.printStackTrace()
+                val track = repo.getTrackById(cleanId).getOrNull()
+                editingTrack = track
+                existingArtworkUrl = editable.artworkUrlTemplate?.replace("{size}", "t500x500") ?: track?.artworkUrl
+                waveformUrl = editable.waveformUrl ?: track?.waveformUrl
+                trackDurationSeconds = ((editable.fullDuration ?: track?.durationMs ?: 0L) / 1000L).toInt()
+                moveSnippet(web.child("snippet_presets")?.text("start_seconds")?.toIntOrNull() ?: 0)
+                isSnippetCustomized = false
+                isPermalinkManuallyEdited = true
+                fill(editable.toMetadata(web))
+                repo.getBuyModule(urn).getOrNull()?.let { buy ->
+                    hasStorefront = true
+                    selectedCommerceOption = CommerceOption.STOREFRONT
+                    storefrontType = BuyModuleType.fromValue(buy.type)
+                    storefrontTitle = buy.title ?: ""
+                    storefrontPrice = buy.price ?: ""
+                    storefrontLink = buy.link ?: ""
+                    storefrontLinkTitle = buy.linkTitle ?: ""
+                    storefrontDescription = buy.description ?: ""
+                    storefrontImageUrl = buy.imageUrl
+                }
+                before = buildUploadMetadata()
+            } finally {
+                isLoadingEdit = false
             }
         }
     }
 
+    private fun fill(track: UploadMetadata) {
+        title = track.title
+        artist = track.artist
+        permalink = track.permalink
+        description = track.description
+        caption = track.caption
+        genre = track.genre
+        tags = track.tags
+        privacy = track.privacy
+        labelName = track.labelName
+        releaseDate = track.releaseDate.orEmpty()
+        license = track.license
+        downloadable = track.downloadable
+        feedable = track.feedable
+        embeddable = track.embeddable
+        apiStreamable = track.apiStreamable
+        commentable = track.commentable
+        revealComments = track.revealComments
+        revealStats = track.revealStats
+        containsMusic = track.containsMusic
+        explicitContent = track.explicitContent
+        albumTitle = track.albumTitle
+        releaseTitle = track.releaseTitle
+        isrc = track.isrc
+        iswc = track.iswc
+        upcOrEan = track.upcOrEan
+        publisher = track.publisher
+        composer = track.composer
+        pLine = track.pLine
+        cLine = track.cLine
+        purchaseTitle = track.purchaseTitle
+        purchaseUrl = track.purchaseUrl
+        isSchedulingEnabled = track.isScheduled
+        scheduledEpochMs = track.scheduledDateEpochMs
+        scheduledTimezone = track.scheduledTimezone ?: TimeZone.getDefault().id
+        amplify = track.amplify
+    }
+
+    /** What could not be sent once the track existed: it is said on the last screen, for the track is there all the same. */
+    var uploadWarnings by mutableStateOf<List<String>>(emptyList())
+        private set
+
+    /**
+     * The file goes first and is made ready, and only then is the track created, as SoundCloud's own app does: nothing
+     * that fails before that leaves a track behind, so trying again never makes a second one.
+     */
     fun startUpload() {
         val file = selectedFile ?: return
-        if (!canUpload) return
-
-        uploadJob?.cancel()
-        uploadJob = scope.launch(Dispatchers.IO) {
+        if (!canUpload || isUploading) return
+        uploadWarnings = emptyList()
+        isAmplified = false
+        uploadFileProgress = 0f
+        _uploadState.value = UploadState.Uploading(UploadStep.FETCHING_POLICY, 0.02f)
+        keepUploading(this)
+        uploadJob = scope.launch {
+            fun at(step: UploadStep, progress: Float) { _uploadState.value = UploadState.Uploading(step, progress) }
+            fun fail(key: String, why: Throwable? = null) { _uploadState.value = UploadState.Error(key, why?.message) }
             try {
-                withContext(Dispatchers.Main) {
-                    _uploadState.value = UploadState.Uploading(UploadStep.FETCHING_POLICY, 0.05f)
-                }
-
-                // 1. Eligibility
                 val eligibility = repo.checkEligibility().getOrNull()
-                if (eligibility != null && !eligibility.canUpload) {
-                    val reasons = eligibility.reasons.orEmpty()
-                    val msgKey = when {
-                        reasons.any { it.contains("email", ignoreCase = true) } -> "upload_eligibility_not_confirmed"
-                        reasons.any { it.contains("limit", ignoreCase = true) || it.contains("quota", ignoreCase = true) } -> "upload_eligibility_limit_reached"
-                        else -> "upload_error_unknown"
-                    }
-                    withContext(Dispatchers.Main) {
-                        _uploadState.value = UploadState.Error(msgKey)
-                    }
-                    return@launch
-                }
+                if (eligibility != null && !eligibility.canUpload) return@launch fail(UploadBlock.of(eligibility.reasons.orEmpty()).messageKey)
 
-                // 2. Upload policy
-                withContext(Dispatchers.Main) {
-                    _uploadState.value = UploadState.Uploading(UploadStep.FETCHING_POLICY, 0.1f)
-                }
-                val policy = repo.fetchUploadPolicy(file.name, file.length()).getOrElse { e ->
-                    withContext(Dispatchers.Main) {
-                        _uploadState.value = UploadState.Error("upload_error_policy", e.message)
-                    }
-                    return@launch
-                }
+                val policy = repo.fetchUploadPolicy(file.name, file.length()).getOrElse { return@launch fail("upload_error_policy", it) }
 
-                // 3. Upload to S3
-                withContext(Dispatchers.Main) {
-                    _uploadState.value = UploadState.Uploading(UploadStep.UPLOADING_FILE, 0.15f)
-                }
-                val uid = repo.uploadFileToS3(file, policy) { progress ->
-                    uploadFileProgress = progress
-                    val mappedProgress = 0.15f + (progress * 0.45f)
-                    _uploadState.value = UploadState.Uploading(UploadStep.UPLOADING_FILE, mappedProgress)
-                }.getOrElse { e ->
-                    withContext(Dispatchers.Main) {
-                        _uploadState.value = UploadState.Error("upload_error_s3", e.message)
+                at(UploadStep.UPLOADING_FILE, 0.05f)
+                val uid = repo.uploadFileToS3(file, policy) { sent ->
+                    // Told from the sending thread.
+                    scope.launch {
+                        val now = _uploadState.value
+                        if (now is UploadState.Uploading && now.step == UploadStep.UPLOADING_FILE) {
+                            uploadFileProgress = sent
+                            at(UploadStep.UPLOADING_FILE, 0.05f + sent * 0.6f)
+                        }
                     }
-                    return@launch
-                }
+                }.getOrElse { return@launch fail("upload_error_s3", it) }
 
-                // 4. Create Track
-                withContext(Dispatchers.Main) {
-                    _uploadState.value = UploadState.Uploading(UploadStep.CREATING_TRACK, 0.65f)
+                at(UploadStep.TRANSCODING, 0.65f)
+                repo.createTranscoding(uid).getOrElse { return@launch fail("upload_error_transcoding", it) }
+                var ready = false
+                repo.pollTranscodingStatus(uid).collect { (status, percent) ->
+                    ready = status == TranscodingStatus.FINISHED
+                    at(UploadStep.TRANSCODING, 0.65f + 0.2f * (percent ?: 0).coerceIn(0, 100) / 100f)
                 }
+                if (!ready) return@launch fail("upload_error_transcoding_server")
+
+                at(UploadStep.CREATING_TRACK, 0.88f)
                 val metadata = buildUploadMetadata()
-                val created = repo.createTrack(uid, metadata, file.name).getOrElse { e ->
-                    withContext(Dispatchers.Main) {
-                        _uploadState.value = UploadState.Error("upload_error_creation", e.message)
-                    }
-                    return@launch
-                }
+                val urn = repo.createTrack(uid, metadata, file.name).getOrElse {
+                    return@launch fail(if (metadata.isScheduled) "upload_error_schedule_next_pro" else "upload_error_creation", it)
+                }.urn
 
-                val trackUrn = created.urn
-                val trackTitle = metadata.title
-
-                // 5. Transcoding
-                withContext(Dispatchers.Main) {
-                    _uploadState.value = UploadState.Uploading(UploadStep.TRANSCODING, 0.75f)
+                artworkBitmap?.let { artwork ->
+                    at(UploadStep.UPLOADING_ARTWORK, 0.94f)
+                    val jpeg = withContext(Dispatchers.Default) { artwork.toJpegBase64() }
+                    if (repo.uploadArtwork(urn, jpeg).isFailure) uploadWarnings = uploadWarnings + "upload_error_artwork"
                 }
-                repo.createTranscoding(uid).getOrElse { e ->
-                    withContext(Dispatchers.Main) {
-                        _uploadState.value = UploadState.Error("upload_error_transcoding", e.message)
-                    }
-                    return@launch
-                }
-
-                var transcodingSuccess = false
-                repo.pollTranscodingStatus(uid).collect { status ->
-                    when (status) {
-                        TranscodingStatus.FINISHED -> {
-                            transcodingSuccess = true
-                        }
-                        TranscodingStatus.FAILURE -> {
-                            withContext(Dispatchers.Main) {
-                                _uploadState.value = UploadState.Error("upload_error_transcoding_server")
-                            }
-                        }
-                        else -> {
-                            withContext(Dispatchers.Main) {
-                                _uploadState.value = UploadState.Uploading(UploadStep.TRANSCODING, 0.85f)
-                            }
-                        }
-                    }
-                }
-
-                if (!transcodingSuccess) {
-                    if (_uploadState.value !is UploadState.Error) {
-                        withContext(Dispatchers.Main) {
-                            _uploadState.value = UploadState.Error("upload_error_transcoding_server")
-                        }
-                    }
-                    return@launch
-                }
-
-                // 6. Artwork upload if available
-                val artwork = artworkBitmap
-                if (artwork != null) {
-                    withContext(Dispatchers.Main) {
-                        _uploadState.value = UploadState.Uploading(UploadStep.UPLOADING_ARTWORK, 0.9f)
-                    }
-                    repo.uploadArtwork(trackUrn, artwork).getOrElse { e ->
-                        ProfileViewModel.triggerRefresh()
-                        withContext(Dispatchers.Main) {
-                            // The track exists: switch to editing it so retry cannot upload a duplicate.
-                            editingTrackUrn = trackUrn
-                            editingTrackId = trackUrn.substringAfterLast(":").toLongOrNull()
-                            selectedFile = null
-                            _uploadState.value = UploadState.Error("upload_error_unknown", e.message)
-                        }
-                        return@launch
-                    }
-                }
-
-                // 7. Storefront if selected
                 if (selectedCommerceOption == CommerceOption.STOREFRONT && hasStorefront && storefrontLink.isNotBlank()) {
-                    saveStorefrontInternal(trackUrn)
+                    try {
+                        saveStorefrontInternal(urn)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        uploadWarnings = uploadWarnings + "upload_error_storefront_save"
+                    }
                 }
-
                 ProfileViewModel.triggerRefresh()
-
-                withContext(Dispatchers.Main) {
-                    _uploadState.value = UploadState.Success(trackUrn, trackTitle)
-                }
-
+                _uploadState.value = UploadState.Success(urn, metadata.title)
+                if (!isPageOpen) Toaster.show(str("upload_background_done", metadata.title))
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                withContext(Dispatchers.Main) {
-                    _uploadState.value = UploadState.Error("upload_error_unknown", e.message)
-                }
+                fail("upload_error_unknown", e)
             }
+        }
+    }
+
+    var isAmplifying by mutableStateOf(false)
+        private set
+    var isAmplified by mutableStateOf(false)
+        private set
+
+    /** Amplifies the track that was just uploaded, when that was not asked for with it. */
+    fun amplifyUploaded() {
+        val id = (_uploadState.value as? UploadState.Success)?.trackUrn?.substringAfterLast(":")?.toLongOrNull() ?: return
+        if (isAmplifying) return
+        isAmplifying = true
+        scope.launch {
+            isAmplified = account.amplify(id)
+            isAmplifying = false
+            if (!isAmplified) Toaster.show(str("studio_action_failed"))
         }
     }
 
@@ -681,10 +549,24 @@ class UploadViewModel {
                     }
                 } else null
 
+                // The new file is made ready first: a track pointed at one SoundCloud cannot read would go silent.
+                if (replacingUid != null) {
+                    var ready = repo.createTranscoding(replacingUid).isSuccess
+                    if (ready) repo.pollTranscodingStatus(replacingUid).collect { (status, _) -> ready = status == TranscodingStatus.FINISHED }
+                    if (!ready) {
+                        withContext(Dispatchers.Main) {
+                            isSavingEdit = false
+                            Toaster.show(str("upload_error_transcoding_server"))
+                        }
+                        return@launch
+                    }
+                }
+
                 val metadata = buildUploadMetadata()
                 val result = repo.editTrack(
                     trackUrn = urn,
                     metadata = metadata,
+                    before = before ?: return@launch,
                     replacingUid = replacingUid,
                     replacingFilename = if (replacingUid != null) selectedFileName else null
                 )
@@ -693,37 +575,27 @@ class UploadViewModel {
                     val errorMsg = result.exceptionOrNull()?.message
                     withContext(Dispatchers.Main) {
                         isSavingEdit = false
-                        val localizedMsg = if (errorMsg?.contains("permission", ignoreCase = true) == true ||
-                            errorMsg?.contains("forbidden", ignoreCase = true) == true ||
-                            errorMsg?.contains("pro", ignoreCase = true) == true ||
-                            errorMsg?.contains("schedule", ignoreCase = true) == true
-                        ) {
-                            str("upload_error_schedule_next_pro")
-                        } else {
-                            errorMsg ?: str("error_generic")
+                        // SoundCloud only says "Failed to edit track", whatever it refused.
+                        val localizedMsg = when {
+                            replacingUid != null -> str("upload_replace_locked")
+                            metadata.isScheduled && before?.isScheduled != true -> str("upload_error_schedule_next_pro")
+                            else -> errorMsg ?: str("error_generic")
                         }
                         Toaster.show(localizedMsg)
                     }
                     return@launch
                 }
 
-                // If file was replaced, poll transcoding
-                if (replacingUid != null) {
-                    repo.createTranscoding(replacingUid)
-                    repo.pollTranscodingStatus(replacingUid).collect { status ->
-                        // Wait for transcoding completion in background
-                    }
-                }
-
                 // Upload new artwork if changed
                 val newArtwork = artworkBitmap
                 if (newArtwork != null) {
-                    repo.uploadArtwork(urn, newArtwork)
+                    if (repo.uploadArtwork(urn, newArtwork.toJpegBase64()).isFailure) withContext(Dispatchers.Main) { Toaster.show(str("upload_error_artwork")) }
                 }
 
                 // Handle storefront
                 if (selectedCommerceOption == CommerceOption.STOREFRONT && hasStorefront) {
-                    saveStorefrontInternal(urn)
+                    val saved = runCatching { saveStorefrontInternal(urn) }
+                    if (saved.isFailure) withContext(Dispatchers.Main) { Toaster.show(str("upload_error_storefront_save")) }
                 } else if (hasStorefront) {
                     repo.deleteBuyModule(urn)
                 }
@@ -759,7 +631,9 @@ class UploadViewModel {
     }
 
     fun saveStorefront(onSuccess: (() -> Unit)? = null) {
-        val trackUrn = editingTrackUrn ?: return
+        hasStorefront = true
+        // A new track has nowhere to keep it yet: it is sent with the upload.
+        val trackUrn = editingTrackUrn ?: run { onSuccess?.invoke(); return }
         if (isSavingStorefront || isDeletingStorefront) return
         isSavingStorefront = true
         storefrontErrorMessage = null
@@ -792,7 +666,7 @@ class UploadViewModel {
     }
 
     fun deleteStorefront(onSuccess: (() -> Unit)? = null) {
-        val trackUrn = editingTrackUrn ?: return
+        val trackUrn = editingTrackUrn ?: run { clearStorefront(); onSuccess?.invoke(); return }
         if (isSavingStorefront || isDeletingStorefront) return
         isDeletingStorefront = true
         storefrontErrorMessage = null
@@ -801,18 +675,7 @@ class UploadViewModel {
             try {
                 repo.deleteBuyModule(trackUrn).onSuccess {
                     withContext(Dispatchers.Main) {
-                        hasStorefront = false
-                        selectedCommerceOption = CommerceOption.BUY_LINK
-                        storefrontTitle = ""
-                        storefrontPrice = ""
-                        storefrontLink = ""
-                        storefrontLinkTitle = ""
-                        storefrontDescription = ""
-                        storefrontImageFile = null
-                        storefrontBitmap = null
-                        storefrontImageUrl = null
-                        purchaseUrl = ""
-                        purchaseTitle = ""
+                        clearStorefront()
                         isDeletingStorefront = false
                         onSuccess?.invoke()
                     }
@@ -831,10 +694,21 @@ class UploadViewModel {
         }
     }
 
+    private fun clearStorefront() {
+        hasStorefront = false
+        selectedCommerceOption = CommerceOption.BUY_LINK
+        storefrontType = BuyModuleType.DIGITAL
+        storefrontTitle = ""
+        storefrontPrice = ""
+        storefrontLink = ""
+        storefrontLinkTitle = ""
+        storefrontDescription = ""
+        storefrontBitmap = null
+        storefrontImageUrl = null
+    }
+
     private suspend fun saveStorefrontInternal(trackUrn: String) {
-        val imgBase64 = storefrontBitmap?.let { bmp ->
-            Base64.getEncoder().encodeToString(com.alananasss.kittytune.core.image.SkiaImages.encode(bmp, com.alananasss.kittytune.core.image.SkiaImages.Format.JPEG, quality = 75, jpegBackground = 0xFF000000.toInt()))
-        }
+        val imgBase64 = storefrontBitmap?.toJpegBase64()
         repo.createOrUpdateBuyModule(
             trackUrn = trackUrn,
             type = storefrontType.value,
@@ -845,7 +719,7 @@ class UploadViewModel {
             linkTitle = storefrontLinkTitle.takeIf { it.isNotBlank() },
             imageData = imgBase64,
             imageUrl = storefrontImageUrl
-        )
+        ).getOrThrow()
     }
 
     fun deleteTrack(onSuccess: () -> Unit) {
@@ -883,10 +757,9 @@ class UploadViewModel {
             privacy = if (isSchedulingEnabled) TrackPrivacy.PRIVATE else privacy,
             caption = caption.trim(),
             labelName = labelName.trim(),
-            releaseDate = releaseDate.trim().takeIf { it.isNotBlank() },
+            releaseDate = releaseDate.trim(),
             license = license,
             downloadable = downloadable,
-            offlineListening = offlineListening,
             feedable = feedable,
             embeddable = embeddable,
             apiStreamable = apiStreamable,
@@ -922,13 +795,19 @@ class UploadViewModel {
             snippetStartSeconds = if (isSnippetCustomized) snippetStartSeconds else null,
             snippetEndSeconds = if (isSnippetCustomized) snippetEndSeconds else null,
             geoBlockingMode = geoBlockingMode,
-            geoBlockingRegions = geoBlockingRegions
+            geoBlockingRegions = geoBlockingRegions,
+            amplify = if (isEditMode) amplify else amplify && amplifyProblem == null
         )
     }
 
     fun reset() {
         uploadJob?.cancel()
         _uploadState.value = UploadState.Idle
+        before = null
+        editLoadFailed = false
+        isAmplified = false
+        uploadWarnings = emptyList()
+        fallbackTitle = null
         selectedFile = null
         selectedFileName = ""
         selectedFileSizeBytes = 0L
@@ -945,18 +824,11 @@ class UploadViewModel {
         tagInput = ""
         tags = emptyList()
         privacy = TrackPrivacy.PUBLIC
+        artist = ""
+        caption = ""
         artworkBitmap = null
-        artworkFile = null
         tempArtworkBitmap = null
-        hasStorefront = false
-        storefrontTitle = ""
-        storefrontPrice = ""
-        storefrontLink = ""
-        storefrontLinkTitle = ""
-        storefrontDescription = ""
-        storefrontBitmap = null
-        storefrontImageFile = null
-        storefrontImageUrl = null
+        clearStorefront()
         isSchedulingEnabled = false
         scheduledEpochMs = null
         isSnippetCustomized = false
@@ -978,7 +850,7 @@ class UploadViewModel {
         purchaseTitle = ""
         purchaseUrl = ""
         downloadable = false
-        offlineListening = true
+        amplify = false
         feedable = false
         embeddable = true
         apiStreamable = true
@@ -990,6 +862,7 @@ class UploadViewModel {
         license = TrackLicense.ALL_RIGHTS_RESERVED
         selectedCategoryTab = 0
         loadUserProfile()
+        if (isLoggedIn) account.load()
     }
 
     fun cancelUpload() {
@@ -1007,7 +880,25 @@ class UploadViewModel {
         }
     }
 
+    /** False while an upload goes on behind another page; its end is then told in a message. */
+    var isPageOpen = false
+
+    /** The account may have changed, or have been used elsewhere, since the page was last open. */
+    fun opened() {
+        isPageOpen = true
+        if (!isLoggedIn) return
+        loadUserProfile()
+        account.load()
+    }
+
+    val isUploading: Boolean get() = _uploadState.value is UploadState.Uploading
+
     companion object {
+        private var held: UploadViewModel? = null
+
+        /** The upload in progress, or a new one: leaving the page does not stop the file on its way. */
+        fun current(): UploadViewModel = held ?: UploadViewModel().also { held = it }
+
         fun isValidUrl(url: String): Boolean {
             if (url.isBlank()) return false
             val candidate = if (!url.startsWith("http://", ignoreCase = true) && !url.startsWith("https://", ignoreCase = true)) {
@@ -1030,3 +921,13 @@ class UploadViewModel {
         }
     }
 }
+
+/** The message for each reason SoundCloud gives. */
+val UploadBlock.messageKey: String
+    get() = when (this) {
+        UploadBlock.EMAIL -> "upload_eligibility_not_confirmed"
+        UploadBlock.TRACKS -> "upload_eligibility_limit_reached"
+        UploadBlock.DURATION -> "upload_eligibility_duration"
+        UploadBlock.DAILY -> "upload_eligibility_daily"
+        UploadBlock.OTHER -> "upload_error_unknown"
+    }

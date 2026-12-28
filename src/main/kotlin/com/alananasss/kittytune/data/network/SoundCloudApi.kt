@@ -648,6 +648,9 @@
         @DELETE("https://api-mobile.soundcloud.com/recently-played/tracks/all")
         suspend fun clearPlayHistory(): retrofit2.Response<Unit>
 
+        @GET
+        suspend fun getJson(@Url url: String): JsonObject
+
         @POST
         suspend fun postGraphQl(@Url url: String, @Body request: GraphQlRequest): JsonObject
 

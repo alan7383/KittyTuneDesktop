@@ -5,6 +5,7 @@ import androidx.compose.material.icons.rounded.DashboardCustomize
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.FolderOpen
+import androidx.compose.material.icons.rounded.CloudUpload
 import androidx.compose.material.icons.rounded.History
 
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -124,6 +125,8 @@ internal fun HomeFeed(
         }
     }
 
+    val hasUpload = com.alananasss.kittytune.ui.studio.hasLatestUpload(playerViewModel)
+
     val orderedEntries = remember(
         layoutConfig,
         showHomeMyWave,
@@ -131,6 +134,7 @@ internal fun HomeFeed(
         showHomeCharts,
         showHomeYourMix,
         contextHistory.isNotEmpty(),
+        hasUpload,
         homeClips.isNotEmpty(),
         vm.artistReleases.isNotEmpty(),
         shelves,
@@ -140,6 +144,7 @@ internal fun HomeFeed(
             if (contextHistory.isNotEmpty() && com.alananasss.kittytune.data.local.HomeBuiltInSection.CONTINUE.key !in layoutConfig.hidden) {
                 add(DesktopFeedEntry.BuiltIn(com.alananasss.kittytune.data.local.HomeBuiltInSection.CONTINUE))
             }
+            if (hasUpload && com.alananasss.kittytune.data.local.HomeBuiltInSection.LATEST_UPLOAD.key !in layoutConfig.hidden) add(DesktopFeedEntry.BuiltIn(com.alananasss.kittytune.data.local.HomeBuiltInSection.LATEST_UPLOAD))
             if (showHomeListeningStats) add(DesktopFeedEntry.BuiltIn(com.alananasss.kittytune.data.local.HomeBuiltInSection.LISTENING_STATS))
             if (showHomeCharts) add(DesktopFeedEntry.BuiltIn(com.alananasss.kittytune.data.local.HomeBuiltInSection.CHARTS))
             if (homeClips.isNotEmpty() && com.alananasss.kittytune.data.local.HomeBuiltInSection.HOME_CLIPS.key !in layoutConfig.hidden) {
@@ -200,6 +205,23 @@ internal fun HomeFeed(
                                 showBadge = layoutConfig.showSectionBadges,
                             )
                             ContinueGrid(contextHistory.take(CONTINUE_COUNT), playerViewModel)
+                        }
+                    }
+                    com.alananasss.kittytune.data.local.HomeBuiltInSection.LATEST_UPLOAD -> {
+                        item(key = "latest_upload") {
+                            ShelfHeader(
+                                str("studio_latest_upload"),
+                                null,
+                                Icons.Rounded.CloudUpload,
+                                shelfAccent(1),
+                                onSeeAll = { navController.navigate("studio_tracks/all") },
+                                showBadge = layoutConfig.showSectionBadges,
+                            )
+                            Box(Modifier.padding(horizontal = HOME_PADDING)) {
+                                com.alananasss.kittytune.ui.studio.StudioRoute(playerViewModel, null, navController::navigate) { studio, links ->
+                                    com.alananasss.kittytune.ui.studio.LatestUpload(studio, links)
+                                }
+                            }
                         }
                     }
                     com.alananasss.kittytune.data.local.HomeBuiltInSection.LISTENING_STATS -> {

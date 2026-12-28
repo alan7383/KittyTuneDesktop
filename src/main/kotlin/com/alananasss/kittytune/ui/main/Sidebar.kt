@@ -117,6 +117,7 @@ import com.alananasss.kittytune.ui.home.HomeViewModel
 import androidx.compose.material.icons.rounded.Radio
 import androidx.compose.material.icons.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.CloudUpload
 import androidx.compose.material.icons.rounded.Album
 
@@ -247,6 +248,10 @@ fun Sidebar(
             onUpload = {
                 playerViewModel.showLyricsSheet = false
                 navController.navigate("upload")
+            },
+            onStudio = {
+                playerViewModel.showLyricsSheet = false
+                navController.navigate("studio")
             },
             onToggleCollapse = onToggleCollapse,
             modifier = Modifier.weight(1f),
@@ -516,6 +521,7 @@ fun LibraryPanel(
     onImport: () -> Unit = {},
     onHistory: () -> Unit = {},
     onUpload: () -> Unit = {},
+    onStudio: () -> Unit = {},
     onToggleCollapse: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
@@ -607,6 +613,7 @@ fun LibraryPanel(
                 onImport = onImport,
                 onHistory = onHistory,
                 onUpload = onUpload,
+                onStudio = onStudio,
                 onToggleCollapse = onToggleCollapse,
             )
 
@@ -1050,6 +1057,7 @@ private fun LibraryHeader(
     onImport: () -> Unit,
     onHistory: () -> Unit,
     onUpload: () -> Unit = {},
+    onStudio: () -> Unit = {},
     onToggleCollapse: (() -> Unit)? = null,
 ) {
     var showCreateMenu by remember { mutableStateOf(false) }
@@ -1234,6 +1242,14 @@ private fun LibraryHeader(
                                 onClick = {
                                     showCreateMenu = false
                                     onUpload()
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text(str("studio_title")) },
+                                leadingIcon = { Icon(Icons.Rounded.BarChart, contentDescription = null) },
+                                onClick = {
+                                    showCreateMenu = false
+                                    onStudio()
                                 }
                             )
                         }

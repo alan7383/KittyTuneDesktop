@@ -40,6 +40,7 @@ import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Cloud
+import androidx.compose.material.icons.rounded.CloudUpload
 import androidx.compose.material.icons.rounded.DashboardCustomize
 import androidx.compose.material.icons.rounded.DragIndicator
 import androidx.compose.material.icons.rounded.Edit
@@ -209,9 +210,11 @@ internal fun HomeCustomizerScreen(
         history.any { it.id != "playlist:0" && !it.title.equals("history", ignoreCase = true) }
     }
 
+    val hasUpload = com.alananasss.kittytune.ui.studio.hasLatestUpload(playerViewModel)
     val builtInMeta = listOf(
         HomeBuiltInSection.MY_WAVE to Triple(str("wave_title"), str("pref_home_my_wave_desc"), Icons.Rounded.Waves),
         HomeBuiltInSection.CONTINUE to Triple(str("home_continue"), str("home_customizer_continue_desc"), Icons.Rounded.History),
+        HomeBuiltInSection.LATEST_UPLOAD to Triple(str("studio_latest_upload"), str("home_customizer_upload_desc"), Icons.Rounded.CloudUpload),
         HomeBuiltInSection.LISTENING_STATS to Triple(str("listening_stats_title"), str("pref_home_listening_stats_desc"), Icons.Rounded.BarChart),
         HomeBuiltInSection.CHARTS to Triple(str("pref_home_charts"), str("pref_home_charts_desc"), Icons.Rounded.Leaderboard),
         HomeBuiltInSection.HOME_CLIPS to Triple(str("home_clips_title"), str("home_customizer_clips_desc"), Icons.Rounded.PlayCircle),
@@ -234,6 +237,7 @@ internal fun HomeCustomizerScreen(
             toggles = toggles,
             hasHistory = hasHistory,
             hasClips = homeClips.isNotEmpty(),
+            hasUpload = hasUpload,
             hasArtistReleases = homeViewModel.artistReleases.isNotEmpty(),
             emptyHint = emptyHint,
             absentHint = absentHint,
@@ -312,6 +316,7 @@ internal fun buildDesktopCustomizerItems(
     toggles: HomeBuiltInToggles,
     hasHistory: Boolean,
     hasClips: Boolean,
+    hasUpload: Boolean = true,
     hasArtistReleases: Boolean,
     emptyHint: String,
     absentHint: String,
@@ -321,6 +326,7 @@ internal fun buildDesktopCustomizerItems(
         val loaded = when (section) {
             HomeBuiltInSection.CONTINUE -> hasHistory
             HomeBuiltInSection.HOME_CLIPS -> hasClips
+            HomeBuiltInSection.LATEST_UPLOAD -> hasUpload
             HomeBuiltInSection.FROM_ARTISTS -> hasArtistReleases
             else -> true
         }
@@ -1200,6 +1206,14 @@ private fun HomeCardsAndFeedTab(
                     activePolygon = MaterialShapes.Cookie9Sided,
                     checked = HomeBuiltInSection.HOME_CLIPS.key !in layoutConfig.hidden,
                     onToggle = { onToggleBuiltIn(HomeBuiltInSection.HOME_CLIPS, it) },
+                ),
+                HomeCardTileSpec(
+                    title = str("studio_latest_upload"),
+                    description = str("home_customizer_upload_desc"),
+                    icon = Icons.Rounded.CloudUpload,
+                    activePolygon = MaterialShapes.Pentagon,
+                    checked = HomeBuiltInSection.LATEST_UPLOAD.key !in layoutConfig.hidden,
+                    onToggle = { onToggleBuiltIn(HomeBuiltInSection.LATEST_UPLOAD, it) },
                 ),
                 HomeCardTileSpec(
                     title = str("home_customizer_sc_shelves"),

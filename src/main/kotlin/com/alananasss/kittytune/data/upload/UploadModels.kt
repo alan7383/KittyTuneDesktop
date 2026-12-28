@@ -20,7 +20,8 @@ data class UploadPolicyResponse(
     @SerializedName("headers") val headers: Map<String, String>
 )
 
-enum class TrackPrivacy { PUBLIC, PRIVATE }
+/** By SoundCloud's own names. [PRIVATE_FOLLOWS] opens to those who follow the artist. */
+enum class TrackPrivacy { PUBLIC, PRIVATE_FOLLOWS, PRIVATE }
 
 enum class CommerceOption { BUY_LINK, STOREFRONT }
 
@@ -88,7 +89,6 @@ data class UploadMetadata(
     val releaseDate: String? = null,
     val license: TrackLicense = TrackLicense.ALL_RIGHTS_RESERVED,
     val downloadable: Boolean = false,
-    val offlineListening: Boolean = true,
     val feedable: Boolean = false,
     val embeddable: Boolean = true,
     val apiStreamable: Boolean = true,
@@ -115,6 +115,7 @@ data class UploadMetadata(
     val snippetEndSeconds: Int? = null,
     val geoBlockingMode: GeoBlockingMode = GeoBlockingMode.EVERYWHERE,
     val geoBlockingRegions: String = "",
+    val amplify: Boolean = false,
 )
 
 enum class GeoBlockingMode {
@@ -127,6 +128,28 @@ data class GeoBlockingInput(
     @SerializedName("exclusiveRegions") val exclusiveRegions: List<String>? = null,
     @SerializedName("blockedRegions") val blockedRegions: List<String>? = null
 )
+
+/** An emptied link goes out as a null: SoundCloud refuses an empty text there, and a link left out stays. */
+class EmptiedLink : com.google.gson.TypeAdapter<String>() {
+    override fun write(out: com.google.gson.stream.JsonWriter, value: String?) {
+        if (!value.isNullOrEmpty()) {
+            out.value(value)
+            return
+        }
+        val before = out.serializeNulls
+        out.serializeNulls = value != null
+        out.nullValue()
+        out.serializeNulls = before
+    }
+
+    override fun read(reader: com.google.gson.stream.JsonReader): String? {
+        if (reader.peek() == com.google.gson.stream.JsonToken.NULL) {
+            reader.nextNull()
+            return null
+        }
+        return reader.nextString()
+    }
+}
 
 data class TrackScheduleInput(
     @SerializedName("scheduledPublicDate") val scheduledPublicDate: String? = null,
@@ -158,8 +181,8 @@ data class TrackInputData(
     @SerializedName("permalink") val permalink: String? = null,
     @SerializedName("description") val description: String? = null,
     @SerializedName("genre") val genre: String? = null,
-    @SerializedName("tagList") val tagList: String? = null,
-    @SerializedName("shareAccess") val shareAccess: String? = null, // "PUBLIC" | "PRIVATE"
+    @SerializedName("tagList") val tagList: List<String>? = null,
+    @SerializedName("shareAccess") val shareAccess: String? = null, // "PUBLIC" | "PRIVATE" | "PRIVATE_FOLLOWS"
     @SerializedName("commentable") val commentable: Boolean? = null,
     @SerializedName("revealComments") val revealComments: Boolean? = null,
     @SerializedName("revealStats") val revealStats: Boolean? = null,
@@ -172,11 +195,12 @@ data class TrackInputData(
     @SerializedName("license") val license: String? = null,
     @SerializedName("releaseDate") val releaseDate: String? = null,
     @SerializedName("purchaseTitle") val purchaseTitle: String? = null,
-    @SerializedName("purchaseUrl") val purchaseUrl: String? = null,
+    @com.google.gson.annotations.JsonAdapter(EmptiedLink::class, nullSafe = false) @SerializedName("purchaseUrl") val purchaseUrl: String? = null,
     @SerializedName("publisherMetadata") val publisherMetadata: PublisherMetadataInput? = null,
     @SerializedName("schedule") val schedule: TrackScheduleInput? = null,
     @SerializedName("snippetPresets") val snippetPresets: TrackSnippetPresetsInput? = null,
     @SerializedName("geoBlockings") val geoBlocking: GeoBlockingInput? = null,
+    @SerializedName("firstFansPreEnrollment") val firstFansPreEnrollment: String? = null, // "ENROLLED" | "NOT_ENROLLED"
 )
 
 data class PublisherMetadataInput(
@@ -285,9 +309,20 @@ query AllTracks(${'$'}allTracksInput: AllTracksInput!) {
       makePublicAt
       timezone
     }
-    geoBlockings {
-      exclusiveRegions
-      blockedRegions
+    license
+    releaseDate
+    labelName
+    commentable
+    revealComments
+    displayStats
+    downloadable
+    feedable
+    purchaseTitle
+    purchaseUrl
+    fullDuration
+    waveformUrl
+    firstFansPreEnrollment {
+      status
     }
   }
 }
@@ -310,7 +345,6 @@ data class EditableTrackItemData(
     @SerializedName("artworkUrlTemplate") val artworkUrlTemplate: String? = null,
     @SerializedName("permalink") val permalink: String? = null,
     @SerializedName("description") val description: String? = null,
-    @SerializedName("caption") val caption: String? = null,
     @SerializedName("genre") val genre: String? = null,
     @SerializedName("userTags") val userTags: List<String>? = null,
     @SerializedName("artist") val artist: String? = null,
@@ -323,14 +357,16 @@ data class EditableTrackItemData(
     @SerializedName("commentable") val commentable: Boolean? = null,
     @SerializedName("revealComments") val revealComments: Boolean? = null,
     @SerializedName("displayStats") val displayStats: Boolean? = null,
-    @SerializedName("revealStats") val revealStats: Boolean? = null,
     @SerializedName("downloadable") val downloadable: Boolean? = null,
     @SerializedName("feedable") val feedable: Boolean? = null,
-    @SerializedName("embeddable") val embeddable: Boolean? = null,
-    @SerializedName("apiStreamable") val apiStreamable: Boolean? = null,
-    @SerializedName("publisherMetadata") val publisherMetadata: PublisherMetadataInput? = null,
     @SerializedName("schedule") val schedule: EditableTrackScheduleResponse? = null,
-    @SerializedName("geoBlockings") val geoBlocking: GeoBlockingInput? = null,
+    @SerializedName("fullDuration") val fullDuration: Long? = null,
+    @SerializedName("waveformUrl") val waveformUrl: String? = null,
+    @SerializedName("firstFansPreEnrollment") val firstFansPreEnrollment: EditableTrackAmplify? = null,
+)
+
+data class EditableTrackAmplify(
+    @SerializedName("status") val status: String? = null
 )
 
 data class EditableTrackShare(

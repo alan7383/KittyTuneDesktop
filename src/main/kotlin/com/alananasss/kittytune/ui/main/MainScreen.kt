@@ -263,7 +263,7 @@ private fun MainAccountScreen(playerViewModel: PlayerViewModel) {
                     kind = com.alananasss.kittytune.data.discord.DiscordBrowsingKind.NEW_RELEASES
                     detail = null
                 }
-                route.startsWith("upload") || route.startsWith("edit_track") -> {
+                route.startsWith("upload") || route.startsWith("edit_track") || route.startsWith("studio") -> {
                     kind = com.alananasss.kittytune.data.discord.DiscordBrowsingKind.UPLOAD
                     detail = null
                 }
@@ -363,6 +363,7 @@ private fun MainAccountScreen(playerViewModel: PlayerViewModel) {
                 destinationId == "home" || destinationId == "search" -> "home"
                 destinationId == "charts" -> "charts"
                 destinationId == "upload" -> "upload"
+                destinationId == "studio" -> "studio"
                 destinationId == "recognition" -> "recognition"
                 destinationId == "recognition_history" -> "recognition_history"
                 destinationId == "credits" -> "credits"
@@ -1048,6 +1049,7 @@ private fun MainAccountScreen(playerViewModel: PlayerViewModel) {
                                     onNavigate = { id ->
                                         when {
                                             id == "upload" -> navController.navigate("upload")
+                                            id == "studio" -> navController.navigate("studio")
                                             id == "history" -> navController.navigate("history")
                                             id == "recognition_history" -> navController.navigate("recognition_history")
                                             id == "listening_stats" -> navController.navigate("listening_stats")
@@ -1338,6 +1340,7 @@ private fun MainAccountScreen(playerViewModel: PlayerViewModel) {
                                 onNavigate = { id ->
                                     when {
                                         id == "upload" -> navController.navigate("upload")
+                                        id == "studio" -> navController.navigate("studio")
                                         id == "history" -> navController.navigate("history")
                                         id == "recognition_history" -> navController.navigate("recognition_history")
                                         id == "listening_stats" -> navController.navigate("listening_stats")
@@ -1666,52 +1669,39 @@ private fun MainAccountScreen(playerViewModel: PlayerViewModel) {
                                 }
                             )
                         }
+                        composable("studio") {
+                            com.alananasss.kittytune.ui.studio.StudioRoute(playerViewModel, libraryViewModel, navController::navigate) { studio, links ->
+                                com.alananasss.kittytune.ui.studio.ArtistStudioScreen(studio, links)
+                            }
+                        }
+                        composable("studio_tracks/{access}") { entry ->
+                            val access = entry.arguments?.let { args -> runCatching { args.read { getString("access") } }.getOrNull() }
+                            com.alananasss.kittytune.ui.studio.StudioRoute(playerViewModel, libraryViewModel, navController::navigate) { studio, links ->
+                                com.alananasss.kittytune.ui.studio.StudioTracksScreen(studio, links, com.alananasss.kittytune.data.studio.StudioAccess.entries.firstOrNull { it.name == access })
+                            }
+                        }
+                        composable("studio_insights/{metric}/{window}/{trackId}/{title}") { entry ->
+                            fun arg(name: String) = entry.arguments?.let { args -> runCatching { args.read { getString(name) } }.getOrNull() }.orEmpty()
+                            com.alananasss.kittytune.ui.studio.StudioRoute(playerViewModel, libraryViewModel, navController::navigate) { studio, links ->
+                                com.alananasss.kittytune.ui.studio.InsightsScreen(
+                                    studio, links,
+                                    startMetric = com.alananasss.kittytune.data.studio.StudioMetric.entries.firstOrNull { it.name == arg("metric") } ?: com.alananasss.kittytune.data.studio.StudioMetric.PLAYS,
+                                    startWindow = com.alananasss.kittytune.data.studio.StudioWindow.entries.firstOrNull { it.name == arg("window") } ?: com.alananasss.kittytune.data.studio.StudioWindow.DAYS_7,
+                                    trackId = arg("trackId").toLongOrNull() ?: 0L,
+                                    trackTitle = com.alananasss.kittytune.ui.studio.decodeTitle(arg("title")),
+                                )
+                            }
+                        }
                         composable("upload") {
-                            val uploadViewModel = remember { com.alananasss.kittytune.ui.upload.UploadViewModel() }
-                            com.alananasss.kittytune.ui.upload.UploadScreen(
-                                viewModel = uploadViewModel,
-                                trackIdToEdit = null,
-                                onBackClick = { navController.popBackStack() },
-                                onNavigateToProfile = {
-                                    val selfId = playerViewModel.currentUserId
-                                    com.alananasss.kittytune.ui.profile.ProfileViewModel.triggerRefresh(selfId)
-                                    libraryViewModel.loadData(forceRefresh = true)
-                                    if (selfId > 0L) {
-                                        navController.navigate("profile/$selfId") {
-                                            popUpTo("home") { inclusive = false }
-                                            launchSingleTop = true
-                                        }
-                                    } else {
-                                        navController.popBackStack()
-                                    }
-                                },
-                                onLoginClick = { navController.navigate("profile") }
-                            )
+                            val links = com.alananasss.kittytune.ui.studio.uploadLinks(playerViewModel, libraryViewModel, navController::navigate) { navController.popBackStack() }
+                            com.alananasss.kittytune.ui.upload.UploadScreen(com.alananasss.kittytune.ui.upload.UploadViewModel.current(), links = links)
                         }
                         composable("edit_track/{trackId}") { backStackEntry ->
                             val trackId = backStackEntry.arguments?.let { args ->
                                 runCatching { args.read { getString("trackId") } }.getOrNull()
                             }
-                            val uploadViewModel = remember { com.alananasss.kittytune.ui.upload.UploadViewModel() }
-                            com.alananasss.kittytune.ui.upload.UploadScreen(
-                                viewModel = uploadViewModel,
-                                trackIdToEdit = trackId,
-                                onBackClick = { navController.popBackStack() },
-                                onNavigateToProfile = {
-                                    val selfId = playerViewModel.currentUserId
-                                    com.alananasss.kittytune.ui.profile.ProfileViewModel.triggerRefresh(selfId)
-                                    libraryViewModel.loadData(forceRefresh = true)
-                                    if (selfId > 0L) {
-                                        navController.navigate("profile/$selfId") {
-                                            popUpTo("home") { inclusive = false }
-                                            launchSingleTop = true
-                                        }
-                                    } else {
-                                        navController.popBackStack()
-                                    }
-                                },
-                                onLoginClick = { navController.navigate("profile") }
-                            )
+                            val links = com.alananasss.kittytune.ui.studio.uploadLinks(playerViewModel, libraryViewModel, navController::navigate) { navController.popBackStack() }
+                            com.alananasss.kittytune.ui.upload.UploadScreen(remember { com.alananasss.kittytune.ui.upload.UploadViewModel() }, trackId, links)
                         }
                     }
                 }
