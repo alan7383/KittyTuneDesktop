@@ -180,6 +180,7 @@ import com.alananasss.kittytune.domain.Playlist
 import com.alananasss.kittytune.domain.Track
 import com.alananasss.kittytune.domain.User
 import com.alananasss.kittytune.ui.home.HomeViewModel
+import com.alananasss.kittytune.ui.home.closesSuggestionsOnScroll
 import com.alananasss.kittytune.ui.home.SearchFilter
 import com.alananasss.kittytune.ui.home.SearchSource
 import com.alananasss.kittytune.ui.home.YandexNotice
@@ -631,7 +632,7 @@ private fun SearchResults(
     }
 
     Column(
-        Modifier.fillMaxSize()
+        Modifier.fillMaxSize().closesSuggestionsOnScroll(vm.suggester)
     ) {
         // ── Top bar: Source toggle + Filter chips ──
         val searchFilterScrollState = rememberScrollState()
@@ -723,6 +724,14 @@ private fun SearchResults(
                 modifier = Modifier.padding(horizontal = 24.dp, vertical = 2.dp),
             )
         }
+
+        // ── What is being typed, completed ──
+        com.alananasss.kittytune.ui.home.SearchSuggestions(
+            suggester = vm.suggester,
+            sidePadding = 20.dp,
+            onHit = { com.alananasss.kittytune.ui.home.openLibraryHit(it, vm, playerViewModel); focusManager.clearFocus() },
+            onProposal = { vm.runRecentSearch(it); focusManager.clearFocus() },
+        )
 
         // ── Loading bar ──
         val noSearchResultsYet =

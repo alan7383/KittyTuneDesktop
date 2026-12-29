@@ -325,6 +325,17 @@ import com.alananasss.kittytune.utils.Logger
         // What is here instead is per-listener and either a chart or something already known: the
         // queries just run, the songs in the chart, and what the artists you liked have put out.
 
+        /** What is proposed between the field and the results while words are being typed. */
+        internal val suggester = com.alananasss.kittytune.data.search.SearchSuggester(
+            scope = viewModelScope,
+            loadIndex = { com.alananasss.kittytune.data.search.SearchLibrary.load(api, signedInToken()) },
+            // Guests get them too: SoundCloud only wants its own app's client id for these.
+            propose = { words -> if (isOfflineMode) emptyList() else api.autocomplete(words).collection.orEmpty().mapNotNull { it.query } },
+        )
+
+        private fun signedInToken(): String? =
+            tokenManager.getAccessToken()?.takeIf { it.isNotEmpty() && !tokenManager.isGuestMode() && !isOfflineMode }
+
         /** The queries already run, newest first. */
         val recentSearches = mutableStateListOf<String>()
         private var recentSearchesJob: Job? = null
@@ -449,6 +460,7 @@ import com.alananasss.kittytune.utils.Logger
          * recent search is expected to do.
          */
         fun runRecentSearch(query: String) {
+            suggester.close()
             searchQuery = query
             searchPageJob?.cancel()
             searchJob?.cancel()
@@ -750,6 +762,7 @@ import com.alananasss.kittytune.utils.Logger
         }
 
         fun onSearchQueryChanged(query: String) {
+            suggester.close()
             searchQuery = query
             searchPageJob?.cancel()
             searchJob?.cancel()
@@ -777,6 +790,7 @@ import com.alananasss.kittytune.utils.Logger
             } else if (isProviderUrl) {
                 handleProviderUrl(trimmed)
             } else {
+                suggester.typed(trimmed)
                 if (trimmed.isBlank()) {
                     clearSearchResults()
                     return
@@ -1047,6 +1061,7 @@ import com.alananasss.kittytune.utils.Logger
             searchTrigger++
         }
         fun clearSearch() {
+            suggester.reset()
             searchQuery = ""
             isSearching = false
             verifiedOnly = verifiedFilterEnabled

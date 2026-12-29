@@ -126,12 +126,6 @@
       "note": "Gros chantier."
     },
     {
-      "name": "Tendances dans la recherche",
-      "desktop": "::mixed-selections/trending|TrendingInSearch",
-      "android": "::mixed-selections/trending|TrendingInSearch",
-      "note": "Derrière un interrupteur, éteint par défaut dans l'APK."
-    },
-    {
       "name": "Copier une playlist",
       "desktop": "::playlists/[^\"]*/copy",
       "android": "::playlists/[^\"]*/copy"
@@ -526,6 +520,10 @@
     {
       "name": "Données d'utilisation, actualités et publicités personnalisées",
       "why": "ces trois réglages n'agissent que dans l'app et sur le site de SoundCloud ; rien dans KittyTune n'y est relié."
+    },
+    {
+      "name": "Tendances dans la recherche",
+      "why": "test abandonné par SoundCloud : éteint dans l'app, avec une liste figée qui semble dater de 2025."
     }
   ],
   "apk": "2026.12.04-beta",

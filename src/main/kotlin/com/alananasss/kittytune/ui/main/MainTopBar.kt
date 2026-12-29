@@ -2,6 +2,7 @@ package com.alananasss.kittytune.ui.main
 
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
@@ -165,6 +166,18 @@ fun MainTopBar(
                         }
                     },
                     placeholder = str("search_hint"),
+                    // Enter takes what the arrow keys are on, and settles the words otherwise.
+                    onSearch = {
+                        val suggester = vm.suggester
+                        val hit = suggester.hits.getOrNull(suggester.selected)
+                        val proposal = suggester.proposals.getOrNull(suggester.selected - suggester.hits.size)
+                        when {
+                            hit != null -> com.alananasss.kittytune.ui.home.openLibraryHit(hit, vm, playerViewModel)
+                            proposal != null -> vm.runRecentSearch(proposal)
+                            else -> suggester.close()
+                        }
+                        focusManager.clearFocus()
+                    },
                     onEscape = {
                         vm.clearSearch()
                         vm.isSearching = false
@@ -173,6 +186,14 @@ fun MainTopBar(
                     modifier = Modifier
                         .weight(1f, fill = false)
                         .widthIn(min = 90.dp, max = 480.dp)
+                        .onPreviewKeyEvent { event ->
+                            val step = when (event.key) {
+                                androidx.compose.ui.input.key.Key.DirectionDown -> 1
+                                androidx.compose.ui.input.key.Key.DirectionUp -> -1
+                                else -> 0
+                            }
+                            step != 0 && event.type == androidx.compose.ui.input.key.KeyEventType.KeyDown && vm.suggester.move(step)
+                        }
                         .onFocusChanged { focusState ->
                             if (focusState.isFocused) {
                                 vm.isSearching = true

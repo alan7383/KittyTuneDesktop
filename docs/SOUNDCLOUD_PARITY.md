@@ -5,7 +5,7 @@
 >
 > ✅ le code est là · ⬜ à faire · – sans objet sur cette app
 
-**49 faites · 34 à faire · 3 en attente de SoundCloud**
+**51 faites · 31 à faire · 3 en attente de SoundCloud**
 
 ## À faire, dans l'ordre conseillé
 
@@ -18,10 +18,7 @@
 | **Widget « Vos likes »** | – | ⬜ |  |
 | **Raccourcis sur l'icône de l'app** | – | ⬜ | Recherche, lire les likes. |
 | **Chromecast** | ⬜ | ⬜ | Gros chantier. |
-| **Tendances dans la recherche** | ⬜ | ⬜ | Derrière un interrupteur, éteint par défaut dans l'APK. |
 | **Copier une playlist** | ⬜ | ⬜ |  |
-| **Suggestions pendant la saisie : vos likes d'abord** | ⬜ | ⬜ | Avant de valider : jusqu'à 3 résultats parmi vos likes, abonnements, titres et playlists. |
-| **Recherches proposées pendant la saisie** | ⬜ | ⬜ | Sous vos likes : 9 propositions envoyées par SoundCloud. |
 | **Page « Ajouter de la musique » d'une playlist** | ⬜ | ⬜ | Trois onglets : recommandés, aimés, historique. Nous n'avons que les suggestions sous la playlist. |
 | **Annuler le retrait d'un titre d'une playlist** | ⬜ | ⬜ | Un bouton « Annuler » juste après le retrait. |
 | **Tri retenu pour chaque playlist** | ⬜ | ⬜ | Chez nous, le tri revient au départ à chaque ouverture. |
@@ -73,6 +70,8 @@ Leur app a le code, mais leur serveur ne connaît pas encore la requête.
 | **Vrais amis** | ✅ | ✅ | Dans vos abonnements, et « Suivi par… » sur le profil des autres. |
 | **Sorties à venir avec compte à rebours** | ✅ | ✅ | En haut du profil et dans la page de l'album. SoundCloud n'envoie aucune sortie annoncée pour l'instant (28 décembre 2026, 180 artistes connus vérifiés) : pas encore vu en vrai. |
 | **Choisir ses titres du Spotlight** | ✅ | ✅ | Compte payant : verrouillé sur un compte gratuit, enregistrement jamais essayé en vrai. |
+| **Suggestions pendant la saisie : vos likes d'abord** | ✅ | ✅ | Avant de valider : jusqu'à 3 résultats parmi vos likes, abonnements, titres et playlists. |
+| **Recherches proposées pendant la saisie** | ✅ | ✅ | Sous vos likes : 9 propositions envoyées par SoundCloud. |
 | **Stations aimées** | ✅ | ✅ | Aimées depuis leur page, relues depuis SoundCloud, avec leur filtre dans la bibliothèque. |
 | **Filtre « téléchargées » (playlists, albums, stations)** | ✅ | ✅ | Dans la bibliothèque. Sans filtre de type, tout ce qui est téléchargé est listé, dossiers compris. |
 | **Tri de la bibliothèque (titre, artiste, mise à jour)** | ✅ | ✅ | Ajout récent ou ancien, mise à jour, titre, artiste ; le choix est retenu. Sur Android, l'ordre personnalisé est dans le même menu. |
@@ -119,3 +118,4 @@ Leur app a le code, mais leur serveur ne connaît pas encore la requête.
 - **Bandeau de protection des mineurs sur les profils** : éteint chez SoundCloud et réservé aux comptes protégés ; bloquer et signaler sont dans le menu du profil.
 - **Date de naissance** : l'app ne la demande que pour vérifier l'âge, ce n'est pas un de ses réglages.
 - **Données d'utilisation, actualités et publicités personnalisées** : ces trois réglages n'agissent que dans l'app et sur le site de SoundCloud ; rien dans KittyTune n'y est relié.
+- **Tendances dans la recherche** : test abandonné par SoundCloud : éteint dans l'app, avec une liste figée qui semble dater de 2025.
