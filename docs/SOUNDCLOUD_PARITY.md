@@ -5,7 +5,7 @@
 >
 > ✅ le code est là · ⬜ à faire · – sans objet sur cette app
 
-**51 faites · 31 à faire · 3 en attente de SoundCloud**
+**56 faites · 26 à faire · 3 en attente de SoundCloud**
 
 ## À faire, dans l'ordre conseillé
 
@@ -15,8 +15,6 @@
 | **Badge « HD » pendant la lecture** | ⬜ | ⬜ | Quand le flux est en AAC 256 kbps. |
 | **Secours hors ligne** | ⬜ | ⬜ | Proposer les titres encore en cache quand le réseau tombe. |
 | **Partage en vidéo** | ⬜ | ⬜ | Extrait audio et pochette, pour les stories. |
-| **Widget « Vos likes »** | – | ⬜ |  |
-| **Raccourcis sur l'icône de l'app** | – | ⬜ | Recherche, lire les likes. |
 | **Chromecast** | ⬜ | ⬜ | Gros chantier. |
 | **Copier une playlist** | ⬜ | ⬜ |  |
 | **Page « Ajouter de la musique » d'une playlist** | ⬜ | ⬜ | Trois onglets : recommandés, aimés, historique. Nous n'avons que les suggestions sous la playlist. |
@@ -33,14 +31,11 @@
 | **Téléchargement automatique des likes et playlists** | ⬜ | ⬜ | Les nouveaux likes se téléchargent tout seuls. |
 | **Limite d'espace pour les téléchargements** | ⬜ | ⬜ |  |
 | **Télécharger seulement en Wi-Fi** | – | ⬜ |  |
-| **Glisser un titre pour le lire ensuite** | – | ⬜ | Dans les listes de titres. Chez nous, glisser sert seulement à retirer d'une playlist. |
 | **Origine de la file d'attente** | ⬜ | ✅ | « De vos likes », « De la playlist… ». Déjà sur Android. |
 | **Lecture automatique réglable depuis la file** | ⬜ | ⬜ | Le réglage existe, mais seulement dans les réglages audio. |
 | **Partage direct vers les stories** | – | ⬜ | Instagram, Facebook, Snapchat, statut WhatsApp. Nous ne l'avons que pour le récap annuel. |
-| **Chercher dans SoundCloud un texte sélectionné ailleurs** | – | ⬜ | Depuis le menu de sélection de texte d'Android. |
 | **Prévenir quand Android coupe la lecture en arrière-plan** | – | ⬜ | Conseils pour Pixel, Samsung et Xiaomi. |
 | **Vos titres aimés sur le profil d'un artiste** | ⬜ | ⬜ | Derrière un interrupteur, éteint par défaut dans l'APK. « Aimés par vous ». |
-| **Widget « Communauté »** | – | ⬜ | Derrière un interrupteur, éteint par défaut dans l'APK. Nouveautés aimées par vos amis. |
 | **Partager une capture d'écran avec le lien du titre** | – | ⬜ | L'app le propose juste après une capture. |
 
 ## En attente de SoundCloud
@@ -70,8 +65,13 @@ Leur app a le code, mais leur serveur ne connaît pas encore la requête.
 | **Vrais amis** | ✅ | ✅ | Dans vos abonnements, et « Suivi par… » sur le profil des autres. |
 | **Sorties à venir avec compte à rebours** | ✅ | ✅ | En haut du profil et dans la page de l'album. SoundCloud n'envoie aucune sortie annoncée pour l'instant (28 décembre 2026, 180 artistes connus vérifiés) : pas encore vu en vrai. |
 | **Choisir ses titres du Spotlight** | ✅ | ✅ | Compte payant : verrouillé sur un compte gratuit, enregistrement jamais essayé en vrai. |
+| **Widget « Vos likes »** | – | ✅ |  |
+| **Raccourcis sur l'icône de l'app** | – | ✅ | Recherche, lire les likes. |
 | **Suggestions pendant la saisie : vos likes d'abord** | ✅ | ✅ | Avant de valider : jusqu'à 3 résultats parmi vos likes, abonnements, titres et playlists. |
 | **Recherches proposées pendant la saisie** | ✅ | ✅ | Sous vos likes : 9 propositions envoyées par SoundCloud. |
+| **Glisser un titre pour le lire ensuite** | – | ✅ | Dans les listes de titres. Chez nous, glisser sert seulement à retirer d'une playlist. |
+| **Chercher dans SoundCloud un texte sélectionné ailleurs** | – | ✅ | Depuis le menu de sélection de texte d'Android. |
+| **Widget « Communauté »** | – | ✅ | Derrière un interrupteur, éteint par défaut dans l'APK. Nouveautés aimées par vos amis. |
 | **Stations aimées** | ✅ | ✅ | Aimées depuis leur page, relues depuis SoundCloud, avec leur filtre dans la bibliothèque. |
 | **Filtre « téléchargées » (playlists, albums, stations)** | ✅ | ✅ | Dans la bibliothèque. Sans filtre de type, tout ce qui est téléchargé est listé, dossiers compris. |
 | **Tri de la bibliothèque (titre, artiste, mise à jour)** | ✅ | ✅ | Ajout récent ou ancien, mise à jour, titre, artiste ; le choix est retenu. Sur Android, l'ordre personnalisé est dans le même menu. |
