@@ -796,6 +796,9 @@ private fun AddToPlaylistContent(viewModel: PlayerViewModel) {
     var showCreateInput by remember { mutableStateOf(false) }
     var newName by remember { mutableStateOf("") }
     var holding by remember(singleTrack?.id) { mutableStateOf(emptySet<Long>()) }
+    LaunchedEffect(singleTrack?.id) {
+        com.alananasss.kittytune.data.DownloadManager.trackPutBack.collect { if (it.track.id == singleTrack?.id) holding = holding + it.playlistId }
+    }
     LaunchedEffect(singleTrack?.id, viewModel.userPlaylists) {
         if (singleTrack != null && bulkTracks == null) {
             holding = DownloadManager.playlistsHolding(singleTrack.id, viewModel.userPlaylists.map { it.id })

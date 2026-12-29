@@ -4001,6 +4001,7 @@
     <string name="playlist_add_done">Added “%1$s” to %2$s</string>
     <string name="playlist_add_already_there">“%1$s” is already in %2$s</string>
     <string name="playlist_add_change">Change</string>
+    <string name="playlist_remove_done">“%1$s” removed from the playlist</string>
     <string name="lib_refresh">Refresh library</string>
     <string name="lib_refreshing">Refreshing library…</string>
     <string name="lyrics_editor_title">Lyrics editor</string>

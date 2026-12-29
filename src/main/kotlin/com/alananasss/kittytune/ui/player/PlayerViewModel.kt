@@ -989,6 +989,11 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         private set
     private var playlistAddCount = 0
 
+    /** The last track taken out of a playlist, for as long as that can be undone. */
+    var trackRemovalNotice by mutableStateOf<com.alananasss.kittytune.data.TrackRemovalNotice?>(null)
+        private set
+    private var trackRemovalCount = 0
+
     /** The add being corrected from its notice, while the sheet asks where the track should go instead. */
     private var noticeToMove: PlaylistAddNotice? = null
     var tracksToAddInBulk by mutableStateOf<List<Track>?>(null)
@@ -8131,6 +8136,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
             val alreadyThere = DownloadManager.isTrackInPlaylist(playlistId, track.id)
             val added = DownloadManager.addTrackToPlaylist(playlistId, track)
             val notice = PlaylistAddNotice(track, playlistId, playlistTitle, alreadyThere, ++playlistAddCount, added)
+            trackRemovalNotice = null
             playlistAddNotice = notice
             if (moved != null) launch { undoPlaylistAdd(moved) }
             if (track.id !in added.await() && playlistAddNotice == notice) {
@@ -8153,10 +8159,22 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         noticeToMove = notice
     }
 
-    /** From the add-to-playlist window, for a song that is already in [playlistId] (issue #208). */
-    fun removeFromPlaylist(playlistId: Long, track: Track) {
-        if (playlistAddNotice?.let { it.playlistId == playlistId && it.track.id == track.id } == true) playlistAddNotice = null
-        DownloadManager.removeTrackFromPlaylist(playlistId, track.id)
+    /** Takes [track] out of [playlistId] and offers to undo it. */
+    fun removeFromPlaylist(playlistId: Long, track: Track, syncToCloud: Boolean = true) {
+        playlistAddNotice = null
+        val removal = DownloadManager.removeTrackFromPlaylist(playlistId, track.id, syncToCloud)
+        val notice = com.alananasss.kittytune.data.TrackRemovalNotice(track, removal, ++trackRemovalCount)
+        trackRemovalNotice = notice
+    }
+
+    fun undoTrackRemoval() {
+        val notice = trackRemovalNotice ?: return
+        trackRemovalNotice = null
+        DownloadManager.undoTrackRemoval(notice.removal, notice.track)
+    }
+
+    fun hideTrackRemovalNotice(notice: com.alananasss.kittytune.data.TrackRemovalNotice) {
+        if (trackRemovalNotice?.number == notice.number) trackRemovalNotice = null
     }
 
     fun hidePlaylistAddNotice(notice: PlaylistAddNotice) {
@@ -8237,7 +8255,10 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
             DownloadManager.deleteTrack(track.id)
         } else {
             val syncToCloud = playlistId > 0 && currentContext?.navigationId?.startsWith("downloaded_section:") != true && currentContext?.navigationId != "downloads"
-            DownloadManager.removeTrackFromPlaylist(playlistId, track.id, syncToCloud = syncToCloud)
+            // Its own notice says it, with the way back.
+            removeFromPlaylist(playlistId, track, syncToCloud)
+            showMenuSheet = false
+            return
         }
         showMenuSheet = false
         emitUiEvent(str("success_generic"))

@@ -22,6 +22,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.PlaylistRemove
 import androidx.compose.material.icons.rounded.SmartToy
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -44,6 +45,7 @@ import androidx.compose.ui.zIndex
 import androidx.navigation.NavController
 import com.alananasss.kittytune.core.str
 import com.alananasss.kittytune.data.PlaylistAddNotice
+import com.alananasss.kittytune.data.TrackRemovalNotice
 import com.alananasss.kittytune.ui.player.PlayerViewModel
 import com.alananasss.kittytune.ui.player.ai.AiDetectionDialog
 import com.alananasss.kittytune.ui.profile.SettingsNavigation
@@ -69,6 +71,39 @@ private fun PlaylistAddBar(notice: PlaylistAddNotice, viewModel: PlayerViewModel
             modifier = Modifier.widthIn(min = 380.dp, max = 640.dp),
         )
     }
+}
+
+/** Says that a track left a playlist, and offers to put it back. */
+@Composable
+internal fun TrackRemovalBar(notice: TrackRemovalNotice, onUndo: () -> Unit, onClose: () -> Unit) {
+    // Another removal restarts the countdown, even for the same track.
+    key(notice.number) {
+        com.alananasss.kittytune.ui.player.pixel.DismissUndoBar(
+            text = str("playlist_remove_done", PlaylistAddNotice.shorten(notice.track.title ?: str("untitled_track"), 32)),
+            leadingIcon = Icons.Rounded.PlaylistRemove,
+            onUndo = onUndo,
+            onClose = onClose,
+            durationMillis = 6000L,
+            modifier = Modifier.widthIn(min = 380.dp, max = 640.dp),
+        )
+    }
+}
+
+/** How every one of these bars comes up from the bottom and leaves. */
+@Composable
+private fun NoticeSlot(visible: Boolean, layer: Float, content: @Composable () -> Unit) {
+    AnimatedVisibility(
+        visible = visible,
+        enter = slideInVertically(
+            initialOffsetY = { it },
+            animationSpec = tween(durationMillis = 350, easing = FastOutSlowInEasing),
+        ) + fadeIn(animationSpec = tween(durationMillis = 300)),
+        exit = slideOutVertically(
+            targetOffsetY = { it },
+            animationSpec = tween(durationMillis = 300, easing = FastOutSlowInEasing),
+        ) + fadeOut(animationSpec = tween(durationMillis = 250)),
+        modifier = Modifier.zIndex(layer),
+    ) { content() }
 }
 
 /**
@@ -119,17 +154,9 @@ fun AiDetectionOverlays(viewModel: PlayerViewModel, navController: NavController
         val baseMsg = str("ai_skip_undo_message")
         val message = if (!currentTitle.isNullOrBlank()) "$baseMsg • $currentTitle" else baseMsg
 
-        AnimatedVisibility(
+        NoticeSlot(
             visible = viewModel.showAiSkipUndoBar,
-            enter = slideInVertically(
-                initialOffsetY = { it },
-                animationSpec = tween(durationMillis = 350, easing = FastOutSlowInEasing),
-            ) + fadeIn(animationSpec = tween(durationMillis = 300)),
-            exit = slideOutVertically(
-                targetOffsetY = { it },
-                animationSpec = tween(durationMillis = 300, easing = FastOutSlowInEasing),
-            ) + fadeOut(animationSpec = tween(durationMillis = 250)),
-            modifier = Modifier.zIndex(20f),
+            layer = 20f,
         ) {
             com.alananasss.kittytune.ui.player.pixel.DismissUndoBar(
                 text = message,
@@ -141,17 +168,9 @@ fun AiDetectionOverlays(viewModel: PlayerViewModel, navController: NavController
             )
         }
 
-        AnimatedVisibility(
+        NoticeSlot(
             visible = viewModel.showQueueArchivedUndoBar,
-            enter = slideInVertically(
-                initialOffsetY = { it },
-                animationSpec = tween(durationMillis = 350, easing = FastOutSlowInEasing),
-            ) + fadeIn(animationSpec = tween(durationMillis = 300)),
-            exit = slideOutVertically(
-                targetOffsetY = { it },
-                animationSpec = tween(durationMillis = 300, easing = FastOutSlowInEasing),
-            ) + fadeOut(animationSpec = tween(durationMillis = 250)),
-            modifier = Modifier.zIndex(21f),
+            layer = 21f,
         ) {
             com.alananasss.kittytune.ui.player.pixel.DismissUndoBar(
                 text = str("queue_archived_message"),
@@ -167,19 +186,23 @@ fun AiDetectionOverlays(viewModel: PlayerViewModel, navController: NavController
         // Keeps its text while it slides out.
         var lastAddNotice by remember { mutableStateOf(addNotice) }
         if (addNotice != null) lastAddNotice = addNotice
-        AnimatedVisibility(
+        NoticeSlot(
             visible = addNotice != null,
-            enter = slideInVertically(
-                initialOffsetY = { it },
-                animationSpec = tween(durationMillis = 350, easing = FastOutSlowInEasing),
-            ) + fadeIn(animationSpec = tween(durationMillis = 300)),
-            exit = slideOutVertically(
-                targetOffsetY = { it },
-                animationSpec = tween(durationMillis = 300, easing = FastOutSlowInEasing),
-            ) + fadeOut(animationSpec = tween(durationMillis = 250)),
-            modifier = Modifier.zIndex(22f),
+            layer = 22f,
         ) {
             lastAddNotice?.let { PlaylistAddBar(it, viewModel) }
+        }
+
+        val removalNotice = viewModel.trackRemovalNotice
+        var lastRemovalNotice by remember { mutableStateOf(removalNotice) }
+        if (removalNotice != null) lastRemovalNotice = removalNotice
+        NoticeSlot(
+            visible = removalNotice != null,
+            layer = 23f,
+        ) {
+            lastRemovalNotice?.let { notice ->
+                TrackRemovalBar(notice, onUndo = { viewModel.undoTrackRemoval() }, onClose = { viewModel.hideTrackRemovalNotice(notice) })
+            }
         }
     }
 }

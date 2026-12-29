@@ -142,6 +142,11 @@ object DownloadManager {
     private val _trackRemovedFromPlaylist = MutableSharedFlow<Pair<Long, Long>>(extraBufferCapacity = 64)
     val trackRemovedFromPlaylist = _trackRemovedFromPlaylist.asSharedFlow()
 
+    private val _trackPutBack = MutableSharedFlow<TrackPutBack>(extraBufferCapacity = 64)
+
+    /** Tracks whose removal was undone. */
+    val trackPutBack = _trackPutBack.asSharedFlow()
+
     fun addDeletedPlaylistId(playlistId: Long) {
         var changed = false
         _deletedPlaylistIds.update { current ->
@@ -705,12 +710,17 @@ object DownloadManager {
         }
     }
 
-    fun removeTrackFromPlaylist(playlistId: Long, trackId: Long, syncToCloud: Boolean = true) {
+    fun removeTrackFromPlaylist(playlistId: Long, trackId: Long, syncToCloud: Boolean = true): TrackRemoval {
+        val removal = TrackRemoval(playlistId, trackId)
         _trackRemovedFromPlaylist.tryEmit(playlistId to trackId)
-        scope.launch {
+        removal.job = scope.launch {
+            removal.localOrder = dao.getTracksForPlaylistSync(playlistId).map { it.id }
+            val ref = dao.getRef(playlistId, trackId)
             val countBefore = dao.getPlaylist(playlistId)?.trackCount ?: 0
             dao.removeTrackFromPlaylist(playlistId, trackId)
             setLocalTrackCount(playlistId, if (isHeldOnline(playlistId)) countBefore - 1 else countTracks(playlistId))
+
+            removal.localRef.complete(ref)
 
             if (syncToCloud && playlistId > 0 && !tokenManager.isGuestMode()) {
                 try {
@@ -718,6 +728,8 @@ object DownloadManager {
                         val onlinePlaylist = fetchPlaylistForEdit(playlistId)
                         val trackIds = onlinePlaylist.remoteTrackIds().toMutableList()
                         if (trackIds.remove(trackId)) {
+                            removal.remoteId = playlistId
+                            removal.remoteOrder = onlinePlaylist.remoteTrackIds()
                             updateRemotePlaylist(playlistId, playlistUpdateRequest(onlinePlaylist, trackIds))
                         }
                         // Not in the head: in one of its parts (issue #128). An emptied part goes.
@@ -726,6 +738,8 @@ object DownloadManager {
                             for ((i, part) in parts.withIndex()) {
                                 val partIds = part.remoteTrackIds().toMutableList()
                                 if (!partIds.remove(trackId)) continue
+                                removal.remoteId = part.id
+                                removal.remoteOrder = part.remoteTrackIds()
                                 if (partIds.isEmpty()) {
                                     api.deletePlaylist(part.id)
                                     PlaylistPartsStore.removePart(playlistId, part.id)
@@ -746,6 +760,55 @@ object DownloadManager {
             }
             _storageTrigger.update { it + 1 }
             _libraryUpdated.tryEmit(Unit)
+        }
+        removal.job.invokeOnCompletion { removal.localRef.complete(null) }
+        return removal
+    }
+
+    /**
+     * Puts [track] back where [removal] took it from: here at once, and on SoundCloud once the removal itself is over
+     * there. What changed in the playlist in between stays.
+     */
+    fun undoTrackRemoval(removal: TrackRemoval, track: Track) {
+        val playlistId = removal.playlistId
+        // Marked at once: a playlist page reading SoundCloud right now must not drop it again (issue #171).
+        PlaylistTrackEdits.startAdding(playlistId, listOf(track.id))
+        scope.launch {
+            try {
+                removal.localRef.await()?.let { dao.insertPlaylistTrackRef(it) }
+                val count = dao.getPlaylist(playlistId)?.trackCount ?: 0
+                setLocalTrackCount(playlistId, if (isHeldOnline(playlistId)) count + 1 else countTracks(playlistId))
+                _trackPutBack.tryEmit(TrackPutBack(playlistId, track, removal.localOrder))
+                _libraryUpdated.tryEmit(Unit)
+
+                removal.job.join()
+                val remoteId = removal.remoteId
+                if (remoteId == 0L) return@launch
+                val isThere = PlaylistTrackEdits.withPlaylistLock(playlistId) {
+                    // An emptied part was deleted, and another one may have been filled up since.
+                    if (remoteId != playlistId && remoteId !in PlaylistPartsStore.partsOf(playlistId)) return@withPlaylistLock false
+                    val online = fetchPlaylistForEdit(remoteId)
+                    val current = online.remoteTrackIds()
+                    val ids = PlaylistTrackEdits.putBack(current, track.id, removal.remoteOrder)
+                    if (ids.size > PlaylistTrackEdits.MAX_TRACKS) return@withPlaylistLock false
+                    if (ids != current) {
+                        updateRemotePlaylist(remoteId, playlistUpdateRequest(online, ids))
+                        // With parts, this device's copy already counts the whole chain.
+                        if (PlaylistPartsStore.partsOf(playlistId).isEmpty()) setLocalTrackCount(playlistId, countTracks(playlistId, ids))
+                    }
+                    true
+                }
+                if (!isThere) addTrackToPlaylist(playlistId, track).await()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Logger.e("DownloadManager", "could not put track ${track.id} back in playlist $playlistId: ${e.message}")
+                _playlistEditEvents.tryEmit(PlaylistEditEvent.SyncFailed(playlistId))
+            } finally {
+                PlaylistTrackEdits.finishAdding(playlistId, listOf(track.id))
+                _storageTrigger.update { it + 1 }
+                _libraryUpdated.tryEmit(Unit)
+            }
         }
     }
 

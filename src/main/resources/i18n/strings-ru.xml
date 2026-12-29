@@ -4025,6 +4025,7 @@
     <string name="playlist_add_done">«%1$s» добавлен в %2$s</string>
     <string name="playlist_add_already_there">«%1$s» уже есть в %2$s</string>
     <string name="playlist_add_change">Изменить</string>
+    <string name="playlist_remove_done">«%1$s» удалён из плейлиста</string>
     <string name="lib_refresh">Обновить библиотеку</string>
     <string name="lib_refreshing">Библиотека обновляется…</string>
     <string name="lyrics_editor_title">Редактор текста</string>

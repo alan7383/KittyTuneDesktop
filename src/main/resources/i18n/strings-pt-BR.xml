@@ -4001,6 +4001,7 @@
     <string name="playlist_add_done">“%1$s” adicionada a %2$s</string>
     <string name="playlist_add_already_there">“%1$s” já está em %2$s</string>
     <string name="playlist_add_change">Alterar</string>
+    <string name="playlist_remove_done">“%1$s” removida da playlist</string>
     <string name="lib_refresh">Atualizar biblioteca</string>
     <string name="lib_refreshing">Atualizando biblioteca…</string>
     <string name="lyrics_editor_title">Editor de letras</string>

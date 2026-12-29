@@ -33,7 +33,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
@@ -82,7 +81,6 @@ fun DismissUndoBar(
         modifier = modifier
             .height(56.dp)
             .padding(horizontal = 14.dp)
-            .clipToBounds()
             .semantics { }
             .pointerInput(Unit) {
                 detectTapGestures(onTap = {})

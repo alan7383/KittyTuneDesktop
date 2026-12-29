@@ -7,14 +7,6 @@
       "note": "Panneau fermé par défaut, ouvert par un bouton à côté du tri."
     },
     {
-      "name": "Titres réservés aux abonnés : « suivre pour écouter »",
-      "desktop": "::FollowAndAuthorize",
-      "android": "::FollowAndAuthorize",
-      "note": "L'upload les gère déjà, pas l'écoute.",
-      "field": "mutation followAndAuthorizeShares",
-      "live": true
-    },
-    {
       "name": "Lien d'achat visible par l'auditeur",
       "desktop": "ui/player/::class TrackSupport",
       "android": "ui/player/::class TrackSupport",
@@ -77,12 +69,6 @@
       "desktop": "::FollowedByFriends",
       "android": "::FollowedByFriends",
       "note": "Dans vos abonnements, et « Suivi par… » sur le profil des autres."
-    },
-    {
-      "name": "Badge « HD » pendant la lecture",
-      "desktop": "::HdAudioBadge",
-      "android": "::HdAudioBadge",
-      "note": "Quand le flux est en AAC 256 kbps."
     },
     {
       "name": "Sorties à venir avec compte à rebours",
@@ -153,12 +139,6 @@
       "desktop": "::undoTrackRemoval",
       "android": "::undoTrackRemoval",
       "note": "Un bouton « Annuler » juste après le retrait."
-    },
-    {
-      "name": "Tri retenu pour chaque playlist",
-      "desktop": "::PlaylistSortStore",
-      "android": "::PlaylistSortStore",
-      "note": "Chez nous, le tri revient au départ à chaque ouverture."
     },
     {
       "name": "Autres playlists et albums de la même personne",
@@ -524,6 +504,18 @@
     {
       "name": "Tendances dans la recherche",
       "why": "test abandonné par SoundCloud : éteint dans l'app, avec une liste figée qui semble dater de 2025."
+    },
+    {
+      "name": "Titres réservés à ceux qui suivent l'artiste : « suivre pour écouter »",
+      "why": "éteint par défaut dans l'APK (`gated_tracks`, `follower_exclusive_releases_as`), et aucun vrai titre pour l'essayer ; à reprendre si une version l'allume."
+    },
+    {
+      "name": "Badge « HD » pendant la lecture",
+      "why": "notre badge du codec en dit déjà plus (codec, débit, fréquence) ; le leur est éteint par défaut dans l'APK."
+    },
+    {
+      "name": "Tri retenu pour chaque playlist",
+      "why": "choix d'Alan : une playlist s'ouvre toujours dans son ordre de départ."
     }
   ],
   "apk": "2026.12.04-beta",

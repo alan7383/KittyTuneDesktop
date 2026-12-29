@@ -5,21 +5,17 @@
 >
 > ✅ le code est là · ⬜ à faire · – sans objet sur cette app
 
-**56 faites · 26 à faire · 3 en attente de SoundCloud**
+**57 faites · 22 à faire · 3 en attente de SoundCloud**
 
 ## À faire, dans l'ordre conseillé
 
 | Fonction | Desktop | Android | |
 |---|:-:|:-:|---|
-| **Titres réservés aux abonnés : « suivre pour écouter »** | ⬜ | ⬜ | L'upload les gère déjà, pas l'écoute. |
-| **Badge « HD » pendant la lecture** | ⬜ | ⬜ | Quand le flux est en AAC 256 kbps. |
 | **Secours hors ligne** | ⬜ | ⬜ | Proposer les titres encore en cache quand le réseau tombe. |
 | **Partage en vidéo** | ⬜ | ⬜ | Extrait audio et pochette, pour les stories. |
 | **Chromecast** | ⬜ | ⬜ | Gros chantier. |
 | **Copier une playlist** | ⬜ | ⬜ |  |
 | **Page « Ajouter de la musique » d'une playlist** | ⬜ | ⬜ | Trois onglets : recommandés, aimés, historique. Nous n'avons que les suggestions sous la playlist. |
-| **Annuler le retrait d'un titre d'une playlist** | ⬜ | ⬜ | Un bouton « Annuler » juste après le retrait. |
-| **Tri retenu pour chaque playlist** | ⬜ | ⬜ | Chez nous, le tri revient au départ à chaque ouverture. |
 | **Autres playlists et albums de la même personne** | ⬜ | ⬜ | En bas de la page d'une playlist ou d'un album. |
 | **Pochette de playlist envoyée à SoundCloud** | ⬜ | ✅ | Sur desktop, la nouvelle pochette reste sur l'ordinateur. |
 | **Modifier la légende d'un repost** | ⬜ | ⬜ | On peut écrire une légende en repostant, pas la changer après. |
@@ -69,6 +65,7 @@ Leur app a le code, mais leur serveur ne connaît pas encore la requête.
 | **Raccourcis sur l'icône de l'app** | – | ✅ | Recherche, lire les likes. |
 | **Suggestions pendant la saisie : vos likes d'abord** | ✅ | ✅ | Avant de valider : jusqu'à 3 résultats parmi vos likes, abonnements, titres et playlists. |
 | **Recherches proposées pendant la saisie** | ✅ | ✅ | Sous vos likes : 9 propositions envoyées par SoundCloud. |
+| **Annuler le retrait d'un titre d'une playlist** | ✅ | ✅ | Un bouton « Annuler » juste après le retrait. |
 | **Glisser un titre pour le lire ensuite** | – | ✅ | Dans les listes de titres. Chez nous, glisser sert seulement à retirer d'une playlist. |
 | **Chercher dans SoundCloud un texte sélectionné ailleurs** | – | ✅ | Depuis le menu de sélection de texte d'Android. |
 | **Widget « Communauté »** | – | ✅ | Derrière un interrupteur, éteint par défaut dans l'APK. Nouveautés aimées par vos amis. |
@@ -119,3 +116,6 @@ Leur app a le code, mais leur serveur ne connaît pas encore la requête.
 - **Date de naissance** : l'app ne la demande que pour vérifier l'âge, ce n'est pas un de ses réglages.
 - **Données d'utilisation, actualités et publicités personnalisées** : ces trois réglages n'agissent que dans l'app et sur le site de SoundCloud ; rien dans KittyTune n'y est relié.
 - **Tendances dans la recherche** : test abandonné par SoundCloud : éteint dans l'app, avec une liste figée qui semble dater de 2025.
+- **Titres réservés à ceux qui suivent l'artiste : « suivre pour écouter »** : éteint par défaut dans l'APK (`gated_tracks`, `follower_exclusive_releases_as`), et aucun vrai titre pour l'essayer ; à reprendre si une version l'allume.
+- **Badge « HD » pendant la lecture** : notre badge du codec en dit déjà plus (codec, débit, fréquence) ; le leur est éteint par défaut dans l'APK.
+- **Tri retenu pour chaque playlist** : choix d'Alan : une playlist s'ouvre toujours dans son ordre de départ.
