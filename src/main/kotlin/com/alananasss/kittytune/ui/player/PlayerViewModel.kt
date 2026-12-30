@@ -5170,7 +5170,8 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
     fun postComment(
         body: String,
         timestamp: Long?,
-        targetTrack: Track? = null,
+        targetTrack: Track?,
+        reply: Comment?,
         onSuccess: () -> Unit = {},
     ): Boolean {
         clearCommentsActionError()
@@ -5182,24 +5183,16 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         }
         val normalizedBody = normalizeMobileCommentBody(body)
         if (normalizedBody.isBlank() || isPostingComment) return false
-        val reply = replyingToComment
+        if (reply != null && (commentPageTrack?.id != t.id || reply.user?.username.isNullOrBlank())) {
+            setCommentActionError(SoundCloudCommentError.NotAllowed)
+            return false
+        }
         if (ensureReplyMention(normalizedBody, reply).length > MAX_SOUNDCLOUD_COMMENT_LENGTH) {
             setCommentActionError(SoundCloudCommentError.TooLong)
             return false
         }
-        val parentId = reply?.let { child ->
-            commentsList.firstOrNull { root -> root.replies.orEmpty().any { it.id == child.id } }?.id ?: child.id
-        }
-        val request = commentPostRequest(
-            trackId = t.id,
-            secretToken = t.secretToken,
-            body = body,
-            explicitTimestamp = timestamp,
-            playingTrackId = uiCurrentTrack?.id,
-            playingPosition = uiCurrentPosition,
-            parentId = parentId,
-            parentTimestamp = reply?.trackTimestamp,
-        )
+        val request = composerRequest(t.id, t.secretToken, body, timestamp, uiCurrentTrack?.id,
+            uiCurrentPosition, reply, commentsList)
         isPostingComment = true
         viewModelScope.launch {
             try {
@@ -5232,9 +5225,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
                         loadComments(refresh = true, specificTrack = commentPageTrack)
                     }
                 }
-                if (replyingToComment === reply) {
-                    replyingToComment = null
-                }
+
                 val okMsg = str("success_generic")
                 com.alananasss.kittytune.core.Toaster.confirm(okMsg)
                 viewModelScope.launch { _uiEvent.emit(okMsg) }

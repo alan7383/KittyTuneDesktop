@@ -79,4 +79,47 @@ class CommentThreadUpdatesTest {
         ).asJsonObject
         assertFalse(withError.commentLikeAccepted(true))
     }
+
+    @Test
+    fun `a top level post ignores an open reply and a reply keeps its parent`() {
+        val child = comment(2, 400)
+        val root = comment(1, 200, listOf(child))
+        val composer = SheetCommentComposer()
+        composer.text = "top"
+        composer.start(child)
+        composer.text = "answer"
+        fun request(reply: Comment?) = composerRequest(7, null, "text", null, 7, 900, reply, listOf(root))
+        assertNull(request(null).parentId)
+        assertEquals(900L, request(null).timestamp)
+        assertEquals(1L, request(composer.reply).parentId)
+        assertEquals(400L, request(composer.reply).timestamp)
+        composer.sent(null)
+        assertEquals("answer", composer.text)
+        assertEquals(2L, composer.reply?.id)
+    }
+
+    @Test
+    fun `likes preserve reply drafts and cancelling restores the independent comment`() {
+        val original = comment(3)
+        val composer = SheetCommentComposer()
+        composer.text = "unrelated draft"
+        composer.start(original)
+        composer.text = "  reply in progress  "
+        composer.start(original.copy(isLiked = true, likesCount = 1))
+        assertEquals("  reply in progress  ", composer.text)
+        composer.cancel()
+        assertNull(composer.reply)
+        assertEquals("unrelated draft", composer.text)
+    }
+
+    @Test
+    fun `a successful reply does not erase the top level draft`() {
+        val composer = SheetCommentComposer()
+        composer.text = "keep"
+        composer.start(comment(1))
+        composer.text = "sent"
+        composer.sent(composer.reply)
+        assertNull(composer.reply)
+        assertEquals("keep", composer.text)
+    }
 }
