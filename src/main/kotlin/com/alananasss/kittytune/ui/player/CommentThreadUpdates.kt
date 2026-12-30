@@ -90,3 +90,19 @@ internal fun MutableList<Comment>.acceptPost(
         }
     }
 }
+
+internal fun composerRequest(
+    trackId: Long,
+    secretToken: String?,
+    body: String,
+    timestamp: Long?,
+    playingId: Long?,
+    position: Long,
+    reply: Comment?,
+    roots: List<Comment>,
+): CommentPostRequest {
+    val parentId = reply?.let { child ->
+        roots.firstOrNull { root -> root.replies.orEmpty().any { it.id == child.id } }?.id ?: child.id
+    }
+    return commentPostRequest(trackId, secretToken, body, timestamp, playingId, position, parentId, reply?.trackTimestamp)
+}

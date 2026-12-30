@@ -330,7 +330,7 @@ fun TrackInfoTab(vm: PlayerViewModel) {
             var newCommentText by remember(trackKey) { mutableStateOf("") }
             val send = {
                 if (newCommentText.isNotBlank()) {
-                    vm.postComment(newCommentText, null, displayTrack) {
+                    vm.postComment(newCommentText, null, displayTrack, reply = null) {
                         newCommentText = ""
                     }
                 }
@@ -700,22 +700,22 @@ private val LYRICS_HALF_HEIGHT = 440.dp
  * card's full width, beside a thin line that says whose they are; only a top-level comment has the card.
  */
 @Composable
-fun CommentItemUI(comment: Comment, vm: PlayerViewModel, isReply: Boolean = false) {
+fun CommentItemUI(comment: Comment, vm: PlayerViewModel, isReply: Boolean = false, sheetReply: ((Comment) -> Unit)? = null) {
     if (isReply) {
-        CommentThread(comment, vm, isReply = true)
+        CommentThread(comment, vm, isReply = true, sheetReply = sheetReply)
     } else {
         Surface(
             shape = RoundedCornerShape(18.dp),
             color = MaterialTheme.colorScheme.surfaceContainerLow,
             modifier = Modifier.fillMaxWidth(),
         ) {
-            Box(Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) { CommentThread(comment, vm, isReply = false) }
+            Box(Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) { CommentThread(comment, vm, isReply = false, sheetReply = sheetReply) }
         }
     }
 }
 
 @Composable
-private fun CommentThread(comment: Comment, vm: PlayerViewModel, isReply: Boolean) {
+private fun CommentThread(comment: Comment, vm: PlayerViewModel, isReply: Boolean, sheetReply: ((Comment) -> Unit)?) {
     val avatar = if (isReply) 26.dp else 38.dp
     val folded = foldedComment(comment, vm)
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -729,7 +729,7 @@ private fun CommentThread(comment: Comment, vm: PlayerViewModel, isReply: Boolea
                 else {
                     CommentHeader(comment, vm)
                     CommentContent(comment, vm)
-                    CommentActions(comment, vm)
+                    CommentActions(comment, vm, sheetReply)
                 }
             }
         }
@@ -746,13 +746,13 @@ private fun CommentThread(comment: Comment, vm: PlayerViewModel, isReply: Boolea
                 }
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    comment.replies.orEmpty().forEach { reply -> CommentItemUI(reply, vm, isReply = true) }
+                    comment.replies.orEmpty().forEach { reply -> androidx.compose.runtime.key(reply.id) { CommentItemUI(reply, vm, isReply = true, sheetReply = sheetReply) } }
                     MoreReplies(comment, vm)
                 }
             }
         }
 
-        if (vm.replyingToComment == comment) ReplyField(comment, vm)
+        if (sheetReply == null && vm.replyingToComment?.id == comment.id) ReplyField(comment, vm)
     }
 }
 
@@ -815,7 +815,7 @@ private fun CommentContent(comment: Comment, vm: PlayerViewModel) {
 
 /** Like and reply, as quiet pills under the words. */
 @Composable
-private fun CommentActions(comment: Comment, vm: PlayerViewModel) {
+private fun CommentActions(comment: Comment, vm: PlayerViewModel, sheetReply: ((Comment) -> Unit)?) {
     val isGuest = vm.currentUserId == 0L || com.alananasss.kittytune.data.TokenManager.isGuestMode()
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         val liked = comment.isLiked
@@ -831,7 +831,7 @@ private fun CommentActions(comment: Comment, vm: PlayerViewModel) {
             }
         }
         CommentActionPill(
-            onClick = { if (isGuest) vm.promptLoginForComment() else vm.startReplying(comment) },
+            onClick = { if (isGuest) vm.promptLoginForComment() else if (sheetReply != null) sheetReply(comment) else vm.startReplying(comment) },
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
             container = Color.Transparent,
         ) {
@@ -859,7 +859,7 @@ private fun CommentActionPill(onClick: () -> Unit, tint: Color, container: Color
 
 @Composable
 private fun ReplyField(comment: Comment, vm: PlayerViewModel) {
-    var replyText by remember { mutableStateOf("") }
+    var replyText by remember(vm.commentPageTrack?.id, comment.id) { mutableStateOf("") }
     val focusRequester = remember { androidx.compose.ui.focus.FocusRequester() }
 
     Column {
@@ -886,7 +886,8 @@ private fun ReplyField(comment: Comment, vm: PlayerViewModel) {
                 enabled = !vm.isPostingComment && replyText.isNotBlank(),
                 onClick = {
                     if (replyText.isNotBlank()) {
-                        vm.postComment(replyText, null) {
+                        vm.postComment(replyText, null, vm.uiCurrentTrack, reply = comment) {
+                            if (vm.replyingToComment?.id == comment.id) vm.cancelReplying()
                             replyText = ""
                         }
                     }

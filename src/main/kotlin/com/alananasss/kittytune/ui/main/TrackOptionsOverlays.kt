@@ -1437,17 +1437,10 @@ internal suspend fun loadPlaylistTracksForMenu(
 @Composable
 private fun CommentsSheetContent(viewModel: PlayerViewModel) {
     val track = viewModel.selectedTrackForSheet ?: viewModel.trackForMenu ?: viewModel.uiCurrentTrack
-    var newCommentText by remember { mutableStateOf("") }
+    val composer = remember(track?.id) { com.alananasss.kittytune.ui.player.SheetCommentComposer() }
+    val reply = composer.reply
+    val newCommentText = composer.text
     val isPosting = viewModel.isPostingComment
-
-    LaunchedEffect(viewModel.replyingToComment) {
-        if (viewModel.replyingToComment != null) {
-            val username = viewModel.replyingToComment?.user?.username ?: ""
-            if (username.isNotBlank() && !newCommentText.startsWith("@$username")) {
-                newCommentText = com.alananasss.kittytune.data.network.sanitizeCommentInput("@$username ")
-            }
-        }
-    }
 
     val organizedComments = remember(viewModel.commentsList.toList()) {
         com.alananasss.kittytune.ui.player.commentRoots(viewModel.commentsList)
@@ -1581,7 +1574,12 @@ private fun CommentsSheetContent(viewModel: PlayerViewModel) {
                                 viewModel.loadComments(refresh = false)
                             }
                         }
-                        CommentItemUI(comment, viewModel)
+                        CommentItemUI(comment, viewModel, sheetReply = {
+                            if (!isPosting) {
+                                viewModel.clearCommentsActionError()
+                                composer.start(it)
+                            }
+                        })
                     }
 
                     if (viewModel.isCommentsLoading && viewModel.commentsList.isNotEmpty()) {
@@ -1601,13 +1599,13 @@ private fun CommentsSheetContent(viewModel: PlayerViewModel) {
         Spacer(Modifier.height(8.dp))
 
         // Replying Banner
-        if (viewModel.replyingToComment != null) {
+        if (reply != null) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
                 modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp)
             ) {
-                val targetUser = viewModel.replyingToComment?.user?.username ?: str("comment_anonymous")
+                val targetUser = reply.user?.username ?: str("comment_anonymous")
                 Text(
                     text = str("comment_replying_to", targetUser),
                     style = MaterialTheme.typography.labelSmall,
@@ -1616,7 +1614,7 @@ private fun CommentsSheetContent(viewModel: PlayerViewModel) {
                 Icon(
                     Icons.Rounded.Close,
                     contentDescription = null,
-                    modifier = Modifier.size(16.dp).clickable { viewModel.cancelReplying() },
+                    modifier = Modifier.size(16.dp).clickable { composer.cancel(); viewModel.clearCommentsActionError() },
                     tint = MaterialTheme.colorScheme.primary
                 )
             }
@@ -1645,13 +1643,13 @@ private fun CommentsSheetContent(viewModel: PlayerViewModel) {
                     value = newCommentText,
                     onValueChange = {
                         viewModel.clearCommentsActionError()
-                        newCommentText = com.alananasss.kittytune.data.network.sanitizeCommentInput(it)
+                        composer.text = com.alananasss.kittytune.data.network.sanitizeCommentInput(it)
                     },
                     placeholder = {
                         Text(
                             when {
                                 commentsDisabled -> str("comments_disabled")
-                                viewModel.replyingToComment != null -> str("comment_write_reply")
+                                reply != null -> str("comment_write_reply")
                                 else -> str("add_comment_hint")
                             }
                         )
@@ -1664,8 +1662,8 @@ private fun CommentsSheetContent(viewModel: PlayerViewModel) {
                 IconButton(shapes = IconButtonDefaults.shapes(),
                     onClick = {
                         if (newCommentText.isNotBlank()) {
-                            viewModel.postComment(newCommentText, null, track) {
-                                newCommentText = ""
+                            viewModel.postComment(newCommentText, null, track, reply = reply) {
+                                composer.sent(reply)
                             }
                         }
                     },
