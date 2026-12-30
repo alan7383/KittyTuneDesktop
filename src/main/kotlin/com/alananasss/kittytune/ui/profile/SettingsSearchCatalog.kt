@@ -698,6 +698,8 @@ internal fun buildSettingsSearchCatalog(os: String): List<SettingsSearchEntry> =
         control("storage_cache_images", aliasKeys = listOf("storage_clear"), aliases = listOf("clear image cache"))
     }
     controls(STORAGE_DOWNLOADS.place) {
+        control("auto_download_likes", "auto_download_likes_sub")
+        control("download_limit")
         control("storage_downloaded_music", "storage_downloaded_summary")
         control("pref_storage_location")
         control("pref_storage_downloads_clear")

@@ -73,6 +73,39 @@ object LikeRepository {
         }
     }
 
+    /** Whether SoundCloud's whole list has been read since the app started or the account changed. */
+    @Volatile
+    internal var isInStepWithSoundCloud = false
+        private set
+
+    /** Brings the likes up to date without the library being open. False if that did not work, or is being done already. */
+    internal suspend fun refreshFromSoundCloud(): Boolean {
+        if (tokenManager.isGuestMode() || tokenManager.getAccessToken().isNullOrEmpty() || _isSyncing.value) return false
+        awaitReady()
+        _isSyncing.value = true
+        return try {
+            val userId = getUserId() ?: return false
+            val slimmer = LibraryTrackSlimmer()
+            val outcome = LikesDeltaSync.sync(
+                api = api,
+                localTracks = likedTracks.value,
+                blacklist = snapshotBlacklist(),
+                previousSyncedUserId = lastSyncedUserId(),
+                currentUserId = userId,
+                onSlimTrack = slimmer::slim,
+            )
+            applyDeltaLikes(outcome, currentUserId = userId)
+            true
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            com.alananasss.kittytune.utils.Logger.w("LikeRepository", "Could not refresh the likes: ${e.message}")
+            false
+        } finally {
+            _isSyncing.value = false
+        }
+    }
+
     internal fun lastSyncedUserId(): Long? =
         prefs.getLong("last_synced_user_id", -1L).takeIf { it > 0L }
 
@@ -551,6 +584,7 @@ object LikeRepository {
         }
 
         scheduleSave()
+        if (currentUserId != null) isInStepWithSoundCloud = serverListComplete
         _isSyncing.value = false
         scope.launch {
             com.alananasss.kittytune.data.sync.SyncLikes.seedAllMissing()
@@ -568,6 +602,7 @@ object LikeRepository {
         val switchedAccount = syncUserBookkeeping(currentUserId)
         val fullReplace = switchedAccount || !outcome.baselineMatchedUser
         if (!fullReplace && !outcome.hasChanges) {
+            isInStepWithSoundCloud = true
             _isSyncing.value = false
             return
         }
@@ -623,6 +658,7 @@ object LikeRepository {
         }
 
         scheduleSave()
+        isInStepWithSoundCloud = true
         _isSyncing.value = false
         if (fullReplace || outcome.addedTracks.isNotEmpty()) {
             scope.launch {
@@ -767,6 +803,7 @@ object LikeRepository {
     }
 
     fun clear() {
+        isInStepWithSoundCloud = false
         com.alananasss.kittytune.data.sync.SyncLikes.discardPendingLikes()
         cachedUserId = null
         _recentPlaylistLikes.value = emptyList()

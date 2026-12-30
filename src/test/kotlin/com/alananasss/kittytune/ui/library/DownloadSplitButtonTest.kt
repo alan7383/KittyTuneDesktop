@@ -67,4 +67,43 @@ class DownloadSplitButtonTest {
             prefs.setDownloadCount(before)
         }
     }
+
+    @Test
+    fun theListCanBeKeptDownloadedFromTheSameMenu() {
+        var auto: Boolean? = false
+        val state = androidx.compose.runtime.mutableStateOf(auto)
+        val scene = ImageComposeScene(420, 640) {
+            SoundTuneTheme(themeMode = AppThemeMode.DARK, dynamicColor = false, keyColor = 0xFF6382FF.toInt(), colorStyle = "Expressive") {
+                Surface(Modifier.fillMaxSize()) {
+                    DownloadSplitButton("Likes", songs, setOf(1L), null, isFullyDownloaded = false, canRemove = true,
+                        start = {}, onRemove = {}, onOpenSettings = {}, modifier = Modifier.padding(16.dp),
+                        auto = state.value, onAutoChange = { auto = it; state.value = it })
+                }
+            }
+        }
+        try {
+            var time = 0L
+            fun frames() = repeat(40) { time += 16_000_000; scene.render(time) }
+            fun texts(node: SemanticsNode): List<String> = node.config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text } +
+                node.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty() + node.children.flatMap(::texts)
+            fun find(node: SemanticsNode, label: String): SemanticsNode? = node.children.firstNotNullOfOrNull { find(it, label) }
+                ?: node.takeIf { SemanticsActions.OnClick in it.config && label in texts(it) }
+            fun node(label: String) = scene.semanticsOwners.map { it.rootSemanticsNode }.firstNotNullOfOrNull { find(it, label) }
+            fun click(label: String) { node(label)!!.config[SemanticsActions.OnClick].action!!.invoke(); frames() }
+            val keep = str("auto_download_playlist")
+            frames()
+            click(str("download_menu_options")); click(keep)
+            assertEquals(true, auto)
+            if (node(keep) == null) click(str("download_menu_options"))
+            System.getenv("KT_SHOTS")?.let { time += 16_000_000; File(it, "split-auto.png").writeBytes(scene.render(time).encodeToData(EncodedImageFormat.PNG)!!.bytes) }
+            click(keep)
+            assertEquals(false, auto)
+            // A radio or another service's list cannot be kept.
+            state.value = null; frames()
+            if (node(str("download_pick_first", 100)) == null) click(str("download_menu_options"))
+            assertEquals(null, node(keep))
+        } finally {
+            scene.close()
+        }
+    }
 }

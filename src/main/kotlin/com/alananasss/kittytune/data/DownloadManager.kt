@@ -107,6 +107,7 @@ object DownloadManager {
             throw Exception("SoundCloud playlist update failed (${response.code()}): ${errorBody ?: response.message()}")
         }
         SoundCloudPlaylistRepository.invalidate(playlistId)
+        AutoDownloadLibrary.playlistChanged(playlistId)
         com.alananasss.kittytune.ui.library.PlaylistDetailCache.invalidate(playlistId.toString())
     }
 
@@ -279,6 +280,7 @@ object DownloadManager {
     }
 
     suspend fun removeAllContent(includeAudio: Boolean, includeImages: Boolean) {
+        if (includeAudio) AutoDownloadLibrary.turnOff()
         withContext(Dispatchers.IO) {
             val allTracks = dao.getAllTracks().first()
             allTracks.forEach { track ->
@@ -1059,6 +1061,7 @@ object DownloadManager {
     }
 
     fun deletePlaylist(playlistId: Long, syncToCloud: Boolean = true, forceUserCreated: Boolean? = null, forcePermalink: String? = null) {
+        AutoDownloadLibrary.setPlaylist(playlistId, on = false)
         scope.launch {
             val playlistToDelete = dao.getPlaylist(playlistId)
             val externalPermalink = forcePermalink ?: playlistToDelete?.permalinkUrl
@@ -1130,6 +1133,7 @@ object DownloadManager {
     }
 
     fun removePlaylistDownloads(playlistId: Long, tracks: List<Track>? = null) {
+        AutoDownloadLibrary.setPlaylist(playlistId, on = false)
         scope.launch {
             val playlist = dao.getPlaylist(playlistId)
             if (playlist != null) {
@@ -1147,7 +1151,7 @@ object DownloadManager {
             allTrackIds.forEach { trackId ->
                 if (trackId != 0L) {
                     val otherDownloadedRefs = dao.getDownloadedPlaylistRefCount(trackId, excludePlaylistId = playlistId)
-                    if (otherDownloadedRefs == 0) {
+                    if (otherDownloadedRefs == 0 && !AutoDownloadLibrary.keeps(trackId)) {
                         val local = dao.getTrack(trackId)
                         if (local != null && !local.isUserLocalMedia) {
                             deleteFileByPath(local.localAudioPath)
@@ -1176,30 +1180,35 @@ object DownloadManager {
         }
     }
 
+    /** Removes the likes' downloads, which are then not kept up by themselves any more either. */
     fun removeDownloads(tracks: List<Track>) {
-        scope.launch {
-            tracks.forEach { track ->
-                if (track.id != 0L) {
-                    val downloadedRefs = dao.getDownloadedPlaylistRefCount(track.id, excludePlaylistId = -1L)
-                    if (downloadedRefs == 0) {
-                        val local = dao.getTrack(track.id)
-                        if (local != null && !local.isUserLocalMedia) {
-                            deleteFileByPath(local.localAudioPath)
-                            val refCount = dao.getPlaylistRefCount(track.id)
-                            if (refCount > 0) {
-                                dao.updateTrack(local.copy(localAudioPath = ""))
-                            } else {
-                                deleteFileByPath(local.localArtworkPath)
-                                dao.deleteTrack(track.id)
-                            }
+        AutoDownloadLibrary.setLikes(false)
+        scope.launch { dropDownloads(tracks.map { it.id }) }
+    }
+
+    /** Deletes the files of [ids], except the songs a downloaded playlist holds. */
+    internal suspend fun dropDownloads(ids: List<Long>) {
+        ids.forEach { trackId ->
+            if (trackId != 0L) {
+                val downloadedRefs = dao.getDownloadedPlaylistRefCount(trackId, excludePlaylistId = -1L)
+                if (downloadedRefs == 0) {
+                    val local = dao.getTrack(trackId)
+                    if (local != null && !local.isUserLocalMedia) {
+                        deleteFileByPath(local.localAudioPath)
+                        val refCount = dao.getPlaylistRefCount(trackId)
+                        if (refCount > 0) {
+                            dao.updateTrack(local.copy(localAudioPath = ""))
+                        } else {
+                            deleteFileByPath(local.localArtworkPath)
+                            dao.deleteTrack(trackId)
                         }
                     }
                 }
             }
-            dao.cleanUnreferencedEmptyTracks()
-            _storageTrigger.update { it + 1 }
-            _libraryUpdated.tryEmit(Unit)
         }
+        dao.cleanUnreferencedEmptyTracks()
+        _storageTrigger.update { it + 1 }
+        _libraryUpdated.tryEmit(Unit)
     }
 
     fun toggleSaveArtist(user: User) {
@@ -1455,6 +1464,7 @@ object DownloadManager {
     ) {
         val chosen = tracks.distinctBy { it.id }
         if (chosen.isEmpty() || isPlaylistDownloading(batchId)) return
+        AutoDownloadLibrary.takenByHand(chosen.map { it.id })
         _batches.update { it + (batchId to DownloadBatch(batchId, title, cover, chosen.size)) }
 
         val batchJob = scope.launch(start = CoroutineStart.LAZY) {
@@ -1475,6 +1485,13 @@ object DownloadManager {
                     },
                     awaitResumed = { _batches.first { it[batchId]?.paused != true } },
                 ) { track ->
+                    if (!isTrackSaved(track.id) && !DownloadStorageLimit.hasRoom(track)) {
+                        if (_batches.value[batchId]?.paused == false) {
+                            pauseBatch(batchId)
+                            withContext(Dispatchers.Main) { com.alananasss.kittytune.core.Toaster.show(str("download_limit_reached")) }
+                        }
+                        return@runDownloads false
+                    }
                     updateBatch(batchId, self) { it.copy(running = it.running + track.id) }
                     if (!isTrackSaved(track.id)) {
                         coroutineScope {
@@ -1522,6 +1539,81 @@ object DownloadManager {
         batchJob.start()
     }
 
+    /**
+     * The run of [AutoDownloadLibrary], shown and paused like any other list. Slower than one asked for, to leave the
+     * network to the music being played. Returns when it is over or [endBatch] cut it short.
+     */
+    internal suspend fun downloadAutomatically(
+        tracks: List<AutoTrack>,
+        mayStart: suspend (Track) -> Boolean,
+        onDone: suspend (Track, Boolean) -> Unit,
+    ) {
+        val batchId = AutoDownloadLibrary.BATCH_ID
+        if (tracks.isEmpty() || isPlaylistDownloading(batchId)) return
+        val title = str("auto_download_title")
+        _batches.update { it + (batchId to DownloadBatch(batchId, title, tracks.first().track.artworkUrl, tracks.size)) }
+        val run = scope.launch(start = CoroutineStart.LAZY) {
+            val self = coroutineContext[Job]!!
+            try {
+                // A few at a time: the whole library's details at once would be a lot to ask before the first song.
+                for (part in tracks.chunked(50)) {
+                    if (!mayStart(part.first().track)) break
+                    val folders = part.associate { it.track.id to it.folder }
+                    runDownloads(
+                        items = part.map { it.track },
+                        workers = 2,
+                        gate = downloadSemaphore,
+                        isPaused = { _batches.value[batchId]?.paused == true },
+                        awaitResumed = { _batches.first { it[batchId]?.paused != true } },
+                    ) { track ->
+                        // Someone is fetching it by hand, or the run is over.
+                        if (isTrackDownloading(track.id) || !hasEnoughFreeStorage() || !mayStart(track)) return@runDownloads true
+                        updateBatch(batchId, self) { it.copy(running = it.running + track.id) }
+                        if (!isTrackSaved(track.id)) {
+                            val download = startDownloadJob(track, folders[track.id], quiet = true)
+                            try {
+                                download.join()
+                            } catch (e: kotlinx.coroutines.CancellationException) {
+                                cancelDownload(track.id)
+                                throw e
+                            }
+                        }
+                        val saved = isTrackSaved(track.id)
+                        updateBatch(batchId, self) {
+                            it.copy(running = it.running - track.id, done = it.done + if (saved) 1 else 0, failed = it.failed + if (saved) 0 else 1)
+                        }
+                        onDone(track, saved)
+                        true
+                    }
+                }
+            } finally {
+                if (activePlaylistJobs.remove(batchId, self)) _batches.update { it - batchId }
+                _storageTrigger.update { it + 1 }
+                _libraryUpdated.tryEmit(Unit)
+            }
+        }
+        activePlaylistJobs[batchId] = run
+        run.start()
+        try {
+            run.join()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            endBatch(batchId)
+            throw e
+        }
+    }
+
+    /** Keeps this device's copy of an automatically downloaded playlist like the playlist itself. */
+    internal suspend fun storeAutomaticPlaylist(playlist: Playlist, tracks: List<Track>, complete: Boolean) {
+        val dao = AppDatabase.downloadDao
+        storePlaylist(playlist, tracks, syncToCloud = false, isDownloaded = true, likePlaylist = false)
+        if (complete) {
+            val held = tracks.mapTo(HashSet()) { it.id }
+            dao.getTracksForPlaylistSync(playlist.id).filter { it.id !in held }.forEach { dao.removeTrackFromPlaylist(playlist.id, it.id) }
+        }
+    }
+
+    internal fun folderOf(playlist: Playlist): String = sanitizeFilename(playlist.title ?: "Playlist_${playlist.id}")
+
     private fun updateBatch(batchId: Long, job: Job, change: (DownloadBatch) -> DownloadBatch) {
         if (activePlaylistJobs[batchId] !== job) return
         _batches.update { all -> all[batchId]?.let { all + (batchId to change(it)) } ?: all }
@@ -1542,6 +1634,7 @@ object DownloadManager {
     private fun showMessage(message: String) = com.alananasss.kittytune.core.Toaster.show(message)
 
     fun downloadTrack(track: Track) {
+        AutoDownloadLibrary.takenByHand(listOf(track.id))
         if (activeJobs.contains(track.id)) return
         scope.launch {
             val existing = dao.getTrack(track.id)
@@ -1584,6 +1677,10 @@ object DownloadManager {
                 if (!quiet) withContext(Dispatchers.Main) {
                     com.alananasss.kittytune.core.Toaster.show(str("error_not_enough_space"))
                 }
+                return@launch
+            }
+            if (!replace && !DownloadStorageLimit.reserve(track)) {
+                if (!quiet) withContext(Dispatchers.Main) { com.alananasss.kittytune.core.Toaster.show(str("download_limit_reached")) }
                 return@launch
             }
             trackMutexes.getOrPut(track.id) { Mutex() }.withLock {
@@ -1749,6 +1846,7 @@ object DownloadManager {
             }
         }
     }
+        job.invokeOnCompletion { DownloadStorageLimit.release(track.id) }
         return job
     }
 
@@ -1879,6 +1977,7 @@ object DownloadManager {
      * now on; only a file of the user's own, which plays from nowhere else, leaves the queue with its row.
      */
     fun deleteTrack(trackId: Long) {
+        AutoDownloadLibrary.deletedByHand(trackId)
         // A download still running, a repair for one, would bring back what is being deleted.
         if (isTrackDownloading(trackId)) cancelDownload(trackId)
         _trackRemovedFromPlaylist.tryEmit(-2L to trackId)
@@ -2009,7 +2108,13 @@ object DownloadManager {
     }
 
     /** Stops the download of a list. The songs already saved stay. */
+    /** Stops a list's download, for the automatic one until the app starts again. */
     fun cancelBatch(batchId: Long) {
+        if (batchId == AutoDownloadLibrary.BATCH_ID) AutoDownloadLibrary.stoppedByHand()
+        endBatch(batchId)
+    }
+
+    internal fun endBatch(batchId: Long) {
         activePlaylistJobs.remove(batchId)?.cancel()
         // Only the few that are running: cancelling each song of a long list went through the cache folder every time.
         val running = _batches.value[batchId]?.running.orEmpty()

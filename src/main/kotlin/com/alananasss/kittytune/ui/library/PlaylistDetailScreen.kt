@@ -101,7 +101,9 @@ import com.alananasss.kittytune.core.EscapableAlertDialog
 import com.alananasss.kittytune.core.pluralStr
 import com.alananasss.kittytune.core.str
 import com.alananasss.kittytune.data.AlbumResolver
+import com.alananasss.kittytune.data.AutoDownloadLibrary
 import com.alananasss.kittytune.data.DownloadManager
+import com.alananasss.kittytune.data.LocalPlaylistCopy
 import com.alananasss.kittytune.data.LikeRepository
 import com.alananasss.kittytune.data.local.AppDatabase
 import com.alananasss.kittytune.data.local.ExternalPlaylists
@@ -487,6 +489,10 @@ fun PlaylistDetailScreen(
 
     val effectiveBatchId = if (playlistId == "likes") DownloadManager.LIKES_BATCH_ID else stableId
     val downloadBatch = downloadBatches[effectiveBatchId]
+    val autoLikes by AutoDownloadLibrary.likesOn.collectAsState(initial = AutoDownloadLibrary.isLikesOn())
+    val autoPlaylists by AutoDownloadLibrary.playlists.collectAsState(initial = emptyMap())
+    val isAlbumOrPlaylist = if (stableId < 0) playlistInDb?.isUserCreated == true && !isYoutubeRadio
+    else stableId != 0L && stableId == currentIdLong && LocalPlaylistCopy.isOnSoundCloud(stableId, playlistPermalinkUrl, playlistUrn) && playlistUrn?.contains("system-playlists") != true
     val isPlaylistDownloading = downloadBatch != null
 
     var isUserCreated by remember(playlistId) { mutableStateOf(cachedSnapshot?.isUserCreated ?: false) }
@@ -2208,6 +2214,17 @@ fun PlaylistDetailScreen(
                                 },
                                 onRemove = { showRemoveDownloadDialog = true },
                                 onOpenSettings = { playerViewModel.navigateToPlaylistId = "download_settings" },
+                                auto = when {
+                                    playlistId == "likes" -> autoLikes
+                                    // Radios and other services' lists change by themselves, or cannot be read again.
+                                    isAlbumOrPlaylist -> stableId in autoPlaylists
+                                    else -> null
+                                },
+                                onAutoChange = { on ->
+                                    if (playlistId == "likes") AutoDownloadLibrary.setLikes(on)
+                                    else if (on) AutoDownloadLibrary.keepPlaylist(Playlist(stableId, playlistTitle, playlistCover, null, tracks.size, playlistUser, null, permalinkUrl = playlistPermalinkUrl, urn = playlistUrn, isAlbum = isAlbum))
+                                    else AutoDownloadLibrary.setPlaylist(stableId, on = false)
+                                },
                             )
                         }
 

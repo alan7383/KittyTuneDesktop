@@ -192,19 +192,19 @@
       "name": "Téléchargement automatique des likes et playlists",
       "desktop": "::AutoDownloadLibrary",
       "android": "::AutoDownloadLibrary",
-      "note": "Les nouveaux likes se téléchargent tout seuls."
+      "note": "Désactivé par défaut. Ce qui a été téléchargé à la main n'est jamais retiré."
     },
     {
       "name": "Limite d'espace pour les téléchargements",
       "desktop": "::DownloadStorageLimit",
       "android": "::DownloadStorageLimit",
-      "note": ""
+      "note": "De 1 à 100 Go, ou aucune limite."
     },
     {
       "name": "Télécharger seulement en Wi-Fi",
       "desktop": null,
       "android": "::DownloadWifiOnly",
-      "note": ""
+      "note": "Pour les téléchargements automatiques. Ceux lancés à la main partent toujours."
     },
     {
       "name": "Glisser un titre pour le lire ensuite",

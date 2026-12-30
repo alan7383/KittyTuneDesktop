@@ -5,7 +5,7 @@
 >
 > ✅ le code est là · ⬜ à faire · – sans objet sur cette app
 
-**61 faites · 18 à faire · 3 en attente de SoundCloud**
+**64 faites · 15 à faire · 3 en attente de SoundCloud**
 
 ## À faire, dans l'ordre conseillé
 
@@ -20,9 +20,6 @@
 | **Joindre un titre ou une playlist depuis une conversation** | ⬜ | ⬜ | Chez nous, l'envoi part du menu d'un titre, pas de la conversation. |
 | **Partager son rang de top fan** | ⬜ | ⬜ | Une image « Top fan » ou « First fan » avec le nombre d'écoutes. |
 | **Proposer de suivre ou de partager après un like** | ⬜ | ⬜ | Un petit message après le like. À garder discret. |
-| **Téléchargement automatique des likes et playlists** | ⬜ | ⬜ | Les nouveaux likes se téléchargent tout seuls. |
-| **Limite d'espace pour les téléchargements** | ⬜ | ⬜ |  |
-| **Télécharger seulement en Wi-Fi** | – | ⬜ |  |
 | **Origine de la file d'attente** | ⬜ | ✅ | « De vos likes », « De la playlist… ». Déjà sur Android. |
 | **Lecture automatique réglable depuis la file** | ⬜ | ⬜ | Le réglage existe, mais seulement dans les réglages audio. |
 | **Partage direct vers les stories** | – | ⬜ | Instagram, Facebook, Snapchat, statut WhatsApp. Nous ne l'avons que pour le récap annuel. |
@@ -66,6 +63,9 @@ Leur app a le code, mais leur serveur ne connaît pas encore la requête.
 | **Modifier la légende d'un repost** | ✅ | ✅ | Depuis le menu du titre, option « Republié ». Même requête que l'app officielle. |
 | **Brouillon de message gardé** | ✅ | ✅ | Un texte par personne et par compte, effacé à la déconnexion. |
 | **Statistiques depuis le menu de ses propres titres** | ✅ | ✅ | Juste après « Modifier le titre », et réglable dans la personnalisation du menu. |
+| **Téléchargement automatique des likes et playlists** | ✅ | ✅ | Désactivé par défaut. Ce qui a été téléchargé à la main n'est jamais retiré. |
+| **Limite d'espace pour les téléchargements** | ✅ | ✅ | De 1 à 100 Go, ou aucune limite. |
+| **Télécharger seulement en Wi-Fi** | – | ✅ | Pour les téléchargements automatiques. Ceux lancés à la main partent toujours. |
 | **Glisser un titre pour le lire ensuite** | – | ✅ | Dans les listes de titres. Chez nous, glisser sert seulement à retirer d'une playlist. |
 | **Chercher dans SoundCloud un texte sélectionné ailleurs** | – | ✅ | Depuis le menu de sélection de texte d'Android. |
 | **Widget « Communauté »** | – | ✅ | Derrière un interrupteur, éteint par défaut dans l'APK. Nouveautés aimées par vos amis. |

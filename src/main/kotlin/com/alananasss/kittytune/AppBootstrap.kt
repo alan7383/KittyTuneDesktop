@@ -211,6 +211,7 @@ object AppBootstrap {
                 com.alananasss.kittytune.data.ClientIdScraper.ensureClientId()
             }
             NetworkMonitor.start()
+            com.alananasss.kittytune.data.AutoDownloadLibrary.start()
         }
 
         // 6. End4 dotfiles Material You watcher (live color updates)

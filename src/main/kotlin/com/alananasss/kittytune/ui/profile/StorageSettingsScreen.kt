@@ -178,6 +178,7 @@ fun StorageDownloadsPage() {
         )
     }
 
+    AutoDownloadSettings(::formatBytes)
     SettingsGroup(
         title = str("pref_storage_downloads"),
         items = listOf(
