@@ -223,13 +223,15 @@ internal fun ShelfHeader(
         label = "shelfHeaderPill",
     )
     val shift by animateDpAsState(if (active) 4.dp else 0.dp, spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessMedium), label = "shelfHeaderChevron")
+    // A header that is not a button may take the whole width, which leaves its actions at the very end.
+    val pushes = trailing != null && onSeeAll == null
     Row(
         modifier = modifier.fillMaxWidth().padding(horizontal = HOME_GUTTER - 8.dp).padding(bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Row(
             Modifier
-                .weight(1f, fill = false)
+                .weight(1f, fill = pushes)
                 .then(if (onSeeAll != null) Modifier.pressScale(interaction, pressedScale = 0.97f) else Modifier)
                 .clip(RoundedCornerShape(20.dp))
                 .background(pill)
@@ -284,7 +286,7 @@ internal fun ShelfHeader(
             }
         }
         if (trailing != null) {
-            Spacer(Modifier.weight(1f))
+            if (!pushes) Spacer(Modifier.weight(1f))
             trailing()
         }
     }
@@ -663,7 +665,7 @@ private fun CarouselShelf(
 }
 
 @Composable
-private fun ShelfRow(gap: Dp, content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit) {
+internal fun ShelfRow(gap: Dp, content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit) {
     ScrollableLazyRow(
         contentPadding = PaddingValues(horizontal = HOME_GUTTER),
         horizontalArrangement = Arrangement.spacedBy(gap),
@@ -703,7 +705,7 @@ private fun isPlayingTrack(item: Any, playerViewModel: PlayerViewModel): Boolean
 
 /** The common tile: a cover whose corners open up on hover, its title and what it is under it. */
 @Composable
-private fun ShelfCard(item: Any, note: String?, section: HomeSection, playerViewModel: PlayerViewModel, width: Dp = CARD) {
+internal fun ShelfCard(item: Any, note: String?, section: HomeSection, playerViewModel: PlayerViewModel, width: Dp = CARD) {
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
     val corner by animateDpAsState(if (hovered) 30.dp else 18.dp, spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessMediumLow), label = "cardCorner")
@@ -713,7 +715,6 @@ private fun ShelfCard(item: Any, note: String?, section: HomeSection, playerView
             .width(width)
             .pressScale(interaction)
             .hoverable(interaction)
-            .clip(RoundedCornerShape(corner))
             .clickable(interactionSource = interaction, indication = null) { openHomeItem(item, section, playerViewModel) }
             .secondaryClick { showHomeItemOptions(item, playerViewModel) },
     ) {

@@ -5199,4 +5199,7 @@
     <string name="downloads_filtered_note">Töröld a szűrőt az összes letöltés megtekintéséhez</string>
     <string name="downloads_clear_filters">Szűrő törlése</string>
     <string name="lib_sort_updated">Nemrég frissítve</string>
+    <string name="offline_backup_title">Továbbra is elérhető</string>
+    <string name="offline_backup_sub">Nemrég hallgatott, hálózat nélkül</string>
+    <string name="offline_backup_empty">Még nincs itt semmi. Az online hallgatott számok itt jelennek meg.</string>
 </resources>

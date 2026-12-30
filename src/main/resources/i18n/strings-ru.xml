@@ -5253,4 +5253,7 @@
     <string name="downloads_filtered_note">Сбрось фильтр, чтобы увидеть все загрузки</string>
     <string name="downloads_clear_filters">Сбросить фильтр</string>
     <string name="lib_sort_updated">Недавно обновлённые</string>
+    <string name="offline_backup_title">Всё ещё доступно</string>
+    <string name="offline_backup_sub">Недавнее, без сети</string>
+    <string name="offline_backup_empty">Пока пусто. Здесь появятся треки, которые вы слушаете онлайн.</string>
 </resources>

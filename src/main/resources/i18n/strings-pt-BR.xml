@@ -5209,4 +5209,7 @@
     <string name="downloads_filtered_note">Remova o filtro para ver todos os seus downloads</string>
     <string name="downloads_clear_filters">Remover filtro</string>
     <string name="lib_sort_updated">Atualizados recentemente</string>
+    <string name="offline_backup_title">Ainda disponíveis</string>
+    <string name="offline_backup_sub">Ouvidas há pouco, sem rede</string>
+    <string name="offline_backup_empty">Nada por enquanto. As faixas que você ouvir online vão aparecer aqui.</string>
 </resources>

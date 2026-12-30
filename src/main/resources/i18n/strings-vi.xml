@@ -5280,4 +5280,7 @@
     <string name="downloads_filtered_note">Xóa bộ lọc để xem mọi nội dung tải xuống</string>
     <string name="downloads_clear_filters">Xóa bộ lọc</string>
     <string name="lib_sort_updated">Cập nhật gần đây</string>
+    <string name="offline_backup_title">Vẫn nghe được</string>
+    <string name="offline_backup_sub">Nghe gần đây, không cần mạng</string>
+    <string name="offline_backup_empty">Chưa có gì. Các bài bạn nghe trực tuyến sẽ hiện ở đây.</string>
 </resources>

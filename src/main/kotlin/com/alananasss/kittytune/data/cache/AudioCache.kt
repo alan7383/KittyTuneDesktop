@@ -96,6 +96,14 @@ object AudioCache {
         return file
     }
 
+    /** Every complete file, by the name [nameOf] gives its song. Reading it does not count as playing them. */
+    internal fun held(): Map<String, File> {
+        ensureMigrated()
+        return dir.listFiles { f -> isCompleteCacheFile(f) }.orEmpty().associateBy { it.nameWithoutExtension }
+    }
+
+    internal fun nameOf(track: Track): String = track.cacheName()
+
     /** Queues [track] for caching; a no-op when it is cached, downloaded, or caching is off. */
     fun offer(track: Track) {
         if (!isEnabled || track.id <= 0L) return
@@ -116,7 +124,10 @@ object AudioCache {
     }
 
     private suspend fun store(track: Track) {
-        if (lookup(track) != null) return
+        if (lookup(track) != null) {
+            OfflineBackup.remember(track)
+            return
+        }
         if (DownloadManager.getLocalTrack(track.id)?.takeIf { it.matchesPlayback(track) }?.localAudioPath?.let { File(it).exists() } == true) return
         if (!DownloadManager.hasEnoughFreeStorage(512L * 1024 * 1024)) return
 
@@ -148,6 +159,7 @@ object AudioCache {
                 // renameTo returns false on Windows when the target exists, which skipped trim()
                 // and left the track forever uncached; the atomic replace works in both cases.
                 com.alananasss.kittytune.core.AtomicFiles.replace(partial, File(dir, "$name.$ext"))
+                OfflineBackup.remember(track)
                 trim()
             }
         } finally {

@@ -84,6 +84,7 @@ internal fun HomeFeed(
     navController: NavController,
 ) {
     val history by vm.historyFlow.collectAsState(initial = emptyList())
+    val online by com.alananasss.kittytune.core.NetworkMonitor.isOnline.collectAsState()
     val prefs = remember { com.alananasss.kittytune.data.local.PlayerPreferences() }
     val showHomeYourMix by prefs.showHomeYourMixFlow().collectAsState(initial = prefs.getShowHomeYourMix())
     val showHomeListeningStats by prefs.showHomeListeningStatsFlow().collectAsState(initial = prefs.getShowHomeListeningStats())
@@ -185,6 +186,10 @@ internal fun HomeFeed(
                 onCustomize = { navController.navigate("home_design") },
             )
             Spacer(Modifier.height(if (layoutConfig.density == com.alananasss.kittytune.data.local.HomeFeedDensity.COMPACT) 8.dp else 12.dp))
+        }
+
+        if (!online) {
+            item(key = "offline_backup") { OfflineShelf(playerViewModel) { navController.navigate("playlist_detail/downloads") } }
         }
 
         orderedEntries.forEach { entry ->

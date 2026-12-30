@@ -5,13 +5,12 @@
 >
 > ✅ le code est là · ⬜ à faire · – sans objet sur cette app
 
-**57 faites · 22 à faire · 3 en attente de SoundCloud**
+**58 faites · 21 à faire · 3 en attente de SoundCloud**
 
 ## À faire, dans l'ordre conseillé
 
 | Fonction | Desktop | Android | |
 |---|:-:|:-:|---|
-| **Secours hors ligne** | ⬜ | ⬜ | Proposer les titres encore en cache quand le réseau tombe. |
 | **Partage en vidéo** | ⬜ | ⬜ | Extrait audio et pochette, pour les stories. |
 | **Chromecast** | ⬜ | ⬜ | Gros chantier. |
 | **Copier une playlist** | ⬜ | ⬜ |  |
@@ -60,6 +59,7 @@ Leur app a le code, mais leur serveur ne connaît pas encore la requête.
 | **Voir son abonnement** | ✅ | ✅ | Formule en cours et minutes d'upload. |
 | **Vrais amis** | ✅ | ✅ | Dans vos abonnements, et « Suivi par… » sur le profil des autres. |
 | **Sorties à venir avec compte à rebours** | ✅ | ✅ | En haut du profil et dans la page de l'album. SoundCloud n'envoie aucune sortie annoncée pour l'instant (28 décembre 2026, 180 artistes connus vérifiés) : pas encore vu en vrai. |
+| **Secours hors ligne** | ✅ | ✅ | Proposer les titres encore en cache quand le réseau tombe. |
 | **Choisir ses titres du Spotlight** | ✅ | ✅ | Compte payant : verrouillé sur un compte gratuit, enregistrement jamais essayé en vrai. |
 | **Widget « Vos likes »** | – | ✅ |  |
 | **Raccourcis sur l'icône de l'app** | – | ✅ | Recherche, lire les likes. |

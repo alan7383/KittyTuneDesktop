@@ -5209,4 +5209,7 @@
     <string name="downloads_filtered_note">Clear the filter to see all your downloads</string>
     <string name="downloads_clear_filters">Clear filter</string>
     <string name="lib_sort_updated">Recently updated</string>
+    <string name="offline_backup_title">Still here</string>
+    <string name="offline_backup_sub">Played lately, no network needed</string>
+    <string name="offline_backup_empty">Nothing kept yet. Songs you listen to online will show up here.</string>
 </resources>

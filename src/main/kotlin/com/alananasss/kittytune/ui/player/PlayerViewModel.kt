@@ -9568,7 +9568,10 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
             val next = PlaybackFailureSkip.next(queue.size, index, repeatMode, skippedFailuresInARow) { candidate ->
                 val song = queue[candidate]
                 !com.alananasss.kittytune.data.BlockManager.isBlocked(song) &&
-                    (online || withContext(Dispatchers.IO) { findLocalTrack(song)?.let(DownloadHealth::playablePath) } != null)
+                    (online || withContext(Dispatchers.IO) {
+                        findLocalTrack(song)?.let(DownloadHealth::playablePath) != null ||
+                            com.alananasss.kittytune.data.cache.AudioCache.lookup(song) != null
+                    })
             }
             if (currentQueueIndex != index || currentTrack?.playbackKey() != track.playbackKey()) return@launch
             val target = next?.takeIf { _queue.getOrNull(it) === queue[it] }

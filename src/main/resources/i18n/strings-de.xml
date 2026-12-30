@@ -5431,4 +5431,7 @@
     <string name="downloads_filtered_note">Entferne den Filter, um alle Downloads zu sehen</string>
     <string name="downloads_clear_filters">Filter entfernen</string>
     <string name="lib_sort_updated">Kürzlich aktualisiert</string>
+    <string name="offline_backup_title">Weiterhin verfügbar</string>
+    <string name="offline_backup_sub">Zuletzt gehört, ohne Netz</string>
+    <string name="offline_backup_empty">Noch nichts da. Titel, die du online hörst, erscheinen hier.</string>
 </resources>
