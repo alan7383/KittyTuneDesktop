@@ -333,6 +333,8 @@ class PlayerPreferences {
         private const val KEY_DOWNLOAD_DIR = "download_directory_uri"
         private const val KEY_DOWNLOAD_COUNT = "download_songs_per_click"
         private const val KEY_AUTOPLAY_STATION = "autoplay_station_enabled"
+        private const val KEY_AUTOPLAY_AHEAD = "autoplay_ahead_enabled"
+        private const val KEY_AUTOPLAY_ADDED = "autoplay_added_ids"
         private const val KEY_CONTINUOUS_PLAYBACK = "continuous_playback_enabled"
         private const val KEY_AUDIO_QUALITY = "audio_quality_pref"
         private const val KEY_PERSISTENT_QUEUE = "persistent_queue_enabled"
@@ -1432,6 +1434,14 @@ class PlayerPreferences {
     fun setPureBlack(enabled: Boolean) = Prefs.putBoolean(KEY_PURE_BLACK, enabled)
     fun getAutoplayEnabled(): Boolean = Prefs.getBoolean(KEY_AUTOPLAY_STATION, true)
     fun setAutoplayEnabled(enabled: Boolean) = Prefs.putBoolean(KEY_AUTOPLAY_STATION, enabled)
+
+    /** Similar songs are already in the queue before it runs out, instead of only once it has. */
+    fun getAutoplayAheadEnabled(): Boolean = Prefs.getBoolean(KEY_AUTOPLAY_AHEAD, true)
+    fun setAutoplayAheadEnabled(enabled: Boolean) = Prefs.putBoolean(KEY_AUTOPLAY_AHEAD, enabled)
+
+    /** Which songs of the saved queue autoplay put there. */
+    fun getAutoplayAddedIds(): Set<Long> = Prefs.getString(KEY_AUTOPLAY_ADDED, null).orEmpty().split(",").mapNotNullTo(LinkedHashSet()) { it.toLongOrNull() }
+    fun setAutoplayAddedIds(ids: Set<Long>) = Prefs.putString(KEY_AUTOPLAY_ADDED, ids.joinToString(","))
     fun getContinuousPlaybackEnabled(): Boolean = Prefs.getBoolean(KEY_CONTINUOUS_PLAYBACK, true)
     fun setContinuousPlaybackEnabled(enabled: Boolean) = Prefs.putBoolean(KEY_CONTINUOUS_PLAYBACK, enabled)
     fun getListeningStatsEnabled(): Boolean = Prefs.getBoolean(KEY_LISTENING_STATS_ENABLED, true)

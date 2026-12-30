@@ -29,6 +29,15 @@ object LinuxWindowHelper {
     }
 
     /**
+     * The app's windows are native Wayland ones: Tao picks Wayland whenever WAYLAND_DISPLAY is set, unless
+     * GDK_BACKEND says x11. Such a window can neither place itself nor learn where it is.
+     */
+    val nativeWaylandWindows: Boolean by lazy {
+        isLinux && !System.getenv("WAYLAND_DISPLAY").isNullOrEmpty() &&
+            System.getenv("GDK_BACKEND")?.trim()?.startsWith("x11") != true
+    }
+
+    /**
      * Hands the move of [window] to the window manager, as a press on a title bar would. Call from the
      * pointer press that starts the drag. Returns false when the native window is not there yet.
      */

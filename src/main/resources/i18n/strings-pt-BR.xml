@@ -1066,6 +1066,8 @@
     <string name="search_verified_inconclusive">A verificação foi inconclusiva para alguns resultados.</string>
     <string name="pref_autoplay">Reprodução automática</string>
     <string name="pref_autoplay_sub">Reproduza faixas parecidas quando a fila terminar</string>
+    <string name="pref_autoplay_ahead">Faixas parecidas adiantadas</string>
+    <string name="pref_autoplay_ahead_sub">Manter cerca de 10 faixas parecidas prontas depois da fila</string>
     <string name="pref_bottom_menu_fab_recognition">Reconhecimento de músicas</string>
     <string name="pref_color_generation_title">Geração de cores</string>
     <string name="pref_color_spec_title">Especificação de cores</string>

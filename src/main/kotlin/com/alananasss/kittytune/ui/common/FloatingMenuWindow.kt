@@ -1,7 +1,6 @@
 package com.alananasss.kittytune.ui.common
 
-import com.alananasss.kittytune.core.removeNativeCaption
-import androidx.compose.animation.animateColorAsState
+import com.alananasss.kittytune.core.LinuxWindowHelper
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -65,20 +64,33 @@ fun FloatingMenuWindow(
     contentWidth: Dp = 256.dp,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    // The panel itself is composed by [FloatingMenuHost], in the application's composition: a Tao standalone
-    // popup is an application-level panel, not something a window's own scene can host.
     val latestOnDismiss by rememberUpdatedState(onDismiss)
     val latestContent by rememberUpdatedState(content)
     val owner: dev.nucleusframework.application.NucleusWindow? = dev.nucleusframework.application.LocalNucleusWindow.current
+    if (LinuxWindowHelper.nativeWaylandWindows) {
+        // A press in the owner itself dismisses the popup; one in any other window only takes the focus away.
+        androidx.compose.runtime.LaunchedEffect(owner) {
+            var hadFocus = false
+            owner?.focusFlow?.collect { focused ->
+                if (focused) hadFocus = true else if (hadFocus) latestOnDismiss()
+            }
+        }
+        val origin = owner?.boundsOnScreen()
+        WaylandFloatingMenu(
+            xDp = anchorXDp - (origin?.x ?: 0f),
+            yDp = anchorYDp - (origin?.y ?: 0f),
+            size = DpSize(contentWidth, contentHeight),
+            onDismiss = { latestOnDismiss() },
+            content = { latestContent() },
+        )
+        return
+    }
+    // Elsewhere the panel is composed by [FloatingMenuHost], in the application's composition: a Tao standalone
+    // popup is an application-level panel, not something a window's own scene can host.
     val request = remember(anchorXDp, anchorYDp, contentHeight, contentWidth, owner) {
-        // Native Wayland windows do not know where they are, so the caller's anchor (window origin + click point)
-        // is only the click point: ask the compositor where the pointer is for the X11 panel, when it can say
-        // (the Wayland fallback below is placed relative to its parent and keeps the caller's anchor).
-        val pointer = if (waylandWindows && popupAvailable) com.alananasss.kittytune.core.ScreenGeometry.pointerDp() else null
         FloatingMenuRequest(
-            pointer?.first?.toFloat() ?: anchorXDp,
-            pointer?.second?.toFloat() ?: anchorYDp,
-            contentHeight, contentWidth, owner, { latestOnDismiss() }, { latestContent() },
+            anchorXDp, anchorYDp,
+            contentHeight, contentWidth, { latestOnDismiss() }, { latestContent() },
         )
     }
     androidx.compose.runtime.DisposableEffect(request) {
@@ -92,8 +104,6 @@ internal class FloatingMenuRequest(
     val anchorYDp: Float,
     val contentHeight: Dp,
     val contentWidth: Dp,
-    /** The window the menu was opened from: the parent of the Wayland fallback. */
-    val owner: dev.nucleusframework.application.NucleusWindow?,
     val onDismiss: () -> Unit,
     val content: @Composable ColumnScope.() -> Unit,
 )
@@ -102,81 +112,56 @@ internal object FloatingMenuHostState {
     var request by androidx.compose.runtime.mutableStateOf<FloatingMenuRequest?>(null)
 }
 
-private val popupAvailable: Boolean by lazy { runCatching { dev.nucleusframework.window.tao.isTaoStandalonePopupAvailable() }.getOrDefault(false) }
-
-/** The windows are native Wayland ones: Tao picks Wayland whenever WAYLAND_DISPLAY is set, unless GDK_BACKEND says x11. */
-private val waylandWindows: Boolean by lazy {
-    System.getProperty("os.name").lowercase().contains("linux") &&
-        !System.getenv("WAYLAND_DISPLAY").isNullOrEmpty() &&
-        System.getenv("GDK_BACKEND")?.trim()?.startsWith("x11") != true
-}
-
 /**
- * Native Wayland with no X server to host a standalone panel: the menu becomes a popup window of the window it was
- * opened from (a Wayland subsurface, positioned relative to its parent), closed when it loses the focus.
+ * The menu on native Wayland: a popup of the window it was opened from, which may reach outside that window. The
+ * compositor keeps it on screen: only it knows where the window is.
+ *
+ * Not the standalone panel, which is an X11 window even there: XWayland never tells it about a click on a Wayland
+ * window, so it could not be closed by clicking elsewhere, and opening it a second time ended the whole app on an
+ * X_DestroyWindow BadWindow error.
  */
 @Composable
-private fun WaylandFloatingMenu(request: FloatingMenuRequest) {
-    androidx.compose.runtime.key(request) {
-        val width = request.contentWidth + SHADOW_PAD * 2
-        val height = request.contentHeight + SHADOW_PAD * 2
-        val origin = request.owner?.boundsOnScreen()
-        val state = androidx.compose.ui.window.rememberWindowState(
-            size = DpSize(width, height),
-            position = WindowPosition.Absolute(
-                (request.anchorXDp - (origin?.x ?: 0f)).dp,
-                (request.anchorYDp - (origin?.y ?: 0f)).dp,
-            ),
-        )
-        dev.nucleusframework.application.DecoratedWindow(
-            onCloseRequest = { request.onDismiss() },
-            state = state,
-            title = "KittyTune",
-            resizable = false,
-            alwaysOnTop = true,
-            undecorated = true,
-            hiddenFromDock = true,
-            transparent = true,
-            popupFor = request.owner,
-            onKeyEvent = { event ->
-                if (event.type == androidx.compose.ui.input.key.KeyEventType.KeyDown &&
-                    event.key == androidx.compose.ui.input.key.Key.Escape
-                ) {
-                    request.onDismiss()
-                    true
-                } else {
-                    false
-                }
-            },
+private fun WaylandFloatingMenu(
+    xDp: Float,
+    yDp: Float,
+    size: DpSize,
+    onDismiss: () -> Unit,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val position = remember(xDp, yDp, density) {
+        val point = with(density) { androidx.compose.ui.unit.IntOffset(xDp.dp.roundToPx(), yDp.dp.roundToPx()) }
+        object : androidx.compose.ui.window.PopupPositionProvider {
+            override fun calculatePosition(
+                anchorBounds: androidx.compose.ui.unit.IntRect,
+                windowSize: androidx.compose.ui.unit.IntSize,
+                layoutDirection: androidx.compose.ui.unit.LayoutDirection,
+                popupContentSize: androidx.compose.ui.unit.IntSize,
+            ) = point
+        }
+    }
+    dev.nucleusframework.window.tao.NativePopupLayers {
+        androidx.compose.ui.window.Popup(
+            popupPositionProvider = position,
+            onDismissRequest = onDismiss,
+            properties = androidx.compose.ui.window.PopupProperties(focusable = true, clippingEnabled = false),
         ) {
-            val window = nucleusWindow
-            androidx.compose.runtime.LaunchedEffect(window) {
-                repeat(4) {
-                    window.removeNativeCaption()
-                    kotlinx.coroutines.delay(150)
-                }
-            }
-            androidx.compose.runtime.LaunchedEffect(window) {
-                var hadFocus = false
-                window.focusFlow.collect { focused ->
-                    if (focused) hadFocus = true else if (hadFocus) request.onDismiss()
-                }
-            }
-            com.alananasss.kittytune.core.ProvideAwtFreePlatform {
-                KittyTuneTheme {
-                    Box(Modifier.fillMaxSize().padding(SHADOW_PAD)) {
-                        Surface(
-                            shape = RoundedCornerShape(16.dp),
-                            color = MaterialTheme.colorScheme.surfaceContainer,
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
-                            shadowElevation = 8.dp,
-                            modifier = Modifier.fillMaxSize(),
-                        ) {
-                            Column(Modifier.fillMaxSize().padding(6.dp), content = request.content)
-                        }
-                    }
-                }
-            }
+            Box(Modifier.size(size.width + SHADOW_PAD * 2, size.height + SHADOW_PAD * 2)) { MenuCard(content) }
+        }
+    }
+}
+
+@Composable
+private fun MenuCard(content: @Composable ColumnScope.() -> Unit) {
+    Box(Modifier.fillMaxSize().padding(SHADOW_PAD)) {
+        Surface(
+            shape = RoundedCornerShape(16.dp),
+            color = MaterialTheme.colorScheme.surfaceContainer,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
+            shadowElevation = 8.dp,
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            Column(Modifier.fillMaxSize().padding(6.dp), content = content)
         }
     }
 }
@@ -185,10 +170,6 @@ private fun WaylandFloatingMenu(request: FloatingMenuRequest) {
 @Composable
 fun FloatingMenuHost() {
     val request = FloatingMenuHostState.request ?: return
-    if (!popupAvailable) {
-        WaylandFloatingMenu(request)
-        return
-    }
     androidx.compose.runtime.key(request) {
         val windowWidth = request.contentWidth + SHADOW_PAD * 2
         val windowHeight = request.contentHeight + SHADOW_PAD * 2
@@ -214,17 +195,7 @@ fun FloatingMenuHost() {
         ) {
             com.alananasss.kittytune.core.ProvideAwtFreePlatform {
                 KittyTuneTheme {
-                    Box(Modifier.fillMaxSize().padding(SHADOW_PAD)) {
-                        Surface(
-                            shape = RoundedCornerShape(16.dp),
-                            color = MaterialTheme.colorScheme.surfaceContainer,
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
-                            shadowElevation = 8.dp,
-                            modifier = Modifier.fillMaxSize(),
-                        ) {
-                            Column(Modifier.fillMaxSize().padding(6.dp), content = request.content)
-                        }
-                    }
+                    MenuCard(request.content)
                 }
             }
         }

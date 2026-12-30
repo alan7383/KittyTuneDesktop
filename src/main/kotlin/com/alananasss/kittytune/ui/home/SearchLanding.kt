@@ -67,6 +67,7 @@ import com.alananasss.kittytune.ui.player.PlaybackContext
 import com.alananasss.kittytune.ui.profile.ArtistRelease
 import com.alananasss.kittytune.ui.profile.ArtistReleaseStrip
 import com.alananasss.kittytune.ui.profile.openArtistRelease
+import com.alananasss.kittytune.ui.profile.showArtistReleaseOptions
 import com.alananasss.kittytune.ui.profile.rememberVisibleArtistReleases
 import com.alananasss.kittytune.ui.player.PlayerViewModel
 import androidx.compose.material3.ButtonDefaults
@@ -236,6 +237,7 @@ internal fun FromYourArtistsSection(
         )
         ArtistReleaseStrip(
             releases = visible,
+            onOptions = playerViewModel::showArtistReleaseOptions,
             onOpen = { release ->
                 playerViewModel.openArtistRelease(
                     release,

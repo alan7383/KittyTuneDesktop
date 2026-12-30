@@ -222,7 +222,8 @@ fun NewReleasesScreen(
                             items(viewModel.playlists, key = { it.id }) { playlist ->
                                 NewReleasePlaylistCard(
                                     playlist = playlist,
-                                    onClick = { onPlaylistClick(playlist.id) }
+                                    onClick = { onPlaylistClick(playlist.id) },
+                                    onOptions = { playerViewModel.showPlaylistOptions(playlist) }
                                 )
                             }
                         }
@@ -371,16 +372,18 @@ fun PopularTrackRow(
     }
 }
 
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun NewReleasePlaylistCard(
     playlist: Playlist,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    onOptions: () -> Unit
 ) {
     Card(
         onClick = onClick,
         shape = RoundedCornerShape(12.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        modifier = Modifier.width(160.dp)
+        modifier = Modifier.width(160.dp).onClick(matcher = androidx.compose.foundation.PointerMatcher.mouse(androidx.compose.ui.input.pointer.PointerButton.Secondary), onClick = onOptions)
     ) {
         Column {
             AsyncImage(

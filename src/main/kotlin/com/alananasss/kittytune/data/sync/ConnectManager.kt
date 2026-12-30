@@ -176,7 +176,11 @@ object ConnectManager {
         links.values.forEach { it.sendState(snapshot) }
         if (!playing) followActivePeer()
     }
-    fun localState(): PlaybackSnapshot? = local
+    /**
+     * What this device plays, with the playhead where it is now. [local] is only refreshed every few seconds, and
+     * sent as it was it put the controller up to five seconds back each time it asked for the state again.
+     */
+    fun localState(): PlaybackSnapshot? = local?.projectedTo(System.currentTimeMillis())
     fun hasLivePeer(): Boolean = _peers.value.values.any { it.connected }
     private fun active() = ConnectPolicy.shouldConnect(enabled, SyncPlayback.enabled, ConnectPlatform.mobile, foreground, playing)
 

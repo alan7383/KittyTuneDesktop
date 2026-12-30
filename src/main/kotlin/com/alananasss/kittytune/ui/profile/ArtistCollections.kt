@@ -12,6 +12,7 @@ import com.alananasss.kittytune.ui.common.shimmerCardTitleFraction
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.onClick
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import com.alananasss.kittytune.ui.common.horizontalMouseSwipe
@@ -122,6 +123,7 @@ internal fun ReleaseGridScreen(
     initialSort: ArtistOrder.ReleaseSort,
     onBack: () -> Unit,
     onOpen: (Playlist) -> Unit,
+    onOptions: (Playlist) -> Unit,
     hasMore: Boolean = false,
     onLoadMore: () -> Unit = {},
     isLoading: Boolean = false,
@@ -186,7 +188,7 @@ internal fun ReleaseGridScreen(
                     }
                 }
             } else {
-                items(ordered, key = { it.urn ?: it.permalink ?: it.id.toString() }) { release -> ReleaseCard(release) { onOpen(release) } }
+                items(ordered, key = { it.urn ?: it.permalink ?: it.id.toString() }) { release -> ReleaseCard(release, { onOpen(release) }, { onOptions(release) }) }
                 if (ordered.isEmpty() && !hasMore) {
                     item(span = { GridItemSpan(maxLineSpan) }, key = "empty") {
                         Text(
@@ -213,12 +215,13 @@ internal fun ReleaseGridScreen(
 
 /** A release's cover with its name, and under it what it is and when it came out. */
 @Composable
-private fun ReleaseCard(release: Playlist, onClick: () -> Unit) {
-    ReleaseTile(release.title.orEmpty(), release.fullResArtwork, releaseDetails(release), onClick)
+private fun ReleaseCard(release: Playlist, onClick: () -> Unit, onOptions: () -> Unit) {
+    ReleaseTile(release.title.orEmpty(), release.fullResArtwork, releaseDetails(release), onClick, onOptions)
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun ReleaseTile(title: String, artworkUrl: String?, details: String, onClick: () -> Unit) {
+private fun ReleaseTile(title: String, artworkUrl: String?, details: String, onClick: () -> Unit, onOptions: () -> Unit) {
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
     val background = com.alananasss.kittytune.ui.theme.animatePaletteColor(
@@ -235,6 +238,7 @@ private fun ReleaseTile(title: String, artworkUrl: String?, details: String, onC
             .hoverable(interaction)
             .pointerHoverIcon(PointerIcon.Hand)
             .clickable(interactionSource = interaction, indication = androidx.compose.material3.ripple(), onClick = onClick)
+            .onClick(matcher = androidx.compose.foundation.PointerMatcher.mouse(androidx.compose.ui.input.pointer.PointerButton.Secondary), onClick = onOptions)
             .padding(10.dp)
     ) {
         AsyncImage(
@@ -269,6 +273,7 @@ internal fun AllReleasesScreen(
     releases: List<ArtistRelease>,
     onBack: () -> Unit,
     onOpen: (ArtistRelease) -> Unit,
+    onOptions: (ArtistRelease) -> Unit,
     hasMore: Boolean = false,
     onLoadMore: () -> Unit = {},
     isLoading: Boolean = false,
@@ -347,7 +352,7 @@ internal fun AllReleasesScreen(
                 }
             } else {
                 items(ordered, key = { it.key }) { release ->
-                    ArtistReleaseTile(release, today, { onOpen(release) })
+                    ArtistReleaseTile(release, today, { onOpen(release) }, { onOptions(release) })
                 }
             }
             if (hasMore) {

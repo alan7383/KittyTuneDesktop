@@ -15,6 +15,18 @@ internal fun queueNextAction(size: Int, current: Int, selected: Int): QueueNextA
     else -> QueueNextAction.Move(selected, current + 1)
 }
 
+/**
+ * Where the entry a menu was opened on is now. A peer's queue is rebuilt whenever it is sent again, while a list
+ * showing an equal queue keeps the entries it had, so the same entry is not always the same object: after the
+ * exact one, an equal song at [index] is the entry, then the closest copy of it.
+ */
+internal fun menuQueueIndex(queue: List<Track>, index: Int, track: Track): Int {
+    if (queue.getOrNull(index) === track) return index
+    val exact = queue.indexOfFirst { it === track }
+    if (exact >= 0) return exact
+    return queue.indices.filter { queue[it].id == track.id }.minByOrNull { kotlin.math.abs(it - index) } ?: -1
+}
+
 /** Match an entry across the live and original order without deleting every copy of a song. */
 internal fun matchingQueueIndex(source: List<Track>, index: Int, target: List<Track>): Int {
     val track = source.getOrNull(index) ?: return -1

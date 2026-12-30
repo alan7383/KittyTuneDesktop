@@ -132,7 +132,7 @@ class NewReleasesCompletenessAndRenderTest {
                                     onAction = {},
                                     modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp),
                                 )
-                                ArtistReleaseStrip(releases = releases, onOpen = {})
+                                ArtistReleaseStrip(releases = releases, onOpen = {}, onOptions = {})
                             }
                             Box(Modifier.height(480.dp)) {
                                 AllReleasesScreen(
@@ -140,6 +140,7 @@ class NewReleasesCompletenessAndRenderTest {
                                     releases = releases,
                                     onBack = {},
                                     onOpen = {},
+                                    onOptions = {},
                                 )
                             }
                         }

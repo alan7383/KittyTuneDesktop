@@ -1601,7 +1601,8 @@ tasks.register<Test>("headlessTest") {
             "Issue93BugfixesTest.testWindowsUpdaterScriptConstruction*", "InstallerProcessTest", "*ChromeCdmArchiveTest", "KittyTuneProcessesTest", "*SidecarLockOrderTest",
             "*HlsOpeningTest", "*WindowsHeadphoneDetectionTest", "*LazyAudioEngineTest", "*LocalMediaScanIndexTest", "PerformanceSettingsTest", "GraphicsDevicesTest", "PerformanceGraphicsRenderTest",
             "*HistoryRequestsTest", "*LibraryPageGuardTest", "*SleepTimerTickTest", "*VolumeNormalizationTest",
-            "*DownloadDaoDownloadedPlaylistsTest"
+            "*DownloadDaoDownloadedPlaylistsTest",
+            "*RemotePlayNextTest", "*PlaybackProjectionTest", "*MenuQueueIndexTest", "*AutoplayStationTest", "*AutoplayQueueTest", "ReleaseCardMenuTest"
         ).forEach(::includeTestsMatching)
     }
 }

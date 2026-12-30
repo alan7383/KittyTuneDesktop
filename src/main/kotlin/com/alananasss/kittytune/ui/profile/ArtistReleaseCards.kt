@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.onClick
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -39,6 +40,7 @@ import java.time.LocalDate
 internal fun ArtistReleaseStrip(
     releases: List<ArtistRelease>,
     onOpen: (ArtistRelease) -> Unit,
+    onOptions: (ArtistRelease) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val today = LocalDate.now()
@@ -49,16 +51,18 @@ internal fun ArtistReleaseStrip(
         fadeColor = MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
         items(releases, key = { it.key }) { release ->
-            ArtistReleaseTile(release, today, { onOpen(release) }, Modifier.width(178.dp))
+            ArtistReleaseTile(release, today, { onOpen(release) }, { onOptions(release) }, Modifier.width(178.dp))
         }
     }
 }
 
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 internal fun ArtistReleaseTile(
     release: ArtistRelease,
     today: LocalDate,
     onClick: () -> Unit,
+    onOptions: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val scheme = MaterialTheme.colorScheme
@@ -66,7 +70,8 @@ internal fun ArtistReleaseTile(
         onClick = hapticAction(action = onClick),
         shape = RoundedCornerShape(22.dp),
         color = scheme.surfaceContainer,
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth()
+            .onClick(matcher = androidx.compose.foundation.PointerMatcher.mouse(androidx.compose.ui.input.pointer.PointerButton.Secondary), onClick = onOptions),
     ) {
         Column {
             Box(Modifier.fillMaxWidth().aspectRatio(1.15f).background(scheme.surfaceContainerHigh)) {
@@ -187,5 +192,13 @@ internal fun PlayerViewModel.openArtistRelease(
     when (release) {
         is ArtistRelease.Song -> playPlaylist(listOf(release.track), 0, context)
         is ArtistRelease.Record -> onAlbum(release.destination)
+    }
+}
+
+/** The menu of a release: a song's own, or the one of the record it is. */
+internal fun PlayerViewModel.showArtistReleaseOptions(release: ArtistRelease) {
+    when (release) {
+        is ArtistRelease.Song -> showTrackOptions(release.track)
+        is ArtistRelease.Record -> showPlaylistOptions(release.playlist)
     }
 }

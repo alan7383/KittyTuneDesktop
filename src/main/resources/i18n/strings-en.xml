@@ -1066,6 +1066,8 @@
     <string name="search_verified_inconclusive">Verification was inconclusive for some results.</string>
     <string name="pref_autoplay">Autoplay</string>
     <string name="pref_autoplay_sub">Play similar tracks when queue ends</string>
+    <string name="pref_autoplay_ahead">Similar tracks ahead</string>
+    <string name="pref_autoplay_ahead_sub">Keep about 10 similar tracks ready after your queue</string>
     <string name="pref_bottom_menu_fab_recognition">Music Recognition</string>
     <string name="pref_color_generation_title">Color Engine</string>
     <string name="pref_color_spec_title">Color Spec</string>

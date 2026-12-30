@@ -546,6 +546,8 @@ object R {
         const val font_preset_elegant = "font_preset_elegant"
         const val pref_autoplay = "pref_autoplay"
         const val pref_autoplay_sub = "pref_autoplay_sub"
+        const val pref_autoplay_ahead = "pref_autoplay_ahead"
+        const val pref_autoplay_ahead_sub = "pref_autoplay_ahead_sub"
         const val pref_stop_on_task_clear = "pref_stop_on_task_clear"
         const val pref_persist_queue = "pref_persist_queue"
         const val pref_persist_queue_sub = "pref_persist_queue_sub"

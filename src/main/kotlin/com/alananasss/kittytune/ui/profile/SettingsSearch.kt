@@ -234,7 +234,8 @@ private fun settingsSearchSwitches(prefs: PlayerPreferences, player: PlayerViewM
     if (Together.mayChangeAutomix()) {
         toggle("automix", prefs.getAutomixEnabled()) { if (Together.mayChangeAutomix()) prefs.setAutomixEnabled(it) }
     }
-    toggle("pref_autoplay", prefs.getAutoplayEnabled(), prefs::setAutoplayEnabled)
+    toggle("pref_autoplay", prefs.getAutoplayEnabled(), player::setAutoplay)
+    toggle("pref_autoplay_ahead", prefs.getAutoplayAheadEnabled(), player::setAutoplayAhead)
     toggle("pref_continuous_playback", prefs.getContinuousPlaybackEnabled(), prefs::setContinuousPlaybackEnabled)
     toggle("pref_persist_queue", prefs.getPersistentQueueEnabled(), prefs::setPersistentQueueEnabled)
     toggle("pref_queue_preserve_upcoming", player.isQueuePreserveUpcomingEnabled, player::toggleQueuePreserveUpcoming)

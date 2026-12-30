@@ -11,6 +11,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.onClick
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -823,6 +824,7 @@ internal fun ArtistSectionTitle(
  * the same tonal surface and shapes, a smaller sleeve and title. They used to be a small sleeve on the page's own
  * colour, which melted into the background and did not belong with the card above (tester's list, 42).
  */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 internal fun NewReleaseCard(
     release: ArtistRelease,
@@ -852,7 +854,8 @@ internal fun NewReleaseCard(
             .clip(shape)
             .clickable(interactionSource = interaction, indication = androidx.compose.material3.ripple()) {
                 playerViewModel.openArtistRelease(release, context, onNavigate)
-            },
+            }
+            .onClick(matcher = androidx.compose.foundation.PointerMatcher.mouse(androidx.compose.ui.input.pointer.PointerButton.Secondary)) { playerViewModel.showArtistReleaseOptions(release) },
     ) {
         Row(Modifier.padding(if (previous) 12.dp else 16.dp), verticalAlignment = Alignment.CenterVertically) {
             AsyncImage(

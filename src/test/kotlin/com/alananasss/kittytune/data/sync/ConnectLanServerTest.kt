@@ -140,6 +140,31 @@ class ConnectLanServerTest {
         assertEquals("A stale command must not reach the renderer", 1, calls.get())
     }
 
+    /**
+     * The device shown on the other one asks for the state again each time its window gets the focus. The answer was
+     * the last published state as it was, up to five seconds old, and the playhead jumped back by that much.
+     */
+    @Test(timeout = 30_000) fun aResyncCarriesThePlayheadAsItIsNow() = runBlocking {
+        val credentials = ConnectManager.credentials(peer)
+        val (socket, receiver) = connect(credentials.token)
+        withTimeout(5_000) { receiver.ready.await() }
+        val hello = receiver.awaitFrame("hello")
+        val session = UUID.randomUUID().toString()
+        socket.send(ConnectWire.seal(credentials, ConnectMessage(kind = "hello", sender = peer.deviceId,
+            session = session, sequence = 1, challenge = UUID.randomUUID().toString(), compression = "gzip")))
+        receiver.awaitFrame("welcome")
+        ConnectManager.publish(renderer.get().copy(isPlaying = true, positionMs = 60_000,
+            updatedAtMs = System.currentTimeMillis(), sleepTimerRemainingMs = 90_000))
+        delay(2_500)
+        receiver.frames.clear()
+        socket.send(ConnectWire.seal(credentials, ConnectMessage(kind = "resync", sender = peer.deviceId,
+            session = session, sequence = 2, replyTo = hello.challenge)))
+        val state = requireNotNull(receiver.awaitFrame("state").state)
+        println("RESYNC position=${state.positionMs} expected~62500")
+        assertEquals(62_500.0, state.positionMs.toDouble(), 700.0)
+        assertEquals(87_500.0, requireNotNull(state.sleepTimerRemainingMs).toDouble(), 700.0)
+    }
+
     @Test(timeout = 15_000) fun invalidPairingTokenIsClosedBeforeStateIsExposed() = runBlocking {
         val (_, receiver) = connect("invalid-token")
         assertEquals(1008, withTimeout(5_000) { receiver.closed.await() })

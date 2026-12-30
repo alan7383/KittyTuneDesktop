@@ -1066,6 +1066,8 @@
     <string name="search_verified_inconclusive">La vérification n\'a pas permis de confirmer certains résultats.</string>
     <string name="pref_autoplay">Lecture automatique</string>
     <string name="pref_autoplay_sub">Jouer des titres similaires à la fin de la file</string>
+    <string name="pref_autoplay_ahead">Titres similaires d’avance</string>
+    <string name="pref_autoplay_ahead_sub">Garder environ 10 titres similaires prêts après ta file</string>
     <string name="pref_bottom_menu_fab_recognition">Reconnaissance musicale</string>
     <string name="pref_color_generation_title">Moteur couleur</string>
     <string name="pref_color_spec_title">Spec couleur</string>

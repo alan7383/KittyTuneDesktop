@@ -1078,6 +1078,8 @@
     <string name="search_verified_inconclusive">Проверка некоторых результатов оказалась неоднозначной.</string>
     <string name="pref_autoplay">Автовоспроизведение</string>
     <string name="pref_autoplay_sub">Воспроизводить похожие треки по окончании очереди</string>
+    <string name="pref_autoplay_ahead">Похожие треки заранее</string>
+    <string name="pref_autoplay_ahead_sub">Держать около 10 похожих треков наготове после очереди</string>
     <string name="pref_bottom_menu_fab_recognition">Распознавание музыки</string>
     <string name="pref_color_generation_title">Цвет</string>
     <string name="pref_color_spec_title">Цветовая схема</string>

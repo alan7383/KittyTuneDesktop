@@ -40,6 +40,7 @@ import androidx.compose.material3.ButtonDefaults
 fun AudioPlaybackPage(playerViewModel: PlayerViewModel) {
     val prefs = remember { PlayerPreferences() }
     var autoplayEnabled by remember { mutableStateOf(prefs.getAutoplayEnabled()) }
+    var autoplayAhead by remember { mutableStateOf(prefs.getAutoplayAheadEnabled()) }
     var continuousPlaybackEnabled by remember { mutableStateOf(prefs.getContinuousPlaybackEnabled()) }
     var stopOnTaskClear by remember { mutableStateOf(prefs.getStopOnTaskClear()) }
     var persistentQueueEnabled by remember { mutableStateOf(prefs.getPersistentQueueEnabled()) }
@@ -88,13 +89,14 @@ fun AudioPlaybackPage(playerViewModel: PlayerViewModel) {
     Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
         SettingsGroupTitle(str("settings_cat_playback"))
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            SettingsItem(shape = getSettingsShape(6, 0), title = str("pref_autoplay"), subtitle = str("pref_autoplay_sub"), hasSwitch = true, switchState = autoplayEnabled, onSwitchChange = { autoplayEnabled = it; prefs.setAutoplayEnabled(it) }, highlightKey = "pref_autoplay")
-            SettingsItem(shape = getSettingsShape(6, 1), title = str("pref_continuous_playback"), subtitle = str("pref_continuous_playback_sub"), hasSwitch = true, switchState = continuousPlaybackEnabled, onSwitchChange = { continuousPlaybackEnabled = it; prefs.setContinuousPlaybackEnabled(it) }, highlightKey = "pref_continuous_playback")
-            SettingsItem(shape = getSettingsShape(6, 2), title = str("pref_save_position"), subtitle = str("pref_save_position_sub"), hasSwitch = true, switchState = savePositionEnabled, onSwitchChange = { savePositionEnabled = it; prefs.setSavePositionEnabled(it) }, highlightKey = "pref_save_position")
-            SettingsItem(shape = getSettingsShape(6, 3), title = str("pref_stop_on_task_clear"), hasSwitch = true, switchState = stopOnTaskClear, onSwitchChange = { stopOnTaskClear = it; prefs.setStopOnTaskClear(it) }, highlightKey = "pref_stop_on_task_clear")
-            SettingsItem(shape = getSettingsShape(6, 4), title = str("pref_precise_speed"), subtitle = str("pref_precise_speed_sub"), hasSwitch = true, switchState = playerViewModel.isPreciseSpeedEnabled, onSwitchChange = { playerViewModel.togglePreciseSpeedEnabled(it) }, highlightKey = "pref_precise_speed")
+            SettingsItem(shape = getSettingsShape(7, 0), title = str("pref_autoplay"), subtitle = str("pref_autoplay_sub"), hasSwitch = true, switchState = autoplayEnabled, onSwitchChange = { autoplayEnabled = it; playerViewModel.setAutoplay(it) }, highlightKey = "pref_autoplay")
+            SettingsItem(shape = getSettingsShape(7, 1), title = str("pref_autoplay_ahead"), subtitle = str("pref_autoplay_ahead_sub"), hasSwitch = true, switchState = autoplayAhead, onSwitchChange = { autoplayAhead = it; playerViewModel.setAutoplayAhead(it) }, enabled = autoplayEnabled, highlightKey = "pref_autoplay_ahead")
+            SettingsItem(shape = getSettingsShape(7, 2), title = str("pref_continuous_playback"), subtitle = str("pref_continuous_playback_sub"), hasSwitch = true, switchState = continuousPlaybackEnabled, onSwitchChange = { continuousPlaybackEnabled = it; prefs.setContinuousPlaybackEnabled(it) }, highlightKey = "pref_continuous_playback")
+            SettingsItem(shape = getSettingsShape(7, 3), title = str("pref_save_position"), subtitle = str("pref_save_position_sub"), hasSwitch = true, switchState = savePositionEnabled, onSwitchChange = { savePositionEnabled = it; prefs.setSavePositionEnabled(it) }, highlightKey = "pref_save_position")
+            SettingsItem(shape = getSettingsShape(7, 4), title = str("pref_stop_on_task_clear"), hasSwitch = true, switchState = stopOnTaskClear, onSwitchChange = { stopOnTaskClear = it; prefs.setStopOnTaskClear(it) }, highlightKey = "pref_stop_on_task_clear")
+            SettingsItem(shape = getSettingsShape(7, 5), title = str("pref_precise_speed"), subtitle = str("pref_precise_speed_sub"), hasSwitch = true, switchState = playerViewModel.isPreciseSpeedEnabled, onSwitchChange = { playerViewModel.togglePreciseSpeedEnabled(it) }, highlightKey = "pref_precise_speed")
             SettingsItem(
-                shape = getSettingsShape(6, 5),
+                shape = getSettingsShape(7, 6),
                 title = str("pref_seek_wheel_step"),
                 highlightKey = "pref_seek_wheel_step",
                 subtitle = str(

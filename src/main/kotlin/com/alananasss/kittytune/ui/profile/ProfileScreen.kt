@@ -2107,6 +2107,7 @@ fun ProfileCollectionScreen(
                 releases = rememberArtistReleases(profileViewModel),
                 onBack = onBackClick,
                 onOpen = { release -> playerViewModel.openArtistRelease(release, artistPlaybackContext) },
+                onOptions = playerViewModel::showArtistReleaseOptions,
                 hasMore = profileViewModel.isSpotifyProfile && profileViewModel.hasMoreDiscography(),
                 onLoadMore = { profileViewModel.loadMoreDiscography() },
                 isLoading = profileViewModel.isLoading,
@@ -2129,6 +2130,7 @@ fun ProfileCollectionScreen(
             ReleaseGridScreen(
                 title = title,
                 releases = releases,
+                onOptions = playerViewModel::showPlaylistOptions,
                 initialSort = if (section == "playlists" || section == "discovered_on") ArtistOrder.ReleaseSort.LIKES else ArtistOrder.ReleaseSort.NEWEST,
                 onBack = onBackClick,
                 onOpen = openRelease,

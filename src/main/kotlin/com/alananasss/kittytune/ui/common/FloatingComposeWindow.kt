@@ -1,9 +1,16 @@
 package com.alananasss.kittytune.ui.common
 
+import com.alananasss.kittytune.core.LinuxWindowHelper
 import com.alananasss.kittytune.core.removeNativeCaption
+import com.alananasss.kittytune.core.tao
+import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -24,6 +31,10 @@ interface FloatingWindowScope {
  * ARGB visuals / Wayland), no taskbar button nor Alt+Tab entry, and nothing of AWT. On Windows the window
  * region is applied by [com.alananasss.kittytune.core.KeepRoundedRegion] when compatibility mode makes it
  * opaque.
+ *
+ * Hidden once shown, on native Wayland, it stays mapped but draws nothing and lets the clicks through. Really
+ * hiding it there loses both its place (only the compositor chooses it, on each show) and its drawing (the window
+ * shown again waits for a frame that never comes): the mini player came back from full screen centred and empty.
  */
 @Composable
 internal fun FloatingComposeWindow(
@@ -39,14 +50,17 @@ internal fun FloatingComposeWindow(
     content: @Composable FloatingWindowScope.() -> Unit,
 ) {
     val currentClose by rememberUpdatedState(onCloseRequest)
+    val everShown = remember { booleanArrayOf(false) }
+    if (visible) everShown[0] = true
+    val parked = !visible && everShown[0] && LinuxWindowHelper.nativeWaylandWindows
     DecoratedWindow(
         onCloseRequest = onCloseRequest,
         state = state,
-        visible = visible,
+        visible = visible || parked,
         title = title,
         resizable = resizable,
         focusable = focusable,
-        alwaysOnTop = alwaysOnTop,
+        alwaysOnTop = alwaysOnTop && !parked,
         undecorated = true,
         hiddenFromDock = true,
         transparent = transparent,
@@ -62,17 +76,31 @@ internal fun FloatingComposeWindow(
         val native = nucleusWindow
         // Borderless: no native caption for Windows to flash when the window is clicked or dragged. Tao may set
         // the styles again when it shows the window, hence a few passes on each show.
-        androidx.compose.runtime.LaunchedEffect(native, visible) {
+        LaunchedEffect(native, visible) {
             repeat(4) {
                 native.removeNativeCaption()
                 kotlinx.coroutines.delay(150)
             }
         }
-        val scope = androidx.compose.runtime.remember(native) {
+        val scope = remember(native) {
             object : FloatingWindowScope {
                 override val window: NucleusWindow = native
             }
         }
-        com.alananasss.kittytune.core.ProvideAwtFreePlatform { scope.content() }
+        if (LinuxWindowHelper.nativeWaylandWindows) {
+            val wasParked = remember(native) { booleanArrayOf(false) }
+            LaunchedEffect(native, parked) {
+                if (parked != wasParked[0]) {
+                    wasParked[0] = parked
+                    native.tao?.setIgnoreCursorEvents(parked)
+                }
+            }
+        }
+        com.alananasss.kittytune.core.ProvideAwtFreePlatform {
+            Box(
+                Modifier.drawWithContent { if (!parked) drawContent() },
+                propagateMinConstraints = true,
+            ) { scope.content() }
+        }
     }
 }

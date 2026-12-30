@@ -15,7 +15,7 @@ data class ScreenRect(val x: Int, val y: Int, val width: Int, val height: Int) {
 }
 
 /**
- * Screens and pointer, without AWT's `GraphicsEnvironment`, `Toolkit.getScreenInsets` or `MouseInfo`.
+ * Screens, without AWT's `GraphicsEnvironment` or `Toolkit.getScreenInsets`.
  *
  * Windows answers per monitor (the work area of the monitor under a point, at that monitor's own scale), which
  * is what placing a window on a second screen needs. macOS and Linux get the primary monitor's work area from
@@ -23,31 +23,6 @@ data class ScreenRect(val x: Int, val y: Int, val width: Int, val height: Int) {
  */
 object ScreenGeometry {
     private val isWindows = System.getProperty("os.name").lowercase().contains("win")
-    private val isMac = System.getProperty("os.name").lowercase().let { it.contains("mac") || it.contains("darwin") }
-
-    @com.sun.jna.Structure.FieldOrder("x", "y")
-    open class CGPoint : com.sun.jna.Structure() {
-        @JvmField var x: Double = 0.0
-        @JvmField var y: Double = 0.0
-
-        class ByValue : CGPoint(), com.sun.jna.Structure.ByValue
-    }
-
-    private interface CoreGraphics : com.sun.jna.Library {
-        fun CGEventCreate(source: com.sun.jna.Pointer?): com.sun.jna.Pointer?
-        fun CGEventGetLocation(event: com.sun.jna.Pointer): CGPoint.ByValue
-    }
-
-    private interface CoreFoundation : com.sun.jna.Library {
-        fun CFRelease(cf: com.sun.jna.Pointer)
-    }
-
-    private val coreGraphics: CoreGraphics? by lazy {
-        if (isMac) runCatching { Native.load("CoreGraphics", CoreGraphics::class.java) }.getOrNull() else null
-    }
-    private val coreFoundation: CoreFoundation? by lazy {
-        if (isMac) runCatching { Native.load("CoreFoundation", CoreFoundation::class.java) }.getOrNull() else null
-    }
 
     private interface Shcore : StdCallLibrary {
         fun GetDpiForMonitor(monitor: WinUser.HMONITOR, type: Int, dpiX: IntByReference, dpiY: IntByReference): Int
@@ -135,58 +110,5 @@ object ScreenGeometry {
     private fun fallback(): Pair<ScreenRect, ScreenRect> {
         val r = ScreenRect(0, 0, 1440, 900)
         return r to r
-    }
-
-    /**
-     * Where the pointer is, in dp, where the platform tells us without a window: Windows, macOS
-     * (global Quartz top-left coordinates), and Hyprland through its IPC socket (a Wayland client
-     * is never told where the pointer or its own windows are on screen; Hyprland's logical
-     * coordinates are XWayland's, which is where the floating menus' panels live). Null elsewhere.
-     */
-    fun pointerDp(): Pair<Int, Int>? {
-        if (isMac) return macPointerDp()
-        if (!isWindows) return hyprlandPointer()
-        return runCatching {
-            val point = WinDef.POINT()
-            if (!User32.INSTANCE.GetCursorPos(point)) return null
-            val monitor = User32.INSTANCE.MonitorFromPoint(WinDef.POINT.ByValue(point.x, point.y), WinUser.MONITOR_DEFAULTTONEAREST)
-            val scale = monitorScale(monitor)
-            (point.x / scale).toInt() to (point.y / scale).toInt()
-        }.getOrNull()
-    }
-
-    private fun macPointerDp(): Pair<Int, Int>? = runCatching {
-        val cg = coreGraphics ?: return null
-        val cf = coreFoundation ?: return null
-        val ev = cg.CGEventCreate(null) ?: return null
-        try {
-            val pt = cg.CGEventGetLocation(ev)
-            pt.x.toInt() to pt.y.toInt()
-        } finally {
-            cf.CFRelease(ev)
-        }
-    }.getOrNull()
-
-    private val hyprlandSocket: java.nio.file.Path? by lazy {
-        val signature = System.getenv("HYPRLAND_INSTANCE_SIGNATURE")?.takeIf { it.isNotBlank() } ?: return@lazy null
-        val runtime = System.getenv("XDG_RUNTIME_DIR")?.takeIf { it.isNotBlank() } ?: return@lazy null
-        java.nio.file.Path.of(runtime, "hypr", signature, ".socket.sock").takeIf { java.nio.file.Files.exists(it) }
-    }
-
-    private val cursorPosJson = Regex("\"x\"\\s*:\\s*(-?\\d+)[\\s\\S]*?\"y\"\\s*:\\s*(-?\\d+)")
-
-    private fun hyprlandPointer(): Pair<Int, Int>? {
-        val path = hyprlandSocket ?: return null
-        return runCatching {
-            java.nio.channels.SocketChannel.open(java.net.StandardProtocolFamily.UNIX).use { channel ->
-                channel.connect(java.net.UnixDomainSocketAddress.of(path))
-                channel.write(java.nio.ByteBuffer.wrap("j/cursorpos".toByteArray()))
-                val reply = java.io.ByteArrayOutputStream()
-                val buffer = java.nio.ByteBuffer.allocate(256)
-                while (channel.read(buffer.clear()) > 0) reply.write(buffer.array(), 0, buffer.position())
-                val match = cursorPosJson.find(reply.toString(Charsets.UTF_8)) ?: return null
-                match.groupValues[1].toInt() to match.groupValues[2].toInt()
-            }
-        }.getOrNull()
     }
 }
