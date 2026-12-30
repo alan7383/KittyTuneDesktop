@@ -106,6 +106,15 @@ object TrackLoudnessRepository {
      * do; the track being measured is finished if it is still coming up and dropped if it is not.
      * Each is a three-window estimate; a track played to its end stores its full measurement over it.
      */
+    fun cancelPrefetch() {
+        synchronized(prefetchLock) {
+            prefetchPlan = emptyList()
+            prefetchWorker?.cancel()
+            prefetchWorker = null
+            prefetchInFlight = null
+        }
+    }
+
     fun prefetch(upcoming: List<Track>) {
         synchronized(prefetchLock) {
             prefetchPlan = upcoming.distinctBy { it.id }.take(LOOKAHEAD)

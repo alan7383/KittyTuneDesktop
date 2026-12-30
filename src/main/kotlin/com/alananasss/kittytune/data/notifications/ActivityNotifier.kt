@@ -84,6 +84,10 @@ object ActivityNotifier {
 
     private suspend fun check() {
         NotificationsRepository.refreshUnread()
+        if (!prefs.getActivityNotificationsEnabled()) {
+            seeded = false
+            return
+        }
         val newest = NotificationsRepository.page(first = 10).items
         val top = newest.maxOfOrNull { it.createdAtMs } ?: return
         if (!seeded) {

@@ -5,14 +5,18 @@ import com.alananasss.kittytune.data.network.RetrofitClient
 import com.alananasss.kittytune.data.network.getMePreferMobile
 import com.alananasss.kittytune.data.network.SoundCloudApi
 import com.alananasss.kittytune.domain.User
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.util.concurrent.ConcurrentHashMap
 
@@ -63,18 +67,23 @@ object SocialProofRepository {
 
     private val api: SoundCloudApi by lazy { RetrofitClient.create() }
 
+    @Synchronized
     fun clear() {
         myUrn = null
         likers.clear()
         _socialLikersMap.value = emptyMap()
         requestedTrackIds.clear()
         pendingBatchIds.clear()
-        batchJob?.cancel()
+        val oldJob = batchJob
+        batchJob = null
+        oldJob?.cancel()
     }
 
+    @Synchronized
     fun getLikersForTrack(trackId: Long): List<User>? = likers[trackId]
 
     /** Records likers resolved elsewhere (the player sheet), so a row does not ask again. */
+    @Synchronized
     fun putLikersForTrack(trackId: Long, users: List<User>) {
         if (trackId <= 0) return
         requestedTrackIds.add(trackId)
@@ -87,44 +96,55 @@ object SocialProofRepository {
         _socialLikersMap.value = likers.snapshot()
     }
 
+    @Synchronized
     fun requestSocialProof(trackId: Long) {
         if (trackId <= 0 || trackId in requestedTrackIds) return
         requestSocialProof(listOf(trackId))
     }
 
+    @Synchronized
     fun requestSocialProof(trackIds: List<Long>) {
-        val newIds = trackIds.filter { it > 0 && it !in requestedTrackIds }
-        if (newIds.isEmpty()) return
-        newIds.forEach {
-            requestedTrackIds.add(it)
-            pendingBatchIds.add(it)
+        for (id in trackIds) {
+            if (id > 0 && requestedTrackIds.add(id)) pendingBatchIds.add(id)
         }
         scheduleBatchFetch()
     }
 
-    /**
-     * Restarts the debounce on every new id, so a fast scroll coalesces into one request rather
-     * than firing one per row as it appears.
-     */
+    // One owner drains the queue. Arrivals during HTTP must not cancel an in-flight batch.
     private fun scheduleBatchFetch() {
-        synchronized(this) {
-            batchJob?.cancel()
-            batchJob = scope.launch {
-                delay(BATCH_DEBOUNCE_MS)
-                processBatch()
+        if (batchJob != null || pendingBatchIds.isEmpty()) return
+        val owner = scope.launch(start = CoroutineStart.LAZY) {
+            delay(BATCH_DEBOUNCE_MS)
+            while (isActive) {
+                val ids = synchronized(this@SocialProofRepository) {
+                    if (batchJob !== coroutineContext[Job]) return@launch
+                    pendingBatchIds.take(MAX_BATCH_SIZE).also { pendingBatchIds.removeAll(it) }
+                }
+                if (ids.isEmpty()) return@launch
+                processBatch(ids)
             }
         }
+        batchJob = owner
+        owner.invokeOnCompletion {
+            synchronized(this) {
+                if (batchJob === owner) {
+                    batchJob = null
+                    scheduleBatchFetch()
+                }
+            }
+        }
+        owner.start()
     }
 
-    private suspend fun processBatch() {
-        val idsToFetch = pendingBatchIds.toList().take(MAX_BATCH_SIZE)
-        if (idsToFetch.isEmpty()) return
-        idsToFetch.forEach { pendingBatchIds.remove(it) }
-
+    private suspend fun processBatch(idsToFetch: List<Long>) {
+        val owner = currentCoroutineContext()[Job]
         try {
             if (myUrn == null) {
                 val myId = runCatching { api.getMePreferMobile().id }.getOrDefault(0L)
-                myUrn = if (myId > 0) "soundcloud:users:$myId" else ""
+                synchronized(this) {
+                    if (batchJob !== owner) return
+                    myUrn = if (myId > 0) "soundcloud:users:$myId" else ""
+                }
             }
 
             val response = api.getRelatedLikersGraphQL(
@@ -134,15 +154,18 @@ object SocialProofRepository {
             if (tracks == null) {
                 // A failed batch has to be forgotten, or those rows would stay silent for the rest
                 // of the session even once the network came back.
-                idsToFetch.forEach { requestedTrackIds.remove(it) }
+                synchronized(this) {
+                    if (batchJob === owner) idsToFetch.forEach { requestedTrackIds.remove(it) }
+                }
                 return
             }
 
+            val selfUrn = myUrn
             val resolved = mutableMapOf<Long, List<User>>()
             for (node in tracks) {
                 val trackId = node.urn?.substringAfterLast(':')?.toLongOrNull() ?: continue
                 resolved[trackId] = node.relatedLikers?.users.orEmpty()
-                    .filter { !it.urn.isNullOrEmpty() && it.urn != myUrn }
+                    .filter { !it.urn.isNullOrEmpty() && it.urn != selfUrn }
                     .mapNotNull { apiUser ->
                         val userId = apiUser.urn?.substringAfterLast(':')?.toLongOrNull() ?: 0L
                         if (userId <= 0 || apiUser.username.isNullOrEmpty()) return@mapNotNull null
@@ -158,12 +181,17 @@ object SocialProofRepository {
             // Tracks the response said nothing about have no likers among your follows; recording
             // that keeps them out of the next batch.
             idsToFetch.forEach { resolved.putIfAbsent(it, emptyList()) }
-            resolved.forEach { (id, users) -> likers[id] = users }
-            publish()
+            synchronized(this) {
+                if (batchJob !== owner) return
+                resolved.forEach { (id, users) -> likers[id] = users }
+                publish()
+            }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
-            idsToFetch.forEach { requestedTrackIds.remove(it) }
+            synchronized(this) {
+                if (batchJob === owner) idsToFetch.forEach { requestedTrackIds.remove(it) }
+            }
         }
-
-        if (pendingBatchIds.isNotEmpty()) scheduleBatchFetch()
     }
 }

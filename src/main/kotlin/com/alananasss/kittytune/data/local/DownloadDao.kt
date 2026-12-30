@@ -428,10 +428,12 @@ class DownloadDao(private val db: AppDatabase) {
 
     fun getDownloadedPlaylists(): Flow<List<LocalPlaylist>> = db.observe {
         db.query("""
-            SELECT DISTINCT P.* FROM downloaded_playlists P
-            LEFT JOIN playlist_track_cross_ref R ON R.playlistId = P.id
-            LEFT JOIN downloaded_tracks T ON T.id = R.trackId AND T.localAudioPath != ''
-            WHERE P.isDownloaded = 1 OR T.id IS NOT NULL
+            SELECT * FROM downloaded_playlists P
+            WHERE P.isDownloaded = 1 OR EXISTS (
+                SELECT 1 FROM playlist_track_cross_ref R
+                INNER JOIN downloaded_tracks T ON T.id = R.trackId
+                WHERE R.playlistId = P.id AND T.localAudioPath != ''
+            )
             ORDER BY P.addedAt DESC
         """, mapper = ::playlist)
     }

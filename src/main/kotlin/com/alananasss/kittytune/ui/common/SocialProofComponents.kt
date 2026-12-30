@@ -24,6 +24,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.collectAsState
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import com.alananasss.kittytune.core.str
 import com.alananasss.kittytune.data.LikeRepository
 import com.alananasss.kittytune.data.SocialProofRepository
@@ -85,8 +87,10 @@ fun TrackRowSocialMarkers(track: Track, showLikeIndicator: Boolean = true) {
     val likedTracks by LikeRepository.likedTracks.collectAsState()
     val isTrackLiked = remember(track.id, likedTracks) { LikeRepository.isTrackLiked(track.id) }
 
-    val socialLikersMap by SocialProofRepository.socialLikersMap.collectAsState()
-    val socialLikers = socialLikersMap[track.id]
+    val socialLikersState by remember(track.id) {
+        SocialProofRepository.socialLikersMap.map { it[track.id] }.distinctUntilChanged()
+    }.collectAsState(initial = SocialProofRepository.socialLikersMap.value[track.id])
+    val socialLikers = socialLikersState
 
     LaunchedEffect(track.id, track.source) {
         // A YouTube id is not a SoundCloud track, so there is nobody to ask about.

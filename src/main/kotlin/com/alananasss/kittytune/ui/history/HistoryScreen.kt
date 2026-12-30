@@ -229,7 +229,7 @@ fun HistoryScreen(
             ExpressiveConnectedButtonGroup(
                 options = listOf(HistoryTab.TRACKS, HistoryTab.CONTEXTS),
                 selectedOption = currentTab,
-                onOptionSelected = { historyViewModel.selectedTab = it },
+                onOptionSelected = { historyViewModel.selectTab(it) },
                 fillMaxWidth = false,
                 labelProvider = { tab ->
                     Text(

@@ -2630,8 +2630,9 @@ fun PlaylistDetailScreen(
                         // Mix Mode: the row's tempo and key, coloured against the track playing now. The flow also warms
                         // the analysis cache the smart sort reads.
                         val mixBadge = if (isMixMode) {
-                            com.alananasss.kittytune.data.mix.MixPlaylistAnalyzer.profileFlow(track)
-                                .collectAsState(initial = null).value?.let { profile ->
+                            remember(track.id) {
+                                com.alananasss.kittytune.data.mix.MixPlaylistAnalyzer.profileFlow(track)
+                            }.collectAsState(initial = null).value?.let { profile ->
                                     MixBadgeUi(
                                         bpm = profile.bpm,
                                         camelot = profile.camelot,

@@ -423,26 +423,9 @@ object RelatedLikersGraphQl {
 
     private val USER_FIELDS = """
         urn
-        permalink
         username
         avatarUrl
-        firstName
-        lastName
-        city
-        country
-        countryCode
-        tracksCount
-        playlistCount
-        followersCount
-        followingsCount
         verified
-        isPro
-        description
-        userAvatarUrlTemplate
-        visualUrlTemplate
-        stationUrns
-        createdAt
-        badges
     """.trimIndent()
 
     private val QUERY = """

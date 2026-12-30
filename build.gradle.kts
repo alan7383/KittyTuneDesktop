@@ -1599,7 +1599,9 @@ tasks.register<Test>("headlessTest") {
             "OnnxNativeLoadTest", "FloatingComposeWindowTest", "*SoundCloudOAuthTest", "ClearStreamFilesTest", "ThemePersistenceTest", "KittyThemeTest", "SetupOnboardingTest",
             "*WindowsProtectedPlaybackTest", "*WindowsProtectedMediaTest",
             "Issue93BugfixesTest.testWindowsUpdaterScriptConstruction*", "InstallerProcessTest", "*ChromeCdmArchiveTest", "KittyTuneProcessesTest", "*SidecarLockOrderTest",
-            "*HlsOpeningTest", "*WindowsHeadphoneDetectionTest", "*LazyAudioEngineTest", "*LocalMediaScanIndexTest", "PerformanceSettingsTest", "GraphicsDevicesTest", "PerformanceGraphicsRenderTest"
+            "*HlsOpeningTest", "*WindowsHeadphoneDetectionTest", "*LazyAudioEngineTest", "*LocalMediaScanIndexTest", "PerformanceSettingsTest", "GraphicsDevicesTest", "PerformanceGraphicsRenderTest",
+            "*HistoryRequestsTest", "*LibraryPageGuardTest", "*SleepTimerTickTest", "*VolumeNormalizationTest",
+            "*DownloadDaoDownloadedPlaylistsTest"
         ).forEach(::includeTestsMatching)
     }
 }

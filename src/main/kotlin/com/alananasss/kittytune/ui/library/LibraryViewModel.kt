@@ -916,6 +916,11 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
 
         isGuestUser = tokenManager.isGuestMode()
         val token = tokenManager.getAccessToken()
+        if (isGuestUser || token.isNullOrEmpty()) {
+            loadJob?.cancel()
+            refreshJob?.cancel()
+            playlistsAskedAt = 0L
+        }
         if (!isGuestUser && token.isNullOrEmpty()) {
             isLoading = false
             isLoadingItems = false
@@ -1006,15 +1011,17 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                         val firstPage = api.getUserTracks(user.id, limit = 50)
                         tracks.addAll(firstPage.collection.filterNotNull())
                         var nextUrl = firstPage.next_href
-                        var pageCount = 0
-                        while (nextUrl != null && pageCount < 5) {
+                        val pages = LibraryPageGuard()
+                        while (nextUrl != null && pages.count < 5) {
+                            pages.visit(nextUrl)
                             val nextPage = api.getUserTracksNextPage(nextUrl)
                             tracks.addAll(nextPage.collection.filterNotNull())
                             nextUrl = nextPage.next_href
-                            pageCount++
                         }
                     } catch (e: Exception) {
+                        currentCoroutineContext().ensureActive()
                         Logger.e("LibraryVM", "Failed to fetch uploaded tracks", e)
+                        return@async null
                     }
                     tracks
                 }
@@ -1024,7 +1031,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                 val createdResponse = postsResponse.created.map { it.playlist }
                 val uploadedResponse = uploadedTracksDeferred.await()
 
-                if (!playlistsOnly) withContext(Dispatchers.Main) {
+                if (!playlistsOnly && uploadedResponse != null) withContext(Dispatchers.Main) {
                     if (session == uploadsSession && session?.isCurrent() == true) {
                         uploadsState.replace(uploadedResponse)
                         publishUploads()
@@ -1287,6 +1294,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                         // collected there is no list worth writing.
                         val firstPage = api.getUserTrackLikes(user.id, limit = 200)
                         collect(firstPage.collection)
+                        val likesGuard = LibraryPageGuard()
                         nextUrl = firstPage.next_href
                         pages++
 
@@ -1295,8 +1303,10 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                         // library's worth of likes because request 37 timed out.
                         while (nextUrl != null && pages < MAX_LIKES_PAGES) {
                             val page = try {
+                                likesGuard.visit(nextUrl!!)
                                 api.getTrackLikesNextPage(nextUrl!!)
                             } catch (e: Exception) {
+                                currentCoroutineContext().ensureActive()
                                 failedAt = e.toString()
                                 break
                             }

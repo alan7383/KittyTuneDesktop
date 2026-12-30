@@ -3402,7 +3402,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         val isUsable: Boolean get() = syncTier > LyricsMatcher.SYNC_TIER_NONE
     }
 
-    private fun loadLyrics(displayedTrack: Track?) {
+    private fun loadLyrics(displayedTrack: Track?, retryMiss: Boolean = false) {
         if (displayedTrack?.playbackKey() != uiCurrentTrack?.playbackKey()) return
         val track = displayedTrack?.let {
             if (isRemotePlayback && uiDuration > (it.effectiveFullDurationMs ?: 0L)) {
@@ -3480,6 +3480,16 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
             val local = loadEmbeddedLyrics(track)
             if (local != null) {
                 withContext(Dispatchers.Main) { applyLyricsPayload(local) }
+                prefetchQueueLyrics()
+                return@launch
+            }
+
+            // Debounce misses briefly so repeated track starts don't keep hammering providers,
+            // while an offline lookup doesn't suppress retries for the full 12-hour TTL.
+            if (cached != null && !retryMiss && System.currentTimeMillis() - cached.savedAtMs in 0L..60_000L) {
+                withContext(Dispatchers.Main) {
+                    applyLyricsPayload(LyricsPayload(emptyList(), null, null))
+                }
                 prefetchQueueLyrics()
                 return@launch
             }
@@ -3635,6 +3645,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
      * cancelling the current lookup should not throw away work already paid for.
      */
     private fun prefetchQueueLyrics() {
+        lyricsPrefetchJob?.cancel()
         val next = uiQueueState.getOrNull(uiCurrentQueueIndex + 1) ?: return
         if (next.id == uiCurrentTrack?.id) return
         val preference = lyricsOrderSignature()
@@ -3647,7 +3658,6 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
             return
         }
 
-        lyricsPrefetchJob?.cancel()
         lyricsPrefetchJob = viewModelScope.launch(Dispatchers.IO) {
             var nextMxmTrackId = cached?.mxmTrackId
             val lines = if (cached != null) cached.lines else {
@@ -4060,7 +4070,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
     }
 
     fun reloadLyrics() {
-        uiCurrentTrack?.let { loadLyrics(it) }
+        uiCurrentTrack?.let { loadLyrics(it, retryMiss = true) }
     }
 
     /** Nudges the offset here: the single one, or with two points the one nearer the playhead. */
@@ -7407,6 +7417,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
 
     fun toggleNormalization(enabled: Boolean = !effectsState.isNormalizationEnabled) {
         effectsState = effectsState.copy(isNormalizationEnabled = enabled); applyEffectsAndSave()
+        updateLoudnessPlan()
     }
 
     fun setNormalizationLevel(level: NormalizationLevel) {
@@ -8831,7 +8842,13 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
                 }
 
                 sleepTimerRemainingMs = remaining
-                delay(PlayerPreferences.SLEEP_TIMER_FADE_UPDATE_INTERVAL_MS.milliseconds)
+                delay(
+                    sleepTimerTickMs(
+                        remaining,
+                        fadeDurationMs,
+                        PlayerPreferences.SLEEP_TIMER_FADE_UPDATE_INTERVAL_MS,
+                    ).milliseconds,
+                )
             }
         }
     }
@@ -9595,6 +9612,22 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         preloadNextTrack(currentQueueIndex + 1)
     }
 
+    private fun updateLoudnessPlan(nextIndex: Int = currentQueueIndex + 1) {
+        if (!effectsState.isNormalizationEnabled) {
+            com.alananasss.kittytune.data.TrackLoudnessRepository.cancelPrefetch()
+            return
+        }
+        val upcoming = (0 until 3).mapNotNull { offset ->
+            val index = nextIndex + offset
+            when {
+                index < _queue.size -> _queue[index]
+                repeatMode == RepeatMode.ALL && _queue.isNotEmpty() -> _queue[index % _queue.size]
+                else -> null
+            }
+        }
+        com.alananasss.kittytune.data.TrackLoudnessRepository.prefetch(upcoming)
+    }
+
     private fun preloadNextTrack(nextIndex: Int) {
         // Nothing waits behind the song while its lyrics are being timed: it must stop at its end.
         if (lyricsEditorHold) return
@@ -9605,17 +9638,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
 
         // Measure the coming tracks' loudness now, so normalization has each one's gain the moment
         // it starts instead of learning it on air.
-        if (effectsState.isNormalizationEnabled) {
-            val upcoming = (0 until 3).mapNotNull { offset ->
-                val index = nextIndex + offset
-                when {
-                    index < _queue.size -> _queue[index]
-                    repeatMode == RepeatMode.ALL && _queue.isNotEmpty() -> _queue[index % _queue.size]
-                    else -> null
-                }
-            }
-            com.alananasss.kittytune.data.TrackLoudnessRepository.prefetch(upcoming)
-        }
+        updateLoudnessPlan(nextIndex)
 
         if (repeatMode == RepeatMode.ONE) return
         val targetIndex = if (nextIndex >= _queue.size) {

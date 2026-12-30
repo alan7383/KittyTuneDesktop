@@ -755,8 +755,10 @@ import com.alananasss.kittytune.utils.Logger
                 }
             }
             viewModelScope.launch {
-                LikeRepository.likedTracks.collect {
-                    generatePersonalizedCategories()
+                LikeRepository.likedTracks.map { tracks ->
+                    tracks.take(20).map { Triple(it.id, it.genre, it.tagList) }
+                }.distinctUntilChanged().collectLatest { tags ->
+                    generatePersonalizedCategories(tags)
                 }
             }
         }
@@ -1061,6 +1063,10 @@ import com.alananasss.kittytune.utils.Logger
             searchTrigger++
         }
         fun clearSearch() {
+            searchPageJob?.cancel()
+            searchJob?.cancel()
+            warmStreamsJob?.cancel()
+            isSearchLoading = false
             suggester.reset()
             searchQuery = ""
             isSearching = false
@@ -1976,9 +1982,15 @@ import com.alananasss.kittytune.utils.Logger
             }
         }
     
-        private suspend fun fetchHistoryBasedSection(): HomeSection? {
+        private suspend fun readHomeHistory(): List<HistoryItem> = try {
+            historyFlow.first()
+        } catch (e: Exception) {
+            currentCoroutineContext().ensureActive()
+            emptyList()
+        }
+
+        private suspend fun fetchHistoryBasedSection(history: List<HistoryItem>): HomeSection? {
             return try {
-                val history = HistoryRepository.getHistory().first()
                 val recentTracks = history.filter { it.type == "TRACK" }.take(10)
                 if (recentTracks.isEmpty()) return null
     
@@ -2024,10 +2036,8 @@ import com.alananasss.kittytune.utils.Logger
             } catch (e: Exception) { null }
         }
 
-        private suspend fun fetchPersonalizedSections(sourceTracks: List<Track>, username: String): List<HomeSection> {
+        private suspend fun fetchPersonalizedSections(sourceTracks: List<Track>, username: String, historyItems: List<HistoryItem>): List<HomeSection> {
             val sections = mutableStateListOf<HomeSection>()
-
-            val historyItems = try { HistoryRepository.getHistory().first() } catch (e: Exception) { emptyList() }
 
             val recentTracks = historyItems.filter { it.type == "TRACK" }.take(20).map {
                 Track(
@@ -2233,17 +2243,17 @@ import com.alananasss.kittytune.utils.Logger
             try {
                 userProfile = null
                 val localLikes = LikeRepository.likedTracks.value
-                generatePersonalizedCategories()
+                val historyItems = readHomeHistory()
                 val allSections = mutableListOf<HomeSection>()
     
                 coroutineScope {
                     val genericSectionsDef = async { fetchGenericGuestSections() }
                     val personalSectionsDef = async {
-                        if (localLikes.isNotEmpty()) fetchPersonalizedSections(localLikes, str("guest_user")) else emptyList()
+                        if (localLikes.isNotEmpty()) fetchPersonalizedSections(localLikes, str("guest_user"), historyItems) else emptyList()
                     }
-                    val historySectionDef = async { fetchHistoryBasedSection() }
+                    val historySectionDef = async { fetchHistoryBasedSection(historyItems) }
                     val discoverySectionDef = async { fetchDiscoverySection(localLikes) }
-                    val recommendationsDef = async { fetchTrackRecommendations(localLikes) }
+                    val recommendationsDef = async { fetchTrackRecommendations(localLikes, historyItems) }
 
                     val genericSections = genericSectionsDef.await()
                     val personalSections = personalSectionsDef.await()
@@ -2332,11 +2342,11 @@ import com.alananasss.kittytune.utils.Logger
                         try { api.getUserTrackLikes(me.id, limit = 50).collection.mapNotNull { it.track } } catch(e:Exception) { emptyList() }
                     }
 
-                    generatePersonalizedCategories()
+                    val historySnapshot = async { readHomeHistory() }
 
-                    val historySectionDef = async { fetchHistoryBasedSection() }
+                    val historySectionDef = async { fetchHistoryBasedSection(historySnapshot.await()) }
                     val discoverySectionDef = async { fetchDiscoverySection(sourceLikes) }
-                    val recommendationsDef = async { fetchTrackRecommendations(localLikes) }
+                    val recommendationsDef = async { fetchTrackRecommendations(localLikes, historySnapshot.await()) }
                     val sduiDef = async { com.alananasss.kittytune.data.sections.HomeSdui.fetch() }
 
                     val discoverySection = discoverySectionDef.await()
@@ -2362,7 +2372,7 @@ import com.alananasss.kittytune.utils.Logger
 
 
                     if (sourceLikes.isNotEmpty()) {
-                        val personalSections = fetchPersonalizedSections(sourceLikes, me.username ?: str("unknown_user"))
+                        val personalSections = fetchPersonalizedSections(sourceLikes, me.username ?: str("unknown_user"), historySnapshot.await())
                         allSections.addAll(personalSections)
                     }
 
@@ -2447,10 +2457,8 @@ import com.alananasss.kittytune.utils.Logger
             }
         }
     
-        private suspend fun fetchTrackRecommendations(localLikes: List<Track>): HomeSection? {
+        private suspend fun fetchTrackRecommendations(localLikes: List<Track>, historyItems: List<HistoryItem>): HomeSection? {
             return try {
-                val historyItems = HistoryRepository.getHistory().first()
-    
                 val seedTracks = mutableListOf<Track>()
                 seedTracks.addAll(localLikes)
                 seedTracks.addAll(historyItems
@@ -2621,36 +2629,26 @@ import com.alananasss.kittytune.utils.Logger
             return tags
         }
     
-        private fun generatePersonalizedCategories() {
-            viewModelScope.launch(Dispatchers.Default) {
-                val likedTracks = LikeRepository.likedTracks.value.take(20)
-                val historyItems = historyFlow.first().filter { it.type == "TRACK" }.take(20)
-    
-                val sourceTracks = if (likedTracks.size >= 5) {
-                    likedTracks
-                } else {
-                    val historyTracks = historyItems.map {
-                        Track(it.numericId, it.title, null, 0L, User(0, it.subtitle, null), genre = null, tagList = null)
-                    }
-                    (likedTracks + historyTracks).distinctBy { it.id }.take(20)
-                }
-    
-                if (sourceTracks.isEmpty()) {
-                    withContext(Dispatchers.Main) { personalizedCategories.clear() }
-                    return@launch
-                }
-    
+        private suspend fun generatePersonalizedCategories(
+            tags: List<Triple<Long, String?, String?>>,
+        ) {
+            if (tags.isEmpty()) {
+                withContext(Dispatchers.Main) { personalizedCategories.clear() }
+                return
+            }
+            // HistoryItem has neither genre nor tags. Only the first 20 likes contribute.
+            withContext(Dispatchers.Default) {
                 val allTags = mutableListOf<String>()
                 val excludedTags = setOf("music", "audio", "soundcloud", "song", "trap", "remix")
     
-                sourceTracks.forEach { track ->
-                    track.genre?.let { genre ->
+                tags.forEach { (_, genreTag, tagList) ->
+                    genreTag?.let { genre ->
                         if (genre.isNotBlank() && genre.length > 2 && !excludedTags.contains(genre.lowercase(Locale.ROOT))) {
                             allTags.add(genre.trim())
                         }
                     }
-                    track.tagList?.let { tags ->
-                        parseSoundCloudTags(tags).forEach { tag ->
+                    tagList?.let { tagsStr ->
+                        parseSoundCloudTags(tagsStr).forEach { tag ->
                             if (tag.isNotBlank() && tag.length > 2 && !excludedTags.contains(tag.lowercase(Locale.ROOT))) {
                                 allTags.add(tag.trim())
                             }

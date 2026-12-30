@@ -382,6 +382,38 @@ class VolumeNormalizationTest {
         }
     }
 
+    @Test
+    fun `ebur128 span cache tracks level transitions across ring buffer wraps`() {
+        val proc = createProcessor(NormalizationLevel.NORMAL)
+        try {
+            // Stream 4.5s at high amplitude (~ -8 dBFS) past the 3s ring buffer wrap, then 4.5s quieter (~ -20 dBFS)
+            val loudChunks = (sampleRate * 4.5 / chunkSize).toInt()
+            for (i in 0 until loudChunks) {
+                proc.queueInput(generateTone(chunkSize, 0.5f))
+                proc.getOutput()
+            }
+            val loudShortTerm = proc.getShortTermLoudness()
+            val loudIntegrated = proc.getIntegratedLoudness()
+
+            val quietChunks = (sampleRate * 4.5 / chunkSize).toInt()
+            for (i in 0 until quietChunks) {
+                proc.queueInput(generateTone(chunkSize, 0.1f))
+                proc.getOutput()
+            }
+            val quietMomentary = proc.getMomentaryLoudness()
+            val quietShortTerm = proc.getShortTermLoudness()
+            val afterIntegrated = proc.getIntegratedLoudness()
+
+            assertTrue("Loud short-term should be > -15 LUFS, got $loudShortTerm", loudShortTerm > -15f)
+            assertTrue("Loud integrated should be finite and > -15 LUFS, got $loudIntegrated", loudIntegrated > -15f)
+            assertTrue("Quiet momentary ($quietMomentary) should drop at least 10 LU below loud ($loudShortTerm)", quietMomentary < loudShortTerm - 10f)
+            assertTrue("Quiet short-term ($quietShortTerm) should drop at least 10 LU below loud ($loudShortTerm)", quietShortTerm < loudShortTerm - 10f)
+            assertTrue("Integrated loudness should stay finite after ring wrap, got $afterIntegrated", afterIntegrated in -40f..0f)
+        } finally {
+            proc.reset()
+        }
+    }
+
     /** A 16-bit stereo WAV of [seconds], a 440 Hz tone whose level steps through [amplitudes]. */
     private fun writeWav(file: File, seconds: Int, amplitudes: FloatArray) {
         val frames = sampleRate * seconds
