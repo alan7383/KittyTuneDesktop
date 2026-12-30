@@ -174,6 +174,7 @@ object TokenManager {
             if (activeAccountId() == id) values.remove(KEY_ACTIVE_ACCOUNT_ID)
             save()
         }
+        com.alananasss.kittytune.data.messages.MessageDrafts.forget(id)
     }
 
     /**

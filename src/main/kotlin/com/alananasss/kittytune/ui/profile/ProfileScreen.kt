@@ -2196,7 +2196,7 @@ fun ProfileCollectionScreen(
         section == "reposts" -> ArtistRepostsScreen(
             title = str("profile_tab_reposts"),
             tracks = profileViewModel.repostedTracks.toList(),
-            captions = profileViewModel.repostCaptions,
+            captions = if (profileViewModel.isCurrentUser) profileViewModel.ownRepostCaptions() else profileViewModel.repostCaptions,
             playerViewModel = playerViewModel,
             onBack = onBackClick,
         )

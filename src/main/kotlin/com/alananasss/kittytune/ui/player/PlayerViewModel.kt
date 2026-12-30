@@ -3234,22 +3234,8 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
     }
 
     fun repostTrack(track: Track, caption: String?) {
-        RepostRepository.syncLocalState(track.id, true)
+        RepostRepository.repostTrack(track.id, caption)
         emitUiEvent(str("repost_success"))
-
-        viewModelScope.launch(Dispatchers.IO) {
-            try {
-                val trimmedCaption = caption?.trim()?.takeIf { it.isNotEmpty() }
-                val body = if (trimmedCaption != null) mapOf("caption" to trimmedCaption) else emptyMap()
-                val response = api.repostTrack(track.id, body)
-                if (!response.isSuccessful) {
-                    RepostRepository.syncLocalState(track.id, false)
-                }
-            } catch (e: Exception) {
-                e.printStackTrace()
-                RepostRepository.syncLocalState(track.id, false)
-            }
-        }
     }
 
     fun deleteRepost(trackId: Long) {
@@ -4819,6 +4805,15 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         showSelectArtistDialog = false
         selectedArtistDialogTrack = null
         selectArtistOptions = emptyList()
+    }
+
+    /** The Artist Studio's statistics for one of the listener's own tracks. */
+    fun navigateToTrackInsights(track: Track) {
+        if (track.id <= 0) return
+        showDetailsSheet = false
+        showMenuSheet = false
+        isPlayerExpanded = false
+        navigateToPlaylistId = "studio_insights/PLAYS/ALL_TIME/${track.id}/${com.alananasss.kittytune.ui.studio.encodeTitle(track.title.orEmpty())}"
     }
 
     fun navigateToEditTrack(trackId: Long) {

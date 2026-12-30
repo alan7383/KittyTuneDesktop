@@ -151,4 +151,13 @@ class MenuTilesTest {
             com.alananasss.kittytune.core.Prefs.restore(before)
         }
     }
+
+    @Test
+    fun `a new tile joins a saved arrangement next to its neighbour`() {
+        val saved = listOf("download") + MenuTiles.TRACK.map { it.id }.filter { it != "download" && it != "track_insights" }
+        val full = MenuTiles.withNewTiles(PlayerPreferences.MENU_TRACK, saved)
+        assertEquals(full.indexOf("edit_track") + 1, full.indexOf("track_insights"))
+        assertEquals(saved, full - "track_insights")
+        assertEquals(emptyList(), MenuTiles.withNewTiles(PlayerPreferences.MENU_TRACK, emptyList()))
+    }
 }

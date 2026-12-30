@@ -374,6 +374,7 @@ private fun MainAccountScreen(playerViewModel: PlayerViewModel) {
                 destinationId == "notifications" -> "notifications"
                 destinationId.startsWith("chat:") -> "chat/${java.net.URLEncoder.encode(destinationId.removePrefix("chat:"), "UTF-8")}"
                 destinationId.startsWith("together:") -> "together/${destinationId.removePrefix("together:")}"
+                destinationId.startsWith("studio_insights/") -> destinationId
                 destinationId.startsWith("edit_track:") -> "edit_track/${destinationId.removePrefix("edit_track:")}"
                 destinationId.startsWith("profile:") -> {
                     val target = destinationId.removePrefix("profile:")

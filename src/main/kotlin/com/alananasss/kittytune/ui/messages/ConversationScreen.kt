@@ -5,6 +5,7 @@
 
 package com.alananasss.kittytune.ui.messages
 
+import com.alananasss.kittytune.data.messages.MessageDrafts
 import androidx.compose.material3.DropdownMenuPopup
 import androidx.compose.material.icons.rounded.PersonAdd
 import androidx.compose.material.icons.rounded.MoreVert
@@ -160,7 +161,14 @@ fun ConversationScreen(
     var lastMarkedRead by remember(target) { mutableStateOf<String?>(null) }
     var other by remember(target) { mutableStateOf<MessageUser?>(null) }
     var canSend by remember(target) { mutableStateOf<Boolean?>(null) }
-    var draft by remember(target) { mutableStateOf("") }
+    val draftKey = otherId?.toString() ?: target
+    var draft by remember(target) { mutableStateOf(MessageDrafts.read(myId, draftKey)) }
+    // Kept a moment after the last key, so closing the app loses nothing, and at once on leaving.
+    LaunchedEffect(target, draft) {
+        delay(500)
+        MessageDrafts.keep(myId, draftKey, draft)
+    }
+    DisposableEffect(target) { onDispose { MessageDrafts.keep(myId, draftKey, draft) } }
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
     val conversationId by remember(target) {
@@ -324,7 +332,11 @@ fun ConversationScreen(
             Composer(
                 draft = draft,
                 onDraft = { draft = it },
-                onSend = { send(draft); draft = "" },
+                onSend = {
+                    send(draft)
+                    draft = ""
+                    MessageDrafts.keep(myId, draftKey, "")
+                },
                 onShareNowPlaying = {
                     val link = playerViewModel.currentTrack?.permalinkUrl
                     if (!link.isNullOrBlank()) draft = if (draft.isBlank()) link else "${draft.trimEnd()} $link"

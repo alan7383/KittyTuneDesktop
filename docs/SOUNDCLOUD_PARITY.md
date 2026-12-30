@@ -5,7 +5,7 @@
 >
 > ✅ le code est là · ⬜ à faire · – sans objet sur cette app
 
-**58 faites · 21 à faire · 3 en attente de SoundCloud**
+**61 faites · 18 à faire · 3 en attente de SoundCloud**
 
 ## À faire, dans l'ordre conseillé
 
@@ -17,10 +17,7 @@
 | **Page « Ajouter de la musique » d'une playlist** | ⬜ | ⬜ | Trois onglets : recommandés, aimés, historique. Nous n'avons que les suggestions sous la playlist. |
 | **Autres playlists et albums de la même personne** | ⬜ | ⬜ | En bas de la page d'une playlist ou d'un album. |
 | **Pochette de playlist envoyée à SoundCloud** | ⬜ | ✅ | Sur desktop, la nouvelle pochette reste sur l'ordinateur. |
-| **Modifier la légende d'un repost** | ⬜ | ⬜ | On peut écrire une légende en repostant, pas la changer après. |
 | **Joindre un titre ou une playlist depuis une conversation** | ⬜ | ⬜ | Chez nous, l'envoi part du menu d'un titre, pas de la conversation. |
-| **Brouillon de message gardé** | ⬜ | ⬜ | Le texte commencé est retrouvé en revenant dans la conversation. |
-| **Statistiques depuis le menu de ses propres titres** | ⬜ | ⬜ | Elles existent dans l'Artist Studio, sans raccourci dans le menu. |
 | **Partager son rang de top fan** | ⬜ | ⬜ | Une image « Top fan » ou « First fan » avec le nombre d'écoutes. |
 | **Proposer de suivre ou de partager après un like** | ⬜ | ⬜ | Un petit message après le like. À garder discret. |
 | **Téléchargement automatique des likes et playlists** | ⬜ | ⬜ | Les nouveaux likes se téléchargent tout seuls. |
@@ -66,6 +63,9 @@ Leur app a le code, mais leur serveur ne connaît pas encore la requête.
 | **Suggestions pendant la saisie : vos likes d'abord** | ✅ | ✅ | Avant de valider : jusqu'à 3 résultats parmi vos likes, abonnements, titres et playlists. |
 | **Recherches proposées pendant la saisie** | ✅ | ✅ | Sous vos likes : 9 propositions envoyées par SoundCloud. |
 | **Annuler le retrait d'un titre d'une playlist** | ✅ | ✅ | Un bouton « Annuler » juste après le retrait. |
+| **Modifier la légende d'un repost** | ✅ | ✅ | Depuis le menu du titre, option « Republié ». Même requête que l'app officielle. |
+| **Brouillon de message gardé** | ✅ | ✅ | Un texte par personne et par compte, effacé à la déconnexion. |
+| **Statistiques depuis le menu de ses propres titres** | ✅ | ✅ | Juste après « Modifier le titre », et réglable dans la personnalisation du menu. |
 | **Glisser un titre pour le lire ensuite** | – | ✅ | Dans les listes de titres. Chez nous, glisser sert seulement à retirer d'une playlist. |
 | **Chercher dans SoundCloud un texte sélectionné ailleurs** | – | ✅ | Depuis le menu de sélection de texte d'Android. |
 | **Widget « Communauté »** | – | ✅ | Derrière un interrupteur, éteint par défaut dans l'APK. Nouveautés aimées par vos amis. |

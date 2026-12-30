@@ -1,6 +1,7 @@
 @file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 package com.alananasss.kittytune.ui.main
 
+import androidx.compose.material.icons.rounded.BarChart
 import com.alananasss.kittytune.core.openUrl
 import com.alananasss.kittytune.ui.library.PlaylistRepost
 import com.alananasss.kittytune.ui.library.canRepostPlaylist
@@ -444,7 +445,7 @@ private fun MenuSheetContent(viewModel: PlayerViewModel, onRequestClose: () -> U
         com.alananasss.kittytune.data.RepostRepository.syncLocalState(track.id, true)
     }
     var showRepostDialog by remember { mutableStateOf(false) }
-    var showDeleteRepostConfirm by remember { mutableStateOf(false) }
+    var showOwnRepost by remember { mutableStateOf(false) }
     var showDeleteDialog by remember { mutableStateOf(false) }
 
     val isDownloaded by produceState(initialValue = false, track.id, storageTrigger) {
@@ -473,17 +474,13 @@ private fun MenuSheetContent(viewModel: PlayerViewModel, onRequestClose: () -> U
         )
     }
 
-    if (showDeleteRepostConfirm) {
-        EscapableAlertDialog(
-            onDismissRequest = { showDeleteRepostConfirm = false },
-            title = { Text(str("dialog_repost_delete_title")) },
-            text = { Text(str("dialog_repost_delete_msg")) },
-            confirmButton = {
-                TextButton(shapes = ButtonDefaults.shapes(), onClick = { viewModel.deleteRepost(track.id); showDeleteRepostConfirm = false; viewModel.showMenuSheet = false },
-                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
-                ) { Text(str("btn_delete")) }
-            },
-            dismissButton = { TextButton(shapes = ButtonDefaults.shapes(), onClick = { showDeleteRepostConfirm = false }) { Text(str("btn_cancel")) } }
+    if (showOwnRepost) {
+        val captions by com.alananasss.kittytune.data.RepostRepository.repostCaptions.collectAsState()
+        OwnRepostDialog(
+            current = captions[track.id].orEmpty(),
+            onDismiss = { showOwnRepost = false },
+            onSave = { com.alananasss.kittytune.data.RepostRepository.editRepostCaption(track.id, it); showOwnRepost = false; viewModel.showMenuSheet = false },
+            onRemove = { viewModel.deleteRepost(track.id); showOwnRepost = false; viewModel.showMenuSheet = false },
         )
     }
 
@@ -593,7 +590,7 @@ private fun MenuSheetContent(viewModel: PlayerViewModel, onRequestClose: () -> U
                     if (isReposted) {
                         add(
                             MenuOptionItem("repost", Icons.Rounded.Repeat, str("menu_reposted"), tint = activeColor) {
-                                withInternet { showDeleteRepostConfirm = true }
+                                withInternet { showOwnRepost = true }
                             }
                         )
                     } else {
@@ -627,6 +624,9 @@ private fun MenuSheetContent(viewModel: PlayerViewModel, onRequestClose: () -> U
                                 viewModel.showMenuSheet = false
                                 viewModel.navigateToEditTrack(track.id)
                             }
+                        })
+                        add(MenuOptionItem("track_insights", Icons.Rounded.BarChart, str("menu_track_insights")) {
+                            withInternet { viewModel.navigateToTrackInsights(track) }
                         })
                     }
                 }
@@ -890,33 +890,60 @@ private fun AddToPlaylistContent(viewModel: PlayerViewModel) {
 }
 
 @Composable
+private fun RepostCaptionField(caption: String, onChange: (String) -> Unit) {
+    val maxChars = 140
+    OutlinedTextField(
+        value = caption,
+        onValueChange = { if (it.length <= maxChars || it.length < caption.length) onChange(it) },
+        placeholder = { Text(str("dialog_repost_caption_hint")) },
+        modifier = Modifier.fillMaxWidth().trackTextInput(),
+        shape = RoundedCornerShape(12.dp),
+        colors = OutlinedTextFieldDefaults.colors(
+            focusedBorderColor = MaterialTheme.colorScheme.primary,
+            unfocusedBorderColor = MaterialTheme.colorScheme.outline
+        ),
+        trailingIcon = {
+            Text(
+                text = "${caption.length}/$maxChars",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(end = 8.dp)
+            )
+        }
+    )
+}
+
+/** One's own repost: its words can be changed, or the repost taken back. */
+@Composable
+internal fun OwnRepostDialog(current: String, onDismiss: () -> Unit, onSave: (String) -> Unit, onRemove: () -> Unit) {
+    var caption by remember(current) { mutableStateOf(current) }
+    EscapableAlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(str("repost_caption_title")) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                RepostCaptionField(caption) { caption = it }
+                TextButton(
+                    onClick = onRemove,
+                    shapes = ButtonDefaults.shapes(),
+                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                ) { Text(str("repost_remove")) }
+            }
+        },
+        confirmButton = { Button(onClick = { onSave(caption) }, shapes = ButtonDefaults.shapes(), enabled = caption.trim() != current.trim()) { Text(str("btn_save")) } },
+        dismissButton = { TextButton(onClick = onDismiss, shapes = ButtonDefaults.shapes()) { Text(str("btn_cancel")) } },
+    )
+}
+
+@Composable
 internal fun RepostDialog(onDismiss: () -> Unit, onConfirm: (String) -> Unit) {
     var caption by remember { mutableStateOf("") }
-    val maxChars = 140
     EscapableAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(str("dialog_repost_title")) },
         text = {
             Column {
-                OutlinedTextField(
-                    value = caption,
-                    onValueChange = { if (it.length <= maxChars) caption = it },
-                    placeholder = { Text(str("dialog_repost_caption_hint")) },
-                    modifier = Modifier.fillMaxWidth().trackTextInput(),
-                    shape = RoundedCornerShape(12.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = MaterialTheme.colorScheme.primary,
-                        unfocusedBorderColor = MaterialTheme.colorScheme.outline
-                    ),
-                    trailingIcon = {
-                        Text(
-                            text = "${caption.length}/$maxChars",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(end = 8.dp)
-                        )
-                    }
-                )
+                RepostCaptionField(caption) { caption = it }
             }
         },
         confirmButton = { Button(shapes = ButtonDefaults.shapes(), onClick = { onConfirm(caption) }) { Text(str("dialog_repost_confirm")) } },
@@ -1685,7 +1712,7 @@ private fun MenuTileGrid(menu: String, items: List<MenuOptionItem>) {
     val order = remember(prefsSnapshot, menu) { prefs.getMenuTileOrder(menu) }
     val hidden = remember(prefsSnapshot, menu) { prefs.getHiddenMenuTiles(menu) }
     val arranged = remember(items, order, hidden) {
-        MenuTiles.arrange(items, order, hidden) { it.id }
+        MenuTiles.arrange(items, MenuTiles.withNewTiles(menu, order), hidden) { it.id }
     }
 
     val gridState = rememberLazyGridState()

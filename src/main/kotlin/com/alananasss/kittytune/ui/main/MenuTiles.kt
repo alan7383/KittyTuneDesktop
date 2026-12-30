@@ -33,6 +33,7 @@ internal object MenuTiles {
         Tile("add_playlist", "menu_add_playlist"),
         Tile("go_album", "menu_go_album"),
         Tile("edit_track", "menu_edit_track"),
+        Tile("track_insights", "menu_track_insights"),
         Tile("track_radio", "menu_track_radio"),
         Tile("share", "cover_copy_link"),
         Tile("send_message", "messages_send_in_message"),
@@ -65,6 +66,21 @@ internal object MenuTiles {
 
     fun catalogue(menu: String): List<Tile> =
         if (menu == PlayerPreferences.MENU_PLAYLIST) PLAYLIST else TRACK
+
+    /**
+     * [stored] with the tiles that did not exist yet when it was saved, each right after the one it follows in the
+     * built-in order instead of at the very end.
+     */
+    fun withNewTiles(menu: String, stored: List<String>): List<String> {
+        if (stored.isEmpty()) return stored
+        val full = stored.toMutableList()
+        var previous = -1
+        catalogue(menu).forEach { tile ->
+            if (tile.id !in full) full.add(previous + 1, tile.id)
+            previous = full.indexOf(tile.id)
+        }
+        return full
+    }
 
     /**
      * Applies an arrangement to the tiles a menu actually has this time.
@@ -101,7 +117,7 @@ internal object MenuTiles {
      * into the full catalogue keeps the rest where it was.
      */
     fun moved(menu: String, stored: List<String>, fromId: String, toId: String): List<String> {
-        val full = (stored + catalogue(menu).map { it.id }).distinct().toMutableList()
+        val full = withNewTiles(menu, stored).ifEmpty { catalogue(menu).map { it.id } }.toMutableList()
         val from = full.indexOf(fromId)
         val to = full.indexOf(toId)
         if (from < 0 || to < 0 || from == to) return stored

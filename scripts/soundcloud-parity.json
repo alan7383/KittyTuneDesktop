@@ -156,7 +156,7 @@
       "name": "Modifier la légende d'un repost",
       "desktop": "::editRepostCaption",
       "android": "::editRepostCaption",
-      "note": "On peut écrire une légende en repostant, pas la changer après."
+      "note": "Depuis le menu du titre, option « Republié ». Même requête que l'app officielle."
     },
     {
       "name": "Joindre un titre ou une playlist depuis une conversation",
@@ -168,13 +168,13 @@
       "name": "Brouillon de message gardé",
       "desktop": "::MessageDrafts",
       "android": "::MessageDrafts",
-      "note": "Le texte commencé est retrouvé en revenant dans la conversation."
+      "note": "Un texte par personne et par compte, effacé à la déconnexion."
     },
     {
       "name": "Statistiques depuis le menu de ses propres titres",
       "desktop": "::menu_track_insights",
       "android": "::menu_track_insights",
-      "note": "Elles existent dans l'Artist Studio, sans raccourci dans le menu."
+      "note": "Juste après « Modifier le titre », et réglable dans la personnalisation du menu."
     },
     {
       "name": "Partager son rang de top fan",

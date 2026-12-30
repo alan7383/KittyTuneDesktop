@@ -1,5 +1,6 @@
 package com.alananasss.kittytune.ui.profile
 
+import androidx.compose.material.icons.rounded.BarChart
 import com.alananasss.kittytune.ui.common.appPainterResource
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -1167,6 +1168,7 @@ private fun menuTileIcon(id: String): ImageVector = when (id) {
     "go_album" -> Icons.Rounded.Album
     "go_artist" -> Icons.Rounded.Person
     "edit_track" -> Icons.Rounded.Edit
+    "track_insights" -> Icons.Rounded.BarChart
     "track_radio" -> Icons.Rounded.Radio
     "share" -> Icons.Rounded.Link
     "block_track" -> Icons.Rounded.VisibilityOff

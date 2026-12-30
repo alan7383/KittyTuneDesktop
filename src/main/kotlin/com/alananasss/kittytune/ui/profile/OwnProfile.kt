@@ -358,7 +358,7 @@ internal fun LazyListScope.ownProfileBody(
         ) { playlist -> ProfileSquareCard(playlist) { onNavigate(playlist.id.toString()) } }
     }
     if (repostedTracks.isNotEmpty()) item(key = "own_reposts") {
-        val captions = profileViewModel.repostCaptions
+        val captions = profileViewModel.ownRepostCaptions()
         val shown = repostedTracks.take(20)
         val reserve = shown.any { !captions[it.id].isNullOrBlank() }
         Column {
@@ -389,3 +389,9 @@ internal fun LazyListScope.ownProfileBody(
     }
 }
 
+/** The words on the listener's own reposts, with what was just changed from a track's menu on top. */
+@Composable
+internal fun ProfileViewModel.ownRepostCaptions(): Map<Long, String> {
+    val current by com.alananasss.kittytune.data.RepostRepository.repostCaptions.collectAsState()
+    return repostCaptions + current
+}

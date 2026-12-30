@@ -94,12 +94,6 @@
         }
     }
     
-    data class RepostCaptionRequest(
-        val caption: String
-    )
-    
-
-    
     data class MeResponse(
         val user: User
     )
