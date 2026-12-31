@@ -133,6 +133,7 @@ class QueuePlayedMarkingTest {
                     when (it) {
                         is QueueListItem.PastHeader -> "played"
                         is QueueListItem.UpNextHeader -> "upcoming"
+                        is QueueListItem.AutoplayHeader -> "autoplay"
                         is QueueListItem.TrackItem -> it.queueIndex
                     }
                 }) { Box(Modifier.height(40.dp)) }

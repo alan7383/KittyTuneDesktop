@@ -22,7 +22,10 @@ import java.util.concurrent.CopyOnWriteArrayList
 class AutoplayQueueTest {
     private val asked = CopyOnWriteArrayList<String>()
 
-    private fun song(id: Long) = Track(id, "Song $id", null, 180_000L, User(id, "Artist $id", null),
+    /** Title, artist and cover of a song of a station, for a test that looks at them. */
+    internal var dress: (Long) -> Triple<String, String, String?> = { Triple("Song $it", "Artist $it", null) }
+
+    internal fun song(id: Long) = Track(id, "Song $id", null, 180_000L, User(id, "Artist $id", null),
         permalinkUrl = "https://soundcloud.com/artist-$id/song-$id")
 
     /** Station of song n: twelve of its own songs, and song 777 in every one of them, in last place. */
@@ -33,13 +36,13 @@ class AutoplayQueueTest {
         val body = if (seed == null) "{}" else {
             val songs = (1..12).map { seed * 100 + it } + 777L
             """{"playlist":{"urn":"soundcloud:system-playlists:track-stations:$seed","title":"Station"},"tracks":{"collection":[""" +
-                songs.joinToString(",") { """{"urn":"soundcloud:tracks:$it","title":"Song $it","duration":180000,"full_duration":180000,"_embedded":{"user":{"urn":"soundcloud:users:$it","username":"Artist $it"}}}""" } + "]}}"
+                songs.joinToString(",") { val (title, artist, cover) = dress(it); """{"urn":"soundcloud:tracks:$it","title":"$title","artwork_url":${cover?.let { c -> "\"$c\"" }},"duration":180000,"full_duration":180000,"_embedded":{"user":{"urn":"soundcloud:users:$it","username":"$artist"}}}""" } + "]}}"
         }
         Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(if (seed == null) 404 else 200).message("")
             .body(body.toResponseBody("application/json".toMediaType())).build()
     }.build()
 
-    private fun withQueue(songs: List<Track>, check: (PlayerViewModel) -> Unit) {
+    internal fun withQueue(songs: List<Track>, check: (PlayerViewModel) -> Unit) {
         val field = RetrofitClient::class.java.getDeclaredField("okHttpClient").apply { isAccessible = true }
         val previous = field.get(RetrofitClient)
         if (System.getenv("KITTYTUNE_TEST_LIVE_SERVICES").isNullOrBlank()) field.set(RetrofitClient, soundCloud())
@@ -56,7 +59,7 @@ class AutoplayQueueTest {
         }
     }
 
-    private fun await(what: String, done: () -> Boolean) {
+    internal fun await(what: String, done: () -> Boolean) {
         val end = System.currentTimeMillis() + 12_000
         while (!done()) { check(System.currentTimeMillis() < end) { "never: $what" }; Thread.sleep(50) }
     }

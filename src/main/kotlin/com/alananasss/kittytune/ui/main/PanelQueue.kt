@@ -45,6 +45,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -71,6 +72,7 @@ import com.alananasss.kittytune.domain.Track
 import com.alananasss.kittytune.ui.common.ArtistLinkText
 import com.alananasss.kittytune.ui.common.Tip
 import com.alananasss.kittytune.ui.player.AnchorCurrentQueueItem
+import com.alananasss.kittytune.ui.player.AutoplayStation
 import com.alananasss.kittytune.ui.player.PlayerViewModel
 import com.alananasss.kittytune.ui.player.queueItemKeys
 import com.alananasss.kittytune.utils.formatQueueDuration
@@ -95,31 +97,37 @@ import com.alananasss.kittytune.ui.common.ScrollableLazyColumn as LazyColumn
 internal sealed interface QueueListItem {
     data class PastHeader(val count: Int, val isExpanded: Boolean) : QueueListItem
     data class UpNextHeader(val count: Int) : QueueListItem
+    data class AutoplayHeader(val hasSongs: Boolean) : QueueListItem
     data class TrackItem(val queueIndex: Int, val track: Track, val isCompact: Boolean) : QueueListItem
 }
 
 /** Beyond this many heard tracks, they collapse under an arrow so the queue stays tidy (issue #33). */
 private const val PAST_COLLAPSE_THRESHOLD = 3
 
+/** [autoplayFrom] is where the songs autoplay added begin, or null when autoplay has no say in this queue. */
 internal fun panelQueueItems(
     queue: List<Track>,
     currentIndex: Int,
     pastIndices: Set<Int>,
     pastExpanded: Boolean,
     keepPlayedTracksVisible: Boolean,
+    autoplayFrom: Int? = null,
 ): List<QueueListItem> = buildList {
     val firstPast = pastIndices.minOrNull()
-    val upNextCount = (queue.size - currentIndex - 1).coerceAtLeast(0)
+    val pickedEnd = autoplayFrom ?: queue.size
+    val upNextCount = (pickedEnd - currentIndex - 1).coerceAtLeast(0)
     for (index in queue.indices) {
         if (index == firstPast) add(QueueListItem.PastHeader(pastIndices.size, pastExpanded))
         if (currentIndex >= 0 && index == currentIndex + 1 && upNextCount > 0) {
             add(QueueListItem.UpNextHeader(upNextCount))
         }
+        if (index == autoplayFrom) add(QueueListItem.AutoplayHeader(hasSongs = true))
         val isPast = index in pastIndices
         if (!isPast || pastExpanded || keepPlayedTracksVisible) {
             add(QueueListItem.TrackItem(index, queue[index], isCompact = isPast && !pastExpanded))
         }
     }
+    if (autoplayFrom == queue.size && queue.isNotEmpty()) add(QueueListItem.AutoplayHeader(hasSongs = false))
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -144,8 +152,15 @@ internal fun QueueList(vm: PlayerViewModel) {
 
     val upNextCount = (queue.size - currentIndex - 1).coerceAtLeast(0)
 
-    val listItems = remember(queue, currentIndex, pastIndices, isPastExpanded, keepPlayedTracksVisible) {
-        panelQueueItems(queue, currentIndex, pastIndices, isPastExpanded, keepPlayedTracksVisible)
+    LaunchedEffect(vm) { vm.refreshAutoplaySetting() }
+    val suggested = vm.autoplaySongIds
+    val showsAutoplay = vm.showsAutoplaySection
+    val autoplayFrom = remember(queue, currentIndex, suggested, showsAutoplay) {
+        if (showsAutoplay) AutoplayStation.endOfPicked(queue, currentIndex, suggested) else null
+    }
+
+    val listItems = remember(queue, currentIndex, pastIndices, isPastExpanded, keepPlayedTracksVisible, autoplayFrom) {
+        panelQueueItems(queue, currentIndex, pastIndices, isPastExpanded, keepPlayedTracksVisible, autoplayFrom)
     }
 
     val reorderableState = rememberReorderableLazyListState(
@@ -174,7 +189,7 @@ internal fun QueueList(vm: PlayerViewModel) {
     )
 
     Column(Modifier.fillMaxSize()) {
-    QueueToolbar(vm, upNextCount)
+    QueueToolbar(vm, upNextCount, autoplayFrom ?: queue.size)
     LazyColumn(
         state = listState,
         modifier = Modifier.fillMaxSize(),
@@ -187,6 +202,7 @@ internal fun QueueList(vm: PlayerViewModel) {
                 when (item) {
                     is QueueListItem.PastHeader -> "queue_header_past"
                     is QueueListItem.UpNextHeader -> "queue_header_up_next"
+                    is QueueListItem.AutoplayHeader -> "queue_header_autoplay"
                     is QueueListItem.TrackItem -> keys[item.queueIndex]
                 }
             }
@@ -203,6 +219,7 @@ internal fun QueueList(vm: PlayerViewModel) {
                     label = str("queue_up_next"),
                     count = item.count
                 )
+                is QueueListItem.AutoplayHeader -> AutoplayHeader(vm, item.hasSongs, Modifier.animateItem())
                 is QueueListItem.TrackItem -> {
                     val index = item.queueIndex
                     ReorderableItem(state = reorderableState, key = keys[index]) { isDragging ->
@@ -227,15 +244,16 @@ internal fun QueueList(vm: PlayerViewModel) {
  * The same round buttons as the rest of the panel (issue #66).
  */
 @Composable
-private fun QueueToolbar(vm: PlayerViewModel, upNextCount: Int) {
+private fun QueueToolbar(vm: PlayerViewModel, upNextCount: Int, pickedEnd: Int) {
     val queue = vm.queueState
     val current = vm.currentQueueIndex
     val clip = vm.clipWindow
     // Read through derivedStateOf: the position changes four times a second, and reading it here directly recomposed
     // the whole queue panel (one frame each) to show a total rounded to ten seconds.
     val tenSeconds by remember { androidx.compose.runtime.derivedStateOf { vm.currentPosition / 10_000L } }
-    val leftMs = remember(queue, current, vm.duration, tenSeconds, clip) {
-        val upcoming = queue.drop(current + 1).sumOf { vm.clipLengthOf(it) ?: it.effectiveFullDurationMs ?: it.durationMs ?: 0L }
+    // Without autoplay's songs, which would keep the queue from ever getting shorter.
+    val leftMs = remember(queue, current, vm.duration, tenSeconds, clip, pickedEnd) {
+        val upcoming = queue.take(pickedEnd).drop(current + 1).sumOf { vm.clipLengthOf(it) ?: it.effectiveFullDurationMs ?: it.durationMs ?: 0L }
         // In a trailer, what is left of the song is what is left of its window.
         val songEnd = clip?.endMs ?: vm.duration
         upcoming + (songEnd - vm.currentPosition).coerceAtLeast(0L)
