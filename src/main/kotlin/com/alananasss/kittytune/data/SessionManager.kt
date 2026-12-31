@@ -380,7 +380,7 @@ object SessionManager {
     /** Sends the user back to the login screen instead of leaving a dead session looking alive. */
     private fun endSession(reason: String) {
         println("KittyTune: SoundCloud session ended: $reason")
-        tokenManager.logout()
+        tokenManager.sessionLost()
     }
 
     // --- Client id capture ---------------------------------------------------------------

@@ -134,12 +134,14 @@ internal class SyncJournal(private val file: File, private val gson: Gson = Gson
         limit: Int = SyncMerge.MAX_EVENTS_PER_EXCHANGE,
         peerRanges: Map<String, List<SyncSeqRange>> = emptyMap(),
         includeFavorites: Boolean = true,
+        includePlaylists: Boolean = true,
     ): List<SyncEvent> {
         load()
         require(limit >= 0)
         val eligible: (Record) -> Boolean = {
             it.wellFormed && it.deviceId != peerDeviceId &&
                 (includeFavorites || (it.kind != SyncKinds.LIKE && it.kind != SyncKinds.PLAYLIST_LIKE)) &&
+                (includePlaylists || it.kind != SyncKinds.PLAYLIST) &&
                 it.seq > (peerMarks[it.deviceId] ?: 0L) &&
                 !syncRangeContains(peerRanges[it.deviceId], it.seq)
         }

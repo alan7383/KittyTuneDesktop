@@ -1602,7 +1602,7 @@ tasks.register<Test>("headlessTest") {
             "*HlsOpeningTest", "*WindowsHeadphoneDetectionTest", "*LazyAudioEngineTest", "*LocalMediaScanIndexTest", "PerformanceSettingsTest", "GraphicsDevicesTest", "PerformanceGraphicsRenderTest",
             "*HistoryRequestsTest", "*LibraryPageGuardTest", "*SleepTimerTickTest", "*VolumeNormalizationTest",
             "*DownloadDaoDownloadedPlaylistsTest",
-            "*SyncCallbackTest", "*PairAfterSignOutTest", "*RemotePlayNextTest", "*PlaybackProjectionTest", "*MenuQueueIndexTest", "*AutoplayStationTest", "*AutoplayQueueTest", "QueueAutoplaySectionTest", "ReleaseCardMenuTest"
+            "*SyncCallbackTest", "*PairAfterSignOutTest", "*PairedDevicesEndToEndTest", "*PlaylistSyncTest", "*RemotePlayNextTest", "*PlaybackProjectionTest", "*MenuQueueIndexTest", "*AutoplayStationTest", "*AutoplayQueueTest", "QueueAutoplaySectionTest", "ReleaseCardMenuTest"
         ).forEach(::includeTestsMatching)
     }
 }

@@ -2132,6 +2132,8 @@
     <string name="pref_lyrics_paxsenix_key_sub">Szükséges az Apple Music, a Spotify és a Paxsenix Musixmatch használatához</string>
     <string name="pref_lyrics_providers_category">Dalszöveg-szolgáltatók</string>
     <string name="sync_likes_sub">Kedvelt számok és lejátszási listák automatikus szinkronizálása az eszközeid között</string>
+    <string name="sync_playlists_title">Saját lejátszási listák</string>
+    <string name="sync_playlists_sub">Az általad készített listák minden módosítással megjelennek a többi eszközödön</string>
     <string name="sync_likes_title">Kedvencek és listák szinkronizálása</string>
     <string name="tidal_web_login">TIDAL Webes bejelentkezés</string>
     <string name="tidal_web_login_desc">Jelentkezz be a TIDAL-ba a WebView-ban. A KittyTune elmenti a TIDAL sütiket és böngésző hitelesítési tokeneket a kiváló minőségű streameléshez.</string>

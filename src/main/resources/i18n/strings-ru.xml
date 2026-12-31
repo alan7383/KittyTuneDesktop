@@ -2175,6 +2175,8 @@
     <string name="pref_lyrics_paxsenix_key_sub">Требуется для Apple Music, Spotify и Paxsenix Musixmatch</string>
     <string name="pref_lyrics_providers_category">Поставщики текста песен</string>
     <string name="sync_likes_sub">Автоматическое объединение любимых треков и плейлистов между устройствами</string>
+    <string name="sync_playlists_title">Ваши плейлисты</string>
+    <string name="sync_playlists_sub">Созданные вами плейлисты появляются на других ваших устройствах вместе со всеми изменениями</string>
     <string name="sync_likes_title">Синхронизация избранного и плейлистов</string>
     <string name="tidal_web_login">Вход через TIDAL Web</string>
     <string name="tidal_web_login_desc">Войдите в TIDAL через WebView. KittyTune сохраняет cookie и токены аутентификации TIDAL для высококачественного стриминга.</string>

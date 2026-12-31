@@ -20,6 +20,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.SyncAlt
@@ -279,6 +280,7 @@ fun SyncOptionsPage() {
     val scope = rememberCoroutineScope()
     val playerPrefs = remember { com.alananasss.kittytune.data.local.PlayerPreferences() }
     var syncLikesEnabled by remember { mutableStateOf(playerPrefs.getSyncLikesEnabled()) }
+    var syncPlaylistsEnabled by remember { mutableStateOf(playerPrefs.getSyncPlaylistsEnabled()) }
     var syncListensEnabled by remember { mutableStateOf(playerPrefs.getSyncListensEnabled()) }
     val independent by ConnectManager.independent.collectAsState()
     val internetControl by ConnectManager.internetControl.collectAsState()
@@ -290,7 +292,7 @@ fun SyncOptionsPage() {
         SettingsGroupTitle(str("sync_what_title"))
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             SettingsItem(
-                shape = getSettingsShape(3, 0),
+                shape = getSettingsShape(4, 0),
                 title = str("sync_listens_title"),
                 highlightKey = "sync_listens_title",
                 subtitle = str("sync_listens_sub"),
@@ -308,7 +310,7 @@ fun SyncOptionsPage() {
                 },
             )
             SettingsItem(
-                shape = getSettingsShape(3, 1),
+                shape = getSettingsShape(4, 1),
                 title = str("sync_likes_title"),
                 highlightKey = "sync_likes_title",
                 subtitle = str("sync_likes_sub"),
@@ -328,7 +330,24 @@ fun SyncOptionsPage() {
                 },
             )
             SettingsItem(
-                shape = getSettingsShape(3, 2),
+                shape = getSettingsShape(4, 2),
+                title = str("sync_playlists_title"),
+                highlightKey = "sync_playlists_title",
+                subtitle = str("sync_playlists_sub"),
+                icon = Icons.AutoMirrored.Rounded.QueueMusic,
+                hasSwitch = true,
+                switchState = syncPlaylistsEnabled,
+                onSwitchChange = { enabled ->
+                    syncPlaylistsEnabled = enabled
+                    playerPrefs.setSyncPlaylistsEnabled(enabled)
+                    if (enabled) scope.launch {
+                        runCatching { com.alananasss.kittytune.data.sync.SyncApply.replayPlaylists() }
+                        SyncScheduler.triggerImmediateSync("playlists enabled")
+                    }
+                },
+            )
+            SettingsItem(
+                shape = getSettingsShape(4, 3),
                 title = str("sync_playback_title"),
                 highlightKey = "sync_playback_title",
                 subtitle = str("sync_playback_sub"),
@@ -982,7 +1001,7 @@ private fun SyncRecordRow(record: com.alananasss.kittytune.data.sync.SyncRecord)
                     else -> str(
                         "sync_history_moved",
                         record.receivedListens, record.receivedLikes, record.sentListens, record.sentLikes,
-                    )
+                    ) + if (record.playlists > 0) " · " + str("sync_playlists_title") else ""
                 },
                 style = MaterialTheme.typography.bodySmall,
                 color = scheme.onSurfaceVariant,

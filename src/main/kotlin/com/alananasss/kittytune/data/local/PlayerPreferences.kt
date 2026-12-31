@@ -822,6 +822,10 @@ class PlayerPreferences {
     fun isSyncDisclaimerDismissed(): Boolean = Prefs.getBoolean(KEY_SYNC_DISCLAIMER_DISMISSED, false)
     fun setSyncDisclaimerDismissed(dismissed: Boolean) = Prefs.putBoolean(KEY_SYNC_DISCLAIMER_DISMISSED, dismissed)
 
+    /** Whether the playlists the user made are shared with paired devices. */
+    fun getSyncPlaylistsEnabled(): Boolean = Prefs.getBoolean("sync_playlists_enabled", true)
+    fun setSyncPlaylistsEnabled(enabled: Boolean) = Prefs.putBoolean("sync_playlists_enabled", enabled)
+
     fun getSyncLikesEnabled(): Boolean = Prefs.getBoolean(KEY_SYNC_LIKES, true)
 
     /** Whether listens are shared with paired devices. Off keeps them on this device only. */

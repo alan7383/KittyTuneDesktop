@@ -15,10 +15,11 @@ data class SyncRecord(
     val receivedLikes: Int = 0,
     val sentListens: Int = 0,
     val sentLikes: Int = 0,
+    val playlists: Int = 0,
     /** Why it failed, when it did. */
     val error: String? = null,
 ) {
-    val movedAnything: Boolean get() = receivedListens + receivedLikes + sentListens + sentLikes > 0
+    val movedAnything: Boolean get() = receivedListens + receivedLikes + sentListens + sentLikes + playlists > 0
 }
 
 /**

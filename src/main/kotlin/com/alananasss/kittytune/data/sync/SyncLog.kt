@@ -77,12 +77,44 @@ object SyncLog {
         prefs.putString(KEY_DEVICE_ID, nextDeviceId)
         prefs.remove(KEY_MARKS)
         prefs.remove("cleared_local_seq")
+        prefs.remove(KEY_SUSPENDED_ACCOUNT)
         prefs.all().keys
             .filter { it.startsWith(PEER_MARKS_PREFIX) || it.startsWith(PEER_RANGES_PREFIX) }
             .forEach { prefs.remove(it) }
         sessionFile.write(SyncSessionState(nextDeviceId, true))
         loaded = true
         sessionEnded = true
+    }
+
+    /**
+     * The session of [account] ended by itself. Nothing is exchanged while nobody is signed in, but the devices, the
+     * log and the pairing secret stay for [resumeAccountSession]: nobody asked to lose them (issue #223).
+     */
+    @Synchronized fun suspendAccountSession(account: Long) {
+        if (account == 0L) return endAccountSession()
+        if (sessionPaused) return
+        pauseRequested = true
+        sessionEnded = false
+        SyncLikes.discardPendingLikes()
+        prefs.putString(KEY_SUSPENDED_ACCOUNT, account.toString())
+        prefs.putBoolean("session_paused", true)
+        sessionFile.write(SyncSessionState(deviceId, true))
+        SyncScheduler.stop()
+        SyncService.stop()
+    }
+
+    /** [account] just signed in: its suspended session goes on, and another account's is ended for good. */
+    @Synchronized fun resumeAccountSession(account: Long) {
+        val suspended = prefs.getString(KEY_SUSPENDED_ACCOUNT, null)?.toLongOrNull() ?: return
+        if (account == 0L) return
+        if (account != suspended) return endAccountSession()
+        prefs.remove(KEY_SUSPENDED_ACCOUNT)
+        prefs.putBoolean("session_paused", false)
+        sessionFile.write(SyncSessionState(deviceId, false))
+        pauseRequested = false
+        if (SyncPeers.isEmpty()) return
+        SyncScheduler.start()
+        if (SyncService.isListenerEnabled) SyncService.start()
     }
 
     /**
@@ -103,6 +135,7 @@ object SyncLog {
     }
 
     private const val KEY_DEVICE_ID = "device_id"
+    private const val KEY_SUSPENDED_ACCOUNT = "suspended_account"
     private const val KEY_DEVICE_NAME = "device_name"
     private const val KEY_MARKS = "marks"
 
@@ -165,7 +198,8 @@ object SyncLog {
         ensureLoaded()
         // Filter before paging: a page of held-back likes must not crowd out listening history.
         return journal.eventsToSend(marks, peerDeviceId, peerRanges = ranges,
-            includeFavorites = com.alananasss.kittytune.data.local.PlayerPreferences().getSyncLikesEnabled())
+            includeFavorites = com.alananasss.kittytune.data.local.PlayerPreferences().getSyncLikesEnabled(),
+            includePlaylists = com.alananasss.kittytune.data.local.PlayerPreferences().getSyncPlaylistsEnabled())
     }
 
     /**
@@ -196,7 +230,8 @@ object SyncLog {
 
     @Synchronized
     fun appendBatch(items: List<BatchItem>): List<SyncEvent> {
-        check(!sessionPaused) { "Sync is paused until explicit pairing" }
+        // Removed while signed out by SoundCloud: said once the account is back, or the song would come back too.
+        check(!sessionPaused || items.all { it.kind == SyncKinds.PLAYLIST } && prefs.getString(KEY_SUSPENDED_ACCOUNT, null) != null) { "Sync is paused until explicit pairing" }
         if (items.isEmpty()) return emptyList()
         ensureLoaded()
         var currentSeq = nextSyncSequence(journal.maxSequence(deviceId), sequenceFloor.read())

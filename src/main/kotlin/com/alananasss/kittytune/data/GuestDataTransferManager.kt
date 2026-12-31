@@ -44,7 +44,7 @@ object GuestDataTransferManager {
         } catch (e: Exception) {
             emptyList()
         }
-        val userPlaylists = allLocalPlaylists.filter { it.isUserCreated && it.id < 0 }
+        val userPlaylists = allLocalPlaylists.filter { it.isUserCreated && it.id < 0 && !com.alananasss.kittytune.data.sync.SyncPlaylists.isCopy(it.id) }
 
         val likedPlaylistIds = LikeRepository.likedPlaylists.value
         val allPositivePlaylists = allLocalPlaylists.filter { it.id > 0 }
@@ -211,6 +211,7 @@ object GuestDataTransferManager {
                                     )
                                 )
                             }
+                            com.alananasss.kittytune.data.sync.SyncPlaylists.moved(localPlaylist.id, extractedId)
                             dao.deletePlaylist(localPlaylist.id)
                             dao.deletePlaylistRefs(localPlaylist.id)
                         }
@@ -234,8 +235,9 @@ object GuestDataTransferManager {
     suspend fun clearGuestData() = withContext(Dispatchers.IO) {
         val dao = AppDatabase.downloadDao
         try {
-            val userPlaylists = dao.getUserPlaylists().first().filter { it.isUserCreated && it.id < 0 }
+            val userPlaylists = dao.getUserPlaylists().first().filter { it.isUserCreated && it.id < 0 && !com.alananasss.kittytune.data.sync.SyncPlaylists.isCopy(it.id) }
             userPlaylists.forEach { playlist ->
+                com.alananasss.kittytune.data.sync.SyncPlaylists.leftHere(playlist.id)
                 dao.deletePlaylist(playlist.id)
                 dao.deletePlaylistRefs(playlist.id)
             }

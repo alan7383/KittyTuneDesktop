@@ -263,6 +263,8 @@ object SyncService {
             )
         )
 
+        SyncPlaylists.capture()
+        SyncPlaylists.publishSoon()
         return SyncExchange(
             deviceId = SyncLog.deviceId,
             deviceName = SyncLog.deviceName,

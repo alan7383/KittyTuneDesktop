@@ -165,9 +165,11 @@ object SyncScheduler {
      */
     suspend fun syncAll(reason: String = "manual"): Int = gate.withLock {
         val devices = SyncPeers.all().filter { it.canDial }
-        if (devices.isEmpty()) return@withLock 0
+        // Signed out by SoundCloud: the devices wait for the account to be back.
+        if (devices.isEmpty() || SyncLog.sessionPaused) return@withLock 0
 
         _isSyncing.value = true
+        SyncPlaylists.capture(force = true)
         try {
             var succeeded = 0
             for (device in devices) {
@@ -181,9 +183,10 @@ object SyncScheduler {
                                 deviceName = result.peerName,
                                 isSuccess = true,
                                 receivedListens = result.receivedListens,
-                                receivedLikes = result.received - result.receivedListens,
+                                receivedLikes = result.received - result.receivedListens - result.receivedPlaylists,
                                 sentListens = result.sentListens,
-                                sentLikes = result.sent - result.sentListens,
+                                sentLikes = result.sent - result.sentListens - result.sentPlaylists,
+                                playlists = result.receivedPlaylists + result.sentPlaylists,
                             )
                         )
                         if (result.received > 0 || result.sent > 0) {
@@ -207,6 +210,7 @@ object SyncScheduler {
             succeeded
         } finally {
             _isSyncing.value = false
+            SyncPlaylists.publishSoon()
         }
     }
 
@@ -249,6 +253,8 @@ object SyncScheduler {
         var sent = 0
         var receivedListens = 0
         var sentListens = 0
+        var receivedPlaylists = 0
+        var sentPlaylists = 0
         var last: SyncClient.Result = SyncClient.Result.Failed("not attempted")
 
         var rounds = 0
@@ -265,16 +271,18 @@ object SyncScheduler {
             sent += result.sent
             receivedListens += result.receivedListens
             sentListens += result.sentListens
+            receivedPlaylists += result.receivedPlaylists
+            sentPlaylists += result.sentPlaylists
             val more = result.receivedPageSize >= SyncMerge.MAX_EVENTS_PER_EXCHANGE ||
                 result.sent >= SyncMerge.MAX_EVENTS_PER_EXCHANGE
             if (!more) {
-                return SyncClient.Result.Success(result.peerName, received, sent, receivedListens, sentListens)
+                return SyncClient.Result.Success(result.peerName, received, sent, receivedListens, sentListens, receivedPlaylists, sentPlaylists)
             }
         }
         // Ran out of rounds or hit the event cap with the peer still reporting more. Report what was
         // actually moved rather than just the last round's share of it.
         return (last as? SyncClient.Result.Success)
-            ?.let { SyncClient.Result.Success(it.peerName, received, sent, receivedListens, sentListens) }
+            ?.let { SyncClient.Result.Success(it.peerName, received, sent, receivedListens, sentListens, receivedPlaylists, sentPlaylists) }
             ?: last
     }
 

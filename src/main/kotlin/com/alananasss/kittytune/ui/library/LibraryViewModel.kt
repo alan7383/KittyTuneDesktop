@@ -1131,11 +1131,13 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                     }
                     // Deleted here a moment ago: the list SoundCloud sent may predate it, so no copy comes back.
                     val justDeleted = DownloadManager.deletedPlaylistIds.value
+                    var newRows = false
                     createdResponse.forEach { playlist ->
                         if (playlist.id in justDeleted) return@forEach
                         try {
                             val localInDb = db.getPlaylist(playlist.id)
                             if (localInDb == null) {
+                                newRows = true
                                 db.cacheOnlinePlaylist(
                                     LocalPlaylist(
                                         id = playlist.id,
@@ -1160,6 +1162,8 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                             e.printStackTrace()
                         }
                     }
+                    // Their songs from other services, sent by another device, waited for these rows (issue #223).
+                    if (newRows) runCatching { com.alananasss.kittytune.data.sync.SyncApply.replayPlaylists() }
                 }
 
                 postsResponse.reposted.forEach { item ->

@@ -133,6 +133,8 @@ object TokenManager {
         if (!isGuestMode()) {
             com.alananasss.kittytune.data.together.Together.soundCloudAvatarUrl = avatarUrl
         }
+        runCatching { com.alananasss.kittytune.data.sync.SyncLog.resumeAccountSession(id) }
+            .onFailure { com.alananasss.kittytune.utils.Logger.e("SyncSession", "Sync session remains suspended: ${it.message}") }
         synchronized(lock) {
             val entry = buildJsonObject {
                 put("id", JsonPrimitive(id))
@@ -360,20 +362,27 @@ object TokenManager {
         endSession(guest = false, notifyRouter = true)
     }
 
+    /** SoundCloud ended the session. Signing back in to the same account finds its paired devices again (issue #223). */
+    fun sessionLost() {
+        val account = activeAccountId()
+        if (account != 0L) forgetAccount(account)
+        endSession(guest = false, notifyRouter = true, lost = account)
+    }
+
     /** Leave the signed-in account for guest mode without telling the router; the account stays saved. */
     fun continueAsGuest() = endSession(guest = true, notifyRouter = false)
 
-    private fun endSession(guest: Boolean, notifyRouter: Boolean) {
+    private fun endSession(guest: Boolean, notifyRouter: Boolean, lost: Long = 0L) {
         clearTokens()
         values[KEY_IS_GUEST_MODE] = JsonPrimitive(guest)
         save()
-        clearAccountData()
+        clearAccountData(lost)
         if (notifyRouter) logoutFlow.tryEmit(Unit)
     }
 
     /** Drops everything cached about whoever was signed in: likes, reposts, cookies, home feed, online playlists. */
-    private fun clearAccountData() {
-        runCatching { com.alananasss.kittytune.data.sync.SyncLog.endAccountSession() }
+    private fun clearAccountData(lost: Long = 0L) {
+        runCatching { com.alananasss.kittytune.data.sync.SyncLog.suspendAccountSession(lost) }
             .onFailure { com.alananasss.kittytune.utils.Logger.e("SyncSession", "Sync session remains suspended: ${it.message}") }
         // Stop the session keep-alive loop: it would otherwise keep hitting the token endpoint
         // every 20 minutes after logout, for a token that no longer exists (audit Phase 4).

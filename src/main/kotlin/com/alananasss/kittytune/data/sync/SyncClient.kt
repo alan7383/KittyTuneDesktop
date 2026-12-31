@@ -54,6 +54,9 @@ object SyncClient {
             /** Of [received] and [sent], how many were listens; the rest are likes. */
             val receivedListens: Int = 0,
             val sentListens: Int = 0,
+            /** How many, both ways, were about the user's playlists. */
+            val receivedPlaylists: Int = 0,
+            val sentPlaylists: Int = 0,
             val receivedPageSize: Int = received,
             /** Done by the other device calling us, so how much moved is not known here. */
             val calledBack: Boolean = false,
@@ -65,6 +68,8 @@ object SyncClient {
         /** @param unreachable nothing answered at all, as opposed to an answer that was an error. */
         data class Failed(val reason: String, val unreachable: Boolean = false) : Result
     }
+
+    private fun isAboutPlaylists(event: SyncEvent) = event.kind == SyncKinds.PLAYLIST || event.kind == SyncKinds.ACCOUNT
 
     /**
      * Exchanges with the device described by [peer].
@@ -118,6 +123,7 @@ object SyncClient {
     suspend fun exchange(rawPeer: PairingPayload): Result = withContext(Dispatchers.IO) {
         if (SyncLog.sessionPaused) return@withContext Result.Failed("Pair this account again to resume synchronization")
         val peer = rawPeer.normalized()
+        SyncPlaylists.capture()
         val (marks, events) = try {
             SyncLog.marks() to SyncLog.eventsToSend(SyncLog.peerMarks(peer.deviceId), peer.deviceId, SyncLog.peerRanges(peer.deviceId))
         } catch (failure: IOException) {
@@ -224,6 +230,8 @@ object SyncClient {
                     sent = outgoing.events.size,
                     receivedListens = applied.count { it.kind == SyncKinds.LISTEN },
                     sentListens = outgoing.events.count { it.kind == SyncKinds.LISTEN },
+                    receivedPlaylists = applied.count(::isAboutPlaylists),
+                    sentPlaylists = outgoing.events.count(::isAboutPlaylists),
                     receivedPageSize = reply.events.size,
                 )
             }

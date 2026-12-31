@@ -1771,6 +1771,8 @@
 
     <string name="sync_likes_title">Favoriten &amp; Playlists synchronisieren</string>
     <string name="sync_likes_sub">Gelikte Titel und Playlists sofort zwischen Smartphone und PC teilen</string>
+    <string name="sync_playlists_title">Deine Playlists</string>
+    <string name="sync_playlists_sub">Playlists, die du erstellst, erscheinen mit jeder Änderung auf deinen anderen Geräten</string>
     <string name="sync_disclaimer_title">SoundCloud-Kontosynchronisierung</string>
     <string name="sync_disclaimer_body">Bei SoundCloud-Titeln ist es am stabilsten und einfachsten, dich auf Smartphone und PC einfach mit demselben SoundCloud-Konto anzumelden, um deine Likes und Playlists zu synchronisieren. Diese direkte WLAN-Synchronisierung ist dagegen besonders für Titel von YouTube, VK, Spotify oder für lokale Dateien gedacht, die nicht bei SoundCloud liegen.</string>
     <string name="sync_disclaimer_dont_show_again">Nicht mehr anzeigen</string>

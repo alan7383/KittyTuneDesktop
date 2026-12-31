@@ -2003,6 +2003,8 @@
     <string name="full_player_cover_zoom">Taille de la pochette</string>
     <string name="sync_likes_title">Synchroniser les favoris &amp; playlists</string>
     <string name="sync_likes_sub">Fusionne et synchronise automatiquement les titres et playlists likés entre vos appareils</string>
+    <string name="sync_playlists_title">Vos playlists</string>
+    <string name="sync_playlists_sub">Les playlists que vous créez apparaissent sur vos autres appareils, avec chaque modification</string>
     <string name="sync_disclaimer_title">Synchronisation compte SoundCloud</string>
     <string name="sync_disclaimer_body">Pour les morceaux SoundCloud, vous connecter simplement avec le même compte SoundCloud sur mobile et PC reste la méthode la plus stable et fluide pour retrouver vos favoris. Cette synchronisation directe en Wi-Fi est en revanche indispensable et très pratique pour tous vos titres likés provenant de YouTube, VK, Spotify ou de fichiers locaux non hébergés sur SoundCloud.</string>
     <string name="sync_disclaimer_dont_show_again">Ne plus afficher</string>
