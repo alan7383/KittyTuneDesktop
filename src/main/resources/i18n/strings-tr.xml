@@ -1898,6 +1898,7 @@
     <string name="sync_bad_code">Bu geçerli bir eşleme kodu değil.</string>
     <string name="sync_unauthorized">Kod reddedildi. Bilgisayarında yeni bir kod oluşturup buraya yapıştır.</string>
     <string name="sync_failed">Ulaşılamadı: %1$s</string>
+    <string name="sync_error_unreachable">yanıt yok. O cihazda, aynı Wi-Fi ağında KittyTune\'u aç.</string>
     <string name="sync_events_held">Günlükte %1$d olay var.</string>
     <string name="sync_forget_device">Unut</string>
     <string name="sync_all_done">Eşitleme tamamlandı.</string>

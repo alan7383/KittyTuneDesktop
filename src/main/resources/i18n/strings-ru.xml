@@ -1925,6 +1925,7 @@
     <string name="sync_bad_code">Это не код связи.</string>
     <string name="sync_unauthorized">Код отклонён. Создайте новый на том устройстве и вставьте здесь.</string>
     <string name="sync_failed">Не удалось связаться: %1$s</string>
+    <string name="sync_error_unreachable">нет ответа. Откройте KittyTune на этом устройстве в той же сети Wi-Fi.</string>
     <string name="sync_events_held">Событий в журнале: %1$d.</string>
     <string name="sync_forget_device">Забыть</string>
     <string name="sync_all_done">Синхронизация завершена.</string>

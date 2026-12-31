@@ -2899,6 +2899,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         } catch (_: Exception) {
         }
 
+        com.alananasss.kittytune.data.sync.RemoteQueueArtwork.prepare()
         ConnectManager.configure(::connectSnapshot, ::handleConnectCommand)
         observeConnectPlayer()
         viewModelScope.launch {

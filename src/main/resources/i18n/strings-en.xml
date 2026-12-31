@@ -1920,6 +1920,7 @@
     <string name="sync_bad_code">That is not a pairing code.</string>
     <string name="sync_unauthorized">It refused the code. Generate a new one on that device and paste it here.</string>
     <string name="sync_failed">Could not reach it: %1$s</string>
+    <string name="sync_error_unreachable">no answer. Open KittyTune on that device, on the same Wi-Fi.</string>
     <string name="sync_events_held">%1$d events in the log.</string>
     <string name="sync_forget_device">Forget</string>
     <string name="sync_all_done">Sync finished.</string>

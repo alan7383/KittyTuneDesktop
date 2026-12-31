@@ -1766,6 +1766,7 @@
     <string name="sync_bad_code">Das ist kein Kopplungscode.</string>
     <string name="sync_unauthorized">Der Code wurde abgelehnt. Erzeuge auf deinem Computer einen neuen und füge ihn hier ein.</string>
     <string name="sync_failed">Konnte nicht erreicht werden: %1$s</string>
+    <string name="sync_error_unreachable">keine Antwort. Öffne KittyTune auf dem Gerät, im selben WLAN.</string>
     <string name="sync_events_held">%1$d Ereignisse im Protokoll.</string>
 
     <string name="sync_likes_title">Favoriten &amp; Playlists synchronisieren</string>

@@ -1918,6 +1918,7 @@
     <string name="sync_bad_code">Ce n'est pas un code d'association.</string>
     <string name="sync_unauthorized">Le code a été refusé. Génère-en un nouveau sur cet appareil et colle-le ici.</string>
     <string name="sync_failed">Impossible de le joindre : %1$s</string>
+    <string name="sync_error_unreachable">pas de réponse. Ouvre KittyTune sur cet appareil, sur le même Wi-Fi.</string>
     <string name="sync_events_held">%1$d évènements dans le journal.</string>
     <string name="sync_forget_device">Oublier</string>
     <string name="sync_all_done">Synchronisation terminée.</string>

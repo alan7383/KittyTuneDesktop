@@ -1618,6 +1618,7 @@
     <string name="sync_bad_code">Đây không phải là mã ghép nối hợp lệ.</string>
     <string name="sync_unauthorized">Mã kết nối bị từ chối. Hãy tạo một mã mới trên máy tính của bạn và dán vào đây.</string>
     <string name="sync_failed">Không thể tiếp cận thiết bị: %1$s</string>
+    <string name="sync_error_unreachable">không có phản hồi. Hãy mở KittyTune trên thiết bị đó, cùng mạng Wi-Fi.</string>
     <string name="sync_events_held">%1$d sự kiện trong nhật ký.</string>
     <string name="sync_likes_title">Đồng bộ Yêu thích &amp; Danh sách phát</string>
     <string name="sync_likes_sub">Chia sẻ ngay các bài hát đã thích và danh sách phát giữa điện thoại và máy tính</string>

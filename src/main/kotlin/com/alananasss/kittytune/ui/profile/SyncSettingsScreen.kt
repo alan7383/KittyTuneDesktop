@@ -622,6 +622,21 @@ internal fun PairDeviceDialog(
         }
     }
 
+    // A device that scanned the code but is kept out by this computer's firewall waits to be called instead.
+    LaunchedEffect(Unit) {
+        while (true) {
+            for (peer in SyncDiscovery.waitingForUs()) {
+                val result = SyncClient.pair(peer)
+                if (result is SyncClient.Result.Success) {
+                    SyncScheduler.start()
+                    onPaired(result.peerName)
+                    return@LaunchedEffect
+                }
+            }
+            delay(1_000)
+        }
+    }
+
     EscapableAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(str("sync_pair_device"), fontWeight = FontWeight.Bold) },
@@ -955,7 +970,11 @@ private fun SyncRecordRow(record: com.alananasss.kittytune.data.sync.SyncRecord)
             Text(record.deviceName, style = MaterialTheme.typography.titleSmall)
             Text(
                 when {
-                    !record.isSuccess -> str("sync_history_failed", record.error.orEmpty())
+                    !record.isSuccess -> str("sync_history_failed", when (record.error) {
+                        // The second is what earlier versions wrote.
+                        SyncClient.UNREACHABLE, "not on this network" -> str("sync_error_unreachable")
+                        else -> record.error.orEmpty()
+                    })
                     !record.movedAnything -> str("sync_history_nothing")
                     else -> str(
                         "sync_history_moved",

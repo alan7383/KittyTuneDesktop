@@ -1920,6 +1920,7 @@
     <string name="sync_bad_code">Código de pareamento inválido.</string>
     <string name="sync_unauthorized">O dispositivo recusou o código. Gere outro nele e cole aqui.</string>
     <string name="sync_failed">Não foi possível conectar: %1$s</string>
+    <string name="sync_error_unreachable">sem resposta. Abra o KittyTune nesse dispositivo, no mesmo Wi-Fi.</string>
     <string name="sync_events_held">%1$d eventos no registro.</string>
     <string name="sync_forget_device">Esquecer dispositivo</string>
     <string name="sync_all_done">Sincronização concluída.</string>

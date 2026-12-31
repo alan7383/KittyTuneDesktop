@@ -82,11 +82,14 @@ class RemotePlayNextTest {
         ConnectManager.setEnabled(true)
         val store = ViewModelStore()
         val player = ViewModelProvider.create(store, viewModelFactory { initializer { PlayerViewModel(Application()) } })[PlayerViewModel::class]
-        val scene = ImageComposeScene(420, 700, Density(1f)) {
+        // Everything on screen happens on the main thread, as in the app: drawn from another one, it could read a
+        // state the player was only just creating.
+        fun <T> onMain(block: () -> T): T = kotlinx.coroutines.runBlocking(kotlinx.coroutines.Dispatchers.Main) { block() }
+        val scene = onMain { ImageComposeScene(420, 700, Density(1f)) {
             SoundTuneTheme(themeMode = AppThemeMode.DARK, dynamicColor = false, keyColor = 0xFF6382FF.toInt(), colorStyle = "Expressive") {
                 Box(Modifier.fillMaxSize()) { QueueList(player) }
             }
-        }
+        } }
         try {
             val phone = Phone(listOf("Playing", "B", "C", "D", "E", "F"))
             // The link says hello while it is being attached, before there is a phone to answer with.
@@ -100,21 +103,23 @@ class RemotePlayNextTest {
             ConnectManager.selectDevice(peer.deviceId)
 
             var frame = 0L
-            fun settle(ms: Long = 400) { val end = System.currentTimeMillis() + ms; while (System.currentTimeMillis() < end) { scene.render(frame++ * 16_000_000L).close(); Thread.sleep(8) } }
+            fun settle(ms: Long = 400) { val end = System.currentTimeMillis() + ms; while (System.currentTimeMillis() < end) { onMain { scene.render(frame++ * 16_000_000L).close() }; Thread.sleep(8) } }
             fun find(n: SemanticsNode, title: String): SemanticsNode? =
                 n.takeIf { it.config.getOrNull(SemanticsProperties.Text)?.any { t -> t.text == title } == true } ?: n.children.firstNotNullOfOrNull { find(it, title) }
             fun playNext(title: String) {
-                fun row() = scene.semanticsOwners.firstNotNullOfOrNull { find(it.unmergedRootSemanticsNode, title) }
+                fun row() = onMain { scene.semanticsOwners.firstNotNullOfOrNull { find(it.unmergedRootSemanticsNode, title) } }
                 val shownBy = System.currentTimeMillis() + 15_000
                 while (row() == null && System.currentTimeMillis() < shownBy) settle(100)
                 val node = checkNotNull(row()) { "$title is not on screen: selected=${ConnectManager.selectedDevice.value} queue=${player.uiQueueState.map { it.title }}" }
-                val at = node.positionInRoot + Offset(4f, 4f)
-                scene.sendPointerEvent(PointerEventType.Move, at)
-                scene.sendPointerEvent(PointerEventType.Press, at, button = PointerButton.Secondary)
-                scene.sendPointerEvent(PointerEventType.Release, at, button = PointerButton.Secondary)
+                onMain {
+                    val at = node.positionInRoot + Offset(4f, 4f)
+                    scene.sendPointerEvent(PointerEventType.Move, at)
+                    scene.sendPointerEvent(PointerEventType.Press, at, button = PointerButton.Secondary)
+                    scene.sendPointerEvent(PointerEventType.Release, at, button = PointerButton.Secondary)
+                }
                 settle(100)
                 assertEquals("the menu is for the row clicked", title, player.trackForMenu?.title)
-                player.playMenuTrackNext()
+                onMain { player.playMenuTrackNext() }
                 settle()
             }
             fun order() = phone.queue.map { it.title }
@@ -132,7 +137,7 @@ class RemotePlayNextTest {
             playNext("E")
             assertEquals(listOf("Playing", "E", "F", "D", "B", "C"), order())
         } finally {
-            scene.close(); store.clear()
+            onMain { scene.close(); store.clear() }
             ConnectManager.selectDevice(null); ConnectManager.setEnabled(false)
             SyncPeers.forgetAll(); previousPeers.forEach(SyncPeers::remember)
         }
