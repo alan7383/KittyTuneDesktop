@@ -589,7 +589,10 @@ internal fun PairDeviceDialog(
 
     // Built eagerly rather than in the effect below, so the QR is drawn on the first frame instead of
     // appearing blank and then filling in.
-    val code = remember { SyncService.pairingCode() }
+    val code = remember {
+        runCatching { SyncLog.prepareForPairing() }.onFailure { NetLog.w("sync", "Cannot prepare pairing", it) }
+        SyncService.pairingCode()
+    }
     var revealed by remember { mutableStateOf(false) }
     var pasteMode by remember { mutableStateOf(false) }
     var peerCode by remember { mutableStateOf("") }
