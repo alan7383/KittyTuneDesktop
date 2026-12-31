@@ -42,10 +42,12 @@ class AutoplayQueueTest {
             .body(body.toResponseBody("application/json".toMediaType())).build()
     }.build()
 
-    internal fun withQueue(songs: List<Track>, check: (PlayerViewModel) -> Unit) {
+    internal fun withQueue(songs: List<Track>, ahead: Boolean = false, check: (PlayerViewModel) -> Unit) {
         val field = RetrofitClient::class.java.getDeclaredField("okHttpClient").apply { isAccessible = true }
         val previous = field.get(RetrofitClient)
         if (System.getenv("KITTYTUNE_TEST_LIVE_SERVICES").isNullOrBlank()) field.set(RetrofitClient, soundCloud())
+        val prefs = com.alananasss.kittytune.data.local.PlayerPreferences()
+        if (ahead) prefs.setAutoplayAheadEnabled(true)
         val store = ViewModelStore()
         try {
             val player = ViewModelProvider.create(store, viewModelFactory { initializer { PlayerViewModel(Application()) } })[PlayerViewModel::class]
@@ -56,6 +58,7 @@ class AutoplayQueueTest {
             check(player)
         } finally {
             store.clear(); field.set(RetrofitClient, previous)
+            if (ahead) prefs.setAutoplayAheadEnabled(false)
         }
     }
 
@@ -66,19 +69,19 @@ class AutoplayQueueTest {
     private fun PlayerViewModel.ids() = queue.map { it.id }
 
     @Test(timeout = 40_000) fun theQueueGoesOnWithSoundCloudStationsWhenItRunsOut() = withQueue(listOf(song(1), song(2), song(3))) { player ->
-        com.alananasss.kittytune.data.local.PlayerPreferences().setAutoplayAheadEnabled(false)
-        try {
-            player.currentQueueIndex = 2
-            player.currentTrack = player.queue[2]
-            player.playNext(manual = false, isCrossfade = false)
-            await("the next song") { player.currentQueueIndex == 3 }
-            println("AUTOPLAY end ${player.ids()}")
-            assertEquals("the song every station has comes first", 777L, player.queue[3].id)
-            for (seed in 1..3) assertTrue("nothing from song $seed", player.queue.any { it.id == seed * 100L + 1 })
-        } finally { com.alananasss.kittytune.data.local.PlayerPreferences().setAutoplayAheadEnabled(true) }
+        player.skipToQueueItem(0)
+        Thread.sleep(2_500)
+        assertEquals("until then the queue is what was picked", listOf(1L, 2L, 3L), player.ids())
+        player.currentQueueIndex = 2
+        player.currentTrack = player.queue[2]
+        player.playNext(manual = false, isCrossfade = false)
+        await("the next song") { player.currentQueueIndex == 3 }
+        println("AUTOPLAY end ${player.ids()}")
+        assertEquals("the song every station has comes first", 777L, player.queue[3].id)
+        for (seed in 1..3) assertTrue("nothing from song $seed", player.queue.any { it.id == seed * 100L + 1 })
     }
 
-    @Test(timeout = 40_000) fun similarSongsWaitAfterTheQueueAndStayOutOfTheListenersWay() = withQueue(listOf(song(1), song(2), song(3))) { player ->
+    @Test(timeout = 40_000) fun similarSongsWaitAfterTheQueueAndStayOutOfTheListenersWay() = withQueue(ahead = true, songs = listOf(song(1), song(2), song(3))) { player ->
         player.skipToQueueItem(0)
         await("songs ahead") { player.queue.size > 3 }
         println("AUTOPLAY ahead ${player.ids()}")
@@ -109,7 +112,7 @@ class AutoplayQueueTest {
         assertTrue("nothing of the queue before", player.ids().none { it / 100 in 1..3 })
     }
 
-    @Test(timeout = 40_000) fun theSongsAddedPlayFromAStationThatCanBeOpened() = withQueue(listOf(song(1), song(2))) { player ->
+    @Test(timeout = 40_000) fun theSongsAddedPlayFromAStationThatCanBeOpened() = withQueue(ahead = true, songs = listOf(song(1), song(2))) { player ->
         for (picked in listOf(null, PlaybackContext("My playlist", "42"))) {
             player.playPlaylist(listOf(song(1), song(2)), 1, picked)
             await("songs ahead") { player.queue.size > 2 }

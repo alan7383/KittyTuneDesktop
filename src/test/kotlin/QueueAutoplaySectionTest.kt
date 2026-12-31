@@ -35,7 +35,7 @@ class QueueAutoplaySectionTest {
 
     private fun check() = queues.withQueue(PICKED.mapIndexed { i, (title, artist) ->
         queues.song(i + 1L).copy(title = title, user = User(i + 1L, artist, null), artworkUrl = cover(i))
-    }) { player ->
+    }, ahead = true) { player ->
         fun <T> onMain(block: () -> T): T = kotlinx.coroutines.runBlocking(kotlinx.coroutines.Dispatchers.Main) { block() }
         var dark by androidx.compose.runtime.mutableStateOf(true)
         val scene = onMain { ImageComposeScene(800, 1720, Density(2f)) {
@@ -51,6 +51,11 @@ class QueueAutoplaySectionTest {
             while (player.repeatMode != RepeatMode.NONE) player.toggleRepeatMode()
             player.updateQueueState()
             player.skipToQueueItem(0)
+            player.setAutoplayAhead(false)
+            settled("queue-autoplay-default")
+            assertTrue("the line closes the queue", shows(str("pref_autoplay")) != null)
+            assertEquals(PICKED.size, player.queue.size)
+            player.setAutoplayAhead(true)
             queues.await("the search shows") { player.isAutoplaySearching }
             settled("queue-autoplay-searching")
             queues.await("songs ahead") { player.queue.size > PICKED.size }
