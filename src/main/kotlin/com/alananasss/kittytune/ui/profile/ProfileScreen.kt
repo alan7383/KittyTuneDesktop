@@ -2162,6 +2162,7 @@ fun ProfileCollectionScreen(
                 isLoading = profileViewModel.isLoading || loadingClips,
             )
         }
+        section == LIKED_BY_YOU -> LikedByYouScreen(userId.toLongOrNull() ?: user?.id ?: 0L, user?.username, playerViewModel, onBackClick)
         (section == "reposts" || section == "comments") && profileViewModel.isLoading -> {
             val title = if (section == "reposts") str("profile_tab_reposts") else str("profile_tab_comments")
             Scaffold(

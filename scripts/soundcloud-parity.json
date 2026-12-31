@@ -214,9 +214,9 @@
     },
     {
       "name": "Origine de la file d'attente",
-      "desktop": "ui/player/ExpandedQueueScreen::currentContext",
-      "android": "ui/player/ExpandedQueueScreen::currentContext",
-      "note": "« De vos likes », « De la playlist… ». Déjà sur Android."
+      "desktop": "ui/main/NowPlayingPanel::uiCurrentContext",
+      "android": "ui/player/ExpandedQueueScreen::uiCurrentContext",
+      "note": "Le nom de la playlist, des likes… au-dessus de la file. Un clic y ramène."
     },
     {
       "name": "Lecture automatique réglable depuis la file",

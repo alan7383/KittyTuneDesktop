@@ -57,15 +57,22 @@ fun CreatePlaylistDialog(
     onEdited: () -> Unit = {},
     onDismiss: () -> Unit,
     onCreate: (name: String, isPublic: Boolean) -> Unit,
+    title: String = str("lib_create_playlist_title"),
+    confirm: String = str("lib_create"),
+    icon: androidx.compose.ui.graphics.vector.ImageVector = Icons.AutoMirrored.Rounded.PlaylistAdd,
+    initialName: String = "",
+    initiallyPublic: Boolean = true,
+    /** False for a playlist that stays on this device: there is nobody to show it to. */
+    offerPublic: Boolean = true,
 ) {
-    var name by remember { mutableStateOf("") }
-    var isPublic by remember { mutableStateOf(true) }
+    var name by remember { mutableStateOf(initialName) }
+    var isPublic by remember { mutableStateOf(initiallyPublic) }
     val focusRequester = remember { FocusRequester() }
 
     EscapableAlertDialog(
         onDismissRequest = onDismiss,
-        icon = { Icon(Icons.AutoMirrored.Rounded.PlaylistAdd, contentDescription = null) },
-        title = { Text(str("lib_create_playlist_title")) },
+        icon = { Icon(icon, contentDescription = null) },
+        title = { Text(title) },
         text = {
             Column {
                 OutlinedTextField(
@@ -81,36 +88,38 @@ fun CreatePlaylistDialog(
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.fillMaxWidth().trackTextInput().focusRequester(focusRequester),
                 )
-                Spacer(Modifier.height(16.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Text(str("lib_playlist_public"), style = MaterialTheme.typography.bodyLarge)
-                        Text(
-                            str("lib_playlist_public_desc"),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                if (offerPublic) {
+                    Spacer(Modifier.height(16.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(str("lib_playlist_public"), style = MaterialTheme.typography.bodyLarge)
+                            Text(
+                                str("lib_playlist_public_desc"),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        Switch(
+                            checked = isPublic,
+                            onCheckedChange = { isPublic = it },
+                            enabled = !isCreating,
+                            colors = SwitchDefaults.colors(
+                                checkedIconColor = MaterialTheme.colorScheme.primary,
+                                uncheckedIconColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                            ),
+                            thumbContent = {
+                                Icon(
+                                    if (isPublic) Icons.Rounded.Check else Icons.Rounded.Close,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(SwitchDefaults.IconSize),
+                                )
+                            },
                         )
                     }
-                    Spacer(Modifier.width(12.dp))
-                    Switch(
-                        checked = isPublic,
-                        onCheckedChange = { isPublic = it },
-                        enabled = !isCreating,
-                        colors = SwitchDefaults.colors(
-                            checkedIconColor = MaterialTheme.colorScheme.primary,
-                            uncheckedIconColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                        ),
-                        thumbContent = {
-                            Icon(
-                                if (isPublic) Icons.Rounded.Check else Icons.Rounded.Close,
-                                contentDescription = null,
-                                modifier = Modifier.size(SwitchDefaults.IconSize),
-                            )
-                        },
-                    )
                 }
                 if (error != null) {
                     Spacer(Modifier.height(12.dp))
@@ -132,7 +141,7 @@ fun CreatePlaylistDialog(
                     ContainedLoadingIndicator()
                     Spacer(Modifier.width(8.dp))
                 }
-                Text(str("lib_create"))
+                Text(confirm)
             }
         },
         dismissButton = {

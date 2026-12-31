@@ -547,6 +547,11 @@
         @SerializedName("public") val isPublic: Boolean
     )
 
+    data class PlaylistCopyRequest(
+        val title: String,
+        @SerializedName("public") val isPublic: Boolean
+    )
+
     data class PlaylistUpdateRequest(
         @SerializedName("track_urns") val trackUrns: List<String> = emptyList(),
         val description: String = "",

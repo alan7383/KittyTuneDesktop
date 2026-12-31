@@ -440,6 +440,7 @@ internal fun ArtistRepostsScreen(
     captions: Map<Long, String>,
     playerViewModel: PlayerViewModel,
     onBack: () -> Unit,
+    emptyText: String? = null,
 ) {
     val visible = rememberFilteredTracks(tracks)
     val notes = remember(visible) { visible.mapNotNull { t -> agoLabel(t.likedAt)?.let { t.id to it } }.toMap() }
@@ -465,6 +466,14 @@ internal fun ArtistRepostsScreen(
                     onPlay = { playerViewModel.playPlaylist(visible, 0) },
                     onShuffle = { playerViewModel.playPlaylistShuffled(visible) },
                     enabled = visible.isNotEmpty(),
+                    modifier = Modifier.padding(horizontal = ARTIST_GUTTER, vertical = 12.dp),
+                )
+            }
+            if (visible.isEmpty() && emptyText != null) item(key = "empty") {
+                Text(
+                    emptyText,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = ARTIST_GUTTER, vertical = 12.dp),
                 )
             }

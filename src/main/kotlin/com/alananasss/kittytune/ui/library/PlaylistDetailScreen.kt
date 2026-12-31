@@ -529,6 +529,7 @@ fun PlaylistDetailScreen(
 
     var showDeleteDialog by remember { mutableStateOf(false) }
     var showLinkedPlaylists by remember { mutableStateOf(false) }
+    var showCopyDialog by remember { mutableStateOf(false) }
     // Bumped when parts are linked or unlinked, so the joined list is read again (issue #128).
     var linkRevision by remember { mutableStateOf(0) }
     var showRemoveDownloadDialog by remember { mutableStateOf(false) }
@@ -800,6 +801,22 @@ fun PlaylistDetailScreen(
                 playlistCover = localCoverFile.absolutePath
             }
         }
+    }
+
+    val copySource = if (isLocalPlaylist) null
+    else com.alananasss.kittytune.data.PlaylistCopy.sourceUrn(playlistId, currentIdLong, isUserCreated, isAlbum, playlistUrn)
+    val canCopy = !isYoutubeRadio && com.alananasss.kittytune.data.PlaylistCopy.isPlaylist(playlistId) && (copySource != null || tracksToDisplay.isNotEmpty())
+    if (showCopyDialog && canCopy) {
+        CopyPlaylistDialog(
+            title = playlistTitle,
+            onSoundCloud = !com.alananasss.kittytune.data.TokenManager.isGuestMode(),
+            onDismiss = { showCopyDialog = false },
+            onCopied = { id ->
+                showCopyDialog = false
+                playerViewModel.navigateToPlaylistId = if (id < 0) "local_playlist:$id" else id.toString()
+            },
+            copy = { name, isPublic -> com.alananasss.kittytune.data.PlaylistCopy.copy(api, copySource, name, isPublic, unfilteredTracks.toList()) },
+        )
     }
 
     if (showLinkedPlaylists) {
@@ -2367,6 +2384,9 @@ fun PlaylistDetailScreen(
                                 // The account's own SoundCloud playlists: the playlists linked as their parts (issue #128).
                                 if (isUserCreated && currentIdLong > 0 && !isLocalPlaylist && !isSystemPlaylist) {
                                     PlaylistMenuRow(onClick = { showOptionsMenu = false; showLinkedPlaylists = true }) { Text(str("linked_playlists_title")) }
+                                }
+                                if (canCopy) {
+                                    PlaylistMenuRow(onClick = { showOptionsMenu = false; showCopyDialog = true }) { Text(str("playlist_copy")) }
                                 }
                                 if (canDelete) {
                                     HorizontalDivider(Modifier.padding(horizontal = 16.dp, vertical = 6.dp), color = MaterialTheme.colorScheme.outlineVariant)
