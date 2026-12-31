@@ -83,6 +83,7 @@ internal fun discordActivity(
     anonymous: Boolean = false,
     anonymousStartSec: Long? = null,
     nowMs: Long = System.currentTimeMillis(),
+    cover: String? = DiscordArtwork.named(track),
 ): JSONObject {
     if (anonymous) {
         return anonymousTrackActivity(
@@ -125,11 +126,7 @@ internal fun discordActivity(
 
     // Never hand private SoundCloud share links or local artwork paths to the Discord client.
     val publicTrack = !track.sharing.equals("private", ignoreCase = true) && track.secretToken.isNullOrBlank()
-    val artwork = if (showCover && publicTrack) {
-        track.catalogArtwork.takeIf { !it.contains("picsum.photos") }.let(::publicUrl)
-    } else {
-        null
-    }
+    val artwork = cover.takeIf { showCover && publicTrack }?.let(::publicUrl)?.takeIf { it.length <= DiscordArtwork.MAX_URL_LENGTH }
     val largeText = buildList {
         contextName?.trim()?.takeIf(String::isNotEmpty)?.let(::add)
         effectsSummary?.trim()?.takeIf(String::isNotEmpty)?.let(::add)

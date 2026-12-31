@@ -1593,7 +1593,7 @@ tasks.register<Test>("headlessTest") {
             "*SyncProjectionReplayTest", "*SyncHistoricalTimeTest", "QueueLikesTest", "*SyncSeedDrainTest", "*SyncEditOrderTest",
             "*SyncSequenceTest", "*SyncSequenceFloorTest", "*SyncLikeRefreshTest", "*SyncPlaylistInfoTest",
             "*SyncSessionArchiveTest", "*SyncSessionFileTest", "*SyncFavoriteProviderTest", "*SyncSequenceRangesTest", "*VkImportTest",
-            "*DiscordPresenceTest", "TogetherDiscordPartyTest", "*TogetherReactionsTest", "*TogetherReactionPresentationTest",
+            "*DiscordPresenceTest", "*DiscordArtworkTest", "TogetherDiscordPartyTest", "*TogetherReactionsTest", "*TogetherReactionPresentationTest",
             "*AudioFxPresetTest",
             "PlayerButtonRowsTest", "PlayheadClockTest", "WheelSeekTest", "PlayingBarsTest", "*WslSidecarSetupTest", "*WslUninstallRenderTest", "*ProtectedTracksTest", "WaveRankingTest", "*MixQueuePlannerTest", "*MixRenderTest", "*AudioPathRenderTest", "*LyricsSweepRenderTest", "*ShareCardTest",
             "OnnxNativeLoadTest", "FloatingComposeWindowTest", "*SoundCloudOAuthTest", "*SessionRenewalTest", "OAuthTokensTest", "ClearStreamFilesTest", "ThemePersistenceTest", "KittyThemeTest", "SetupOnboardingTest",

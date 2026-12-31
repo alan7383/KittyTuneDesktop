@@ -2283,6 +2283,11 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
     private var prefetchWarmJob: Job? = null
     private var discordJob: Job? = null
     private val discordRpc = DiscordRPC()
+    private val discordArtwork = com.alananasss.kittytune.data.discord.DiscordArtwork(
+        loads = { com.alananasss.kittytune.data.discord.DiscordArtwork.loads(com.alananasss.kittytune.data.network.ProxyManager.getOkHttpClient(), it) },
+        current = { com.alananasss.kittytune.data.network.SoundCloudPlaylistRepository.fetcher.fetchTracksByIds(api, listOf(it)).firstOrNull() },
+        saved = { com.alananasss.kittytune.data.local.AppDatabase.downloadDao.getTrack(it)?.artworkUrl },
+    )
     private var discordPresenceJob: Job? = null
     private var discordBrowsingContext = com.alananasss.kittytune.data.discord.DiscordBrowsingContext(
         com.alananasss.kittytune.data.discord.DiscordBrowsingKind.HOME
@@ -3126,7 +3131,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
                 } else {
                     null
                 }
-                discordRpc.setActivity(discordActivity(
+                fun publish(cover: String?) = discordRpc.setActivity(discordActivity(
                     track = track,
                     contextName = uiCurrentContext?.displayText,
                     isPlaying = isPlaying,
@@ -3141,7 +3146,25 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
                     effectsSummary = fxSummary,
                     anonymous = anonymousMode,
                     anonymousStartSec = anonymousStartSec,
+                    cover = cover,
                 ))
+                if (anonymousMode || !playerPrefs.getDiscordShowCover()) {
+                    publish(null)
+                    return@launch
+                }
+                // A slow search does not hold the status back; the cover follows.
+                var searched = false
+                var found = withTimeoutOrNull(1_500) { discordArtwork.resolve(track).also { searched = true } }
+                var shown = if (searched) found else com.alananasss.kittytune.data.discord.DiscordArtwork.named(track)
+                publish(shown)
+                for (wait in longArrayOf(0, 5_000, 20_000, 60_000)) {
+                    if (found != null) break
+                    if (wait == 0L && searched) continue
+                    delay(wait)
+                    found = discordArtwork.resolve(track)
+                    if (found != shown) publish(found)
+                    shown = found
+                }
             }
         } else if (showBrowsing) {
             discordAnonymousClock.onPaused()
