@@ -82,7 +82,8 @@ object TokenManager {
                 val tmp = File(file.parentFile, "soundtune_auth.json.tmp")
                 tmp.writeText(json.encodeToString(JsonElement.serializer(), obj))
                 com.alananasss.kittytune.core.AtomicFiles.replace(tmp, file)
-            } catch (_: Exception) {
+            } catch (e: Exception) {
+                com.alananasss.kittytune.utils.Logger.e("TokenManager", "The session could not be saved: ${e.message}")
             }
         }
     }
@@ -246,6 +247,23 @@ object TokenManager {
             com.alananasss.kittytune.ui.library.PlaylistDetailCache.clear()
             VibesRepository.clear()
         }
+    }
+
+    /** New tokens for an account that was switched away from while [oldRefreshToken] was being redeemed. */
+    fun renewSavedAccount(oldRefreshToken: String, accessToken: String, refreshToken: String?, expiresInSeconds: Long?) = synchronized(lock) {
+        val entries = accountEntries()
+        val left = entries.firstOrNull { (it[KEY_REFRESH_TOKEN] as? JsonPrimitive)?.contentOrNull == oldRefreshToken } ?: return@synchronized
+        val now = System.currentTimeMillis()
+        val renewed = buildJsonObject {
+            left.forEach { (key, value) -> put(key, value) }
+            put(KEY_ACCESS_TOKEN, JsonPrimitive(accessToken))
+            put(KEY_REFRESH_TOKEN, JsonPrimitive(refreshToken ?: oldRefreshToken))
+            put(KEY_TOKEN_TIMESTAMP, JsonPrimitive(now))
+            put(KEY_LAST_VALIDATED_AT, JsonPrimitive(now))
+            put(KEY_TOKEN_EXPIRES_AT, JsonPrimitive(OAuthTokens.jwtExpiryMillis(accessToken) ?: (now + (expiresInSeconds ?: 0L) * 1000L)))
+        }
+        writeAccounts(entries.map { if (it === left) renewed else it })
+        save()
     }
 
     /** An authorization-code login starts a new session; omitted fields belong to nobody yet. */

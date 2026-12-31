@@ -43,7 +43,14 @@ import java.util.concurrent.TimeUnit
 object SessionManager {
     private const val REFRESH_INTERVAL = 20 * 60 * 1000L
     private const val SESSION_REFRESH_TIMEOUT_MS = 12_000L
-    private const val AUTH_API_BASE_URL = "https://api-auth.soundcloud.com/"
+    // A lost answer has to be given up on while the server would still repeat it; the last try is for slow networks.
+    private val TOKEN_ANSWER_TIMEOUTS_S = longArrayOf(4L, 4L, 60L)
+    private const val REFUSED_RETRY_MS = 60_000L
+    private val RENEWAL_RETRY_DELAYS_MS = longArrayOf(1_000L, 2_000L, 4_000L, 8_000L, 30_000L)
+
+    // Replaced by a local server in the tests.
+    internal var authApiBaseUrl = "https://api-auth.soundcloud.com/"
+    internal var profileBaseUrl = Config.BASE_URL
 
     private data class OAuthTokenResponse(
         @SerializedName("access_token") val accessToken: String?,
@@ -64,6 +71,11 @@ object SessionManager {
     private var keepAliveJob: Job? = null
 
     private val apiRefreshLock = Any()
+
+    @Volatile private var retryJob: Job? = null
+
+    /** The refresh token the server last refused while the session still worked, and when. */
+    @Volatile private var refusedRefreshToken: Pair<String, Long>? = null
     private var pendingApiRefresh: CompletableDeferred<String?>? = null
 
     // Shares ProxyManager's pool and dispatcher; the cookie jar is this session's own.
@@ -200,10 +212,16 @@ object SessionManager {
         val accessToken = tokenManager.getAccessToken()
         // A burst of 401s all carry the same old token: only the first one may refresh.
         if (staleToken != null && accessToken != null && accessToken != staleToken) return accessToken
+        // Tokens last a week, and one request can be refused for reasons of its own (a track blocked in
+        // this country). Each renewal spends the refresh token, so make sure the session needs it.
+        if (accessToken != null && !tokenManager.shouldRefreshAccessToken() && !isRejectedByServer(accessToken)) return accessToken
 
         val refreshToken = tokenManager.getRefreshToken()
         if (refreshToken == "ghost_refresh") return null
-        if (refreshToken != null) return redeemRefreshToken(refreshToken)
+        if (refreshToken != null) {
+            if (wasJustRefused(refreshToken)) return null
+            return redeemRefreshToken(refreshToken)
+        }
 
         // Nothing to redeem. Only a token the server refused can end the session here, and one
         // endpoint refusing it proves little (a stream can 401 for reasons of its own), so ask /me.
@@ -211,6 +229,24 @@ object SessionManager {
             endSession("access token rejected, no refresh token")
         }
         return null
+    }
+
+    private fun wasJustRefused(refreshToken: String): Boolean =
+        refusedRefreshToken?.let { (token, at) -> token == refreshToken && System.currentTimeMillis() - at < REFUSED_RETRY_MS } == true
+
+    /**
+     * The answer may have been lost after the server spent [refreshToken]. For some five to ten seconds it still trades
+     * a spent token for the same new ones, so ask again soon rather than at the next request, maybe hours later.
+     */
+    private fun retryLostRenewal(refreshToken: String) {
+        if (retryJob?.isActive == true) return
+        retryJob = scope.launch(Dispatchers.IO) {
+            for (wait in RENEWAL_RETRY_DELAYS_MS) {
+                delay(wait)
+                if (tokenManager.getRefreshToken() != refreshToken) return@launch
+                refreshAccessTokenFromApi()
+            }
+        }
     }
 
     private fun redeemRefreshToken(refreshToken: String): String? {
@@ -223,17 +259,34 @@ object SessionManager {
         return when (val result = requestTokens(form)) {
             is TokenResult.Issued ->
                 // A logout during the request must not bring the session back.
-                if (tokenManager.getRefreshToken() == refreshToken) saveIssuedTokens(result.tokens, refreshToken) else null
+                if (tokenManager.getRefreshToken() == refreshToken) {
+                    saveIssuedTokens(result.tokens, refreshToken)
+                } else {
+                    // Another account was picked meanwhile: the one left behind still needs its new tokens.
+                    result.tokens.accessToken.cleanOAuthValue()?.let {
+                        tokenManager.renewSavedAccount(refreshToken, it, result.tokens.refreshToken.cleanOAuthValue(), result.tokens.expiresInSeconds)
+                    }
+                    null
+                }
             is TokenResult.Refused -> {
                 println("KittyTune: token refresh refused (HTTP ${result.code})")
+                val accessToken = tokenManager.getAccessToken()
                 if (tokenManager.getRefreshToken() == refreshToken &&
                     OAuthTokens.isRefreshTokenDead(result.code, result.body)
                 ) {
-                    endSession("refresh token invalidated")
+                    // The session lasts as long as the server takes its access token.
+                    if (accessToken == null || isRejectedByServer(accessToken)) {
+                        endSession("refresh token invalidated")
+                    } else {
+                        refusedRefreshToken = refreshToken to System.currentTimeMillis()
+                    }
                 }
                 null
             }
-            TokenResult.Unreachable -> null
+            TokenResult.Unreachable -> {
+                retryLostRenewal(refreshToken)
+                null
+            }
         }
     }
 
@@ -268,7 +321,7 @@ object SessionManager {
     /** Like the official app: no Authorization header, api-auth only. The other headers are ours. */
     private fun requestTokens(form: FormBody): TokenResult {
         val request = Request.Builder()
-            .url("${AUTH_API_BASE_URL}oauth/token")
+            .url("${authApiBaseUrl}oauth/token")
             .header("User-Agent", Config.USER_AGENT)
             .header("Accept", "application/json")
             .header("Content-Type", "application/x-www-form-urlencoded")
@@ -277,18 +330,26 @@ object SessionManager {
             .post(form)
             .build()
 
-        return try {
-            authClient.newCall(request).execute().use { response ->
-                val body = response.body?.string().orEmpty()
-                if (!response.isSuccessful) return TokenResult.Refused(response.code, body)
+        for (timeout in TOKEN_ANSWER_TIMEOUTS_S) {
+            try {
+                // A connection of its own: one kept from before the computer or phone slept may be dead.
+                val client = authClient.newBuilder()
+                    .connectionPool(okhttp3.ConnectionPool(0, 1, TimeUnit.SECONDS))
+                    .readTimeout(timeout, TimeUnit.SECONDS)
+                    .build()
+                return client.newCall(request).execute().use { response ->
+                    val body = response.body?.string().orEmpty()
+                    if (!response.isSuccessful) return TokenResult.Refused(response.code, body)
 
-                val tokens = gson.fromJson(body, OAuthTokenResponse::class.java)
-                if (tokens?.accessToken.cleanOAuthValue() == null) TokenResult.Unreachable else TokenResult.Issued(tokens)
+                    val tokens = gson.fromJson(body, OAuthTokenResponse::class.java)
+                    if (tokens?.accessToken.cleanOAuthValue() == null) TokenResult.Unreachable else TokenResult.Issued(tokens)
+                }
+            } catch (e: Exception) {
+                println("KittyTune: token request failed: ${e.message}")
+                if (e !is java.net.SocketTimeoutException) return TokenResult.Unreachable
             }
-        } catch (e: Exception) {
-            println("KittyTune: token request failed: ${e.message}")
-            TokenResult.Unreachable
         }
+        return TokenResult.Unreachable
     }
 
     private fun saveIssuedTokens(tokens: OAuthTokenResponse, currentRefreshToken: String?): String? {
@@ -305,7 +366,7 @@ object SessionManager {
 
     private fun isRejectedByServer(accessToken: String): Boolean {
         val request = Request.Builder()
-            .url("${Config.BASE_URL}me?client_id=${Config.OFFICIAL_CLIENT_ID}")
+            .url("${profileBaseUrl}me?client_id=${Config.OFFICIAL_CLIENT_ID}")
             .header("User-Agent", Config.USER_AGENT)
             .header("Accept", "application/json")
             .header("Authorization", "OAuth $accessToken")

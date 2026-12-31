@@ -799,7 +799,10 @@ object StreamResolver {
                 streamInfoResponse = streamClient.newCall(buildStreamInfoRequest(urlWithClientId(primaryClientId), mutableToken)).execute()
 
                 if (!streamInfoResponse.isSuccessful && streamInfoResponse.code !in 300..399 && isAuthFailure(streamInfoResponse.code)) {
-                    val refreshedToken = SessionManager.awaitFreshAccessToken(staleToken = mutableToken, force = true)
+                    // A 403 is about this track, not about the session.
+                    val refreshedToken = if (streamInfoResponse.code == 401) {
+                        SessionManager.awaitFreshAccessToken(staleToken = mutableToken, force = true)
+                    } else mutableToken
                     var triedUnauthOfficial = mutableToken.isNullOrEmpty() && primaryClientId == Config.OFFICIAL_CLIENT_ID
                     if (!refreshedToken.isNullOrEmpty() && refreshedToken != mutableToken) {
                         streamInfoResponse.close()
