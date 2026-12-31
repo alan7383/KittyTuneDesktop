@@ -1,11 +1,7 @@
 package com.alananasss.kittytune.ui.main
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -98,8 +94,7 @@ private fun SeparatorLine(isMoving: Boolean, modifier: Modifier = Modifier) {
     val line = MaterialTheme.colorScheme.outlineVariant
     val light = MaterialTheme.colorScheme.primary
     val moving = if (isMoving) {
-        val at = rememberInfiniteTransition(label = "autoplay_search")
-            .animateFloat(-0.4f, 1f, infiniteRepeatable(tween(1_400, easing = LinearEasing)), label = "autoplay_search_at")
+        val at = com.alananasss.kittytune.ui.common.rememberAmbientLoop(periodMs = 1_400, from = -0.4f, to = 1f)
         Modifier.drawBehind {
             val start = size.width * at.value
             drawRect(Brush.horizontalGradient(listOf(Color.Transparent, light, Color.Transparent), start, start + size.width * 0.4f))
