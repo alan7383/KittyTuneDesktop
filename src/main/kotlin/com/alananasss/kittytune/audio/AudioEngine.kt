@@ -470,12 +470,29 @@ class AudioEngine(private val isolated: Boolean = false) {
         stopFlag = false
         val newWorkerId = ++activeWorkerId
         val headers = currentHeaders
+        // Still alive after ENDED: it is playing out the last half second it had buffered.
+        val endingWorker = worker?.takeIf { it.isAlive }
         worker = thread(name = "kittytune-audio-$newWorkerId", isDaemon = true) {
             // One grabber open at a time: the predecessors are holding theirs until they notice
             // they have been replaced.
             awaitPredecessors(newWorkerId)
             if (stopFlag || activeWorkerId != newWorkerId) return@thread
-            runDecodeLoop(newWorkerId, url, headers)
+            runDecodeLoop(newWorkerId, url, headers, endingWorker)
+        }
+    }
+
+    /**
+     * Waits for a worker that reached the end of its track to finish playing what it had buffered.
+     *
+     * ENDED is announced when decoding ends, up to ~600 ms before the last sample is heard, so that a song on
+     * repeat can reopen in the meantime. Its first samples have to wait for the old line to run dry, or the
+     * start plays over the end like a crossfade nobody asked for.
+     */
+    private fun awaitTail(endingWorker: Thread, workerId: Long) {
+        val deadline = System.currentTimeMillis() + TAIL_WAIT_MS
+        while (endingWorker.isAlive && !stopFlag && activeWorkerId == workerId) {
+            if (System.currentTimeMillis() >= deadline) return
+            endingWorker.join(20)
         }
     }
 
@@ -492,6 +509,9 @@ class AudioEngine(private val isolated: Boolean = false) {
          * time to come back and release; short enough that a track change never appears stuck.
          */
         private const val PREDECESSOR_WAIT_MS = 4_000L
+
+        /** Just past the longest [BufferedAudioOutput.close] can take to drain. */
+        private const val TAIL_WAIT_MS = 2_500L
 
         /** How long a pause has to last before resuming reconnects instead of trusting the socket. */
         const val RECONNECT_AFTER_PAUSE_MS = 30_000L
@@ -1174,7 +1194,7 @@ class AudioEngine(private val isolated: Boolean = false) {
         return RecoveryResult(null, null)
     }
 
-    private fun runDecodeLoop(workerId: Long, url: String, headers: Map<String, String>) {
+    private fun runDecodeLoop(workerId: Long, url: String, headers: Map<String, String>, endingWorker: Thread?) {
         var grabber: FFmpegFrameGrabber? = null
         var localOutput: BufferedAudioOutput? = null
         var activeUrl = url
@@ -1245,8 +1265,12 @@ class AudioEngine(private val isolated: Boolean = false) {
                 }
             }
 
-            localOutput = openOutput()
-            output = localOutput
+            // With the end of the last play still sounding, the line opens in the loop below, once the seek
+            // back to the start is done: the network is paid for while the end plays, not in silence after it.
+            if (endingWorker == null) {
+                localOutput = openOutput()
+                output = localOutput
+            }
 
             if (stopFlag || activeWorkerId != workerId) return
             setState(State.READY)
@@ -1258,7 +1282,7 @@ class AudioEngine(private val isolated: Boolean = false) {
             val landing = SeekLandingFrame<Frame>()
 
             while (!stopFlag && activeWorkerId == workerId) {
-                if (pendingDeviceSwap) {
+                if (pendingDeviceSwap && localOutput != null) {
                     pendingDeviceSwap = false
                     closeOutput(localOutput, drain = !stopFlag)
                     localOutput = openOutput()
@@ -1414,6 +1438,13 @@ class AudioEngine(private val isolated: Boolean = false) {
                         // resuming still reconnects.
                         if (seekOk) pausedTimestamp = System.currentTimeMillis()
                     }
+                }
+
+                if (localOutput == null && endingWorker != null) {
+                    awaitTail(endingWorker, workerId)
+                    if (stopFlag || activeWorkerId != workerId) break
+                    localOutput = openOutput()
+                    output = localOutput
                 }
 
                 if (paused) {
