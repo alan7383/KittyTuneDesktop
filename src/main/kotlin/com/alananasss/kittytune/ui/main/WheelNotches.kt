@@ -11,7 +11,6 @@ import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
 import com.alananasss.kittytune.core.AwtFreeScroll
 import com.alananasss.kittytune.core.LinuxWindowHelper
-import com.alananasss.kittytune.core.WaylandWheelEcho
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -52,8 +51,8 @@ internal class WheelNotches(
         if (delta == 0f) return 0f
         val size = abs(delta)
         val gap = atMs - lastAt
-        // The same notch a second time (WaylandWheelEcho), where the first was not dropped on the way here.
-        if (!isContinuous && lastSize == 1f && gap <= WaylandWheelEcho.PAIR_MS) {
+        // GTK makes two events of a notch, a bare direction (1) and then the real delta: that is still one notch.
+        if (!isContinuous && lastSize == 1f && gap <= PAIR_MS) {
             lastSize = 0f
             return 0f
         }
@@ -87,6 +86,9 @@ internal class WheelNotches(
     private companion object {
         /** Under this a delta is not a notch of a wheel the compositor counts in notches (KWin sends 0.7 or more). */
         const val SMALLEST_NOTCH = 0.69f
+
+        /** The two events of a notch are this close; two notches never are. */
+        const val PAIR_MS = 6L
 
         /** Events closer than this belong to the same movement. */
         const val BURST_MS = 80L

@@ -14,7 +14,6 @@ import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.use
 import com.alananasss.kittytune.core.AwtFreeScroll
-import com.alananasss.kittytune.core.WaylandWheelEcho
 import com.alananasss.kittytune.ui.main.WheelNotches
 import com.alananasss.kittytune.ui.main.WheelSeek
 import com.alananasss.kittytune.ui.main.pageWheel
@@ -187,22 +186,5 @@ class WheelNotchesTest {
             val steps = (0 until 4).sumOf { wheel.steps(1f, it * 30L) + wheel.steps(notch, it * 30L + 2) }
             assertEquals(4, steps, "$notch")
         }
-    }
-
-    @Test
-    fun `pages move by the speed of the system, and as far as before at the normal one`() {
-        for (notch in kdeNotches + 1f) for (sign in listOf(1f, -1f)) {
-            val echoes = WaylandWheelEcho()
-            repeat(3) {
-                assertEquals(0f, echoes.gain(0f, sign, it * 30L), "the bare direction is dropped")
-                assertEquals(notch * sign * 2.5f / 1.5f, notch * sign * echoes.gain(0f, notch * sign, it * 30L + 2), 0.001f)
-            }
-        }
-    }
-
-    @Test
-    fun `a touchpad keeps its own delta`() {
-        val echoes = WaylandWheelEcho()
-        listOf(0.3f, 0.9f, 1.4f, 2f, 0.4f).forEachIndexed { i, dy -> assertEquals(1f, echoes.gain(0.1f, dy, i * 8L)) }
     }
 }
