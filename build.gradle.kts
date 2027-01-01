@@ -1595,7 +1595,7 @@ tasks.register<Test>("headlessTest") {
             "*SyncSessionArchiveTest", "*SyncSessionFileTest", "*SyncFavoriteProviderTest", "*SyncSequenceRangesTest", "*VkImportTest",
             "*DiscordPresenceTest", "*DiscordArtworkTest", "TogetherDiscordPartyTest", "*TogetherReactionsTest", "*TogetherReactionPresentationTest",
             "*AudioFxPresetTest",
-            "PlayerButtonRowsTest", "PlayheadClockTest", "WheelSeekTest", "PlayingBarsTest", "*WslSidecarSetupTest", "*WslUninstallRenderTest", "*ProtectedTracksTest", "WaveRankingTest", "*MixQueuePlannerTest", "*MixRenderTest", "*AudioPathRenderTest", "*LyricsSweepRenderTest", "*ShareCardTest",
+            "PlayerButtonRowsTest", "PlayheadClockTest", "WheelSeekTest", "WheelNotchesTest", "PlayingBarsTest", "*WslSidecarSetupTest", "*WslUninstallRenderTest", "*ProtectedTracksTest", "WaveRankingTest", "*MixQueuePlannerTest", "*MixRenderTest", "*AudioPathRenderTest", "*LyricsSweepRenderTest", "*ShareCardTest",
             "OnnxNativeLoadTest", "FloatingComposeWindowTest", "*SoundCloudOAuthTest", "*SessionRenewalTest", "OAuthTokensTest", "ClearStreamFilesTest", "ThemePersistenceTest", "KittyThemeTest", "SetupOnboardingTest",
             "*WindowsProtectedPlaybackTest", "*WindowsProtectedMediaTest",
             "Issue93BugfixesTest.testWindowsUpdaterScriptConstruction*", "InstallerProcessTest", "*ChromeCdmArchiveTest", "KittyTuneProcessesTest", "*SidecarLockOrderTest",

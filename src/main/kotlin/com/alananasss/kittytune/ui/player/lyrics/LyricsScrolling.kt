@@ -30,6 +30,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
+import com.alananasss.kittytune.ui.main.WheelNotches
+import com.alananasss.kittytune.ui.main.read
+import com.alananasss.kittytune.ui.main.wheelDelta
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -572,8 +575,8 @@ private const val MAX_EXTRAPOLATION_MS = 400L
 /**
  * The mouse wheel over a lyrics view, at the reader's chosen pace (issue #33).
  *
- * The wheel delta a desktop mouse reports is a notch count, not a distance, so how far a notch goes
- * was always ours to decide — it was simply never exposed. This intercepts the event before the list
+ * How far a notch goes is the reader's setting, so the delta only counts notches ([WheelNotches]): it also
+ * carries the system's scroll speed, which would multiply that setting. This intercepts the event before the list
  * sees it, so the list's own step is replaced rather than added to, and notes the scroll as manual so
  * the automatic one stands down.
  *
@@ -591,14 +594,15 @@ internal fun Modifier.lyricsWheel(
     var pendingPx = 0f
     var slidPx = 0f
     var slide: Job? = null
+    val wheel = WheelNotches()
     awaitPointerEventScope {
         while (true) {
             // Initial, so the decision is made before the list's own wheel handling on Main.
             val event = awaitPointerEvent(PointerEventPass.Initial)
             when (event.type) {
                 PointerEventType.Scroll -> {
-                    val notches = event.changes.firstOrNull()?.scrollDelta?.y ?: 0f
-                    if (notches == 0f) continue
+                    if (event.wheelDelta == 0f) continue
+                    val notches = wheel.read(event)
                     onManualScroll()
                     event.changes.forEach { it.consume() }
                     val step = LyricsScrolling.wheelStepPx(

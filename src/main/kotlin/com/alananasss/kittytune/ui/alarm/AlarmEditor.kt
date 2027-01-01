@@ -82,8 +82,6 @@ import androidx.compose.ui.input.key.isCtrlPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
-import androidx.compose.ui.input.pointer.PointerEventType
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -99,6 +97,7 @@ import com.alananasss.kittytune.ui.common.SettingsGroupTitle
 import com.alananasss.kittytune.ui.common.SettingsItem
 import com.alananasss.kittytune.ui.common.getSettingsShape
 import com.alananasss.kittytune.ui.common.pressScale
+import com.alananasss.kittytune.ui.main.wheelSteps
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
@@ -273,21 +272,7 @@ private fun TimeCard(alarm: MusicAlarm, onChange: (Int, Int) -> Unit) {
 }
 
 @Composable
-private fun Modifier.turnedByWheel(onTurn: (Int) -> Unit): Modifier {
-    val turn by androidx.compose.runtime.rememberUpdatedState(onTurn)
-    return pointerInput(Unit) {
-        awaitPointerEventScope {
-            while (true) {
-                val event = awaitPointerEvent()
-                if (event.type != PointerEventType.Scroll) continue
-                val change = event.changes.first()
-                val delta = change.scrollDelta.y
-                if (delta != 0f) turn(if (delta > 0) -1 else 1)
-                change.consume()
-            }
-        }
-    }
-}
+private fun Modifier.turnedByWheel(onTurn: (Int) -> Unit): Modifier = wheelSteps { onTurn(-it) }
 
 @Composable
 private fun TimeDialog(hour: Int, minute: Int, onDismiss: () -> Unit, onPick: (Int, Int) -> Unit) {

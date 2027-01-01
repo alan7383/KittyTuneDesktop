@@ -17,8 +17,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.pointer.PointerEventType
-import androidx.compose.ui.input.pointer.onPointerEvent
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -35,6 +33,8 @@ import com.alananasss.kittytune.data.sync.ConnectManager
 import com.alananasss.kittytune.domain.Track
 import com.alananasss.kittytune.domain.User
 import com.alananasss.kittytune.ui.game.TrackHighlights
+import com.alananasss.kittytune.ui.main.pageWheel
+import com.alananasss.kittytune.ui.main.turn
 import com.alananasss.kittytune.ui.player.PlayerViewModel
 import com.alananasss.kittytune.ui.player.cover.CanvasVideo
 import kotlinx.coroutines.ensureActive
@@ -99,13 +99,11 @@ internal fun FeedPreviewPager(
     }
 
     fun advance(delta: Int) {
-        val target = (pager.settledPage + delta).coerceIn(0, posts.lastIndex.coerceAtLeast(0))
-        if (!pager.isScrollInProgress && target != pager.settledPage) {
-            scope.launch { pager.animateScrollToPage(target) }
-        } else if (delta > 0 && target == pager.settledPage) {
-            requestMore()
-        }
+        if (!pager.turn(delta, scope) && delta > 0) requestMore()
     }
+
+    val advanceNow by rememberUpdatedState(::advance)
+    val turn = remember { { pages: Int -> advanceNow(pages) } }
 
     Row(
         Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 8.dp),
@@ -115,14 +113,7 @@ internal fun FeedPreviewPager(
         VerticalPager(
             state = pager,
             modifier = Modifier.widthIn(max = 580.dp).fillMaxWidth(0.85f).fillMaxHeight()
-                .onPointerEvent(PointerEventType.Scroll) { event ->
-                    val change = event.changes.firstOrNull() ?: return@onPointerEvent
-                    val dy = change.scrollDelta.y
-                    if (dy != 0f && !change.isConsumed) {
-                        change.consume()
-                        advance(if (dy > 0f) 1 else -1)
-                    }
-                },
+                .pageWheel(turn),
         ) { index ->
             val page = posts.getOrNull(index) ?: return@VerticalPager
             val active = index == pager.settledPage

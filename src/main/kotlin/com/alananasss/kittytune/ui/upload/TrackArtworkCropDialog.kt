@@ -22,7 +22,6 @@ import androidx.compose.ui.graphics.PathOperation
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.toComposeImageBitmap
-import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.text.font.FontWeight
@@ -31,6 +30,8 @@ import androidx.compose.ui.unit.toSize
 import androidx.compose.ui.window.Dialog
 import com.alananasss.kittytune.core.str
 import com.alananasss.kittytune.ui.common.Slider
+import com.alananasss.kittytune.ui.main.wheelSteps
+import kotlin.math.abs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -129,19 +130,8 @@ fun TrackArtworkCropDialog(
                                 }
                             }
                         }
-                        .pointerInput(Unit) {
-                            awaitPointerEventScope {
-                                while (true) {
-                                    val event = awaitPointerEvent()
-                                    if (event.type == PointerEventType.Scroll) {
-                                        val scrollDelta = event.changes.firstOrNull()?.scrollDelta?.y ?: 0f
-                                        if (scrollDelta != 0f) {
-                                            val zoomFactor = if (scrollDelta < 0) 1.1f else 0.9f
-                                            scale = (scale * zoomFactor).coerceIn(1f, 5f)
-                                        }
-                                    }
-                                }
-                            }
+                        .wheelSteps { steps ->
+                            repeat(abs(steps)) { scale = (scale * if (steps < 0) 1.1f else 0.9f).coerceIn(1f, 5f) }
                         }
                 ) {
                     val imageBitmap = remember(bitmap) { bitmap.toComposeImageBitmap() }

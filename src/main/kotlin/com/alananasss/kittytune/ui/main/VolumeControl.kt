@@ -684,34 +684,20 @@ internal fun volumePercentLabel(volume: Float): String {
 }
 
 /**
- * Scroll wheel over any volume control raises or lowers it, in 5% steps. Wheel deltas are
- * positive downwards, so the sign is inverted to match the direction the user pushed.
+ * Scroll wheel over any volume control raises or lowers it, 5% per notch whatever the system's scroll speed
+ * ([WheelNotches]). Wheel deltas are positive downwards, so the sign is inverted to match the direction the
+ * user pushed.
  *
- * [currentVolume] and [onVolumeChange] are read through [rememberUpdatedState] because the
- * `pointerInput` block is keyed on Unit and therefore never restarts: capturing them directly
- * froze the level at whatever it was when the control first composed, so scrolling only ever
- * moved one step either side of that stale value.
+ * [currentVolume] is asked at every notch: capturing the level froze it at whatever it was when the control
+ * first composed, so scrolling only ever moved one step either side of that stale value.
  */
 @Composable
 internal fun Modifier.volumeWheel(
     currentVolume: () -> Float,
     onVolumeChange: (Float) -> Unit,
-): Modifier {
-    val volume by androidx.compose.runtime.rememberUpdatedState(currentVolume)
-    val onChange by androidx.compose.runtime.rememberUpdatedState(onVolumeChange)
-    return this.pointerInput(Unit) {
-        awaitPointerEventScope {
-            while (true) {
-                val event = awaitPointerEvent()
-                if (event.type != PointerEventType.Scroll) continue
-                val delta = event.changes.firstOrNull()?.scrollDelta?.y ?: 0f
-                if (delta == 0f) continue
-                onChange((volume() - delta * 0.05f).coerceIn(0f, 1f))
-                event.changes.forEach { it.consume() }
-            }
-        }
-    }
-}
+): Modifier = wheelSteps { steps -> onVolumeChange((currentVolume() - steps * VOLUME_WHEEL_STEP).coerceIn(0f, 1f)) }
+
+private const val VOLUME_WHEEL_STEP = 0.05f
 
 /**
  * Speaker button that reveals a vertical volume slider on hover, floating above the bar.

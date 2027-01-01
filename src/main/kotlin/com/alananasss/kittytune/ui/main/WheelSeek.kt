@@ -56,7 +56,7 @@ internal class WheelSeek(
     /** True from the first notch until the player has caught up with the last one. */
     val isActive: Boolean get() = target != null
 
-    /** One wheel event: [notches] is the scroll delta, positive for down, which goes back. */
+    /** One wheel event: [notches] is positive for down, which goes back. */
     fun onNotch(notches: Float) {
         val total = durationMs()
         if (total <= 0L || notches == 0f) return
@@ -130,13 +130,13 @@ internal fun rememberWheelSeek(
  * seconds is right for checking a lyric and useless for finding your way around a two-hour set.
  */
 internal fun Modifier.seekWheel(wheel: WheelSeek): Modifier = pointerInput(wheel) {
+    val reader = WheelNotches()
     awaitPointerEventScope {
         while (true) {
             val event = awaitPointerEvent()
             if (event.type != PointerEventType.Scroll) continue
-            val notches = event.changes.firstOrNull()?.scrollDelta?.y ?: 0f
-            if (notches == 0f) continue
-            wheel.onNotch(notches)
+            if (event.wheelDelta == 0f) continue
+            wheel.onNotch(reader.read(event))
             event.changes.forEach { it.consume() }
         }
     }

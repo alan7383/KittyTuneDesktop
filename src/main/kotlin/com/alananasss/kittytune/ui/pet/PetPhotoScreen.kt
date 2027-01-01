@@ -71,8 +71,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.toComposeImageBitmap
-import androidx.compose.ui.input.pointer.PointerEventType
-import androidx.compose.ui.input.pointer.onPointerEvent
 import com.alananasss.kittytune.core.image.ArgbImage
 import com.alananasss.kittytune.core.image.toComposeImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -86,6 +84,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.alananasss.kittytune.ui.main.wheelSteps
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -314,13 +313,10 @@ private fun CropStep(bitmap: ArgbImage, onRetake: () -> Unit, onDone: (ArgbImage
                             offset = clamp(offset + pan, zoom)
                         }
                     }
-                    .onPointerEvent(PointerEventType.Scroll) { event ->
-                        val dy = event.changes.firstOrNull()?.scrollDelta?.y ?: 0f
-                        if (dy != 0f) {
-                            val z = (zoom * (1f - dy * 0.12f)).coerceIn(1f, 6f)
-                            offset = clamp(offset * (z / zoom), z)
-                            zoom = z
-                        }
+                    .wheelSteps { steps ->
+                        val z = (zoom * (1f - steps * 0.12f)).coerceIn(1f, 6f)
+                        offset = clamp(offset * (z / zoom), z)
+                        zoom = z
                     }
             ) {
                 val s = baseScale() * zoom
