@@ -154,7 +154,7 @@ For declarative NixOS installs, add this repository as a flake input, import its
 
 ### Upgrading from 1.x
 
-Want to update in the app? Start on [1.9.0](https://github.com/alan7383/KittyTuneDesktop/releases/tag/v1.9.0) and choose **Switch to KittyTune 2.0**. It carries over your data and cleans up the old Java runtime. You can also install the latest version by hand. On AUR or Nix, update through your usual package manager.
+Want to update in the app? Start on [1.9.0](https://github.com/alan7383/KittyTuneDesktop/releases/tag/v1.9.0) and choose **Switch to KittyTune 2.0**. It carries over your data and cleans up the old Java runtime. You can also install the latest version by hand. Users of the AUR and Nix should update through their usual package manager.
 
 ## Build from source
 
