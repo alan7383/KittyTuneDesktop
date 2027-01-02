@@ -155,6 +155,7 @@ internal fun themeLabel(theme: FullPlayerTheme): String = when (theme) {
     FullPlayerTheme.APPLE_MUSIC -> str("full_player_theme_apple_music")
     FullPlayerTheme.SONORA -> str("full_player_theme_sonora")
     FullPlayerTheme.MATERIAL_3 -> str("full_player_theme_material")
+    FullPlayerTheme.RELIEF -> str("full_player_theme_relief")
 }
 
 @Composable

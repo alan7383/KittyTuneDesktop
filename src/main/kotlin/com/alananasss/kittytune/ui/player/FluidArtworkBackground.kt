@@ -330,7 +330,7 @@ internal class FluidTexture(
 }
 
 /**
- * The last few sleeves, keyed by URL.
+ * The last few sleeves, keyed by their size and URL.
  *
  * Nothing is closed on eviction, and that is on purpose: the entry being dropped may still be the one this
  * frame's crossfade is reading from, and closing a Skia object out from under a shader is a crash rather
@@ -346,15 +346,16 @@ private val textureCache = LinkedHashMap<String, FluidTexture>()
  * and no cache, which is defensible for something that runs once per track, and would be a second download
  * of the same full-resolution image here.
  */
-private suspend fun loadTexture(url: String): FluidTexture? = withContext(Dispatchers.IO) {
+internal suspend fun loadTexture(url: String, px: Int = TEXTURE_PX): FluidTexture? = withContext(Dispatchers.IO) {
+    val key = "$px $url"
     // Re-inserted on a hit, so the entry that gets evicted is the one nothing has asked for in longest.
     synchronized(textureCache) {
-        textureCache.remove(url)?.also { textureCache[url] = it }
+        textureCache.remove(key)?.also { textureCache[key] = it }
     }?.let { return@withContext it }
 
     val request = ImageRequest.Builder(PlatformContext.INSTANCE)
         .data(url)
-        .size(TEXTURE_PX)
+        .size(px)
         .build()
     val result = runCatching {
         SingletonImageLoader.get(PlatformContext.INSTANCE).execute(request)
@@ -372,7 +373,7 @@ private suspend fun loadTexture(url: String): FluidTexture? = withContext(Dispat
     }.getOrNull() ?: return@withContext null
 
     synchronized(textureCache) {
-        textureCache[url] = texture
+        textureCache[key] = texture
         while (textureCache.size > TEXTURE_CACHE) {
             textureCache.remove(textureCache.keys.first())
         }

@@ -61,7 +61,7 @@ import com.alananasss.kittytune.core.str
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 
-// The pieces the Sonora and Material 3 full players share: the controls that sleep while the pointer rests, the
+// The pieces the full players other than Apple Music's share: the controls that sleep while the pointer rests, the
 // cover that turns over to show what plays next (tester's list, 8), the list on its back, and the Material shape
 // each song's sleeve is cut to.
 
@@ -179,44 +179,50 @@ internal fun UpNextList(
             )
         }
         items(upcoming, key = { (index, track) -> "$index-${track.id}" }) { (index, track) ->
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
-                    .clickable { viewModel.skipToQueueItem(index) }
-                    .padding(horizontal = 12.dp, vertical = 6.dp),
-            ) {
-                coil3.compose.AsyncImage(
-                    model = track.thumbnailUrl,
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.size(44.dp).clip(RoundedCornerShape(8.dp)).background(subtitleColor.copy(alpha = 0.15f)),
-                )
-                Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
-                    Text(
-                        track.title.orEmpty(),
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = titleColor,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(
-                        track.displayArtist,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = subtitleColor,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
+            SongRow(track, titleColor, subtitleColor) { viewModel.skipToQueueItem(index) }
         }
     }
 }
 
 private const val UP_NEXT_ROWS = 40
+
+/** A song in a list over the full player: its sleeve, title and artist. */
+@Composable
+internal fun SongRow(track: com.alananasss.kittytune.domain.Track, titleColor: Color, subtitleColor: Color, onClick: () -> Unit) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 6.dp),
+    ) {
+        coil3.compose.AsyncImage(
+            model = track.thumbnailUrl,
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.size(44.dp).clip(RoundedCornerShape(8.dp)).background(subtitleColor.copy(alpha = 0.15f)),
+        )
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
+            Text(
+                track.title.orEmpty(),
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = titleColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                track.displayArtist,
+                style = MaterialTheme.typography.bodySmall,
+                color = subtitleColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
 
 /**
  * The shape a song's sleeve is cut to in the Material 3 full player: one of Material's expressive shapes, the same

@@ -28,6 +28,7 @@ import com.alananasss.kittytune.data.local.LyricsAlignment
 import com.alananasss.kittytune.data.local.LyricsFont
 import com.alananasss.kittytune.data.local.LyricsLook
 import com.alananasss.kittytune.data.local.PlayerPreferences
+import com.alananasss.kittytune.data.local.ReliefLook
 import com.alananasss.kittytune.ui.player.PlayerViewModel
 import java.text.Normalizer
 import kotlin.math.roundToInt
@@ -304,7 +305,8 @@ internal fun quickEntries(vm: PlayerViewModel, knobs: ModeKnobs, isFullScreen: B
                     vm.updateFullPlayerMaterialAppColors(it)
                 }
             }
-            // Sonora and Material 3 draw their own backgrounds; only Apple Music sits on the chosen one.
+            if (vm.fullPlayerTheme == FullPlayerTheme.RELIEF) reliefRows(vm)
+            // The other looks draw their own backgrounds; only Apple Music sits on the chosen one.
             if (isApple) {
                 sketches(
                     Icons.Rounded.Wallpaper, "full_player_bg_style", FullPlayerBgStyle.entries, vm.fullPlayerBgStyle,
@@ -390,6 +392,32 @@ internal fun quickEntries(vm: PlayerViewModel, knobs: ModeKnobs, isFullScreen: B
         if (actions.oneLine) switch(Icons.Rounded.MusicNote, "pref_lyrics_one_line_idle_note", "pref_lyrics_one_line_idle_note_sub", vm.oneLineIdleNote) { vm.updateOneLineIdleNote(it) }
     }
 }.all
+
+/** How the map of the Relief look moves, and what it is drawn with. */
+private fun QuickEntries.reliefRows(vm: PlayerViewModel) {
+    val look = vm.reliefLook
+    val asDrawn = ReliefLook.DEFAULT
+    fun amount(
+        icon: ImageVector, key: String, value: Float, range: ClosedFloatingPointRange<Float>, default: Float,
+        subtitle: String? = null, isFine: Boolean = false, edit: ReliefLook.(Float) -> ReliefLook,
+    ) = slider(icon, key, value, percent(value), range, default, subtitle = subtitle, isFine = isFine) { vm.updateReliefLook(vm.reliefLook.edit(it)) }
+
+    switch(Icons.Rounded.ColorLens, "full_player_material_app_colors", "relief_app_colors_desc", look.isAppColors) { vm.updateReliefLook(vm.reliefLook.copy(isAppColors = it)) }
+    switch(Icons.Rounded.PauseCircle, "relief_still", "fluid_still_desc", look.isStill) { vm.updateReliefLook(vm.reliefLook.copy(isStill = it)) }
+    if (!look.isStill) {
+        switch(Icons.Rounded.Animation, "relief_smooth", "relief_smooth_desc", look.isSmooth) { vm.updateReliefLook(vm.reliefLook.copy(isSmooth = it)) }
+        amount(Icons.Rounded.GraphicEq, "relief_reaction", look.reaction, ReliefLook.AMOUNT, asDrawn.reaction, subtitle = "fluid_beat_desc") { copy(reaction = it) }
+        amount(Icons.Rounded.Speed, "fluid_speed", look.speed, ReliefLook.SPEED, asDrawn.speed) { copy(speed = it) }
+        // Both come from the sound.
+        if (look.reaction > 0f) {
+            amount(Icons.Rounded.Waves, "relief_rings", look.rings, ReliefLook.AMOUNT, asDrawn.rings, subtitle = "relief_rings_desc", isFine = true) { copy(rings = it) }
+            amount(Icons.Rounded.Animation, "relief_spin", look.spin, ReliefLook.AMOUNT, asDrawn.spin, subtitle = "relief_spin_desc", isFine = true) { copy(spin = it) }
+        }
+    }
+    amount(Icons.Rounded.Gradient, "relief_lines", look.lines, ReliefLook.LINES, asDrawn.lines, isFine = true) { copy(lines = it) }
+    amount(Icons.Rounded.Palette, "fluid_saturation", look.saturation, ReliefLook.SATURATION, asDrawn.saturation, isFine = true) { copy(saturation = it) }
+    amount(Icons.Rounded.HighQuality, "relief_sharpness", look.sharpness, ReliefLook.SHARPNESS, asDrawn.sharpness, subtitle = "relief_sharpness_desc", isFine = true) { copy(sharpness = it) }
+}
 
 /** What the Apple Music background is made of: the scene, a mood, then each amount on its own. */
 private fun QuickEntries.fluidRows(vm: PlayerViewModel) {

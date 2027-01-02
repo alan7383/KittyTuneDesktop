@@ -14,6 +14,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.alananasss.kittytune.core.Prefs
 import com.alananasss.kittytune.data.local.PlayerPreferences
+import com.alananasss.kittytune.data.local.PlayerSliderStyle
 import com.alananasss.kittytune.data.playbackKey
 import com.alananasss.kittytune.ui.player.PlayerViewModel
 import com.alananasss.kittytune.ui.player.slider.PlayerSlider
@@ -26,11 +27,13 @@ import kotlin.math.roundToLong
 internal fun PlaybackSeekBar(
     viewModel: PlayerViewModel,
     colors: SliderColors = SliderDefaults.colors(),
+    /** The look of the bar where it is part of a design; the listener's own choice otherwise. */
+    style: PlayerSliderStyle? = null,
     content: @Composable (Long, Long, @Composable (Modifier) -> Unit) -> Unit,
 ) {
     val prefsSnapshot by Prefs.flow.collectAsState()
     val preferences = remember { PlayerPreferences() }
-    val sliderStyle = remember(prefsSnapshot) { preferences.getPlayerSliderStyle() }
+    val sliderStyle = style ?: remember(prefsSnapshot) { preferences.getPlayerSliderStyle() }
     val seekWheelSeconds = remember(prefsSnapshot) { preferences.getSeekWheelSeconds() }
     val trackKey = viewModel.uiCurrentTrack?.playbackKey()
     val clip = viewModel.uiClipWindow

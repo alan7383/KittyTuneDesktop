@@ -60,6 +60,8 @@ class LiveBeatTracker {
     @Volatile var snapshot: Snapshot? = null
         private set
 
+    private val tail = PcmTail()
+
     // ---- media time bookkeeping
     @Volatile private var originMs = 0.0
     @Volatile private var writtenMs = 0.0
@@ -119,6 +121,7 @@ class LiveBeatTracker {
         originMs = positionMs
         writtenMs = positionMs
         framesSinceFlush = 0
+        tail.reset()
         resetAnalysis()
     }
 
@@ -132,6 +135,7 @@ class LiveBeatTracker {
 
     /** One mono sample in [-1, 1], on the audio thread. */
     fun push(sample: Float) {
+        tail.push(sample)
         ring[ringPos] = sample
         ringPos = (ringPos + 1) % FFT
         hopSq += sample * sample
@@ -146,7 +150,15 @@ class LiveBeatTracker {
 
     fun onBufferDone() {
         writtenMs = originMs + framesSinceFlush * 1000.0 / sampleRate
+        tail.onBufferDone()
     }
+
+    /**
+     * Fills [into] with the samples around the sound heard at [audibleMs] (media time), for a [LiveSpectrum]. They
+     * are only kept while someone asks, so the first calls find nothing.
+     */
+    fun readHeard(audibleMs: Double, into: FloatArray): Boolean =
+        tail.read(((audibleMs - originMs) * sampleRate / 1000.0).toLong(), into)
 
     private fun stftFrame() {
         for (i in 0 until FFT) {

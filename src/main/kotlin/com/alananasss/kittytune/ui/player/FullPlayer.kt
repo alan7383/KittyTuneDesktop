@@ -262,7 +262,7 @@ internal fun FullPlayerScreen(
             }
     ) {
         val theme = viewModel.fullPlayerTheme
-        // Sonora and Material 3 draw their own backgrounds; Apple Music sits on the chosen one.
+        // The other looks draw their own backgrounds; Apple Music sits on the chosen one.
         if (theme == com.alananasss.kittytune.data.local.FullPlayerTheme.APPLE_MUSIC) FullPlayerBackground(
             style = viewModel.fullPlayerBgStyle,
             palette = palette,
@@ -326,6 +326,14 @@ internal fun FullPlayerScreen(
             musicVideo = musicVideo,
             showText = showText,
             onToggleText = toggleLyricsAction,
+            onSearch = { viewModel.isSearchingLyrics = true },
+            onSettings = { showQuickSettings = true },
+            onExit = onExitFullScreen,
+        )
+        com.alananasss.kittytune.data.local.FullPlayerTheme.RELIEF -> ReliefFullPlayer(
+            viewModel = viewModel,
+            musicVideo = musicVideo,
+            quickSettingsOpen = showQuickSettings,
             onSearch = { viewModel.isSearchingLyrics = true },
             onSettings = { showQuickSettings = true },
             onExit = onExitFullScreen,
@@ -1126,6 +1134,11 @@ internal fun fullPlayerBackgroundTransitionColor(viewModel: PlayerViewModel, pal
             val scheme = if (viewModel.fullPlayerMaterialAppColors) MaterialTheme.colorScheme
             else rememberCoverColorScheme(fallbackSeed = accent)
             lerp(scheme.surfaceContainerLowest, scheme.primaryContainer, 0.35f)
+        }
+        com.alananasss.kittytune.data.local.FullPlayerTheme.RELIEF -> {
+            val seed = if (viewModel.reliefLook.isAppColors) MaterialTheme.colorScheme.primary
+            else com.alananasss.kittytune.ui.theme.ThemeState.coverSeedColor?.let { Color(it) } ?: accent
+            reliefColors(seed, viewModel.reliefLook.saturation).first
         }
     }
 }

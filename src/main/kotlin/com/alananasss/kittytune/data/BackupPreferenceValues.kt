@@ -48,6 +48,7 @@ internal object BackupPreferenceValues {
         "lyrics_wheel_lines",
         "seek_wheel_seconds",
     ) + com.alananasss.kittytune.data.local.FluidLook.FLOAT_KEYS +
+        com.alananasss.kittytune.data.local.ReliefLook.FLOAT_KEYS +
         com.alananasss.kittytune.data.local.LyricsLook.FLOAT_KEYS
     private val playerLongs = setOf(
         "app_first_launch_time",

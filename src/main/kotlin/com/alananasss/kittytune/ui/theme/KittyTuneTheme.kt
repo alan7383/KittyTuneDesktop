@@ -79,7 +79,7 @@ fun KittyTuneTheme(content: @Composable () -> Unit) {
             androidx.compose.foundation.LocalScrollbarStyle provides scrollbarStyle
         ) {
             // Every window is themed once, at its root, which is exactly the scope an ambient clock needs.
-            com.alananasss.kittytune.ui.common.ProvideAmbientClock(content)
+            com.alananasss.kittytune.ui.common.ProvideAmbientClock(content = content)
         }
     }
 }

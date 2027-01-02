@@ -558,11 +558,20 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         com.alananasss.kittytune.data.local.FluidLook.save(fluidLook)
     }
 
+    /** How the map of the Relief full player is drawn. */
+    var reliefLook by mutableStateOf(com.alananasss.kittytune.data.local.ReliefLook.load())
+        private set
+
+    fun updateReliefLook(look: com.alananasss.kittytune.data.local.ReliefLook) {
+        reliefLook = look.coerced()
+        com.alananasss.kittytune.data.local.ReliefLook.save(reliefLook)
+    }
+
     var fullPlayerBgStyle by mutableStateOf(playerPrefs.getFullPlayerBgStyle())
         private set
     var fullPlayerLayout by mutableStateOf(playerPrefs.getFullPlayerLayout())
         private set
-    /** The look of the whole full-screen player: Apple Music, Sonora or Material 3. */
+    /** The look of the whole full-screen player. */
     var fullPlayerTheme by mutableStateOf(playerPrefs.getFullPlayerTheme())
         private set
     var fullPlayerTransitionEnabled by mutableStateOf(playerPrefs.getFullPlayerTransitionEnabled())

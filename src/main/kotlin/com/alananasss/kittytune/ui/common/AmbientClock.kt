@@ -45,6 +45,11 @@ import kotlinx.coroutines.delay
  * next frame Compose draws rather than each asking for a frame of its own. With nobody waiting, or with the window
  * hidden, the ticker parks, and asks for nothing. A second clock, fed every other tick, serves decorations so slow
  * that half the frames are invisible ([withSlowFrameNanos]).
+ *
+ * ## At the display's rate
+ *
+ * With [driveWithDisplay] the pulse is the window's own frames, for a page whose whole point is what moves on it. It
+ * still parks with the window hidden.
  */
 class AmbientClock internal constructor() : MonotonicFrameClock {
     private val wakeUp = Channel<Unit>(Channel.CONFLATED)
@@ -88,6 +93,23 @@ class AmbientClock internal constructor() : MonotonicFrameClock {
         wakeUp.trySend(Unit)
     }
 
+    /**
+     * [drive] for a page that follows the display. The pulse is handed over inside the window's frame, so what it
+     * changes is drawn in that very frame and not in a second one after it.
+     */
+    internal suspend fun driveWithDisplay() {
+        while (true) {
+            while (!windowSeen || (!broadcast.hasAwaiters && !slowBroadcast.hasAwaiters)) {
+                wakeUp.receive()
+            }
+            androidx.compose.runtime.withFrameNanos { now ->
+                slowTick = !slowTick
+                broadcast.sendFrame(now)
+                if (slowTick) slowBroadcast.sendFrame(now)
+            }
+        }
+    }
+
     /** Runs for the life of the window; see the class comment. */
     internal suspend fun drive() {
         while (true) {
@@ -123,16 +145,19 @@ class AmbientClock internal constructor() : MonotonicFrameClock {
 /** The window's [AmbientClock], or null outside a [ProvideAmbientClock] (then callers use the window's frames). */
 val LocalAmbientClock: ProvidableCompositionLocal<AmbientClock?> = staticCompositionLocalOf { null }
 
-/** Gives the window under [content] its [AmbientClock]. One per window: the ticker follows that window's frames. */
+/**
+ * Gives the window under [content] its [AmbientClock]. One per window: the ticker follows that window's frames. A page
+ * in it can have another that [followsDisplay].
+ */
 @Composable
-fun ProvideAmbientClock(content: @Composable () -> Unit) {
-    val clock = remember { AmbientClock() }
+fun ProvideAmbientClock(followsDisplay: Boolean = false, content: @Composable () -> Unit) {
+    val clock = remember(followsDisplay) { AmbientClock() }
     val seen = LocalWindowSeen.current
     // Before the ticker's first frame where possible; the ticker re-reads the flag on every lap anyway.
     SideEffect { clock.setWindowSeen(seen) }
     val liveSeen = com.alananasss.kittytune.core.LocalWindowSeenFlow.current
     LaunchedEffect(clock, liveSeen) { liveSeen.collect { clock.setLiveSeen(it) } }
-    LaunchedEffect(clock) { clock.drive() }
+    LaunchedEffect(clock) { if (followsDisplay) clock.driveWithDisplay() else clock.drive() }
     androidx.compose.runtime.CompositionLocalProvider(LocalAmbientClock provides clock, content = content)
 }
 

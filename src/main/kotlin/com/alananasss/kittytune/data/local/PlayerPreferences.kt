@@ -87,8 +87,9 @@ enum class FullPlayerLayout { LYRICS_RIGHT, LYRICS_LEFT, LYRICS_CENTRED, COVER_A
  *   on the other half, and the transport on a contrasted plate under the sleeve so it never blends into the art.
  * - [MATERIAL_3]: Material 3 Expressive: tonal surfaces generated from the sleeve, expressive shapes and a
  *   connected, filled transport, so the full screen looks like the rest of KittyTune.
+ * - [RELIEF]: a contour map in the sleeve's colour that moves with the music, the sleeve its summit, after ii's.
  */
-enum class FullPlayerTheme { APPLE_MUSIC, SONORA, MATERIAL_3 }
+enum class FullPlayerTheme { APPLE_MUSIC, SONORA, MATERIAL_3, RELIEF }
 
 enum class FullPlayerTransitionColor { BACKGROUND, COVER }
 
