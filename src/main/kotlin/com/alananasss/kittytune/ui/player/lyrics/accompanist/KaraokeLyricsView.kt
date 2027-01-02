@@ -61,11 +61,8 @@ import com.mocharealm.accompanist.lyrics.core.model.SyncedLyrics
 import com.mocharealm.accompanist.lyrics.core.model.karaoke.KaraokeAlignment
 import com.mocharealm.accompanist.lyrics.core.model.karaoke.KaraokeLine
 import com.mocharealm.accompanist.lyrics.core.model.synced.SyncedLine
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.isActive
-import kotlinx.coroutines.withContext
 import kotlin.math.absoluteValue
 import com.alananasss.kittytune.ui.player.lyrics.revealWhenPlaced
 import com.alananasss.kittytune.ui.player.lyrics.returnToLine
@@ -186,42 +183,45 @@ fun KaraokeLyricsView(
         stablePhoneticTextStyle
     ) {
         layoutCache.clear()
-        withContext(Dispatchers.Default) {
-            val normalStyle = stableNormalTextStyle.copy(textDirection = TextDirection.Content)
-            val accompanimentStyle =
-                stableAccompanimentTextStyle.copy(textDirection = TextDirection.Content)
-            val phoneticStyle = stablePhoneticTextStyle.copy(textDirection = TextDirection.Content)
+        // On the UI thread: Skia shares one font collection between everything that lays out text, and it crashed the
+        // app when another thread used it at the same time. A few lines a frame, so nothing stutters; a line that
+        // shows up before its turn measures itself.
+        var sliceStart = System.nanoTime()
+        val normalStyle = stableNormalTextStyle.copy(textDirection = TextDirection.Content)
+        val accompanimentStyle =
+            stableAccompanimentTextStyle.copy(textDirection = TextDirection.Content)
+        val phoneticStyle = stablePhoneticTextStyle.copy(textDirection = TextDirection.Content)
 
-            val normalSpaceWidth = textMeasurer.measure(" ", normalStyle).size.width.toFloat()
-            val accompanimentSpaceWidth =
-                textMeasurer.measure(" ", accompanimentStyle).size.width.toFloat()
+        val normalSpaceWidth = textMeasurer.measure(" ", normalStyle).size.width.toFloat()
+        val accompanimentSpaceWidth =
+            textMeasurer.measure(" ", accompanimentStyle).size.width.toFloat()
 
-            lyrics.lines.forEachIndexed { index, line ->
-                if (!isActive) return@forEachIndexed
-                if (line is KaraokeLine) {
-                    val style =
-                        if (line is KaraokeLine.AccompanimentKaraokeLine) accompanimentStyle else normalStyle
-                    val spaceWidth =
-                        if (line is KaraokeLine.AccompanimentKaraokeLine) accompanimentSpaceWidth else normalSpaceWidth
+        lyrics.lines.forEachIndexed { index, line ->
+            if (line is KaraokeLine) {
+                val style =
+                    if (line is KaraokeLine.AccompanimentKaraokeLine) accompanimentStyle else normalStyle
+                val spaceWidth =
+                    if (line is KaraokeLine.AccompanimentKaraokeLine) accompanimentSpaceWidth else normalSpaceWidth
 
-                    val processedSyllables = if (line.alignment == KaraokeAlignment.End) {
-                        line.syllables.dropLastWhile { it.content.isBlank() }
-                    } else {
-                        line.syllables
-                    }
+                val processedSyllables = if (line.alignment == KaraokeAlignment.End) {
+                    line.syllables.dropLastWhile { it.content.isBlank() }
+                } else {
+                    line.syllables
+                }
 
-                    val layout = measureSyllablesAndDetermineAnimation(
-                        syllables = processedSyllables,
-                        textMeasurer = textMeasurer,
-                        style = style,
-                        phoneticStyle = phoneticStyle,
-                        isAccompanimentLine = line is KaraokeLine.AccompanimentKaraokeLine,
-                        spaceWidth = spaceWidth
-                    )
+                val layout = measureSyllablesAndDetermineAnimation(
+                    syllables = processedSyllables,
+                    textMeasurer = textMeasurer,
+                    style = style,
+                    phoneticStyle = phoneticStyle,
+                    isAccompanimentLine = line is KaraokeLine.AccompanimentKaraokeLine,
+                    spaceWidth = spaceWidth
+                )
 
-                    withContext(Dispatchers.Main) {
-                        layoutCache[index] = layout
-                    }
+                layoutCache[index] = layout
+                if (System.nanoTime() - sliceStart > MEASURE_SLICE_NANOS) {
+                    withFrameNanos { }
+                    sliceStart = System.nanoTime()
                 }
             }
         }
@@ -850,3 +850,6 @@ private const val CASCADE_MAX_MS = 150f
  */
 private fun followTopPx(listState: LazyListState, stableOffsetPx: Int, keepAliveZonePx: Float): Int =
     (listState.layoutInfo.viewportStartOffset + stableOffsetPx + keepAliveZonePx).toInt()
+
+/** How long the lines are measured for in each frame, which at 240 Hz has 4 ms for everything. */
+private const val MEASURE_SLICE_NANOS = 2_000_000L
